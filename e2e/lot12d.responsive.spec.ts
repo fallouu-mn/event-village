@@ -12,6 +12,12 @@
  * client absent à décider : horloge avancée par une écriture LOCALE de la base, SUPABASE_DB_URL de .env.e2e, hôte local
  * vérifié) ; deux commandes en préparation du même compte, client cette fois (dont une signalée) ; une commande prévue demain dans une
  * fermeture exceptionnelle posée ensuite ; une pause de 60 minutes.
+ * Correctifs après contre-vérification : livraison prête sans adresse ni numéro (quartier seulement), « Je suis devant chez
+ * vous » (bouton, puis client prévenu), espèces du jour du livreur et espèces à recevoir de la partenaire (remise contre le
+ * code avec reste en espèces), page /courier/invitations (redirection vers l'invitation en attente), choix de qui prend en
+ * charge le remboursement (absence à décider payée en ligne : paiement créé et confirmé par les fonctions en base, sans
+ * opérateur), payeur affiché sur la fiche d'une commande annulée par l'équipe, pause proposée (second établissement, commande
+ * qui attend depuis plus de 10 minutes), lien vers les commandes dans /admin/services.
  *
  * Interrupteurs : features.orders_enabled par le compteur partagé e2e/support/orders-service.ts (lots 12b et 12c) ;
  * features.tables_enabled (page des fermetures, sous la garde des tables) par e2e/support/tables-service.ts ; sous le verrou
@@ -57,7 +63,7 @@ interface Seeded {
     closureId: string;
     invitationId: string;
     courier: ControllerAccount;
-    orders: { prete: Ref; route: Ref; absent: Ref; equipe: Ref; prep: Ref; signale: Ref; fermeture: Ref };
+    orders: { prete: Ref; route: Ref; absent: Ref; equipe: Ref; prep: Ref; signale: Ref; fermeture: Ref; devant: Ref; especes: Ref; annulee: Ref };
 }
 
 async function settle(page: Page): Promise<void> {
@@ -165,7 +171,7 @@ async function seed(superadmin: string): Promise<Seeded> {
     // Commandes payables à la remise (au plus 3 en cours par compte) ; le livreur est aussi le client de deux retraits
     const client = courier;
     const buyers: ControllerAccount[] = [];
-    for (const k of ['a', 'b']) buyers.push(await createClientAccount(`l12d-${k}-${STAMP}`));
+    for (const k of ['a', 'b', 'c', 'd']) buyers.push(await createClientAccount(`l12d-${k}-${STAMP}`));
     const line = (productId: string, quantity: number) => ({ product_id: productId, quantity, option_ids: [] });
     const place = async (who: ControllerAccount, body: Record<string, unknown>): Promise<Ref> => {
         const r = await rpcOk('order_create', { client_id: who.userId, venue_id: venueId, payment: 'DIFFERE', ...body });
@@ -177,6 +183,13 @@ async function seed(superadmin: string): Promise<Seeded> {
     const deliver = (who: ControllerAccount) => ({ mode: 'LIVRAISON', zone_id: zoneId, address: 'Villa 7, rue 10 Médina, face à la mosquée', phone: who.local });
     const leave = async (o: Ref): Promise<void> => {
         await act(o.id, { action: 'ACCEPTER' }, { action: 'PRETE' }, { action: 'CONFIER', courier_id: courier.userId });
+    };
+    // Paiement en ligne sans opérateur : créé puis confirmé par les fonctions en base (rôle de service, base locale du job)
+    const pay = async (who: ControllerAccount, o: Ref): Promise<void> => {
+        const created = await rpcOk('order_payment_create', { client_id: who.userId, order_id: o.id, operator: 'WAVE', payer_phone: who.local });
+        const { data, error } = await service.rpc('order_payment_confirm', { p_payment_id: created.payment_id, p_source: 'E2E_L12D' });
+        const result = (data as Record<string, unknown> | null)?.result;
+        if (error || result !== 'CONFIRMED') throw new Error(`[l12d] paiement de ${o.number} : ${error?.message ?? JSON.stringify(data)}`);
     };
     const absent = async (o: Ref): Promise<void> => {
         await rpcOk('order_courier_action', { order_id: o.id, actor_id: courier.userId, action: 'EN_ROUTE', minutes: 20 });
@@ -193,12 +206,48 @@ async function seed(superadmin: string): Promise<Seeded> {
     const absentOrder = await place(buyers[0], { ...deliver(buyers[0]), items: [line(yassa, 1)] });
     await leave(absentOrder);
     await absent(absentOrder);
-    const equipe = await place(buyers[1], { ...deliver(buyers[1]), items: [line(thieb, 1)] });
+    // Absence à décider payée en ligne : le choix de qui prend en charge le remboursement s'affiche
+    const equipe = await place(buyers[1], { ...deliver(buyers[1]), payment: 'INTEGRAL', items: [line(thieb, 1)] });
+    await pay(buyers[1], equipe);
     await leave(equipe);
     await absent(equipe);
     await localSql(`UPDATE public.orders SET absent_wait_until = now() - interval '1 minute' WHERE id = $1`, [equipe.id]);
     const tick = await service.rpc('order_watch_tick');
     if (tick.error) throw new Error(`[l12d] order_watch_tick : ${tick.error.message}`);
+
+    // « Je suis devant chez vous » déjà envoyé ; remise avec reste en espèces (espèces du jour, à recevoir) ; commande payée
+    // annulée par l'équipe à la charge d'Event Village (payeur sur la fiche)
+    const devant = await place(buyers[2], { ...deliver(buyers[2]), items: [line(yassa, 1)] });
+    await leave(devant);
+    await rpcOk('order_courier_action', { order_id: devant.id, actor_id: courier.userId, action: 'EN_ROUTE', minutes: 10 });
+    await rpcOk('order_delivery_step', { order_id: devant.id, actor_id: courier.userId, as: 'COURIER', action: 'DEVANT' });
+    const especes = await place(buyers[3], { ...deliver(buyers[3]), items: [line(thieb, 1), line(yassa, 1)] });
+    await leave(especes);
+    const left = await rpcOk('order_courier_action', { order_id: especes.id, actor_id: courier.userId, action: 'EN_ROUTE', minutes: 10 });
+    if (typeof left.handover_code !== 'string') throw new Error('[l12d] code de remise absent de la réponse du départ');
+    await rpcOk('order_courier_action', { order_id: especes.id, actor_id: courier.userId, action: 'REMETTRE', code: left.handover_code, balance_received: true });
+    const annulee = await place(buyers[2], { mode: 'RETRAIT', phone: buyers[2].local, payment: 'INTEGRAL', items: [line(thieb, 1)] });
+    await pay(buyers[2], annulee);
+    await act(annulee.id, { action: 'ACCEPTER' });
+    await rpcOk('order_admin_cancel', { actor_id: superadmin, order_id: annulee.id, reason: 'Plat indisponible, geste commercial', partner_fault: false });
+
+    // Pause proposée : second établissement, une commande qui attend une réponse depuis plus de 10 minutes
+    const { data: venue2, error: v2Err } = await service.from('venues').insert({
+        partner_id: fiche.id, kind: 'RESTAURANT', name: `Le Fromager ${STAMP}`, address: 'Avenue Blaise Diagne, Dakar', city: 'Dakar',
+        latitude: 14.69, longitude: -17.44, confirmation_mode: 'AUTO',
+    }).select('id').single();
+    if (v2Err || !venue2) throw new Error(`[l12d] second établissement : ${v2Err?.message}`);
+    const venue2Id = String(venue2.id);
+    await rpcOk('venue_hours_set', { actor_id: owner.userId, venue_id: venue2Id, hours: ALWAYS_OPEN });
+    await rpcOk('venue_validation_decide', { actor_id: superadmin, venue_id: venue2Id, decision: 'VALIDER', reason: null });
+    await rpcOk('order_venue_settings_set', {
+        actor_id: owner.userId, venue_id: venue2Id, orders_open: true, modes: ['RETRAIT'],
+        deposit_allowed: false, deposit_percent: null, pay_on_handover: true, prep_minutes: 20,
+    });
+    const dibi = await rpcOk('order_product_save', { actor_id: owner.userId, product_id: null, fields: { venue_id: venue2Id, name: 'Dibi agneau', description: 'Agneau grillé, oignons, moutarde.', price: 3_000 } });
+    const waiting = await rpcOk('order_create', { client_id: buyers[3].userId, venue_id: venue2Id, payment: 'DIFFERE', mode: 'RETRAIT', phone: buyers[3].local,
+        items: [line(String((dibi.product as Record<string, unknown>).id), 1)] });
+    await localSql(`UPDATE public.orders SET received_at = now() - interval '11 minutes', response_due_at = now() + interval '2 hours' WHERE id = $1`, [String(waiting.order_id)]);
 
     const prep = await place(client, { mode: 'RETRAIT', phone: client.local, items: [line(yassa, 1)] });
     await act(prep.id, { action: 'ACCEPTER' }, { action: 'PREPARER' });
@@ -220,7 +269,7 @@ async function seed(superadmin: string): Promise<Seeded> {
 
     return {
         venueId, closureId: String(closure.id), invitationId: String(other.invitation_id), courier,
-        orders: { prete, route, absent: absentOrder, equipe, prep, signale, fermeture },
+        orders: { prete, route, absent: absentOrder, equipe, prep, signale, fermeture, devant, especes, annulee },
     };
 }
 
@@ -252,11 +301,19 @@ for (const theme of THEMES) {
                 await settle(cp);
                 await checkLayout(cp, w.width, w.phone, 'livraisons du jour');
                 await shot(cp, 'livreur-liste', w.width, theme.key);
+                const cash = cp.getByTestId('especes-du-jour');
+                await expect(cash).toBeVisible({ timeout: 30_000 });
+                await expect(cash.getByTestId('especes-total')).toBeVisible();
+                await cash.scrollIntoViewIfNeeded();
+                await settle(cp);
+                await shot(cp, 'livreur-especes', w.width, theme.key, false);
 
                 await cp.goto(`/courier/orders/${d.orders.prete.id}`, { waitUntil: 'load' });
                 await title(cp, `Livraison ${d.orders.prete.number}`);
                 await expect(cp.getByRole('button', { name: 'Je pars' })).toBeVisible({ timeout: 30_000 });
-                await expect(cp.getByText('Le numéro du client s’affiche quand vous partez.')).toBeVisible();
+                // Correctif T5 : avant le départ, le quartier seulement (ni adresse ni numéro du client)
+                await expect(cp.getByTestId('quartier-livraison')).toBeVisible();
+                await expect(cp.getByText('Villa 7, rue 10 Médina, face à la mosquée')).toHaveCount(0);
                 await settle(cp);
                 await checkLayout(cp, w.width, w.phone, 'livraison prête');
                 await shot(cp, 'livreur-livraison', w.width, theme.key);
@@ -267,6 +324,7 @@ for (const theme of THEMES) {
                 await expect(code).toBeVisible({ timeout: 30_000 });
                 await expect(cp.getByText(/^Reste reçu en espèces/).first()).toBeVisible();
                 await expect(cp.getByRole('button', { name: 'Appeler le client' })).toBeVisible();
+                await expect(cp.getByTestId('devant-chez-vous')).toBeVisible();
                 await code.scrollIntoViewIfNeeded();
                 await settle(cp);
                 await checkLayout(cp, w.width, w.phone, 'saisie du code');
@@ -278,6 +336,17 @@ for (const theme of THEMES) {
                 await settle(cp);
                 await checkLayout(cp, w.width, w.phone, 'client absent');
                 await shot(cp, 'livreur-client-absent', w.width, theme.key);
+
+                await cp.goto(`/courier/orders/${d.orders.devant.id}`, { waitUntil: 'load' });
+                await title(cp, `Livraison ${d.orders.devant.number}`);
+                await expect(cp.getByTestId('devant-envoye')).toBeVisible({ timeout: 30_000 });
+                await settle(cp);
+                await checkLayout(cp, w.width, w.phone, 'client prévenu');
+                await shot(cp, 'livreur-devant', w.width, theme.key);
+
+                // Lien du SMS d'invitation (lot avis) : une seule invitation en attente → redirection vers elle
+                await cp.goto('/courier/invitations', { waitUntil: 'load' });
+                await cp.waitForURL(new RegExp(`/courier/invitations/${d.invitationId}$`), { timeout: 30_000 });
 
                 await cp.goto(`/courier/invitations/${d.invitationId}`, { waitUntil: 'load' });
                 await title(cp, /vous invite à livrer$/);
@@ -311,14 +380,32 @@ for (const theme of THEMES) {
                 await title(ap, `Commande ${d.orders.equipe.number}`);
                 const decide = ap.getByRole('heading', { name: 'Décider après l’absence du client' });
                 await expect(decide).toBeVisible({ timeout: 30_000 });
-                await ap.getByText('Ne rien rembourser', { exact: true }).first().click();
+                await ap.getByText('Rembourser tout', { exact: true }).first().click();
                 await ap.getByLabel('Motif').last().fill('Deux appels et trente minutes d’attente sans réponse.');
                 await ap.getByRole('button', { name: 'Voir le montant rendu' }).click();
-                await expect(ap.getByRole('button', { name: /^Confirmer/ })).toBeVisible({ timeout: 30_000 });
+                // P1 : qui prend en charge le remboursement (par défaut Event Village pour une absence du client)
+                await expect(ap.getByTestId('choix-payeur').first()).toBeVisible({ timeout: 30_000 });
+                await expect(ap.getByRole('button', { name: /^Rembourser .+ à la charge d.Event Village$/ })).toBeVisible();
                 await decide.scrollIntoViewIfNeeded();
                 await settle(ap);
                 await checkLayout(ap, w.width, w.phone, 'décision après une absence');
                 await shot(ap, 'admin-decision', w.width, theme.key);
+
+                await ap.goto(`/admin/orders/${d.orders.annulee.id}`, { waitUntil: 'load' });
+                await title(ap, `Commande ${d.orders.annulee.number}`);
+                const payer = ap.getByTestId('payeur-remboursement');
+                await expect(payer).toBeVisible({ timeout: 30_000 });
+                await expect(payer).toContainText('Event Village');
+                await payer.scrollIntoViewIfNeeded();
+                await settle(ap);
+                await checkLayout(ap, w.width, w.phone, 'fiche d’une commande annulée');
+                await shot(ap, 'admin-fiche-payeur', w.width, theme.key);
+
+                await ap.goto('/admin/services', { waitUntil: 'load' });
+                await expect(ap.getByTestId('lien-commandes')).toBeVisible({ timeout: 30_000 });
+                await settle(ap);
+                await checkLayout(ap, w.width, w.phone, 'catalogues et services');
+                await shot(ap, 'admin-services', w.width, theme.key, false);
             }
             await adm.close();
 
@@ -339,9 +426,22 @@ for (const theme of THEMES) {
                 await op.goto('/partner/orders', { waitUntil: 'load' });
                 await title(op, 'Commandes');
                 await expect(op.getByRole('heading', { name: 'Pause des commandes' }).first()).toBeVisible({ timeout: 30_000 });
+                // Idée 13 : proposition (second établissement, une commande attend depuis plus de 10 minutes)
+                const proposal = op.locator('[data-testid="pause-proposee"] >> visible=true').first();
+                await expect(proposal).toBeVisible({ timeout: 30_000 });
+                await expect(proposal.getByRole('button', { name: 'Pause de 15 minutes' })).toBeVisible();
                 await settle(op);
                 await checkLayout(op, w.width, w.phone, 'pause des commandes');
                 await shot(op, 'partenaire-pause', w.width, theme.key, false);
+
+                await op.goto('/partner/orders/livreurs', { waitUntil: 'load' });
+                const cashSection = op.getByTestId('especes-livreurs');
+                await expect(cashSection).toBeVisible({ timeout: 30_000 });
+                await expect(cashSection.getByRole('button', { name: /^Remis au restaurant : .+ reçus de / }).first()).toBeVisible();
+                await cashSection.scrollIntoViewIfNeeded();
+                await settle(op);
+                await checkLayout(op, w.width, w.phone, 'espèces à recevoir');
+                await shot(op, 'partenaire-especes', w.width, theme.key, false);
             }
             await org.close();
 

@@ -465,6 +465,7 @@ export const RESPONSIVE_EXCLUSIONS: Readonly<Record<string, string>> = {
     '/courier/orders': 'livraisons du jour du livreur : contrôlées et capturées par e2e/lot12d.responsive.spec.ts (service des commandes ouvert le temps du spec)',
     '/courier/orders/[id]': 'une livraison (prête, en route avec saisie du code et reste en espèces, client absent) : contrôlée et capturée par e2e/lot12d.responsive.spec.ts',
     '/courier/invitations/[id]': 'invitation à livrer : contrôlée et capturée par e2e/lot12d.responsive.spec.ts',
+    '/courier/invitations': 'invitations à livrer du compte (lien du SMS du lot avis) : une seule en attente, redirection vers elle (e2e/lot12d.responsive.spec.ts) ; aucune ou plusieurs : message ou liste, même gabarit',
     '/admin/orders/[id]': 'fiche d’une commande de l’administration (frise, paiements, décision après une absence) : contrôlée et capturée par e2e/lot12d.responsive.spec.ts',
 };
 
