@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ArrowLeft, CheckCircle2, Clock, LogIn, MapPin, Navigation, Phone, Store, UserX, Wallet } from 'lucide-react';
+import { ArrowLeft, BellRing, CheckCircle2, Clock, LogIn, MapPin, Navigation, Phone, Store, UserX, Wallet } from 'lucide-react';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
@@ -22,8 +22,11 @@ import { COURIER_PATHS, countdownText, courierStateLabel, directionsUrl, hourTex
  * Lot 12d — une livraison vue par son livreur (/courier/orders/<id>), pensée pour la rue : très grands boutons, contraste
  * fort, UNE action principale à la fois selon l'étape :
  *  - en cuisine : itinéraire vers l'établissement, attente de « prête » ;
+ *  - avant le départ : quartier et heure prévue seulement (l'adresse et le numéro du client sont servis par la base une
+ *    fois la commande en route) ;
  *  - prête : « Je pars » (durée de trajet facultative) → code envoyé au client par la base ;
- *  - en route : « Appeler le client » (appel compté par la base avant d'ouvrir le téléphone), itinéraire vers le client,
+ *  - en route : « Je suis devant chez vous » (avis immédiat au client, une fois par livraison), puis « Appeler le client »
+ *    (appel compté par la base avant d'ouvrir le téléphone), itinéraire vers le client,
  *    reste à encaisser (montant servi par la base) à confirmer « reçu en espèces », code en 4 grandes cases, « Remettre » ;
  *    « Client absent » après deux appels (confirmation), puis attente de 30 minutes (compte à rebours, la remise reste
  *    possible) et décision de l'équipe Event Village.
@@ -132,6 +135,11 @@ export function CourierDelivery({ orderId }: { orderId: string }) {
         void polled.reload();
     };
 
+    const atDoor = async () => {
+        const r = await act('DEVANT', { action: 'DEVANT' });
+        if (r) void polled.reload();
+    };
+
     const depart = async () => {
         const r = await act('EN_ROUTE', { action: 'EN_ROUTE', ...(minutes ? { minutes } : {}) });
         if (r) void polled.reload();
@@ -202,14 +210,34 @@ export function CourierDelivery({ orderId }: { orderId: string }) {
                             <Store size={22} aria-hidden="true" className="mt-1 flex-shrink-0 text-primary-text" />
                             <span className="min-w-0 break-words">{d.venueName}{d.venueAddress ? ` — ${d.venueAddress}` : ''}</span>
                         </p>
-                        {d.address && (
-                            <p className="flex items-start gap-2 text-base text-foreground-strong">
+                        {d.zoneName && (
+                            <p className="flex items-start gap-2 text-base text-foreground-strong" data-testid="quartier-livraison">
                                 <MapPin size={18} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-muted-foreground" />
-                                <span className="min-w-0 break-words">Livraison : {d.address}</span>
+                                <span className="min-w-0 break-words">Quartier : <span className="font-bold">{d.zoneName}</span></span>
                             </p>
                         )}
-                        <p className="text-sm text-muted-foreground">Le numéro du client s’affiche quand vous partez.</p>
+                        <p className="text-sm text-muted-foreground">L’adresse et le numéro du client apparaissent quand vous touchez « Je pars ».</p>
                     </>
+                )}
+                {enRoute && (d.canAtDoor || d.atDoorAt) && (
+                    d.atDoorAt ? (
+                        <p data-testid="devant-envoye" className="ev-fade-in flex items-center gap-2 rounded-2xl border-2 border-success-border bg-success-soft px-4 py-3 text-base font-bold text-success-text" role="status">
+                            <BellRing size={22} aria-hidden="true" className="flex-shrink-0" />
+                            <span className="tabular-nums">Client prévenu à {hourText(d.atDoorAt)}</span>
+                        </p>
+                    ) : (
+                        <Button
+                            variant="gradient"
+                            className={BIG}
+                            onClick={() => void atDoor()}
+                            isLoading={busy === 'DEVANT'}
+                            disabled={busy !== null}
+                            leftIcon={<BellRing size={22} />}
+                            data-testid="devant-chez-vous"
+                        >
+                            Je suis devant chez vous
+                        </Button>
+                    )
                 )}
                 <div className={cn('grid gap-3', enRoute && d.phone ? 'sm:grid-cols-2' : '')}>
                     {enRoute && d.phone && (

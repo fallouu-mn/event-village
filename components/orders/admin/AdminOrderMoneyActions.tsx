@@ -7,6 +7,9 @@
  *  - décision après l'absence du client (POST /api/admin/orders/[id]/absence) : tout, une part (1 à 99 %) ou rien, motif ;
  *    le montant rendu est demandé au serveur (aperçu), écrit sur le bouton de confirmation et renvoyé avec la décision ;
  *    s'il a changé, le serveur refuse (montant nouveau affiché) et rien n'est écrit.
+ * Correctifs après contre-vérification (P1) : dans les deux cas, l'équipe choisit qui prend le remboursement en charge,
+ * « L'établissement » ou « Event Village » ; le choix est présélectionné (absence : celui servi par la base ; annulation :
+ * selon la cause), écrit sur le bouton de confirmation et envoyé au serveur (`payer`).
  * Aucun montant calculé dans le navigateur ; refus du serveur affichés tels quels.
  */
 
@@ -20,9 +23,50 @@ import { TextInput, Textarea } from '@/components/ui/Field';
 import { cn } from '@/components/ui/cn';
 import { ApiError, errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { formatFcfa, formatTime } from '@/lib/format';
+import { REFUND_PAYER_LABELS, isRefundPayer, type RefundPayer } from './order-admin-labels';
 
 const REASON_MIN = 5;
 const REASON_MAX = 300;
+
+const PAYERS: readonly RefundPayer[] = ['ETABLISSEMENT', 'EVENT_VILLAGE'];
+const PAYER_TAIL: Readonly<Record<RefundPayer, string>> = { ETABLISSEMENT: 'à la charge de l’établissement', EVENT_VILLAGE: 'à la charge d’Event Village' };
+
+/**
+ * « Qui prend le remboursement en charge ? » : deux choix exclusifs, chacun avec sa conséquence en mots. `partnerAmount`
+ * (servi par la base) : somme reprise sur les ventes de l'établissement s'il prend en charge.
+ */
+function PayerChoice({ name, value, onChange, partnerAmount, disabled }: {
+    name: string; value: RefundPayer | null; onChange: (v: RefundPayer) => void; partnerAmount?: number | null; disabled?: boolean;
+}) {
+    const help: Record<RefundPayer, string> = {
+        ETABLISSEMENT: typeof partnerAmount === 'number'
+            ? `${formatFcfa(partnerAmount)} repris sur ses ventes.`
+            : 'Sa part est reprise sur ses ventes.',
+        EVENT_VILLAGE: 'Les ventes de l’établissement ne changent pas.',
+    };
+    return (
+        <fieldset className="space-y-2" data-testid="choix-payeur">
+            <legend className="mb-2 text-sm font-semibold text-foreground-strong">Qui prend le remboursement en charge ?</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+                {PAYERS.map((id) => (
+                    <label
+                        key={id}
+                        className={cn(
+                            'flex min-h-11 cursor-pointer flex-col gap-0.5 rounded-xl border p-3 text-sm transition-colors duration-fast ease-standard',
+                            value === id ? 'border-primary-text bg-primary-soft text-primary-text' : 'border-border bg-card text-foreground hover:bg-muted',
+                        )}
+                    >
+                        <span className="flex items-center gap-2 font-semibold">
+                            <input type="radio" name={name} value={id} checked={value === id} onChange={() => onChange(id)} disabled={disabled} className="h-4 w-4 accent-primary" />
+                            {REFUND_PAYER_LABELS[id]}
+                        </span>
+                        <span className={cn('tabular-nums', value === id ? 'text-primary-text' : 'text-muted-foreground')}>{help[id]}</span>
+                    </label>
+                ))}
+            </div>
+        </fieldset>
+    );
+}
 
 /** « Annuler et rembourser » : bouton, puis confirmation avec motif et montant écrit. */
 export function CancelOrderAction({ orderId, orderNumber, refundable, onDone }: {
@@ -31,19 +75,26 @@ export function CancelOrderAction({ orderId, orderNumber, refundable, onDone }: 
     const [open, setOpen] = useState(false);
     const [reason, setReason] = useState('');
     const [fault, setFault] = useState(true);
+    const [payer, setPayer] = useState<RefundPayer>('ETABLISSEMENT');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        if (open) { setReason(''); setFault(true); setError(null); }
+        if (open) { setReason(''); setFault(true); setPayer('ETABLISSEMENT'); setError(null); }
     }, [open]);
+
+    // La cause présélectionne le payeur : faute de l'établissement ou de son livreur → l'établissement ; sinon Event Village
+    const changeFault = (next: boolean) => {
+        setFault(next);
+        setPayer(next ? 'ETABLISSEMENT' : 'EVENT_VILLAGE');
+    };
 
     const tooShort = reason.trim().length < REASON_MIN;
     const confirm = async () => {
         setBusy(true);
         setError(null);
         try {
-            const r = await sendJson<{ message?: string }>(`/api/admin/orders/${orderId}/cancel`, 'POST', { reason: reason.trim(), partnerFault: fault });
+            const r = await sendJson<{ message?: string }>(`/api/admin/orders/${orderId}/cancel`, 'POST', { reason: reason.trim(), partnerFault: fault, payer });
             setOpen(false);
             await onDone(r.message ?? 'Commande annulée.');
         } catch (err) {
@@ -66,7 +117,7 @@ export function CancelOrderAction({ orderId, orderNumber, refundable, onDone }: 
                 message={refundable > 0
                     ? `La commande ${orderNumber} est annulée et le client remboursé de ${formatFcfa(refundable)} sur son compte de paiement. Le client et l’établissement reçoivent votre motif.`
                     : `La commande ${orderNumber} est annulée. Rien n’a été payé en ligne : aucun remboursement. Le client et l’établissement reçoivent votre motif.`}
-                confirmLabel={refundable > 0 ? `Rembourser ${formatFcfa(refundable)}` : 'Annuler la commande'}
+                confirmLabel={refundable > 0 ? `Rembourser ${formatFcfa(refundable)} — ${PAYER_TAIL[payer]}` : 'Annuler la commande'}
                 variant="danger"
                 isLoading={busy}
                 confirmDisabled={tooShort}
@@ -87,12 +138,13 @@ export function CancelOrderAction({ orderId, orderNumber, refundable, onDone }: 
                     <input
                         type="checkbox"
                         checked={fault}
-                        onChange={(e) => setFault(e.target.checked)}
+                        onChange={(e) => changeFault(e.target.checked)}
                         disabled={busy}
                         className="mt-0.5 h-5 w-5 flex-shrink-0 accent-primary"
                     />
-                    <span>Faute de l’établissement (notée dans son suivi)</span>
+                    <span>Faute de l’établissement ou de son livreur (notée dans son suivi)</span>
                 </label>
+                {refundable > 0 && <PayerChoice name={`payeur-annulation-${orderId}`} value={payer} onChange={setPayer} disabled={busy} />}
                 {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
             </ConfirmDialog>
         </>
@@ -106,7 +158,13 @@ const DECISIONS: ReadonlyArray<{ id: Decision; label: string; help: string }> = 
     { id: 'RIEN', label: 'Ne rien rembourser', help: 'La commande est close sans remboursement.' },
 ];
 
-interface Preview { decision: Decision; percent: number | null; refundAmount: number; paid: number }
+interface Preview {
+    decision: Decision; percent: number | null; refundAmount: number; paid: number;
+    /** Payeur présélectionné par la base (absence du client : Event Village) */
+    defaultPayer?: RefundPayer;
+    /** Somme reprise sur les ventes de l'établissement s'il prend en charge (servie par la base) */
+    partnerAmount?: number | null;
+}
 
 /** Décision de l'équipe après l'absence du client : choix, motif, aperçu du montant servi par le serveur, confirmation. */
 export function AbsenceDecisionPanel({ orderId, waitUntil, onDone }: { orderId: string; waitUntil?: string; onDone: (message: string) => Promise<void> }) {
@@ -115,6 +173,7 @@ export function AbsenceDecisionPanel({ orderId, waitUntil, onDone }: { orderId: 
     const [reason, setReason] = useState('');
     const [preview, setPreview] = useState<Preview | null>(null);
     const [changed, setChanged] = useState<string | null>(null);
+    const [payer, setPayer] = useState<RefundPayer | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -137,6 +196,7 @@ export function AbsenceDecisionPanel({ orderId, waitUntil, onDone }: { orderId: 
         try {
             const r = await sendJson<{ preview: Preview }>(`/api/admin/orders/${orderId}/absence`, 'POST', { ...payload(), preview: true });
             setPreview(r.preview);
+            setPayer(isRefundPayer(r.preview.defaultPayer) ? r.preview.defaultPayer : null);
         } catch (err) {
             setError(errorMessage(err, 'Montant indisponible pour le moment. Réessayez.'));
         } finally {
@@ -144,12 +204,15 @@ export function AbsenceDecisionPanel({ orderId, waitUntil, onDone }: { orderId: 
         }
     };
 
+    const needsPayer = preview !== null && preview.refundAmount > 0;
     const confirm = async () => {
-        if (!preview) return;
+        if (!preview || (needsPayer && !payer)) return;
         setBusy(true);
         setError(null);
         try {
-            const r = await sendJson<{ message?: string }>(`/api/admin/orders/${orderId}/absence`, 'POST', { ...payload(), expectedAmount: preview.refundAmount });
+            const r = await sendJson<{ message?: string }>(`/api/admin/orders/${orderId}/absence`, 'POST', {
+                ...payload(), expectedAmount: preview.refundAmount, ...(needsPayer && payer ? { payer } : {}),
+            });
             await onDone(r.message ?? 'Décision enregistrée.');
         } catch (err) {
             if (err instanceof ApiError && err.code === 'AMOUNT_CHANGED') {
@@ -230,9 +293,21 @@ export function AbsenceDecisionPanel({ orderId, waitUntil, onDone }: { orderId: 
                         <p className="text-sm text-muted-foreground">Montant rendu au client, calculé par Event Village :</p>
                         <p className="text-2xl font-bold tabular-nums text-foreground-strong">{formatFcfa(preview.refundAmount)}</p>
                         <p className="text-sm text-muted-foreground">Payé en ligne : <span className="tabular-nums">{formatFcfa(preview.paid)}</span></p>
+                        {needsPayer && (
+                            <PayerChoice name={`payeur-absence-${orderId}`} value={payer} onChange={setPayer} partnerAmount={preview.partnerAmount} disabled={busy} />
+                        )}
                         <div className="flex flex-col gap-2 tabular-nums sm:flex-row">
-                            <Button variant={preview.refundAmount > 0 ? 'primary' : 'danger'} leftIcon={<CheckCircle2 size={18} aria-hidden="true" />} onClick={() => void confirm()} isLoading={busy}>
-                                {preview.refundAmount > 0 ? `Confirmer : rembourser ${formatFcfa(preview.refundAmount)}` : 'Confirmer : ne rien rembourser'}
+                            <Button
+                                variant={preview.refundAmount > 0 ? 'primary' : 'danger'}
+                                leftIcon={<CheckCircle2 size={18} aria-hidden="true" />}
+                                onClick={() => void confirm()}
+                                isLoading={busy}
+                                disabled={needsPayer && !payer}
+                                className="h-auto min-h-11 whitespace-normal text-left"
+                            >
+                                {preview.refundAmount > 0
+                                    ? (payer ? `Rembourser ${formatFcfa(preview.refundAmount)} — ${PAYER_TAIL[payer]}` : `Choisissez qui prend en charge ${formatFcfa(preview.refundAmount)}`)
+                                    : 'Confirmer : ne rien rembourser'}
                             </Button>
                             <Button variant="secondary" onClick={() => setPreview(null)} disabled={busy}>Modifier le choix</Button>
                         </div>

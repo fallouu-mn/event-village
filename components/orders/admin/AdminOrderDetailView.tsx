@@ -25,7 +25,8 @@ import { formatDateTime, formatFcfa, formatInteger } from '@/lib/format';
 import { paymentOperatorLabel, paymentStatusLabel } from '@/lib/payments/payment-labels';
 import {
     ABSENCE_DECISION_LABELS, ABSENCE_PHASE_LABELS, ACTOR_LABELS, ADMIN_MODE_LABELS, CASHOUT_STATUS_LABELS, ISSUE_REASON_LABELS,
-    PAYMENT_PART_LABELS, REFUND_STATUS_LABELS, adminStateTone, label, stepLabel, type AdminOrderDetail,
+    PAYMENT_PART_LABELS, REFUND_PAYER_SENTENCES, REFUND_STATUS_LABELS, adminStateTone, isRefundPayer, label, stepLabel,
+    type AdminOrderDetail,
 } from './order-admin-labels';
 import { AbsenceDecisionPanel, CancelOrderAction } from './AdminOrderMoneyActions';
 
@@ -263,6 +264,12 @@ export function AdminOrderDetailView({ orderId }: { orderId: string }) {
                     </Section>
 
                     <Section id="remboursements" title="Remboursements" icon={<RotateCcw size={18} />}>
+                        {/* Correctifs après contre-vérification (P1) : qui a pris le remboursement en charge (choix de l'équipe) */}
+                        {isRefundPayer(order.refund_payer) && (
+                            <p className="text-sm font-semibold text-foreground-strong" data-testid="payeur-remboursement">
+                                {REFUND_PAYER_SENTENCES[order.refund_payer]}
+                            </p>
+                        )}
                         {(order.refunds ?? []).length === 0 ? (
                             <p className="text-sm text-muted-foreground">Aucun remboursement.</p>
                         ) : (

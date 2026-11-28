@@ -67,6 +67,16 @@ export const ABSENCE_DECISION_LABELS: Readonly<Record<string, string>> = {
     TOUT: 'Tout remboursé', PART: 'Une part remboursée', RIEN: 'Rien remboursé',
 };
 
+/** Qui prend un remboursement en charge (choix de l'équipe : décision sur une absence, « Annuler et rembourser »). */
+export type RefundPayer = 'ETABLISSEMENT' | 'EVENT_VILLAGE';
+export const REFUND_PAYER_LABELS: Readonly<Record<RefundPayer, string>> = { ETABLISSEMENT: 'L’établissement', EVENT_VILLAGE: 'Event Village' };
+/** Phrase de la fiche : « Remboursement à la charge de l'établissement » / « … d'Event Village ». */
+export const REFUND_PAYER_SENTENCES: Readonly<Record<RefundPayer, string>> = {
+    ETABLISSEMENT: 'Remboursement à la charge de l’établissement',
+    EVENT_VILLAGE: 'Remboursement à la charge d’Event Village',
+};
+export const isRefundPayer = (v: unknown): v is RefundPayer => v === 'ETABLISSEMENT' || v === 'EVENT_VILLAGE';
+
 export const PAYMENT_PART_LABELS: Readonly<Record<string, string>> = { PREMIER: 'Paiement à la commande', SOLDE: 'Solde' };
 
 export const REFUND_STATUS_LABELS: Readonly<Record<string, string>> = { PENDING: 'En cours', PROCESSED: 'Fait', FAILED: 'Échoué' };
@@ -149,6 +159,8 @@ export interface AdminOrderDetail {
     absence?: { reported_at: string; wait_until?: string; escalated_at?: string; phase: 'ATTENTE' | 'EQUIPE' | 'DECIDEE'; decision?: string; decided_at?: string };
     cancel?: { origin?: string; reason?: string; refund_percent?: number };
     refundable: number;
+    /** Lot 12d (P1) : qui a pris le remboursement en charge (choix de l'équipe) ; absent sinon */
+    refund_payer?: RefundPayer;
     can_cancel: boolean;
     can_decide_absence: boolean;
     can_close_issue: boolean;

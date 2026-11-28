@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Bike, ChevronRight, Clock, LogIn, MapPin, Store, UserPlus, Wallet } from 'lucide-react';
+import { Banknote, Bike, ChevronRight, Clock, LogIn, MapPin, Store, UserPlus, Wallet } from 'lucide-react';
 import Link from '@/components/ui/IntentLink';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -12,16 +12,66 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { usePolledJson } from '@/components/orders/partner/orders/usePolledJson';
 import { formatFcfa } from '@/lib/format';
 import { errorMessage } from '@/components/partner/fetch-json';
-import { COURIER_PATHS, GROUP_LABELS, GROUP_ORDER, courierStateLabel, groupOf, hourText, readDay, type CourierDelivery } from './courier-view';
+import { COURIER_PATHS, GROUP_LABELS, GROUP_ORDER, courierStateLabel, groupOf, hourText, readDay, type CourierCash, type CourierDelivery } from './courier-view';
 
 /**
  * Lot 12d — livraisons du jour du livreur (/courier/orders) : GET /api/courier/orders relu toutes les 15 secondes tant que
  * la page est visible. Invitations en attente en tête, puis les livraisons en cours groupées (en route, client absent,
- * prêtes à partir, en cuisine), puis celles terminées aujourd'hui. Adresse affichée ; le téléphone du client n'apparaît
- * que pendant la livraison, dans la page de la livraison. « À encaisser » : montant servi par la base, tel quel.
+ * prêtes à partir, en cuisine), puis celles terminées aujourd'hui, puis les espèces du jour. Avant le départ, seulement le
+ * quartier et l'heure prévue : l'adresse et le numéro du client sont servis par la base une fois la commande en route.
+ * « À encaisser », « À remettre », « Remis » : montants servis par la base, tels quels (aucun calcul ici).
  */
 
 const POLL_MS = 15_000;
+
+function CashSection({ cash }: { cash: CourierCash }) {
+    return (
+        <section aria-labelledby="especes-titre" data-testid="especes-du-jour" className="space-y-3">
+            <h2 id="especes-titre" className="flex items-center gap-2 text-lg font-bold text-foreground-strong">
+                <Banknote size={22} aria-hidden="true" className="text-muted-foreground" />Espèces du jour
+            </h2>
+            <div className="space-y-4 rounded-3xl border-2 border-border bg-card p-4 sm:p-5">
+                <div className="rounded-2xl border-2 border-warning-border bg-warning-soft p-4">
+                    <p className="text-sm font-semibold text-foreground-strong">Total à remettre aux restaurants</p>
+                    <p data-testid="especes-total" className="text-3xl font-extrabold tabular-nums text-warning-text">{formatFcfa(cash.dueTotal)}</p>
+                </div>
+                {cash.venues.length > 0 && (
+                    <ul className="space-y-2" aria-label="Par restaurant">
+                        {cash.venues.map((v) => (
+                            <li key={v.venueId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-2xl bg-muted px-4 py-3">
+                                <span className="min-w-0 break-words text-base font-bold text-foreground-strong">{v.venueName}</span>
+                                <span className="flex flex-wrap gap-x-4 gap-y-1 text-base tabular-nums">
+                                    <span className="font-bold text-foreground-strong">À remettre : {formatFcfa(v.due)}</span>
+                                    <span className="text-muted-foreground">Remis : {formatFcfa(v.remitted)}</span>
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                {cash.items.length > 0 && (
+                    <details className="rounded-2xl border border-border">
+                        <summary className="min-h-11 cursor-pointer px-4 py-3 text-base font-bold text-foreground-strong">Détail par commande</summary>
+                        <ul className="divide-y divide-border">
+                            {cash.items.map((it) => (
+                                <li key={it.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3">
+                                    <div className="min-w-0">
+                                        <p className="font-bold tabular-nums text-foreground-strong">{it.orderNumber}</p>
+                                        <p className="break-words text-sm text-muted-foreground">{it.venueName}{it.handedOverAt ? ` · remise à ${hourText(it.handedOverAt)}` : ''}</p>
+                                    </div>
+                                    <div className="text-right text-sm tabular-nums">
+                                        <p className="text-base font-bold text-foreground-strong">{formatFcfa(it.amount)}</p>
+                                        <p className={it.remittedAt ? 'text-success-text' : 'text-muted-foreground'}>{it.remittedAt ? `Remis à ${hourText(it.remittedAt)}` : 'À remettre'}</p>
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                    </details>
+                )}
+                <p className="text-sm text-muted-foreground">Remettez ces espèces au restaurant : c’est lui qui confirme « Remis au restaurant ».</p>
+            </div>
+        </section>
+    );
+}
 
 function DeliveryCard({ d }: { d: CourierDelivery }) {
     const group = groupOf(d);
@@ -45,14 +95,19 @@ function DeliveryCard({ d }: { d: CourierDelivery }) {
                     </div>
                     <p className="flex items-center gap-2 text-base font-semibold text-foreground-strong">
                         <Store size={18} aria-hidden="true" className="flex-shrink-0 text-muted-foreground" />
-                        <span className="min-w-0 break-words">{d.venueName}{d.zoneName ? ` · ${d.zoneName}` : ''}</span>
+                        <span className="min-w-0 break-words">{d.venueName}</span>
                     </p>
-                    {d.address && (
+                    {d.address ? (
                         <p className="flex items-start gap-2 text-base text-foreground-strong">
                             <MapPin size={18} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-muted-foreground" />
                             <span className="min-w-0 break-words">{d.address}</span>
                         </p>
-                    )}
+                    ) : d.zoneName ? (
+                        <p className="flex items-start gap-2 text-base text-foreground-strong">
+                            <MapPin size={18} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-muted-foreground" />
+                            <span className="min-w-0 break-words">Quartier : {d.zoneName}</span>
+                        </p>
+                    ) : null}
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                         {at && (
                             <span className="inline-flex items-center gap-1.5 font-semibold text-foreground-strong">
@@ -174,6 +229,8 @@ export function CourierDay() {
                             </ul>
                         </section>
                     )}
+
+                    {day.cash && <CashSection cash={day.cash} />}
                 </>
             ) : null}
         </div>

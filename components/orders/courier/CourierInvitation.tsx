@@ -118,7 +118,7 @@ export function CourierInvitation({ invitationId }: { invitationId: string }) {
                 </div>
                 <h1 className="break-words text-2xl font-extrabold leading-tight text-foreground-strong">{inv.partnerName} vous invite à livrer</h1>
                 <p className="mt-2 text-base text-foreground-strong">
-                    Vous verrez seulement les livraisons qui vous sont confiées : adresse du client, et son numéro pendant la livraison.
+                    Vous verrez seulement les livraisons qui vous sont confiées : le quartier, puis l’adresse et le numéro du client une fois en route.
                 </p>
                 {inv.venues.length > 0 && (
                     <ul className="mt-4 w-full space-y-2 text-left" aria-label="Établissements">

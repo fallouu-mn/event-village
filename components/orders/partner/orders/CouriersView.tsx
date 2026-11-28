@@ -5,6 +5,7 @@
  * un compte Event Village et accepter l'invitation), voir les invitations, retirer un livreur. Routes : GET et POST
  * /api/partner/couriers, DELETE /api/partner/couriers/[userId] ; refus du serveur affichés tels quels (10 invitations par
  * jour au plus, numéro sans compte…). Avant l'accord, seuls le numéro saisi et un nom masqué sont montrés.
+ * Lot 12d (idée 12) : espèces à recevoir de chaque livreur et « Remis au restaurant » (CourierCash).
  */
 import React, { useState } from 'react';
 import { Bike, Phone, UserMinus, UserPlus } from 'lucide-react';
@@ -20,6 +21,7 @@ import { errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { formatDateTime } from '@/lib/format';
 import { PARTNER_COURIERS_URL, partnerCourierUrl } from '@/lib/orders/partner-endpoints';
 import type { CourierRow, CouriersReply } from './order-types';
+import { CourierCash } from './CourierCash';
 
 const STATUS_BADGE: Record<string, BadgeVariant> = { ACTIVE: 'success', PENDING: 'warning', DECLINED: 'neutral', REMOVED: 'neutral' };
 
@@ -126,6 +128,8 @@ export function CouriersView() {
                     <Button type="submit" variant="primary" isLoading={inviting} className="sm:mt-7">Envoyer l’invitation</Button>
                 </form>
             </section>
+
+            <CourierCash />
 
             {loading && !data ? (
                 <div className="h-40 rounded-2xl bg-muted motion-safe:animate-pulse" role="status" aria-busy="true"><span className="sr-only">Chargement des livreurs…</span></div>
