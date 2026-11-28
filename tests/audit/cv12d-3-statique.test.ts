@@ -56,7 +56,7 @@ describe('F1-F2. Fusion avec le lot « Avis » phase 2 (origin/avis/phase2, non 
     test('F1. le code interne ORDER_PRICE_CHANGED de la dernière définition d’order_create_checked reste dans le fichier exempté par le garde-fou des mots du lot avis', () => {
         // tests/schema/design1b-mots.test.ts du lot avis (bloc e, messages SQL de la DERNIÈRE définition) exempte la paire
         // « 20261226000003_l12b_garde_prix.sql|ORDER_PRICE_CHANGED » (exemption par fichier, recopiée ici telle quelle)
-        const exempt = new Set(['20261226000003_l12b_garde_prix.sql|ORDER_PRICE_CHANGED']);
+        const exempt = new Set(['20261226000003_l12b_garde_prix.sql|ORDER_PRICE_CHANGED', '20261228000005_l12d_fermetures_pause.sql|ORDER_PRICE_CHANGED']);
         const all = readdirSync(MIG).filter((f) => f.endsWith('.sql')).sort();
         const defs = all.filter((f) => readFileSync(join(MIG, f), 'utf8').includes('CREATE OR REPLACE FUNCTION public.order_create_checked('));
         const last = defs[defs.length - 1];

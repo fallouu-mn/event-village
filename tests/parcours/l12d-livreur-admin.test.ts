@@ -2,7 +2,8 @@
  * Lot 12d — livreur, client absent, signalements, administration des commandes, fermetures, pause, allergènes (base
  * LOCALE, faux SamirPay, faux SMS). Les montants attendus sont calculés à la main dans chaque test.
  *
- *  A. Livreur : téléphone du client seulement en route (adresse avant), rien après la fin (ni adresse ni téléphone),
+ *  A. Livreur : adresse, téléphone et consignes du client seulement en route (avant : quartier et heure prévue ; correctif
+ *     T5, décision du client, modification signalée au rapport), rien après la fin (ni adresse ni téléphone),
  *     code jamais visible ; livreur retiré ou d'une autre partenaire : rien (lecture, appel, absence, remise) ;
  *     invitation : lecture par l'invité seul, réponse une fois, avis à l'établissement (A6) ; retrait : avis au livreur (A7).
  *  B. Reste encaissé en espèces : refusé sans « reste reçu », une seule remise (deux à la fois : une seule passe), noté
@@ -17,6 +18,12 @@
  *  H. Pause : devis refusé, bandeau servi, fin automatique, avis de fin une fois, durées et propriétaire contrôlés.
  *  I. Allergènes et piment : écriture contrôlée, carte, colonnes fermées à la REST.
  *  J. Profil : « Mes livraisons » (courier_active) pour un livreur actif seulement.
+ *  K. Correctifs après contre-vérification : lectures REST fermées (administrateur sans users.read, colonnes internes et
+ *     auteurs des étapes pour le client : T1a, T2) ; paiement refusé pendant une pause, paiement commencé avant confirmé
+ *     (T3) ; qui prend en charge le remboursement (P1) : décision sur une absence et « Annuler et rembourser », grand livre
+ *     de la partenaire, avis par email quand une somme est reprise sur sa part (T4) ; « Je suis devant chez vous » (idée
+ *     11) ; espèces du jour et « Remis au restaurant » (idée 12) ; pause proposée (idée 13) ; /admin/services sans les
+ *     commandes (T1b).
  */
 import '../helpers/env';
 import { after, before, beforeEach, describe, test } from 'node:test';
@@ -43,6 +50,10 @@ import { POST as adminIssuePost } from '../../app/api/admin/orders/issues/[id]/r
 import { POST as quoteRoute } from '../../app/api/orders/quote/route';
 import { GET as menuGet } from '../../app/api/restaurants/[id]/menu/route';
 import { GET as meGet } from '../../app/api/auth/me/route';
+import { GET as cashGet, POST as cashPost } from '../../app/api/partner/orders/cash/route';
+import { GET as servicesGet } from '../../app/api/admin/services/route';
+import { PATCH as courierOrderPatch } from '../../app/api/courier/orders/[id]/route';
+import { deliverWebhook, providerSays } from './paiement-helpers';
 import {
     addCourier, codeOf, courierAct, n, newBuyer, newDeliveryZone, newPartner, newProduct, newShop, openOrdersService, order,
     orderBody, partnerAct, payOrder, placed, releaseUnpaid, service, startOrderPay, toReady, userClient, type Buyer, type Row, type TestPartner,
@@ -173,19 +184,25 @@ async function twoCalls(who: Buyer, id: string): Promise<void> {
 // ── A. Livreur ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 describe('A. Livreur : coordonnées, accès, invitations', () => {
-    test('téléphone seulement en route, adresse avant ; rien après la fin ; code jamais visible du livreur', async () => {
+    test('adresse et téléphone seulement en route (avant : quartier et heure) ; rien après la fin ; code jamais visible du livreur', async () => {
         const { id } = await delivered({ go: false });
         const before = await courierView(courier, id);
         assert.equal(before.status, 200, before.text);
-        const c0 = (before.body.order as Row).contact as Row;
-        assert.deepEqual([c0.address, c0.phone ?? null], ['Villa 12, route des Almadies', null], 'adresse oui, téléphone non avant le départ');
+        const o0 = before.body.order as Row;
+        const c0 = (o0.contact ?? {}) as Row;
+        // Correctif T5 (décision du client) : ni adresse, ni téléphone, ni consignes avant « Je pars » ; quartier et heure prévue
+        assert.deepEqual([c0.address ?? null, c0.phone ?? null, c0.notes ?? null], [null, null, null], 'rien du client avant le départ');
+        assert.equal(o0.zone_name, 'Plateau', 'quartier de la livraison');
+        assert.ok(o0.estimated_at || o0.scheduled_for, 'heure prévue');
         const day0 = await courierDay(courier);
         assert.doesNotMatch(day0.text, new RegExp(client.phone9), 'aucun téléphone dans la liste avant le départ');
+        assert.doesNotMatch(day0.text, /Villa 12, route des Almadies/, 'aucune adresse dans la liste avant le départ');
         assert.equal((await courierAct(courier, id, { action: 'APPEL' })).body.code, 'NOT_EN_ROUTE', 'pas d’appel compté avant le départ');
 
         assert.equal((await courierAct(courier, id, { action: 'EN_ROUTE', minutes: 15 })).status, 200);
         const during = await courierView(courier, id);
         assert.equal(((during.body.order as Row).contact as Row).phone, client.phoneE164, 'téléphone pendant la livraison');
+        assert.equal(((during.body.order as Row).contact as Row).address, 'Villa 12, route des Almadies', 'adresse pendant la livraison');
         const code = await codeOf(client, id);
         const codeRe = new RegExp(`"(?:code|handover_code)"\\s*:\\s*"${code}"`);
         assert.doesNotMatch(during.text, codeRe, 'code absent de la fiche du livreur');
@@ -589,5 +606,234 @@ describe('J. Entrée « Mes livraisons »', () => {
         const me = async (who: Buyer) => reply(await meGet(req('/api/auth/me', 'GET', who.accessToken)));
         assert.equal(((await me(courier)).body.profile as Row).courier_active, true);
         assert.equal(((await me(client)).body.profile as Row).courier_active, undefined);
+    });
+});
+
+// ── K. Correctifs après contre-vérification ───────────────────────────────────────────────────────────────────────
+
+/** Livraison en route, client absent, attente échue, passée à l'équipe. */
+async function escalatedOrder(): Promise<string> {
+    const { id } = await delivered();
+    await twoCalls(courier, id);
+    assert.equal((await courierAct(courier, id, { action: 'ABSENT' })).status, 200);
+    await sql(`UPDATE public.orders SET absent_wait_until = now() - interval '1 minute' WHERE id = $1`, [id]);
+    const t = await service.rpc('order_watch_tick');
+    assert.equal(t.error, null, t.error?.message);
+    return id;
+}
+/** Part reprise sur la partenaire pour un remboursement : écriture du grand livre (REMB-) ou créance. */
+async function partnerTaken(refundId: string): Promise<number> {
+    const [r] = await sql<{ v: string }>(
+        `SELECT (COALESCE((SELECT -amount FROM public.finance_ledger WHERE source_key = 'REMB-' || $1), 0)
+               + COALESCE((SELECT amount FROM public.finance_debts WHERE source_key = 'REMB-' || $1 || '-CREANCE'), 0))::text AS v`, [refundId]);
+    return n(r.v);
+}
+async function refundsOf(id: string): Promise<Row[]> {
+    return sql(`SELECT f.id, f.amount, f.facial_part, f.service_part, f.net_revenue_reversal, f.reason, pp.partner_payout_amount, pp.refunded_net_revenue
+                  FROM public.refunds f JOIN public.payments pp ON pp.id = f.payment_id WHERE pp.order_id = $1 ORDER BY f.created_at`, [id]);
+}
+async function closeOpen(id: string): Promise<void> {
+    const o = await order(id);
+    if (['RECUE', 'ACCEPTEE', 'EN_PREPARATION', 'PRETE', 'EN_ROUTE'].includes(String(o.order_state))) {
+        assert.equal((await rpc('order_cancel', { order_id: id, actor_id: partner.userId, origin: 'PARTENAIRE', reason: 'Fin du test des correctifs 12d' })).ok, true);
+    }
+}
+
+describe('K. Correctifs après contre-vérification', () => {
+    test('T1a, T2, T1b : REST fermée à l’administration ; client sans colonnes internes ni auteurs des étapes ; /admin/services sans commandes', async () => {
+        const { id } = await delivered({ go: false });
+        try {
+            for (const admin of [adminNone, adminPeople]) {
+                const rest = await userClient(admin.accessToken).from('orders').select('id, contact_phone, delivery_address').eq('id', id);
+                assert.ok(rest.error || (rest.data ?? []).length === 0, `administrateur par la REST : ${JSON.stringify(rest.data)}`);
+                const items = await userClient(admin.accessToken).from('order_items').select('order_id').eq('order_id', id);
+                assert.ok(items.error || (items.data ?? []).length === 0, 'lignes de la commande fermées à l’administrateur');
+            }
+            const me = userClient(client.accessToken);
+            const mine = await me.from('orders').select('id, order_state, code_hash, delivery_address').eq('id', id);
+            assert.deepEqual([mine.error, (mine.data ?? []).length], [null, 1], 'le client lit encore sa commande');
+            for (const col of ['delivery_calls', 'absent_decided_by', 'refund_payer', 'cancelled_by', 'courier_user_id', 'at_door_at', 'cash_remitted_by']) {
+                const r = await me.from('orders').select(`id, ${col}`).eq('id', id);
+                assert.ok(r.error, `${col} lisible par le client : ${JSON.stringify(r.data)}`);
+            }
+            const hist = await me.from('order_state_history').select('to_state, actor_role').eq('order_id', id);
+            assert.equal(hist.error, null, hist.error?.message);
+            assert.ok((hist.data ?? []).length > 0, 'étapes lisibles');
+            assert.ok((await me.from('order_state_history').select('actor_id').eq('order_id', id)).error, 'auteur des étapes fermé');
+            const services = await reply(await servicesGet(req('/api/admin/services?type=orders', 'GET', adminPeople.accessToken)));
+            assert.deepEqual([services.status, services.body.code, 'orders' in services.body], [410, 'ORDERS_MOVED', false], services.text);
+        } finally {
+            await closeOpen(id);
+        }
+    });
+
+    test('T3 : paiement refusé pendant une pause (même message que le devis) ; paiement commencé avant la pause : confirmé', async () => {
+        const venue = await newShop(partner);
+        const p = await newProduct(partner, venue, { price: 2_000 });
+        const early = await placed(client, orderBody(venue, [{ productId: p, quantity: 1 }]));
+        const started = await startOrderPay(client, early);
+        assert.equal(started.status, 201, JSON.stringify(started.body));
+        const late = await placed(stranger, orderBody(venue, [{ productId: p, quantity: 1 }]));
+        assert.equal((await rpc('order_venue_pause', { actor_id: partner.userId, venue_id: venue, minutes: 15 })).ok, true);
+        try {
+            const refused = await startOrderPay(stranger, late);
+            assert.deepEqual([refused.status, refused.body.code], [409, 'ORDERS_PAUSED'], JSON.stringify(refused.body));
+            assert.match(String(refused.body.error), /^Ce restaurant fait une courte pause : il reprend les commandes à \d{1,2} h \d{2}\.$/);
+            const { data: none } = await service.from('payments').select('id').eq('order_id', late);
+            assert.deepEqual(none ?? [], [], 'aucun paiement créé pendant la pause');
+            providerSays(started.payment!, 'SUCCESS');
+            assert.equal((await deliverWebhook(started.payment!)).status, 200);
+            assert.equal((await order(early)).order_state, 'RECUE', 'paiement commencé avant la pause : commande transmise');
+        } finally {
+            assert.equal((await rpc('order_venue_pause', { actor_id: partner.userId, venue_id: venue, minutes: 0 })).ok, true);
+            await closeOpen(early);
+            await releaseUnpaid(stranger.userId);
+        }
+    });
+
+    test('P1 et T4 : absence décidée à la charge de l’établissement (grand livre, email) ou d’Event Village (rien repris)', async () => {
+        const id = await escalatedOrder();
+        const bad = await rpc('order_absence_decide', { actor_id: adminRefund.userId, order_id: id, decision: 'TOUT', reason: 'Client injoignable', expected_amount: 5_250, payer: 'CLIENT' });
+        assert.equal(bad.code, 'INVALID_PAYER');
+        const pv = await reply(await adminAbsencePost(req(`/api/admin/orders/${id}/absence`, 'POST', adminRefund.accessToken, { decision: 'TOUT', reason: 'x', preview: true }), ctx(id)));
+        const [pay] = await sql<{ partner_payout_amount: string }>(`SELECT partner_payout_amount FROM public.payments WHERE order_id = $1 AND status::text = 'SUCCESS'`, [id]);
+        // 4 000 + zone 1 000 + frais 250 = 5 250 rendus ; part de l'établissement = son reversement sur le paiement
+        assert.deepEqual([pv.status, (pv.body.preview as Row).refundAmount, (pv.body.preview as Row).defaultPayer, (pv.body.preview as Row).partnerAmount],
+            [200, 5_250, 'EVENT_VILLAGE', n(pay.partner_payout_amount)], pv.text);
+        const done = await reply(await adminAbsencePost(req(`/api/admin/orders/${id}/absence`, 'POST', adminRefund.accessToken,
+            { decision: 'TOUT', reason: 'Client injoignable', expectedAmount: 5_250, payer: 'ETABLISSEMENT' }), ctx(id)));
+        assert.equal(done.status, 200, done.text);
+        assert.match(String(done.body.message), /à la charge de l’établissement/);
+        const o = await order(id);
+        assert.deepEqual([o.refund_payer, n(o.refunded_amount)], ['ETABLISSEMENT', 5_250]);
+        assert.match(String(o.cancel_reason), /remboursement à la charge de l’établissement/);
+        const [r] = await refundsOf(id);
+        assert.deepEqual([n(r.amount), n(r.facial_part)], [5_250, n(pay.partner_payout_amount)]);
+        assert.equal(await partnerTaken(String(r.id)), n(pay.partner_payout_amount), 'part reprise sur la partenaire au grand livre');
+        assert.deepEqual(await outbox(partner.userId, 'ORDER_ABSENCE_DECIDED_PRO', id), ['EMAIL', 'IN_APP', 'PUSH'], 'T4 : email quand une somme est reprise');
+        const fiche = await reply(await adminOrderGet(req(`/api/admin/orders/${id}`, 'GET', adminRefund.accessToken), ctx(id)));
+        assert.equal((fiche.body.order as Row).refund_payer, 'ETABLISSEMENT');
+
+        const id2 = await escalatedOrder();
+        const ev = await rpc('order_absence_decide', { actor_id: adminRefund.userId, order_id: id2, decision: 'TOUT', reason: 'Client injoignable', expected_amount: 5_250 });
+        assert.deepEqual([ev.ok, ev.payer], [true, 'EVENT_VILLAGE'], JSON.stringify(ev));
+        const [r2] = await refundsOf(id2);
+        assert.deepEqual([n(r2.amount), n(r2.facial_part), n(r2.service_part), n(r2.net_revenue_reversal), n(r2.refunded_net_revenue)], [5_250, 0, 5_250, 5_250, 5_250]);
+        assert.equal(await partnerTaken(String(r2.id)), 0, 'rien repris sur la partenaire');
+        assert.deepEqual([(await order(id2)).refund_payer], ['EVENT_VILLAGE']);
+        assert.deepEqual(await outbox(partner.userId, 'ORDER_ABSENCE_DECIDED_PRO', id2), ['IN_APP', 'PUSH'], 'rien repris : cloche et téléphone');
+        const again = await rpc('order_absence_decide', { actor_id: adminRefund.userId, order_id: id2, decision: 'TOUT', reason: 'Seconde fois', expected_amount: 5_250, payer: 'ETABLISSEMENT' });
+        assert.equal(again.code, 'ALREADY_DECIDED', 'une seule fois');
+        assert.equal((await refundsOf(id2)).length, 1);
+    });
+
+    test('P1 : « Annuler et rembourser » — payeur selon la cause, changeable, écrit dans le motif ; refus d’un payeur inconnu', async () => {
+        const mk = async (): Promise<string> => {
+            const p = await newProduct(partner, shop, { price: 6_000 });
+            const id = await placed(client, orderBody(shop, [{ productId: p, quantity: 1 }]));
+            await payOrder(client, id);
+            await partnerAct(partner, id, { action: 'ACCEPTER' });
+            return id;
+        };
+        const id = await mk();
+        const badPayer = await reply(await adminCancelPost(req(`/api/admin/orders/${id}/cancel`, 'POST', adminRefund.accessToken, { reason: 'Plainte confirmée', payer: 'LIVREUR' }), ctx(id)));
+        assert.deepEqual([badPayer.status, badPayer.body.code], [400, 'INVALID_PAYER'], badPayer.text);
+        const ev = await reply(await adminCancelPost(req(`/api/admin/orders/${id}/cancel`, 'POST', adminRefund.accessToken, { reason: 'Client gêné par un retard du réseau', partnerFault: false }), ctx(id)));
+        assert.equal(ev.status, 200, ev.text);
+        assert.equal((ev.body.order as Row).refundPayer, 'EVENT_VILLAGE', 'autre cause : Event Village par défaut');
+        const [r] = await refundsOf(id);
+        // 6 000 + frais 5 % 300 = 6 300
+        assert.deepEqual([n(r.amount), n(r.facial_part)], [6_300, 0]);
+        assert.equal(await partnerTaken(String(r.id)), 0);
+        assert.match(String((await order(id)).cancel_reason), /remboursement à la charge d’Event Village/);
+
+        const id2 = await mk();
+        const shop2 = await reply(await adminCancelPost(req(`/api/admin/orders/${id2}/cancel`, 'POST', adminRefund.accessToken, { reason: 'Plat servi froid, faute de l’établissement' }), ctx(id2)));
+        assert.equal((shop2.body.order as Row).refundPayer, 'ETABLISSEMENT', 'faute de l’établissement : l’établissement par défaut');
+        const [r2] = await refundsOf(id2);
+        assert.equal(await partnerTaken(String(r2.id)), n(r2.partner_payout_amount));
+        assert.equal((await order(id2)).refund_payer, 'ETABLISSEMENT');
+
+        const id3 = await mk();
+        const over = await reply(await adminCancelPost(req(`/api/admin/orders/${id3}/cancel`, 'POST', adminRefund.accessToken, { reason: 'Faute de l’établissement, geste d’Event Village', partnerFault: true, payer: 'EVENT_VILLAGE' }), ctx(id3)));
+        assert.equal((over.body.order as Row).refundPayer, 'EVENT_VILLAGE', 'choix de l’administrateur');
+        const o3 = await order(id3);
+        assert.deepEqual([o3.partner_fault, o3.refund_payer], [true, 'EVENT_VILLAGE']);
+    });
+
+    test('idée 11 : « Je suis devant chez vous » une fois, avis immédiat au client ; livreur d’une autre équipe : rien', async () => {
+        const { id } = await delivered();
+        const foreign = await reply(await courierOrderPatch(req(`/api/courier/orders/${id}`, 'PATCH', foreignCourier.accessToken, { action: 'DEVANT' }), ctx(id)));
+        assert.equal(foreign.status, 404, foreign.text);
+        const before = (await courierView(courier, id)).body.order as Row;
+        assert.deepEqual([before.can_at_door, before.at_door_at ?? null], [true, null]);
+        const first = await reply(await courierOrderPatch(req(`/api/courier/orders/${id}`, 'PATCH', courier.accessToken, { action: 'DEVANT' }), ctx(id)));
+        assert.equal(first.status, 200, first.text);
+        assert.ok((first.body.order as Row).atDoorAt);
+        const second = await reply(await courierOrderPatch(req(`/api/courier/orders/${id}`, 'PATCH', courier.accessToken, { action: 'DEVANT' }), ctx(id)));
+        assert.deepEqual([second.status, second.body.code], [409, 'ALREADY_AT_DOOR'], second.text);
+        assert.deepEqual(await outbox(client.userId, 'ORDER_COURIER_AT_DOOR', id), ['IN_APP', 'PUSH', 'SMS'], 'un avis, trois canaux');
+        const after = (await courierView(courier, id)).body.order as Row;
+        assert.deepEqual([after.can_at_door, typeof after.at_door_at], [false, 'string']);
+        const code = await codeOf(client, id);
+        assert.equal((await courierAct(courier, id, { action: 'REMETTRE', code })).status, 200);
+    });
+
+    test('idée 12 : espèces du jour du livreur ; « Remis au restaurant » par la partenaire, montant écrit, une fois ; aucune écriture d’argent', async () => {
+        const { id } = await delivered({ payment: 'ACOMPTE', price: 5_000 });
+        const code = await codeOf(client, id);
+        assert.equal((await courierAct(courier, id, { action: 'REMETTRE', code, balanceReceived: true })).status, 200);
+        const [ledger0] = await sql<{ c: string }>(`SELECT count(*)::text AS c FROM public.finance_ledger l JOIN public.payments p ON p.id = l.payment_id WHERE p.order_id = $1`, [id]);
+        // 5 000 + zone 1 000 = 6 000 ; acompte 30 % = 1 800 ; reste en espèces 4 200
+        const day = await courierDay(courier);
+        const cash = day.body.cash as Row;
+        const item = ((cash.items as Row[]) ?? []).find((x) => x.id === id);
+        assert.deepEqual([n(item?.amount), item?.remitted_at ?? null], [4_200, null], JSON.stringify(cash));
+        assert.ok(n(cash.due_total) >= 4_200);
+        const list = await reply(await cashGet(req('/api/partner/orders/cash', 'GET', partner.accessToken)));
+        const entry = ((list.body.couriers as Row[]) ?? []).find((c) => c.courier_id === courier.userId && c.venue_id === shop);
+        assert.ok(entry, list.text);
+        assert.equal(entry!.courier_name, 'Moussa D.', 'prénom et initiale');
+        const due = n(entry!.due);
+        assert.ok(((entry!.orders as Row[]) ?? []).some((x) => x.id === id && n(x.amount) === 4_200));
+        const other = await reply(await cashGet(req('/api/partner/orders/cash', 'GET', partnerB.accessToken)));
+        assert.equal(((other.body.couriers as Row[]) ?? []).some((c) => c.venue_id === shop), false, 'une autre partenaire ne voit rien');
+        const wrong = await reply(await cashPost(req('/api/partner/orders/cash', 'POST', partner.accessToken, { courierId: courier.userId, venueId: shop, expectedAmount: due - 1 })));
+        assert.deepEqual([wrong.status, wrong.body.code, n(wrong.body.amount)], [409, 'AMOUNT_CHANGED', due], wrong.text);
+        const foreign = await reply(await cashPost(req('/api/partner/orders/cash', 'POST', partnerB.accessToken, { courierId: courier.userId, venueId: shop, expectedAmount: due })));
+        assert.equal(foreign.status, 404, foreign.text);
+        const both = await Promise.all([1, 2].map(async () => reply(await cashPost(req('/api/partner/orders/cash', 'POST', partner.accessToken, { courierId: courier.userId, venueId: shop, expectedAmount: due })))));
+        assert.deepEqual(both.map((r) => r.status).sort(), [200, 409], JSON.stringify(both.map((r) => r.body)));
+        assert.equal(both.map((r) => r.body.code).find(Boolean), 'NOTHING_TO_REMIT');
+        const o = await order(id);
+        assert.deepEqual([typeof o.cash_remitted_at, o.cash_remitted_by], ['string', partner.userId]);
+        const day2 = (await courierDay(courier)).body.cash as Row;
+        assert.equal(n(((day2.venues as Row[]) ?? []).find((v) => v.venue_id === shop)?.due), 0, 'plus rien à remettre');
+        assert.ok(n(((day2.venues as Row[]) ?? []).find((v) => v.venue_id === shop)?.remitted) >= 4_200, 'remis aujourd’hui');
+        const [ledger1] = await sql<{ c: string }>(`SELECT count(*)::text AS c FROM public.finance_ledger l JOIN public.payments p ON p.id = l.payment_id WHERE p.order_id = $1`, [id]);
+        assert.equal(ledger1.c, ledger0.c, 'aucune écriture du grand livre de plus');
+    });
+
+    test('idée 13 : pause proposée quand une commande attend une réponse depuis plus de 10 minutes, jamais automatique', async () => {
+        const venue = await newShop(partner);
+        const p = await newProduct(partner, venue, { price: 1_800 });
+        const id = await placed(client, orderBody(venue, [{ productId: p, quantity: 1 }]));
+        await payOrder(client, id);
+        try {
+            const read = async (): Promise<Row | undefined> => ((((await reply(await pauseGet(req('/api/partner/orders/pause', 'GET', partner.accessToken)))).body.venues as Row[]) ?? [])
+                .find((v) => v.id === venue));
+            assert.equal((await read())?.suggest_pause ?? null, null, 'pas avant 10 minutes');
+            await sql(`UPDATE public.orders SET received_at = now() - interval '11 minutes' WHERE id = $1`, [id]);
+            const v = await read();
+            assert.deepEqual([v?.suggest_pause, typeof v?.waiting_since, v?.paused_until ?? null], [true, 'string', null], JSON.stringify(v));
+            const { data: ve } = await service.from('venues').select('orders_paused_until').eq('id', venue).single();
+            assert.equal(ve?.orders_paused_until ?? null, null, 'jamais de pause automatique');
+            assert.equal((await reply(await pausePost(req('/api/partner/orders/pause', 'POST', partner.accessToken, { venueId: venue, minutes: 15 })))).status, 200);
+            const v2 = await read();
+            assert.deepEqual([v2?.suggest_pause ?? null, typeof v2?.paused_until], [null, 'string'], 'en pause : plus de proposition');
+        } finally {
+            await rpc('order_venue_pause', { actor_id: partner.userId, venue_id: venue, minutes: 0 });
+            await closeOpen(id);
+        }
     });
 });

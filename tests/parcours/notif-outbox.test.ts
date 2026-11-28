@@ -202,13 +202,16 @@ const EXPECTED_REGISTRY: RegistryRow[] = [
     ess('ORDER_CLIENT_ABSENT', [I, P, M, S], 'CLIENT', 'A'),
     ess('ORDER_CLIENT_ABSENT_PRO', [I, P], 'PARTNER', 'A'),
     ess('ORDER_ABSENCE_DECIDED', [I, P, M, S], 'CLIENT', 'A'),
-    ess('ORDER_ABSENCE_DECIDED_PRO', [I, P], 'PARTNER', 'A'),
+    // Lot 12d, correctifs après contre-vérification (T4, modification signalée au rapport) : email aussi
+    ess('ORDER_ABSENCE_DECIDED_PRO', [I, P, M], 'PARTNER', 'A'),
     ess('ORDER_ISSUE_PRO', [I, P], 'PARTNER', 'A'),
     ess('ORDER_ISSUE_CLOSED', [I, P], 'CLIENT', 'A'),
     ess('ORDER_CLOSURE_ORDERS', [I, P], 'PARTNER', 'B'),
     ess('ORDER_PAUSE_ENDED', [I, P], 'PARTNER', 'B'),
     ess('ADMIN_ORDER_ABSENT', [I, M], 'ADMIN', 'B', 'refunds.manage'),
     ess('ADMIN_ORDER_ISSUE', [I, M], 'ADMIN', 'B', 'refunds.manage'),
+    // Lot 12d, correctifs après contre-vérification (idée 11, ajout signalé au rapport)
+    ess('ORDER_COURIER_AT_DOOR', [I, P, S], 'CLIENT', 'A'),
     ess('PROMOTION_DECIDED', [I, M, P, S], 'PARTNER', 'B'), // G.49
     ess('CONTROLLER_ASSIGNED', [I, P, S, M], 'CONTROLLER', 'B'), // G.49
     ess('CONTROLLER_UNASSIGNED', [I, P, S, M], 'CONTROLLER', 'B'), // G.49

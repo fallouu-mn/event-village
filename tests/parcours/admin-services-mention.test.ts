@@ -4,7 +4,7 @@
  * (arbre syntaxique, commentaires exclus). L'affichage réel est prouvé par la capture admin-services-desactive
  * (agent E2E, contrat 15.6).
  *  1. la page importe useFeatureFlags de lib/features/client et l'appelle ;
- *  2. chaque onglet de catalogue a sa clé : salles → halls, tables → tables, produits et commandes → orders ;
+ *  2. chaque onglet de catalogue a sa clé : salles → halls, tables → tables, produits → orders ;
  *     l'onglet Événements n'en a pas (la billetterie n'a pas d'interrupteur) ;
  *  3. bandeau StatusBanner neutre, titre et texte exacts ;
  *  4. bandeau sous condition de l'interrupteur de l'onglet, et rien tant que les interrupteurs ne sont pas lus
@@ -14,6 +14,9 @@
  *
  * Rouge avant correctif (fix(8.2o)) : 1 à 5, app/admin/services/page.tsx ne lit aucun interrupteur.
  * Vert dès l'écriture (garde-fou, signalé) : 6. Aucune écriture en base : pas d'appel d'invariants, écart signalé.
+ * Lot 12d, correctifs après contre-vérification (modification signalée au rapport) : l'onglet « Commandes » est retiré
+ * (en erreur depuis le 12a, et capable de servir les données personnelles des clients : T1b) ; la page renvoie vers
+ * /admin/orders. Onglets, correspondances et contrat de l'API attendus sans « commandes ».
  */
 import '../helpers/env';
 import { describe, test } from 'node:test';
@@ -23,7 +26,7 @@ import path from 'node:path';
 import ts from 'typescript';
 
 const PAGE = 'app/admin/services/page.tsx';
-const EXPECTED_FLAGS: Record<string, string> = { salles: 'halls', tables: 'tables', produits: 'orders', commandes: 'orders' };
+const EXPECTED_FLAGS: Record<string, string> = { salles: 'halls', tables: 'tables', produits: 'orders' };
 const BANNER_TITLE = 'Service désactivé';
 const BANNER_TEXT = 'Ce service est fermé par son interrupteur : il est masqué au public. Les données restent consultables ici.';
 
@@ -169,7 +172,7 @@ describe('8.2 o — /admin/services : mention « Service désactivé » (contrat
         assert.equal(flagVariables().length, 1, `${PAGE} : un seul appel de useFeatureFlags() affecté à une variable attendu (trouvés : ${JSON.stringify(flagVariables())})`);
     });
 
-    test('chaque onglet de catalogue a sa clé : salles → halls, tables → tables, produits et commandes → orders ; Événements n’en a aucune', () => {
+    test('chaque onglet de catalogue a sa clé : salles → halls, tables → tables, produits → orders ; Événements n’en a aucune', () => {
         const tabs = stringArray('TAB_IDS');
         assert.ok(tabs, `${PAGE} : TAB_IDS introuvable`);
         const { map } = flagMap();
@@ -227,13 +230,13 @@ describe('8.2 o — /admin/services : mention « Service désactivé » (contrat
     });
 
     test('garde-fou : onglets, libellés et types demandés à /api/admin/services inchangés', () => {
-        assert.deepEqual(stringArray('TAB_IDS'), ['evenements', 'salles', 'tables', 'produits', 'commandes'], 'onglets de la page');
+        assert.deepEqual(stringArray('TAB_IDS'), ['evenements', 'salles', 'tables', 'produits'], 'onglets de la page');
         const labels = (nodesOf(source, (n) => ts.isVariableDeclaration(n) && n.name.getText(source) === 'TABS') as ts.VariableDeclaration[])
             .flatMap((d) => nodesOf(d, ts.isObjectLiteralExpression) as ts.ObjectLiteralExpression[])
             .map((o) => o.properties.filter(ts.isPropertyAssignment).find((p) => p.name.getText(source) === 'label'))
             .map((p) => stringValue(p?.initializer));
-        assert.deepEqual(labels, ['Événements', 'Salles de fête', 'Restaurants et tables', 'Produits et traiteurs', 'Commandes'], 'libellés des onglets (TabItem n’a qu’un libellé, la mention est un bandeau)');
+        assert.deepEqual(labels, ['Événements', 'Salles de fête', 'Restaurants et tables', 'Produits et traiteurs'], 'libellés des onglets (TabItem n’a qu’un libellé, la mention est un bandeau)');
         const api = stringMaps().find((m) => m.name === 'API_TYPE');
-        assert.deepEqual(api?.map, { salles: 'halls', tables: 'tables', produits: 'products', commandes: 'orders' }, 'contrat de GET /api/admin/services inchangé (L59)');
+        assert.deepEqual(api?.map, { salles: 'halls', tables: 'tables', produits: 'products' }, 'contrat de GET /api/admin/services (L59), sans les commandes (lot 12d)');
     });
 });

@@ -582,4 +582,8 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'components/orders/partner/catalog/AllergensPicker.tsx',
     'components/orders/client/tracking/IssueReport.tsx',
     'components/orders/client/menu/DishFacts.tsx',
+    // Lot 12d, correctifs après contre-vérification : invitations du livreur (lien du SMS du lot avis), espèces des livreurs
+    'app/courier/invitations/page.tsx',
+    'components/orders/courier/CourierInvitations.tsx',
+    'components/orders/partner/orders/CourierCash.tsx',
 ];

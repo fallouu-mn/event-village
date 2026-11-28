@@ -1,8 +1,9 @@
 /**
  * Lot 12d — contrôles sans base (lecture des migrations, du catalogue et des écrans).
  *
- *  S1 Recopies : chacune des 6 fonctions recopiées par le lot (order_view, order_close_apply, order_payable_refusal,
- *     order_quote, order_create_checked, order_venue_menu) l'est UNE seule fois dans les migrations du lot (fichiers « _l12d_ ») et
+ *  S1 Recopies : chacune des 7 fonctions recopiées par le lot (order_view, order_close_apply, order_payable_refusal,
+ *     order_quote, order_create_checked, order_venue_menu ; order_refund_payment depuis les correctifs après
+ *     contre-vérification, P1) l'est UNE seule fois dans les migrations du lot (fichiers « _l12d_ ») et
  *     garde chaque ligne de sa dernière définition antérieure (commentaires et blancs retirés, espaces réduits), sauf les
  *     lignes remplacées déclarées ici avec leurs remplaçantes (qui doivent y être).
  *  S2 Fonctions jamais recopiées par le lot : order_courier_action, order_courier_respond, order_courier_remove (avis A6
@@ -12,10 +13,12 @@
  *  S3 Fonctions nouvelles : absentes de toute migration antérieure ; publiques au seul rôle de service, aides private à
  *     aucun rôle (REVOKE … FROM PUBLIC, anon, authenticated[, service_role] et GRANT … TO service_role).
  *  S4 Migrations sans BEGIN ni COMMIT ; types d'avis du lot : registre SQL = catalogue (canaux, public, nuit, droit).
- *  S5 SMS des avis du lot (ORDER_CLIENT_ABSENT, ORDER_ABSENCE_DECIDED) : un segment GSM-7 au pire cas ; aucun nom de
+ *  S5 SMS des avis du lot (ORDER_CLIENT_ABSENT, ORDER_ABSENCE_DECIDED, ORDER_COURIER_AT_DOOR) : un segment GSM-7 au pire cas ; aucun nom de
  *     famille entier dans un avis (prénom et initiale) ; aucun code de remise.
  *  S6 Écrans du lot : aucune lecture REST des commandes, des signalements ni des produits ; aucun montant additionné ou
  *     soustrait dans le navigateur (montants lus tels quels).
+ *  S7 (correctifs après contre-vérification) : /admin/services ne lit plus les commandes (ni la page, ni la route) ;
+ *     page /courier/invitations (lien du SMS d'invitation du lot avis) ; liens des avis nouveaux vers des pages présentes.
  */
 import '../helpers/env';
 import { describe, test } from 'node:test';
@@ -37,15 +40,19 @@ const RECOPIED: Array<{ schema: 'public' | 'private'; name: string; from: string
     { schema: 'public', name: 'order_quote', from: '20261130000004_l12a_devis_commande.sql' },
     { schema: 'public', name: 'order_create_checked', from: '20261226000003_l12b_garde_prix.sql' },
     { schema: 'public', name: 'order_venue_menu', from: '20261226000002_l12b_carte_des_plats.sql' },
+    // Correctifs après contre-vérification (P1) : payeur du remboursement décidé par l'équipe
+    { schema: 'private', name: 'order_refund_payment', from: '20261130000006_l12a_etapes.sql' },
 ];
 
 /** Lignes remplacées par le lot : ligne d'origine → lignes qui la remplacent (même sens, lot 12d en plus). */
 const REPLACED: Record<string, Record<string, string[]>> = {
     order_view: {
         'cu.first_name AS courier_first_name': ['cu.first_name AS courier_first_name, ve.address AS venue_address'],
+        // Correctif T5 : adresse, téléphone et consignes pour le livreur seulement en route
         "'address', o.delivery_address, 'phone', o.contact_phone, 'notes', o.delivery_notes)) END,": [
-            "'address', o.delivery_address, 'phone', CASE WHEN v_as <> 'COURIER' OR o.order_state = 'EN_ROUTE' THEN o.contact_phone END,",
-            "'notes', o.delivery_notes)) END,",
+            "'address', CASE WHEN v_as <> 'COURIER' OR o.order_state = 'EN_ROUTE' THEN o.delivery_address END,",
+            "'phone', CASE WHEN v_as <> 'COURIER' OR o.order_state = 'EN_ROUTE' THEN o.contact_phone END,",
+            "'notes', CASE WHEN v_as <> 'COURIER' OR o.order_state = 'EN_ROUTE' THEN o.delivery_notes END)) END,",
         ],
     },
 };
@@ -62,6 +69,8 @@ const NEW_PUBLIC = [
     'order_courier_day', 'order_courier_invitation_view', 'order_delivery_step', 'order_watch_tick', 'order_absence_decide',
     'order_issue_report', 'order_issue_close', 'order_admin_list', 'order_admin_view', 'order_closure_orders', 'order_closure_keep',
     'order_venue_pause', 'order_partner_pauses', 'order_product_details_set',
+    // correctifs après contre-vérification (migration 07)
+    'order_admin_cancel', 'order_partner_cash', 'order_cash_remit',
 ];
 const NEW_PRIVATE = [
     'order_person_short', 'order_courier_status_notify', 'order_admin_allowed', 'order_admin_role', 'order_closure_hits', 'order_closure_notify',
@@ -86,7 +95,7 @@ const lines = (body: string): string[] => body.split(/\r?\n/).map((l) => l.repla
 const lotText = (): string => FILES.filter(LOT).map((f) => readFileSync(join(MIGRATIONS, f), 'utf8')).join('\n');
 
 describe('l12d — contrôles sans base', () => {
-    test('S1 — 6 recopies : une seule chacune, depuis la dernière définition, aucune ligne perdue (remplacements déclarés)', () => {
+    test('S1 — 7 recopies : une seule chacune, depuis la dernière définition, aucune ligne perdue (remplacements déclarés)', () => {
         const report: string[] = [];
         for (const r of RECOPIED) {
             const defs = definitions(r.schema, r.name);
@@ -151,7 +160,7 @@ describe('l12d — contrôles sans base', () => {
         }
         const sql = readFileSync(join(MIGRATIONS, FILES.find((f) => f.includes('_l12d_avis'))!), 'utf8');
         const rows = [...sql.matchAll(/\('([A-Z_]+)',\s*'ESSENTIAL', NULL, ARRAY\[([^\]]*)\],\s*'([A-Z]+)',\s*'([A-Z]+)', FALSE, (NULL|'[a-z.]+'),\s*'([A-Z]+)'\)/g)];
-        assert.equal(rows.length, 13, 'treize types');
+        assert.equal(rows.length, 14, 'quatorze types (13 du lot, ORDER_COURIER_AT_DOOR des correctifs)');
         for (const m of rows) {
             const tpl = (NOTIFICATION_CATALOG as Record<string, { channels: readonly string[]; audience: string; suspendedPolicy: string; nightPolicy: string; adminPermission: string | null }>)[m[1]];
             assert.ok(tpl, `${m[1]} absent du catalogue`);
@@ -166,7 +175,7 @@ describe('l12d — contrôles sans base', () => {
         const name = 'Chez Fatou’s « Grill » — cuisine du Sénégal 🍲 et Ελληνικά, ça marche très bien au bord de la mer, Ngor Almadies';
         const worst = { venue_name: name, partner_name: name, zone_name: name, items_count: 2_970, goods_total: big, paid_amount: big, balance_due: big, reason: 'x'.repeat(300) };
         const bad: string[] = [];
-        for (const type of ['ORDER_CLIENT_ABSENT', 'ORDER_ABSENCE_DECIDED']) {
+        for (const type of ['ORDER_CLIENT_ABSENT', 'ORDER_ABSENCE_DECIDED', 'ORDER_COURIER_AT_DOOR']) {
             const tpl = (NOTIFICATION_CATALOG as Record<string, { sample: object }>)[type];
             for (const refund of [0, 1, big]) {
                 for (const mode of ['LIVRAISON', 'RETRAIT', 'SUR_PLACE']) {
@@ -181,7 +190,7 @@ describe('l12d — contrôles sans base', () => {
         assert.match(JSON.stringify(answered), /Moussa D\./);
         // Le nom court vient de la base (private.order_person_short) : jamais le nom entier
         assert.match(lotText(), /upper\(left\(btrim\(p_last\), 1\)\) \|\| '\.'/);
-        for (const type of Object.keys(NOTIFICATION_CATALOG).filter((t) => /^(ORDER_(COURIER_(ANSWERED|REMOVED|RETURN)|CLIENT_ABSENT|ABSENCE|ISSUE|CLOSURE|PAUSE)|ADMIN_ORDER_(ABSENT|ISSUE))/.test(t))) {
+        for (const type of Object.keys(NOTIFICATION_CATALOG).filter((t) => /^(ORDER_(COURIER_(ANSWERED|REMOVED|RETURN|AT_DOOR)|CLIENT_ABSENT|ABSENCE|ISSUE|CLOSURE|PAUSE)|ADMIN_ORDER_(ABSENT|ISSUE))/.test(t))) {
             const tpl = (NOTIFICATION_CATALOG as Record<string, { sample: object; channels: readonly string[] }>)[type];
             for (const ch of tpl.channels.filter((c) => c !== 'EMAIL')) {
                 const text = JSON.stringify(renderNotification(type as never, ch as never, { ...tpl.sample, code: '7351', handover_code: '7351' } as never, { appUrl: 'https://eventvillage.sn' }));
@@ -191,7 +200,8 @@ describe('l12d — contrôles sans base', () => {
     });
 
     test('S6 — écrans du lot : aucune lecture REST des commandes ni des produits, aucun calcul de montant', () => {
-        const dirs = ['app/courier', 'components/orders/courier', 'app/admin/orders'];
+        const dirs = ['app/courier', 'components/orders/courier', 'app/admin/orders', 'components/orders/admin'];
+        const extra = ['components/orders/partner/orders/CourierCash.tsx', 'components/orders/partner/orders/OrdersPause.tsx'];
         const files: string[] = [];
         const walk = (d: string): void => {
             const abs = join(ROOT, d);
@@ -203,6 +213,7 @@ describe('l12d — contrôles sans base', () => {
             }
         };
         dirs.forEach(walk);
+        files.push(...extra);
         assert.ok(files.length >= 4, `écrans du lot trouvés : ${files.join(', ')}`);
         const hits: string[] = [];
         for (const f of files) {
@@ -212,5 +223,19 @@ describe('l12d — contrôles sans base', () => {
         }
         console.log(`[L12D] S6 ${files.length} fichiers ; ${JSON.stringify(hits)}`);
         assert.deepEqual(hits, []);
+    });
+
+    test('S7 — /admin/services sans commandes ; page /courier/invitations ; liens des avis nouveaux', () => {
+        const page = readFileSync(join(ROOT, 'app/admin/services/page.tsx'), 'utf8');
+        assert.doesNotMatch(page, /['"]commandes['"]|type=orders/, 'page /admin/services : plus d’onglet des commandes');
+        assert.match(page, /\/admin\/orders/, 'lien vers la page des commandes');
+        // GET seulement : la modération (PATCH) lit l'état d'une commande jamais payée, sans donnée du client
+        const full = readFileSync(join(ROOT, 'app/api/admin/services/route.ts'), 'utf8');
+        const route = full.slice(full.indexOf('export async function GET'), full.indexOf('export async function PATCH'));
+        assert.doesNotMatch(route, /from\('orders'\)\s*\.select/, 'route /api/admin/services : aucune lecture des commandes');
+        assert.ok(existsSync(join(ROOT, 'app/courier/invitations/page.tsx')), 'page /courier/invitations');
+        const atDoor = renderNotification('ORDER_COURIER_AT_DOOR' as never, 'IN_APP' as never,
+            (NOTIFICATION_CATALOG as Record<string, { sample: object }>).ORDER_COURIER_AT_DOOR.sample as never, { appUrl: 'https://eventvillage.sn' });
+        assert.match(JSON.stringify(atDoor), /\/orders\//, 'avis « devant chez vous » : lien vers le suivi de la commande');
     });
 });

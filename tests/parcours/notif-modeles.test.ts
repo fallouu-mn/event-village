@@ -337,13 +337,16 @@ const EXPECTED: ExpectedType[] = [...lot9bisExpected(), ...lot9terExpected(), ..
     ess('ORDER_CLIENT_ABSENT', [I, P, M, S], 'CLIENT', 'A', 'ORDER', ['/orders/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Le livreur n’arrive pas à vous joindre'),
     ess('ORDER_CLIENT_ABSENT_PRO', [I, P], 'PARTNER', 'A', 'ORDER', ['/partner/orders/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Client absent'),
     ess('ORDER_ABSENCE_DECIDED', [I, P, M, S], 'CLIENT', 'A', 'ORDER', ['/orders/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Commande non livrée'),
-    ess('ORDER_ABSENCE_DECIDED_PRO', [I, P], 'PARTNER', 'A', 'ORDER', ['/partner/orders/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Absence du client : décision'),
+    // Lot 12d, correctifs après contre-vérification (T4, modification signalée au rapport) : email aussi
+    ess('ORDER_ABSENCE_DECIDED_PRO', [I, P, M], 'PARTNER', 'A', 'ORDER', ['/partner/orders/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Absence du client : décision'),
     ess('ORDER_ISSUE_PRO', [I, P], 'PARTNER', 'A', 'ORDER', ['/partner/orders/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Problème signalé'),
     ess('ORDER_ISSUE_CLOSED', [I, P], 'CLIENT', 'A', 'ORDER', ['/orders/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Signalement traité'),
     ess('ORDER_CLOSURE_ORDERS', [I, P], 'PARTNER', 'B', 'ORDER', ['/partner/tables/edition/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59/fermetures?fermeture=a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Commandes pendant la fermeture'),
     ess('ORDER_PAUSE_ENDED', [I, P], 'PARTNER', 'B', 'ORDER', ['/partner/orders?etablissement=a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Commandes reprises'),
     ess('ADMIN_ORDER_ABSENT', [I, M], 'ADMIN', 'B', 'ORDER', ['/admin/orders/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Absence à décider', 'refunds.manage'),
     ess('ADMIN_ORDER_ISSUE', [I, M], 'ADMIN', 'B', 'ORDER', ['/admin/orders/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Signalements à traiter', 'refunds.manage'),
+    // Lot 12d, correctifs après contre-vérification (idée 11, ajout signalé au rapport) : « Je suis devant chez vous »
+    ess('ORDER_COURIER_AT_DOOR', [I, P, S], 'CLIENT', 'A', 'ORDER', ['/orders/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Votre livreur est arrivé'),
     ess('PROMOTION_DECIDED', [I, M, P, S], 'PARTNER', 'B', 'PROMOTION', [PE], /^Mise en avant (acceptée|refusée)$/), // G.49
     ess('CONTROLLER_ASSIGNED', [I, P, S, M], 'CONTROLLER', 'B', 'CONTROLLER', ['/controller/scanner'], 'Nouvelle affectation'), // G.49 (11.3, minimum)
     ess('CONTROLLER_UNASSIGNED', [I, P, S, M], 'CONTROLLER', 'B', 'CONTROLLER', ['/controller/scanner'], 'Affectation retirée'), // G.49 (11.3, minimum)
@@ -1211,6 +1214,9 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
                 "Event Village : commande CMD-261205-A1B2 non livrée, client absent. Remboursement de 5 250 F CFA en cours."],
             ["ORDER_ABSENCE_DECIDED", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000, "refund_amount": 0}, [],
                 "Event Village : commande CMD-261205-A1B2 non livrée, client absent. Aucun remboursement : motif dans l'application."],
+            // Lot 12d, correctifs après contre-vérification (idée 11, ajout signalé au rapport)
+            ["ORDER_COURIER_AT_DOOR", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000}, [],
+                "Event Village : votre livreur est devant chez vous avec la commande CMD-261205-A1B2. Donnez-lui votre code de remise."],
             ["PRODUCT_DECISION_SMS", {"product_name": "Bissap et bière", "decision": "AUTORISE", "partner_box": false}, [],
                 "Event Village : produit \"Bissap et bière\" vérifié : il se commande en ligne."],
             ["PRODUCT_DECISION_SMS", {"product_name": "Bissap et bière", "decision": "AUTORISE", "partner_box": true}, [],
