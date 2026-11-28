@@ -71,7 +71,7 @@ describe('cv12a — contrôles sans base', () => {
         for (const name of RECOPIED) {
             const defs = definitions(name);
             const mainDef = defs.filter((d) => d.file < FIRST_12A).at(-1);
-            const lotDefs = defs.filter((d) => d.file >= FIRST_12A);
+            const lotDefs = defs.filter((d) => d.file >= FIRST_12A && d.file < '20261201'); // lot 13-0 : borne haute, fin du 12a (20261130000001 à 008)
             assert.ok(mainDef, `${name} : aucune définition de main`);
             assert.equal(lotDefs.length, 1, `${name} : une seule recopie dans le lot (${lotDefs.map((d) => d.file).join(', ')})`);
             const lot = new Map<string, number>();

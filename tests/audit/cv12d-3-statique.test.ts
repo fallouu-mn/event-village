@@ -104,7 +104,7 @@ describe('S1-S2. Contournements et recopies', () => {
         const all = readdirSync(MIG).filter((f) => f.endsWith('.sql')).sort();
         for (const [name, source, replaced] of cases) {
             const defs = all.filter((f) => readFileSync(join(MIG, f), 'utf8').includes(`CREATE OR REPLACE FUNCTION ${name}(`));
-            const before = defs.filter((f) => !f.includes('_l12d_'));
+            const before = defs.filter((f) => f < lot[0]); // lot 13-0 : définitions d'avant le premier fichier du 12d seulement (12d : 20261228000001 à 007)
             assert.equal(before[before.length - 1], source, `${name} : dernière définition avant le lot`);
             const inLot = defs.filter((f) => f.includes('_l12d_'));
             assert.equal(inLot.length, 1, `${name} : une seule recopie (${inLot.join(', ')})`);

@@ -65,7 +65,7 @@ describe('S1 — recopies', () => {
             const all = defs(name);
             const inLot = all.filter((d) => LOT(d.file));
             assert.equal(inLot.length, 1, `${inLot.length} recopies dans le lot`);
-            const previous = all.filter((d) => !LOT(d.file)).at(-1)!;
+            const previous = all.filter((d) => d.file < '20261224000001').at(-1)!; // lot 13-0 : définitions d'avant le lot seulement (12c : 20261224000001 à 005)
             const now = new Set(norm(inLot[0].body));
             const lost = norm(previous.body).filter((l) => !now.has(l) && !(REPLACED[name] ?? []).includes(l));
             assert.deepEqual(lost, [], `${name} : lignes de ${previous.file} absentes de la recopie`);
