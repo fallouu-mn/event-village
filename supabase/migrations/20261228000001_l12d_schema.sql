@@ -25,7 +25,9 @@
 --     20261130000003_l12a_commandes_schema.sql:385-392 sans « OR public.is_admin() » (l'administration lit par
 --     order_admin_list et order_admin_view, nom, numéro et adresse du client avec users.read seulement) ; droits par
 --     colonne pour authenticated sur orders (ni les colonnes du lot, ni les auteurs des étapes : cancelled_by,
---     onsite_recorded_by, courier_user_id) et sur order_state_history (sans actor_id) ; anon : rien.
+--     onsite_recorded_by, courier_user_id) et sur order_state_history (sans actor_id) ; sur orders, mêmes colonnes pour
+--     anon (aucune règle de lecture pour anon : aucune ligne ; le droit garde valides les abonnements temps réel qui mêlent
+--     orders et une table publique sur un même canal : tests/parcours/dette-publication-reservations.test.ts, run 828).
 -- Rejouable : ADD COLUMN IF NOT EXISTS, CREATE TABLE IF NOT EXISTS, DROP … IF EXISTS puis ADD, index IF NOT EXISTS.
 -- Aucun BEGIN ni COMMIT.
 -- ============================================================================
@@ -181,7 +183,7 @@ BEGIN
                                'absent_escalated_at', 'absent_decision', 'absent_decided_at', 'absent_decided_by',
                                'refund_payer', 'at_door_at', 'cash_remitted_at', 'cash_remitted_by',
                                'cancelled_by', 'onsite_recorded_by', 'courier_user_id');
-    EXECUTE format('GRANT SELECT (%s) ON public.orders TO authenticated', v_cols);
+    EXECUTE format('GRANT SELECT (%s) ON public.orders TO anon, authenticated', v_cols);
 
     REVOKE SELECT ON public.order_state_history FROM PUBLIC, anon, authenticated;
     SELECT string_agg(quote_ident(column_name), ', ' ORDER BY ordinal_position) INTO v_cols

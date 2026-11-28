@@ -186,7 +186,12 @@ async function seed(superadmin: string): Promise<Seeded> {
     };
     // Paiement en ligne sans opérateur : créé puis confirmé par les fonctions en base (rôle de service, base locale du job)
     const pay = async (who: ControllerAccount, o: Ref): Promise<void> => {
-        const created = await rpcOk('order_payment_create', { client_id: who.userId, order_id: o.id, operator: 'WAVE', payer_phone: who.local });
+        // Identifiants comme la route (lib/orders/order-payment.service.ts : TX-EV-…, ORD-EV-…)
+        const suffix = `${Date.now()}-${randomUUID().slice(0, 8)}`;
+        const created = await rpcOk('order_payment_create', {
+            client_id: who.userId, order_id: o.id, operator: 'WAVE', payer_phone: who.local,
+            transaction_id: `TX-EV-${suffix}`, external_order_id: `ORD-EV-${suffix}`,
+        });
         const { data, error } = await service.rpc('order_payment_confirm', { p_payment_id: created.payment_id, p_source: 'E2E_L12D' });
         const result = (data as Record<string, unknown> | null)?.result;
         if (error || result !== 'CONFIRMED') throw new Error(`[l12d] paiement de ${o.number} : ${error?.message ?? JSON.stringify(data)}`);

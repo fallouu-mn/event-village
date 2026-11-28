@@ -660,7 +660,7 @@ describe('K. Correctifs après contre-vérification', () => {
             assert.equal(hist.error, null, hist.error?.message);
             assert.ok((hist.data ?? []).length > 0, 'étapes lisibles');
             assert.ok((await me.from('order_state_history').select('actor_id').eq('order_id', id)).error, 'auteur des étapes fermé');
-            const services = await reply(await servicesGet(req('/api/admin/services?type=orders', 'GET', adminPeople.accessToken)));
+            const services = await reply(await servicesGet(req('/api/admin/services?type=orders', 'GET', adminNone.accessToken)));
             assert.deepEqual([services.status, services.body.code, 'orders' in services.body], [410, 'ORDERS_MOVED', false], services.text);
         } finally {
             await closeOpen(id);

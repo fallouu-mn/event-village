@@ -6,8 +6,8 @@
  * PUBLIC) ; aides du schéma private à aucun rôle de l'API (clé de service comprise) ; tables nouvelles (order_issues,
  * order_closure_keeps) fermées à anon et authenticated ; colonnes nouvelles de products (allergens, spice_level) non
  * lisibles par la REST (droits par colonne du lot 12c). Correctifs après contre-vérification : orders lisible par
- * authenticated sans les colonnes internes du lot ni les auteurs des étapes (droits par colonne), order_state_history
- * sans actor_id, anon : rien ; règle orders_read sans lecture par un administrateur (T1a, T2). Les recopies (aucune ligne
+ * authenticated (et anon, sans aucune règle de lecture) sans les colonnes internes du lot ni les auteurs des étapes
+ * (droits par colonne), order_state_history sans actor_id ; règle orders_read sans lecture par un administrateur (T1a, T2). Les recopies (aucune ligne
  * perdue) sont contrôlées sans base par tests/parcours/l12d-statique.test.ts.
  */
 import '../helpers/env';
@@ -96,7 +96,8 @@ describe('Lot 12d — migrations', () => {
                 `SELECT column_name AS col, has_column_privilege('anon', 'public.orders', column_name, 'SELECT') AS anon,
                         has_column_privilege('authenticated', 'public.orders', column_name, 'SELECT') AS auth
                    FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'orders' ORDER BY column_name`);
-            for (const r of ord) assert.deepEqual([r.col, r.anon, r.auth], [r.col, false, !ORDERS_CLOSED.includes(r.col)]);
+            // anon : mêmes colonnes (aucune règle de lecture pour anon : aucune ligne)
+            for (const r of ord) assert.deepEqual([r.col, r.anon, r.auth], [r.col, !ORDERS_CLOSED.includes(r.col), !ORDERS_CLOSED.includes(r.col)]);
             const { rows: tbl } = await c.query<{ o_anon: boolean; o_auth: boolean; h_anon: boolean; h_auth: boolean; h_actor: boolean; h_to: boolean }>(
                 `SELECT has_table_privilege('anon', 'public.orders', 'SELECT') AS o_anon, has_table_privilege('authenticated', 'public.orders', 'SELECT') AS o_auth,
                         has_table_privilege('anon', 'public.order_state_history', 'SELECT') AS h_anon,
@@ -104,6 +105,10 @@ describe('Lot 12d — migrations', () => {
                         has_column_privilege('authenticated', 'public.order_state_history', 'actor_id', 'SELECT') AS h_actor,
                         has_column_privilege('authenticated', 'public.order_state_history', 'to_state', 'SELECT') AS h_to`);
             assert.deepEqual(tbl[0], { o_anon: false, o_auth: false, h_anon: false, h_auth: false, h_actor: false, h_to: true });
+            const { rows: anonRules } = await c.query<{ n: string }>(
+                `SELECT count(*)::text AS n FROM pg_policies WHERE schemaname = 'public' AND tablename IN ('orders', 'order_state_history')
+                    AND cmd IN ('SELECT', 'ALL') AND (roles @> ARRAY['anon']::name[] OR roles @> ARRAY['public']::name[])`);
+            assert.equal(anonRules[0].n, '0', 'aucune règle de lecture pour anon : aucune ligne servie');
             const { rows: pol } = await c.query<{ qual: string }>(
                 `SELECT qual FROM pg_policies WHERE schemaname = 'public' AND tablename = 'orders' AND policyname = 'orders_read'`);
             assert.equal(pol.length, 1);
