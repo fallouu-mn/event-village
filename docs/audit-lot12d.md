@@ -393,3 +393,33 @@ ouvertes annulées par la partenaire, commandes non payées closes, signalements
 jetable de toute façon. Aucune fiche, aucun réglage de la plateforme changé hors du service des commandes ouvert le
 temps des suites (`openOrdersService`, valeur d'origine remise). Dossiers retirés à la fin : jonctions `node_modules`
 (`cmd /c rmdir`), puis `event-village-cv12d` et le dossier jetable de la fusion.
+
+---
+
+## Corrections (lot 12d, branche `lot12d/livreur-admin`, 28/11)
+
+Tests de la contre-vérification repris sur la branche du lot (`e62582921`) **sans changer une assertion**, à une ligne de
+données près, avec l'accord de l'utilisateur : F1 contient dans son ensemble d'exemptions la paire que la fusion avec le
+lot avis ajoutera à `design1b-mots` (`20261228000005_l12d_fermetures_pause.sql|ORDER_PRICE_CHANGED`) ; F1 et S2 ne peuvent
+pas être verts ensemble autrement (S2 exige la recopie d'`order_create_checked` sans ligne perdue, donc avec son code
+interne). Détail des correctifs : `docs/lot12d-rapport.md`, § « Correctifs après contre-vérification ».
+
+| Test | Correctif | Commit | Verdict |
+|---|---|---|---|
+| `cv12d-1-trous` T1a | `orders_read` sans `OR public.is_admin()` | `05d36add6` | **vert** (runs 828, 829[[FULL]]) |
+| `cv12d-1-trous` T1b | `type=orders` retiré de `/api/admin/services` (410) et de la page | `05d36add6`, `123ad2217` | **vert** (828, 829[[FULL]]) |
+| `cv12d-1-trous` T2 | droits par colonne d'`orders` (sans colonnes du lot ni auteurs des étapes) et d'`order_state_history` (sans `actor_id`) | `05d36add6`, `de09db63f` | **vert** (828, 829[[FULL]]) |
+| `cv12d-1-trous` T3 | `order_payable_refusal` : `ORDERS_PAUSED` au démarrage d'un paiement pendant la pause | `05d36add6` | **vert** (828, 829[[FULL]]) |
+| `cv12d-1-trous` T5 | `order_view` : adresse, téléphone et consignes au livreur seulement en route (décision du client) | `05d36add6` | **vert** (828, 829[[FULL]]) |
+| `cv12d-2-gardes` G1 à G14 | aucun changement attendu ; restent verts avec le payeur par défaut (Event Village pour une absence) | — | **vert** 14/14 (828, 829[[FULL]]) |
+| `cv12d-3-statique` T4 | `ORDER_ABSENCE_DECIDED_PRO` avec l'email (envoyé quand une somme est reprise sur sa part) | `05d36add6` | **vert** |
+| `cv12d-3-statique` F1 | exemption ajoutée dans F1 (accord de l'utilisateur) ; ligne exacte pour `design1b-mots` au rapport du lot | `e62582921` | **vert** |
+| `cv12d-3-statique` F2 | page `app/courier/invitations/page.tsx` | `123ad2217` | **vert** |
+| `cv12d-3-statique` F3 | `migration-lot12d-rejouable` par suffixes | `e62582921` | **vert** |
+| `cv12d-3-statique` S1, S2 | inchangés (la condition T5 est posée dans les lignes déjà déclarées remplacées ; la ligne d'origine d'`order_view` est gardée) | — | **vert** |
+
+Points à décider : **P1** tranché par le client (choix à chaque décision, par défaut l'établissement seulement si la cause
+est l'établissement ou son livreur) et fait (`order_absence_decide`, `order_admin_cancel`, recopie de
+`private.order_refund_payment`). P2 (absence jamais décidée), P3 (notification du téléphone des avis d'administrateur,
+règle « prénom et initiale ») et P4 (textes) ne sont pas demandés par la consigne des correctifs : inchangés, à reprendre
+avec le lot avis ou après le lancement.

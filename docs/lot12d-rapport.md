@@ -1,13 +1,146 @@
 # Lot 12d — Commandes : espace du livreur, administration des commandes et finitions
 
 Branche `lot12d/livreur-admin` (worktree `event-village-lot12d`), partie de `main` à `f7bf7ad94` (lots 12a, 12b et 12c
-fusionnés). **Non fusionnée. Aucune migration appliquée** (ni sur event-village-dev, ni ailleurs). Le service reste fermé
+fusionnés) ; `main` fusionné ensuite (`c5813fbb8`, lot stabilité) pour les correctifs après contre-vérification. **Non fusionnée. Aucune migration appliquée** (ni sur event-village-dev, ni ailleurs). Le service reste fermé
 par `features.orders_enabled` ; les tests l'ouvrent le temps de leur passage.
 
 État : **run complet 807 vert** (commit `ae42468b5`, 56 min 36 s) : 648 suites sur 648, e2e 783 tests (fumée,
 captures), responsive 253 tests dont le spec du lot (0 défaut bloquant), budgets JS OK, mesure mobile valide à la
 première tentative. Runs du lot : rapides 789, 793, 797, 801, 803 ; complets 805 (rouge, 3 points corrigés, voir
 § Tests et accès) et 807 (vert). Résultats : `ci-results/runs/807-46113663294/`.
+
+---
+
+## Correctifs après contre-vérification (28/11)
+
+Contre-vérification : `docs/audit-lot12d.md` (branche `lot12d/cv-rouges`, `a1f7dcfc1`), aucun constat critique ; T1a
+moyen, T2 à T5 faibles, F1 à F3 à la fusion avec le lot avis, une décision (P1). Ordre de fusion décidé par le client :
+**le 12d d'abord, puis le lot avis phase 2** (ses migrations `20261230…` viennent après les nôtres : aucun renommage).
+
+[[RUNS-CV]]
+
+### Migrations à appliquer (liste exacte, dans l'ordre, après un run de main vert)
+
+| # | Fichier |
+|---|---|
+| 1 | `supabase/migrations/20261228000001_l12d_schema.sql` |
+| 2 | `supabase/migrations/20261228000002_l12d_livreur.sql` |
+| 3 | `supabase/migrations/20261228000003_l12d_absence_signalement.sql` |
+| 4 | `supabase/migrations/20261228000004_l12d_administration.sql` |
+| 5 | `supabase/migrations/20261228000005_l12d_fermetures_pause.sql` |
+| 6 | `supabase/migrations/20261228000006_l12d_avis.sql` |
+| 7 | `supabase/migrations/20261228000007_l12d_cv_correctifs.sql` (nouvelle : fonctions nouvelles des correctifs seulement) |
+
+Les migrations 01 à 06 sont modifiées en place (jamais appliquées) ; chaque fonction n'a toujours qu'une définition dans
+le lot. `supabase/hotfix/2026-10-31-lot1a/03-verification.sql` doit rester entièrement OK après application (non rejoué
+ici : aucune base distante touchée) : aucune fonction ouverte à `anon` ni `authenticated`, aucune règle de lecture
+élargie (la règle `orders_read` est **resserrée**, les droits de lecture de `orders` et `order_state_history` passent en
+droits par colonne).
+
+### Trous, correctifs, preuves
+
+| Trou | Correctif | Commit | Preuve |
+|---|---|---|---|
+| **T1a** (moyen, hérité du 12a) : tout administrateur lisait par la REST adresse, téléphone et nom du client de toutes les commandes | règle `orders_read` recopiée de `20261130000003_l12a_commandes_schema.sql:385-392` **sans** `OR public.is_admin()` (migration 01, § 6) ; l'administration lit par `order_admin_list` / `order_admin_view` (nom entier, numéro, adresse avec `users.read` seulement). Vérifié : aucun écran ne lisait `orders` par la REST (lectures serveur au rôle de service, aucun abonnement temps réel sur `orders`) ; les lignes (`order_items`) et l'historique suivent la règle de la commande | `05d36add6` | `cv12d-1-trous` T1a ; `l12d-livreur-admin` K1 (administrateur avec et sans `users.read` : rien) ; `migration-lot12d-rejouable` (règle sans `is_admin`) |
+| **T1b** (vert pour une mauvaise raison) : `GET /api/admin/services?type=orders` aurait servi nom, email, numéro et adresse le jour où l'imbrication aurait été précisée | point 7 : onglet « Commandes » **retiré** de `/admin/services`, remplacé par un lien vers `/admin/orders` ; la route répond 410 `ORDERS_MOVED` à `type=orders` et ne lit plus jamais une commande en GET (la modération PATCH d'une commande jamais payée reste, sans donnée du client) | `05d36add6`, `123ad2217` | `cv12d-1-trous` T1b ; `l12d-livreur-admin` K1 ; `l12d-statique` S7 |
+| **T2** : le client lisait `absent_decided_by`, les colonnes internes du lot et l'auteur de chaque étape | droits par colonne pour `authenticated` (migration 01, § 6) : `orders` sans les colonnes du lot (`delivery_calls`, `last_call_at`, `absent_*`, `refund_payer`, `at_door_at`, `cash_remitted_*`) ni les auteurs des étapes (`cancelled_by`, `onsite_recorded_by`, `courier_user_id`) ; `order_state_history` sans `actor_id` ; `anon` : rien. Toute colonne ajoutée plus tard reste fermée. Le client lit encore sa commande (`id`, état, `code_hash`… : `cv12a-2-gardes` G5 l'exige) ; son suivi passe par `order_view` | `05d36add6` | `cv12d-1-trous` T2 ; K1 ; `migration-lot12d-rejouable` (droits colonne par colonne) |
+| **T3** : pause contournée par le paiement | `order_payable_refusal` (recopie unique, migration 05) refuse `ORDERS_PAUSED`, **même message que le devis** (`private.order_pause_refusal`), pour une commande pas encore transmise dont aucun paiement vivant n'a commencé avant la pause (`venues.orders_paused_at`, gardé si la pause est prolongée) : un paiement commencé avant la pause se confirme ; une commande déjà payée et transmise n'est pas touchée | `05d36add6` | `cv12d-1-trous` T3 ; K2 (refus avec le message exact, aucun paiement créé ; paiement commencé avant la pause : commande reçue) |
+| **T4** : avis d'argent à la partenaire sans email | `ORDER_ABSENCE_DECIDED_PRO` : canaux cloche, téléphone, **email** (catalogue et registre) ; l'email part **seulement quand une somme est reprise sur sa part** (canaux choisis à l'envoi par `order_close_apply` : cloche et téléphone sinon) ; retiré des exclusions G.49 | `05d36add6` | `cv12d-3-statique` T4 ; K3 (email quand l'établissement prend en charge, pas quand Event Village prend en charge) |
+| **T5** (décision : adresse au départ) | `order_view` : adresse, téléphone et consignes du client pour le livreur **seulement en route** ; avant : quartier (`zone_name`) et heure prévue ; après la fin : la commande n'est plus servie. Ligne d'origine d'`order_view` gardée ; la condition est dans les lignes déjà déclarées remplacées | `05d36add6`, `123ad2217` | `cv12d-1-trous` T5 ; `l12d-livreur-admin` A1 (modifié, signalé) ; e2e (livraison prête sans adresse) |
+| **P1** (décision : qui supporte le remboursement) | voir ci-dessous | `05d36add6`, `123ad2217` | K3, K4 |
+| **F1** (fusion) | exemption à ajouter par la session de fusion du lot avis (texte exact ci-dessous) ; F1 repris **avec cette exemption dans son propre ensemble** (accord de l'utilisateur du 28/11 : F1 et S2 ne peuvent pas être verts ensemble autrement) | `e62582921` | `cv12d-3-statique` F1 |
+| **F2** (fusion) | page `/courier/invitations` : invitations en attente du compte ; une seule → redirection vers elle ; aucune → « Aucune invitation en attente. » et lien « Mes livraisons » ; plusieurs → liste | `123ad2217` | `cv12d-3-statique` F2 ; `l12d-statique` S7 ; e2e (redirection) |
+| **F3** (fusion) | `migration-lot12d-rejouable` repère les migrations par « `_l12d_` » et leur suffixe, jamais par leur numéro | `e62582921` | `cv12d-3-statique` F3 |
+
+**Aucune faille nouvelle trouvée** pendant les correctifs.
+
+### P1 — qui prend en charge le remboursement (décision du client)
+
+- À la décision sur une absence et à « Annuler et rembourser », l'administrateur choisit « L'établissement » ou « Event
+  Village ». Par défaut : l'établissement seulement si la cause est l'établissement ou son livreur (`partner_fault` de
+  l'annulation), sinon Event Village (une absence du client : Event Village). Le choix est écrit dans le motif
+  (« … (remboursement à la charge d'Event Village) »), sur la commande (`orders.refund_payer`) et sur la fiche de
+  l'administration ; l'aperçu de la décision rend le choix par défaut et la somme reprise sur les ventes de
+  l'établissement s'il prend en charge (`partner_amount`, servie par la base).
+- Moteur financier : `private.order_refund_payment` est **recopiée** (dernière définition
+  `20261130000006_l12a_etapes.sql:53-114`, jamais recopiée par aucun lot : la règle d'arrêt ne s'applique pas ; lignes
+  ajoutées seulement, aucune perdue, contrôlé par `l12d-statique` S1). Quand Event Village prend en charge, rien n'est repris
+  sur la partenaire (`facial_part = 0`) et tout le remboursement est pris sur la part d'Event Village
+  (`net_revenue_reversal`, donc `payments.refunded_net_revenue`). `fin_refund_apply` (lot 3) **n'est pas touchée** : elle
+  ne débite la partenaire que de `facial_part`. Le choix passe par un réglage de la transaction
+  (`event_village.refund_payer`), posé par `order_absence_decide` et par la fonction nouvelle `order_admin_cancel`
+  (« Annuler et rembourser » de l'équipe, qui passe par `order_cancel` non recopiée), et effacé ensuite ; une seule fois
+  sous concurrence (verrous existants, un remboursement par paiement). La commission de parrainage reste plafonnée au revenu
+  net restant d'Event Village (`fin_referral_on_refund`, inchangée). Invariants financiers et des commandes : 0 violation
+  (fin de chaque suite).
+- Les autres fins (client, partenaire, sans réponse, refus) ne changent pas : la part de l'établissement est reprise
+  comme avant.
+
+### Idées retenues (11 à 13)
+
+- **11. « Je suis devant chez vous »** : un très grand bouton pour le livreur en route, avant « Appeler le client » ; une
+  fois par livraison (`orders.at_door_at`, refus `ALREADY_AT_DOOR`), plus après le passage à la décision de l'équipe ;
+  avis immédiat au client `ORDER_COURIER_AT_DOOR` (cloche, notification, SMS ; part la nuit aussi ; la boîte d'envoi part
+  chaque minute) ; ensuite « Client prévenu à 13 h 02 ». Preuve : K5, e2e.
+- **12. Espèces du jour** : la journée du livreur sert ses espèces encaissées à la remise (par commande), par restaurant
+  « à remettre » et « remis aujourd'hui », et le total à remettre (`order_courier_day`, montants de la base) ; la
+  partenaire voit les espèces à recevoir de chaque livreur (`order_partner_cash`) et confirme « Remis au restaurant » avec
+  le montant écrit (`order_cash_remit` : refus `AMOUNT_CHANGED` si le montant a changé, une seule fois sous concurrence,
+  aucune écriture d'argent d'Event Village). Preuve : K6, e2e.
+- **13. Pause proposée** : quand une commande attend une réponse depuis plus de 10 minutes (et que l'établissement n'est
+  pas en pause), l'écran des commandes propose « Vous êtes débordé ? » avec « Pause de 15 minutes » (un geste) ou « Plus
+  tard » ; jamais automatique (`order_partner_pauses` : `suggest_pause`, `waiting_since`). Preuve : K7, e2e.
+
+### Avis ajoutés ou changés (textes)
+
+| Type | Canaux | Texte |
+|---|---|---|
+| `ORDER_COURIER_AT_DOOR` (nouveau) | cloche, notification, SMS ; la nuit aussi | titre « Votre livreur est arrivé » ; « Votre livreur est devant chez vous avec la commande CMD-… de Chez Fatou. Donnez-lui votre code de remise. » ; SMS (un segment au pire cas, contrôlé par `l12d-statique` S5 et G3) : « Event Village : votre livreur est devant chez vous avec la commande CMD-261205-A1B2. Donnez-lui votre code de remise. » |
+| `ORDER_ABSENCE_DECIDED_PRO` (changé) | cloche, notification, **email** (email seulement si une somme est reprise sur sa part) | « Commande CMD-… close après l'absence du client. » puis, selon le cas : « Le client est remboursé de X F CFA : Y F CFA sont repris sur vos ventes. » / « Le client est remboursé de X, à la charge d'Event Village : vos ventes ne changent pas. » / « Le client n'est pas remboursé. » ; « Motif : … » |
+
+Le texte de `ORDER_CANCELLED_PRO` (12a) ne parle pas d'argent repris : inchangé.
+
+### F1 — ligne d'exemption à ajouter à la fusion avec le lot avis (texte exact)
+
+Dans `tests/schema/design1b-mots.test.ts` du lot avis, à côté de la ligne
+`['20261226000003_l12b_garde_prix.sql|ORDER_PRICE_CHANGED', …]` (bloc e, exemptions par fichier) :
+
+```ts
+    ['20261228000005_l12d_fermetures_pause.sql|ORDER_PRICE_CHANGED', 'code interne de l’exception attrapée (recopie d’order_create_checked par le lot 12d) ; la réponse porte le nouveau montant et une phrase française'],
+```
+
+C'est la session de fusion du lot avis qui l'ajoute. `tests/audit/cv12d-3-statique.test.ts` F1 contient déjà la même
+paire dans son ensemble d'exemptions (seule ligne de données changée dans les tests de l'audit, avec l'accord de
+l'utilisateur).
+
+### Tests modifiés par les correctifs (signalés)
+
+| Fichier | Changement | Raison |
+|---|---|---|
+| `tests/audit/cv12d-3-statique.test.ts` (F1) | ensemble d'exemptions : `+ '20261228000005_l12d_fermetures_pause.sql\|ORDER_PRICE_CHANGED'` | accord de l'utilisateur (F1 et S2 incompatibles avant la fusion) ; aucune autre ligne des tests de l'audit changée |
+| `tests/parcours/l12d-livreur-admin.test.ts` (A1) | avant le départ : ni adresse, ni téléphone, ni consignes ; quartier et heure prévue ; adresse en route | décision T5 |
+| `tests/parcours/l12d-statique.test.ts` | 7 recopies (avec `order_refund_payment`), remplacements d'`order_view` (T5), fonctions nouvelles de la migration 07, 14 types d'avis, SMS `ORDER_COURIER_AT_DOOR`, écrans ajoutés à S6, S7 nouveau | correctifs |
+| `tests/schema/migration-lot12d-rejouable.test.ts` | suffixes au lieu des noms complets (F3), sept migrations, droits par colonne d'`orders` et de l'historique, règle sans `is_admin`, colonnes de pause de `venues` | F3, T1a, T2 |
+| `tests/parcours/notif-modeles.test.ts`, `tests/parcours/notif-outbox.test.ts` | `ORDER_ABSENCE_DECIDED_PRO` : `+ EMAIL` ; `ORDER_COURIER_AT_DOOR` ajouté (G2, registre) ; texte exact G3 du SMS ajouté | T4, idée 11 |
+| `tests/parcours/email-regle-envoi.test.ts` | `G49_EXCLUDED` : `- ORDER_ABSENCE_DECIDED_PRO`, `+ ORDER_COURIER_AT_DOOR` | T4 ; « devant chez vous » : un email arriverait trop tard |
+| `tests/parcours/admin-services-mention.test.ts` | onglets, libellés, correspondance des interrupteurs et contrat de l'API **sans** « commandes » | point 7 (onglet retiré) |
+| `tests/helpers/design-files.ts`, `e2e/support/responsive-pages.ts` | 3 écrans nouveaux au contrôle du design ; `/courier/invitations` déclarée | écrans nouveaux |
+| `docs/recette-billetterie.md`, `docs/parcours-evenement-complet.md` | références de lignes recalées (`email-regle-envoi` 125/319/540 → 127/321/542, `notif-modeles` 607 → 610, `admin-services-mention` 189 → 192) | lignes décalées, aucune assertion changée |
+
+`tests/audit/` (hors F1 ci-dessus) et `tests/audit-auth/` : aucune ligne changée.
+
+### Écrans touchés
+
+- Livreur : livraison prête (quartier et heure, phrase « L'adresse et le numéro du client apparaissent quand vous touchez
+  « Je pars ». »), livraison en route (« Je suis devant chez vous », puis « Client prévenu à … »), journée (« Espèces du
+  jour »), page `/courier/invitations` ; texte de l'invitation corrigé (quartier, puis adresse une fois en route).
+- Administration : décision sur une absence et « Annuler et rembourser » avec « Qui prend le remboursement en charge ? »
+  (bouton « Rembourser X F CFA — à la charge d'… ») ; fiche : « Remboursement à la charge de … » ; `/admin/services` sans
+  l'onglet « Commandes », avec « Ouvrir les commandes ».
+- Partenaire : proposition de pause sur l'écran des commandes ; « Espèces à recevoir de vos livreurs » sur la page des
+  livreurs, confirmation avec le montant écrit.
+
+[[CAPTURES-CV]]
 
 ---
 
@@ -26,8 +159,8 @@ première tentative. Runs du lot : rapides 789, 793, 797, 801, 803 ; complets 80
 
 Fonctions publiques au seul rôle de service ; aides du schéma `private` à aucun rôle (clé de service comprise) : contrôlé
 en base par `tests/schema/migration-lot12d-rejouable.test.ts` et sans base par `tests/parcours/l12d-statique.test.ts` (S3).
-**Si le lot « avis » phase 2 (`20261230…`) fusionne avant celui-ci**, renommer ces six migrations au-dessus des siennes
-avant la fusion (le test statique et le test « rejouable » repèrent les fichiers par `_l12d_`, sans dépendre des numéros).
+Ordre de fusion décidé : **le 12d d'abord**, puis le lot avis phase 2 (`20261230…`) : aucun renommage. Les tests du lot
+repèrent les migrations par `_l12d_` et leur suffixe, jamais par leur numéro (F3). Septième migration : voir § « Correctifs après contre-vérification ».
 
 ### 2. Recopies (6), chacune UNE seule fois, depuis sa dernière définition
 
