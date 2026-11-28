@@ -10,6 +10,7 @@
  *  T4 Anonymisation : avis envoyé après l'anonymisation du compte de connexion ; lignes en attente annulées (ACCOUNT_ANONYMIZED),
  *     numéro et adresse retirés ; la garde refuse toujours tout autre changement ; la fonction refuse un compte non anonymisé.
  *  T5 Garde de l'adresse : exemption du tunnel seulement pour l'adresse exacte du tunnel, https://<nom>.trycloudflare.com.
+ *  T6 Après la fusion du 12d : le lien du SMS mène à /courier/invitations ; une invitation en attente → ouverte, aucune → message.
  *  Observations : 2. porte A → B → A dans une transaction : aucun avis (A → B : un) ; 3. SMS des validations « A, B et C » ;
  *  4. même lien pour la cloche et le SMS du paiement non abouti, pour chaque achat ; 5. notification des alertes d'argent et
  *  des plafonds de SMS reportée la nuit.
@@ -18,6 +19,9 @@ import '../helpers/env';
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { NextRequest } from 'next/server';
 import { inRolledBackTransaction, inspect } from '../helpers/db';
 import { assertNotificationInvariants } from '../helpers/notification-invariants';
 import { assertFinanceInvariants } from '../helpers/finance-invariants';
@@ -29,6 +33,10 @@ import { addMinutes, dakarAt, dakarDay, dispatchAt, getNotifSetting, insertOutbo
 import { mount } from '../audit/cvf2a-helpers';
 import { NOTIFICATION_CATALOG, renderNotification } from '../../lib/notifications/catalog';
 import { appUrlStartupProblem } from '../../lib/notifications/app-url-guard';
+import { BASE_URL } from './helpers';
+import { openOrdersService } from './l12a-helpers';
+import { GET as courierDayGet } from '../../app/api/courier/orders/route';
+import { POST as invitationPost } from '../../app/api/courier/invitations/[id]/route';
 
 const CTX = { appUrl: 'https://app.eventvillage.sn' };
 const describeRows = (rows: OutboxRow[]): string => JSON.stringify(rows.map((r) => [r.type, r.channel, r.status, r.reason, r.due_at]));
@@ -329,5 +337,48 @@ describe('Lot 12d après la fusion — règles du lot appliquées à ORDER_COURI
         const email = await row('ORDER_ABSENCE_DECIDED_PRO', 'EMAIL');
         assert.notEqual(outcome(email).reason, 'NIGHT', `ORDER_ABSENCE_DECIDED_PRO EMAIL : la nuit ne vaut que pour le SMS et la notification : ${describeRows([email])}`);
         assert.notEqual(email.status, 'PENDING', `ORDER_ABSENCE_DECIDED_PRO EMAIL traité à 02:00 : ${describeRows([email])}`);
+    });
+});
+
+// ── T6 après la fusion du 12d (reprise, point 4) ────────────────────────────────────────────────────────────────────
+describe('T6 — lien du SMS d’invitation d’un livreur : /courier/invitations après la fusion du 12d', () => {
+    const req = (p: string, method: string, token: string, body?: unknown): NextRequest => new NextRequest(`${BASE_URL}${p}`, {
+        method, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const invitationsOf = async (token: string): Promise<{ id: string }[]> => {
+        const res = await courierDayGet(req('/api/courier/orders', 'GET', token));
+        const text = await res.text();
+        assert.equal(res.status, 200, text);
+        return ((JSON.parse(text) as { invitations?: { id: string }[] }).invitations ?? []);
+    };
+
+    test('SMS → /courier/invitations ; une invitation en attente : la page l’ouvre ; aucune : « Aucune invitation en attente. »', async () => {
+        const t = NOTIFICATION_CATALOG.ORDER_COURIER_INVITED as unknown as { sample: Record<string, unknown> };
+        const sms = renderNotification('ORDER_COURIER_INVITED', 'SMS', t.sample, CTX);
+        assert.ok(sms.channel === 'SMS' && sms.text.endsWith(`${CTX.appUrl}/courier/invitations`), `lien du SMS : ${sms.channel === 'SMS' ? sms.text : ''}`);
+
+        // Page (components/orders/courier/CourierInvitations.tsx) : une seule invitation → ouverte ; aucune → message simple
+        const page = fs.readFileSync(path.join(process.cwd(), 'app', 'courier', 'invitations', 'page.tsx'), 'utf8');
+        assert.match(page, /<CourierInvitations \/>/, 'la page du lien rend la liste des invitations');
+        const view = fs.readFileSync(path.join(process.cwd(), 'components', 'orders', 'courier', 'CourierInvitations.tsx'), 'utf8');
+        assert.match(view, /day\.invitations\.length === 1\)\s*\{\s*router\.replace\(COURIER_PATHS\.invitation\(day\.invitations\[0\]\.id\)\)/, 'une seule invitation : redirection vers elle');
+        assert.match(view, /list\.length === 0 \?[\s\S]{0,200}title="Aucune invitation en attente\."/, 'aucune invitation : message simple');
+
+        const restore = await openOrdersService();
+        try {
+            const partner = await newPartner('avis2cv-t6');
+            const courier = await newBuyer('avis2cv-t6');
+            assert.deepEqual(await invitationsOf(courier.accessToken), [], 'avant l’invitation : aucune (page : « Aucune invitation en attente. »)');
+            const { data: inv, error } = await service.rpc('order_courier_invite', { p: { actor_id: partner.userId, phone: courier.phoneE164 } });
+            assert.equal(error, null, error?.message);
+            assert.equal((inv as { ok?: boolean }).ok, true, JSON.stringify(inv));
+            const invId = String((inv as { invitation_id: string }).invitation_id);
+            assert.deepEqual((await invitationsOf(courier.accessToken)).map((i) => i.id), [invId], 'une invitation en attente : la page redirige vers /courier/invitations/<id>');
+            const ans = await invitationPost(req(`/api/courier/invitations/${invId}`, 'POST', courier.accessToken, { accept: false }), { params: Promise.resolve({ id: invId }) });
+            assert.equal(ans.status, 200, await ans.text());
+            assert.deepEqual(await invitationsOf(courier.accessToken), [], 'invitation répondue : plus aucune en attente (page : « Aucune invitation en attente. »)');
+        } finally {
+            await restore();
+        }
     });
 });
