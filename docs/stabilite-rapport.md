@@ -1,6 +1,6 @@
 # Lot « Stabilité » — erreur d'hydratation n° 418 et tests intermittents
 
-Branche `stabilite/hydratation` (depuis main f7bf7ad94), **non fusionnée**. Aucune migration. Aucun budget relevé.
+Branche `stabilite/hydratation` (depuis main f7bf7ad94), **non fusionnée** ; run complet 821 vert. Aucune migration. Aucun budget relevé.
 Branche jetable `stabilite/hydratation-preuve` (main + test seul), jamais fusionnée : preuve rouge sur main.
 
 ## 1. En bref
@@ -198,7 +198,7 @@ Résultats lus par l'API GitHub et les fichiers bruts de ci-results (jamais de `
 | 810 | 041fe0d6a | **relance n°1** | responsive 265 OK (12 stress sautés) ; captures sombres 415/416 : `pilotage-apercu` mobile, axe `document-title` (page sans `<title>` au contrôle ; titre du gabarit racine, hors lot) |
 | 819 | 5a901d3e3 | **relance n°2** | **entièrement vert** : responsive 265, captures sombres 416/416 |
 | 820 | 8ebaceeaf | **relance n°3** | **entièrement vert** : responsive 265 (12 stress sautés), captures sombres 416/416, rapide 34 suites (job_status=success) |
-| [[RUN_COMPLET_NUM]] | [[RUN_COMPLET_SHA]] | **run complet** (rapport) | [[RUN_COMPLET]] |
+| 821 | 9eec717ff | **run complet** (rapport) | **entièrement vert** (job_status=success) : 646/646 suites en 4 lots ; e2e : connexion, captures 783/783 (0 en échec), emails, dev-page, fumée, terrain, pwa, déconnexion, connexion-course, fake-prod, perf, recette OK ; responsive 265 ; budgets OK ; mesure valide en 1 tentative |
 
 Trois relances : carte-b3, lot11cc et lot12b n'ont échoué dans aucune (810, 819, 820) ; le n° 418 n'est apparu
 dans aucune (hors groupes de stress, sautés).
@@ -209,16 +209,16 @@ Seul code chargé par toutes les pages : `lib/features/client.ts` (`useSyncExter
 `app/controller/scanner/page.tsx`, `app/partner/scan/page.tsx` (`useLayoutEffect`) ; `components/explore/ExploreMap.tsx` est
 chargé à l'ouverture de la carte seulement.
 
-| Route | main, run 782 (gzip / budget) | lot, run complet [[RUN_COMPLET_NUM]] |
+| Route | main, run 782 (gzip / budget) | lot, run complet 821 |
 |---|---|---|
-| `/` | 215 587 / 226 342 | [[P_ACCUEIL]] |
-| `/events/[id]` | 224 522 / 233 316 | [[P_FICHE]] |
-| `/tickets` | 240 960 / 250 417 | [[P_BILLETS]] |
-| `/controller/scanner` | 225 251 / 234 911 | [[P_SCANNER]] |
-| `/billet/hors-ligne` | 214 201 / 224 268 | [[P_HORS_LIGNE]] |
-| `/explore` | 226 214 / 235 712 | [[P_EXPLORER]] |
+| `/` | 215 587 / 226 342 | 215 612 / 226 342 (+25) |
+| `/events/[id]` | 224 522 / 233 316 | 224 547 / 233 316 (+25) |
+| `/tickets` | 240 960 / 250 417 | 240 985 / 250 417 (+25) |
+| `/controller/scanner` | 225 251 / 234 911 | 225 283 / 234 911 (+32) |
+| `/billet/hors-ligne` | 214 201 / 224 268 | 214 226 / 224 268 (+25) |
+| `/explore` | 226 214 / 235 712 | 226 239 / 235 712 (+25) |
 
-Mesure mobile (Lighthouse, médiane de 5) : main run 782 accueil 94, fiche 93, Mes billets 93 ; lot [[MESURE]].
+Mesure mobile (Lighthouse, médiane de 5) : main run 782 accueil 94, fiche 93, Mes billets 93 ; lot (run 821) accueil 95 [93 ; 95 ; 92 ; 96 ; 95], fiche 94 [92 ; 94 ; 92 ; 95 ; 95], Mes billets 93 [88 ; 94 ; 92 ; 95 ; 93] ; tentative 1 valide.
 
 `suppressHydrationWarning` : aucun nouveau ; seuls ceux d'avant le lot restent (`app/layout.tsx` `<html>`/`<body>`, thème posé
 avant l'affichage ; `components/ui/ThemeToggle.tsx`) — vérifié par `tests/schema/stabilite-hydratation.test.ts`.
