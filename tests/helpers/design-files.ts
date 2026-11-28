@@ -586,4 +586,9 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'app/courier/invitations/page.tsx',
     'components/orders/courier/CourierInvitations.tsx',
     'components/orders/partner/orders/CourierCash.tsx',
+    // Lot 12e-1 : statistiques des commandes (partenaire et administration)
+    'app/partner/orders/stats/page.tsx',
+    'app/admin/orders/stats/page.tsx',
+    'components/orders/stats/OrderStatsView.tsx',
+    'components/orders/stats/StatsCharts.tsx',
 ];
