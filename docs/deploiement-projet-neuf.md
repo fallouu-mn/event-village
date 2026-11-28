@@ -23,7 +23,7 @@
    - inscription publique : **coupée** (lot 9 quater, A2 : AUD-01, AUD-03, G-36). Dans **Authentication > Sign In / Providers**, section « User Signups », décocher **« Allow new users to sign up »**, puis enregistrer. C'est le pendant de `[auth] enable_signup = false` de `supabase/config.toml`. Tous les comptes de l'application sont créés par les routes serveur avec la clé service (inscription client et partenaire, invitation de contrôleur, création par un admin, amorçage du SUPERADMIN), que ce réglage ne bloque pas. Ne pas couper le fournisseur « Email » lui-même : il sert à la connexion par mot de passe ;
      vérification, depuis un poste quelconque, avec la seule clé publique (`anon`) : `curl -s -X POST "https://<ref>.supabase.co/auth/v1/signup" -H "apikey: <clé anon>" -H "Content-Type: application/json" -d '{"email":"essai-inscription@exemple.invalid","password":"Essai#2026x"}'` doit répondre une erreur `signup_disabled` (« Signups not allowed for this instance »), et aucune ligne ne doit apparaître dans **Authentication > Users** ;
    - fournisseur email, **« Secure password change »** : **activé** (lot 9 quater, A3 : AUD-02, G-04 ; pendant de `[auth.email] secure_password_change = true`). Vérification : la case reste cochée après rechargement de la page. Ce réglage n'exige le mot de passe actuel que pour une session de plus de 24 heures ; la vraie barrière est en base (trigger `auth_users_guard_writes`, migration `20261111000001`), qui refuse tout changement de mot de passe sans permis à usage unique délivré par une route de l'application ;
-   - téléphone : **désactivé**, comme en local et en CI (`[auth.sms] enable_signup = false`). Les comptes sont créés par les routes serveur (`auth.admin.createUser`, téléphone et email déjà confirmés) et les codes SMS partent par MTarget depuis l'application ; Supabase n'envoie aucun SMS, le hook SMS (6 bis) n'est donc à configurer que si le fournisseur téléphone est un jour activé.
+   - téléphone : **désactivé**, comme en local et en CI (`[auth.sms] enabled = false`). Les comptes sont créés par les routes serveur (`auth.admin.createUser`, téléphone et email déjà confirmés) et les codes SMS partent par MTarget depuis l'application ; Supabase n'envoie aucun SMS, le hook SMS (6 bis) n'est donc à configurer que si le fournisseur téléphone est un jour activé.
    - **longueur minimale du mot de passe : 10** (lot 9 quinquies, A7 : AUTH-11 ; pendant de `minimum_password_length = 10` de `supabase/config.toml`), sans exigence de composition (« Password requirements » : aucune). Dans **Authentication > Sign In / Providers**, fournisseur Email, champ « Minimum password length ». La règle complète (64 caractères au plus, mots de passe courants refusés) est appliquée par l'application ;
    - **SMTP de Supabase : inutile** (lot 9 quinquies, B2 : AUTH-08, T5). Supabase Auth n'envoie plus aucun email : le lien « Mot de passe oublié » part de l'application par Resend (`POST /api/auth/forgot-password`, même expéditeur que les autres emails), comme le lien de vérification d'adresse. La base refuse à GoTrue tout code ou lien email qui ne vient pas d'une route de l'application (trigger `auth_users_guard_writes`, migration `20261112000010`). Ne rien configurer dans **Authentication > Emails > SMTP Settings**.
 3. Dans **Authentication > Rate limits** : conserver les valeurs par défaut de Supabase (la valeur relevée de `supabase/config.toml` ne concerne que l'instance locale de test).
@@ -144,9 +144,9 @@ Aucune ne crée de table, de réglage ni de tâche planifiée, aucune n'ajoute d
 1. Depuis le poste de l'opérateur. Remplacez `VOTRE_REFERENCE` par la référence du projet, sans rien ajouter autour : ni chevrons, ni guillemets. Sous PowerShell, `<` et `>` sont des opérateurs, et la commande échouerait.
 
    ```powershell
-   npx supabase@2.122.0 link --project-ref VOTRE_REFERENCE
-   npx supabase@2.122.0 migration list --linked
-   npx supabase@2.122.0 db push --linked --dry-run
+   npx supabase@3.4.0 link --project-ref VOTRE_REFERENCE
+   npx supabase@3.4.0 migration list --remote
+   npx supabase@3.4.0 db push --remote --dry-run
    ```
 
    `migration list` : `20261106000006` présent des deux côtés, les cinq `20261108…` en local seulement. `--dry-run` : exactement les 5 fichiers `20261108000001` à `…05`, dans cet ordre.
@@ -174,7 +174,7 @@ Aucune ne crée de table, de réglage ni de tâche planifiée, aucune n'ajoute d
 **Appliquer :**
 
 ```powershell
-npx supabase@2.122.0 db push --linked
+npx supabase@3.4.0 db push --remote
 ```
 
 **Contrôles après, dans l'éditeur SQL, une requête à la fois :**
@@ -237,9 +237,9 @@ Toutes sont rejouables, sans `BEGIN` ni `COMMIT` de transaction. Chaque fonction
 1. Depuis le poste de l'opérateur, comme en 3 quater :
 
    ```powershell
-   npx supabase@2.122.0 link --project-ref VOTRE_REFERENCE
-   npx supabase@2.122.0 migration list --linked
-   npx supabase@2.122.0 db push --linked --dry-run
+   npx supabase@3.4.0 link --project-ref VOTRE_REFERENCE
+   npx supabase@3.4.0 migration list --remote
+   npx supabase@3.4.0 db push --remote --dry-run
    ```
 
    `migration list` : `20261108000005` présent des deux côtés, les douze `20261109…` en local seulement. `--dry-run` : exactement les 12 fichiers `20261109000001` à `…12`, dans cet ordre.
@@ -278,7 +278,7 @@ Toutes sont rejouables, sans `BEGIN` ni `COMMIT` de transaction. Chaque fonction
 **Appliquer :**
 
 ```powershell
-npx supabase@2.122.0 db push --linked
+npx supabase@3.4.0 db push --remote
 ```
 
 Recopier les lignes `NOTICE` qui commencent par `lot 9 bis` : nombre de commissions repoussées à la fin de l'événement, lignes déjà retirées laissées telles quelles, catégories dont la vente dépasse la nouvelle fin.
@@ -329,16 +329,16 @@ Cas d'un projet où les migrations jusqu'au lot 9 bis compris (`20261109000001` 
 
 Toutes sont rejouables, sans `BEGIN` ni `COMMIT` de transaction. Aucune ne lève de `NOTICE` de comptage à recopier ; les avis « … does not exist, skipping » des suppressions conditionnelles sont normaux. Chaque fonction créée ou recréée est `SECURITY DEFINER`, réservée au service_role. Les quatre tables nouvelles (`partner_controllers`, `event_zones`, `zone_categories`, `event_gates`) ont la sécurité par ligne activée, sans politique : seul le serveur les lit. Aucune tâche planifiée n'est ajoutée (section 7 inchangée, 9 tâches).
 
-**Migration 1 seule, en avance (facultatif, sur décision du chef de projet).** Elle ne dépend d'aucune autre et ne casse pas l'application du lot 9 bis, dont le navigateur n'écrit dans aucune table. Pour l'appliquer seule, depuis un dossier de travail placé sur le commit `bcb1d3da` (`fix(9t.1)`), où elle est la seule migration `20261110…` : `git worktree add ..\event-village-m01 bcb1d3da`, puis, dans ce dossier, `git checkout 6796ecf0 -- supabase/migrations/20261110000001_lot9ter_rls.sql` (version finale de la migration 1 : celle de `bcb1d3da` n'a pas encore la réécriture de `users_select_policy` ajoutée par `cf119f51`, sans laquelle le temps réel prend plusieurs secondes de retard ; le fichier doit contenir `users_select_policy`), puis les commandes `link`, `migration list`, `db push --linked --dry-run` (exactement **1** fichier, `20261110000001_lot9ter_rls.sql`) et `db push --linked` ci-dessous ; contrôles « 1 » avant et après ; enfin `git worktree remove ..\event-village-m01`. Les dix autres suivent plus tard, par la procédure complète (le `--dry-run` en liste alors 10). Ne jamais l'appliquer à la main dans l'éditeur SQL, ni utiliser `supabase migration repair`.
+**Migration 1 seule, en avance (facultatif, sur décision du chef de projet).** Elle ne dépend d'aucune autre et ne casse pas l'application du lot 9 bis, dont le navigateur n'écrit dans aucune table. Pour l'appliquer seule, depuis un dossier de travail placé sur le commit `bcb1d3da` (`fix(9t.1)`), où elle est la seule migration `20261110…` : `git worktree add ..\event-village-m01 bcb1d3da`, puis, dans ce dossier, `git checkout 6796ecf0 -- supabase/migrations/20261110000001_lot9ter_rls.sql` (version finale de la migration 1 : celle de `bcb1d3da` n'a pas encore la réécriture de `users_select_policy` ajoutée par `cf119f51`, sans laquelle le temps réel prend plusieurs secondes de retard ; le fichier doit contenir `users_select_policy`), puis les commandes `link`, `migration list`, `db push --remote --dry-run` (exactement **1** fichier, `20261110000001_lot9ter_rls.sql`) et `db push --remote` ci-dessous ; contrôles « 1 » avant et après ; enfin `git worktree remove ..\event-village-m01`. Les dix autres suivent plus tard, par la procédure complète (le `--dry-run` en liste alors 10). Ne jamais l'appliquer à la main dans l'éditeur SQL, ni utiliser `supabase migration repair`.
 
 **Contrôles avant d'appliquer :**
 
 1. Depuis le poste de l'opérateur, comme en 3 quater :
 
    ```powershell
-   npx supabase@2.122.0 link --project-ref VOTRE_REFERENCE
-   npx supabase@2.122.0 migration list --linked
-   npx supabase@2.122.0 db push --linked --dry-run
+   npx supabase@3.4.0 link --project-ref VOTRE_REFERENCE
+   npx supabase@3.4.0 migration list --remote
+   npx supabase@3.4.0 db push --remote --dry-run
    ```
 
    `migration list` : `20261109000012` présent des deux côtés, les onze `20261110…` en local seulement (dix si la migration 1 a été appliquée en avance). `--dry-run` : exactement les fichiers `20261110000001` à `…11` restants, dans cet ordre.
@@ -442,7 +442,7 @@ Toutes sont rejouables, sans `BEGIN` ni `COMMIT` de transaction. Aucune ne lève
 **Appliquer** (les migrations 7 à 11 dans le même `db push`, d'un seul tenant) :
 
 ```powershell
-npx supabase@2.122.0 db push --linked
+npx supabase@3.4.0 db push --remote
 ```
 
 **Contrôles après, dans l'éditeur SQL, une requête à la fois :**
