@@ -1,7 +1,33 @@
 # Lot 12d — Commandes : espace du livreur, administration des commandes et finitions
 
+**Fusionné dans main (`cda1ff47a`), run complet de main 834 vert** : 652 suites sur 652, e2e 783 tests, responsive 269
+tests (0 défaut bloquant ; contrôle d'hydratation : 16 scénarios sans échec), budgets JS OK (`/` 215 741, fiche 225 589,
+Mes billets 240 632 octets), mesure mobile valide à la première tentative (accueil 95, fiche 95, Mes billets 92).
+Migrations à appliquer sur event-village-dev, dans l'ordre : `20261228000001` à `20261228000007` (rien d'autre), puis
+`03-verification.sql` entièrement OK.
+
+Contrôles avant la fusion (lecture seule, 28/11) :
+- **A. Payeur du remboursement (`event_village.refund_payer`)** : posé seulement en local à la transaction
+  (`set_config(…, true)`) aux quatre endroits où il est posé ou effacé : `20261228000003_l12d_absence_signalement.sql:326`
+  et `:336` (`order_absence_decide`), `20261228000007_l12d_cv_correctifs.sql:52` et `:55` (`order_admin_cancel`) ;
+  `private.order_refund_payment` ne change le calcul que pour la valeur exacte `EVENT_VILLAGE` (`…03…:386`) : vide,
+  `ETABLISSEMENT` ou toute autre valeur gardent le calcul d'avant (part de l'établissement reprise) ; les autres fins
+  (client et partenaire par `order_cancel`, refus et sans réponse par `order_partner_action` et `order_tick`,
+  `20261130000006_l12a_etapes.sql:270, 386, 540-556, 1014, 1041`) ne posent jamais le réglage, et la finance ne passe pas
+  par `order_refund_payment` (seul appelant : `order_close_apply`, `…03…:443`) ; aucun bloc d'exception entre la pose et
+  l'effacement, et un réglage local disparaît à la fin de la transaction (validée ou annulée) : rien ne reste pour l'appel
+  suivant sur la même connexion. **Aucun test ne montre ce dernier point après une erreur** (les tests K3 et K4 enchaînent
+  des décisions sans erreur intermédiaire).
+- **B. Droits d'anon** : sur `orders`, `anon` a les 65 colonnes que lit aussi le client (toutes sauf les 15 fermées : les
+  colonnes internes du lot et les auteurs `cancelled_by`, `onsite_recorded_by`, `courier_user_id`), migration 01 § 6 ;
+  sur `order_state_history`, rien ; sur `order_items`, aucun droit donné ni retiré par les migrations (droit par défaut de
+  la plateforme, 13 colonnes sans colonne interne ni auteur). Sécurité par ligne active sur les trois tables, et les
+  seules règles de lecture sont `TO authenticated` (`orders_read`, `order_items_read`, `order_state_history_read`) :
+  aucune ligne ne passe à `anon`. Phrase du tableau T2 corrigée.
+- **C.** Run 833 (déclenché par `bf5b0e21b`, recette) : vert.
+
 Branche `lot12d/livreur-admin` (worktree `event-village-lot12d`), partie de `main` à `f7bf7ad94` (lots 12a, 12b et 12c
-fusionnés) ; `main` fusionné ensuite (`c5813fbb8`, lot stabilité) pour les correctifs après contre-vérification. **Non fusionnée. Aucune migration appliquée** (ni sur event-village-dev, ni ailleurs). Le service reste fermé
+fusionnés) ; `main` fusionné ensuite (`c5813fbb8`, lot stabilité) pour les correctifs après contre-vérification. Fusionnée dans main (`cda1ff47a`). **Aucune migration appliquée** (ni sur event-village-dev, ni ailleurs). Le service reste fermé
 par `features.orders_enabled` ; les tests l'ouvrent le temps de leur passage.
 
 État après les correctifs de la contre-vérification : **run complet 832 vert** (voir § Correctifs). Première livraison : **run complet 807 vert** (commit `ae42468b5`, 56 min 36 s) : 648 suites sur 648, e2e 783 tests (fumée,
@@ -71,7 +97,7 @@ droits par colonne).
 |---|---|---|---|
 | **T1a** (moyen, hérité du 12a) : tout administrateur lisait par la REST adresse, téléphone et nom du client de toutes les commandes | règle `orders_read` recopiée de `20261130000003_l12a_commandes_schema.sql:385-392` **sans** `OR public.is_admin()` (migration 01, § 6) ; l'administration lit par `order_admin_list` / `order_admin_view` (nom entier, numéro, adresse avec `users.read` seulement). Vérifié : aucun écran ne lisait `orders` par la REST (lectures serveur au rôle de service, aucun abonnement temps réel sur `orders`) ; les lignes (`order_items`) et l'historique suivent la règle de la commande | `05d36add6` | `cv12d-1-trous` T1a ; `l12d-livreur-admin` K1 (administrateur avec et sans `users.read` : rien) ; `migration-lot12d-rejouable` (règle sans `is_admin`) |
 | **T1b** (vert pour une mauvaise raison) : `GET /api/admin/services?type=orders` aurait servi nom, email, numéro et adresse le jour où l'imbrication aurait été précisée | point 7 : onglet « Commandes » **retiré** de `/admin/services`, remplacé par un lien vers `/admin/orders` ; la route répond 410 `ORDERS_MOVED` à `type=orders` et ne lit plus jamais une commande en GET (la modération PATCH d'une commande jamais payée reste, sans donnée du client) | `05d36add6`, `123ad2217` | `cv12d-1-trous` T1b ; `l12d-livreur-admin` K1 ; `l12d-statique` S7 |
-| **T2** : le client lisait `absent_decided_by`, les colonnes internes du lot et l'auteur de chaque étape | droits par colonne pour `authenticated` (migration 01, § 6) : `orders` sans les colonnes du lot (`delivery_calls`, `last_call_at`, `absent_*`, `refund_payer`, `at_door_at`, `cash_remitted_*`) ni les auteurs des étapes (`cancelled_by`, `onsite_recorded_by`, `courier_user_id`) ; `order_state_history` sans `actor_id` ; `anon` : rien. Toute colonne ajoutée plus tard reste fermée. Le client lit encore sa commande (`id`, état, `code_hash`… : `cv12a-2-gardes` G5 l'exige) ; son suivi passe par `order_view` | `05d36add6` | `cv12d-1-trous` T2 ; K1 ; `migration-lot12d-rejouable` (droits colonne par colonne) |
+| **T2** : le client lisait `absent_decided_by`, les colonnes internes du lot et l'auteur de chaque étape | droits par colonne pour `authenticated` (migration 01, § 6) : `orders` sans les colonnes du lot (`delivery_calls`, `last_call_at`, `absent_*`, `refund_payer`, `at_door_at`, `cash_remitted_*`) ni les auteurs des étapes (`cancelled_by`, `onsite_recorded_by`, `courier_user_id`) ; `order_state_history` sans `actor_id` ; `anon` : les mêmes colonnes d'`orders` (aucune règle de lecture pour `anon` : aucune ligne ; nécessaire aux abonnements temps réel qui mêlent `orders` et une table publique, run 828), rien sur `order_state_history`. Toute colonne ajoutée plus tard reste fermée. Le client lit encore sa commande (`id`, état, `code_hash`… : `cv12a-2-gardes` G5 l'exige) ; son suivi passe par `order_view` | `05d36add6` | `cv12d-1-trous` T2 ; K1 ; `migration-lot12d-rejouable` (droits colonne par colonne) |
 | **T3** : pause contournée par le paiement | `order_payable_refusal` (recopie unique, migration 05) refuse `ORDERS_PAUSED`, **même message que le devis** (`private.order_pause_refusal`), pour une commande pas encore transmise dont aucun paiement vivant n'a commencé avant la pause (`venues.orders_paused_at`, gardé si la pause est prolongée) : un paiement commencé avant la pause se confirme ; une commande déjà payée et transmise n'est pas touchée | `05d36add6` | `cv12d-1-trous` T3 ; K2 (refus avec le message exact, aucun paiement créé ; paiement commencé avant la pause : commande reçue) |
 | **T4** : avis d'argent à la partenaire sans email | `ORDER_ABSENCE_DECIDED_PRO` : canaux cloche, téléphone, **email** (catalogue et registre) ; l'email part **seulement quand une somme est reprise sur sa part** (canaux choisis à l'envoi par `order_close_apply` : cloche et téléphone sinon) ; retiré des exclusions G.49 | `05d36add6` | `cv12d-3-statique` T4 ; K3 (email quand l'établissement prend en charge, pas quand Event Village prend en charge) |
 | **T5** (décision : adresse au départ) | `order_view` : adresse, téléphone et consignes du client pour le livreur **seulement en route** ; avant : quartier (`zone_name`) et heure prévue ; après la fin : la commande n'est plus servie. Ligne d'origine d'`order_view` gardée ; la condition est dans les lignes déjà déclarées remplacées | `05d36add6`, `123ad2217` | `cv12d-1-trous` T5 ; `l12d-livreur-admin` A1 (modifié, signalé) ; e2e (livraison prête sans adresse) |
