@@ -96,7 +96,9 @@ Prestataires permis partout : SamirPay (D6), Wave, Orange Money. Fichiers d'expl
 catalogue (relu rendu au bloc a). Textes : `EMAIL_CHANNEL_DISABLED`, `RESEND_API_KEY_MISSING` (codes internes d'adaptateurs,
 jamais affichés) ; « Configuration MTarget incomplète sur le serveur. » (message d'exploitation) ; l'erreur JSON de PostgREST de
 `securite.db_pre_request` (format imposé ; texte lu : « Votre session est fermée. Reconnectez-vous. ») ; `OUT_OF_STOCK`,
-`NO_PORTIONS_LEFT` (`order_create`) et `ORDER_PRICE_CHANGED` (`order_create_checked`, `order_payment_start`) : codes internes
+`NO_PORTIONS_LEFT` (`order_create`) et `ORDER_PRICE_CHANGED` (`order_create_checked`, `order_payment_start` ; après la fusion
+du 12d, aussi sa recopie d'`order_create_checked` dans `20261228000005_l12d_fermetures_pause.sql`, seule exemption accordée
+pour le 12d) : codes internes
 d'exceptions attrapées dans la même fonction (le message sert de code de la réponse, qui porte une phrase française).
 Règle des erreurs affichées : une erreur d'API identifiée par son code (`error.code === …` ou `instanceof ApiError`) affiche la
 phrase française de la route.
@@ -123,7 +125,9 @@ dépassé vers le service des notifications du téléphone », « Service des no
 2. **`verify.yml`** : ajout de `avis/**` aux branches qui déclenchent la vérification (sinon aucun run pour cette branche).
 3. **B6** : le SMS d'invitation d'un livreur mène à `/courier/invitations`. Au 28/11, le 12d (`bbe9fec97`) n'apporte que
    `/courier/invitations/<id>` (lien de la cloche) ; la page de la liste doit arriver avec le 12d, fusionné avant ce lot
-   (décision du 28/11, correctif T6) : vérifiée après la fusion de main (test T6 de l'audit).
+   (décision du 28/11, correctif T6) : **vérifiée après la fusion de main avec le 12d** (`cda1ff47a`) : la page existe, une
+   invitation en attente s'ouvre, aucune → « Aucune invitation en attente. » (test T6 de l'audit et `avis2-cv-correctifs` T6,
+   runs 835 et 836 ; redirection aussi parcourue par `e2e/lot12d.responsive.spec.ts`).
 4. **C3** : refus au démarrage seulement en production ; un essai par tunnel n'est permis que si l'adresse de l'application
    est exactement celle du tunnel déclaré (`EV_DEV_TUNNEL_URL`) et de la forme `https://<nom>.trycloudflare.com` (correctif T5).
 5. **C1** : « prénom et initiale » = premier mot et initiale du dernier mot du nom enregistré (« Fatou Sow » → « Fatou S. ») ;
@@ -315,7 +319,7 @@ Test des correctifs : `tests/parcours/avis2-cv-correctifs.test.ts` (un test par 
 | **T3** commissions annoncées non retirables | montant = plus petit du total devenu disponible et de `finance_account_balance(parrain, 'PARRAINAGE')->'withdrawable'` (gel et retraits compris), rien s'il est nul ; commission avec `cancelled_at` jamais comptée la veille — migration 05 (recopie de `notification_daily_checks`) | audit T3 a (déjà retirée) et b (gelée) ; lot : deux commissions, une seule retirable → seul son montant (`avis2-cv-correctifs` T3) | montant de « Commissions disponibles » (texte inchangé) |
 | **T4** numéro effacé gardé dans la boîte d'envoi ; avis avant une étape qui peut échouer | avis déplacé après la révocation des sessions, juste avant l'effacement du profil ; `notification_outbox_anonymize` (rôle de service) : lignes en attente annulées `ACCOUNT_ANONYMIZED`, numéro et adresse vidés ; recopie de `notification_outbox_guard` (vider seulement, sous `notif.anonymize`) — migration 07, `lib/admin/admin.service.ts` | audit T4 ; lot : avis après le compte de connexion, ligne en attente annulée, garde toujours fermée, compte non anonymisé refusé (`avis2-cv-correctifs` T4) ; D8 du lot inchangé | motif « Compte supprimé : plus aucun envoi » (supervision) |
 | **T5** exemption du tunnel non bornée | exemption seulement si `NEXT_PUBLIC_APP_URL` = `EV_DEV_TUNNEL_URL` et `https://<nom>.trycloudflare.com` — `lib/notifications/app-url-guard.ts` | audit T5 (2 tests) ; lot : 5 refus, 1 admis (`avis2-cv-correctifs` T5) | aucun |
-| **T6** page `/courier/invitations` absente | lien du SMS gardé (décision du 28/11 : la page arrive avec le 12d, fusionné avant) | audit T6 : **rouge jusqu'à la fusion de main avec le 12d**, à revérifier alors | aucun |
+| **T6** page `/courier/invitations` absente | lien du SMS gardé (décision du 28/11 : la page arrive avec le 12d, fusionné avant) | audit T6 : rouge au 822 (page absente), **vert après la fusion du 12d (835)** ; lot : SMS → `/courier/invitations`, une invitation en attente renvoyée (la page l'ouvre), aucune après la réponse (« Aucune invitation en attente. ») (`avis2-cv-correctifs` T6, 836) | aucun (texte du SMS inchangé : pas de nouveau pire cas) |
 | **T7** formes qui passent le garde-fou ; 68 messages SQL jamais lus | bloc e élargi (voir « Exceptions du garde-fou ») ; 61 gardes SQL internes listées ; 9 messages renvoyés corrigés | audit T7 (12 formes sur 12 attrapées en local) ; `design1b-mots` vert sur le code réel | 9 messages (voir « Exceptions du garde-fou ») |
 | Observation 2 : porte A → B → A annoncée | seule la première mise à jour différée d'une affectation dans la transaction décide (son OLD est l'état de départ) — migration 02 | `avis2-cv-correctifs` : A → B → A aucun avis, A → B un avis | aucun |
 | Observation 3 : deux « et » | « A, B et C » | `avis2-cv-correctifs`, pire cas à 153 caractères | SMS des validations |
@@ -323,6 +327,30 @@ Test des correctifs : `tests/parcours/avis2-cv-correctifs.test.ts` (un test par 
 | Observation 5 : notification des alertes d'argent et des plafonds de nuit | `night_policy = 'DEFER'` pour `ADMIN_WITHDRAWAL_REJECTED`, `ADMIN_FINANCE_DEBT`, `ADMIN_SMS_CAP_GLOBAL`, `_NON_OTP`, `_NEW_NUMBERS` (registre et catalogue) — migration 04 | `avis2-cv-correctifs` ; registre = catalogue (`f4-messages`) | aucun |
 | Observation 6 : chiffres du rapport | « + 8 exclusions » à G.49 ; B6 réécrit | ce rapport | — |
 | Observation 1 : anonymisation la nuit | gardé `SEND` (une seule tentative : reporter la ferait annuler) | — | — |
+
+### Fusion de main avec le lot 12d (`cda1ff47a`, commit de fusion `b64127ca1`)
+
+- **Conflits** (ajouts des deux côtés), résolus en gardant les deux lots ligne par ligne, aucune assertion retirée :
+  `tests/parcours/notif-modeles.test.ts` et `notif-outbox.test.ts` (ligne d'`ADMIN_PRODUCTS_REVIEW_BATCH` avec la notification
+  de ce lot, puis les 14 types du 12d) ; `tests/parcours/email-regle-envoi.test.ts` (liste G.49 = réunion des deux listes, les
+  deux commentaires gardés) ; `docs/recette-billetterie.md` (4 lignes en conflit, ne différant que par les numéros de lignes :
+  6 références recalculées d'après le texte du test cité ; `recette-matrice` vert). `lib/notifications/catalog.ts`,
+  `catalog-types.ts` et `outbox-labels.ts` fusionnés sans conflit.
+- **Recopies** : aucune fonction recopiée par les deux lots (le 12d : `order_view`, `order_close_apply`,
+  `order_payable_refusal`, `order_quote`, `order_create_checked`, `order_venue_menu`, `order_refund_payment` ; ce lot :
+  `notification_outbox_claim` et ses 12 autres recopies) ; `migration-avis2-rejouable` et `migration-lot12d-rejouable` verts (835).
+- **Garde-fou des mots (bloc e)** : exemption accordée pour la recopie d'`order_create_checked` par le 12d
+  (`20261228000005_l12d_fermetures_pause.sql|ORDER_PRICE_CHANGED`). **Déplacement (accord du 28/11)** : les deux exemptions
+  d'`order_refund_payment` (« order_refund_payment : paiement de commande … introuvable », « order_refund_payment : part … hors
+  bornes ») passent de `20261130000006_l12a_etapes.sql` à `20261228000003_l12d_absence_signalement.sql`, textes identiques,
+  raison complétée (« recopie d'order_refund_payment par le lot 12d »). Raison du déplacement : les exemptions sont rangées par
+  fichier et le bloc ne lit que la DERNIÈRE définition de chaque fonction, désormais dans le fichier du 12d ; la CI du 12d ne
+  les voyait pas, car la lecture des `RAISE EXCEPTION '…'` vient du correctif T7 de ce lot. Aucune autre exemption.
+- **Types du 12d sous les règles de ce lot** : `ORDER_COURIER_AT_DOOR` (SMS, `SEND`) part la nuit, SMS et notification, hors du
+  budget des SMS facultatifs (famille essentielle) ; `ORDER_ABSENCE_DECIDED_PRO` : notification reportée la nuit (`DEFER`,
+  NIGHT), email non reporté ; G.49 : `ORDER_COURIER_AT_DOOR` exclu (cloche, notification, SMS), `ORDER_ABSENCE_DECIDED_PRO` avec
+  email ; registre = catalogue. Test ajouté : `avis2-cv-correctifs` « Lot 12d après la fusion » (835). Le plafond des avis
+  d'état (T1) ne touche que suspension et reprise d'un événement : sans effet sur les commandes.
 
 ### Runs
 
@@ -332,8 +360,21 @@ Test des correctifs : `tests/parcours/avis2-cv-correctifs.test.ts` (un test par 
 | 824 | `262eec69c` | rapide B (76 suites : le reste et les rouges du 822) | typecheck et lint OK ; 75/76 (préparation T1 de `avis2-cv-correctifs`) |
 | 826 | `defdae8af` | `avis2-cv-correctifs` | rouge (préparation T1 : une seule ligne de report en attente par détenteur) |
 | 827 | `b8c4fb1ba` | `avis2-cv-correctifs` | **vert** (7 tests) |
+| 835 | `b64127ca1` | rapide après la fusion du 12d (24 suites : lot, deux audits, 12d, catalogue, G.49, garde-fou, recette, recopies, droits) | typecheck et lint OK ; **24/24** |
+| 836 | `b94aece1e` | `avis2-cv-correctifs` (T6 du parcours), audit statique | **2/2** |
 | [[RUN_COMPLET]] | après la fusion de main avec le 12d | run complet unique | [[RESULTAT_COMPLET]] |
 
 ### Migrations à appliquer (dans cet ordre, aucune appliquée)
 
-[[MIGRATIONS]]
+Les sept migrations du lot 12d (`20261228000001` à `20261228000007`, déjà dans `main`) d'abord, si elles ne sont pas encore
+appliquées ; puis celles de ce lot, dans cet ordre :
+
+1. `20261230000001_avis_titulaires_table.sql`
+2. `20261230000002_avis_nouveaux_simples.sql`
+3. `20261230000003_avis_canaux.sql`
+4. `20261230000004_avis_admins.sql`
+5. `20261230000005_avis_parrainage_paiement.sql`
+6. `20261230000006_avis_mots.sql`
+7. `20261230000007_avis_cv_anonymisation.sql`
+
+Ensuite : `03-verification.sql` (entièrement OK attendu).

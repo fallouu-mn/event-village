@@ -346,7 +346,7 @@ la lit pas, la règle de nuit n'y joue aucun rôle.
 | T3 b (commission gelée) | idem (gel compris) | vert (822) |
 | T4 (numéro gardé dans la boîte d'envoi) | `notification_outbox_anonymize`, avis après la dernière étape qui peut échouer | vert (822) |
 | T5 (2 tests, exemption du tunnel) | adresse exacte du tunnel seulement | vert (822) |
-| T6 (page `/courier/invitations`) | lien gardé ; page attendue avec le 12d | rouge au 822 (page absente avant la fusion du 12d) ; [[R_T6_FINAL]] |
+| T6 (page `/courier/invitations`) | lien gardé ; page attendue avec le 12d | rouge au 822 (page absente avant la fusion du 12d) ; **vert au 835** après la fusion de main avec le 12d (`cda1ff47a`), revérifié au 836 et [[R_T6_FINAL]] |
 | T7 (formes du garde-fou) | bloc e élargi, 61 gardes SQL listées, 9 messages corrigés : 12 formes sur 12 attrapées | vert (822) |
 | G1 à G6, S1 (12), S2 (12), S3 | — (garde-fous) | verts (822) |
 
