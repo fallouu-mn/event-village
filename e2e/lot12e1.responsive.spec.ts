@@ -298,7 +298,7 @@ for (const theme of THEMES) {
 
                 await op.goto(`/partner/orders/stats?${base}&vue=heures`, { waitUntil: 'load' });
                 await expect(op.getByTestId('stats-heures')).toBeVisible({ timeout: 30_000 });
-                await expect(op.getByTestId('stats-heures').getByText(/^Votre heure la plus chargée : \S+ \d{1,2} h\.$/)).toBeVisible();
+                await expect(op.getByTestId('stats-heures').getByText(/^Votre heure la plus chargée : \S+ \d{1,2}\sh\.$/)).toBeVisible();
                 await settle(op);
                 await checkLayout(op, w.width, w.phone, 'heures de pointe');
                 await shot(op, 'partenaire-heures', w.width, theme.key);
