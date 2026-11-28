@@ -109,12 +109,12 @@ function KeyFigure({ label, value, format, change, kind, icon, note, testId }: {
     const t = trendOf(change);
     const Arrow = t === 'up' ? ArrowUpRight : t === 'down' ? ArrowDownRight : t === 'flat' ? ArrowRight : Minus;
     return (
-        <div data-testid={testId} className="flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <div data-testid={testId} className="flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-card p-3 min-[400px]:p-4 sm:p-5">
             <div className="flex items-start justify-between gap-2">
                 <p className="min-w-0 break-words text-sm font-medium leading-snug text-muted-foreground hyphens-auto">{label}</p>
-                <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-text" aria-hidden="true">{icon}</span>
+                <span className="hidden h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-text min-[400px]:flex" aria-hidden="true">{icon}</span>
             </div>
-            <p className="break-words text-2xl font-bold leading-tight tracking-tight text-foreground-strong tabular-nums sm:text-3xl">
+            <p className="break-words text-xl font-bold leading-tight tracking-tight text-foreground-strong tabular-nums min-[400px]:text-2xl sm:text-3xl">
                 <CountUp to={value} format={format} />
             </p>
             <p className={cn('flex items-start gap-1 text-sm leading-snug',
@@ -206,9 +206,9 @@ function AdviceList({ items }: { items: Advice[] }) {
 function StatsSkeleton() {
     return (
         <div role="status" aria-busy="true" aria-label="Chargement des statistiques" className="flex flex-col gap-4">
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-2 min-[340px]:grid-cols-2 min-[400px]:gap-3 lg:grid-cols-4">
                 {[0, 1, 2, 3].map((i) => (
-                    <div key={i} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+                    <div key={i} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 min-[400px]:p-4 sm:p-5">
                         <Skeleton className="h-4 w-24" />
                         <Skeleton className="h-8 w-28" />
                         <Skeleton className="h-4 w-full" />
@@ -412,7 +412,7 @@ export function OrderStatsView({ audience, initial }: { audience: StatsAudience;
                 <>
                     <section aria-labelledby="stats-chiffres">
                         <h2 id="stats-chiffres" className="sr-only">Chiffres clés</h2>
-                        <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 lg:grid-cols-4">
+                        <div className="grid grid-cols-1 gap-2 min-[340px]:grid-cols-2 min-[400px]:gap-3 lg:grid-cols-4">
                             <KeyFigure testId="chiffre-ventes" label="Ventes en ligne" value={s.figures.online_net} format={formatFcfa} change={s.changes.online_net}
                                 kind={s.period.kind} icon={<TrendingUp size={18} />}
                                 note={s.figures.taken_back > 0 ? `Après ${formatFcfa(s.figures.taken_back)} repris pour des remboursements.` : undefined} />
