@@ -472,7 +472,7 @@ function Overview({ s, audience }: { s: OrderStats; audience: StatsAudience }) {
     const o = d.outcomes;
     const busiest = d.series.reduce<typeof d.series[number] | null>((b, p) => (p.orders > (b?.orders ?? 0) ? p : b), null);
     const takeaway = busiest && busiest.orders > 0
-        ? `${d.bucket === 'HEURE' ? 'Le plus de commandes' : 'Votre meilleur moment'} : ${bucketLongLabel(busiest.start, d.bucket)}, ${ordersText(busiest.orders)}.`
+        ? `${d.bucket === 'HEURE' ? 'Le plus de commandes' : audience === 'partner' ? 'Votre meilleur moment' : 'Le meilleur moment'} : ${bucketLongLabel(busiest.start, d.bucket)}, ${ordersText(busiest.orders)}.`
         : null;
     const advice = audience === 'partner' ? partnerAdvice(s, formatFcfa) : [];
     return (
@@ -486,7 +486,7 @@ function Overview({ s, audience }: { s: OrderStats; audience: StatsAudience }) {
                     </div>
                 )}>
                 <ColumnChart key={metric} points={seriesPoints(s, metric)} title={metric === 'orders' ? 'Commandes reçues' : 'Ventes en ligne nettes'}
-                    labelEvery={d.bucket === 'HEURE' ? 6 : undefined} />
+                    labelEvery={d.bucket === 'HEURE' ? 3 : undefined} labelPx={d.bucket === 'HEURE' ? 48 : 64} />
             </Panel>
 
             <AdviceList items={advice} />
@@ -580,7 +580,7 @@ function Dishes({ s, audience }: { s: OrderStats; audience: StatsAudience }) {
                     takeaway={`${formatInteger(p.unsold)} ${plural(p.unsold, 'plat en vente n’a', 'plats en vente n’ont')} reçu aucune commande.`}>
                     <ul className="flex flex-wrap gap-2">
                         {p.unsold_names.map((name) => <li key={name} className="rounded-full border border-border bg-muted px-3 py-1.5 text-sm text-foreground">{name}</li>)}
-                        {p.unsold > p.unsold_names.length && <li className="px-1 py-1.5 text-sm text-muted-foreground">{`et ${formatInteger(p.unsold - p.unsold_names.length)} autres`}</li>}
+                        {p.unsold > p.unsold_names.length && <li className="px-1 py-1.5 text-sm tabular-nums text-muted-foreground">{`et ${formatInteger(p.unsold - p.unsold_names.length)} autres`}</li>}
                     </ul>
                     {audience === 'partner' && <LinkButton href="/partner/products" variant="secondary" size="sm" className="self-start">Ouvrir le catalogue</LinkButton>}
                 </Panel>
@@ -602,11 +602,11 @@ function Hours({ s, audience }: { s: OrderStats; audience: StatsAudience }) {
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <Panel title="Par heure" icon={<Clock size={18} />} testId="stats-par-heure"
                     takeaway={d.peak.hour ? `Le plus chargé : vers ${hourLabel(d.peak.hour.hour)}.` : null}>
-                    <ColumnChart points={hours} title="Commandes reçues par heure" labelEvery={6} highlight={d.peak.hour?.hour} />
+                    <ColumnChart points={hours} title="Commandes reçues par heure" labelEvery={3} labelPx={48} highlight={d.peak.hour?.hour} />
                 </Panel>
                 <Panel title="Par jour de la semaine" icon={<CalendarRange size={18} />} testId="stats-par-jour"
                     takeaway={d.peak.day ? `Le jour le plus chargé : le ${weekdayName(d.peak.day.weekday)}.` : null}>
-                    <ColumnChart points={days} title="Commandes reçues par jour de la semaine" labelEvery={1} highlight={d.peak.day ? d.peak.day.weekday - 1 : undefined} />
+                    <ColumnChart points={days} title="Commandes reçues par jour de la semaine" labelPx={36} highlight={d.peak.day ? d.peak.day.weekday - 1 : undefined} />
                 </Panel>
             </div>
         </>
@@ -625,7 +625,7 @@ function Couriers({ s, audience }: { s: OrderStats; audience: StatsAudience }) {
         { key: 'remitted', header: 'Remises', align: 'right', render: (c) => formatFcfa(c.remitted) },
         {
             key: 'to_remit', header: 'À remettre', align: 'right',
-            render: (c) => <span className={cn(c.to_remit > 0 ? 'font-semibold text-warning-text' : 'text-foreground')}>{formatFcfa(c.to_remit)}</span>,
+            render: (c) => <span className={cn('tabular-nums', c.to_remit > 0 ? 'font-semibold text-warning-text' : 'text-foreground')}>{formatFcfa(c.to_remit)}</span>,
         },
     ];
     const best = list[0];

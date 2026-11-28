@@ -136,8 +136,9 @@ describe('Lot 12e-1 — contrôles sans base', () => {
         assert.match(text, /t="inlineStr"><is><t xml:space="preserve">=1\+1<\/t>/, 'texte, pas formule');
         assert.doesNotMatch(text, /<f>/);
         assert.match(text, /a &amp; b &lt; c/);
-        assert.doesNotMatch(text, /\u0007/);
-        assert.match(text, /<sheet name="Essai  x" sheetId="1"/, 'nom de feuille nettoyé');
+        // Caractère de contrôle retiré du texte (l'en-tête binaire de l'archive, lui, peut contenir n'importe quel octet)
+        assert.match(text, /xml:space="preserve">bip<\/t>/);
+        assert.match(text, /<sheet name="Essai {3}x" sheetId="1"/, 'nom de feuille nettoyé (« : », « [ » et « ] » remplacés)');
         assert.match(text, /<c r="A4" s="4"><v>1500<\/v><\/c>/);
     });
 });

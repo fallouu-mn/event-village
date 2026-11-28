@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { cn } from '@/components/ui/cn';
 
 /**
@@ -22,6 +22,22 @@ function useAppeared(): boolean {
     return on;
 }
 
+/** Largeur réelle d'une zone (ResizeObserver) : 0 avant la première mesure. */
+function useWidth<T extends HTMLElement>(): [React.RefObject<T>, number] {
+    const ref = useRef<T>(null);
+    const [width, setWidth] = useState(0);
+    useEffect(() => {
+        const el = ref.current;
+        if (!el) return undefined;
+        setWidth(el.getBoundingClientRect().width);
+        if (typeof ResizeObserver === 'undefined') return undefined;
+        const ro = new ResizeObserver((entries) => setWidth(entries[0]?.contentRect.width ?? 0));
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, []);
+    return [ref as React.RefObject<T>, width];
+}
+
 export interface BarPoint {
     key: string;
     /** Libellé court sous l'axe (« 3 nov. », « 20 h »). */
@@ -37,21 +53,25 @@ export interface BarPoint {
  * Colonnes (une par jour, heure, semaine ou mois). Sélection : toucher ou survol d'une colonne, flèches gauche et droite
  * quand la zone a le focus ; la plus haute est choisie au départ.
  */
-export function ColumnChart({ points, title, labelEvery, highlight }: {
+export function ColumnChart({ points, title, labelEvery, highlight, labelPx = 64 }: {
     points: BarPoint[];
     title: string;
-    /** Un libellé d'axe sur n (lisibilité au téléphone). */
+    /** Un libellé d'axe sur n au moins. */
     labelEvery?: number;
     /** Index mis en avant au départ (heure de pointe…) ; sinon la plus haute. */
     highlight?: number;
+    /** Place réservée à un libellé d'axe (px) : jamais deux libellés qui se chevauchent, quelle que soit la largeur. */
+    labelPx?: number;
 }) {
+    const [axisRef, axisWidth] = useWidth<HTMLDivElement>();
     const appeared = useAppeared();
     const id = useId();
     const max = Math.max(0, ...points.map((p) => p.value));
     const best = points.reduce((b, p, i) => (p.value > (points[b]?.value ?? -1) ? i : b), 0);
     const [sel, setSel] = useState<number>(highlight ?? best);
     const current = points[Math.min(sel, points.length - 1)];
-    const every = labelEvery ?? Math.max(1, Math.ceil(points.length / 8));
+    const maxLabels = axisWidth > 0 ? Math.max(2, Math.floor(axisWidth / labelPx)) : 2;
+    const every = Math.max(labelEvery ?? 1, Math.ceil(points.length / maxLabels));
     const n = Math.max(points.length, 1);
     const W = 100;
     const H = 60;
@@ -115,7 +135,7 @@ export function ColumnChart({ points, title, labelEvery, highlight }: {
                         );
                     })}
                 </svg>
-                <div className="relative mt-1 h-5" aria-hidden="true">
+                <div ref={axisRef} className="relative mt-1 h-5" aria-hidden="true">
                     {points.map((p, i) => (i % every === 0 ? (
                         <small
                             key={p.key}

@@ -165,10 +165,13 @@ async function seed(superadmin: string): Promise<Seeded> {
         [[yassa, 2], [bissap, 2]], [[thieb, 1]], [[mafe, 1], [bissap, 1]], [[yassa, 1]], [[thieb, 2], [pastels, 1]], [[yassa, 1], [pastels, 2]],
         [[mafe, 2]], [[thieb, 1], [bissap, 1]], [[yassa, 3]], [[pastels, 1]],
     ];
-    fates.forEach((fate, i) => {
+    // 42 commandes sur les 28 derniers jours, regroupées (certains jours plus chargés), midi et soir
+    const days = [1, 1, 1, 2, 3, 4, 4, 5, 6, 7, 7, 8, 8, 8, 9, 10, 11, 11, 12, 13, 14, 14, 14, 15, 16, 17, 18, 18, 19, 20, 21, 21, 21, 22, 23,
+        24, 25, 25, 26, 27, 28, 28];
+    days.forEach((day, i) => {
         const evening = i % 3 !== 1;
         plan.push({
-            days: 1 + ((i * 7) % 27), hour: evening ? dinner[i % dinner.length] : lunch[i % lunch.length], minute: (i * 13) % 60, fate,
+            days: day, hour: evening ? dinner[i % dinner.length] : lunch[i % lunch.length], minute: (i * 13) % 60, fate: fates[i % fates.length],
             items: baskets[i % baskets.length], late: i % 6 === 4,
         });
     });
