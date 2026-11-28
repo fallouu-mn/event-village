@@ -36,7 +36,7 @@ export const OUTBOX_CHANNEL_LABELS: Readonly<Record<OutboxChannel, string>> = {
     IN_APP: 'Application',
     SMS: 'SMS',
     EMAIL: 'Email',
-    PUSH: 'Notification push',
+    PUSH: 'Notification du téléphone',
 };
 
 /** Motifs du contrat C4 (SKIPPED, CANCELLED, FAILED, UNCERTAIN). */
@@ -52,10 +52,10 @@ export const OUTBOX_REASON_LABELS: Readonly<Record<string, string>> = {
     NO_PHONE: 'Aucun numéro de téléphone',
     NO_REAL_EMAIL: 'Aucune adresse email réelle',
     EMAIL_NOT_CONFIGURED: 'Envoi des emails non configuré',
-    PUSH_NOT_CONFIGURED: 'Notifications push non configurées',
-    NO_PUSH_SUBSCRIPTION: 'Aucun appareil abonné aux notifications push',
+    PUSH_NOT_CONFIGURED: 'Notifications du téléphone non configurées',
+    NO_PUSH_SUBSCRIPTION: 'Aucun appareil abonné aux notifications du téléphone',
     // Lot 9 bis (R28) : SENT = push accepté par le service push, jamais une preuve d'affichage.
-    PUSH_DELIVERED: 'Push accepté par le service, SMS non envoyé (affichage non garanti)',
+    PUSH_DELIVERED: 'Notification du téléphone acceptée par le service, SMS non envoyé (affichage non garanti)',
     SMS_POLICY_NEVER: 'Rappel sans SMS selon les réglages',
     SMS_DAILY_CAP: 'Plafond quotidien de SMS atteint',
     // Lot 7 (7.0 a, 7.0 b) : budget des SMS optionnels ; rappel d'un porteur de billets gratuits seulement.
@@ -66,6 +66,10 @@ export const OUTBOX_REASON_LABELS: Readonly<Record<string, string>> = {
     COUNTER_RECEIPT_CAP: 'Limite de reçus de la caisse atteinte',
     NO_VALID_TICKET: 'Plus de billet valable',
     TITLE_ONLY: 'Seul le titre a changé',
+    // Lot « Avis », phase 2 : plafond de 2 SMS d'avis par heure (libellé qui manquait) ; SMS fondu dans un SMS regroupé (2d)
+    LAST_HOUR_CAP: 'Déjà 2 SMS sur cet événement dans l’heure',
+    GROUPED_ADMIN_SMS: 'Compté dans le SMS regroupé « argent à vérifier »',
+    ACCOUNT_ANONYMIZED: 'Compte supprimé : plus aucun envoi',
     COVERED_BY_INVITATION: "Déjà prévenu par l'invitation",
     SETTING_MISSING: 'Réglage des notifications manquant',
     MIGRATED_NO_PHONE: 'Reprise sans numéro de téléphone',
@@ -89,9 +93,9 @@ export const OUTBOX_REASON_LABELS: Readonly<Record<string, string>> = {
     SMS_PROVIDER_ERROR: 'Fournisseur SMS indisponible',
     EMAIL_REJECTED: 'Email refusé par le fournisseur',
     EMAIL_PROVIDER_ERROR: "Fournisseur d'emails indisponible",
-    PUSH_REJECTED: 'Notification refusée par le service push',
+    PUSH_REJECTED: 'Notification refusée par le service des notifications du téléphone',
     PUSH_PAYLOAD_TOO_LARGE: 'Notification trop volumineuse',
-    PUSH_PROVIDER_ERROR: 'Service push indisponible',
+    PUSH_PROVIDER_ERROR: 'Service des notifications du téléphone indisponible',
     TEMPLATE_ERROR: 'Contenu du message incomplet',
     SENDING_INTERRUPTED: 'Envoi interrompu',
     // Lot 9 bis (I1) : garde des comptes de démonstration injoignable, la ligne est reprise plus tard (échec fermé).
@@ -245,6 +249,20 @@ export const OUTBOX_TYPE_LABELS: Readonly<Record<string, string>> = {
     PRODUCT_DECISION_SMS: 'SMS : produit vérifié',
     ADMIN_ORDER_REFUND_BLOCKED: 'SMS : remboursement de commande à reprendre',
     ADMIN_PRODUCTS_REVIEW_BATCH: 'Produits déjà en vente à vérifier',
+    // Lot « Avis », phase 2 (2c)
+    WITHDRAWAL_REQUESTED: 'Demande de retrait enregistrée',
+    PARTNER_RESUBMITTED_ACK: 'Dossier complété envoyé',
+    SHIFT_DISCREPANCY_VALIDATED: 'Caisse validée',
+    CONTROLLER_POST_CHANGED: 'Poste du contrôleur modifié',
+    ACCOUNT_WELCOME: 'Bienvenue après l’inscription',
+    // Lot « Avis », phase 2 (2d)
+    ADMIN_MONEY_SMS: 'SMS : argent à vérifier',
+    // Lot « Avis », phase 2 (2f, 2g, D8)
+    REFERRAL_SIGNUP: 'Nouveau filleul',
+    REFERRAL_EARNED: 'Commissions de parrainage de la veille',
+    REFERRAL_AVAILABLE: 'Commissions de parrainage disponibles',
+    PAYMENT_NOT_COMPLETED: 'Paiement non abouti',
+    ACCOUNT_ANONYMIZATION_NOTICE: 'Compte supprimé par l’équipe (avis avant l’effacement)',
     ADMIN_PARTNER_REGISTERED: 'Nouvelle candidature partenaire',
     ADMIN_REFUND_TO_RETRY: 'Remboursement à reprendre',
     ADMIN_DUPLICATE_PAYMENT: 'Paiement en double remboursé',

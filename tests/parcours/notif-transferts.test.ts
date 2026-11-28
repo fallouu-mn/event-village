@@ -326,14 +326,18 @@ describe('6.7 Transfert — acceptation par identifiant (B3 ticket_transfer_acce
         assert.ok(sender.every((r) => r.recipient_user_id === owner.userId), 'à l’expéditeur');
         const received = await outboxRows({ type: 'TRANSFER_RECEIVED', keyPrefix: `TRANSFER_RECEIVED:${id}:` });
         // Lot 7, tâche 7.9 (D91) : le destinataire reçoit aussi l'email de confirmation (nouveau numéro du billet).
-        assert.deepEqual(channelsOf(received), ['EMAIL', 'IN_APP', 'PUSH'], `destinataire prévenu (in-app, push, email ; D91) : ${JSON.stringify(received.map((r) => r.channel))}`);
+        // Lot « Avis », phase 2 (modification signalée au rapport) : + SMS (B1)
+        assert.deepEqual(channelsOf(received), ['EMAIL', 'IN_APP', 'PUSH', 'SMS'], `destinataire prévenu (in-app, push, email ; D91 ; SMS : avis phase 2) : ${JSON.stringify(received.map((r) => r.channel))}`);
         assert.ok(received.every((r) => r.recipient_user_id === to.userId), 'au destinataire');
         const mark = smsMark(owner.phoneE164);
         const markTo = smsMark(to.phoneE164);
         await dispatchAt(new Date(), { ids: [...sender, ...received].map((r) => r.id) });
         // Finition 4 : un SMS à l'expéditeur (reporté à 07:00 s'il est préparé la nuit), aucun au destinataire (il vient d'accepter)
         assert.ok(smsTo(owner.phoneE164, mark).length <= 1, 'au plus un SMS à l’expéditeur');
-        assert.equal(smsTo(to.phoneE164, markTo).length, 0, 'aucun SMS au destinataire après l’acceptation');
+        // Lot « Avis », phase 2 (modification signalée au rapport) : B1, le destinataire reçoit le SMS « billet reçu » (avant : aucun SMS)
+        const toSms = smsTo(to.phoneE164, markTo);
+        assert.equal(toSms.length, 1, 'un seul SMS au destinataire après l’acceptation : billet reçu');
+        assert.match(toSms[0].message, /est dans vos billets, avec un nouveau numéro\./, toSms[0].message);
 
         const again = await claim(to, id);
         assert.equal(again.status, 409, `second appel : ${show(again)}`);

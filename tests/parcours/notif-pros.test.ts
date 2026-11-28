@@ -387,7 +387,8 @@ describe('6.6 Partenaire — ventes (J1.4, J1.5, J1.1, J2.1)', () => {
         const second = await buyConfirmed(b2, ev, [['Standard', 2]]);
         assert.equal((await outboxRows({ type: 'FIRST_TICKET_SOLD', eventId: ev.eventId })).length, 4, 'deuxième vente : aucun nouveau « premier billet »');
         const bells = await outboxRows({ type: 'NEW_ORDER', userId: p.userId, eventId: ev.eventId });
-        assert.deepEqual(bells.map((r) => r.channel), ['IN_APP'], `une seule cloche pour les deux paiements : ${JSON.stringify(bells.map((r) => r.group_key))}`);
+        // Lot « Avis », phase 2 (modification signalée au rapport) : + notification, même série (B14)
+        assert.deepEqual(bells.map((r) => r.channel).sort(), ['IN_APP', 'PUSH'], `une seule cloche (et une seule notification) pour les deux paiements : ${JSON.stringify(bells.map((r) => r.group_key))}`);
         assert.deepEqual([Number(bells[0].template_data.ticket_count), Number(bells[0].template_data.order_count)], [3, 2], 'cloche groupée : 3 billets, 2 commandes');
         const mark = smsMark(p.phoneE164);
         const sent = await deliver(rows);
@@ -483,8 +484,9 @@ describe('6.6 Partenaire — ventes (J1.4, J1.5, J1.1, J2.1)', () => {
         const fmt = await smsFormat();
         const mark = smsMark(p.phoneE164);
         const sent = await deliver(rows, new Date());
-        assertSms(sent, p.phoneE164, mark, `Event Village : caisse de Ibrahima Controleur fermée (${ev.title}). ${fmt.smsAmount(2_500)} de trop. ${APP_URL}/partner/events`); // Design 1c (via la finition 4, modification signalée au rapport) : « super-administrateur » ; écart de caisse en mots
-        await assertInApp(sent, { userId: p.userId, title: 'Écart de caisse', contains: ['Ibrahima Controleur', ev.title, JUSTIFICATION], actionUrl: `/partner/events/${ev.eventId}?tab=caisse` });
+        assertSms(sent, p.phoneE164, mark, `Event Village : caisse de Ibrahima C. fermée (${ev.title}). ${fmt.smsAmount(2_500)} de trop. ${APP_URL}/partner/events`); // Design 1c (via la finition 4, modification signalée au rapport) : « super-administrateur » ; écart de caisse en mots
+        // Lot « Avis », phase 2 (2h, C1, décision D3 ; modification signalée) : prénom et initiale, avant « Ibrahima Controleur »
+        await assertInApp(sent, { userId: p.userId, title: 'Écart de caisse', contains: ['Ibrahima C.', ev.title, JUSTIFICATION], actionUrl: `/partner/events/${ev.eventId}?tab=caisse` });
 
         const res2 = await invoke(closeRoute as Handler, authed('/api/controller/shifts/close', 'POST', clean.ctrl, { shiftId: clean.shiftId, declaredCashTotal: clean.expected }));
         assert.equal(res2.status, 200, `clôture sans écart : ${show(res2)}`);
