@@ -328,7 +328,11 @@ Test des correctifs : `tests/parcours/avis2-cv-correctifs.test.ts` (un test par 
 
 | Run | Commit | Contenu | Résultat |
 |---|---|---|---|
-[[RUNS_CV]]
+| 822 | `a58cb1359` | rapide A (61 suites : lot, audit de la phase 2, schéma, catalogue, avis d'événement) | typecheck et lint OK ; 57/61 : audit trous 6/6 et gardes 6/6 verts, statique 28/29 (T6 seul, attend le 12d) ; rouges corrigés : `l11a-textes` (« A, B et C » attendu ancien), `messages-bruts` règle 3 (aide de la boîte d'envoi), deux préparations de `avis2-cv-correctifs` |
+| 824 | `262eec69c` | rapide B (76 suites : le reste et les rouges du 822) | typecheck et lint OK ; 75/76 (préparation T1 de `avis2-cv-correctifs`) |
+| 826 | `defdae8af` | `avis2-cv-correctifs` | rouge (préparation T1 : une seule ligne de report en attente par détenteur) |
+| 827 | `b8c4fb1ba` | `avis2-cv-correctifs` | **vert** (7 tests) |
+| [[RUN_COMPLET]] | après la fusion de main avec le 12d | run complet unique | [[RESULTAT_COMPLET]] |
 
 ### Migrations à appliquer (dans cet ordre, aucune appliquée)
 

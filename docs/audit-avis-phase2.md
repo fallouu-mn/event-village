@@ -339,15 +339,15 @@ la lit pas, la règle de nuit n'y joue aucun rôle.
 
 | Test de l'audit | Correctif | Résultat |
 |---|---|---|
-| T1 a (report après suspension et reprise) | plafond du report d'avant le lot | [[R_T1A]] |
-| T1 b (clôture après bascules) | clôture jamais plafonnée | [[R_T1B]] |
-| T2 (« Rien n'a été débité » trop tôt) | échéance à la fin du délai de grâce, annulation au succès tardif | [[R_T2]] |
-| T3 a (commission déjà retirée) | montant borné par le retirable | [[R_T3A]] |
-| T3 b (commission gelée) | idem (gel compris) | [[R_T3B]] |
-| T4 (numéro gardé dans la boîte d'envoi) | `notification_outbox_anonymize`, avis après la dernière étape qui peut échouer | [[R_T4]] |
-| T5 (2 tests, exemption du tunnel) | adresse exacte du tunnel seulement | [[R_T5]] |
-| T6 (page `/courier/invitations`) | lien gardé ; page attendue avec le 12d | [[R_T6]] |
-| T7 (formes du garde-fou) | bloc e élargi, 61 gardes SQL listées, 9 messages corrigés : 12 formes sur 12 attrapées | [[R_T7]] |
-| G1 à G6, S1 (12), S2 (12), S3 | — (garde-fous) | [[R_G]] |
+| T1 a (report après suspension et reprise) | plafond du report d'avant le lot | vert (822) |
+| T1 b (clôture après bascules) | clôture jamais plafonnée | vert (822) |
+| T2 (« Rien n'a été débité » trop tôt) | échéance à la fin du délai de grâce, annulation au succès tardif | vert (822) |
+| T3 a (commission déjà retirée) | montant borné par le retirable | vert (822) |
+| T3 b (commission gelée) | idem (gel compris) | vert (822) |
+| T4 (numéro gardé dans la boîte d'envoi) | `notification_outbox_anonymize`, avis après la dernière étape qui peut échouer | vert (822) |
+| T5 (2 tests, exemption du tunnel) | adresse exacte du tunnel seulement | vert (822) |
+| T6 (page `/courier/invitations`) | lien gardé ; page attendue avec le 12d | rouge au 822 (page absente avant la fusion du 12d) ; [[R_T6_FINAL]] |
+| T7 (formes du garde-fou) | bloc e élargi, 61 gardes SQL listées, 9 messages corrigés : 12 formes sur 12 attrapées | vert (822) |
+| G1 à G6, S1 (12), S2 (12), S3 | — (garde-fous) | verts (822) |
 
 [[RUNS_AUDIT]]
