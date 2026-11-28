@@ -88,6 +88,7 @@ Aucune assertion de `tests/audit/` ni de `tests/audit-auth/` n'a été changée.
 | `avis2-sms-pire-cas` | 21 SMS | **+ 1** : validations à trois rubriques (« A, B et C », 153 caractères) | observation 3 |
 | `migration-avis2-rejouable` | 6 migrations, 12 recopies, 15 fonctions nouvelles | 7 migrations, 13 recopies (+ `notification_outbox_guard`), 16 fonctions nouvelles (+ `notification_outbox_anonymize`) | T4 |
 | `design1b-mots` (bloc e) | littéraux directs ; `RAISE … MESSAGE =` et clé `'message'` ; `set…(err.message)` | **+** ternaires, `??`, `||`, `+`, constantes du même fichier, `new Response(…)`, `{ error }` ; **+** `RAISE EXCEPTION '…'`, clé `'error'` (une phrase ; un code seul reste le code machine de la route) ; **+** identifiant en snake_case dans une phrase ; **+** `set…((err as Error).message)`, `set…(err?.message …)` ; **+** 61 exceptions SQL justifiées | T7 |
+| `essai-reel-demarrage` (lot 9 bis, I3 ; préparation seule, aucune assertion) | tunnel : `NEXT_PUBLIC_APP_URL` = `https://essai.trycloudflare.com` seule | **+** `EV_DEV_TUNNEL_URL` à la même adresse, comme le demandent la procédure (`docs/essai-local.md`, section 9) et le refus du démarrage en réel ; sans elle, la garde de la longueur refuse désormais le démarrage en production (rouge au run complet 837) | T5 |
 
 ### Exceptions du garde-fou (bloc e, chacune justifiée dans le test)
 
@@ -362,6 +363,7 @@ Test des correctifs : `tests/parcours/avis2-cv-correctifs.test.ts` (un test par 
 | 827 | `b8c4fb1ba` | `avis2-cv-correctifs` | **vert** (7 tests) |
 | 835 | `b64127ca1` | rapide après la fusion du 12d (24 suites : lot, deux audits, 12d, catalogue, G.49, garde-fou, recette, recopies, droits) | typecheck et lint OK ; **24/24** |
 | 836 | `b94aece1e` | `avis2-cv-correctifs` (T6 du parcours), audit statique | **2/2** |
+| 837 | `39a766b35` | run complet après la fusion du 12d | rouge : tests 1/4 165/166 (`essai-reel-demarrage` : tunnel non déclaré dans la préparation, refusé par la garde T5 en production ; préparation corrigée, voir « Tests existants modifiés ») ; responsive 1 défaut (erreur d'hydratation React 418 connue, fiche publique d'une salle, clair, 1 024 px) ; tests 2/4 à 4/4, typecheck, lint, e2e, budgets et mesure mobile (1 tentative) verts |
 | [[RUN_COMPLET]] | après la fusion de main avec le 12d | run complet unique | [[RESULTAT_COMPLET]] |
 
 ### Migrations à appliquer (dans cet ordre, aucune appliquée)
