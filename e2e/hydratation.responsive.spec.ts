@@ -258,6 +258,7 @@ for (const theme of THEMES) {
             const failures: string[] = [];
             const notes: string[] = [];
             let loads = 0;
+            let delayed = 0;
             for (const lc of LATE_PAGES) {
                 for (const sc of STREAM_CASES) {
                     const extra = { ...vp.options, timezoneId: BROWSER_TZ };
@@ -285,6 +286,7 @@ for (const theme of THEMES) {
                         });
                         if (sc.chunk > 0) {
                             await context.route(LATE_PAGE_CHUNK, async (route) => {
+                                delayed += 1;
                                 await new Promise((r) => setTimeout(r, sc.chunk));
                                 await route.fallback();
                             });
@@ -309,9 +311,11 @@ for (const theme of THEMES) {
                     }
                 }
             }
-            console.log(`[hydratation] flux retardé · ${theme} · ${vp.id} px : ${loads} chargements, ${failures.length} en échec\n  ${notes.join('\n  ')}`);
+            console.log(`[hydratation] flux retardé · ${theme} · ${vp.id} px : ${loads} chargements, ${failures.length} en échec, ${delayed} morceau(x) de page retardé(s)\n  ${notes.join('\n  ')}`);
             for (const f of failures) console.log(`[hydratation] ÉCHEC ${f}`);
             expect(failures, `erreurs d'hydratation, flux retardé (${theme}, ${vp.id} px)`).toEqual([]);
+            // Lot « Next 16 » : un groupe qui ne retarde aucun morceau (noms de fichiers changés par la construction) ne prouve rien
+            expect(delayed, `aucun morceau de page retardé (motif LATE_PAGE_CHUNK : ${LATE_PAGE_CHUNK})`).toBeGreaterThan(0);
         });
     }
 }
@@ -323,12 +327,14 @@ for (const theme of THEMES) {
             test.setTimeout(900_000);
             const failures: string[] = [];
             let loads = 0;
+            let delayed = 0;
             for (const lc of RELOAD_PAGES) {
                 for (const delay of RELOAD_DELAYS) {
                     const context = await openRoleContext(browser, testInfo, lc.role as 'organisateur' | 'client', theme, { ...vp.options, timezoneId: BROWSER_TZ });
                     try {
                         await installHydrationProbe(context);
                         await context.route(LATE_PAGE_CHUNK, async (route) => {
+                            delayed += 1;
                             await new Promise((r) => setTimeout(r, delay));
                             await route.fallback();
                         });
@@ -351,9 +357,11 @@ for (const theme of THEMES) {
                     }
                 }
             }
-            console.log(`[hydratation] rechargements répétés · ${theme} · ${vp.id} px : ${loads} chargements, ${failures.length} en échec`);
+            console.log(`[hydratation] rechargements répétés · ${theme} · ${vp.id} px : ${loads} chargements, ${failures.length} en échec, ${delayed} morceau(x) de page retardé(s)`);
             for (const f of failures) console.log(`[hydratation] ÉCHEC ${f}`);
             expect(failures, `erreurs d'hydratation, rechargements répétés (${theme}, ${vp.id} px)`).toEqual([]);
+            // Lot « Next 16 » : un groupe qui ne retarde aucun morceau (noms de fichiers changés par la construction) ne prouve rien
+            expect(delayed, `aucun morceau de page retardé (motif LATE_PAGE_CHUNK : ${LATE_PAGE_CHUNK})`).toBeGreaterThan(0);
         });
     }
 }
@@ -366,6 +374,7 @@ for (const theme of THEMES) {
             await servicesLock.enter('services');
             const failures: string[] = [];
             let loads = 0;
+            let delayed = 0;
             for (const lc of LATE_PAGES) {
                 for (const delay of LATE_DELAYS) {
                     const extra = { ...vp.options, timezoneId: BROWSER_TZ };
@@ -375,6 +384,7 @@ for (const theme of THEMES) {
                     try {
                         await installHydrationProbe(context);
                         await context.route(LATE_PAGE_CHUNK, async (route) => {
+                            delayed += 1;
                             await new Promise((r) => setTimeout(r, delay));
                             await route.fallback();
                         });
@@ -397,9 +407,11 @@ for (const theme of THEMES) {
                     }
                 }
             }
-            console.log(`[hydratation] page tardive · ${theme} · ${vp.id} px : ${loads} chargements, ${failures.length} en échec`);
+            console.log(`[hydratation] page tardive · ${theme} · ${vp.id} px : ${loads} chargements, ${failures.length} en échec, ${delayed} morceau(x) de page retardé(s)`);
             for (const f of failures) console.log(`[hydratation] ÉCHEC ${f}`);
             expect(failures, `erreurs d'hydratation, page tardive (${theme}, ${vp.id} px)`).toEqual([]);
+            // Lot « Next 16 » : un groupe qui ne retarde aucun morceau (noms de fichiers changés par la construction) ne prouve rien
+            expect(delayed, `aucun morceau de page retardé (motif LATE_PAGE_CHUNK : ${LATE_PAGE_CHUNK})`).toBeGreaterThan(0);
         });
     }
 }
