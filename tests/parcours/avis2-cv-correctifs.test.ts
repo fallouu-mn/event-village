@@ -62,18 +62,21 @@ describe('T1 — la première suspension n’est jamais plafonnée', () => {
         await postpone(partner, ev.eventId, 48);
         const first = (await outboxRows({ type: 'EVENT_CHANGED', eventId: ev.eventId, userId: holder.userId, channel: 'SMS' })).filter((r) => r.status === 'PENDING');
         assert.equal(first.length, 1, `report de 48 h : un SMS en attente : ${describeRows(first)}`);
-        const key = `EVENT_CHANGED:avis2cv-t1:${randomUUID()}`;
-        const { error: qErr } = await service.rpc('notif_enqueue', { p: { type: 'EVENT_CHANGED', key, user_id: holder.userId, event_id: ev.eventId, data: first[0].template_data, channels: ['SMS'] } });
-        assert.equal(qErr, null, qErr?.message);
-        const second = await outboxRows({ keyPrefix: `${key}:` });
-        assert.equal(second.length, 1, describeRows(second));
-        for (const row of [first[0], second[0]]) {
+        const send = async (row: OutboxRow): Promise<void> => {
             // + 1 s : l'échéance est gardée en microsecondes, Date.parse la lit en millisecondes
             const at = await outsideNightFrom(new Date(Math.max(Date.parse(row.due_at), (await nowOutsideNight()).getTime()) + 1_000));
             await dispatchAt(at, { ids: [row.id] });
             const [sent] = await outboxRows({ ids: [row.id] });
             assert.equal(sent.status, 'SENT', `SMS de report parti (${sent.status} ${sent.reason ?? ''})`);
-        }
+        };
+        await send(first[0]);
+        // Une seule ligne de report en attente par détenteur : le second avis est mis en file une fois le premier parti
+        const key = `EVENT_CHANGED:avis2cv-t1:${randomUUID()}`;
+        const { error: qErr } = await service.rpc('notif_enqueue', { p: { type: 'EVENT_CHANGED', key, user_id: holder.userId, event_id: ev.eventId, data: first[0].template_data, channels: ['SMS'] } });
+        assert.equal(qErr, null, qErr?.message);
+        const second = await outboxRows({ keyPrefix: `${key}:` });
+        assert.equal(second.length, 1, `second SMS de report mis en file : ${describeRows(second)}`);
+        await send(second[0]);
         assertRpcOk(await rpcTransition(ev.eventId, admin, 'SUSPENDU', 'Correctif T1'), 'suspension');
         const sus = await outboxRows({ type: 'EVENT_SUSPENDED_HOLDER', eventId: ev.eventId, userId: holder.userId, channel: 'SMS' });
         assert.equal(sus.length, 1, describeRows(sus));
