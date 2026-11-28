@@ -57,15 +57,22 @@ describe('T1 — la première suspension n’est jamais plafonnée', () => {
         const ev = await createPartnerEvent(partner.partnerId, 'avis2cv-t1', [{ name: 'Standard', price: 10_000, total: 20 }], { daysFromNow: 10 });
         const holder = await newBuyer('avis2cv-t1');
         await buyConfirmed(holder, ev, [['Standard', 1]]);
-        for (const hours of [48, 24]) {
-            await postpone(partner, ev.eventId, hours);
-            const pending = (await outboxRows({ type: 'EVENT_CHANGED', eventId: ev.eventId, userId: holder.userId, channel: 'SMS' })).filter((r) => r.status === 'PENDING');
-            assert.equal(pending.length, 1, `report de ${hours} h : un SMS en attente : ${describeRows(pending)}`);
+        // Premier SMS de report : le vrai report de 48 h ; second : même avis mis en file sous une autre clé (la cadence des
+        // reports regroupe un second report rapproché), puis envoyé : deux SMS de report partis dans l'heure
+        await postpone(partner, ev.eventId, 48);
+        const first = (await outboxRows({ type: 'EVENT_CHANGED', eventId: ev.eventId, userId: holder.userId, channel: 'SMS' })).filter((r) => r.status === 'PENDING');
+        assert.equal(first.length, 1, `report de 48 h : un SMS en attente : ${describeRows(first)}`);
+        const key = `EVENT_CHANGED:avis2cv-t1:${randomUUID()}`;
+        const { error: qErr } = await service.rpc('notif_enqueue', { p: { type: 'EVENT_CHANGED', key, user_id: holder.userId, event_id: ev.eventId, data: first[0].template_data, channels: ['SMS'] } });
+        assert.equal(qErr, null, qErr?.message);
+        const second = await outboxRows({ keyPrefix: `${key}:` });
+        assert.equal(second.length, 1, describeRows(second));
+        for (const row of [first[0], second[0]]) {
             // + 1 s : l'échéance est gardée en microsecondes, Date.parse la lit en millisecondes
-            const at = await outsideNightFrom(new Date(Math.max(Date.parse(pending[0].due_at), (await nowOutsideNight()).getTime()) + 1_000));
-            await dispatchAt(at, { ids: [pending[0].id] });
-            const [sent] = await outboxRows({ ids: [pending[0].id] });
-            assert.equal(sent.status, 'SENT', `report de ${hours} h : SMS parti (${sent.status} ${sent.reason ?? ''})`);
+            const at = await outsideNightFrom(new Date(Math.max(Date.parse(row.due_at), (await nowOutsideNight()).getTime()) + 1_000));
+            await dispatchAt(at, { ids: [row.id] });
+            const [sent] = await outboxRows({ ids: [row.id] });
+            assert.equal(sent.status, 'SENT', `SMS de report parti (${sent.status} ${sent.reason ?? ''})`);
         }
         assertRpcOk(await rpcTransition(ev.eventId, admin, 'SUSPENDU', 'Correctif T1'), 'suspension');
         const sus = await outboxRows({ type: 'EVENT_SUSPENDED_HOLDER', eventId: ev.eventId, userId: holder.userId, channel: 'SMS' });

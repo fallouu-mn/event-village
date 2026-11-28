@@ -317,3 +317,37 @@ Branche `avis/cv-rouges` (jamais fusionnée) : suites `tests/audit/cvavis2-1-tro
 distant. Fiches, préférences, commissions, écritures du grand livre et événements modifiés par les tests remis dans leur état
 (invariants de fin de suite : 0 violation). Dossier `event-village-cvavis2` retiré après la poussée (jonction `node_modules`
 d'abord, `cmd /c rmdir`) ; `.env.test` local (copie de l'exemple, ignoré par git) retiré avec lui.
+
+---
+
+## Corrections
+
+Correctifs faits sur `avis/phase2` (rapport du lot, section 7 « Correctifs après contre-vérification »). Les trois suites de
+cette contre-vérification sont reprises dans la branche sans changement (`a82692ca2`), sauf **une modification convenue le
+28/11** : T2, lignes 111 à 114 (`415203991`).
+
+| Avant | Après |
+|---|---|
+| l'envoyeur passe à l'échéance de l'avis plus 1 minute, hors de la nuit ; `smsRow.status === 'SENT'` (« précondition : l'avis est parti à 10 minutes ») | **ajout** : l'échéance du SMS tombe au plus tôt 2 h après la création du paiement ; l'envoyeur passe 11 minutes après l'échec ; `smsRow.status === 'PENDING'` (« l'avis n'est pas parti à 10 minutes ») ; **ajout** après le succès tardif : toutes les lignes PAYMENT_NOT_COMPLETED sont annulées |
+
+Raison : avec le correctif demandé (l'avis ne part que pour un échec définitif), la précondition « l'avis est parti » et
+l'assertion finale « aucun SMS » ne pouvaient plus être vraies ensemble. La ligne 127 (aucun SMS « paiement non abouti » pour
+un paiement débité) est **inchangée** ; le texte du SMS garde « paiement non abouti », pour qu'elle reste lue. Le cas inverse
+(échec devenu définitif : le SMS part, une seule fois, avec le lien de la cloche) est vérifié hors de `tests/audit/`
+(`tests/parcours/avis2-cv-correctifs.test.ts`). Quand la suite tourne la nuit, la ligne n'est pas due avant 2 h : l'envoyeur ne
+la lit pas, la règle de nuit n'y joue aucun rôle.
+
+| Test de l'audit | Correctif | Résultat |
+|---|---|---|
+| T1 a (report après suspension et reprise) | plafond du report d'avant le lot | [[R_T1A]] |
+| T1 b (clôture après bascules) | clôture jamais plafonnée | [[R_T1B]] |
+| T2 (« Rien n'a été débité » trop tôt) | échéance à la fin du délai de grâce, annulation au succès tardif | [[R_T2]] |
+| T3 a (commission déjà retirée) | montant borné par le retirable | [[R_T3A]] |
+| T3 b (commission gelée) | idem (gel compris) | [[R_T3B]] |
+| T4 (numéro gardé dans la boîte d'envoi) | `notification_outbox_anonymize`, avis après la dernière étape qui peut échouer | [[R_T4]] |
+| T5 (2 tests, exemption du tunnel) | adresse exacte du tunnel seulement | [[R_T5]] |
+| T6 (page `/courier/invitations`) | lien gardé ; page attendue avec le 12d | [[R_T6]] |
+| T7 (formes du garde-fou) | bloc e élargi, 61 gardes SQL listées, 9 messages corrigés : 12 formes sur 12 attrapées | [[R_T7]] |
+| G1 à G6, S1 (12), S2 (12), S3 | — (garde-fous) | [[R_G]] |
+
+[[RUNS_AUDIT]]
