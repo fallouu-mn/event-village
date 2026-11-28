@@ -2,6 +2,8 @@ import { getServiceRoleClient } from '@/lib/supabase/server';
 import { PublicError } from '@/lib/api/public-error';
 import { revokeUserSessions } from '@/lib/auth/sessions';
 import { isTechnicalAddress } from '@/lib/notifications/channels';
+import { dispatchNotifications } from '@/lib/notifications/dispatcher';
+import { toSenegaleseE164 } from '@/lib/validations/auth';
 
 export interface FinancialReconciliationItem {
     paymentId: string;
@@ -322,6 +324,53 @@ export class AdminService {
      * Conserve STRICTEMENT l'intégrité financière (orders, tickets, controller_shifts, payments)
      * Libère l'email et le téléphone côté Auth, bannit le compte et efface l'identité publique.
      */
+    /**
+     * Lot « Avis », phase 2 (D8) : avis ACCOUNT_ANONYMIZATION_NOTICE (SMS au numéro du compte, email à l'adresse vérifiée) mis
+     * en file puis envoyé tout de suite (envoyeur limité à ces lignes), juste avant l'effacement du profil. Une seule
+     * tentative (correctif T4 de la contre-vérification) : à la fin de l'anonymisation, les lignes encore en attente sont
+     * annulées (ACCOUNT_ANONYMIZED) et le numéro et l'adresse sont retirés de toutes les lignes du compte
+     * (scrubAnonymizedOutbox). Échecs de l'avis journalisés, jamais levés.
+     */
+    private static async noticeBeforeAnonymization(userId: string, phone: unknown): Promise<void> {
+        const supabase = getServiceRoleClient();
+        const key = `ACCOUNT_ANONYMIZATION_NOTICE:${userId}:${Date.now()}`;
+        const p: Record<string, unknown> = { type: 'ACCOUNT_ANONYMIZATION_NOTICE', key, user_id: userId, data: {} };
+        const e164 = typeof phone === 'string' ? toSenegaleseE164(phone) : null;
+        if (e164) p.phone = e164;
+        const { error } = await supabase.rpc('notif_enqueue', { p });
+        if (error) {
+            console.error(`[AdminService] avis avant l'anonymisation du compte ${userId} non mis en file :`, error.message);
+            return;
+        }
+        const { data: rows, error: rowsErr } = await supabase.from('notification_outbox').select('id').eq('group_key', key).eq('status', 'PENDING');
+        if (rowsErr) {
+            console.error(`[AdminService] avis avant l'anonymisation du compte ${userId} : lignes illisibles :`, rowsErr.message);
+            return;
+        }
+        const ids = (rows ?? []).map((r) => String(r.id));
+        if (ids.length === 0) return;
+        try {
+            await dispatchNotifications({ onlyIds: ids });
+        } catch (err) {
+            console.error(`[AdminService] avis avant l'anonymisation du compte ${userId} non envoyé tout de suite :`, err instanceof Error ? err.message : String(err));
+        }
+    }
+
+    /**
+     * Lot « Avis », phase 2 (correctif T4) : boîte d'envoi d'un compte anonymisé (notification_outbox_anonymize, migration
+     * 20261230000007). Les lignes encore en attente ou en cours d'envoi sont annulées (motif ACCOUNT_ANONYMIZED : aucune
+     * reprise après l'effacement), puis le numéro et l'adresse écrits dans les lignes du compte sont retirés (NULL). Rend
+     * un échec fixe (détail journalisé), jamais levé (nettoyage de la fin, remonté avec les autres retraits).
+     */
+    private static async scrubAnonymizedOutbox(userId: string): Promise<{ error: { message: string } | null }> {
+        const { data, error } = await getServiceRoleClient().rpc('notification_outbox_anonymize', { p_user: userId });
+        if (error || (data as { ok?: boolean } | null)?.ok !== true) {
+            console.error(`[AdminService] boîte d'envoi du compte anonymisé ${userId} non nettoyée :`, error?.message ?? JSON.stringify(data));
+            return { error: { message: 'boîte d’envoi non nettoyée' } };
+        }
+        return { error: null };
+    }
+
     static async anonymizeUser(targetUserId: string, actor: { id: string; role: string }): Promise<{ success: boolean; message: string }> {
         const supabase = getServiceRoleClient();
 
@@ -402,6 +451,11 @@ export class AdminService {
             throw new PublicError('Révocation des sessions du compte anonymisé impossible.');
         }
 
+        // Lot « Avis », phase 2 (D8, décision du 27/11 ; correctif T4) : SMS et email juste avant l'effacement du profil, après
+        // la dernière étape qui peut échouer (journal pseudonymisé, compte de connexion, sessions) : jamais « votre compte est
+        // supprimé » pour un compte qui ne l'est pas. Un échec de l'avis est journalisé et n'empêche pas l'anonymisation.
+        if (targetUser) await AdminService.noticeBeforeAnonymization(targetUserId, targetUser.phone);
+
         // 4. DB PUBLIQUE users (Anonymisation RGPD)
         let finalStatus = 'SUPPRIME';
         let anonymizedPhoneToUse = anonymizedPhone;
@@ -479,8 +533,9 @@ export class AdminService {
                     .delete()
                     .in('phone', [originalPhone, originalPhone.replace('+', ''), anonymizedPhone]) // lot 1C.1 : plus de filtre texte
                 : Promise.resolve({ error: null }),
+            AdminService.scrubAnonymizedOutbox(targetUserId),
         ]);
-        const cleanupLabels = ['admin_permissions', 'user_roles ADMIN et SUPERADMIN', 'event_controllers', 'user_roles CONTROLEUR', 'otp_codes'];
+        const cleanupLabels = ['admin_permissions', 'user_roles ADMIN et SUPERADMIN', 'event_controllers', 'user_roles CONTROLEUR', 'otp_codes', 'notification_outbox'];
         const failedCleanups: string[] = [];
         cleanups.forEach((res: { error: { message: string } | null }, i: number) => {
             if (res.error) {

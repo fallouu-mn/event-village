@@ -147,7 +147,10 @@ type Env = Record<string, string | undefined>;
 
 /** SamirPay hors boucle locale (« .invalid » ne se résout jamais), EV_INTEGRATIONS absente. */
 const REAL_REMOTE: Env = { EV_INTEGRATIONS: undefined, SAMIRPAY_API_URL: 'https://samirpay.invalid/api' };
-const TUNNEL: Env = { NEXT_PUBLIC_APP_URL: 'https://essai.trycloudflare.com' };
+// Lot « Avis », phase 2 (correctif T5 de la contre-vérification, préparation modifiée, signalée au rapport) : tunnel déclaré comme
+// le demande la procédure (docs/essai-local.md, section 9 ; refus REFUSAL ci-dessus) : même adresse dans EV_DEV_TUNNEL_URL. Sans
+// elle, la garde de la longueur de l'adresse (lib/notifications/app-url-guard.ts) refuse désormais le démarrage en production.
+const TUNNEL: Env = { NEXT_PUBLIC_APP_URL: 'https://essai.trycloudflare.com', EV_DEV_TUNNEL_URL: 'https://essai.trycloudflare.com' };
 
 /** Cas où rien ne doit se passer : ni ligne [réel], ni refus. `essai` : nombre de bannières [essai] attendu. */
 const QUIET_CASES: Array<[string, Env, number]> = [
