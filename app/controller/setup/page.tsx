@@ -157,11 +157,11 @@ export default function ControllerSetupPage({ searchParams: searchParamsPromise 
         return (
             <div className="flex justify-center py-8">
                 <div className="w-full max-w-md space-y-4 text-center" role="status">
-                    <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-success-bg text-success-fg" aria-hidden="true">
+                    <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-success-soft text-success-text" aria-hidden="true">
                         <ShieldCheck size={28} />
                     </span>
-                    <h1 className="text-2xl font-bold text-fg">Compte activé</h1>
-                    <p className="text-base text-fg-muted">Connexion en cours, vous allez arriver sur le scanner.</p>
+                    <h1 className="text-2xl font-bold text-foreground-strong">Compte activé</h1>
+                    <p className="text-base text-muted-foreground">Connexion en cours, vous allez arriver sur le scanner.</p>
                 </div>
             </div>
         );
@@ -172,7 +172,7 @@ export default function ControllerSetupPage({ searchParams: searchParamsPromise 
             <div className="w-full max-w-md space-y-5">
                 <PageHeader
                     eyebrow={(
-                        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-bg text-brand-fg" aria-hidden="true">
+                        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary-soft text-primary-text" aria-hidden="true">
                             <KeyRound size={22} />
                         </span>
                     )}
@@ -181,7 +181,7 @@ export default function ControllerSetupPage({ searchParams: searchParamsPromise 
                     className="pb-0 sm:pb-0"
                 />
 
-                <form onSubmit={handleSubmit} noValidate className="space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+                <form onSubmit={handleSubmit} noValidate className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
                     {error && (
                         <StatusBanner tone="danger" announce="alert" title="Activation impossible">
                             {error}
@@ -201,11 +201,11 @@ export default function ControllerSetupPage({ searchParams: searchParamsPromise 
                     />
 
                     <div className="space-y-1.5">
-                        <p id={otpLabelId} className="text-sm font-semibold text-fg">Code d’activation reçu par SMS</p>
+                        <p id={otpLabelId} className="text-sm font-semibold text-foreground-strong">Code d’activation reçu par SMS</p>
                         <div role="group" aria-labelledby={otpLabelId}>
                             <OtpInput value={otp} onChange={setOtp} disabled={loading} hasError={Boolean(error) && otp.length === 6} />
                         </div>
-                        <p className="text-sm text-fg-muted">Le code est valable 24 heures. Sans code, demandez une nouvelle invitation à votre organisateur.</p>
+                        <p className="text-sm text-muted-foreground">Le code est valable 24 heures. Sans code, demandez une nouvelle invitation à votre organisateur.</p>
                     </div>
 
                     <div className="space-y-2">
@@ -230,19 +230,19 @@ export default function ControllerSetupPage({ searchParams: searchParamsPromise 
                                 {showPwd ? <EyeOff size={18} /> : <Eye size={18} />}
                             </IconButton>
                         </div>
-                        <ul className="space-y-1.5 rounded-2xl border border-border bg-surface-sunken p-3" aria-label="Règles du mot de passe">
+                        <ul className="space-y-1.5 rounded-2xl border border-border bg-background p-3" aria-label="Règles du mot de passe">
                             {rules.map((r) => (
                                 <li key={r.key} className="flex items-center gap-2 text-sm">
                                     <span
                                         aria-hidden="true"
                                         className={cn(
                                             'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border',
-                                            r.passed ? 'border-success bg-success text-on-tone' : 'border-border bg-surface text-fg-muted',
+                                            r.passed ? 'border-success bg-success text-on-tone' : 'border-border bg-card text-muted-foreground',
                                         )}
                                     >
                                         {r.passed ? <Check size={12} strokeWidth={3} /> : <X size={12} strokeWidth={3} />}
                                     </span>
-                                    <span className={r.passed ? 'font-medium text-success-fg' : 'text-fg-muted'}>
+                                    <span className={r.passed ? 'font-medium text-success-text' : 'text-muted-foreground'}>
                                         {r.label}
                                         <span className="sr-only">{r.passed ? ' : respecté' : ' : manquant'}</span>
                                     </span>
@@ -266,7 +266,7 @@ export default function ControllerSetupPage({ searchParams: searchParamsPromise 
                     </Button>
                 </form>
 
-                <div className="flex flex-wrap items-center justify-center gap-x-2 text-sm text-fg-muted">
+                <div className="flex flex-wrap items-center justify-center gap-x-2 text-sm text-muted-foreground">
                     <span>Compte déjà activé ?</span>
                     <LinkButton href="/login" variant="ghost" size="sm">Se connecter</LinkButton>
                 </div>
