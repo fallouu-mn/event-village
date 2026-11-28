@@ -4,7 +4,7 @@ Branche `lot12d/livreur-admin` (worktree `event-village-lot12d`), partie de `mai
 fusionnés) ; `main` fusionné ensuite (`c5813fbb8`, lot stabilité) pour les correctifs après contre-vérification. **Non fusionnée. Aucune migration appliquée** (ni sur event-village-dev, ni ailleurs). Le service reste fermé
 par `features.orders_enabled` ; les tests l'ouvrent le temps de leur passage.
 
-État : **run complet 807 vert** (commit `ae42468b5`, 56 min 36 s) : 648 suites sur 648, e2e 783 tests (fumée,
+État après les correctifs de la contre-vérification : **run complet 832 vert** (voir § Correctifs). Première livraison : **run complet 807 vert** (commit `ae42468b5`, 56 min 36 s) : 648 suites sur 648, e2e 783 tests (fumée,
 captures), responsive 253 tests dont le spec du lot (0 défaut bloquant), budgets JS OK, mesure mobile valide à la
 première tentative. Runs du lot : rapides 789, 793, 797, 801, 803 ; complets 805 (rouge, 3 points corrigés, voir
 § Tests et accès) et 807 (vert). Résultats : `ci-results/runs/807-46113663294/`.
@@ -17,7 +17,35 @@ Contre-vérification : `docs/audit-lot12d.md` (branche `lot12d/cv-rouges`, `a1f7
 moyen, T2 à T5 faibles, F1 à F3 à la fusion avec le lot avis, une décision (P1). Ordre de fusion décidé par le client :
 **le 12d d'abord, puis le lot avis phase 2** (ses migrations `20261230…` viennent après les nôtres : aucun renommage).
 
-[[RUNS-CV]]
+**Run complet final 832 vert** (commit `03869d552`, branche à jour avec `main` `20ab13d85`, 47 min) : 652 suites sur 652
+(dont `cv12d-1-trous`, `cv12d-2-gardes`, `cv12d-3-statique`), e2e 783 tests, responsive 269 tests dont le spec du lot
+(0 défaut bloquant ; contrôle d'hydratation du lot stabilité : 16 scénarios sans échec), budgets JS OK, mesure mobile
+valide à la première tentative. Résultats : `ci-results/runs/832-46175578573/`.
+
+Runs des correctifs :
+- **828** (rapide, 73 suites + responsive) : 71/73. `dette-publication-reservations` (temps réel : l'abonné anonyme mêle
+  `orders` et une table publique sur un canal ; sans aucun droit sur `orders`, son canal de contrôle ne recevait plus rien)
+  → droits par colonne d'`orders` donnés aussi à `anon` (aucune règle de lecture pour `anon` : aucune ligne) ; mon test K1
+  appelait `/admin/services` sans le droit `events.read` ; le spec payait une commande sans les identifiants de transaction
+  (`de09db63f`).
+- **829** (rapide, 15 suites + responsive + captures) : vert.
+- **830** (complet, `ec7f0b145`) : 652/652, e2e 783, budgets, mesure 95 / 94 / 91 ; rouge sur la seule **erreur
+  d'hydratation n° 418** de la fiche publique (clair, 360 et 390 px, 1 chargement sur 19 du contrôle du lot stabilité) :
+  défaut connu de React embarqué par Next 15, décrit par `docs/stabilite-rapport.md` (corrigé en Next 16, montée décidée
+  à part) ; aucun fichier de la fiche touché par le lot. Relancé sans changement de code (fusion de `main` `20ab13d85`).
+- **832** (complet, `03869d552`) : **vert**.
+
+| Route (gzip, octets) | Avant (run 807) | Après (run 832) | Budget |
+|---|---|---|---|
+| `/` | 215 721 | 215 741 | 226 342 |
+| `/events/[id]` | 225 569 | 225 589 | 233 316 |
+| `/tickets` | 240 612 | 240 630 | 250 417 |
+| `/controller/scanner` | 225 385 | 225 412 | 234 911 |
+| `/billet/hors-ligne` | 214 335 | 214 355 | 224 268 |
+| `/explore` | 226 348 | 226 368 | 235 712 |
+
++20 à +27 octets par route (fusion du lot stabilité comprise) ; budgets jamais relevés. Mesure mobile (médiane de 5,
+seuil 90) : accueil 93, fiche 94, Mes billets 92 (run 807 : 95 / 93 / 90).
 
 ### Migrations à appliquer (liste exacte, dans l'ordre, après un run de main vert)
 
@@ -140,7 +168,12 @@ l'utilisateur).
 - Partenaire : proposition de pause sur l'écran des commandes ; « Espèces à recevoir de vos livreurs » sur la page des
   livreurs, confirmation avec le montant écrit.
 
-[[CAPTURES-CV]]
+Captures du run 832 : `ci-results/runs/832-46175578573/captures-responsive/`, 76 fichiers `l12d-*` (19 écrans × 390 et
+1 440 px × clair et sombre). Nouvelles : `l12d-livreur-especes`, `l12d-livreur-devant`, `l12d-admin-fiche-payeur`,
+`l12d-admin-services`, `l12d-partenaire-especes` ; reprises avec les changements : `l12d-livreur-livraison` (quartier
+seulement), `l12d-livreur-code` (bouton « Je suis devant chez vous »), `l12d-admin-decision` (choix du payeur),
+`l12d-partenaire-pause` (pause proposée). La page `/courier/invitations` est contrôlée par sa redirection vers
+l'invitation en attente.
 
 ---
 
@@ -250,12 +283,15 @@ Aucun écran de la fiche publique ni d'Explorer n'est touché. `app/admin/servic
 ### 6. Pour la fusion
 
 - **Lot avis phase 2** : conflits textuels attendus (ajouts des deux côtés) dans `lib/notifications/catalog.ts`,
-  `catalog-types.ts`, `outbox-labels.ts`, `tests/parcours/notif-modeles.test.ts` ; renommer les migrations du 12d si
-  l'avis fusionne d'abord ; aucune fonction recopiée par les deux lots (`order_close_apply` est recopiée ici seulement).
-- **Lot stabilité** : aucun fichier commun connu (fiche, Explorer non touchés).
-- Migrations à appliquer sur event-village-dev **après** un run de main vert : `20261228000001` à `006`, dans l'ordre ;
+  `catalog-types.ts`, `outbox-labels.ts`, `tests/parcours/notif-modeles.test.ts`, `tests/parcours/notif-outbox.test.ts`,
+  `tests/parcours/email-regle-envoi.test.ts`, `docs/recette-billetterie.md` (références de lignes à recalculer) ; ordre
+  décidé : **le 12d d'abord**, aucun renommage ; ligne d'exemption F1 à ajouter à `design1b-mots` (§ Correctifs) ; aucune
+  fonction recopiée par les deux lots (`order_close_apply` et `order_refund_payment` sont recopiées ici seulement).
+- **Lot stabilité** : déjà fusionné dans `main` puis dans cette branche (`25d00cbdb`, `03869d552`) ; aucun conflit.
+- Migrations à appliquer sur event-village-dev **après** un run de main vert : `20261228000001` à `007`, dans l'ordre ;
   `supabase/hotfix/2026-10-31-lot1a/03-verification.sql` doit rester entièrement OK (non rejoué ici, aucune migration appliquée ; S3 et le test « rejouable » contrôlent les mêmes droits) (aucune fonction ouverte à anon ou
-  authenticated, aucune règle de lecture nouvelle).
+  authenticated, aucune règle de lecture nouvelle ; `orders_read` resserrée, lecture d'`orders` et de l'historique en
+  droits par colonne).
 
 ---
 
