@@ -11,6 +11,10 @@ de `docs/recette-billetterie.md` décalées par les commentaires ajoutés aux te
 du lot) sont rejoués verts au **run 804** (`15f043bc7` : matrice 1/1, responsive 249 specs). Six migrations, aucune
 appliquée. Onze types nouveaux, 25 types avec un canal de plus, aucun avis enlevé.
 
+**Correctifs après contre-vérification (28/11/2026) : terminés, non fusionnés.** Main (`cda1ff47a`, lot 12d) fusionné dans la
+branche ; run complet **842** (`3a6ec59a0`) entièrement vert : 664/664 suites, e2e, responsive 0 défaut, mesure mobile
+valide (95/95/91). Sept migrations (`20261230000001` à `20261230000007`), aucune appliquée (section 7). Pas de fusion.
+
 ---
 
 ## À lire en premier
@@ -364,7 +368,7 @@ Test des correctifs : `tests/parcours/avis2-cv-correctifs.test.ts` (un test par 
 | 835 | `b64127ca1` | rapide après la fusion du 12d (24 suites : lot, deux audits, 12d, catalogue, G.49, garde-fou, recette, recopies, droits) | typecheck et lint OK ; **24/24** |
 | 836 | `b94aece1e` | `avis2-cv-correctifs` (T6 du parcours), audit statique | **2/2** |
 | 837 | `39a766b35` | run complet après la fusion du 12d | rouge : tests 1/4 165/166 (`essai-reel-demarrage` : tunnel non déclaré dans la préparation, refusé par la garde T5 en production ; préparation corrigée, voir « Tests existants modifiés ») ; responsive 1 défaut (erreur d'hydratation React 418 connue, fiche publique d'une salle, clair, 1 024 px) ; tests 2/4 à 4/4, typecheck, lint, e2e, budgets et mesure mobile (1 tentative) verts |
-| [[RUN_COMPLET]] | après la fusion de main avec le 12d | run complet unique | [[RESULTAT_COMPLET]] |
+| **842** | `3a6ec59a0` | **run complet après la fusion du 12d** (relance du 837 avec la préparation corrigée) | **vert** : 664/664 suites (4 lots), typecheck et lint, build, poids JavaScript, e2e (captures et fumée), responsive 0 défaut bloquant (198 résultats page × thème), mesure mobile valide (médianes 95/95/91, 1 tentative) ; l'erreur d'hydratation 418 du 837 n'est pas revenue |
 
 ### Migrations à appliquer (dans cet ordre, aucune appliquée)
 
