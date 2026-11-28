@@ -19,7 +19,7 @@ import { TextInput } from '@/components/ui/Field';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
 import { PasswordStrengthChecklist, allPasswordCriteriaMet } from '@/components/auth/PasswordStrengthChecklist';
-import { getBrowserClient } from '@/lib/supabase/client';
+import { loadBrowserClient } from '@/lib/supabase/browser';
 import { detachPushSubscription } from '@/lib/push/client';
 import { useToast } from '@/components/ui/Toast';
 
@@ -101,9 +101,9 @@ export default function ResetPasswordPage() {
             setIsCheckingSession(false);
             return;
         }
-        const supabase = getBrowserClient();
         let cancelled = false;
         let fallbackTimer: ReturnType<typeof setTimeout>;
+        let subscription: { unsubscribe: () => void } | null = null;
 
         const grant = () => {
             if (cancelled) return;
@@ -129,32 +129,40 @@ export default function ResetPasswordPage() {
             router.replace('/login?error=session_expired');
         };
 
-        // Écouter PASSWORD_RECOVERY pour le flux email (hash fragment asynchrone)
-        const { data: { subscription } } = supabase.auth.onAuthStateChange((event: string, session: any) => {
-            if (event === 'PASSWORD_RECOVERY' && session) {
-                clearTimeout(fallbackTimer);
-                grant();
-            }
-        });
+        // Lot « poids 2 » : client Supabase chargé ici (lib/supabase/browser.ts), il n'est plus dans le premier chargement
+        void loadBrowserClient().then((supabase) => {
+            if (cancelled) return;
+            // Écouter PASSWORD_RECOVERY pour le flux email (hash fragment asynchrone)
+            subscription = supabase.auth.onAuthStateChange((event: string, session: any) => {
+                if (event === 'PASSWORD_RECOVERY' && session) {
+                    clearTimeout(fallbackTimer);
+                    grant();
+                }
+            }).data.subscription;
 
-        // Vérifier si une session existe déjà (flux OTP ou revisit)
-        supabase.auth.getSession().then(({ data: { session } }: any) => {
-            if (session) {
-                grant();
-            } else {
-                // Pas de session immédiate — laisser 4s pour que le hash fragment
-                // soit traité par le client Supabase (flux email)
+            // Vérifier si une session existe déjà (flux OTP ou revisit)
+            return supabase.auth.getSession().then(({ data: { session } }: any) => {
+                if (session) {
+                    grant();
+                } else {
+                    // Pas de session immédiate — laisser 4s pour que le hash fragment
+                    // soit traité par le client Supabase (flux email)
+                    fallbackTimer = setTimeout(deny, 4000);
+                }
+            }).catch((err: unknown) => {
+                console.warn('[ResetPassword] lecture de la session impossible :', err instanceof Error ? err.message : String(err));
                 fallbackTimer = setTimeout(deny, 4000);
-            }
+            });
         }).catch((err: unknown) => {
-            console.warn('[ResetPassword] lecture de la session impossible :', err instanceof Error ? err.message : String(err));
-            fallbackTimer = setTimeout(deny, 4000);
+            // Client non chargé (réseau coupé) : même issue qu'une session illisible
+            console.warn('[ResetPassword] client de la session non chargé :', err instanceof Error ? err.message : String(err));
+            if (!cancelled) fallbackTimer = setTimeout(deny, 4000);
         });
 
         return () => {
             cancelled = true;
             clearTimeout(fallbackTimer);
-            subscription.unsubscribe();
+            subscription?.unsubscribe();
         };
     }, [router]);
 
@@ -291,7 +299,7 @@ export default function ResetPasswordPage() {
             // n'accepte qu'une session de récupération, applique la règle commune, révoque toutes les sessions et fait
             // partir l'avis « mot de passe modifié ». L'appareil se détache des notifications push AVANT, tant que la
             // session authentifie encore le retrait (erreur journalisée par detachPushSubscription).
-            const supabase = getBrowserClient();
+            const supabase = await loadBrowserClient(); // lot « poids 2 » : client chargé au geste
             const currentSession = (await supabase.auth.getSession()).data.session;
             if (!currentSession?.access_token) {
                 recordFailedAttempt(passwordUpdateRefusalMessage('session_not_found'));

@@ -13,7 +13,7 @@ import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
 import { OtpInput } from '@/components/auth/OtpInput';
 import { PasswordStrengthChecklist, allPasswordCriteriaMet } from '@/components/auth/PasswordStrengthChecklist';
-import { getBrowserClient } from '@/lib/supabase/client';
+import { loadBrowserClient } from '@/lib/supabase/browser';
 import { RegisterStartSchema, RegisterWithCodeSchema, normalizePhoneNumber } from '@/lib/validations/auth';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { safeInternalPath } from '@/lib/auth/safe-redirect';
@@ -318,7 +318,7 @@ export default function RegisterPage() {
                 return;
             }
             // Session posée par le serveur (cookies) : relue par le navigateur, comme après la connexion (LoginForm)
-            const { error: refreshError } = await getBrowserClient().auth.refreshSession();
+            const { error: refreshError } = await (await loadBrowserClient()).auth.refreshSession();
             if (refreshError) {
                 console.error('[RegisterPage] session posée par le serveur illisible dans le navigateur :', refreshError.message);
                 setSignInFailed(true);

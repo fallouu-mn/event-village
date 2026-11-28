@@ -1006,3 +1006,52 @@ test('12. clôture de caisse avec écart, sans réponse imposée : refus 400, é
         restoreTerrainSetting(ev);
     }
 });
+
+// ── 13. Lot « poids 2 » : page hors ligne sans réseau, client Supabase chargé plus tard ─────────────────────────────
+
+test('13. réseau coupé : billet affiché, aucun script en échec, client Supabase jamais demandé hors ligne, chargé au retour du réseau', async ({ browser }, testInfo) => {
+    test.setTimeout(4 * 60_000);
+    const s = new Session(browser, testInfo);
+    let ev: TerrainEvent | null = null;
+    try {
+        ev = prepareTerrainEvent('poids 2 hors ligne', 'client', 1);
+        const ticket = ev.tickets[0];
+        const client = await s.open('fumee-client', { serviceWorkers: 'allow' });
+        await client.page.goto('/tickets');
+        await expectOfflineAvailable(client.page, ticket.number);
+
+        // Le client Supabase (morceau « ev-supabase ») n'est pas dans le premier chargement : la page servie ne le cite pas
+        // (les morceaux chargés plus tard sont ajoutés par webpack après coup, d'où la lecture du HTML servi)
+        const html = await client.page.evaluate(async () => (await fetch('/tickets', { cache: 'no-store' })).text());
+        expect(html.includes('/_next/static/chunks/'), 'HTML de Mes billets lu').toBe(true);
+        expect(/ev-supabase/.test(html), 'client Supabase absent du premier chargement de Mes billets').toBe(false);
+
+        const scripts: string[] = [];
+        const failed: string[] = [];
+        client.page.on('request', (r) => { if (r.resourceType() === 'script') scripts.push(r.url()); });
+        client.page.on('requestfailed', (r) => { if (r.resourceType() === 'script') failed.push(`${r.url()} : ${r.failure()?.errorText ?? '?'}`); });
+
+        await client.context.setOffline(true);
+        client.guard.freeze(); // passage hors ligne volontaire
+        const res = await client.page.goto(`${OFFLINE_PATH}?id=${ticket.id}`);
+        expect(res?.fromServiceWorker(), `${OFFLINE_PATH} hors ligne : réponse servie par le service worker`).toBe(true);
+        const qr = client.page.locator('[data-ev-qr-payload]');
+        await expect(qr, 'QR du billet affiché sans réseau').toBeVisible({ timeout: 20_000 });
+        // Temps laissé aux chargements différés (moment libre, repli de 3 s de warmWhenIdle) : rien ne doit être demandé
+        await client.page.waitForTimeout(8_000);
+        await expect(qr, 'QR toujours affiché après les chargements différés').toBeVisible();
+        console.log(`[e2e][terrain] 13. hors ligne : ${scripts.length} script(s) demandé(s), ${failed.length} en échec\n${scripts.join('\n')}`);
+        expect(failed, 'aucun script en échec sans réseau (tout ce que la page demande est dans le cache)').toEqual([]);
+        expect(scripts.filter((u) => /\/ev-supabase\./.test(u)), 'client Supabase jamais demandé sans réseau').toEqual([]);
+
+        // Retour du réseau : le client de la session est chargé (renouvellement du jeton, autres onglets)
+        const loaded = client.page.waitForRequest((r) => /\/ev-supabase\.[0-9a-f]{8}\.js$/.test(r.url()), { timeout: 30_000 });
+        await client.context.setOffline(false);
+        const req = await loaded;
+        console.log(`[e2e][terrain] 13. retour du réseau : ${req.url()}`);
+        await expect(qr, 'QR toujours affiché au retour du réseau').toBeVisible();
+    } finally {
+        await s.close();
+        restoreTerrainSetting(ev);
+    }
+});

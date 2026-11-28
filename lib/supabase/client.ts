@@ -1,19 +1,23 @@
 'use client';
 
 import { createBrowserClient } from '@supabase/ssr';
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from '@/lib/supabase/env';
 
 /**
- * Adresse et clé publique du projet, écrites à la construction. Sécurité (déconnexion sans réseau) : exportées pour la
- * révocation de lib/auth/sign-out-here.ts, qui les relit ici plutôt que de les recopier dans le JavaScript de chaque page.
+ * Adresse et clé publique du projet, écrites à la construction. Lot « poids 2 » : définies dans lib/supabase/env.ts (module
+ * sans dépendance, lu par la révocation de lib/auth/sign-out-here.ts et par la lecture du cookie de session) et reprises ici.
  */
-export const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-export const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+export { SUPABASE_ANON_KEY, SUPABASE_URL };
 
 let browserClient: ReturnType<typeof createBrowserClient> | null = null;
 
 /**
  * Singleton client Supabase pour le navigateur / React Hooks.
  * Utilise @supabase/ssr pour une gestion securisee des cookies de session.
+ *
+ * Lot « poids 2 » : ce module n'est importé par AUCUN fichier du navigateur, sauf par l'unique import() de
+ * lib/supabase/browser.ts (loadBrowserClient). Il emporte @supabase/ssr, auth-js, realtime-js, postgrest-js et storage-js
+ * (environ 50 Ko gzip), qui ne sont plus dans le premier chargement des pages. Garde-fou : tests/schema/poids2-supabase.test.ts.
  */
 export function getBrowserClient() {
     if (browserClient) return browserClient;

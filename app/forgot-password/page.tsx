@@ -21,7 +21,7 @@ import { TextInput } from '@/components/ui/Field';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
 import { OtpInput } from '@/components/auth/OtpInput';
-import { getBrowserClient } from '@/lib/supabase/client';
+import { loadBrowserClient } from '@/lib/supabase/browser';
 import { INVALID_SN_PHONE_MESSAGE, normalizePhoneNumber } from '@/lib/validations/auth';
 import { formatDelayWords, retryAfterOf } from '@/lib/format-delay';
 
@@ -341,7 +341,7 @@ export default function ForgotPasswordPage() {
                 setCountdown(0);
                 return;
             }
-            const supabase = getBrowserClient();
+            const supabase = await loadBrowserClient(); // lot « poids 2 » : client chargé au geste
             const { data: verified, error: sessionError } = await supabase.auth.verifyOtp({
                 token_hash: data.token_hash,
                 type: 'magiclink',

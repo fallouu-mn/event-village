@@ -19,7 +19,7 @@ import { TextInput } from '@/components/ui/Field';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
 import { OtpInput } from '@/components/auth/OtpInput';
-import { getBrowserClient } from '@/lib/supabase/client';
+import { afterDisplay, loadBrowserClient } from '@/lib/supabase/browser';
 import { detachPushSubscription } from '@/lib/push/client';
 import { INVALID_SN_PHONE_MESSAGE, normalizePhoneNumber } from '@/lib/validations/auth';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -295,10 +295,18 @@ export function LoginForm({ redirectUrl, errorParam, messageParam, resetParam, m
         return () => clearInterval(timer);
     }, [countdown]);
 
+    // Lot « poids 2 » : le client Supabase n'est plus dans le premier chargement ; il est préparé une fois le formulaire
+    // affiché (moment libre), pour que la connexion ne l'attende pas. Le bouton passe « en cours » dès l'envoi, chargé ou non.
+    useEffect(() => afterDisplay(() => {
+        loadBrowserClient().catch((err: unknown) => {
+            console.warn('[LoginForm] client de la session non préparé (chargé à l’envoi) :', err instanceof Error ? err.message : String(err));
+        });
+    }), []);
+
     // Redirection après connexion réussie selon le rôle
     const handlePostLoginRedirect = async (userId: string) => {
         clearLockoutState();
-        const supabase = getBrowserClient();
+        const supabase = await loadBrowserClient(); // lot « poids 2 » : client chargé au geste (lib/supabase/browser.ts)
 
         const [{ data: profileData }, { data: rolesData }] = await Promise.all([
             supabase.from('users').select('role, status').eq('id', userId).maybeSingle(),
@@ -388,7 +396,7 @@ export function LoginForm({ redirectUrl, errorParam, messageParam, resetParam, m
 
             // Session posée en cookies par le serveur : le client du navigateur la relit et la renouvelle, ce qui
             // prévient AuthProvider (événement de session) ; sans session lisible, rien n'est supposé ouvert.
-            const supabase = getBrowserClient();
+            const supabase = await loadBrowserClient(); // lot « poids 2 » : client chargé au geste (lib/supabase/browser.ts)
             const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
             if (refreshError || !refreshed.user) {
                 console.error('[LoginForm] session posée par le serveur illisible dans le navigateur :', refreshError?.message ?? 'aucune session');
@@ -506,7 +514,7 @@ export function LoginForm({ redirectUrl, errorParam, messageParam, resetParam, m
                 return;
             }
 
-            const supabase = getBrowserClient();
+            const supabase = await loadBrowserClient(); // lot « poids 2 » : client chargé au geste (lib/supabase/browser.ts)
 
             // Lot 9 bis (R88) : sans jeton de session, ou jeton refusé, la connexion n'est pas ouverte : on le dit et
             // on reste sur la page (plus de navigation vers une page qui demanderait de se reconnecter).

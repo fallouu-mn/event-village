@@ -11,7 +11,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
 import { OtpInput } from '@/components/auth/OtpInput';
-import { getBrowserClient } from '@/lib/supabase/client';
+import { loadBrowserClient } from '@/lib/supabase/browser';
 import { normalizePhoneNumber } from '@/lib/validations/auth';
 import { obviousPasswordReason, PASSWORD_CRITERIA_LABELS, PASSWORD_HINT, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/auth/password-rules';
 
@@ -71,7 +71,7 @@ async function signInAfterActivation(phone: string, password: string): Promise<b
             return false;
         }
         // Session posée en cookies par le serveur : le navigateur la relit (et prévient AuthProvider).
-        const { data, error } = await getBrowserClient().auth.refreshSession();
+        const { data, error } = await (await loadBrowserClient()).auth.refreshSession();
         if (error || !data.user) {
             console.warn('[activation contrôleur] session posée par le serveur illisible :', error?.message ?? 'aucune session');
             return false;
