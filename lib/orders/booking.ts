@@ -118,6 +118,8 @@ export function orderRefusalStatus(code: unknown): number {
         case 'INVALID_ALLERGENS':
         case 'INVALID_SPICE':
         case 'INVALID_FILTER':
+        // Lot 12d, correctifs après contre-vérification
+        case 'INVALID_PAYER':
             return 400;
         default:
             return 409;
@@ -127,8 +129,9 @@ export function orderRefusalStatus(code: unknown): number {
 /** Réponse d'un refus de la base : message en français simple, code pour l'écran, statut HTTP. */
 export function orderRefusal(r: Record<string, unknown> | null | undefined, fallback: string): NextResponse {
     const body: Record<string, unknown> = { success: false, error: r?.message ?? fallback, code: r?.code };
-    // Lot 12d : refund_amount (montant rendu changé), calls (appels comptés), paused_until (fin de la pause)
-    for (const k of ['product_id', 'minimum', 'balance_due', 'attempts_left', 'payment_id', 'refund_amount', 'calls', 'paused_until']) {
+    // Lot 12d : refund_amount (montant rendu changé), calls (appels comptés), paused_until (fin de la pause), amount
+    // (espèces à recevoir changées), at_door_at (client déjà prévenu)
+    for (const k of ['product_id', 'minimum', 'balance_due', 'attempts_left', 'payment_id', 'refund_amount', 'calls', 'paused_until', 'amount', 'at_door_at']) {
         if (r && r[k] !== undefined) body[k] = r[k];
     }
     return NextResponse.json(body, { status: orderRefusalStatus(r?.code), headers: { 'Cache-Control': 'no-store' } });

@@ -26,6 +26,17 @@
 --  6. order_issue_report(p) (client) et order_issue_close(p) (équipe, refunds.manage) : un seul signalement ouvert par
 --     commande (index unique partiel), 3 au plus par commande ; administrateurs prévenus une fois par heure au plus
 --     (avis regroupé), établissement prévenu à chaque signalement ; client prévenu quand l'équipe a traité.
+-- Correctifs après contre-vérification :
+--  - idée 11 : order_delivery_step DEVANT (« Je suis devant chez vous ») : une fois par livraison, en route, avis immédiat
+--    au client (cloche, notification du téléphone, SMS d'un segment ; la nuit aussi) ;
+--  - P1 (décision du client) : à la décision sur une absence, l'administrateur choisit qui prend en charge le
+--    remboursement (payer : ETABLISSEMENT ou EVENT_VILLAGE ; par défaut EVENT_VILLAGE, la cause étant le client) ; écrit
+--    dans le motif, sur la commande (orders.refund_payer) et rendu par l'aperçu avec la somme reprise sur l'établissement
+--    (partner_amount) ; le choix passe au moteur par le réglage de transaction event_village.refund_payer, lu par
+--    private.order_refund_payment (recopie de 20261130000006_l12a_etapes.sql:53-114, dernière définition, jamais
+--    recopiée : lignes ajoutées seulement) : EVENT_VILLAGE → rien n'est repris sur la partenaire (facial_part = 0, tout
+--    sur la part d'Event Village : net_revenue_reversal) ; fin_refund_apply (lot 3) n'est pas touchée ;
+--  - T4 : ORDER_ABSENCE_DECIDED_PRO par email aussi quand une somme est reprise sur la part de la partenaire.
 -- Fonctions publiques au seul rôle de service ; aides private à aucun rôle. Rejouable : CREATE OR REPLACE, REVOKE et
 -- GRANT idempotents. Aucun BEGIN ni COMMIT.
 -- ============================================================================
@@ -60,7 +71,8 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 2. Appel du client et client absent
 -- ----------------------------------------------------------------------------
--- p : order_id, actor_id, as (COURIER | PARTNER), action (APPEL | ABSENT). Rend { ok, calls, counted } ou { ok, wait_until }.
+-- p : order_id, actor_id, as (COURIER | PARTNER), action (APPEL | ABSENT | DEVANT). Rend { ok, calls, counted },
+-- { ok, wait_until } ou { ok, at_door_at }.
 CREATE OR REPLACE FUNCTION public.order_delivery_step(p jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -78,7 +90,7 @@ DECLARE
     v_role     text;
     v_until    timestamptz;
 BEGIN
-    IF v_action NOT IN ('APPEL', 'ABSENT') OR v_as NOT IN ('COURIER', 'PARTNER') THEN
+    IF v_action NOT IN ('APPEL', 'ABSENT', 'DEVANT') OR v_as NOT IN ('COURIER', 'PARTNER') THEN
         RETURN jsonb_build_object('ok', false, 'code', 'INVALID_ACTION', 'message', 'Action inconnue.');
     END IF;
     IF v_order_id IS NULL OR public.order_lock(v_order_id) IS NULL THEN
@@ -108,6 +120,24 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'NOT_EN_ROUTE', 'message', 'Le client s’appelle pendant la livraison, une fois parti.');
     END IF;
     v_role := CASE v_as WHEN 'COURIER' THEN 'LIVREUR' ELSE 'PARTENAIRE' END;
+
+    -- Idée 11 : « Je suis devant chez vous », une fois par livraison ; plus après le passage à la décision de l'équipe
+    IF v_action = 'DEVANT' THEN
+        IF o.at_door_at IS NOT NULL THEN
+            RETURN jsonb_build_object('ok', false, 'code', 'ALREADY_AT_DOOR', 'at_door_at', o.at_door_at,
+                'message', format('Le client est déjà prévenu (à %s).', to_char(o.at_door_at AT TIME ZONE 'Africa/Dakar', 'FMHH24" h "MI')));
+        END IF;
+        IF o.absent_escalated_at IS NOT NULL THEN
+            RETURN jsonb_build_object('ok', false, 'code', 'ABSENCE_ESCALATED',
+                'message', 'L’équipe Event Village décide de la suite : rapportez la commande à l’établissement.');
+        END IF;
+        PERFORM set_config('event_village.order_flow', 'on', true);
+        UPDATE public.orders SET at_door_at = now(), updated_at = now() WHERE id = o.id;
+        INSERT INTO public.audit_logs (user_id, user_role, action, object_type, object_id, metadata)
+        VALUES (v_actor, v_role, 'ORDER_COURIER_AT_DOOR', 'orders', o.id, jsonb_build_object('calls', o.delivery_calls));
+        PERFORM public.order_notify('ORDER_COURIER_AT_DOOR', o.id, 'CLIENT', '{}'::jsonb);
+        RETURN jsonb_build_object('ok', true, 'order_id', o.id, 'at_door_at', now());
+    END IF;
 
     IF v_action = 'APPEL' THEN
         -- Deux touches rapprochées ne font pas deux appels : un appel compte 30 secondes au moins après le précédent
@@ -204,7 +234,9 @@ $$;
 -- 4. Décision de l'équipe sur une absence
 -- ----------------------------------------------------------------------------
 -- p : actor_id, order_id, decision (TOUT | PART | RIEN), percent (PART : 1 à 99), reason (5 caractères au moins),
--- preview (vrai : montant seulement, rien d'écrit), expected_amount (montant affiché à la confirmation).
+-- preview (vrai : montant seulement, rien d'écrit), expected_amount (montant affiché à la confirmation), payer
+-- (ETABLISSEMENT | EVENT_VILLAGE ; absent : EVENT_VILLAGE, l'absence étant le fait du client). L'aperçu rend aussi
+-- default_payer et partner_amount (somme reprise sur les ventes de l'établissement s'il prend en charge).
 CREATE OR REPLACE FUNCTION public.order_absence_decide(p jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -224,6 +256,9 @@ DECLARE
     v_role     text;
     o          record;
     v_res      jsonb;
+    v_payer    text := upper(NULLIF(btrim(COALESCE(p->>'payer', '')), ''));
+    v_partner  numeric := 0;
+    v_motive   text;
 BEGIN
     IF NOT private.order_admin_allowed(v_actor, ARRAY['refunds.manage']) THEN
         RETURN jsonb_build_object('ok', false, 'code', 'FORBIDDEN', 'message', 'Vous n’avez pas le droit de décider pour cette commande.');
@@ -231,6 +266,10 @@ BEGIN
     IF v_decision NOT IN ('TOUT', 'PART', 'RIEN') THEN
         RETURN jsonb_build_object('ok', false, 'code', 'INVALID_DECISION', 'message', 'Choisissez : rembourser tout, une part, ou rien.');
     END IF;
+    IF v_payer IS NOT NULL AND v_payer NOT IN ('ETABLISSEMENT', 'EVENT_VILLAGE') THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'INVALID_PAYER', 'message', 'Choisissez qui prend le remboursement en charge : l’établissement ou Event Village.');
+    END IF;
+    v_payer := COALESCE(v_payer, 'EVENT_VILLAGE');
     BEGIN
         v_pct := CASE v_decision WHEN 'TOUT' THEN 100 WHEN 'RIEN' THEN 0 ELSE (p->>'percent')::int END;
     EXCEPTION WHEN others THEN
@@ -257,9 +296,15 @@ BEGIN
     SELECT COALESCE(sum(round(pp.amount * v_pct / 100.0)), 0), COALESCE(sum(pp.amount), 0) INTO v_amount, v_paid
       FROM public.payments pp WHERE pp.order_id = o.id AND pp.status::text = 'SUCCESS'
        AND NOT EXISTS (SELECT 1 FROM public.cashouts c WHERE c.idempotency_key = 'REFUND-ORDER-' || pp.id::text);
+    -- P1 : part reprise sur les ventes de l'établissement s'il prend en charge (même calcul que order_refund_payment)
+    SELECT COALESCE(sum(LEAST(round((COALESCE(pp.facial_amount, 0) - COALESCE(NULLIF(pp.metadata->>'commission_amount', '')::numeric, 0)) * v_pct / 100.0),
+                              round(pp.amount * v_pct / 100.0))), 0) INTO v_partner
+      FROM public.payments pp WHERE pp.order_id = o.id AND pp.status::text = 'SUCCESS'
+       AND NOT EXISTS (SELECT 1 FROM public.cashouts c WHERE c.idempotency_key = 'REFUND-ORDER-' || pp.id::text);
     IF v_preview THEN
         RETURN jsonb_build_object('ok', true, 'preview', true, 'order_id', o.id, 'decision', v_decision, 'percent', v_pct,
-                                  'refund_amount', v_amount, 'paid', v_paid);
+                                  'refund_amount', v_amount, 'paid', v_paid, 'default_payer', 'EVENT_VILLAGE',
+                                  'partner_amount', v_partner);
     END IF;
     IF v_reason IS NULL OR length(v_reason) < 5 THEN
         RETURN jsonb_build_object('ok', false, 'code', 'REASON_REQUIRED', 'message', 'Indiquez le motif : il est envoyé au client et à l’établissement.');
@@ -270,15 +315,98 @@ BEGIN
                               replace(to_char(v_amount, 'FM999G999G999'), ',', ' ')));
     END IF;
     v_role := private.order_admin_role(v_actor);
+    -- P1 : payeur écrit dans le motif (rien à rembourser : aucun payeur)
+    IF v_amount <= 0 THEN
+        v_payer := NULL;
+    END IF;
+    v_motive := 'Client absent : ' || v_reason || CASE v_payer
+        WHEN 'ETABLISSEMENT' THEN ' (remboursement à la charge de l’établissement)'
+        WHEN 'EVENT_VILLAGE' THEN ' (remboursement à la charge d’Event Village)' ELSE '' END;
     PERFORM set_config('event_village.order_flow', 'on', true);
+    PERFORM set_config('event_village.refund_payer', COALESCE(v_payer, ''), true);
     UPDATE public.orders SET absent_decision = v_decision, absent_decided_at = now(), absent_decided_by = v_actor, updated_at = now()
      WHERE id = o.id;
     INSERT INTO public.audit_logs (user_id, user_role, action, object_type, object_id, new_value, metadata)
     VALUES (v_actor, v_role, 'ORDER_ABSENCE_DECIDED', 'orders', o.id,
-            jsonb_build_object('decision', v_decision, 'percent', v_pct, 'refund_amount', v_amount), jsonb_build_object('reason', v_reason));
+            jsonb_build_object('decision', v_decision, 'percent', v_pct, 'refund_amount', v_amount, 'payer', v_payer,
+                               'partner_amount', CASE WHEN v_payer = 'ETABLISSEMENT' THEN v_partner ELSE 0 END),
+            jsonb_build_object('reason', v_reason));
     v_res := private.order_close_apply(o.id, 'NON_RETIREE', 'EVENT_VILLAGE', v_actor, v_role,
-                                       'Client absent : ' || v_reason, v_pct, FALSE, 'ABSENT');
-    RETURN v_res || jsonb_build_object('decision', v_decision, 'percent', v_pct);
+                                       v_motive, v_pct, FALSE, 'ABSENT');
+    PERFORM set_config('event_village.refund_payer', '', true);
+    RETURN v_res || jsonb_build_object('decision', v_decision, 'percent', v_pct, 'payer', v_payer);
+END;
+$$;
+
+-- ----------------------------------------------------------------------------
+-- 4 bis. Remboursement d'un paiement (recopie de 20261130000006_l12a_etapes.sql:53-114)
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION private.order_refund_payment(p_payment_id uuid, p_percent numeric, p_reason text)
+RETURNS uuid
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_pay     record;
+    v_user    record;
+    v_key     text := 'REFUND-ORDER-' || p_payment_id::text;
+    v_cashout uuid;
+    v_refund  uuid;
+    v_amount  numeric;
+    v_comm    numeric;
+    v_facial  numeric;
+    v_service numeric;
+    v_agg     numeric;
+    v_blocked text;
+BEGIN
+    SELECT * INTO v_pay FROM public.payments WHERE id = p_payment_id FOR UPDATE;
+    IF NOT FOUND OR v_pay.payment_target::text <> 'ORDER' THEN
+        RAISE EXCEPTION 'order_refund_payment : paiement de commande % introuvable', p_payment_id;
+    END IF;
+    SELECT id INTO v_cashout FROM public.cashouts WHERE idempotency_key = v_key;
+    IF FOUND THEN
+        RETURN v_cashout;
+    END IF;
+    IF p_percent IS NULL OR p_percent <= 0 OR v_pay.status::text <> 'SUCCESS' THEN
+        RETURN NULL;
+    END IF;
+    IF p_percent > 100 THEN
+        RAISE EXCEPTION 'order_refund_payment : part % hors bornes', p_percent;
+    END IF;
+    v_amount := round(v_pay.amount * p_percent / 100);
+    -- Part de la partenaire (prix moins commission) rendue par la partenaire ; le reste (frais de service et commission)
+    -- par Event Village ; frais de l'opérateur (1,5 %) à la charge d'Event Village (§78)
+    v_comm := COALESCE(NULLIF(v_pay.metadata->>'commission_amount', '')::numeric, 0);
+    v_facial := LEAST(round((COALESCE(v_pay.facial_amount, 0) - v_comm) * p_percent / 100), v_amount);
+    -- Lot 12d (P1, décision du client) : remboursement à la charge d'Event Village, choisi par l'équipe (réglage de la
+    -- transaction event_village.refund_payer posé par order_absence_decide ou order_admin_cancel) : rien n'est repris sur
+    -- la partenaire ; tout le remboursement est pris sur la part d'Event Village (net_revenue_reversal)
+    IF NULLIF(current_setting('event_village.refund_payer', true), '') = 'EVENT_VILLAGE' THEN
+        v_facial := 0;
+    END IF;
+    v_service := v_amount - v_facial;
+    v_agg := public.fin_round_2(COALESCE(v_pay.aggregator_fee, 0) * p_percent / 100);
+    SELECT first_name, last_name INTO v_user FROM public.users WHERE id = v_pay.client_id;
+    v_blocked := CASE
+        WHEN v_pay.operator IS NULL THEN 'OPERATOR_UNKNOWN'
+        WHEN v_pay.payer_phone IS NULL THEN 'PHONE_UNKNOWN'
+        WHEN NULLIF(btrim(v_user.first_name), '') IS NULL OR NULLIF(btrim(v_user.last_name), '') IS NULL THEN 'NAME_UNKNOWN'
+        ELSE NULL END;
+    INSERT INTO public.refunds (payment_id, refund_transaction_id, amount, reason, status, settlement, kind,
+                                facial_part, service_part, aggregator_fee_share, aggregator_fee_bearer, net_revenue_reversal)
+    VALUES (p_payment_id, v_key, v_amount, COALESCE(p_reason, 'Annulation d’une commande'), 'PENDING', 'PLATEFORME', 'REFUND',
+            v_facial, v_service, v_agg, 'EVENT_VILLAGE', v_service)
+    RETURNING id INTO v_refund;
+    INSERT INTO public.cashouts (kind, idempotency_key, payment_id, refund_id, beneficiary_user_id, operator, phone_number,
+                                 first_name, last_name, amount, blocked_reason)
+    VALUES ('REFUND', v_key, p_payment_id, v_refund, v_pay.client_id, v_pay.operator, v_pay.payer_phone,
+            NULLIF(btrim(v_user.first_name), ''), NULLIF(btrim(v_user.last_name), ''), v_amount, v_blocked)
+    RETURNING id INTO v_cashout;
+    UPDATE public.refunds SET cashout_id = v_cashout WHERE id = v_refund;
+    PERFORM public.fin_refund_apply(v_refund);
+    RETURN v_cashout;
 END;
 $$;
 
@@ -306,6 +434,9 @@ DECLARE
     v_refund  numeric := 0;
     v_extra   jsonb;
     v_shown   text;
+    -- Lot 12d (P1) : payeur choisi par l'équipe (réglage de la transaction ; absent pour les autres fins)
+    v_payer   text := NULLIF(current_setting('event_village.refund_payer', true), '');
+    v_partner numeric := 0;
 BEGIN
     SELECT * INTO o FROM public.orders WHERE id = p_order_id FOR UPDATE;
     FOR v_pay IN SELECT id FROM public.payments WHERE order_id = o.id AND status::text = 'SUCCESS' ORDER BY paid_at, id LOOP
@@ -315,6 +446,9 @@ BEGIN
         END IF;
     END LOOP;
     SELECT COALESCE(sum(f.amount), 0) INTO v_refund
+      FROM public.refunds f JOIN public.payments pp ON pp.id = f.payment_id
+     WHERE pp.order_id = o.id AND f.settlement = 'PLATEFORME' AND f.refund_transaction_id LIKE 'REFUND-ORDER-%';
+    SELECT COALESCE(sum(f.facial_part), 0) INTO v_partner
       FROM public.refunds f JOIN public.payments pp ON pp.id = f.payment_id
      WHERE pp.order_id = o.id AND f.settlement = 'PLATEFORME' AND f.refund_transaction_id LIKE 'REFUND-ORDER-%';
 
@@ -329,6 +463,7 @@ BEGIN
            refund_percent = CASE WHEN o.paid_goods + o.paid_fees > 0 THEN p_percent END,
            refunded_amount = LEAST(v_refund, paid_goods + paid_fees), hold_expires_at = NULL, response_due_at = NULL,
            code_hash = NULL,
+           refund_payer = CASE WHEN v_refund > 0 THEN COALESCE(v_payer, refund_payer) ELSE refund_payer END,
            -- Contre-vérification (T1) : commande jamais transmise à la partenaire, coordonnées masquées tout de suite
            delivery_address = CASE WHEN o.received_at IS NULL THEN NULL ELSE delivery_address END,
            contact_phone = CASE WHEN o.received_at IS NULL THEN NULL ELSE contact_phone END,
@@ -356,11 +491,16 @@ BEGIN
     v_extra := jsonb_strip_nulls(jsonb_build_object(
         'origin', v_shown, 'refund_amount', v_refund,
         'reason', CASE WHEN p_origin IN ('PARTENAIRE', 'EVENT_VILLAGE') OR p_state = 'REFUSEE' THEN p_reason END));
-    -- Lot 12d : décision sur un client absent : avis propres (client sur ses 4 canaux, partenaire : cloche et téléphone)
+    IF v_payer IS NOT NULL AND v_refund > 0 THEN
+        v_extra := v_extra || jsonb_build_object('payer', v_payer, 'partner_amount', v_partner);
+    END IF;
+    -- Lot 12d : décision sur un client absent : avis propres (client sur ses 4 canaux, partenaire : cloche et téléphone,
+    -- et email quand une somme est reprise sur sa part : T4)
     IF p_notice = 'ABSENT' THEN
         v_extra := v_extra || jsonb_build_object('decision', (SELECT x.absent_decision FROM public.orders x WHERE x.id = o.id));
         PERFORM public.order_notify('ORDER_ABSENCE_DECIDED', o.id, 'CLIENT', v_extra);
-        PERFORM public.order_notify('ORDER_ABSENCE_DECIDED_PRO', o.id, 'OWNER', v_extra);
+        PERFORM public.order_notify('ORDER_ABSENCE_DECIDED_PRO', o.id, 'OWNER', v_extra, NULL,
+                                    CASE WHEN v_partner > 0 THEN NULL ELSE ARRAY['IN_APP', 'PUSH'] END);
         RETURN jsonb_build_object('ok', true, 'order_id', o.id, 'order_state', p_state,
                                   'refund_percent', CASE WHEN o.paid_goods + o.paid_fees > 0 THEN p_percent ELSE 0 END,
                                   'refund_amount', v_refund, 'paid', o.paid_goods + o.paid_fees, 'cashout_ids', to_jsonb(v_ids));
@@ -493,6 +633,7 @@ $$;
 -- ----------------------------------------------------------------------------
 REVOKE ALL ON FUNCTION private.order_admin_allowed(uuid, text[]) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.order_admin_role(uuid) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION private.order_refund_payment(uuid, numeric, text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.order_close_apply(uuid, text, text, uuid, text, text, numeric, boolean, text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.order_delivery_step(jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.order_watch_tick() FROM PUBLIC, anon, authenticated;

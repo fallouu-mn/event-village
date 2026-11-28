@@ -18,6 +18,9 @@
 --            DEFER) ;
 --  administration (droit refunds.manage) : ADMIN_ORDER_ABSENT (absence à décider) et ADMIN_ORDER_ISSUE (signalements,
 --            un avis par heure au plus) : cloche et email ; DEFER.
+-- Correctifs après contre-vérification : ORDER_ABSENCE_DECIDED_PRO gagne l'email (T4 : envoyé seulement quand une somme
+-- est reprise sur la part de la partenaire, sinon cloche et téléphone : canaux choisis à l'envoi par order_close_apply) ;
+-- ORDER_COURIER_AT_DOOR (idée 11 : « Je suis devant chez vous » ; client : cloche, téléphone, SMS ; SEND, la nuit aussi).
 -- Rejouable : ON CONFLICT DO UPDATE. Aucun BEGIN ni COMMIT.
 -- ============================================================================
 
@@ -28,13 +31,14 @@ INSERT INTO public.notification_types (type, family, topic, channels, audience, 
     ('ORDER_CLIENT_ABSENT',       'ESSENTIAL', NULL, ARRAY['IN_APP','PUSH','EMAIL','SMS'],  'CLIENT',  'ALLOW', FALSE, NULL,             'SEND'),
     ('ORDER_CLIENT_ABSENT_PRO',   'ESSENTIAL', NULL, ARRAY['IN_APP','PUSH'],                'PARTNER', 'ALLOW', FALSE, NULL,             'SEND'),
     ('ORDER_ABSENCE_DECIDED',     'ESSENTIAL', NULL, ARRAY['IN_APP','PUSH','EMAIL','SMS'],  'CLIENT',  'ALLOW', FALSE, NULL,             'DEFER'),
-    ('ORDER_ABSENCE_DECIDED_PRO', 'ESSENTIAL', NULL, ARRAY['IN_APP','PUSH'],                'PARTNER', 'ALLOW', FALSE, NULL,             'DEFER'),
+    ('ORDER_ABSENCE_DECIDED_PRO', 'ESSENTIAL', NULL, ARRAY['IN_APP','PUSH','EMAIL'],        'PARTNER', 'ALLOW', FALSE, NULL,             'DEFER'),
     ('ORDER_ISSUE_PRO',           'ESSENTIAL', NULL, ARRAY['IN_APP','PUSH'],                'PARTNER', 'ALLOW', FALSE, NULL,             'SEND'),
     ('ORDER_ISSUE_CLOSED',        'ESSENTIAL', NULL, ARRAY['IN_APP','PUSH'],                'CLIENT',  'ALLOW', FALSE, NULL,             'DEFER'),
     ('ORDER_CLOSURE_ORDERS',      'ESSENTIAL', NULL, ARRAY['IN_APP','PUSH'],                'PARTNER', 'BLOCK', FALSE, NULL,             'SEND'),
     ('ORDER_PAUSE_ENDED',         'ESSENTIAL', NULL, ARRAY['IN_APP','PUSH'],                'PARTNER', 'BLOCK', FALSE, NULL,             'SEND'),
     ('ADMIN_ORDER_ABSENT',        'ESSENTIAL', NULL, ARRAY['IN_APP','EMAIL'],               'ADMIN',   'BLOCK', FALSE, 'refunds.manage', 'DEFER'),
-    ('ADMIN_ORDER_ISSUE',         'ESSENTIAL', NULL, ARRAY['IN_APP','EMAIL'],               'ADMIN',   'BLOCK', FALSE, 'refunds.manage', 'DEFER')
+    ('ADMIN_ORDER_ISSUE',         'ESSENTIAL', NULL, ARRAY['IN_APP','EMAIL'],               'ADMIN',   'BLOCK', FALSE, 'refunds.manage', 'DEFER'),
+    ('ORDER_COURIER_AT_DOOR',     'ESSENTIAL', NULL, ARRAY['IN_APP','PUSH','SMS'],          'CLIENT',  'ALLOW', FALSE, NULL,             'SEND')
 ON CONFLICT (type) DO UPDATE SET
     family = EXCLUDED.family, topic = EXCLUDED.topic, channels = EXCLUDED.channels, audience = EXCLUDED.audience,
     suspended_policy = EXCLUDED.suspended_policy, sync_only = EXCLUDED.sync_only, admin_permission = EXCLUDED.admin_permission,

@@ -18,6 +18,14 @@
 --  5. products : allergènes (liste fermée de 14 allergènes courants) et niveau de piment (0 à 3, vide = non renseigné) ;
 --     colonnes non données à la REST (droits par colonne du lot 12c : une colonne ajoutée n'est pas lisible) ; écrites
 --     par order_product_details_set (migration 05), lues par la carte des plats (order_venue_menu).
+--  6. (correctifs après contre-vérification) orders : qui prend en charge le remboursement décidé par l'équipe
+--     (refund_payer : ETABLISSEMENT ou EVENT_VILLAGE), « Je suis devant chez vous » (at_door_at), espèces remises au
+--     restaurant (cash_remitted_at, cash_remitted_by) ; venues : début de la pause (orders_paused_at) ;
+--  7. (correctifs T1a et T2) lecture REST des commandes : règle orders_read recopiée de
+--     20261130000003_l12a_commandes_schema.sql:385-392 sans « OR public.is_admin() » (l'administration lit par
+--     order_admin_list et order_admin_view, nom, numéro et adresse du client avec users.read seulement) ; droits par
+--     colonne pour authenticated sur orders (ni les colonnes du lot, ni les auteurs des étapes : cancelled_by,
+--     onsite_recorded_by, courier_user_id) et sur order_state_history (sans actor_id) ; anon : rien.
 -- Rejouable : ADD COLUMN IF NOT EXISTS, CREATE TABLE IF NOT EXISTS, DROP … IF EXISTS puis ADD, index IF NOT EXISTS.
 -- Aucun BEGIN ni COMMIT.
 -- ============================================================================
@@ -49,6 +57,23 @@ COMMENT ON COLUMN public.orders.delivery_calls IS
     'Lot 12d : appels du client par le livreur (bouton « Appeler », compté par order_courier_action APPEL) ; « Client absent » demande deux appels au moins.';
 COMMENT ON COLUMN public.orders.absent_reported_at IS
     'Lot 12d : le livreur a signalé le client absent (après deux appels) ; la commande reste en route, attend absent_wait_until (30 minutes, nouvel essai possible), puis passe à la décision de l''équipe (absent_escalated_at).';
+-- Correctifs après contre-vérification : payeur du remboursement décidé par l'équipe (P1), « devant chez vous »
+-- (idée 11), espèces remises au restaurant (idée 12)
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS refund_payer TEXT;
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS at_door_at TIMESTAMPTZ;
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS cash_remitted_at TIMESTAMPTZ;
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS cash_remitted_by UUID REFERENCES public.users(id) ON DELETE SET NULL;
+ALTER TABLE public.orders DROP CONSTRAINT IF EXISTS orders_refund_payer_chk;
+ALTER TABLE public.orders ADD CONSTRAINT orders_refund_payer_chk CHECK (
+    (refund_payer IS NULL OR refund_payer IN ('ETABLISSEMENT', 'EVENT_VILLAGE'))
+    AND (cash_remitted_by IS NULL OR cash_remitted_at IS NOT NULL));
+CREATE INDEX IF NOT EXISTS idx_orders_cash_due ON public.orders(courier_user_id, venue_id)
+    WHERE onsite_amount IS NOT NULL AND cash_remitted_at IS NULL;
+COMMENT ON COLUMN public.orders.refund_payer IS
+    'Lot 12d (P1) : qui prend en charge le remboursement décidé par l''équipe (absence du client, « Annuler et rembourser ») : ETABLISSEMENT (part repris sur ses ventes) ou EVENT_VILLAGE (rien repris sur l''établissement).';
+COMMENT ON COLUMN public.orders.cash_remitted_at IS
+    'Lot 12d (idée 12) : espèces encaissées par le livreur à la remise, confirmées « Remis au restaurant » par la partenaire.';
+
 COMMENT ON COLUMN public.orders.absent_decision IS
     'Lot 12d : décision de l''équipe Event Village sur une absence : TOUT (tout rendu), PART (une part, en pourcentage), RIEN ; jamais automatique.';
 
@@ -105,6 +130,8 @@ GRANT ALL ON public.order_closure_keeps TO service_role;
 ALTER TABLE public.venues ADD COLUMN IF NOT EXISTS orders_paused_until TIMESTAMPTZ;
 ALTER TABLE public.venues ADD COLUMN IF NOT EXISTS orders_paused_by UUID REFERENCES public.users(id) ON DELETE SET NULL;
 ALTER TABLE public.venues ADD COLUMN IF NOT EXISTS orders_pause_end_notified BOOLEAN NOT NULL DEFAULT TRUE;
+-- Correctif T3 : début de la pause (un paiement commencé avant la pause se confirme)
+ALTER TABLE public.venues ADD COLUMN IF NOT EXISTS orders_paused_at TIMESTAMPTZ;
 COMMENT ON COLUMN public.venues.orders_paused_until IS
     'Lot 12d : plus de nouvelle commande jusqu''à cette heure (pause de 15, 30 ou 60 minutes posée par la partenaire) ; fin automatique (comparaison à l''heure courante) ; le devis refuse pendant la pause.';
 CREATE INDEX IF NOT EXISTS idx_venues_pause_end ON public.venues(orders_paused_until) WHERE NOT orders_pause_end_notified;
@@ -124,3 +151,42 @@ COMMENT ON COLUMN public.products.allergens IS
     'Lot 12d : allergènes du produit (liste fermée des 14 allergènes courants), affichés sur la fiche du plat côté client.';
 COMMENT ON COLUMN public.products.spice_level IS
     'Lot 12d : niveau de piment de 0 (pas pimenté) à 3 (très pimenté) ; vide = non renseigné. Filtre « sans piment » de la carte : 0.';
+
+-- ----------------------------------------------------------------------------
+-- 6. Lecture REST des commandes (correctifs T1a et T2 de la contre-vérification)
+-- ----------------------------------------------------------------------------
+-- orders_read : recopie de 20261130000003_l12a_commandes_schema.sql:385-392 (dernière définition) ; changement : plus de
+-- lecture par un administrateur (« OR public.is_admin() » retiré)
+DROP POLICY IF EXISTS "orders_read" ON public.orders;
+CREATE POLICY "orders_read" ON public.orders
+    FOR SELECT TO authenticated USING (
+        (
+            client_id = auth.uid()
+        )
+        AND EXISTS (SELECT 1 FROM public.users u
+                     WHERE u.id = auth.uid() AND u.status::text NOT IN ('SUSPENDU', 'SUPPRIME'))
+    );
+
+-- Droits par colonne : le client lit sa commande sans les colonnes internes du lot ni les auteurs des étapes ; toute
+-- colonne ajoutée plus tard reste fermée tant qu'elle n'est pas donnée
+DO $$
+DECLARE
+    v_cols text;
+BEGIN
+    REVOKE SELECT ON public.orders FROM PUBLIC, anon, authenticated;
+    SELECT string_agg(quote_ident(column_name), ', ' ORDER BY ordinal_position) INTO v_cols
+      FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = 'orders'
+       AND column_name NOT IN ('delivery_calls', 'last_call_at', 'absent_reported_at', 'absent_wait_until',
+                               'absent_escalated_at', 'absent_decision', 'absent_decided_at', 'absent_decided_by',
+                               'refund_payer', 'at_door_at', 'cash_remitted_at', 'cash_remitted_by',
+                               'cancelled_by', 'onsite_recorded_by', 'courier_user_id');
+    EXECUTE format('GRANT SELECT (%s) ON public.orders TO authenticated', v_cols);
+
+    REVOKE SELECT ON public.order_state_history FROM PUBLIC, anon, authenticated;
+    SELECT string_agg(quote_ident(column_name), ', ' ORDER BY ordinal_position) INTO v_cols
+      FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = 'order_state_history' AND column_name <> 'actor_id';
+    EXECUTE format('GRANT SELECT (%s) ON public.order_state_history TO authenticated', v_cols);
+END;
+$$;

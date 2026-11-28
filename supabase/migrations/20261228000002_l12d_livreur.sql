@@ -108,9 +108,12 @@ BEGIN
             'to_pay_now', CASE WHEN o.order_state = 'EN_ATTENTE_PAIEMENT' THEN o.first_goods + o.first_fee END),
         'zone_name', o.zone_name, 'onsite_label', COALESCE(o.table_number, o.onsite_label),
         -- Lot 12d : le livreur lit le téléphone du client seulement pendant la livraison (en route)
+        -- Correctif T5 (décision du client) : adresse, téléphone et consignes du client pour le livreur seulement en route ;
+        -- avant le départ, la zone (zone_name) et l'heure prévue (estimated_at, scheduled_for)
         'contact', CASE WHEN v_contact AND v_as <> 'ADMIN' THEN jsonb_strip_nulls(jsonb_build_object(
-            'address', o.delivery_address, 'phone', CASE WHEN v_as <> 'COURIER' OR o.order_state = 'EN_ROUTE' THEN o.contact_phone END,
-            'notes', o.delivery_notes)) END,
+            'address', CASE WHEN v_as <> 'COURIER' OR o.order_state = 'EN_ROUTE' THEN o.delivery_address END,
+            'phone', CASE WHEN v_as <> 'COURIER' OR o.order_state = 'EN_ROUTE' THEN o.contact_phone END,
+            'notes', CASE WHEN v_as <> 'COURIER' OR o.order_state = 'EN_ROUTE' THEN o.delivery_notes END)) END,
         'contact_masked', NOT v_contact,
         'courier', CASE WHEN o.courier_user_id IS NOT NULL AND v_as IN ('CLIENT', 'PARTNER')
                         THEN jsonb_build_object('first_name', o.courier_first_name) END,
@@ -130,6 +133,10 @@ BEGIN
             'decision', CASE WHEN v_as <> 'COURIER' THEN o.absent_decision END,
             'decided_at', CASE WHEN v_as <> 'COURIER' THEN o.absent_decided_at END)) END,
         'calls', CASE WHEN v_as IN ('COURIER', 'PARTNER') AND o.delivery_mode::text = 'LIVRAISON' THEN o.delivery_calls END,
+        -- Idée 11 : « Je suis devant chez vous » (une fois par livraison, en route, avant la décision sur une absence)
+        'at_door_at', o.at_door_at,
+        'can_at_door', v_as IN ('COURIER', 'PARTNER') AND o.delivery_mode::text = 'LIVRAISON' AND o.order_state = 'EN_ROUTE'
+                       AND o.at_door_at IS NULL AND o.absent_escalated_at IS NULL,
         'can_report_absent', v_as IN ('COURIER', 'PARTNER') AND o.order_state = 'EN_ROUTE' AND o.delivery_calls >= 2 AND o.absent_reported_at IS NULL,
         -- Lot 12d : signalement du client
         'issue', CASE WHEN v_issue.id IS NOT NULL AND v_as <> 'COURIER' THEN jsonb_strip_nulls(jsonb_build_object(
@@ -146,8 +153,11 @@ $$;
 -- 2. Journée du livreur
 -- ----------------------------------------------------------------------------
 -- p : actor_id. Rend { active: [vue de chaque livraison en cours], done: [livraisons terminées aujourd'hui, heure de Dakar,
--- sans adresse ni téléphone], invitations: [invitations en attente] }. Seulement les équipes dont le compte est livreur
--- ACTIF ; compte non ACTIF : tout vide.
+-- sans adresse ni téléphone], invitations: [invitations en attente], cash: { items, venues, due_total } }. Seulement les
+-- équipes dont le compte est livreur ACTIF ; compte non ACTIF : tout vide.
+-- Idée 12 (récapitulatif de fin de journée) : cash.items = espèces que le livreur a encaissées à la remise (noté par lui),
+-- remises aujourd'hui ou encore à remettre ; cash.venues = par restaurant, à remettre (due, pas encore confirmé par la
+-- partenaire) et remis aujourd'hui (remitted) ; due_total = total à remettre. Montants de la base, jamais recalculés.
 CREATE OR REPLACE FUNCTION public.order_courier_day(p jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -161,9 +171,11 @@ DECLARE
     v_active jsonb;
     v_done   jsonb;
     v_inv    jsonb;
+    v_cash   jsonb;
 BEGIN
     IF v_actor IS NULL OR NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = v_actor AND u.status::text = 'ACTIF') THEN
-        RETURN jsonb_build_object('active', '[]'::jsonb, 'done', '[]'::jsonb, 'invitations', '[]'::jsonb);
+        RETURN jsonb_build_object('active', '[]'::jsonb, 'done', '[]'::jsonb, 'invitations', '[]'::jsonb,
+                                  'cash', jsonb_build_object('items', '[]'::jsonb, 'venues', '[]'::jsonb, 'due_total', 0));
     END IF;
     v_active := public.order_courier_list(jsonb_build_object('actor_id', v_actor));
     SELECT COALESCE(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
@@ -183,7 +195,29 @@ BEGIN
       INTO v_inv
       FROM public.partner_couriers c JOIN public.partners pa ON pa.id = c.partner_id
      WHERE c.user_id = v_actor AND c.status = 'PENDING';
-    RETURN jsonb_build_object('active', COALESCE(v_active, '[]'::jsonb), 'done', v_done, 'invitations', v_inv);
+    WITH mine AS (
+        SELECT o.id, o.order_number, o.venue_id, ve.name AS venue_name, o.onsite_amount AS amount, o.handed_over_at,
+               o.cash_remitted_at
+          FROM public.orders o JOIN public.venues ve ON ve.id = o.venue_id
+         WHERE o.courier_user_id = v_actor AND o.onsite_recorded_by = v_actor AND o.order_state = 'REMISE'
+           AND COALESCE(o.onsite_amount, 0) > 0
+           AND (o.cash_remitted_at IS NULL OR o.cash_remitted_at >= v_start OR o.handed_over_at >= v_start)
+           AND EXISTS (SELECT 1 FROM public.partner_couriers c WHERE c.partner_id = o.partner_id AND c.user_id = v_actor AND c.status = 'ACTIVE')
+    )
+    SELECT jsonb_build_object(
+               'items', COALESCE((SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+                            'id', m.id, 'order_number', m.order_number, 'venue', jsonb_build_object('id', m.venue_id, 'name', m.venue_name),
+                            'amount', m.amount, 'handed_over_at', m.handed_over_at, 'remitted_at', m.cash_remitted_at))
+                          ORDER BY m.handed_over_at DESC, m.id) FROM mine m), '[]'::jsonb),
+               'venues', COALESCE((SELECT jsonb_agg(jsonb_build_object('venue_id', g.venue_id, 'venue_name', g.venue_name,
+                                                                       'due', g.due, 'remitted', g.remitted) ORDER BY g.venue_name, g.venue_id)
+                                     FROM (SELECT m.venue_id, m.venue_name,
+                                                  COALESCE(sum(m.amount) FILTER (WHERE m.cash_remitted_at IS NULL), 0) AS due,
+                                                  COALESCE(sum(m.amount) FILTER (WHERE m.cash_remitted_at >= v_start), 0) AS remitted
+                                             FROM mine m GROUP BY m.venue_id, m.venue_name) g), '[]'::jsonb),
+               'due_total', COALESCE((SELECT sum(m.amount) FROM mine m WHERE m.cash_remitted_at IS NULL), 0))
+      INTO v_cash;
+    RETURN jsonb_build_object('active', COALESCE(v_active, '[]'::jsonb), 'done', v_done, 'invitations', v_inv, 'cash', v_cash);
 END;
 $$;
 

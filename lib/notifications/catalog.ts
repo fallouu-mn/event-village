@@ -2204,17 +2204,27 @@ const CATALOG = {
             : `${SMS_PREFIX}commande ${orderRef(d)} non livrée, client absent. Aucun remboursement : motif dans l'application.`),
         sample: { ...ORDER_SAMPLE_DATA, state: 'NON_RETIREE', origin: 'EVENT_VILLAGE', refund_amount: 656_250, decision: 'PART', reason: 'Le client a rappelé après le départ du livreur.' },
     }),
+    // Correctifs après contre-vérification : email aussi (T4) quand une somme est reprise sur ses ventes (canaux choisis à
+    // l'envoi par order_close_apply : cloche et téléphone seulement sinon) ; qui prend en charge le remboursement (P1)
     ORDER_ABSENCE_DECIDED_PRO: define('ORDER_ABSENCE_DECIDED_PRO', {
-        label: 'Décision après une absence (établissement)', channels: ['IN_APP', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'ALLOW', night: 'DEFER', inAppType: 'ORDER',
+        label: 'Décision après une absence (établissement)', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'PARTNER', suspendedPolicy: 'ALLOW', night: 'DEFER', inAppType: 'ORDER',
         link: partnerOrderLink,
         inApp: (d) => {
             const reason = optText(d, 'reason');
+            const refund = num(d, 'refund_amount') > 0;
+            const money_ = !refund
+                ? 'Le client n’est pas remboursé.'
+                : num(d, 'partner_amount') > 0
+                    ? `Le client est remboursé de ${money(d, 'refund_amount')} : ${money(d, 'partner_amount')} sont repris sur vos ventes.`
+                    : text(d, 'payer') === 'EVENT_VILLAGE'
+                        ? `Le client est remboursé de ${money(d, 'refund_amount')}, à la charge d’Event Village : vos ventes ne changent pas.`
+                        : `Le client est remboursé de ${money(d, 'refund_amount')}.`;
             return {
                 title: 'Absence du client : décision',
-                content: `Commande ${orderRef(d)} close après l’absence du client. ${num(d, 'refund_amount') > 0 ? `Le client est remboursé de ${money(d, 'refund_amount')}.` : 'Le client n’est pas remboursé.'}${reason ? ` Motif : ${sentence(reason)}` : ''}`,
+                content: `Commande ${orderRef(d)} close après l’absence du client. ${money_}${reason ? ` Motif : ${sentence(reason)}` : ''}`,
             };
         },
-        sample: { ...ORDER_SAMPLE_DATA, recipient_role: 'OWNER', state: 'NON_RETIREE', origin: 'EVENT_VILLAGE', refund_amount: 0, decision: 'RIEN', reason: 'Deux appels et une attente de 30 minutes sans réponse.' },
+        sample: { ...ORDER_SAMPLE_DATA, recipient_role: 'OWNER', state: 'NON_RETIREE', origin: 'EVENT_VILLAGE', refund_amount: 656_250, partner_amount: 593_750, payer: 'ETABLISSEMENT', decision: 'PART', reason: 'Le client a rappelé après le départ du livreur (remboursement à la charge de l’établissement).' },
     }),
     ORDER_ISSUE_PRO: define('ORDER_ISSUE_PRO', {
         label: 'Problème signalé par un client', channels: ['IN_APP', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'ALLOW', inAppType: 'ORDER',
@@ -2251,6 +2261,18 @@ const CATALOG = {
         link: (d) => `/partner/orders?etablissement=${ident(d, 'venue_id')}`,
         inApp: (d) => ({ title: 'Commandes reprises', content: `La pause est finie : ${venueName(d)} reçoit de nouveau des commandes.` }),
         sample: { venue_id: SAMPLE_ID.reservation, venue_name: 'Chez Fatou, cuisine du Sénégal et grillades', paused_until: '2026-12-05T13:30:00Z' },
+    }),
+    // Correctifs après contre-vérification (idée 11) : « Je suis devant chez vous », une fois par livraison ; tout de suite,
+    // la nuit aussi ; pas d'email (il arriverait trop tard pour servir)
+    ORDER_COURIER_AT_DOOR: define('ORDER_COURIER_AT_DOOR', {
+        label: 'Livreur devant chez vous', channels: ['IN_APP', 'PUSH', 'SMS'], audience: 'CLIENT', suspendedPolicy: 'ALLOW', inAppType: 'ORDER',
+        link: orderLink,
+        inApp: (d) => ({
+            title: 'Votre livreur est arrivé',
+            content: `Votre livreur est devant chez vous avec la commande ${orderRef(d)} de ${venueName(d)}. Donnez-lui votre code de remise.`,
+        }),
+        sms: (d) => `${SMS_PREFIX}votre livreur est devant chez vous avec la commande ${orderRef(d)}. Donnez-lui votre code de remise.`,
+        sample: { ...ORDER_SAMPLE_DATA, state: 'EN_ROUTE' },
     }),
     ADMIN_ORDER_ABSENT: define('ADMIN_ORDER_ABSENT', {
         label: 'Absence d’un client à décider', channels: ['IN_APP', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', night: 'DEFER', adminPermission: 'refunds.manage', inAppType: 'ORDER',

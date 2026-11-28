@@ -236,6 +236,7 @@ export const OUTBOX_TYPE_LABELS: Readonly<Record<string, string>> = {
     ORDER_ISSUE_CLOSED: 'Signalement traité',
     ORDER_CLOSURE_ORDERS: 'Commandes prévues pendant une fermeture',
     ORDER_PAUSE_ENDED: 'Fin de la pause des commandes',
+    ORDER_COURIER_AT_DOOR: 'Livreur devant chez vous',
     ADMIN_ORDER_ABSENT: 'Absence d’un client à décider',
     ADMIN_ORDER_ISSUE: 'Problème signalé sur une commande',
     // Lot 12c : vérification des produits

@@ -9,15 +9,20 @@
 --  1. order_payable_refusal : recopie de 20261130000005_l12a_paiement.sql:27-55 (dernière définition ; aucune autre
 --     migration ne la redéfinit) ; changement (lignes ajoutées seulement) : paiement refusé (VENUE_CLOSED) quand l'heure
 --     de la commande, préparation comprise, tombe dans une fermeture exceptionnelle (à la création du paiement comme à sa
---     confirmation : order_payment_create et order_payment_confirm l'appellent) ;
+--     confirmation : order_payment_create et order_payment_confirm l'appellent) ; correctif T3 de la contre-vérification :
+--     paiement refusé aussi pendant une pause de l'établissement (ORDERS_PAUSED, même message que le devis) pour une
+--     commande pas encore transmise dont aucun paiement n'a commencé avant la pause (un paiement commencé avant la pause
+--     se confirme ; une commande déjà payée et transmise n'est pas touchée) ;
 --  2. private.order_closure_hits(fermeture) : commandes transmises et ouvertes (reçue, acceptée, en préparation, prête)
 --     de l'établissement dont l'heure, préparation comprise, touche la fermeture ;
 --     order_closure_orders(p) : la partenaire propriétaire lit ces commandes (gardées ou non) ; order_closure_keep(p) :
 --     « Garder » une commande (une fois) ; « Annuler et rembourser » passe par order_partner_action ANNULER (motif) ;
 --     rien d'automatique ; déclencheur sur venue_closures : une fermeture posée avec des commandes prévues dedans prévient
 --     la partenaire (cloche, notification du téléphone) ;
---  3. order_venue_pause(p) : « Plus de commandes pendant 15, 30 ou 60 minutes » (0 = reprendre tout de suite) ;
---     order_partner_pauses(p) : pause en cours de chaque établissement de la partenaire ;
+--  3. order_venue_pause(p) : « Plus de commandes pendant 15, 30 ou 60 minutes » (0 = reprendre tout de suite) ; début de la
+--     pause retenu (orders_paused_at, gardé si la pause est prolongée) ;
+--     order_partner_pauses(p) : pause en cours de chaque établissement de la partenaire ; idée 13 : suggest_pause quand
+--     une commande attend une réponse depuis plus de 10 minutes (proposition seulement, jamais automatique) ;
 --  4. private.order_pause_refusal(établissement) (aide NOUVELLE) et deux enveloppes recopiées : order_quote
 --     (20261130000004_l12a_devis_commande.sql:461-476, devis des routes) et order_create_checked
 --     (20261226000003_l12b_garde_prix.sql:52-104, création des routes) ; changement (lignes ajoutées seulement) : refus
@@ -47,6 +52,7 @@ DECLARE
     v record;
     v_name text;
     w record;
+    v_pause jsonb;
 BEGIN
     SELECT ve.is_active, ve.validation_status, ve.orders_open, pa.status::text AS partner_status INTO v
       FROM public.orders o JOIN public.venues ve ON ve.id = o.venue_id JOIN public.partners pa ON pa.id = ve.partner_id
@@ -65,6 +71,16 @@ BEGIN
             (w.scheduled_for AT TIME ZONE 'Africa/Dakar') + interval '1 minute', '[)')) THEN
         RETURN jsonb_build_object('code', 'VENUE_CLOSED',
             'message', 'Ce restaurant est fermé à l’heure de votre commande : elle ne peut pas être payée. Refaites-la pour une autre heure.');
+    END IF;
+    -- Correctif T3 : pause de l'établissement ; seulement une commande pas encore transmise dont aucun paiement n'a
+    -- commencé avant la pause (un paiement déjà débité se confirme)
+    v_pause := private.order_pause_refusal(w.venue_id);
+    IF v_pause IS NOT NULL
+       AND EXISTS (SELECT 1 FROM public.orders o2 WHERE o2.id = p_order_id AND o2.received_at IS NULL)
+       AND NOT EXISTS (SELECT 1 FROM public.payments pp JOIN public.venues ve2 ON ve2.id = w.venue_id
+                        WHERE pp.order_id = p_order_id AND pp.status::text NOT IN ('FAILED', 'CANCELLED', 'EXPIRED')
+                          AND pp.created_at < COALESCE(ve2.orders_paused_at, now())) THEN
+        RETURN v_pause - 'ok';
     END IF;
     SELECT i.product_name INTO v_name FROM public.order_items i
      WHERE i.order_id = p_order_id AND public.product_regulated(i.product_id) LIMIT 1;
@@ -244,7 +260,9 @@ BEGIN
     v_until := CASE WHEN v_minutes = 0 THEN NULL ELSE now() + make_interval(mins => v_minutes) END;
     UPDATE public.venues
        SET orders_paused_until = v_until, orders_paused_by = CASE WHEN v_minutes = 0 THEN NULL ELSE v_actor END,
-           orders_pause_end_notified = (v_minutes = 0)
+           orders_pause_end_notified = (v_minutes = 0),
+           orders_paused_at = CASE WHEN v_minutes = 0 THEN NULL
+                                   WHEN orders_paused_until > now() THEN COALESCE(orders_paused_at, now()) ELSE now() END
      WHERE id = v.id;
     INSERT INTO public.audit_logs (user_id, user_role, action, object_type, object_id, old_value, new_value)
     VALUES (v_actor, 'PARTENAIRE', CASE WHEN v_minutes = 0 THEN 'ORDERS_PAUSE_ENDED' ELSE 'ORDERS_PAUSED' END, 'venues', v.id,
@@ -253,7 +271,8 @@ BEGIN
 END;
 $$;
 
--- p : actor_id. Rend { ok, venues: [{ id, name, orders_open, paused_until }] } (pause en cours seulement).
+-- p : actor_id. Rend { ok, venues: [{ id, name, orders_open, paused_until, suggest_pause, waiting_since }] } (pause en
+-- cours seulement ; suggest_pause : pas en pause et une commande reçue attend une réponse depuis plus de 10 minutes).
 CREATE OR REPLACE FUNCTION public.order_partner_pauses(p jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -270,9 +289,13 @@ BEGIN
     END IF;
     SELECT COALESCE(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
                'id', ve.id, 'name', ve.name, 'orders_open', ve.orders_open,
-               'paused_until', CASE WHEN ve.orders_paused_until > now() THEN ve.orders_paused_until END)) ORDER BY ve.name, ve.id), '[]'::jsonb)
+               'paused_until', CASE WHEN ve.orders_paused_until > now() THEN ve.orders_paused_until END,
+               'suggest_pause', CASE WHEN COALESCE(ve.orders_paused_until <= now(), TRUE) AND w.since IS NOT NULL THEN TRUE END,
+               'waiting_since', CASE WHEN COALESCE(ve.orders_paused_until <= now(), TRUE) THEN w.since END)) ORDER BY ve.name, ve.id), '[]'::jsonb)
       INTO v_list
       FROM public.venues ve JOIN public.partners pa ON pa.id = ve.partner_id
+      LEFT JOIN LATERAL (SELECT min(o.received_at) AS since FROM public.orders o
+                          WHERE o.venue_id = ve.id AND o.order_state = 'RECUE' AND o.received_at < now() - interval '10 minutes') w ON TRUE
      WHERE pa.user_id = v_actor;
     RETURN jsonb_build_object('ok', true, 'venues', v_list);
 END;

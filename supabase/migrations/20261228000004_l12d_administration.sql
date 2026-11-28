@@ -165,6 +165,8 @@ BEGIN
                            'closed_at', i.closed_at, 'close_note', i.close_note)) ORDER BY i.created_at DESC, i.id)
                      FROM public.order_issues i WHERE i.order_id = o.id),
         'refundable', CASE WHEN v_open THEN o.paid_goods + o.paid_fees - o.refunded_amount ELSE 0 END,
+        -- P1 : qui a pris en charge le remboursement décidé par l'équipe (ETABLISSEMENT ou EVENT_VILLAGE)
+        'refund_payer', o.refund_payer,
         'can_cancel', v_manage AND v_open,
         'can_decide_absence', v_manage AND o.order_state = 'EN_ROUTE' AND o.absent_escalated_at IS NOT NULL AND o.absent_decided_at IS NULL,
         'can_close_issue', v_manage AND EXISTS (SELECT 1 FROM public.order_issues i WHERE i.order_id = o.id AND i.status = 'OUVERT'))));
