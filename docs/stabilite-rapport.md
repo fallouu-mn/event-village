@@ -1,6 +1,8 @@
 # Lot « Stabilité » — erreur d'hydratation n° 418 et tests intermittents
 
-Branche `stabilite/hydratation` (depuis main f7bf7ad94), **non fusionnée** ; run complet 821 vert. Aucune migration. Aucun budget relevé.
+**Fusionné dans main (c5813fbb8), run complet de main 825 vert** (2e tentative : la 1re, rouge sur la seule mesure mobile de Mes billets, 88, a été relancée ; 2e : 646/646 suites, e2e toutes phases, captures 783/783, responsive 265, budgets OK, mesure 93 / 94 / 92, aucune erreur d'hydratation).
+
+Branche `stabilite/hydratation` (depuis main f7bf7ad94) ; run complet 821 vert. Aucune migration. Aucun budget relevé.
 Branche jetable `stabilite/hydratation-preuve` (main + test seul), jamais fusionnée : preuve rouge sur main.
 
 ## 1. En bref
