@@ -360,12 +360,14 @@ export class AdminService {
      * Lot « Avis », phase 2 (correctif T4) : boîte d'envoi d'un compte anonymisé (notification_outbox_anonymize, migration
      * 20261230000007). Les lignes encore en attente ou en cours d'envoi sont annulées (motif ACCOUNT_ANONYMIZED : aucune
      * reprise après l'effacement), puis le numéro et l'adresse écrits dans les lignes du compte sont retirés (NULL). Rend
-     * l'erreur, jamais levée (nettoyage de la fin, remonté avec les autres retraits).
+     * un échec fixe (détail journalisé), jamais levé (nettoyage de la fin, remonté avec les autres retraits).
      */
     private static async scrubAnonymizedOutbox(userId: string): Promise<{ error: { message: string } | null }> {
         const { data, error } = await getServiceRoleClient().rpc('notification_outbox_anonymize', { p_user: userId });
-        if (error) return { error };
-        if ((data as { ok?: boolean } | null)?.ok !== true) return { error: { message: JSON.stringify(data) } };
+        if (error || (data as { ok?: boolean } | null)?.ok !== true) {
+            console.error(`[AdminService] boîte d'envoi du compte anonymisé ${userId} non nettoyée :`, error?.message ?? JSON.stringify(data));
+            return { error: { message: 'boîte d’envoi non nettoyée' } };
+        }
         return { error: null };
     }
 

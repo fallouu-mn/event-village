@@ -148,8 +148,10 @@ describe('3. Avis du parcours : tous les canaux, SMS d’un segment, aucun mot t
     test('SMS groupé des administrateurs : un établissement à valider', () => {
         const text = catalog.ADMIN_REVIEW_SMS.sms!({ partner_count: 0, event_count: 0, venue_count: 1 }, ctx);
         assert.equal(text, 'Event Village : 1 établissement(s) attendent votre validation : https://eventvillage.sn/admin/dashboard');
+        // Correctifs après contre-vérification du lot « Avis », phase 2 (observation 3, modification signalée au rapport) :
+        // « A, B et C » (avant : « A et B et C »)
         const all = catalog.ADMIN_REVIEW_SMS.sms!({ partner_count: 2, event_count: 3, venue_count: 4 }, ctx);
-        assert.equal(all, 'Event Village : 2 demande(s) de partenaire et 3 événement(s) et 4 établissement(s) attendent votre validation : https://eventvillage.sn/admin/dashboard');
+        assert.equal(all, 'Event Village : 2 demande(s) de partenaire, 3 événement(s) et 4 établissement(s) attendent votre validation : https://eventvillage.sn/admin/dashboard');
     });
 });
 

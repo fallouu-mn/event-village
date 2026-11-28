@@ -15,18 +15,19 @@ appliquée. Onze types nouveaux, 25 types avec un canal de plus, aucun avis enle
 
 ## À lire en premier
 
-### Migrations (6, toutes après `20261226000003`, sans BEGIN ni COMMIT, rejouables)
+### Migrations (7, toutes après `20261226000003`, sans BEGIN ni COMMIT, rejouables)
 
 | Fichier | Sous-lot | Contenu |
 |---|---|---|
-| `20261230000001_avis_titulaires_table.sql` | 2b | titulaires de table sans billet (A1) ; plafond de 2 SMS d'avis par heure étendu aux avis d'état |
+| `20261230000001_avis_titulaires_table.sql` | 2b | titulaires de table sans billet (A1) ; plafond du report inchangé, bascules suspension et reprise bornées entre elles (correctif T1) |
 | `20261230000002_avis_nouveaux_simples.sql` | 2c | 5 types ; déclencheurs nouveaux (retrait demandé, dossier complété, caisse validée, poste changé) |
 | `20261230000003_avis_canaux.sql` | 2a | canaux ajoutés au registre ; suspension indispensable ; recopie d'`account_phone_finalize` |
 | `20261230000004_avis_admins.sql` | 2d | SMS regroupé « argent à vérifier » ; produits dans le SMS des validations ; notifications des alertes |
 | `20261230000005_avis_parrainage_paiement.sql` | 2f, 2g, D8 | parrainage, paiement non abouti, avis avant l'anonymisation (types) |
 | `20261230000006_avis_mots.sql` | 2h | message de la garde de simulation (M17) |
+| `20261230000007_avis_cv_anonymisation.sql` | correctif T4 | boîte d'envoi d'un compte anonymisé : numéro et adresse retirés, lignes en attente annulées |
 
-### Recopies (12 fonctions, chacune UNE fois, depuis sa dernière définition, ajouts seuls)
+### Recopies (13 fonctions, chacune UNE fois, depuis sa dernière définition, ajouts seuls)
 
 Test : `tests/schema/migration-avis2-rejouable.test.ts` (fichier et lignes cités, chaque ligne de la dernière définition
 retrouvée dans la recopie, une seule ligne remplacée déclarée, droits).
@@ -34,8 +35,8 @@ retrouvée dans la recopie, une seule ligne remplacée déclarée, droits).
 | Fonction | Dernière définition recopiée | Pourquoi une recopie |
 |---|---|---|
 | `event_notice_recipient_count` | `20261119000006_f2b_cadence_avis.sql:30-61` | compter les titulaires sans billet (aperçu « Prévenir ») |
-| `event_change_notify` | `20261121000006_cvf2b_plafond_heure_glissante.sql:17-325` | titulaires sans billet ; plafond commun aux avis d'état |
-| `notif_event_status_changed` | `20261109000009_lot9bis_messages.sql:106-374` | suspension, reprise, clôture aux titulaires ; plafond |
+| `event_change_notify` | `20261121000006_cvf2b_plafond_heure_glissante.sql:17-325` | titulaires sans billet (le plafond du report reste celui d'avant le lot : correctif T1) |
+| `notif_event_status_changed` | `20261109000009_lot9bis_messages.sql:106-374` | suspension, reprise, clôture aux titulaires ; bascules répétées bornées (jamais la clôture ni la première suspension) |
 | `notification_outbox_claim` | `20261125000006_f4_evenement_proche.sql:46-457` | ne plus sauter (NO_VALID_TICKET) le report adressé au titulaire d'une table active |
 | `account_phone_finalize` | `20261120000006_f3d_cv_numero_profil.sql:8-135` | seul émetteur qui impose ses canaux (B2 : cloche et notification) |
 | `notif_enqueue_grouped` | `20261125000003_f4_ventes.sql:37-92` | B14 : la notification des ventes reportée la nuit ne retient plus la série ni l'échéance de la cloche suivante ; une seule en attente par série (défaut trouvé par les runs 791 et 795, de nuit) |
@@ -45,13 +46,15 @@ retrouvée dans la recopie, une seule ligne remplacée déclarée, droits).
 | `private.order_refund_blocked_notify` | `20261224000005_l12c_cv_correctifs.sql:469-503` | SMS fondu dans « argent à vérifier » (B9) |
 | `notification_daily_checks` | `20261125000003_f4_ventes.sql:382-564` | commissions de la veille et disponibles, à 9 h (D2) |
 | `cashouts_simulation_guard` | `20261106000002_lot8_essai.sql:110-127` | une phrase au lieu de « SIMULATION_MISMATCH » (M17) ; **seule ligne remplacée** |
+| `notification_outbox_guard` | `20261103000002_lot6_outbox.sql:233-260` | correctif T4 : vider (jamais remplacer) le numéro et l'adresse d'une ligne terminée, sous la GUC `notif.anonymize` posée par la seule fonction d'anonymisation |
 
 Déclencheurs nouveaux plutôt que recopies (consigne) : retrait demandé et SMS annulé si versé, dossier complété, caisse
 validée, poste changé, argent à vérifier (sur la boîte d'envoi : aucune fonction d'argent recopiée, `notif_cashouts_notify`
 garde ses 9 définitions), filleul inscrit, paiement non abouti. Jamais recopiées : `order_courier_action`,
 `order_courier_remove` (12d), `notif_cashouts_notify`, `notif_enqueue`, `notif_event_soon`, `withdrawal_request`,
-`finance_setting_set` (contrôle du test). Droits : 15 fonctions nouvelles, toutes dans `private`, fermées à tous les rôles de
-l'API ; fonctions publiques recopiées : droits inchangés (rôle de service seulement). `03-verification.sql` : **20 points sur 20 OK** (run complet 799, suite `hotfix-scripts`).
+`finance_setting_set` (contrôle du test). Droits : 16 fonctions nouvelles : 15 dans `private`, fermées à tous les rôles de
+l'API, et `public.notification_outbox_anonymize` (correctif T4), au seul rôle de service ; fonctions publiques recopiées :
+droits inchangés (rôle de service seulement). `03-verification.sql` : **20 points sur 20 OK** (run complet 799, suite `hotfix-scripts`).
 
 ### Tests existants modifiés (avant → après), aucun affaibli
 
@@ -61,7 +64,7 @@ Aucune assertion de `tests/audit/` ni de `tests/audit-auth/` n'a été changée.
 |---|---|---|---|
 | `notif-modeles` | tables G2 et textes exacts du 26/11 | + 11 types nouveaux ; canaux ajoutés à 25 types ; `EVENT_SUSPENDED_HOLDER` indispensable ; textes exacts des SMS nouveaux ; variantes de pire cas (paiement non abouti, argent à vérifier, produits) ; « Fatou S. », « Aminata F. » | règle du 27/11, D3 |
 | `notif-outbox` | table G2 | mêmes ajouts | idem |
-| `email-regle-envoi` | G.49 : 5 exclusions ; suspension coupée par EVENT_UPDATES/EMAIL | + 9 exclusions (petites étapes, SMS regroupé, paiement non abouti sans email D1) ; G.50 : exception `NEW_ORDER` (notification sans email toutes les 15 min) ; même contrôle de préférence sur la **reprise**, et la suspension part malgré la préférence coupée | D1, D5, B13, B14 |
+| `email-regle-envoi` | G.49 : 5 exclusions ; suspension coupée par EVENT_UPDATES/EMAIL | + 8 exclusions (petites étapes, SMS regroupé, paiement non abouti sans email D1 ; chiffre corrigé après la contre-vérification, observation 6) ; G.50 : exception `NEW_ORDER` (notification sans email toutes les 15 min) ; même contrôle de préférence sur la **reprise**, et la suspension part malgré la préférence coupée | D1, D5, B13, B14 |
 | `notif-preferences` | « Suspension et reprise d'un événement » ; « Notifications push » | « Reprise d'un événement » ; « Notifications du téléphone » ; + « Suspension d'un événement » aux indispensables | B13, M3 |
 | `notif-abonnement` | PAYMENT_SUCCESS : EMAIL, IN_APP, PUSH | + SMS ; **ajout** : un seul SMS par abonnement | B5 |
 | `l12c-cv-correctifs` (P6) | ligne SMS ADMIN_ORDER_REFUND_BLOCKED présente | inchangé ; **ajout** : ligne sautée GROUPED_ADMIN_SMS, un SMS regroupé en attente qui la compte | B9 |
@@ -78,6 +81,13 @@ Aucune assertion de `tests/audit/` ni de `tests/audit-auth/` n'a été changée.
 | `notif-transferts`, `confirmation-achat` (2 tests) | billet reçu : cloche, notification, email ; « aucun SMS au destinataire » | + SMS ; exactement un SMS au destinataire, texte « … est dans vos billets, avec un nouveau numéro. » | B1 |
 | `notif-pros` (ventes groupées) | une cloche pour les deux paiements | une cloche et une notification pour les deux paiements | B14 |
 | `docs/recette-billetterie.md` | 11 références `fichier:ligne` | recalées sur les mêmes lignes de test (décalées par les commentaires ajoutés) | run 799 |
+| **`tests/audit/cvavis2-1-trous.test.ts` (T2, lignes 111 à 114, accord du 28/11)** | envoyeur à l'échéance de l'avis plus 1 min ; `smsRow.status === 'SENT'` (« l'avis est parti à 10 minutes ») | envoyeur 11 minutes après l'échec ; **ajout** : échéance du SMS au plus tôt 2 h après la création du paiement ; `smsRow.status === 'PENDING'` (« l'avis n'est pas parti à 10 minutes ») ; **ajout** après le succès tardif : toutes les lignes PAYMENT_NOT_COMPLETED annulées ; ligne 127 (aucun SMS « paiement non abouti ») **inchangée** | correctif T2 |
+| `avis2-parrainage-paiement` (2g) | dû 9 à 11 minutes après la mise en file ; SMS « … pour <titre>. Rien n'a été débité. Réessayez : …/tickets » | dû au plus tôt 2 h après la création du paiement, jamais moins de 10 minutes après l'échec ; texte exact « paiement non abouti, rien n'a été débité. Réessayez : …/events/<id> » (lien de la cloche) | T2, observation 4 |
+| `avis2-parrainage-paiement` (2f) | commission seule rendue disponible | + écritures du parrain au grand livre rendues disponibles (remises à la fin) : le montant annoncé est borné par le retirable | T3 |
+| `notif-modeles` (textes exacts) | SMS des billets « … pour Gala de la Teranga. … : …/tickets » | « … paiement non abouti, rien n'a été débité. Réessayez : …/events/<id> » | observation 4 |
+| `avis2-sms-pire-cas` | 21 SMS | **+ 1** : validations à trois rubriques (« A, B et C », 153 caractères) | observation 3 |
+| `migration-avis2-rejouable` | 6 migrations, 12 recopies, 15 fonctions nouvelles | 7 migrations, 13 recopies (+ `notification_outbox_guard`), 16 fonctions nouvelles (+ `notification_outbox_anonymize`) | T4 |
+| `design1b-mots` (bloc e) | littéraux directs ; `RAISE … MESSAGE =` et clé `'message'` ; `set…(err.message)` | **+** ternaires, `??`, `||`, `+`, constantes du même fichier, `new Response(…)`, `{ error }` ; **+** `RAISE EXCEPTION '…'`, clé `'error'` (une phrase ; un code seul reste le code machine de la route) ; **+** identifiant en snake_case dans une phrase ; **+** `set…((err as Error).message)`, `set…(err?.message …)` ; **+** 61 exceptions SQL justifiées | T7 |
 
 ### Exceptions du garde-fou (bloc e, chacune justifiée dans le test)
 
@@ -91,24 +101,47 @@ d'exceptions attrapées dans la même fonction (le message sert de code de la r�
 Règle des erreurs affichées : une erreur d'API identifiée par son code (`error.code === …` ou `instanceof ApiError`) affiche la
 phrase française de la route.
 
+Correctif T7 : **61 messages SQL** lus depuis par le bloc (forme `RAISE EXCEPTION '…'`, identifiant en snake_case dans une
+phrase) sont listés un par un (fichier, texte exact, raison) : aucun n'arrive à l'écran. Raisons : garde interne d'une
+fonction appelée par le serveur seul (43 : paramètre manquant, ligne introuvable ; la route journalise et répond par sa propre
+phrase française) ; garde de programmation (2 : type synchrone mis en file par erreur) ; signal attrapé dans la même fonction
+pour annuler un bloc (6 : `EVENT_UPDATE_PREVIEW`, `EVENT_ZONES_REFUSED`, « plan refusé », trois « refus » des tables) ; refus
+reconnu et traduit par le serveur (3 : `CONTROLLER_HAS_OPEN_SHIFT` deux fois → « Ce contrôleur a une caisse ouverte :
+clôturez-la avant de le retirer. », `PRICE_BELOW_MINIMUM` → prix minimum en phrase) ; gardes des tables d'un événement
+(déclencheurs, 7 : les écrans passent par les fonctions des tables). Un mot seul en snake_case (`created_at`) est un nom de
+colonne lu comme argument : jamais signalé. Les 9 messages renvoyés trouvés par les formes nouvelles (le message du commit
+`ddec2e3a0` dit 8 par erreur) sont devenus des phrases (« Événement manquant. Rechargez la page. », « Événement introuvable. Rechargez la page. »,
+« Contrôleur introuvable. Rechargez la page. », « Type de pièce inconnu : choisissez une pièce d'identité ou un document de
+l'entreprise. », « Le droit d'encaisser se règle événement par événement : choisissez-le pour chaque événement. », « Délai
+dépassé vers le service des notifications du téléphone », « Service des notifications du téléphone injoignable : … »).
+
 ### Points à décider ou à savoir
 
 1. **M17 partiel** : `OUT_OF_STOCK` et `NO_PORTIONS_LEFT` restent dans `order_create` (cœur des commandes, 12a) : changer ce
    texte oblige à réécrire la gestion de l'erreur (le texte y sert de code). Rien n'arrive à l'écran. À valider, ou à faire
    avec le 12d.
 2. **`verify.yml`** : ajout de `avis/**` aux branches qui déclenchent la vérification (sinon aucun run pour cette branche).
-3. **B6** : le SMS d'invitation d'un livreur mène à `/courier/invitations` : la page arrive avec le 12d (le lien de la cloche,
-   `/courier/invitations/<id>`, était déjà dans ce cas).
-4. **C3** : refus au démarrage seulement en production ; un essai local par tunnel (`EV_DEV_TUNNEL_URL` posée) reste permis.
+3. **B6** : le SMS d'invitation d'un livreur mène à `/courier/invitations`. Au 28/11, le 12d (`bbe9fec97`) n'apporte que
+   `/courier/invitations/<id>` (lien de la cloche) ; la page de la liste doit arriver avec le 12d, fusionné avant ce lot
+   (décision du 28/11, correctif T6) : vérifiée après la fusion de main (test T6 de l'audit).
+4. **C3** : refus au démarrage seulement en production ; un essai par tunnel n'est permis que si l'adresse de l'application
+   est exactement celle du tunnel déclaré (`EV_DEV_TUNNEL_URL`) et de la forme `https://<nom>.trycloudflare.com` (correctif T5).
 5. **C1** : « prénom et initiale » = premier mot et initiale du dernier mot du nom enregistré (« Fatou Sow » → « Fatou S. ») ;
    les données de l'avis gardent le nom (jamais affiché) ; les deux avis entre administrateurs gardent le nom complet
    (exception D3).
-6. **Plafond de 2 SMS par heure** : il compte maintenant ensemble le report, la suspension, la reprise et la clôture (avant :
-   les changements seuls). Une suite « suspension, reprise, nouvelle suspension » dans l'heure ne donne plus que 2 SMS.
-7. **Paiement non abouti** : déclenché par l'échec ou l'expiration d'un paiement de la plateforme (pas par une annulation par
-   la personne), dû 10 minutes plus tard (laisse le temps de réessayer), annulé si un paiement du même panier réussit.
-8. **D8** : l'avis part par l'envoyeur tout de suite, avant l'effacement ; s'il échoue, l'anonymisation continue (décision de
-   l'équipe) et l'échec est journalisé ; une reprise vise encore l'ancien numéro (écrit dans la ligne).
+6. **Plafond de 2 SMS par heure** (correctif T1) : le plafond du report est celui d'avant le lot (seuls les reports
+   comptent) ; la clôture et la première suspension ne sont jamais plafonnées ; seules les bascules répétées entre suspension
+   et reprise sont bornées entre elles (2 SMS par heure : une « suspension, reprise, nouvelle suspension » dans l'heure donne
+   2 SMS, la cloche et les autres canaux partent toujours).
+7. **Paiement non abouti** (correctif T2) : déclenché par l'échec ou l'expiration d'un paiement de la plateforme (pas par une
+   annulation par la personne) ; dû seulement à la fin du délai de grâce de SamirPay (2 h après la création du paiement, au
+   moins 10 minutes après l'échec) ; annulé si un paiement du même panier réussit, ou si le paiement lui-même est débité tard
+   (succès tardif, à rembourser compris). « Rien n'a été débité » n'est donc jamais envoyé avant que ce soit sûr. Même lien
+   pour la cloche, la notification et le SMS (observation 4).
+8. **D8** (correctif T4) : l'avis part tout de suite, juste avant l'effacement du profil, après la dernière étape qui peut
+   échouer (journal pseudonymisé, compte de connexion, sessions) ; une seule tentative : à la fin, les lignes encore en attente
+   du compte sont annulées (`ACCOUNT_ANONYMIZED`) et le numéro et l'adresse sont retirés de toutes ses lignes. L'avis part la
+   nuit aussi (`SEND`, gardé : une seule tentative, reporter la ferait annuler).
 
 ---
 
@@ -263,3 +296,40 @@ du téléphone activées dans « Profil › Notifications »). Entre 1 h et 7 h 
     compte est supprimé par l'équipe… » et un email (adresse vérifiée).
 14. **Noms** : un écart de caisse affiche « La caisse de Fatou S. » à l'organisatrice ; l'export comptable montre « En ligne » et
     « Valable » au lieu des codes.
+
+---
+
+## 7. Correctifs après contre-vérification
+
+Contre-vérification : `docs/audit-avis-phase2.md` (branche `avis/cv-rouges`, `991a5c26c`), aucune faille critique, T1 à T3
+moyens, T4 à T7 faibles, six observations. Les trois suites de l'audit sont reprises dans la branche (`a82692ca2`) ; une seule
+modification, convenue le 28/11 (T2, lignes 111 à 114, voir « Tests existants modifiés »). Migrations 01 à 06 modifiées en
+place (une définition par fonction dans le lot) ; une seule migration nouvelle, `20261230000007`, pour T4. Commits :
+`fc86cc882` (T1 à T5, observations), `ddec2e3a0` (T7), `415203991` (T2 de l'audit), `a58cb1359` (tests des correctifs).
+Test des correctifs : `tests/parcours/avis2-cv-correctifs.test.ts` (un test par correctif, en plus de ceux de l'audit).
+
+| Trou | Correctif | Preuve | Avis et textes modifiés |
+|---|---|---|---|
+| **T1** plafond étendu aux avis d'état : report et clôture sautés | `notif_holder_sms_count` ne compte plus que suspension et reprise ; `notif_holder_status_sms_cap` ne plafonne jamais la clôture ni la première suspension ; `event_change_notify` reprend le plafond d'avant le lot (seuls les `EVENT_CHANGED`) — migration 01 | audit T1 a et b ; lot : première suspension après deux reports (`avis2-cv-correctifs` T1), troisième bascule toujours sautée (`avis2-titulaires-table` 2b.2, inchangé) | aucun texte ; SMS de report et de clôture rendus (comme avant le lot) |
+| **T2** « Rien n'a été débité » avant que l'échec soit définitif | échéance `GREATEST(échec + 10 min, création + 2 h)` ; annulation aussi quand le paiement est débité tard (`SUCCESS`, `PARTIAL`, `REFUND_PENDING`, `REFUNDED`) — migration 05 | audit T2 (lignes 111 à 114 convenues ; ligne 127 inchangée) ; lot : échec devenu définitif → un seul SMS, lien de la cloche (`avis2-cv-correctifs` T2) | SMS des billets : « Event Village : paiement non abouti, rien n'a été débité. Réessayez : https://app.eventvillage.sn/events/<id> » (141 caractères) ; autres achats : texte inchangé |
+| **T3** commissions annoncées non retirables | montant = plus petit du total devenu disponible et de `finance_account_balance(parrain, 'PARRAINAGE')->'withdrawable'` (gel et retraits compris), rien s'il est nul ; commission avec `cancelled_at` jamais comptée la veille — migration 05 (recopie de `notification_daily_checks`) | audit T3 a (déjà retirée) et b (gelée) ; lot : deux commissions, une seule retirable → seul son montant (`avis2-cv-correctifs` T3) | montant de « Commissions disponibles » (texte inchangé) |
+| **T4** numéro effacé gardé dans la boîte d'envoi ; avis avant une étape qui peut échouer | avis déplacé après la révocation des sessions, juste avant l'effacement du profil ; `notification_outbox_anonymize` (rôle de service) : lignes en attente annulées `ACCOUNT_ANONYMIZED`, numéro et adresse vidés ; recopie de `notification_outbox_guard` (vider seulement, sous `notif.anonymize`) — migration 07, `lib/admin/admin.service.ts` | audit T4 ; lot : avis après le compte de connexion, ligne en attente annulée, garde toujours fermée, compte non anonymisé refusé (`avis2-cv-correctifs` T4) ; D8 du lot inchangé | motif « Compte supprimé : plus aucun envoi » (supervision) |
+| **T5** exemption du tunnel non bornée | exemption seulement si `NEXT_PUBLIC_APP_URL` = `EV_DEV_TUNNEL_URL` et `https://<nom>.trycloudflare.com` — `lib/notifications/app-url-guard.ts` | audit T5 (2 tests) ; lot : 5 refus, 1 admis (`avis2-cv-correctifs` T5) | aucun |
+| **T6** page `/courier/invitations` absente | lien du SMS gardé (décision du 28/11 : la page arrive avec le 12d, fusionné avant) | audit T6 : **rouge jusqu'à la fusion de main avec le 12d**, à revérifier alors | aucun |
+| **T7** formes qui passent le garde-fou ; 68 messages SQL jamais lus | bloc e élargi (voir « Exceptions du garde-fou ») ; 61 gardes SQL internes listées ; 9 messages renvoyés corrigés | audit T7 (12 formes sur 12 attrapées en local) ; `design1b-mots` vert sur le code réel | 9 messages (voir « Exceptions du garde-fou ») |
+| Observation 2 : porte A → B → A annoncée | seule la première mise à jour différée d'une affectation dans la transaction décide (son OLD est l'état de départ) — migration 02 | `avis2-cv-correctifs` : A → B → A aucun avis, A → B un avis | aucun |
+| Observation 3 : deux « et » | « A, B et C » | `avis2-cv-correctifs`, pire cas à 153 caractères | SMS des validations |
+| Observation 4 : liens différents cloche et SMS | un seul lien : page de l'événement (billets), sinon la liste de l'achat (`/orders`, `/halls/reservations`, `/tables/reservations`, `/partner/subscription`) | `avis2-cv-correctifs`, `notif-modeles`, `avis2-parrainage-paiement` | cloche des commandes et réservations : liste au lieu de la fiche ; SMS des billets (voir T2) |
+| Observation 5 : notification des alertes d'argent et des plafonds de nuit | `night_policy = 'DEFER'` pour `ADMIN_WITHDRAWAL_REJECTED`, `ADMIN_FINANCE_DEBT`, `ADMIN_SMS_CAP_GLOBAL`, `_NON_OTP`, `_NEW_NUMBERS` (registre et catalogue) — migration 04 | `avis2-cv-correctifs` ; registre = catalogue (`f4-messages`) | aucun |
+| Observation 6 : chiffres du rapport | « + 8 exclusions » à G.49 ; B6 réécrit | ce rapport | — |
+| Observation 1 : anonymisation la nuit | gardé `SEND` (une seule tentative : reporter la ferait annuler) | — | — |
+
+### Runs
+
+| Run | Commit | Contenu | Résultat |
+|---|---|---|---|
+[[RUNS_CV]]
+
+### Migrations à appliquer (dans cet ordre, aucune appliquée)
+
+[[MIGRATIONS]]

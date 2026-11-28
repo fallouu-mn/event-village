@@ -61,7 +61,8 @@ describe('T1 — la première suspension n’est jamais plafonnée', () => {
             await postpone(partner, ev.eventId, hours);
             const pending = (await outboxRows({ type: 'EVENT_CHANGED', eventId: ev.eventId, userId: holder.userId, channel: 'SMS' })).filter((r) => r.status === 'PENDING');
             assert.equal(pending.length, 1, `report de ${hours} h : un SMS en attente : ${describeRows(pending)}`);
-            const at = await outsideNightFrom(new Date(Math.max(Date.parse(pending[0].due_at), (await nowOutsideNight()).getTime())));
+            // + 1 s : l'échéance est gardée en microsecondes, Date.parse la lit en millisecondes
+            const at = await outsideNightFrom(new Date(Math.max(Date.parse(pending[0].due_at), (await nowOutsideNight()).getTime()) + 1_000));
             await dispatchAt(at, { ids: [pending[0].id] });
             const [sent] = await outboxRows({ ids: [pending[0].id] });
             assert.equal(sent.status, 'SENT', `report de ${hours} h : SMS parti (${sent.status} ${sent.reason ?? ''})`);
@@ -131,6 +132,7 @@ describe('T3 — commissions disponibles : montant borné par le retirable', () 
         assert.equal(lErr, null, lErr?.message);
         assert.equal((ledger ?? []).length, 2, JSON.stringify(ledger));
         const inWindow = new Date(dakarAt(dakarDay(0), '09:00').getTime() + 3_600_000).toISOString();
+        let withdrawable = -1;
         try {
             for (const c of comms!) {
                 const { error: e } = await service.from('referral_commissions').update({ available_at: inWindow }).eq('id', c.id);
@@ -138,6 +140,9 @@ describe('T3 — commissions disponibles : montant borné par le retirable', () 
             }
             const { error: e1 } = await service.from('finance_ledger').update({ available_at: new Date(Date.now() - 60_000).toISOString() }).eq('id', ledger![0].id);
             assert.equal(e1, null, e1?.message);
+            const { data: bal, error: bErr } = await service.rpc('finance_account_balance', { p_owner: sponsor.userId, p_kind: 'PARRAINAGE' });
+            assert.equal(bErr, null, bErr?.message);
+            withdrawable = Number((bal as { withdrawable?: unknown }).withdrawable);
             const { data, error: dErr } = await service.rpc('notification_daily_checks', { p: { now: dakarAt(dakarDay(1), '10:00').toISOString() } });
             assert.equal(dErr, null, dErr?.message);
             assert.equal((data as { ok?: boolean }).ok, true, JSON.stringify(data));
@@ -154,8 +159,10 @@ describe('T3 — commissions disponibles : montant borné par le retirable', () 
         const rows = await outboxRows({ type: 'REFERRAL_AVAILABLE', userId: sponsor.userId });
         assert.ok(rows.length > 0, 'commissions annoncées');
         const total = comms!.reduce((a, c) => a + Number(c.amount), 0);
+        // Retirable lu au même moment : une seule écriture disponible, arrondie à l'unité inférieure (fin_round_down)
+        assert.ok(withdrawable > 0 && withdrawable <= Number(ledger![0].amount) && withdrawable < total, `précondition : une seule commission retirable (${withdrawable} sur ${total})`);
         for (const r of rows) {
-            assert.equal(Number(r.template_data.amount), Number(ledger![0].amount), `montant retirable seulement (${r.template_data.amount} sur ${total}) : ${describeRows(rows)}`);
+            assert.equal(Number(r.template_data.amount), withdrawable, `montant retirable seulement (${r.template_data.amount} sur ${total}) : ${describeRows(rows)}`);
         }
     });
 });
