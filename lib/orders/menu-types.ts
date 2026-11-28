@@ -41,6 +41,16 @@ export interface MenuProduct {
     options: MenuOption[];
 }
 
+/**
+ * Lot 12d : allergènes (codes de la liste fermée : GLUTEN, CRUSTACES, OEUFS…) et niveau de piment (0 pas pimenté à 3 très
+ * pimenté ; null = non renseigné) d'un plat. Servis à part des produits (`VenueMenu.dishFacts`) : la liste des champs d'un
+ * produit de la carte est figée par tests/audit/cv12b-2-gardes.test.ts (G6).
+ */
+export interface DishFactsData {
+    allergens: string[];
+    spiceLevel: number | null;
+}
+
 export interface MenuZone {
     id: string;
     name: string;
@@ -61,6 +71,8 @@ export type MenuHours = [number, string, string];
 export type MenuWindow = [string, string];
 
 export interface VenueMenu {
+    /** Lot 12d : allergènes et piment par identifiant de plat (plats sans information : absents). */
+    dishFacts: Record<string, DishFactsData>;
     venue: {
         id: string;
         name: string;
@@ -80,6 +92,8 @@ export interface VenueMenu {
         asapAvailable: boolean;
         /** Fin de la fermeture exceptionnelle en cours (heure de Dakar, « AAAA-MM-JJTHH:MM »), ou null. */
         closedUntil: string | null;
+        /** Lot 12d : fin de la pause des commandes en cours (heure de Dakar, « AAAA-MM-JJTHH:MM »), ou null. */
+        pausedUntil: string | null;
         /** Heure de Dakar au moment de la lecture (« AAAA-MM-JJTHH:MM »). */
         now: string;
         windows: MenuWindow[];

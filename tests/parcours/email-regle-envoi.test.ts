@@ -71,12 +71,19 @@ const CATALOG_TYPES = Object.keys(CATALOG).sort();
  */
 // Lot « Avis », phase 2 (ajout signalé au rapport) : petites étapes de la règle du 27/11, cloche et notification du téléphone
 // seulement (dossier complété envoyé, caisse validée, poste changé, bienvenue)
+// Lot 12d (ajout signalé au rapport) : petites étapes des commandes en cloche et notification du téléphone seulement
+// (décision du client du 26-27/11 : « cloche et notification pour les petites étapes »). Correctifs après
+// contre-vérification (modification signalée) : ORDER_ABSENCE_DECIDED_PRO retiré (T4 : il a l'email) ; ORDER_COURIER_AT_DOOR
+// ajouté (« Je suis devant chez vous » : cloche, notification et SMS tout de suite, un email arriverait trop tard)
 const G49_EXCLUDED = new Set(['PUSH_TEST', 'COUNTER_RECEIPT', 'ADMIN_REVIEW_SMS', 'PRODUCT_DECISION_SMS', 'ADMIN_ORDER_REFUND_BLOCKED',
     'PARTNER_RESUBMITTED_ACK', 'SHIFT_DISCREPANCY_VALIDATED', 'CONTROLLER_POST_CHANGED', 'ACCOUNT_WELCOME',
     // 2d : SMS regroupé des administrateurs, comme ADMIN_REVIEW_SMS (chaque alerte a déjà son email)
     'ADMIN_MONEY_SMS',
     // 2f : petites étapes du parrainage (décision D2) ; 2g : paiement non abouti sans email (décision D1)
-    'REFERRAL_SIGNUP', 'REFERRAL_EARNED', 'PAYMENT_NOT_COMPLETED']);
+    'REFERRAL_SIGNUP', 'REFERRAL_EARNED', 'PAYMENT_NOT_COMPLETED',
+    // Lot 12d
+    'ORDER_COURIER_ANSWERED', 'ORDER_COURIER_REMOVED', 'ORDER_COURIER_RETURN', 'ORDER_CLIENT_ABSENT_PRO',
+    'ORDER_ISSUE_PRO', 'ORDER_ISSUE_CLOSED', 'ORDER_CLOSURE_ORDERS', 'ORDER_PAUSE_ENDED', 'ORDER_COURIER_AT_DOOR']);
 const CATEGORIES: CategorySpec[] = [{ name: 'Standard', price: 3_000, total: 40, maxPerOrder: 10 }];
 const TRANSFER_ROUTE = '../../app/api/tickets/[id]/transfer/route';
 const TRANSFER_CANCEL_ROUTE = '../../app/api/tickets/transfers/[id]/cancel/route';

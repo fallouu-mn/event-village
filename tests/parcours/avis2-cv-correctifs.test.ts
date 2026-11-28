@@ -25,7 +25,7 @@ import { buyConfirmed, createPartnerEvent, newPartner, superadminId } from './fi
 import { cart, checkout, createSaleEvent, newBuyer, paymentById, pollStatus, providerSays, service } from './paiement-helpers';
 import { assertRpcOk, rpcTransition } from './cycle-helpers';
 import { postpone } from './l11c-helpers';
-import { addMinutes, dakarAt, dakarDay, dispatchAt, getNotifSetting, markEmailVerified, nowOutsideNight, outboxRows, smsMark, smsTo, type OutboxRow } from './notif-helpers';
+import { addMinutes, dakarAt, dakarDay, dispatchAt, getNotifSetting, insertOutboxRow, markEmailVerified, nowOutsideNight, outboxRows, smsMark, smsTo, type OutboxRow } from './notif-helpers';
 import { mount } from '../audit/cvf2a-helpers';
 import { NOTIFICATION_CATALOG, renderNotification } from '../../lib/notifications/catalog';
 import { appUrlStartupProblem } from '../../lib/notifications/app-url-guard';
@@ -277,5 +277,57 @@ describe('Observations 3, 4, 5 — textes, liens et nuit', () => {
             assert.ok(cat[type].channels.includes('PUSH'), `${type} : notification`);
             assert.equal(cat[type].nightPolicy, 'DEFER', `${type} : reportée la nuit`);
         }
+    });
+});
+
+// ── Fusion du lot 12d (reprise, point 5) ────────────────────────────────────────────────────────────────────────────
+describe('Lot 12d après la fusion — règles du lot appliquées à ORDER_COURIER_AT_DOOR et ORDER_ABSENCE_DECIDED_PRO', () => {
+    type Tpl = { channels: readonly string[]; family: string; topic: string | null; nightPolicy: string; sample: Record<string, unknown> };
+    const tpl = (type: string): Tpl => (NOTIFICATION_CATALOG as unknown as Record<string, Tpl>)[type];
+
+    test('registre = catalogue : « devant chez vous » part la nuit, la décision après absence est reportée', async () => {
+        const { data, error } = await service.from('notification_types').select('type, family, channels, night_policy')
+            .in('type', ['ORDER_COURIER_AT_DOOR', 'ORDER_ABSENCE_DECIDED_PRO']);
+        assert.ifError(error);
+        const got = Object.fromEntries((data ?? []).map((r) => [String(r.type), r]));
+        assert.equal(got.ORDER_COURIER_AT_DOOR?.night_policy, 'SEND');
+        assert.equal(got.ORDER_ABSENCE_DECIDED_PRO?.night_policy, 'DEFER');
+        for (const type of ['ORDER_COURIER_AT_DOOR', 'ORDER_ABSENCE_DECIDED_PRO']) {
+            assert.equal(tpl(type).nightPolicy, got[type]?.night_policy, `${type} : nuit du catalogue`);
+            assert.equal(tpl(type).family, 'ESSENTIAL', `${type} : essentiel, hors du budget des SMS facultatifs`);
+            assert.deepEqual([...(got[type]?.channels as string[])].sort(), [...tpl(type).channels].sort(), `${type} : canaux`);
+        }
+    });
+
+    test('à 02:00 : SMS et notification de « devant chez vous » partent ; notification de la décision reportée (NIGHT), email non reporté', async () => {
+        const client = await newBuyer('avis2cv-12d');
+        const day = dakarDay(3);
+        const at = dakarAt(day, '02:00');
+        const row = async (type: string, channel: 'SMS' | 'PUSH' | 'EMAIL'): Promise<OutboxRow> => {
+            const t = tpl(type);
+            const inserted = await insertOutboxRow({
+                type, family: t.family as 'ESSENTIAL', topic: t.topic, channel, recipient_user_id: client.userId,
+                ...(channel === 'SMS' ? { recipient_phone: client.phoneE164 } : {}),
+                ...(channel === 'EMAIL' ? { recipient_email: `avis2cv-12d-${randomUUID().slice(0, 8)}@example.com` } : {}),
+                template_data: t.sample, due_at: at.toISOString(), next_attempt_at: at.toISOString(),
+            });
+            await dispatchAt(at, { ids: [inserted.id] });
+            return (await outboxRows({ ids: [inserted.id] }))[0];
+        };
+        const outcome = (r: OutboxRow): { outcome?: string; reason?: string } => (r.decision ?? {}) as { outcome?: string; reason?: string };
+        for (const channel of ['SMS', 'PUSH'] as const) {
+            const r = await row('ORDER_COURIER_AT_DOOR', channel);
+            assert.notEqual(outcome(r).outcome, 'DEFER', `ORDER_COURIER_AT_DOOR ${channel} à 02:00 : ${describeRows([r])}`);
+            assert.notEqual(r.reason, 'NIGHT', `ORDER_COURIER_AT_DOOR ${channel} jamais reporté la nuit`);
+            assert.notEqual(r.reason, 'SMS_OPTIONAL_CAP', `ORDER_COURIER_AT_DOOR ${channel} hors du budget des SMS facultatifs`);
+            assert.notEqual(r.status, 'PENDING', `ORDER_COURIER_AT_DOOR ${channel} traité à 02:00 : ${describeRows([r])}`);
+        }
+        const push = await row('ORDER_ABSENCE_DECIDED_PRO', 'PUSH');
+        assert.equal(push.status, 'PENDING', `ORDER_ABSENCE_DECIDED_PRO PUSH : ${describeRows([push])}`);
+        assert.equal(outcome(push).outcome, 'DEFER');
+        assert.equal(outcome(push).reason, 'NIGHT');
+        const email = await row('ORDER_ABSENCE_DECIDED_PRO', 'EMAIL');
+        assert.notEqual(outcome(email).reason, 'NIGHT', `ORDER_ABSENCE_DECIDED_PRO EMAIL : la nuit ne vaut que pour le SMS et la notification : ${describeRows([email])}`);
+        assert.notEqual(email.status, 'PENDING', `ORDER_ABSENCE_DECIDED_PRO EMAIL traité à 02:00 : ${describeRows([email])}`);
     });
 });

@@ -26,7 +26,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 }
 
 /**
- * PATCH /api/courier/orders/[id] { action: EN_ROUTE | REMETTRE, minutes?, code?, balanceReceived? } — par
+ * PATCH /api/courier/orders/[id] { action: EN_ROUTE | REMETTRE | APPEL | ABSENT | DEVANT, minutes?, code?, balanceReceived? } — par
  * order_courier_action : le livreur de cette commande seulement, membre ACTIF de l'équipe ; remise contre le code donné
  * par le client (essais limités), solde reçu sur place noté (jamais compté).
  */
@@ -41,6 +41,15 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         const body = await readJson(request);
         if (!body) return invalidBody();
         const action = typeof body.action === 'string' ? body.action.trim().toUpperCase() : '';
+        // Lot 12d : APPEL (appel du client compté), ABSENT (client absent après deux appels) et DEVANT (« Je suis devant
+        // chez vous », une fois par livraison) par order_delivery_step
+        if (action === 'APPEL' || action === 'ABSENT' || action === 'DEVANT') {
+            const step = await getServiceRoleClient().rpc('order_delivery_step', { p: { order_id: id, actor_id: activeSession.user.id, as: 'COURIER', action } });
+            if (step.error) throw new Error(`order_delivery_step : ${step.error.message}`);
+            const s = step.data as Record<string, unknown>;
+            if (s?.ok !== true) return orderRefusal(s, 'Action impossible pour le moment.');
+            return NextResponse.json({ success: true, order: { id, calls: s.calls ?? null, counted: s.counted ?? null, absentWaitUntil: s.wait_until ?? null, atDoorAt: s.at_door_at ?? null } });
+        }
         if (action !== 'EN_ROUTE' && action !== 'REMETTRE') {
             return NextResponse.json({ success: false, error: 'Action inconnue.', code: 'INVALID_ACTION' }, { status: 400 });
         }

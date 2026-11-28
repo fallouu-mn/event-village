@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Building2, CalendarDays, ShoppingBag, Ticket, Utensils } from 'lucide-react';
+import { ArrowRight, Building2, CalendarDays, ClipboardList, ShoppingBag, Utensils } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { ScrollableTabs } from '@/components/ui/ScrollableTabs';
 import { TabPanel, useTabParam, type TabItem } from '@/components/ui/Tabs';
@@ -15,14 +15,17 @@ import { useFeatureFlags, type ClientFeatureFlags } from '@/lib/features/client'
 import { formatFcfa, formatShortDate, toDakarDateTimeLocal } from '@/lib/format';
 
 /**
- * Lot 5 (tâche 5.7) — supervision des catalogues (salles, tables, produits, commandes), en lecture.
+ * Lot 5 (tâche 5.7) — supervision des catalogues (salles, tables, produits), en lecture.
  * La modération des événements n'est plus ici : elle passe par /admin/events et les transitions de la
  * machine à états (contrat D4). Cet écran n'écrit plus aucun statut.
  * Lot 8 (8.2 o, contrat 10.3, L59) : un service fermé par son interrupteur reste consultable ici et le dit en tête
  * du panneau. Tant que les interrupteurs ne sont pas lus (flags null, ou lecture en échec), rien n'est annoncé.
+ * Lot 12d (correctifs après contre-vérification, point 7) : l'onglet « Commandes » est retiré (il lisait les commandes
+ * avec les coordonnées des clients) ; un lien mène à la page Commandes (/admin/orders), qui respecte les droits de
+ * l'équipe. Cette page ne demande plus jamais les commandes.
  */
 
-const TAB_IDS = ['evenements', 'salles', 'tables', 'produits', 'commandes'] as const;
+const TAB_IDS = ['evenements', 'salles', 'tables', 'produits'] as const;
 type TabId = (typeof TAB_IDS)[number];
 type CatalogTab = Exclude<TabId, 'evenements'>;
 const ID_PREFIX = 'admin-services';
@@ -32,23 +35,20 @@ const TABS: TabItem[] = [
   { id: 'salles', label: 'Salles de fête' },
   { id: 'tables', label: 'Restaurants et tables' },
   { id: 'produits', label: 'Produits et traiteurs' },
-  { id: 'commandes', label: 'Commandes' },
 ];
 
 /** Type demandé à GET /api/admin/services et clé de la réponse, par onglet. */
-const API_TYPE: Record<CatalogTab, 'halls' | 'tables' | 'products' | 'orders'> = {
+const API_TYPE: Record<CatalogTab, 'halls' | 'tables' | 'products'> = {
   salles: 'halls',
   tables: 'tables',
   produits: 'products',
-  commandes: 'orders',
 };
 
-/** Interrupteur de chaque onglet (lib/features/client) : la vente de produits et les commandes partagent « orders ». */
+/** Interrupteur de chaque onglet (lib/features/client) : la vente de produits dépend de « orders ». */
 const TAB_FLAG: Record<CatalogTab, keyof ClientFeatureFlags> = {
   salles: 'halls',
   tables: 'tables',
   produits: 'orders',
-  commandes: 'orders',
 };
 
 interface CatalogRow {
@@ -66,17 +66,6 @@ const PRODUCT_STATUS: Record<string, { label: string; variant: BadgeVariant }> =
   INDISPONIBLE: { label: 'Indisponible', variant: 'neutral' },
   EPUISE: { label: 'Épuisé', variant: 'warning' },
   SUSPENDU: { label: 'Suspendu', variant: 'danger' },
-};
-
-const ORDER_STATUS: Record<string, { label: string; variant: BadgeVariant }> = {
-  EN_ATTENTE: { label: 'En attente', variant: 'warning' },
-  CONFIRMEE: { label: 'Confirmée', variant: 'info' },
-  EN_PREPARATION: { label: 'En préparation', variant: 'info' },
-  PRETE: { label: 'Prête', variant: 'info' },
-  EN_LIVRAISON: { label: 'En livraison', variant: 'info' },
-  LIVREE: { label: 'Livrée', variant: 'success' },
-  ANNULEE: { label: 'Annulée', variant: 'danger' },
-  REJETEE: { label: 'Rejetée', variant: 'danger' },
 };
 
 const UNKNOWN_STATE = { label: 'Statut inconnu', variant: 'neutral' as BadgeVariant };
@@ -145,20 +134,6 @@ function toRow(tab: CatalogTab, item: Raw): CatalogRow {
         createdAt,
       };
     }
-    case 'commandes': {
-      const total = num(item.total_amount);
-      const user = item.users && typeof item.users === 'object' ? (item.users as Raw) : null;
-      const client = [text(user?.first_name), text(user?.last_name)].filter(Boolean).join(' ');
-      return {
-        id,
-        name: `Commande ${text(item.order_number) ?? id.slice(0, 8)}`,
-        owner: companyOf(item.partners) ?? 'Partenaire inconnu',
-        detail: client ? `Client : ${client}` : 'Client non renseigné',
-        amount: total !== null ? formatFcfa(total) : '—',
-        state: ORDER_STATUS[String(item.order_status)] ?? UNKNOWN_STATE,
-        createdAt,
-      };
-    }
     default:
       return { id, name: '—', owner: '—', detail: '—', amount: '—', state: UNKNOWN_STATE, createdAt };
   }
@@ -183,7 +158,6 @@ const EMPTY_ICONS: Record<CatalogTab, React.ReactNode> = {
   salles: <Building2 size={28} />,
   tables: <Utensils size={28} />,
   produits: <ShoppingBag size={28} />,
-  commandes: <Ticket size={28} />,
 };
 
 type Phase = 'loading' | 'ready' | 'error';
@@ -279,8 +253,21 @@ export default function AdminServicesPage() {
       <PageHeader
         back={{ href: '/admin/dashboard', label: 'Tableau de bord' }}
         title="Catalogues et services"
-        description="Vue d’ensemble, en lecture, des salles, tables, produits et commandes des partenaires."
+        description="Vue d’ensemble, en lecture, des salles, tables et produits des partenaires."
       />
+
+      <StatusBanner
+        tone="info"
+        icon={<ClipboardList size={20} />}
+        title="Les commandes des établissements ont leur page"
+        action={(
+          <LinkButton href="/admin/orders" rightIcon={<ArrowRight size={16} />} data-testid="lien-commandes">
+            Ouvrir les commandes
+          </LinkButton>
+        )}
+      >
+        Suivi, décisions et remboursements des commandes de repas : tout se fait depuis l’écran Commandes.
+      </StatusBanner>
 
       <ScrollableTabs
         tabs={TABS}

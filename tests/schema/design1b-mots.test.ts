@@ -218,6 +218,7 @@ const EXCEPTIONS_E = new Map<string, string>([
     ['20261130000004_l12a_devis_commande.sql|NO_PORTIONS_LEFT', 'code interne (SQLERRM devient « code ») ; la réponse porte « Plus assez de portions du plat du jour. »'],
     ['20261130000004_l12a_devis_commande.sql|OUT_OF_STOCK', 'code interne (SQLERRM devient « code ») ; la réponse porte « Un produit du panier vient d’être épuisé. »'],
     ['20261226000003_l12b_garde_prix.sql|ORDER_PRICE_CHANGED', 'code interne de l’exception attrapée ; la réponse porte le nouveau montant et une phrase française'],
+    ['20261228000005_l12d_fermetures_pause.sql|ORDER_PRICE_CHANGED', 'code interne de l’exception attrapée (recopie d’order_create_checked par le lot 12d) ; la réponse porte le nouveau montant et une phrase française'],
     // Contre-vérification du lot « Avis », phase 2 (T7) : messages SQL lus depuis par le bloc (RAISE EXCEPTION '…', identifiant
     // en snake_case dans une phrase) ; chacun vérifié : aucun n'arrive à l'écran (route : journal et phrase française à elle,
     // ou signal attrapé dans la fonction). Un message qui pourrait arriver à l'écran reçoit une phrase simple, jamais ici.
@@ -307,10 +308,10 @@ const EXCEPTIONS_E = new Map<string, string>([
         "signal interne attrapé dans la même fonction (annulation du bloc), jamais renvoyé : la réponse porte sa phrase française"],
     ["20261130000005_l12a_paiement.sql|calculate_referral_commissions : paiement … introuvable",
         "garde interne d’une fonction appelée par le serveur seul : l’erreur est journalisée et la route répond par sa propre phrase, jamais ce texte"],
-    ["20261130000006_l12a_etapes.sql|order_refund_payment : paiement de commande … introuvable",
-        "garde interne d’une fonction appelée par le serveur seul : l’erreur est journalisée et la route répond par sa propre phrase, jamais ce texte"],
-    ["20261130000006_l12a_etapes.sql|order_refund_payment : part … hors bornes",
-        "garde interne d’une fonction appelée par le serveur seul : l’erreur est journalisée et la route répond par sa propre phrase, jamais ce texte"],
+    ["20261228000003_l12d_absence_signalement.sql|order_refund_payment : paiement de commande … introuvable",
+        "garde interne d’une fonction appelée par le serveur seul (recopie d’order_refund_payment par le lot 12d) : l’erreur est journalisée et la route répond par sa propre phrase, jamais ce texte"],
+    ["20261228000003_l12d_absence_signalement.sql|order_refund_payment : part … hors bornes",
+        "garde interne d’une fonction appelée par le serveur seul (recopie d’order_refund_payment par le lot 12d) : l’erreur est journalisée et la route répond par sa propre phrase, jamais ce texte"],
     ["20261130000008_l12a_releves.sql|finance_admin_earned : période vide ou inversée (… → …)",
         "garde interne d’une fonction appelée par le serveur seul : l’erreur est journalisée et la route répond par sa propre phrase, jamais ce texte"],
     ["20261130000008_l12a_releves.sql|finance_admin_payments : statut … inconnu",

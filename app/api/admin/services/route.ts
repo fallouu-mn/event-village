@@ -8,8 +8,11 @@ import { AdminService } from '@/lib/admin/admin.service';
 export const dynamic = 'force-dynamic';
 
 /**
- * GET /api/admin/services?type=events|halls|tables|products|orders
+ * GET /api/admin/services?type=events|halls|tables|products
  * Supervision globale des catalogues et réservations (§130)
+ * Lot 12d (correctif après contre-vérification, T1b) : plus de type=orders. Les commandes des établissements ont leur page
+ * (/admin/orders : order_admin_list et order_admin_view, nom, numéro et adresse du client avec users.read seulement) ;
+ * cette route ne sert jamais une commande ni les données personnelles d'un client.
  */
 export async function GET(req: NextRequest) {
     const auth = await verifyAdminAuth(req, { requiredPermission: 'events.read' });
@@ -63,13 +66,7 @@ export async function GET(req: NextRequest) {
         }
 
         if (serviceType === 'orders') {
-            const { data: orders, error } = await supabase
-                .from('orders')
-                .select('*, users(first_name, last_name, email, phone), partners(company_name)')
-                .order('created_at', { ascending: false });
-
-            if (error) throw error;
-            return NextResponse.json({ success: true, orders: orders || [] });
+            return NextResponse.json({ error: 'Les commandes des établissements ont leur page : Administration, Commandes.', code: 'ORDERS_MOVED' }, { status: 410 });
         }
 
         return NextResponse.json({ error: 'Type de service inconnu.' }, { status: 400 });
