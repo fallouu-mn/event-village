@@ -220,6 +220,52 @@ clair et sombre) sont sauvegardées hors du dépôt, car ci-results ne garde les
 
 La branche reste prête : tout le reste de la montée est fait et vert ; seuls le poids et la mesure de Mes billets bloquent.
 
+**Décision du 28/11** : budgets non relevés, pas de maintien en Next 15. Un lot « poids 2 » regagne d'abord **au moins
+30 Ko par route sur main** ; ce lot reprend ensuite par-dessus, **en webpack**.
+
+## Reprise
+
+État laissé : branche `deps/next16` (bf2922e4e) gardée sur le dépôt, non fusionnée. Branche jetable
+`deps/next16-turbopack` supprimée (locale et distante). Worktree `event-village-next16` et son `node_modules` retirés.
+Les 24 captures de référence du run 834 (main `cda1ff47a`) sont gardées hors du dépôt dans
+`C:\Users\DELL\Documents\sauvegarde-event-village\next16-captures-reference-run834\` : accueil, fiche-en-cours,
+explorer-concerts, mes-billets, partenaire-tableau-de-bord, admin-accueil-a-faire ; `__mobile__` et `__ordinateur__`,
+`__clair` et `__sombre`.
+
+Fait et à ne pas refaire : inventaire et changements cassants (§ À lire en premier), montée des paquets, configuration
+ESLint, `next.config.mjs` (greffon du manifeste de mesure, images locales), `revalidateTag`, `tsconfig.json`,
+`config.toml` et CLI 3.4.0, compteur des groupes de stress, run de preuve n° 1 (run 845 : 0 erreur sur 576
+chargements), comparaison Turbopack (écartée).
+
+Ce qu'il restera à faire, dans l'ordre :
+
+1. **Repartir de main après la fusion du lot « poids 2 »** : nouveau worktree sur `deps/next16`, fusion de main dans la
+   branche. En cas de conflit sur `package.json` ou `package-lock.json` : garder les versions de cette branche, puis
+   régénérer le verrou par `npx -y npm@10.9.9 install` (version de la CI), et contrôler `npm ci --dry-run --ignore-scripts`
+   avec npm 10.9.9 et avec le npm du poste. `npm ci` dans le worktree, son propre `node_modules`, sans jonction.
+2. **Poids et mesure, avant toute preuve** : un run rapide avec `ci-perf: oui`. Il faut les six routes dans leur budget
+   (en webpack, `build` = `next build --webpack`) et la mesure mobile ≥ 90 sur les trois pages. Sinon, arrêt et chiffres
+   route par route, comme cette fois.
+3. **Runs de preuve n° 2 et n° 3** (le n° 1 est le run 845) : runs rapides avec `ci-responsive: oui` et
+   `ci-hydratation: stress`, 0 erreur d'hydratation attendue, et dans chaque groupe un nombre de morceaux retardés non nul
+   (lignes `[hydratation] … morceau(x) de page retardé(s)` de `responsive.log`). Attention : l'étape responsive a une limite
+   de 40 minutes, et le run 845 a été coupé à 2 408 s pendant les captures (183 réussis, 0 échec). Il faut donc soit lancer
+   le stress sans `ci-captures`, soit allonger cette limite (changement de `.github/workflows/verify.yml`, à signaler).
+4. **Run complet entièrement vert** : commit de tête sans ligne `ci-rapide`, au plus deux runs complets en même temps
+   (`runs?status=in_progress` avant de pousser). Suites, e2e de toutes les phases, responsive 0 défaut et 0 erreur
+   d'hydratation, captures, budgets, mesure mobile.
+5. **Comparaison des captures** : celles du run complet face aux 24 de référence ci-dessus, mêmes noms
+   (`runs/<n>-<id>/captures/<nom>.png` sur ci-results, à télécharger dès la fin du run : ci-results ne garde les captures
+   que des 5 derniers runs). Toute différence visible est à signaler. Si le lot « poids 2 » a changé un de ces écrans,
+   prendre aussi pour référence les captures du run complet de main après sa fusion.
+6. **Propositions de fluidité** (rien d'activé dans ce lot), classées par valeur : transitions de vue de React
+   (`<ViewTransition>`, actives sans réglage depuis Next 16.3), `<Activity>` (garder l'état d'un onglet caché),
+   `useEffectEvent`, rendu partiel (`cacheComponents`), préchargement par segments (déjà actif, à mesurer), React
+   Compiler (avec les 283 constats ESLint coupés ici).
+7. **Rapport** : compléter les sections Preuve (3 runs), Poids, Mesure, Captures et Runs ; remplacer l'en-tête « ARRÊT » ;
+   puis supprimer la branche `stabilite/hydratation-preuve` si vous le voulez, et retirer le worktree et son
+   `node_modules`.
+
 ## À faire après la fusion (si elle a lieu)
 
 - `node_modules` de `event-village-recette` à refaire par `npm ci` quand plus aucune jonction n'y pointe (la session du
