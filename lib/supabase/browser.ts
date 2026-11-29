@@ -17,6 +17,13 @@ import { warmWhenIdle } from '@/lib/ui/warm-when-idle';
 
 export type BrowserClient = ReturnType<typeof import('./client').getBrowserClient>;
 
+/** Rend la main au navigateur (scheduler.yield s'il existe, sinon une tâche à 0 ms). */
+function yieldToBrowser(): Promise<void> {
+    const s = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+    if (typeof s?.yield === 'function') return s.yield();
+    return new Promise((resolve) => { setTimeout(resolve, 0); });
+}
+
 let instance: BrowserClient | null = null;
 let loading: Promise<BrowserClient> | null = null;
 const readyListeners = new Set<(client: BrowserClient) => void>();
@@ -29,6 +36,10 @@ export function loadBrowserClient(): Promise<BrowserClient> {
     if (instance) return Promise.resolve(instance);
     if (!loading) {
         loading = import(/* webpackChunkName: "ev-supabase" */ './client')
+            // Mes billets (run 864) : évaluation des modules ET création du client dans la même tâche = une tâche longue de
+            // 114 ms après l'affichage, comptée dans le temps de blocage. La création (auth-js, verrous, cookies, abonnés)
+            // passe au tour suivant du navigateur : deux tâches plus courtes, le téléphone répond entre les deux.
+            .then((m) => yieldToBrowser().then(() => m))
             .then((m) => {
                 const client = m.getBrowserClient();
                 instance = client;
