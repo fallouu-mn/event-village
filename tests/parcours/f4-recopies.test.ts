@@ -18,6 +18,7 @@ import { sql } from '../audit/cv11a-helpers';
 
 const MIGRATIONS = join(process.cwd(), 'supabase', 'migrations');
 const FIRST_F4 = '20261125000001';
+const END_F4 = '20261126'; // lot 13-0 : borne haute des sections 1 et 1 bis, fin de la finition 4 (20261125000001 à 006)
 
 /** Lignes de main remplacées (→ lignes exigées dans la recopie) ou retirées exprès (→ []). */
 const REPLACED: Record<string, Record<string, string[]>> = {
@@ -115,10 +116,10 @@ function lines(body: string): string[] {
     return body.split(/\r?\n/).map((l) => l.replace(/--.*$/, '').trim().replace(/\s+/g, ' ')).filter(Boolean);
 }
 
-function versions(name: string): { main: { file: string; body: string }; f4: { file: string; body: string } } {
+function versions(name: string, end?: string): { main: { file: string; body: string }; f4: { file: string; body: string } } {
     const defs = definitions(name);
     const main = defs.filter((d) => d.file < FIRST_F4).at(-1);
-    const f4 = defs.filter((d) => d.file >= FIRST_F4).at(-1);
+    const f4 = defs.filter((d) => d.file >= FIRST_F4 && (end === undefined || d.file < end)).at(-1); // sans borne : section 2 (la dernière migration a gagné)
     assert.ok(main, `${name} : aucune définition dans main`);
     assert.ok(f4, `${name} : pas recopiée par la finition 4`);
     return { main: main!, f4: f4! };
@@ -127,7 +128,7 @@ function versions(name: string): { main: { file: string; body: string }; f4: { f
 describe('1. recopies de la finition 4 : tout le code de la dernière version de main', () => {
     for (const name of Object.keys(REPLACED)) {
         test(`${name} : aucune ligne de main perdue sans être listée`, () => {
-            const { main, f4 } = versions(name);
+            const { main, f4 } = versions(name, END_F4);
             const mine = new Set(lines(f4.body));
             const replaced = REPLACED[name];
             const lost: string[] = [];
@@ -160,7 +161,7 @@ const REPLACED_IN_F4: Record<string, Record<string, string[]>> = {
 
 describe('1 bis. recopies successives de la branche : la dernière garde tout de la précédente', () => {
     for (const name of Object.keys(REPLACED)) {
-        const f4defs = definitions(name).filter((d) => d.file >= FIRST_F4);
+        const f4defs = definitions(name).filter((d) => d.file >= FIRST_F4 && d.file < END_F4);
         if (f4defs.length < 2) continue;
         test(`${name} : ${f4defs.at(-2)!.file} → ${f4defs.at(-1)!.file}`, () => {
             const prev = f4defs.at(-2)!;
