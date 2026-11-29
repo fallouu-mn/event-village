@@ -9,6 +9,7 @@
  *  - Sans identifiants MTarget, la configuration serveur est refusée.
  */
 import '../helpers/env';
+import { LEGAL_OK } from '../helpers/legal';
 import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
@@ -90,7 +91,7 @@ describe('Email optionnel, SMS obligatoire', () => {
         await markEmailVerified(client.userId);
         const buyerPhone = randomSenegalPhone('76');
         const res = await checkout(jsonRequest('/api/checkout', {
-            eventId, items: [{ categoryId, quantity: 1 }], operator: 'WAVE', payerPhone: buyerPhone.slice(4),
+            eventId, items: [{ categoryId, quantity: 1 }], operator: 'WAVE', payerPhone: buyerPhone.slice(4), legal: LEGAL_OK, /* lot « Légal A » : conditions acceptées, pas de rétractation */
         }, { ...bearer(client.accessToken), 'idempotency-key': randomUUID() }));
         const body = await res.json();
         assert.equal(res.status, 200, `checkout : HTTP ${res.status} ${JSON.stringify(body)}`);

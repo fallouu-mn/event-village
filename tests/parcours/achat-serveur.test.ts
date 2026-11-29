@@ -9,6 +9,7 @@
  * confirme auprès de l'endpoint de statut avant d'émettre.
  */
 import '../helpers/env';
+import { LEGAL_OK } from '../helpers/legal';
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { getServiceRoleClient } from '../../lib/supabase/server';
@@ -61,6 +62,7 @@ test('checkout → paiement PENDING → notification SUCCESS → billet VALIDE �
     const client = await signInAs('CLIENT');
 
     const res = await checkout(jsonRequest('/api/checkout', {
+        legal: LEGAL_OK, /* lot « Légal A » : conditions acceptées, pas de rétractation */
         eventId,
         items: [{ categoryId, quantity: 1 }],
         operator: 'WAVE',

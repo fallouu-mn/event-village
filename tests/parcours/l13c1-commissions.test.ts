@@ -19,6 +19,7 @@
  * Après la suite : invariants de la recette (a à t) et du parrainage (p1 à p5).
  */
 import '../helpers/env';
+import { LEGAL_OK } from '../helpers/legal';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -240,7 +241,7 @@ describe('13c-1 — abonnement payé par une prestataire parrainée', () => {
         assert.equal(planErr, null, `plan : ${planErr?.message}`);
         const { POST: create } = (await importModule('../../app/api/payments/create/route')) as { POST: Handler };
         const res = await create(jsonRequest('/api/payments/create', 'POST', s.seller.accessToken, {
-            targetType: 'SUBSCRIPTION', targetId: plan.id, operator: 'WAVE', payerPhone: s.seller.phone9,
+            targetType: 'SUBSCRIPTION', targetId: plan.id, operator: 'WAVE', payerPhone: s.seller.phone9, legal: LEGAL_OK, /* lot « Légal A » : conditions acceptées, pas de rétractation */
         }));
         const body = (await res.json()) as Record<string, unknown>;
         assert.equal(res.status, 201, `paiement de l’abonnement : ${JSON.stringify(body)}`);

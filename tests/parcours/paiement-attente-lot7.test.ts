@@ -32,6 +32,7 @@
  * un finally.
  */
 import '../helpers/env';
+import { LEGAL_OK } from '../helpers/legal';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -305,7 +306,7 @@ describe('7.3 — GET /api/payments/[id]/status enrichi (contrat 3.5)', () => {
         const res = await asResult(await create(new NextRequest(`${BASE_URL}/api/payments/create`, {
             method: 'POST',
             headers: { 'content-type': 'application/json', authorization: `Bearer ${subscriber.accessToken}` },
-            body: JSON.stringify({ targetType: 'SUBSCRIPTION', targetId: plan.id, operator: 'WAVE', payerPhone: subscriber.phone9 }),
+            body: JSON.stringify({ legal: LEGAL_OK, targetType: 'SUBSCRIPTION', targetId: plan.id, operator: 'WAVE', payerPhone: subscriber.phone9 }),
         })));
         assert.equal(res.status, 201, `paiement de l'abonnement : ${brief(res)}`);
         const s = await pollStatus(subscriber.accessToken, String(res.body.payment_id));

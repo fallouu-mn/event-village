@@ -3,6 +3,7 @@
  * (aucun appel réel). Les montants attendus des suites sont calculés à la main dans chaque test, jamais par ces aides.
  */
 import assert from 'node:assert/strict';
+import { LEGAL_OK } from '../helpers/legal';
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { BASE_URL } from './helpers';
@@ -108,7 +109,7 @@ export async function reserveRoute(client: Buyer, body: Row): Promise<{ status: 
     const res = await reserveHandler(new NextRequest(`${BASE_URL}/api/halls/reserve`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${client.accessToken}` },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ cancellationTermsRead: true, ...body }), // lot « Légal A » (G3) : case des conditions d'annulation
     }));
     return { status: res.status, body: (await res.json()) as Row };
 }
@@ -118,7 +119,7 @@ export async function startPayment(client: Buyer, reservationId: string, part: '
     const res = await paymentCreateRoute(new NextRequest(`${BASE_URL}/api/payments/create`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${client.accessToken}` },
-        body: JSON.stringify({ targetType: 'HALL_RESERVATION', targetId: reservationId, part, operator: 'WAVE', payerPhone: client.phone9, ...extra }),
+        body: JSON.stringify({ legal: LEGAL_OK, targetType: 'HALL_RESERVATION', targetId: reservationId, part, operator: 'WAVE', payerPhone: client.phone9, ...extra }), /* lot « Légal A » : conditions acceptées, pas de rétractation */
     }));
     const body = (await res.json()) as Row;
     const id = typeof body.payment_id === 'string' ? body.payment_id : typeof body.id === 'string' ? body.id : null;
