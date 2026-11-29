@@ -1,6 +1,18 @@
 # Lot 13-0 bis — gardes des recopies et de l'argent : trous de la contre-vérification fermés
 
-Branche `lot13/gardes-bis` (depuis main `656d5e33c`), **non fusionnée**. Aucune migration. Trous fermés : ceux de
+> **Fusionné dans main le 29/11 : `7bc2b39dd`** (`--no-ff`, branche `lot13/gardes-bis` à `33dc8dc07` ; main n'avait pas
+> bougé depuis `656d5e33c`, aucune migration à ajouter au manifeste). Rien à appliquer en base.
+>
+> **Run complet de main 934** (`7bc2b39dd`) : qualité, les quatre jobs de tests, build, budget JS, e2e, responsive et
+> contrôle des lots **verts** ; **rouge sur la mesure mobile seule** (`perf_mobile_mesure=hors-seuil`, 3 tentatives) :
+> tentatives 1 et 2 faussées (machine trop rapide : indice 3116 puis 3106, plage habituelle 1000 à 3000) ; tentative 3
+> valide à **84 / 85 / 87** (accueil [88 ; 80 ; 91 ; 82 ; 84], fiche [90 ; 81 ; 89 ; 85 ; 82], Mes billets
+> [87 ; 81 ; 90 ; 87 ; 86] ; temps de blocage 643 / 540 / 521 ms, contre 307 / 292 / 351 ms au run 928), avec **les
+> mêmes poids qu'au run 928** (médianes 424,2 / 346,1 / 405,9 Ko ; run 928 : 428,6 / 346,1 / 405,9 Ko) et **sans
+> changement de `app/`**. Décision de Fallou : pas de relance du job e2e ; la mesure seule est relancée
+> par ce commit (ligne `ci-perf: oui`).
+
+Branche `lot13/gardes-bis` (depuis main `656d5e33c`), fusionnée (en-tête ci-dessus). Aucune migration. Trous fermés : ceux de
 `docs/audit-lot13-0.md` (C1, C2, M1 à M9, F1 à F8 ; C3 et M10 l'étaient déjà par le 13c-1) et S1 de
 `docs/audit-lot13c1.md`. Décisions de Fallou du 29/11 appliquées, plus trois décisions prises pendant le lot (§ 1.3).
 
