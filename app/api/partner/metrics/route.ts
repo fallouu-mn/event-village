@@ -85,6 +85,8 @@ export async function GET(req: NextRequest) {
                 grossRevenue: summary.onlineSales,
                 netRevenue: summary.organizerNet,
                 refunded: summary.refunded,
+                // Lot 12e-1 (T1b) : part des remboursements devenue créance, déjà déduite de netRevenue
+                toTakeBack: summary.refundedDebt,
                 buyerServiceFees: summary.buyerServiceFees,
                 cashSales: summary.cashSales,
                 ticketsSold,

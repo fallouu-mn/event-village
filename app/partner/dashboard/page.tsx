@@ -537,7 +537,11 @@ export default function PartnerDashboardPage() {
                                 label="Recettes nettes"
                                 value={kpis ? formatFcfa(kpis.netRevenue) : ''}
                                 countUp={kpis ? { to: kpis.netRevenue, format: 'fcfa' } : undefined}
-                                hint={kpis ? `Ventes en ligne moins ${formatFcfa(kpis.refundedAmount)} de remboursements.` : undefined}
+                                hint={kpis
+                                    ? (kpis.toTakeBack > 0
+                                        ? `Ventes en ligne moins ${formatFcfa(kpis.refundedAmount)} de remboursements et ${formatFcfa(kpis.toTakeBack)} à reprendre sur vos prochaines ventes.`
+                                        : `Ventes en ligne moins ${formatFcfa(kpis.refundedAmount)} de remboursements.`)
+                                    : undefined}
                                 tone="success"
                                 icon={<Wallet size={18} />}
                             />

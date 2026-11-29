@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/EmptyState';
 import { FilterChip } from '@/components/ui/FilterChip';
 import { KpiCard, KpiCardSkeleton } from '@/components/ui/KpiCard';
+import { LinkButton } from '@/components/ui/LinkButton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -311,6 +312,10 @@ export default function PartnerStatsPage() {
                                     </li>
                                 ))}
                             </ul>
+                            {/* Lot 12e-1 : statistiques détaillées des commandes (plats, heures de pointe, livreurs) */}
+                            <LinkButton href="/partner/orders/stats" variant="secondary" size="sm" leftIcon={<ShoppingBag size={16} />} className="self-start">
+                                Statistiques des commandes
+                            </LinkButton>
                             {s.orders.avgBasket > 0 && (
                                 <dl className="border-t border-border pt-2">
                                     <Row label="Panier moyen" value={formatFcfa(s.orders.avgBasket)} />

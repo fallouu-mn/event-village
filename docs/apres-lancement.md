@@ -293,6 +293,22 @@ problème » du lot 12a sont traitées. Restent :
 | Écran de réussite du livreur après la remise : le reste encaissé n'y est pas rappelé (la route ne le rend pas au livreur). | Ajout simple à la réponse de la route (montant déjà noté en base). | Lot 12d |
 | Pause programmée à l'avance (« fermé de 14 h à 15 h tous les jours ») et pause de tous les établissements d'un coup. | La pause en un geste couvre le coup de feu ; les horaires et les fermetures exceptionnelles couvrent le reste. | Lot 12d |
 
+## Commandes : statistiques (lot 12e-1)
+
+Faits au lot 12e-1 (docs/lot12e1-rapport.md) : statistiques des commandes de la partenaire (`/partner/orders/stats`) et de
+l'administration (`/admin/orders/stats`), relevé tableur ; la ligne « Statistiques des commandes » du lot 12d est traitée
+(les plats du jour sur l'accueil restent au lot 12e-2). Restent :
+
+| Sujet | Pourquoi plus tard | Origine |
+|---|---|---|
+| Résumé de la semaine envoyé à la partenaire (avis le lundi matin : ventes, plat star, conseil). | Nouvel avis : le catalogue des avis bouge (lot avis phase 2) ; proposé au rapport, texte prêt. | Lot 12e-1 |
+| Objectifs de la partenaire (ventes du mois, panier moyen) et jauge sur l'écran. | Demande une table de réglages de la partenaire et son écran ; à confirmer avec le client. | Lot 12e-1 |
+| Comparaison côte à côte des établissements d'une même partenaire. | La vue « un établissement » existe ; la comparaison demande un écran à part. | Lot 12e-1 |
+| Statistiques gardées en cache (vue matérialisée) au-delà de quelques centaines de milliers de commandes. | Temps mesurés sur 120 000 commandes dans les seuils (rapport, § Performance) ; à revoir avec les volumes réels. | Lot 12e-1 |
+| Seuils des établissements à surveiller (5 commandes ; 15 % de refus ou d'annulations ; 10 % de sans-réponse, d'absences ou de signalements) écrits dans la fonction, pas réglables. | Un réglage demande de recopier `finance_setting_set` (une seule recopie par lot) ; à ajouter avec le prochain lot qui touche les réglages. | Lot 12e-1 |
+| Relevé tableur : une feuille par établissement (pour l'administration filtrée sur une partenaire), graphiques dans le fichier. | Le relevé donne déjà la feuille « Établissements » et les données par jour ; les graphiques se refont dans le tableur. | Lot 12e-1 |
+| Statistiques de la billetterie et des tables dans le même écran. | Déjà au pilotage et dans « Statistiques de ventes » (hors périmètre de la consigne). | Consigne du lot 12e-1 |
+
 ## Parrainage des prestataires (lot 13c-1)
 
 | Point | Pourquoi plus tard | Source |
