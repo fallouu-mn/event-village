@@ -40,8 +40,10 @@ function count(ls: string[]): Map<string, number> {
 }
 
 describe('13c-1 — recopies : aucune ligne perdue', () => {
-    test('trois migrations _l13c1_ dans l’intervalle 20270110 à 20270111', () => {
-        assert.deepEqual(LOT.map((f) => f.file), ['20270110000001_l13c1_codes.sql', '20270110000002_l13c1_inscription.sql', '20270110000003_l13c1_commissions.sql']);
+    // Correctifs après la contre-vérification (modification signalée) : quatrième migration, aides des comptes liés
+    test('quatre migrations _l13c1_ dans l’intervalle 20270110 à 20270111', () => {
+        assert.deepEqual(LOT.map((f) => f.file), ['20270110000001_l13c1_codes.sql', '20270110000002_l13c1_inscription.sql', '20270110000003_l13c1_commissions.sql',
+            '20270110000004_l13c1_comptes_lies.sql']);
         for (const f of LOT) assert.doesNotMatch(f.text, /^\s*(BEGIN|COMMIT)\s*;\s*$/im, `${f.file} : sans BEGIN ni COMMIT`);
     });
 

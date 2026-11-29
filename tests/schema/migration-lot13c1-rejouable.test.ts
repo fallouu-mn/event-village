@@ -15,7 +15,8 @@ import { inRolledBackTransaction } from '../helpers/db';
 
 const DIR = path.resolve(process.cwd(), 'supabase/migrations');
 const FILES = fs.readdirSync(DIR).filter((f) => f.includes('_l13c1_') && f.endsWith('.sql')).sort();
-const SUFFIXES = ['_l13c1_codes.sql', '_l13c1_inscription.sql', '_l13c1_commissions.sql'];
+// Correctifs après la contre-vérification (modification signalée) : quatrième migration, aides des comptes liés
+const SUFFIXES = ['_l13c1_codes.sql', '_l13c1_inscription.sql', '_l13c1_commissions.sql', '_l13c1_comptes_lies.sql'];
 
 const PUBLIC_FUNCTIONS = [
     // nouvelles
@@ -23,10 +24,10 @@ const PUBLIC_FUNCTIONS = [
     // recopiées
     'set_referral_code_on_insert', 'partner_register_finalize', 'calculate_referral_commissions', 'fin_referral_on_refund',
 ];
-const PRIVATE_FUNCTIONS = ['referral_person_label', 'notif_referral_signup', 'notif_referral_provider_validated'];
+const PRIVATE_FUNCTIONS = ['referral_person_label', 'notif_referral_signup', 'notif_referral_provider_validated', 'referral_own_purchase', 'referral_links'];
 
 describe('Lot 13c-1 — migrations', () => {
-    test('trois migrations du lot, dans l’ordre, après celles de main', () => {
+    test('quatre migrations du lot, dans l’ordre, après celles de main', () => {
         assert.equal(FILES.length, SUFFIXES.length, FILES.join(', '));
         FILES.forEach((f, i) => assert.ok(/^\d{14}_l13c1_/.test(f) && f.endsWith(SUFFIXES[i]), `${f} : ${SUFFIXES[i]} attendu`));
         const all = fs.readdirSync(DIR).filter((f) => /^\d{14}_.+\.sql$/.test(f)).sort();

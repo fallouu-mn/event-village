@@ -8,7 +8,7 @@
  *  4. plafond commun : 50/0 côté acheteur, 40/20 côté vendeur, billet de 1 000 F (net 34,25 F) → 17,13 + 13,70 + 3,42 ;
  *     le côté acheteur garde son montant, la coupe tombe sur le vendeur N2 (uncapped_amount) ; somme = net ;
  *  5. même parrain des deux côtés : une seule commission par parrain (côté acheteur, servi d'abord) ;
- *  6. achats pour soi-même : la prestataire achète ses billets ; un acheteur paie avec le numéro de la prestataire ; le
+ *  6. achats pour soi-même : la prestataire achète ses billets (aucune commission d'aucun côté, décision du 29/11) ; un acheteur paie avec le numéro de la prestataire ; le
  *     parrain achète lui-même → aucune commission côté vendeur ;
  *  7. abonnement payé par la prestataire parrainée : taux de SA relation (7 %, 2 %), côté acheteur seulement ;
  *  8. remboursement total : les quatre commissions annulées, soldes PARRAINAGE à zéro ;
@@ -203,14 +203,13 @@ describe('13c-1 — jamais deux commissions au même parrain ; rien sur un achat
             bag([['BUYER', 'N1', sponsor.userId], ['BUYER', 'N2', top.userId]]), `une commission par parrain : ${JSON.stringify(rows.map(brief))}`);
     });
 
-    test('6 a. la prestataire achète ses propres billets : rien côté vendeur', async () => {
+    // Correctifs après la contre-vérification (modification signalée) : décision du 29/11, « achat chez soi » → aucune
+    // commission, d'aucun côté. Avant : son parrain recevait 7 % et 2 % côté acheteur.
+    test('6 a. la prestataire achète ses propres billets : aucune commission, d’aucun côté', async () => {
         const s = await setup('soi', { buyerRates: null });
         const p = await buyConfirmed(s.seller, await eventOf(s, 'soi'), [['Standard', 1]]);
         const rows = await commissionsOf(p.payment.id);
-        assert.deepEqual(await sellerRows(p.payment.id), [], `aucune commission côté vendeur : ${JSON.stringify(rows.map(brief))}`);
-        // Côté acheteur, règle d'origine : son parrain la reçoit une fois, au taux de sa relation
-        assert.deepEqual(bag(rows.map((r) => [r.side, r.generation, r.sponsor_id, Number(r.commission_rate)])),
-            bag([['BUYER', 'N1', s.sellerN1.userId, 7], ['BUYER', 'N2', s.sellerN2.userId, 2]]));
+        assert.deepEqual(rows.map(brief), [], 'achat chez soi : aucune commission');
     });
 
     test('6 b. un acheteur paie avec le numéro de la prestataire : rien côté vendeur', async () => {
