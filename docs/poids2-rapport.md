@@ -4,28 +4,27 @@ Branche `poids/lot2`, partie de `main` à `e916d008c` (lot « avis » phase 2 d�
 `node_modules` en jonction vers `event-village-recette`. **Non fusionnée.** Aucune migration, aucune dépendance ajoutée,
 montée ni retirée (`package.json` et `package-lock.json` inchangés). Aucune construction locale : la CI construit.
 
-> **État : terminé, non fusionné.** Run complet [[RUN_FINAL]]. Run complet précédent **870** (`9aa2e1bfb`) : tout vert
-> (4 lots de suites, typecheck, lint, responsive 198 / 0 défaut, budgets, mesure **97 / 95 / 95**, e2e 782 captures
-> sur 783, fumée, terrain, déconnexion, recette) **sauf une capture** : `pilotage-apercu` ordinateur sombre, axe-core
-> `document-title` (page sans `<title>` au moment du contrôle). Constat intermittent connu, hors lot (rapport
-> stabilité : run 810, « à surveiller ») ; page du pilotage non touchée par ce lot ; les trois autres variantes de la
-> même capture sont vertes.
+> **État : terminé, non fusionné.** **Run complet 877 (`a813aaea3`, `main` 28e428dab fusionné) entièrement vert** :
+> 669/669 suites (4 lots), typecheck, lint, e2e de toutes les phases (783 captures, fumée, terrain dont le n° 13 « réseau
+> coupé », PWA, déconnexion, connexion-course, recette), contrôle responsive 198 résultats / 0 défaut et 0 erreur
+> d'hydratation, budgets, mesure mobile **97 / 94 / 96** dès la tentative 1. Deux runs complets rouges avant lui (870, 874),
+> expliqués au § 10.
 
 ## À lire en premier
 
-**Objectif dépassé de plus du double : de −63 263 à −64 829 octets gzip par route** (objectif : −30 000), sans rien
-retirer à l'écran ni aux fonctions. Mesure mobile **97 / 95 / 95** au run complet (Mes billets : visée 94 atteinte,
-passages 89 à 97, médiane 95). Avec Next 16 (preuve), les six routes tiennent leurs budgets avec **42 913 à 44 820
+**Objectif dépassé de plus du double : de −63 262 à −64 828 octets gzip par route** (objectif : −30 000), sans rien
+retirer à l'écran ni aux fonctions. Mesure mobile **97 / 94 / 96** au run complet final (Mes billets : visée 94
+atteinte, passages 94 à 98, médiane 96 ; 95 au run complet précédent). Avec Next 16 (preuve), les six routes tiennent leurs budgets avec **42 913 à 44 820
 octets de marge** (exigé : 5 000).
 
-| Route | Budget | Avant (run 834) | Après (run complet 870) | Gain | Marge après |
+| Route | Budget | Avant (run 834) | Après (run complet 877) | Gain | Marge après |
 |---|---:|---:|---:|---:|---:|
-| `/` | 226 342 | 215 741 | **152 361** | **−63 380** | 73 981 |
-| `/events/[id]` | 233 316 | 225 589 | **160 760** | **−64 829** | 72 556 |
-| `/tickets` | 250 417 | 240 632 | **176 241** | **−64 391** | 74 176 |
-| `/controller/scanner` | 234 911 | 225 412 | **161 494** | **−63 918** | 73 417 |
-| `/billet/hors-ligne` | 224 268 | 214 355 | **151 092** | **−63 263** | 73 176 |
-| `/explore` | 235 712 | 226 368 | **163 041** | **−63 327** | 72 671 |
+| `/` | 226 342 | 215 741 | **152 362** | **−63 379** | 73 980 |
+| `/events/[id]` | 233 316 | 225 589 | **160 761** | **−64 828** | 72 555 |
+| `/tickets` | 250 417 | 240 632 | **176 242** | **−64 390** | 74 175 |
+| `/controller/scanner` | 234 911 | 225 412 | **161 495** | **−63 917** | 73 416 |
+| `/billet/hors-ligne` | 224 268 | 214 355 | **151 093** | **−63 262** | 73 175 |
+| `/explore` | 235 712 | 226 368 | **163 042** | **−63 326** | 72 670 |
 
 **Ce qui a changé**
 1. **Client Supabase chargé seulement quand il sert, après l'affichage** (≈ −59 550 par route) : la session est lue dans
@@ -221,8 +220,8 @@ la page, prêt à 0,93 s : c'est le **travail du navigateur** (TBT) qui fait var
    **94**.
 2. **Tâche longue restante** (run 864, rapport Lighthouse) : l'évaluation des modules de Supabase et la création du client
    formaient une tâche de **114 ms** après l'affichage (166 ms sous Next 16), comptée dans le TBT. La création passe au
-   tour suivant (`scheduler.yield`, sinon `setTimeout 0`) : **64 ms** au run 867, Mes billets **94** (93 à 96), et **95** au
-   run complet 870. Sous Next 16 : 88 → **93** (runs 865 → 868).
+   tour suivant (`scheduler.yield`, sinon `setTimeout 0`) : **64 ms** au run 867, Mes billets **94** (93 à 96), **95** au
+   run complet 870 et **96** au run complet 877 (94 à 98). Sous Next 16 : 88 → **93** (runs 865 → 868).
 3. Restent dans le TBT les tâches de l'hydratation elle-même (amorçage de Next, React : 60 à 255 ms, environ 450 ms au
    total) et le calcul du QR (bibliothèque `qrcode.react`, 33 ms, déjà chargée à la demande avec sa place réservée).
    Pistes au § 12 (client réduit, transitions).
@@ -264,7 +263,8 @@ Lighthouse mobile, médiane de 5 passages, seuil 90 ; seuils, calibration et mé
 | 859 | + doublons | faussée (machine trop rapide, 3 tentatives) | — | — |
 | 864 | remesure | 93 | 93 | 93 |
 | 867 | + création au tour suivant | 96 | 96 | 94 |
-| **870** | **run complet** | **97** | **95** | **95** |
+| 870 | run complet (rouge ailleurs, § 10) | 97 | 95 | 95 |
+| **877** | **run complet final** | **97** | **94** | **96** |
 
 ## 8. Preuve pour Next 16
 
@@ -292,7 +292,7 @@ plus lourds) ; la fiche est au seuil, à surveiller à la reprise.
 
 Six pages budgétées : accueil, fiche en cours, Mes billets, Explorer (concerts), scanner (accueil du contrôle, sombre
 seulement), billet hors ligne (QR) ; mobile et ordinateur, clair et sombre : 22 captures. Avant : run complet de `main`
-852 (`e916d008c`, point de départ du lot) ; après : run complet 870. Comparaison pixel à pixel (écart par canal > 16),
+852 (`e916d008c`, point de départ du lot) ; après : runs complets 870 et 877 (mêmes résultats ; chiffres du 877). Comparaison pixel à pixel (écart par canal > 16),
 puis à l'œil des zones différentes.
 
 | Capture | Pixels différents | Ce qui diffère |
@@ -300,9 +300,9 @@ puis à l'œil des zones différentes.
 | accueil (×4) | 0,10 à 0,15 % | dates des événements de démonstration (« jeudi 10 » → « vendredi 11 décembre ») |
 | Explorer (×4) | 0 à 0,14 % | heures et dates de démonstration |
 | fiche en cours (×4) | 0,03 à 0,05 % | heure et compte à rebours |
-| Mes billets (×4) | 0,001 à 0,02 % | compte à rebours |
-| scanner (×2) | 0,15 à 0,27 % | date du contrôle |
-| billet hors ligne (×4) | 0,12 à 0,52 % | QR (codes de l'heure) |
+| Mes billets (×4) | 0,002 à 0,02 % | compte à rebours |
+| scanner (×2) | 0,13 à 0,23 % | date du contrôle |
+| billet hors ligne (×4) | 0,13 à 0,24 % | QR (codes de l'heure) |
 
 **Aucune différence de mise en page, de couleur ni d'élément.** Les écarts sont des données qui changent d'un run à
 l'autre ; témoin : deux runs de `main` sans changement de ces pages (834 et 852) diffèrent de 0 à 0,76 %, aux mêmes
@@ -321,7 +321,8 @@ endroits. Les 24 captures de référence du run 834 restent dans
 | 867 | `b858cd78a` | + création au tour suivant | vert : 96 / 96 / 94 |
 | 868 | `d4f3c71f5` (jetable) | preuve Next 16, tête du lot | budgets tenus (marges 42 913 à 44 820) ; mesure 92 / 89 / 93 |
 | 870 | `9aa2e1bfb` | **run complet** | tout vert sauf 1 capture sur 783 (`pilotage-apercu`, `document-title`, intermittente connue, hors lot) |
-| [[RUN_FINAL_LIGNE]] |
+| 874 | `d65a37c86` | run complet (relance) | rouge : 3 échecs e2e. (1) même capture intermittente du pilotage (mobile sombre) ; (2) recette, acte 4 : deux champs « Rechercher un événement » sur Explorer, signature du n° 418 décrite au rapport stabilité (run 775 : React refait la page, l'ancien champ du serveur reste) ; (3) **mon** test terrain n° 13 : l'aide commune `openTicketThumb` fait défiler la vignette pendant le clic, le carrousel déplie alors le billet devenu courant et la vignette disparaît (« détachée ») — corrigé dans le seul test n° 13 (`a4c1e64a2`), aide commune inchangée. Suites, responsive, budgets, mesure (97 / 95 / 96) verts |
+| **877** | `a813aaea3` | **run complet final** (+ test n° 13, + `main` 28e428dab : lot 13-0) | **entièrement vert** : 669/669, e2e 783 captures, terrain 14/14, responsive 198 / 0, budgets, mesure 97 / 94 / 96 |
 
 ## 11. Tests ajoutés ou modifiés
 
@@ -331,7 +332,9 @@ endroits. Les 24 captures de référence du run 834 restent dans
   (ordinaire, découpé en morceaux, accents, JSON brut), cookies abîmés, règle de relais, relais dans un faux navigateur,
   canal entre onglets, `AuthProvider`. Le test sait échouer (mutation : import statique ajouté → rouge).
 - `tests/schema/poids2-doublons.test.ts` : règle `sharedWithLayout` sur un faux graphe des morceaux.
-- e2e `terrain.spec.ts` n° 13 : réseau coupé sur la page hors ligne.
+- e2e `terrain.spec.ts` n° 13 : réseau coupé sur la page hors ligne (13 scripts demandés sans réseau, 0 en échec,
+  `ev-supabase` jamais demandé, puis chargé au retour du réseau). Il ouvre le billet par sa propre fonction
+  (`openWalletTicketOffline`, run 874), l'aide commune `openTicketThumb` restant inchangée.
 
 **Modifiés** : aucun test existant (assertions comprises). Aucune suite de `tests/audit/` ni de `tests/audit-auth/`
 touchée.
@@ -355,3 +358,11 @@ touchée.
 5. **Cloche des notifications et menu du compte au premier geste**, avec place réservée et fondu : ≈ 3,7 Ko de moins
    sur toutes les pages (§ 4).
 6. **Décalage de l'accueil** (CLS 0,052) : trouver l'élément qui bouge au « chargement réel » et lui réserver sa place.
+
+## 13. Rangement
+
+- Branche jetable `deps/next16-poids2` (preuve, § 8) : supprimée sur GitHub et en local, avec son worktree ;
+  `deps/next16` n'a reçu aucun commit.
+- Jonction `node_modules` du worktree retirée (`cmd /c rmdir`), `.env.test` local (copie de `.env.test.example`) retiré.
+- Mémoire de la mesure : la consigne habituelle s'applique ; une mesure « faussée » (machine trop rapide) se refait sans
+  toucher au code (run 859 → 864).
