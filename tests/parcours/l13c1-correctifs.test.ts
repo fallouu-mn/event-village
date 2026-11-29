@@ -129,7 +129,8 @@ describe('T1 au calcul : journal pour l’administration, aucun avis au parrain'
         assert.equal((logs ?? []).length, 1, 'une seule ligne au journal, même après un rejeu');
         const meta = (logs![0].metadata ?? {}) as Row;
         assert.deepEqual([meta.parrain, meta.prestataire, meta.fiche], [sponsor.userId, seller.userId, seller.partnerId]);
-        assert.deepEqual(meta.liens, ['le parrain a payé avec le numéro de la prestataire']);
+        // La fiche de test porte le numéro de sa propriétaire (newPartner) : le numéro payé par le parrain est aussi celui de la fiche
+        assert.deepEqual(meta.liens, ['le parrain a payé avec le numéro de la prestataire', 'le numéro de la fiche est celui du parrain']);
         const after_ = await service.from('notification_outbox').select('id', { count: 'exact', head: true }).eq('recipient_user_id', sponsor.userId);
         assert.equal(after_.count, before.count, 'aucun avis au parrain');
     });
