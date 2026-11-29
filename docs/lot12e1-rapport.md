@@ -1,6 +1,17 @@
 # Lot 12e-1 — Statistiques des commandes
 
-[[ETAT]]
+**Livré, non fusionné.** Run complet final **883** (`c424aff80`, `main` à jour : `19cff4991`, lots avis phase 2 et 13-0
+compris) : **671 suites sur 671**, budgets JS OK, mesure mobile valide à la première tentative (accueil 93, fiche 93,
+Mes billets 92), contrôle responsive 0 défaut bloquant (dont le spec du lot, vert en clair et en sombre), e2e 782 sur 783.
+Le run est rouge sur **deux défauts intermittents hors du lot**, aucun fichier commun :
+
+- capture `pilotage-apercu` (organisatrice, mobile, clair) : « Documents must have <title> element » (axe) — même échec
+  aux runs 870 et 874 de la branche `poids/lot2`, qui ne contient pas ce lot, et au run 872 ;
+- contrôle d'hydratation « stress » d'Explorer (sombre, 1 440 px, fuseau Asia/Tokyo) : erreur n° 418 de React, défaut
+  connu de Next 15 (`docs/stabilite-rapport.md`, montée Next 16 à part).
+
+**Action demandée** : relancer les jobs en échec du run 883 (« Re-run failed jobs ») pour un verdict entièrement vert ;
+je ne peux pas relancer un job moi-même.
 
 Branche `lot12e/statistiques` (worktree `event-village-lot12e`), partie de `main` à `7fd5f0de1` (lots 12a à 12d fusionnés).
 **Non fusionnée. Aucune migration appliquée** (ni sur event-village-dev, ni ailleurs). Le service reste fermé par
@@ -333,19 +344,43 @@ jamais un plan générique figé.
 | `tests/schema/migration-lot12e1-rejouable.test.ts` | ordre, rejouable, fonctions nouvelles seulement, lecture seule, droits, index |
 | `e2e/lot12e1.responsive.spec.ts` | partenaire (vue d'ensemble, plats, heures de pointe, livreurs) et administration (vue d'ensemble filtrée, à surveiller), 390 et 1 440 px, clair et sombre, 0 défaut bloquant, captures ; aucune connexion (sessions préparées) ; interrupteur par le compteur partagé |
 
-[[RUNS]]
+Runs complets : 862 (667/668 : l12e1-perf, voir Performance), 872 (668/668 ; e2e : capture pilotage-apercu), 878
+(670/671 : somme de contrôle de l12e1-perf non bornée ; mesure « faussée », machine trop rapide ; n° 418 sur
+`/halls/[id]`), **883** (671/671 ; voir l'état en tête). Suites du lot vertes à chacun de ces runs sauf l12e1-perf aux
+runs 862 et 878 (défauts du test, corrigés et signalés ci-dessous).
+
+**Mes propres tests modifiés pendant le lot (signalés)** :
+
+| Test | Changement | Raison |
+|---|---|---|
+| `tests/parcours/l12e1-statique.test.ts` S6 | contrôle du caractère de contrôle sur le texte de la cellule (et non sur toute l'archive) ; nom de feuille à trois espaces | l'en-tête binaire du ZIP peut contenir l'octet 0x07 (run 841) |
+| `tests/parcours/l12e1-perf.test.ts` | plan : « un index sert, aucun parcours complet » au lieu du nom exact de l'index ; temps des requêtes de l'administration à part ; filtres sans parcours complet et < 200 ms ; 30 établissements sans commande ; égalité avec le grand livre sur la même période | le planificateur choisit selon les statistiques tirées (run 862) ; défaut de l'administration trouvé (runs 862, 872) ; somme de contrôle non bornée (run 878) |
+| `e2e/lot12e1.responsive.spec.ts` | espace insécable dans l'heure ; élément visible seulement pour « À surveiller » ; graine plus dense | runs 847 et 855 |
 
 ---
 
 ## Poids JS et mesure mobile
 
-[[POIDS]]
+| Route (gzip, octets) | Avant (`main`, run 852) | Après (run 883) | Budget |
+|---|---|---|---|
+| `/` | 215 771 | 215 876 | 226 342 |
+| `/events/[id]` | 225 643 | 225 748 | 233 316 |
+| `/tickets` | 240 689 | 240 792 | 250 417 |
+| `/controller/scanner` | 225 486 | 225 591 | 234 911 |
+| `/billet/hors-ligne` | 214 385 | 214 490 | 224 268 |
+| `/explore` | 226 398 | 226 503 | 235 712 |
+
++103 à +105 octets par route, **entièrement dus aux fusions de `main`** (lots avis phase 2 et 13-0) : les pages budgétées
+ne chargent aucun fichier du lot (les écrans du lot sont des routes à part, `/partner/orders/stats` et
+`/admin/orders/stats`) ; budgets jamais relevés. Mesure mobile (médiane de 5, seuil 90) : avant (`main`, run 852) accueil
+94, fiche 94, Mes billets 90 ; après (run 883, valide à la première tentative) accueil 93, fiche 93, Mes billets 92 (run
+872 : 96 / 94 / 94 ; run 878 : « faussée », machine trop rapide, non concluant). Réaction au toucher < 200 ms.
 
 ---
 
 ## Captures
 
-Run complet [[FINAL]] : `ci-results/runs/<run>/captures-responsive/` — 24 captures du spec du lot (`l12e1-<écran>__<largeur>__<thème>.jpg`) :
+Run complet 883 : `ci-results/runs/<run>/captures-responsive/` — 24 captures du spec du lot (`l12e1-<écran>__<largeur>__<thème>.jpg`) :
 
 | Écran | Téléphone (390 px) | Ordinateur (1 440 px) |
 |---|---|---|
@@ -412,4 +447,19 @@ Sur event-village-dev, une fois la migration appliquée et le service des comman
 
 ## Runs du lot
 
-[[RUNS_LISTE]]
+| Run | Commit | Mode | Résultat |
+|---|---|---|---|
+| 841 | `025bd9ff0` | rapide (25 suites) + responsive + captures | 23/25 (l12e1-statique S6, design-systeme tabular-nums) ; libellés d'axe qui se chevauchent ; n° 418 `/tables` |
+| 847 | `d36c5dfb9` | rapide (3) + responsive + captures | suites vertes ; responsive général 0 défaut sur le lot ; spec : expression de l'heure ; n° 418 `/tickets/[id]` |
+| 854 | `a3b75be9f` | — | annulé (poussée suivante) |
+| 855 | `89f54833e` | rapide (2) + responsive + captures | suites vertes, responsive général 0 défaut ; spec : sélecteur de la vue « À surveiller » au téléphone |
+| 860 | `1246ce680` | complet | annulé volontairement : deux runs complets déjà en cours (852 `main`, 858 lot 13) |
+| 861 | `0075262c7` | rapide (1) | vert |
+| 862 | `f6135258e` | **complet** | 667/668 (l12e1-perf) ; e2e, responsive, poids, mesure 94/92/91 verts |
+| 869 | `c831c7eef` | rapide (4) | vert |
+| 872 | `fe0a4e828` | **complet** | 668/668 ; responsive vert ; mesure 96/94/94 ; e2e 782/783 (pilotage-apercu) |
+| 876 | `d36bf3b8b` | rapide (4) | vert (filtres de l'administration 0,144 ms) |
+| 878 | `62e016e07` | **complet** | 670/671 (l12e1-perf : somme non bornée) ; mesure faussée ; n° 418 `/halls/[id]` |
+| **883** | `c424aff80` | **complet** | **671/671** ; poids OK ; mesure 93/93/92 ; responsive 0 défaut ; e2e 782/783 (pilotage-apercu) ; stress d'hydratation n° 418 |
+
+Résultats : `ci-results/runs/883-46226120559/` (fichiers bruts ; jamais récupérés par git).
