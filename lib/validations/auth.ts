@@ -155,6 +155,8 @@ export const RegisterWithCodeSchema = z.object({
         .optional().or(z.literal('')),
     password: StrongPasswordSchema,
     referralCode: z.string().trim().max(64, 'Code de parrainage invalide').optional(),
+    // Lot « Légal B » (G16, Q19) : case NON cochée d'avance « Recevoir aussi les rappels et nouveautés facultatifs »
+    optionalNotifications: z.boolean().optional(),
 });
 
 export type RegisterWithCodeInput = z.infer<typeof RegisterWithCodeSchema>;
@@ -242,6 +244,8 @@ export const RegisterPartnerFieldsSchema = z.object({
     // Lot 13c-1 : code d'invitation (lien « Inviter un prestataire » ou saisi), facultatif ; vérifié par la route avant
     // tout code SMS et revérifié dans la transaction de l'inscription
     referralCode: z.string().trim().max(64, 'Code d’invitation invalide.').optional(),
+    // Lot « Légal B » (G16, Q19) : avis facultatifs (activité des ventes, résumé du matin) seulement avec cet accord
+    optionalNotifications: z.boolean().optional(),
 
     // Documents Professionnels Obligatoires (Bucket Privé Sécurisé).
     // Lot 1C.2 : jetons de dépôt remis par /api/partner/documents/upload (plus de chemin libre).

@@ -291,6 +291,12 @@ export async function POST(req: NextRequest) {
 
         const partnerId = outcome.partner_id;
 
+        // Lot « Légal B » (G16, Q19) : avis facultatifs coupés sans accord ; la case cochée les active (au mieux)
+        if (data.optionalNotifications === true) {
+            const { error: consentErr } = await supabase.rpc('notif_optional_consent_set', { p_user: userId, p_accept: true });
+            if (consentErr) console.error(`[API /api/partner/register] accord des avis facultatifs du compte ${userId} non enregistré :`, consentErr.message);
+        }
+
         // 3 bis. Lot 9 bis (R87) : l'adresse saisie attend son lien dans users.email_pending, écrite par
         //        partner_register_finalize avec le reste du dossier (A33 : aucune écriture REST hors de la RPC). Le lien
         //        part ensuite ; un échec d'envoi est journalisé et dit dans la réponse (email_verification NOT_SENT).

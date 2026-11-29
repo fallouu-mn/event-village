@@ -57,6 +57,7 @@ import { BASE_URL } from './helpers';
 import { cronRequest, newBuyer, service, type Buyer, type CategorySpec } from './paiement-helpers';
 import { buyConfirmed, newPartner, type TestPartner } from './finance-helpers';
 import { newController, scan, ticketPayload, ticketRow } from './acces-helpers';
+import { smsVar } from '../../lib/notifications/sms-format';
 import {
     assertNotificationInvariants, createReminderEvent, dakarAt, dakarDay, dispatchAt, fakeBrowserSubscription, getNotifSetting,
     loadLotModule, markEmailVerified, newVapidKeys, outboxRows, pushTo, scheduleAt, setNotifSetting, smsMark, smsTo, withEnv, withNotifSettings, withVapid,
@@ -275,10 +276,12 @@ function timeRe(d: Date): string {
 
 // Textes exacts des SMS (catalogue G3 ; variables courtes en GSM-7 : aucune troncature).
 function j1Sms(ev: ReminderEvent): string {
-    return `Event Village : rappel, ${ev.title} demain à ${hhmm(ev.startAt)}, ${LOCATION}. Vos billets : ${APP_URL}/tickets`;
+    // Lot « Légal B » (G16, modification signalée) : titre et lieu raccourcis, moyen d'arrêt du SMS facultatif
+    const loc = smsVar(LOCATION, 15);
+    return `Event Village : rappel, ${smsVar(ev.title, 20)} demain à ${hhmm(ev.startAt)}, ${loc.endsWith('...') ? loc : `${loc}.`} Billets : ${APP_URL}/tickets STOP ${APP_URL}/s`;
 }
 function h3Sms(ev: ReminderEvent): string {
-    return `Event Village : ${ev.title} à ${hhmm(ev.startAt)}. Ouvrez votre billet avant d'arriver : QR renouvelé toutes les 20 s. ${APP_URL}/tickets`;
+    return `Event Village : ${smsVar(ev.title, 15)} à ${hhmm(ev.startAt)}. Ouvrez le billet : QR changé toutes les 20 s. ${APP_URL}/tickets STOP ${APP_URL}/s`; // lot « Légal B »
 }
 function controllerSms(ev: ReminderEvent, point: string | null, cash: boolean): string {
     return `Event Village : demain ${ev.title} à ${hhmm(ev.startAt)}, point ${point ?? 'à préciser'}, espèces ${cash ? 'autorisées' : 'non autorisées'}. Connexion : ${APP_URL}/login`;

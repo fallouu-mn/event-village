@@ -86,9 +86,9 @@ const I = (type: string, over: Any = {}): { title: string; content: string } => 
 
 describe('2. textes exacts (échantillons du catalogue)', () => {
     test('ventes : SMS groupé, résumé du matin, demandes de remboursement, complet', () => {
-        assert.equal(S('SALES_UPDATE_SMS'), 'Event Village : 12 billets vendus depuis 14:00 pour Gala de la Teranga : 60 000 F CFA.');
+        assert.equal(S('SALES_UPDATE_SMS'), 'Event Village : 12 billets vendus depuis 14:00 pour Gala de la Teranga : 60 000 F CFA. STOP https://app.eventvillage.sn/s'); // lot « Légal B » (G16, modification signalée) : moyen d’arrêt des SMS facultatifs
         assert.equal(S('PARTNER_DAILY_SUMMARY', { sold_count: 12, sold_amount: 60_000, refund_count: 1, refund_amount: 5_000, entry_count: 40 }),
-            'Event Village : hier pour Gala de la Teranga : 12 billets vendus (60 000 F CFA), 1 remboursé (-5 000 F CFA), 40 entrées.');
+            'Event Village : hier pour Gala de la Teranga : 12 billets vendus (60 000 F CFA), 1 remboursé, 40 entrées. STOP https://app.eventvillage.sn/s'); // lot « Légal B »
         assert.equal(S('PARTNER_REFUND_REQUESTS'), 'Event Village : 3 billets de Gala de la Teranga remboursés à la demande des acheteurs depuis 14:05 (-15 000 F CFA).');
         assert.equal(S('PARTNER_REFUND_REQUESTS', { ticket_count: 1, amount: 5_000 }), 'Event Village : un billet de Gala de la Teranga est remboursé à la demande de son acheteur (-5 000 F CFA).');
         assert.equal(I('NEW_ORDER', { order_count: 2, ticket_count: 3, total: 30_000, since: '2026-11-14T14:05:00.000Z' }).content,
@@ -100,7 +100,7 @@ describe('2. textes exacts (échantillons du catalogue)', () => {
 
     test('spectateur : bienvenue et merci', () => {
         assert.equal(S('ENTRY_WELCOME'), 'Event Village : Bienvenue à Gala de la Teranga ! Bonne soirée avec Sabar Events.');
-        assert.equal(S('ENTRY_THANKS'), 'Event Village : merci de votre présence à Gala de la Teranga ! https://app.eventvillage.sn/events/7b0c6a52-3f1e-4d2a-9c11-5e8f2a4b6c01');
+        assert.equal(S('ENTRY_THANKS'), 'Event Village : merci pour Gala de la Teranga ! https://app.eventvillage.sn/events/7b0c6a52-3f1e-4d2a-9c11-5e8f2a4b6c01 STOP https://app.eventvillage.sn/s');
         assert.equal(I('ENTRY_WELCOME').content, 'Bienvenue à « Gala de la Teranga » ! Bonne soirée avec Sabar Events. Votre entrée est validée.');
     });
 

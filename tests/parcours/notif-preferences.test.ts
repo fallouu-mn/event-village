@@ -2,8 +2,8 @@
  * Lot 6, tâche 6.4 — préférences de notification (contrat H1 à H3, C3 pour l'instantané, E1 pour la
  * revérification à l'envoi ; S2 « Préférences »).
  *  - GET /api/notifications/preferences : sujets optionnels avec libellés et descriptions, une ligne par
- *    canal (« Application », « SMS », « Email », « Notifications push »), tout activé par défaut (absence
- *    de ligne), liste des indispensables ; « Activité de vos ventes » (PRO_ACTIVITY) pour un partenaire
+ *    canal (« Application », « SMS », « Email », « Notifications push »), tout coupé par défaut (absence
+ *    de ligne ; lot « Légal B », décision Q19, modification signalée au rapport), liste des indispensables ; « Activité de vos ventes » (PRO_ACTIVITY) pour un partenaire
  *    seulement (RPC notification_preferences_get : `is_partner`) ;
  *  - PUT : un sujet et un canal désactivés puis réactivés (ligne notification_preferences), aucun autre
  *    canal touché ; sujet ou canal inconnu, valeur non booléenne, indispensable → 400 INVALID_PREFERENCE,
@@ -239,7 +239,8 @@ function minuteKey(d: Date): string {
 
 describe('6.4 Préférences : lecture, défauts et indispensables (H1, H2)', () => {
     test('client : sujets « Rappels avant l’événement » et « Changements d’un événement », 4 canaux activés, indispensables listés, pas d’« Activité de vos ventes »', async () => {
-        const client = await newBuyer('pref-lecture');
+        // Lot « Légal B » (Q19, modification signalée) : compte sans accord pour les avis facultatifs (aucune ligne)
+        const client = await newBuyer('pref-lecture', { optionalNotifications: false });
         const r = await getPrefs(client);
         const topics = topicsOf(r, 'GET client');
         assert.deepEqual(Array.from(topics.keys()).sort(), ['AFTER_EVENT', 'EVENT_UPDATES', 'REMINDERS'], 'sujets d’un client : rappels, changements et (finition 4, signalé) « Après l’événement » ; PRO_ACTIVITY et SALES_SUMMARY réservés aux partenaires');
@@ -249,7 +250,7 @@ describe('6.4 Préférences : lecture, défauts et indispensables (H1, H2)', () 
             assert.deepEqual(Object.keys(t.channels).sort(), [...CHANNELS].sort(), `canaux du sujet ${t.topic}`);
             for (const c of CHANNELS) {
                 assert.equal(t.channels[c].label, CHANNEL_LABELS[c], `libellé du canal ${c}`);
-                assert.equal(t.channels[c].enabled, true, `${t.topic}/${c} activé par défaut (absence de ligne)`);
+                assert.equal(t.channels[c].enabled, false, `${t.topic}/${c} coupé par défaut (absence de ligne, accord exigé : lot « Légal B »)`);
             }
         }
         assert.deepEqual((r.body.essentials as string[] | undefined)?.map(norm), ESSENTIALS, 'indispensables toujours envoyés (H2)');
@@ -283,14 +284,14 @@ describe('6.4 Préférences : lecture, défauts et indispensables (H1, H2)', () 
 
 describe('6.4 Préférences : écriture et refus (H1, H2)', () => {
     test('PUT REMINDERS/SMS désactivé puis réactivé : seul ce canal change, ligne notification_preferences', async () => {
-        const client = await newBuyer('pref-ecriture');
+        const client = await newBuyer('pref-ecriture', { optionalNotifications: false }); // lot « Légal B » : aucune ligne au départ
         await setPref(client, 'REMINDERS', 'SMS', false);
         let topics = topicsOf(await getPrefs(client), 'GET après désactivation');
         assert.equal(topics.get('REMINDERS')?.channels.SMS.enabled, false, 'REMINDERS/SMS désactivé');
         for (const [topic, t] of Array.from(topics.entries())) {
             for (const c of CHANNELS) {
                 if (topic === 'REMINDERS' && c === 'SMS') continue;
-                assert.equal(t.channels[c].enabled, true, `${topic}/${c} inchangé`);
+                assert.equal(t.channels[c].enabled, false, `${topic}/${c} inchangé (coupé sans accord, lot « Légal B »)`);
             }
         }
         assert.deepEqual(await prefRows(client.userId), [{ topic: 'REMINDERS', channel: 'SMS', enabled: false }], 'une ligne de préférence');
@@ -302,7 +303,7 @@ describe('6.4 Préférences : écriture et refus (H1, H2)', () => {
     });
 
     test('sujet inconnu, canal inconnu, valeur non booléenne, indispensable → 400 INVALID_PREFERENCE, aucune écriture', async () => {
-        const client = await newBuyer('pref-refus');
+        const client = await newBuyer('pref-refus', { optionalNotifications: false }); // lot « Légal B » : aucune ligne au départ
         const bad: unknown[] = [
             { topic: 'MARKETING', channel: 'SMS', enabled: false },
             { topic: 'REMINDERS', channel: 'WHATSAPP', enabled: false },
@@ -332,7 +333,7 @@ describe('6.4 Préférences : écriture et refus (H1, H2)', () => {
         assert.equal((await getPrefs(pending)).status, 200, 'EN_ATTENTE : lecture admise');
         await setPref(pending, 'EVENT_UPDATES', 'PUSH', false);
 
-        const suspended = await newBuyer('pref-suspendu');
+        const suspended = await newBuyer('pref-suspendu', { optionalNotifications: false }); // lot « Légal B » : aucune ligne au départ
         await setStatus(suspended.userId, 'SUSPENDU');
         const g = await getPrefs(suspended);
         assert.equal(g.status, 403, `SUSPENDU : lecture refusée, ${show(g)}`);

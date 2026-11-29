@@ -306,7 +306,7 @@ describe('7.0 a Budget des SMS optionnels dans la réservation (M2.5, D13)', () 
             assert.ok(phone, 'numéro du porteur de la ligne envoyée');
             const msgs = smsTo(phone).map((m) => m.message);
             assert.equal(msgs.length, 1, `un SMS pour ${phone}`);
-            assert.match(msgs[0], new RegExp(`^Event Village : rappel, ${r.me.ev.title} demain à 12:00, Salle Sorano\\. Vos billets : `), `texte du J-1 : ${msgs[0]}`);
+            assert.match(msgs[0], new RegExp(`^Event Village : rappel, ${r.me.ev.title} demain à 12:00, Salle Sorano\\. Billets : `), `texte du J-1 : ${msgs[0]}`);
         });
     });
 

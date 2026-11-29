@@ -501,7 +501,7 @@ export async function registerStart(phone: string, headers: Record<string, strin
 
 /** POST /api/auth/register `{ phone, code, firstName, lastName, password, email?, referralCode? }` (contrat 3.6). */
 export async function registerSubmit(body: Record<string, unknown>, headers: Record<string, string> = {}): Promise<RouteResult> {
-    return postRoute('../../app/api/auth/register/route', 'route d\'inscription', '/api/auth/register', body, headers);
+    return postRoute('../../app/api/auth/register/route', 'route d\'inscription', '/api/auth/register', { optionalNotifications: true, ...body }, headers); // lot « Légal B » : case des avis facultatifs cochée (aide modifiée, signalée)
 }
 
 /** Dernier code à 6 chiffres reçu par `phone` parmi les SMS d'indice ≥ `since` (faux MTarget). */

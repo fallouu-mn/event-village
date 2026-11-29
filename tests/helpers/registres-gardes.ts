@@ -43,6 +43,9 @@ const R_13C1 = 'docs/lot13c1-rapport.md';
 const L12E1_STATS = '20270105000001_l12e1_statistiques.sql';
 const R_12E1 = 'docs/lot12e1-rapport.md';
 const L13C1_CODES = '20270110000001_l13c1_codes.sql';
+const LLB_CONSERVATION = '20270116000004_llegalb_conservation.sql';
+const LLB_GRAND_LIVRE = '20270116000005_llegalb_grand_livre.sql';
+const R_LLB = 'docs/legal-b-rapport.md';
 
 export const REDEFINITIONS_ARGENT: readonly RedefinitionArgent[] = [
     // ── Lot 13c-1 (parrainage des prestataires), inscrites par le lot 13-0 bis (décision 4 : même par ajouts seuls) ──
@@ -70,6 +73,14 @@ export const TABLES_CLASSEES: readonly TableClassee[] = [
         argent: false,
         raison: 'anciens codes de parrainage gardés comme alias (code, compte, date) : aucun montant, RLS active, fermée à anon et authenticated',
         rapport: R_13C1,
+    },
+    // ── Lot « Légal B » ──
+    {
+        fichier: LLB_CONSERVATION,
+        table: 'public.retention_purge_runs',
+        argent: false,
+        raison: 'compte rendu des purges de conservation (nom de la purge, nombre de lignes, date) : jamais un contenu ni un montant, RLS active, fermée à anon et authenticated',
+        rapport: R_LLB,
     },
 ];
 
@@ -167,9 +178,33 @@ export const DDL_ARGENT: readonly DdlDeclare[] = [
         raison: 'un même parrain jamais payé deux fois pour un paiement, quel que soit le côté',
         rapport: R_13C1,
     },
+    // ── Lot « Légal B » (G26) : grand livre en lecture seule hors du moteur ──
+    {
+        fichier: LLB_GRAND_LIVRE,
+        table: 'finance_ledger',
+        extrait: 'DROP TRIGGER IF EXISTS trg_finance_ledger_frozen ON public.finance_ledger',
+        raison: 'verrou retiré avant d’être posé (migration rejouable)',
+        rapport: R_LLB,
+    },
+    {
+        fichier: LLB_GRAND_LIVRE,
+        table: 'finance_ledger',
+        extrait: 'CREATE TRIGGER trg_finance_ledger_frozen BEFORE UPDATE OR DELETE ON public.finance_ledger',
+        raison: 'verrou du grand livre : suppression refusée, modification refusée sauf la date de disponibilité décalée par le moteur ; aucune écriture',
+        rapport: R_LLB,
+    },
 ];
 
-export const APPELS_ECRIVAINS: readonly AppelDeclare[] = [];
+export const APPELS_ECRIVAINS: readonly AppelDeclare[] = [
+    // ── Lot « Légal B » : la purge du jour appelle l'effacement des données personnelles des paiements de plus de 10 ans ──
+    {
+        fichier: LLB_CONSERVATION,
+        fonction: 'public.retention_purge',
+        ecrivain: 'public.retention_money_anonymize',
+        raison: 'purge quotidienne des durées de conservation : numéros des paiements, versements et retraits de plus de 10 ans effacés, aucun montant touché',
+        rapport: R_LLB,
+    },
+];
 
 export const EXECUTE_DECLARES: readonly ExecuteDeclare[] = [];
 

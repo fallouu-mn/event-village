@@ -996,7 +996,8 @@ describe('6.1 Fonctions SQL communes (contrat D)', () => {
             'comptes bloqués (et seulement eux)');
     });
 
-    test('notif_preference_enabled : activée sans ligne, sinon la valeur enregistrée', async () => {
+    // Lot « Légal B » (décision Q19, modification signalée au rapport) : coupée sans ligne (accord exigé)
+    test('notif_preference_enabled : coupée sans ligne, sinon la valeur enregistrée', async () => {
         const fx = await loadFixtures();
         const user = fx.users.CLIENT.id;
         const r = await inRolledBackTransaction(async (db) => {
@@ -1013,7 +1014,7 @@ describe('6.1 Fonctions SQL communes (contrat D)', () => {
             const reactivee = await read('REMINDERS', 'SMS');
             return { sansLigne, desactivee, autreCanal, autreSujet, reactivee };
         });
-        assert.deepEqual(r, { sansLigne: true, desactivee: false, autreCanal: true, autreSujet: true, reactivee: true }, 'préférences lues');
+        assert.deepEqual(r, { sansLigne: false, desactivee: false, autreCanal: false, autreSujet: false, reactivee: true }, 'préférences lues');
     });
 
     test('notif_admin_recipients : SUPERADMIN actif, ADMIN avec la permission ; users.role ignoré, comptes non actifs exclus', async () => {

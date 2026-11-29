@@ -369,6 +369,9 @@ async function createAccount(p: Person, roles: string[], primaryRole: string, wi
         status: 'ACTIF', referral_status: 'STANDARD', updated_at: new Date().toISOString(),
     }, { onConflict: 'id' });
     if (profileErr) fail(`profil ${p.email}`, profileErr);
+    // Lot « Légal B » (G16, Q19 ; modification signalée au rapport) : comptes de démonstration avec l'accord des avis facultatifs
+    const { error: consentErr } = await service.rpc('notif_optional_consent_set', { p_user: userId, p_accept: true });
+    if (consentErr) fail(`accord des avis facultatifs ${p.email}`, consentErr);
     const { error: rolesErr } = await service.from('user_roles').upsert(roles.map((role) => ({ user_id: userId, role })), { onConflict: 'user_id,role' });
     if (rolesErr) fail(`rôles ${p.email}`, rolesErr);
     return { ...p, userId, accessToken: withToken ? await signIn(p.email) : null };

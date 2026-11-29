@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
             { status: 400 },
         );
     }
-    const { firstName, lastName, phone: rawPhone, email, password, referralCode } = parsed.data;
+    const { firstName, lastName, phone: rawPhone, email, password, referralCode, optionalNotifications } = parsed.data;
     // Lot 9 quinquies (A7 : AUTH-11) : liste des mots de passe courants, au serveur seulement (avant tout effet)
     const passwordRefusal = serverPasswordRuleMessage(password);
     if (passwordRefusal) {
@@ -226,6 +226,13 @@ export async function POST(req: NextRequest) {
             p: { type: 'ACCOUNT_WELCOME', key: `ACCOUNT_WELCOME:${userId}`, user_id: userId, data: {} },
         });
         if (welcomeErr) console.error(`[API /api/auth/register] bienvenue du compte ${userId} non mise en file :`, welcomeErr.message);
+
+        // Lot « Légal B » (G16, Q19) : avis facultatifs coupés sans accord ; la case cochée les active tous (au mieux : un
+        // échec est journalisé, le compte reste sans avis facultatifs et la personne peut les activer dans son profil)
+        if (optionalNotifications === true) {
+            const { error: consentErr } = await supabase.rpc('notif_optional_consent_set', { p_user: userId, p_accept: true });
+            if (consentErr) console.error(`[API /api/auth/register] accord des avis facultatifs du compte ${userId} non enregistré :`, consentErr.message);
+        }
 
         if (referralCode) {
             try {

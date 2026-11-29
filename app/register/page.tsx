@@ -117,6 +117,7 @@ export default function RegisterPage() {
     const [moreOptions, setMoreOptions] = useState(false);
     const [email, setEmail] = useState('');
     const [referralCode, setReferralCode] = useState('');
+    const [optionalNotifs, setOptionalNotifs] = useState(false);
     const [resendIn, setResendIn] = useState(0);
     const [redirectTo, setRedirectTo] = useState<string | null>(null);
 
@@ -261,6 +262,7 @@ export default function RegisterPage() {
             password,
             email: email.trim() || undefined,
             referralCode: referralCode.trim() || undefined,
+            optionalNotifications: optionalNotifs,
         };
         const parsed = RegisterWithCodeSchema.safeParse(payload);
         if (!parsed.success) {
@@ -354,7 +356,7 @@ export default function RegisterPage() {
                     <Logo variant="full" />
                 </div>
                 <PageHeader
-                    eyebrow={<span className="text-sm font-semibold text-fg-muted">{step === 'phone' ? 'Étape 1 sur 2 : votre numéro' : 'Étape 2 sur 2 : code et profil'}</span>}
+                    eyebrow={<span className="text-sm font-semibold text-muted-foreground">{step === 'phone' ? 'Étape 1 sur 2 : votre numéro' : 'Étape 2 sur 2 : code et profil'}</span>}
                     title="Créer un compte"
                     description={step === 'phone'
                         ? 'Commencez par votre numéro : nous vous envoyons un code par SMS pour le vérifier.'
@@ -364,7 +366,7 @@ export default function RegisterPage() {
                     className="pb-0 sm:pb-0"
                 />
 
-                <div className="space-y-6 rounded-3xl border border-border bg-surface p-5 shadow-sm sm:p-8">
+                <div className="space-y-6 rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-8">
                     {/* Progression (décorative : l'étape est écrite au-dessus du titre) */}
                     <div aria-hidden="true" className="flex items-center justify-center gap-2">
                         {(['phone', 'profile'] as const).map((s) => (
@@ -372,7 +374,7 @@ export default function RegisterPage() {
                                 key={s}
                                 className={cn(
                                     'h-2 rounded-full transition-colors duration-200',
-                                    s === step || (s === 'phone' && step === 'profile') ? 'w-12 bg-brand' : 'w-4 bg-border',
+                                    s === step || (s === 'phone' && step === 'profile') ? 'w-12 bg-primary' : 'w-4 bg-border',
                                 )}
                             />
                         ))}
@@ -476,8 +478,8 @@ export default function RegisterPage() {
                     {/* ÉTAPE 2 : code reçu et profil */}
                     {step === 'profile' && !created && (
                         <form noValidate onSubmit={handleCreateAccount} className="space-y-5">
-                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-surface-sunken px-4 py-2">
-                                <p className="text-sm text-fg">
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-muted px-4 py-2">
+                                <p className="text-sm text-foreground-strong">
                                     Numéro : <span className="whitespace-nowrap font-semibold tabular-nums">{confirmedPhone}</span>
                                 </p>
                                 <Button type="button" variant="ghost" size="sm" onClick={changePhone} disabled={isLoading} leftIcon={<Pencil size={16} />}>
@@ -486,8 +488,8 @@ export default function RegisterPage() {
                             </div>
 
                             <fieldset className="space-y-3">
-                                <legend id="inscription-otp-titre" className="text-sm font-semibold text-fg">Code reçu par SMS</legend>
-                                <p id="inscription-otp-aide" className="text-sm text-fg-muted">
+                                <legend id="inscription-otp-titre" className="text-sm font-semibold text-foreground-strong">Code reçu par SMS</legend>
+                                <p id="inscription-otp-aide" className="text-sm text-muted-foreground">
                                     6 chiffres, envoyés au <span className="whitespace-nowrap tabular-nums">{confirmedPhone}</span>.
                                 </p>
                                 <OtpInput
@@ -501,14 +503,14 @@ export default function RegisterPage() {
                                     describedBy={codeError ? 'inscription-otp-aide inscription-otp-erreur' : 'inscription-otp-aide'}
                                 />
                                 {codeError && (
-                                    <p id="inscription-otp-erreur" role="alert" className="text-sm font-medium text-danger-fg">{codeError}</p>
+                                    <p id="inscription-otp-erreur" role="alert" className="text-sm font-medium text-danger-text">{codeError}</p>
                                 )}
                                 <div className="flex justify-end">
                                     <Button
                                         type="button"
                                         variant="ghost"
                                         size="sm"
-                                        className="text-brand-fg"
+                                        className="text-primary-text"
                                         onClick={() => void sendCode('resend')}
                                         disabled={resendIn > 0 || isLoading}
                                         leftIcon={<RotateCcw size={16} />}
@@ -592,7 +594,7 @@ export default function RegisterPage() {
                                     aria-expanded={moreOptions}
                                     aria-controls="inscription-options"
                                     onClick={() => setMoreOptions((v) => !v)}
-                                    className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl px-4 text-left text-sm font-semibold text-fg transition-colors hover:bg-surface-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl px-4 text-left text-sm font-semibold text-foreground-strong transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
                                     <span>Plus d’options : code de parrainage</span>
                                     <ChevronDown size={18} aria-hidden="true" className={cn('shrink-0 transition-transform motion-reduce:transition-none', moreOptions && 'rotate-180')} />
@@ -616,6 +618,12 @@ export default function RegisterPage() {
                                 )}
                             </div>
 
+                            {/* Lot « Légal B » (G16, Q19) : avis facultatifs coupés sans accord ; case jamais cochée d'avance */}
+                            <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-foreground">
+                                <input type="checkbox" checked={optionalNotifs} onChange={(e) => setOptionalNotifs(e.target.checked)} className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-input accent-primary" data-testid="inscription-avis-facultatifs" />
+                                <span>Recevoir aussi les rappels et nouveautés facultatifs (modifiable à tout moment dans votre profil).</span>
+                            </label>
+
                             <Button
                                 type="submit"
                                 variant="primary"
@@ -631,11 +639,11 @@ export default function RegisterPage() {
                     )}
 
                     {!created && (
-                        <p className="flex flex-wrap items-center justify-center gap-x-1.5 border-t border-border pt-4 text-sm text-fg-muted">
+                        <p className="flex flex-wrap items-center justify-center gap-x-1.5 border-t border-border pt-4 text-sm text-muted-foreground">
                             <span>Déjà un compte ?</span>
                             <Link
                                 href={loginHref}
-                                className="inline-flex min-h-11 items-center rounded-lg font-semibold text-brand-fg underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                className="inline-flex min-h-11 items-center rounded-lg font-semibold text-primary-text underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             >
                                 Se connecter
                             </Link>

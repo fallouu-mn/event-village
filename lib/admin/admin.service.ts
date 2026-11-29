@@ -441,6 +441,8 @@ export class AdminService {
                 anonymized_at: new Date().toISOString(),
                 first_name: 'Utilisateur',
                 last_name: 'Supprimé',
+                // Lot « Légal B » (G9) : le code de parrainage posé à l'inscription ne reste pas sur le compte de connexion
+                referral_code: null,
             },
         });
         if (authUpdateErr) {
@@ -543,6 +545,26 @@ export class AdminService {
                 failedCleanups.push(cleanupLabels[i]);
             }
         });
+        // Lot « Légal B » (G8, G9) : après le passage à « Utilisateur Supprimé » et le nettoyage de la file d'envoi —
+        // photo, ville, code de parrainage et anciens codes, cloche, contenu des avis, abonnements du navigateur,
+        // réglages, vérifications d'email et liens de réinitialisation effacés ; lignes du journal du compte réduites.
+        const { data: personal, error: personalErr } = await supabase.rpc('account_anonymize_personal', { p_user: targetUserId });
+        if (personalErr || (personal as { ok?: boolean } | null)?.ok !== true) {
+            console.error('[AdminService.anonymizeUser] effacements complémentaires :', personalErr?.message ?? JSON.stringify(personal));
+            failedCleanups.push('données personnelles');
+        }
+        // Fichier de la photo (espace avatars, chemin <compte>/<nom>) : retiré par l'API de stockage
+        const avatars = await supabase.storage.from('avatars').list(targetUserId, { limit: 100 });
+        if (avatars.error) {
+            console.error('[AdminService.anonymizeUser] photos du compte :', avatars.error.message);
+            failedCleanups.push('photo');
+        } else if ((avatars.data ?? []).length > 0) {
+            const removed = await supabase.storage.from('avatars').remove(avatars.data.map((f: { name: string }) => `${targetUserId}/${f.name}`));
+            if (removed.error) {
+                console.error('[AdminService.anonymizeUser] retrait des photos :', removed.error.message);
+                failedCleanups.push('photo');
+            }
+        }
         // Lot 7 (D19) : l'échec d'un retrait est remonté (plus un simple journal). Le compte est déjà
         // SUPPRIME et ses sessions révoquées ; l'anonymisation peut être relancée pour terminer le nettoyage.
         if (failedCleanups.length > 0) {
@@ -564,7 +586,8 @@ export class AdminService {
             action: 'ANONYMIZE_USER',
             objectType: 'users',
             objectId: targetUserId,
-            oldValue: targetUser,
+            // Lot « Légal B » (G8) : jamais l'ancien profil en clair, seulement l'identifiant et le statut
+            oldValue: { id: targetUser?.id ?? targetUserId, status: targetUser?.status ?? null },
             newValue: {
                 first_name: 'Utilisateur',
                 last_name: 'Supprimé',
