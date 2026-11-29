@@ -17,6 +17,8 @@ import { PartnerActivityTypes, RegisterPartnerFieldsSchema, normalizePhoneNumber
 import { orderedPartnerActivities, partnerActivityLabel } from '@/lib/partner/activity-labels';
 import { useFeatureFlags } from '@/lib/features/client';
 import { formatDelayWords, retryAfterOf } from '@/lib/format-delay';
+import { InviteCodeField } from '@/components/referral/InviteCodeField';
+import { normalizeReferralCode } from '@/lib/referrals/invite';
 
 /**
  * Inscription d'un partenaire avec ses pièces (POST /api/partner/documents/upload, puis POST /api/partner/register en
@@ -32,12 +34,15 @@ import { formatDelayWords, retryAfterOf } from '@/lib/format-delay';
  *    expirés et que le fichier est le même ; code SMS saisi par OtpInput, renvoi avec décompte ;
  *  - erreurs : récapitulatif en tête (focalisé, liens vers les champs) et message sous chaque champ ; libellés liés ;
  *    LinkButton au lieu de <Link><Button>.
+ * Lot 13c-1 : code d'invitation (?ref= du lien « Inviter un prestataire », lu dans le navigateur, ou saisi), vérifié en
+ * direct (« Invitée par Awa D. », components/referral/InviteCodeField.tsx) ; venu d'un lien, il est montré en tête du
+ * formulaire, sinon à la fin ; un code inconnu refusé par la route (avant tout code SMS) revient sous le champ.
  */
 
 type FieldName =
   | 'companyName' | 'commercialName' | 'description' | 'address' | 'city' | 'activities'
   | 'firstName' | 'lastName' | 'phone' | 'email' | 'password' | 'confirmPassword' | 'ninea' | 'rccm'
-  | 'idCard' | 'businessDoc';
+  | 'idCard' | 'businessDoc' | 'referralCode';
 
 type FieldErrors = Partial<Record<FieldName, string>>;
 
@@ -66,6 +71,7 @@ const FIELD_IDS: Record<FieldName, string> = {
   rccm: 'partenaire-rccm',
   idCard: 'partenaire-piece-identite',
   businessDoc: 'partenaire-document-entreprise',
+  referralCode: 'partenaire-code-invitation',
 };
 
 const FIELD_ORDER = Object.keys(FIELD_IDS) as FieldName[];
@@ -118,6 +124,9 @@ export default function PartnerRegisterPage() {
   const [idCardFile, setIdCardFile] = useState<File | null>(null);
   const [businessDocFile, setBusinessDocFile] = useState<File | null>(null);
   const uploaded = useRef<Partial<Record<DocType, UploadedDoc>>>({});
+  // Lot 13c-1 : code d'invitation, prérempli depuis le lien
+  const [referralCode, setReferralCode] = useState('');
+  const [refFromLink, setRefFromLink] = useState(false);
 
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -138,6 +147,17 @@ export default function PartnerRegisterPage() {
   /** Résultat de l'appel 2 : session ouverte côté serveur, lien de vérification de l'email. */
   const [signedIn, setSignedIn] = useState(false);
   const [emailLink, setEmailLink] = useState<{ sent: boolean; to: string | null } | null>(null);
+  // Correctifs après la contre-vérification (T1) : code d'invitation refusé pour ce compte, phrase servie par la route
+  const [referralNotice, setReferralNotice] = useState<string | null>(null);
+
+  // Lot 13c-1 : ?ref= du lien « Inviter un prestataire », lu dans le navigateur seulement (comme /register)
+  useEffect(() => {
+    const ref = normalizeReferralCode(new URLSearchParams(window.location.search).get('ref'));
+    if (ref) {
+      setReferralCode(ref);
+      setRefFromLink(true);
+    }
+  }, []);
 
   useEffect(() => {
     if (countdown <= 0) return;
@@ -198,6 +218,7 @@ export default function PartnerRegisterPage() {
       confirmPassword,
       ninea: ninea.trim() || undefined,
       rccm: rccm.trim() || undefined,
+      referralCode: normalizeReferralCode(referralCode) || undefined,
     };
 
     // 1. Tout le formulaire, pièces comprises, avant le moindre envoi.
@@ -240,6 +261,11 @@ export default function PartnerRegisterPage() {
         if (body.code === 'INVALID_DOCUMENT_UPLOAD') {
           uploaded.current = {};
           showErrors({}, errorText(body, 'Pièces justificatives expirées : elles seront déposées à nouveau au prochain envoi.'));
+          return;
+        }
+        if (body.code === 'REFERRAL_CODE_UNKNOWN') {
+          const message = errorText(body, 'Ce code d’invitation n’existe pas. Vérifiez-le ou laissez le champ vide.');
+          showErrors({ referralCode: message }, message);
           return;
         }
         showErrors({}, errorText(body, `Dossier non enregistré (erreur ${res.status}). Réessayez.`));
@@ -294,6 +320,15 @@ export default function PartnerRegisterPage() {
           showErrors({}, errorText(body, 'Dossier non enregistré : envoyez-le de nouveau.'));
           return;
         }
+        if (body.code === 'REFERRAL_CODE_UNKNOWN') {
+          // Lot 13c-1 : code devenu inconnu entre-temps ; le code SMS n'a pas été consommé, le dossier se renvoie corrigé
+          pendingBody.current = null;
+          setOtpPhone(null);
+          setOtpCode('');
+          const message = errorText(body, 'Ce code d’invitation n’existe pas. Vérifiez-le ou laissez le champ vide.');
+          showErrors({ referralCode: message }, message);
+          return;
+        }
         setOtpError(errorText(body, 'Code incorrect. Vérifiez-le ou demandez un nouveau code.'));
         return;
       }
@@ -301,6 +336,7 @@ export default function PartnerRegisterPage() {
       setSignedIn(body.signed_in === true);
       const pending = typeof body.email_pending === 'string' ? body.email_pending : null;
       setEmailLink({ sent: body.email_verification === 'SENT' && pending !== null, to: pending });
+      setReferralNotice(typeof body.referral_notice === 'string' && body.referral_notice ? body.referral_notice : null);
       setIsSuccess(true);
     } catch (err) {
       console.error('[inscription partenaire] vérification injoignable :', err instanceof Error ? err.message : String(err));
@@ -419,6 +455,9 @@ export default function PartnerRegisterPage() {
           <p className="mx-auto max-w-md text-base leading-relaxed text-muted-foreground">
             Votre numéro est vérifié. Notre équipe examine votre dossier et vos pièces.
           </p>
+          {referralNotice && (
+            <p className="mx-auto max-w-md text-sm leading-relaxed text-foreground" data-invitation-refusee>{referralNotice}</p>
+          )}
           {emailLink && (
             emailLink.sent && emailLink.to ? (
               <p className="mx-auto max-w-md break-words text-sm leading-relaxed text-foreground">
@@ -497,6 +536,13 @@ export default function PartnerRegisterPage() {
                 </ul>
               )}
             </div>
+          )}
+
+          {refFromLink && (
+            <section aria-labelledby="partenaire-invitation" className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-6">
+              <h2 id="partenaire-invitation" className="text-lg font-semibold text-foreground-strong">Votre invitation</h2>
+              <InviteCodeField id={FIELD_IDS.referralCode} value={referralCode} onChange={(v) => { setReferralCode(v); clearError('referralCode'); }} error={fieldErrors.referralCode} />
+            </section>
           )}
 
           <section aria-labelledby="partenaire-structure" className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6">
@@ -600,6 +646,13 @@ export default function PartnerRegisterPage() {
               {fileField('businessDoc', 'Document de l’entreprise', 'Extrait RCCM ou attestation NINEA.', businessDocFile, setBusinessDocFile)}
             </div>
           </section>
+
+          {!refFromLink && (
+            <section aria-labelledby="partenaire-invitation" className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-6">
+              <h2 id="partenaire-invitation" className="text-lg font-semibold text-foreground-strong">4. Invitation (facultatif)</h2>
+              <InviteCodeField id={FIELD_IDS.referralCode} value={referralCode} onChange={(v) => { setReferralCode(v); clearError('referralCode'); }} error={fieldErrors.referralCode} />
+            </section>
+          )}
 
           {progress && (
             <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">

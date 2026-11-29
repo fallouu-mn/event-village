@@ -10,10 +10,11 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from '@/components/ui/IntentLink';
-import { AlertTriangle, ChevronLeft, ChevronRight, MessageSquareWarning, PackageSearch, Search, UserX } from 'lucide-react';
+import { AlertTriangle, BarChart3, ChevronLeft, ChevronRight, MessageSquareWarning, PackageSearch, Search, UserX } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { LinkButton } from '@/components/ui/LinkButton';
 import { Card } from '@/components/ui/Card';
 import { DataList, type DataColumn } from '@/components/ui/DataList';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
@@ -131,6 +132,7 @@ export function AdminOrdersListView({ initialGroup, initialQuery, initialPage }:
             <PageHeader
                 title="Commandes"
                 description="Toutes les commandes des établissements : suivez les étapes, annulez et remboursez, décidez après l’absence d’un client et répondez aux signalements."
+                actions={<LinkButton href="/admin/orders/stats" variant="secondary" leftIcon={<BarChart3 size={18} />}>Statistiques</LinkButton>}
             />
 
             <div className="space-y-4">

@@ -1673,6 +1673,8 @@ function avisPhase2Expected(): ExpectedType[] {
         ess('REFERRAL_AVAILABLE', [I, S, M, P], 'CLIENT', 'B', 'REFERRAL', ['/wallet'], 'Commissions disponibles'),
         ess('PAYMENT_NOT_COMPLETED', [I, S, P], 'ANY', 'B', 'PAYMENT', ['/events/:event'], 'Paiement non abouti'),
         ess('ACCOUNT_ANONYMIZATION_NOTICE', [S, M], 'ANY', 'A', null, ['/aide'], null),
+        // Lot 13c-1 (migration 20270110000002, ajout signalé au rapport) : dossier d'une prestataire invitée validé (petite étape)
+        ess('REFERRAL_PROVIDER_VALIDATED', [I, P], 'CLIENT', 'B', 'REFERRAL', ['/wallet'], 'Prestataire invité validé'),
     ];
 }
 

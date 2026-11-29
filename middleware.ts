@@ -53,6 +53,9 @@ const PUBLIC_API_EXACT = [
     // Lot 9 bis (R87, contrat 4.6, fix(9b.48-SB)) : validation du lien reçu par email, sans session ouverte (le jeton
     // seul prouve la demande ; la route n'ouvre aucune session). /api/account/email/resend reste protégée.
     '/api/account/email/verify',
+    // Lot 13c-1 : code d'invitation vérifié pendant l'inscription pro (pas encore de compte) ; quota par adresse dans la
+    // route, prénom et initiale du parrain seulement
+    '/api/referrals/code',
 ];
 
 /**

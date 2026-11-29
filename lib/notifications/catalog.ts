@@ -3369,10 +3369,21 @@ const CATALOG = {
 
     // ── Lot « Avis », phase 2 (2f, 2g, D8 ; migration 20261230000005) ──
     // D2 : filleul inscrit (petite étape, jamais le nom ni le numéro du filleul).
+    // Lot 13c-1 : variante d'une prestataire inscrite avec le lien « Inviter un prestataire » (kind PROVIDER, migration
+    // 20270110000002) ; texte du client du 28/11, jamais le nom de la prestataire.
     REFERRAL_SIGNUP: define('REFERRAL_SIGNUP', {
         label: 'Nouveau filleul', channels: ['IN_APP', 'PUSH'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', inAppType: 'REFERRAL', night: 'DEFER',
         link: () => '/wallet',
-        inApp: () => ({ title: 'Nouveau filleul', content: 'Une personne s\'est inscrite avec votre code de parrainage. Vous gagnerez une commission sur ses achats.' }),
+        inApp: (d) => (optText(d, 'kind') === 'PROVIDER'
+            ? { title: 'Nouveau filleul prestataire', content: 'Un prestataire s\'est inscrit avec votre lien. Vous gagnerez une commission sur ses ventes dès la validation de son dossier.' }
+            : { title: 'Nouveau filleul', content: 'Une personne s\'est inscrite avec votre code de parrainage. Vous gagnerez une commission sur ses achats.' }),
+        sample: {},
+    }),
+    // Lot 13c-1 : dossier d'une prestataire invitée validé (petite étape : cloche et notification ; jamais son nom).
+    REFERRAL_PROVIDER_VALIDATED: define('REFERRAL_PROVIDER_VALIDATED', {
+        label: 'Prestataire invité validé', channels: ['IN_APP', 'PUSH'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', inAppType: 'REFERRAL', night: 'DEFER',
+        link: () => '/wallet',
+        inApp: () => ({ title: 'Prestataire invité validé', content: 'Le dossier du prestataire que vous avez invité est validé. Vous gagnez désormais une commission sur ses ventes en ligne.' }),
         sample: {},
     }),
     // D2 : commissions gagnées la veille, regroupées une fois par jour à 9 h (petite étape).

@@ -392,7 +392,10 @@ export interface TemplateData {
     /** B9 : SMS regroupé « argent à vérifier » (compteurs par nature, refs = alertes déjà comptées). */
     ADMIN_MONEY_SMS: { resume_count?: number; uncertain_count?: number; duplicate_count?: number; debt_count?: number; refs?: string[] };
     // ── Lot « Avis », phase 2 (2f, 2g, D8 ; migration 20261230000005) ──
-    REFERRAL_SIGNUP: Record<string, never>;
+    /** Lot 13c-1 : kind PROVIDER pour une prestataire inscrite avec le lien « Inviter un prestataire » ; sinon aucune donnée. */
+    REFERRAL_SIGNUP: { kind?: 'PROVIDER' };
+    /** Lot 13c-1 : dossier d'une prestataire invitée validé, aucune donnée (jamais son nom). */
+    REFERRAL_PROVIDER_VALIDATED: Record<string, never>;
     /** D2 : commissions gagnées la veille (day), count, amount, days = délai avant disponibilité. */
     REFERRAL_EARNED: { day: string; count: number; amount: number; days: number };
     REFERRAL_AVAILABLE: { day: string; amount: number };

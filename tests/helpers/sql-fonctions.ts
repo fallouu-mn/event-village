@@ -43,9 +43,15 @@ export const MONEY_WRITE = new RegExp(
     'gi',
 );
 
-/** Fichiers .sql d'un dossier de migrations, dans l'ordre des noms. */
+/**
+ * Fichiers .sql d'un dossier de migrations, dans l'ordre des noms.
+ * Lot 13c-1 (trou de la garde, signalé en tête du rapport) : les douze migrations d'origine 0001 à 0012 (quatre chiffres)
+ * sont lues aussi. Sans elles, une recopie d'une fonction née là (set_referral_code_on_insert, generate_referral_code…)
+ * n'avait aucune définition précédente et passait sans contrôle. Elles se rangent avant les migrations datées (ordre des
+ * noms, comme l'outil de Supabase).
+ */
 export function readMigrations(dir: string): SqlFile[] {
-    return readdirSync(dir).filter((f) => /^\d{14}_.+\.sql$/.test(f)).sort().map((file) => ({ file, text: readFileSync(join(dir, file), 'utf8') }));
+    return readdirSync(dir).filter((f) => /^(?:\d{14}|\d{4})_.+\.sql$/.test(f)).sort().map((file) => ({ file, text: readFileSync(join(dir, file), 'utf8') }));
 }
 
 /** Lot d'un fichier : le premier mot après l'horodatage (20270110000001_l13c1_x.sql → l13c1). */
