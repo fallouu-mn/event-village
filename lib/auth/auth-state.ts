@@ -32,6 +32,7 @@
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { afterDisplay, loadBrowserClient, onBrowserClientReady, peekBrowserClient, type BrowserClient } from '@/lib/supabase/browser';
 import { readCookieSession, sessionRemainingMs, sessionStorageKey, type CookieSession } from '@/lib/auth/cookie-session';
+import { sessionCloseSignalled } from '@/lib/auth/session-signal';
 
 export type AuthStateListener = (event: AuthChangeEvent, session: Session | null) => void | Promise<void>;
 
@@ -43,27 +44,41 @@ export const REFRESH_MARGIN_MS = 90_000;
 /**
  * Événement du client à relayer, rapproché de ce qui a déjà été annoncé (seul INITIAL_SESSION est concerné) :
  * `announced` : compte annoncé (undefined : rien encore ; null : sans compte) ; `cookie` : état du cookie de session à cet
- * instant. Autre compte → SIGNED_IN ; plus de compte, un compte annoncé et plus aucun cookie → SIGNED_OUT ; sinon inchangé.
+ * instant ; `closed` : signal du middleware présent (session close par le serveur). Autre compte → SIGNED_IN ; plus de
+ * compte, un compte annoncé, plus aucun cookie ET signal du serveur → SIGNED_OUT ; sinon inchangé.
+ * Décision du 29/11 (CV poids 2, T3) : un cookie simplement disparu (échu, effacé par le navigateur) n'est pas une
+ * déconnexion : INITIAL_SESSION sans session, comme le faisait auth-js, et les billets hors ligne restent.
  */
 export function relayedEvent(
     event: AuthChangeEvent,
     userId: string | null,
     announced: string | null | undefined,
     cookie: CookieSession['kind'],
+    closed = false,
 ): AuthChangeEvent {
     if (event !== 'INITIAL_SESSION' || announced === undefined) return event;
     if (userId && userId !== announced) return 'SIGNED_IN';
-    if (!userId && announced && cookie === 'none') return 'SIGNED_OUT';
+    if (!userId && announced && cookie === 'none' && closed) return 'SIGNED_OUT';
     return event;
 }
 
-function loadClient(reason: string): void {
-    // Sans réseau : rien n'est demandé (le morceau n'est pas dans le cache de la page hors ligne) ; écouteur « online »
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-    loadBrowserClient().catch((err: unknown) => {
-        // Nouvel essai au retour du réseau (écouteur « online » ci-dessous) ou au prochain besoin
-        console.warn(`[auth-state] client de la session non chargé (${reason}) :`, err instanceof Error ? err.message : String(err));
-    });
+/** Événements que GoTrueClient diffuse entre onglets (_notifyAllSubscribers) et que le relais reprend tels quels. */
+const RELAYED_EVENTS = new Set<string>(['SIGNED_IN', 'SIGNED_OUT', 'TOKEN_REFRESHED', 'USER_UPDATED', 'INITIAL_SESSION', 'PASSWORD_RECOVERY', 'MFA_CHALLENGE_VERIFIED']);
+
+/** Message du canal d'auth-js : { event, session } (session nulle, ou avec un jeton et un compte). Null si la forme est autre. */
+export function channelMessage(data: unknown): { event: AuthChangeEvent; session: Session | null } | null {
+    if (!data || typeof data !== 'object') return null;
+    const { event, session } = data as { event?: unknown; session?: unknown };
+    if (typeof event !== 'string' || !RELAYED_EVENTS.has(event)) return null;
+    if (session === null || session === undefined) return { event: event as AuthChangeEvent, session: null };
+    const s = session as { access_token?: unknown; user?: { id?: unknown } };
+    if (typeof s.access_token !== 'string' || typeof s.user?.id !== 'string') return null;
+    return { event: event as AuthChangeEvent, session: session as Session };
+}
+
+/** Attente avant un nouvel essai de chargement du client : 1 s, 2 s, 4 s… jusqu'à 30 s. */
+export function retryDelayMs(failures: number): number {
+    return Math.min(30_000, 1_000 * 2 ** Math.max(0, failures - 1));
 }
 
 function onAuthStateChange(listener: AuthStateListener): { data: { subscription: { unsubscribe: () => void } } } {
@@ -90,13 +105,46 @@ function onAuthStateChange(listener: AuthStateListener): { data: { subscription:
         channel = null;
     };
 
+    // Chargement du client : sans réseau, rien n'est demandé (le morceau n'est pas dans le cache de la page hors ligne) ;
+    // échec (réseau présent sans données, morceau retiré par un déploiement) : nouvel essai après une attente qui double,
+    // au retour du réseau et au retour sur l'onglet (CV poids 2, T4). Tant que rien n'est annoncé, « aucune session »
+    // est annoncé, comme le faisait auth-js après ses essais (T1) : aucune purge des billets (le cookie est là).
+    let failures = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const announceNoSession = (): void => {
+        if (active && announced === undefined) void deliver('INITIAL_SESSION', null);
+    };
+    const tryLoad = (reason: string): void => {
+        if (!active || peekBrowserClient()) return;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            announceNoSession();
+            return;
+        }
+        loadBrowserClient()
+            .then(() => {
+                failures = 0;
+            })
+            .catch((err: unknown) => {
+                console.warn(`[auth-state] client de la session non chargé (${reason}) :`, err instanceof Error ? err.message : String(err));
+                if (!active) return;
+                failures += 1;
+                announceNoSession();
+                clearTimeout(retryTimer);
+                retryTimer = setTimeout(() => {
+                    if (document.visibilityState !== 'hidden') tryLoad('nouvel essai');
+                }, retryDelayMs(failures));
+            });
+    };
+    cleanups.push(() => clearTimeout(retryTimer));
+
     const attach = (client: BrowserClient): void => {
         closeChannel(); // le client écoute désormais lui-même les autres onglets
         if (!active) return;
         const { data } = client.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
             if (!active) return undefined;
             const cookie = event === 'INITIAL_SESSION' ? readCookieSession().kind : 'session';
-            return deliver(relayedEvent(event, session?.user?.id ?? null, announced, cookie), session);
+            const closed = event === 'INITIAL_SESSION' && sessionCloseSignalled();
+            return deliver(relayedEvent(event, session?.user?.id ?? null, announced, cookie, closed), session);
         });
         cleanups.push(() => data.subscription.unsubscribe());
     };
@@ -108,24 +156,26 @@ function onAuthStateChange(listener: AuthStateListener): { data: { subscription:
         void deliver('SIGNED_IN', session);
         void deliver('INITIAL_SESSION', session);
         // Client chargé après l'affichage, au plus tard 90 s avant l'échéance du jeton (renouvellement)
-        cleanups.push(afterDisplay(() => loadClient('après l’affichage')));
-        const timer = setTimeout(() => loadClient('échéance du jeton'), Math.max(0, sessionRemainingMs(session) - REFRESH_MARGIN_MS));
+        cleanups.push(afterDisplay(() => tryLoad('après l’affichage')));
+        const timer = setTimeout(() => tryLoad('échéance du jeton'), Math.max(0, sessionRemainingMs(session) - REFRESH_MARGIN_MS));
         cleanups.push(() => clearTimeout(timer));
     } else if (initial.kind === 'none') {
         void deliver('INITIAL_SESSION', null);
     } else {
-        // Cookie illisible, ou jeton presque échu : le client tranche tout de suite (renouvellement ou refus)
-        loadClient(initial.kind === 'unreadable' ? 'cookie illisible' : 'jeton presque échu');
+        // Cookie illisible, ou jeton presque échu : le client tranche tout de suite (renouvellement ou refus). Sans réseau ou
+        // en échec : « aucune session » annoncé (T1), le client tranche au retour du réseau.
+        tryLoad(initial.kind === 'unreadable' ? 'cookie illisible' : 'jeton presque échu');
     }
 
     // Retour du réseau, retour sur l'onglet : client chargé si une session existe et qu'il ne l'est pas encore (échec de
     // chargement sans réseau ; connexion faite dans un autre onglet pendant la visite ; page rendue par le cache de retour
-    // arrière). Session annoncée d'après le cookie : seul le retour du réseau avance le chargement (sinon après l'affichage).
+    // arrière). Session annoncée d'après le cookie : le retour du réseau, ou un chargement déjà en échec (T4), avance le
+    // chargement (sinon après l'affichage).
     const recheck = (e: Event): void => {
         if (!active || peekBrowserClient() || document.visibilityState === 'hidden') return;
         if (e.type === 'pageshow' && !(e as PageTransitionEvent).persisted) return; // chargement normal : rien à revoir
-        if (fromCookie && e.type !== 'online') return;
-        if (readCookieSession().kind !== 'none') loadClient('session présente');
+        if (fromCookie && e.type !== 'online' && failures === 0) return;
+        if (readCookieSession().kind !== 'none') tryLoad('session présente');
     };
     for (const type of ['online', 'focus', 'pageshow']) window.addEventListener(type, recheck);
     document.addEventListener('visibilitychange', recheck);
@@ -138,10 +188,14 @@ function onAuthStateChange(listener: AuthStateListener): { data: { subscription:
     if (key && typeof BroadcastChannel !== 'undefined' && !peekBrowserClient()) {
         try {
             channel = new BroadcastChannel(key);
-            channel.onmessage = (message: MessageEvent<{ event?: string }>) => {
+            // CV poids 2 (T4) : chaque annonce est relayée telle quelle, comme auth-js le fait lui-même
+            // (GoTrueClient : _notifyAllSubscribers(event.data.event, event.data.session, false)) ; puis le client est chargé
+            channel.onmessage = (message: MessageEvent<unknown>) => {
                 if (!active || peekBrowserClient()) return;
-                if (message.data?.event === 'SIGNED_OUT') void deliver('SIGNED_OUT', null);
-                else loadClient('annonce d’un autre onglet');
+                const m = channelMessage(message.data);
+                if (!m) return;
+                void deliver(m.event, m.session);
+                if (m.event !== 'SIGNED_OUT') tryLoad('annonce d’un autre onglet');
             };
         } catch (err) {
             console.warn('[auth-state] canal des autres onglets indisponible :', err instanceof Error ? err.message : String(err));

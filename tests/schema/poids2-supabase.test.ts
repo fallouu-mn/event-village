@@ -216,7 +216,9 @@ describe('c. règle de relais des événements du client', () => {
             [['INITIAL_SESSION', A, A, 'session'], 'INITIAL_SESSION', 'même compte que celui annoncé (doublon ignoré par AuthProvider)'],
             [['INITIAL_SESSION', B, A, 'session'], 'SIGNED_IN', 'autre compte : connexion'],
             [['INITIAL_SESSION', A, null, 'session'], 'SIGNED_IN', 'visiteur annoncé, session apparue (autre onglet, formulaire)'],
-            [['INITIAL_SESSION', null, A, 'none'], 'SIGNED_OUT', 'session close entre-temps (cookie effacé)'],
+            // CV poids 2 (T3, décision du 29/11) : SIGNED_OUT seulement si le serveur a clos la session (signal du middleware)
+            [['INITIAL_SESSION', null, A, 'none', true], 'SIGNED_OUT', 'session close par le serveur entre-temps (cookie effacé, signal)'],
+            [['INITIAL_SESSION', null, A, 'none', false], 'INITIAL_SESSION', 'cookie disparu sans signal (échu, effacé par le navigateur) : pas une déconnexion'],
             [['INITIAL_SESSION', null, A, 'session'], 'INITIAL_SESSION', 'jeton non renouvelable sans réseau : pas de purge'],
             [['INITIAL_SESSION', null, A, 'unreadable'], 'INITIAL_SESSION', 'cookie illisible : pas de purge'],
             [['INITIAL_SESSION', null, null, 'none'], 'INITIAL_SESSION', 'visiteur'],
@@ -225,6 +227,19 @@ describe('c. règle de relais des événements du client', () => {
             [['TOKEN_REFRESHED', A, A, 'session'], 'TOKEN_REFRESHED', 'autres événements inchangés'],
         ];
         for (const [args, want, why] of cases) assert.equal(relayedEvent(...args), want, why);
+    });
+
+    test('CV poids 2 (T4) : messages du canal entre onglets repris comme auth-js ; attente qui double', async () => {
+        const { channelMessage, retryDelayMs } = await import('../../lib/auth/auth-state');
+        const B = 'bbbbbbbb-0000-4000-8000-000000000000';
+        const s = { access_token: 'jeton-b', refresh_token: 'r', expires_at: 1, user: { id: B } };
+        assert.deepEqual(channelMessage({ event: 'SIGNED_IN', session: s }), { event: 'SIGNED_IN', session: s });
+        assert.deepEqual(channelMessage({ event: 'SIGNED_OUT', session: null }), { event: 'SIGNED_OUT', session: null });
+        assert.deepEqual(channelMessage({ event: 'TOKEN_REFRESHED', session: s }), { event: 'TOKEN_REFRESHED', session: s });
+        for (const bad of [null, 'SIGNED_IN', { event: 'AUTRE' }, { event: 'SIGNED_IN', session: { user: { id: B } } }, { event: 'SIGNED_IN', session: { access_token: 'x', user: {} } }]) {
+            assert.equal(channelMessage(bad), null, `forme refusée : ${JSON.stringify(bad)}`);
+        }
+        assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(retryDelayMs), [1_000, 2_000, 4_000, 8_000, 16_000, 30_000, 30_000]);
     });
 });
 
