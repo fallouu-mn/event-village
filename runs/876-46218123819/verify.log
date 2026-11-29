@@ -1,0 +1,466 @@
+
+═══════════════ ci-rapide › typecheck : npm run typecheck ═══════════════
+
+> event-village@1.0.0 typecheck
+> tsc --noEmit
+
+
+═══════════════ ci-rapide › lint : npm run lint ═══════════════
+
+> event-village@1.0.0 lint
+> next lint && node scripts/design-anciens-noms.mjs
+
+`next lint` is deprecated and will be removed in Next.js 16.
+For new projects, use create-next-app to choose your preferred linter.
+For existing projects, migrate to the ESLint CLI:
+npx @next/codemod@canary next-lint-to-eslint-cli .
+
+[next.config] NEXT_PUBLIC_SUPABASE_URL absente : aucune image distante ne sera optimisée par next/image.
+Attention: Next.js now collects completely anonymous telemetry regarding usage.
+This information is used to shape Next.js' roadmap and prioritize features.
+You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+https://nextjs.org/telemetry
+
+✔ No ESLint warnings or errors
+0 fichier(s) nouveau(x) ou modifié(s) avec un ancien nom de couleur.
+
+═══════════════ ci-rapide › tests : /opt/hostedtoolcache/node/22.23.5/x64/bin/node scripts/run-tests.mjs tests/parcours/l12e1-perf.test.ts tests/parcours/l12e1-statistiques.test.ts tests/schema/migration-lot12e1-rejouable.test.ts tests/parcours/l12e1-statique.test.ts ═══════════════
+[run-tests] 4 suite(s) — garde-fou : tests/helpers/env.ts — délai/suite : 600.0s
+
+
+━━━ tests/parcours/l12e1-perf.test.ts ━━━
+TAP version 13
+[PERF-L12E1] graine : 120000 commandes, 240000 lignes, 72424 paiements, 78838 écritures, 6414 remboursements, écrite en 23 s
+[PERF-L12E1] partenaire, un an, tous les établissements : médiane 399 ms (essais 443, 399, 397 ms) — 24000 commandes, ventes nettes 148051500
+[PERF-L12E1] partenaire, un an, un établissement : médiane 368 ms (essais 364, 368, 373 ms) — 12000 commandes, ventes nettes 74201500
+[PERF-L12E1] partenaire, 30 jours : médiane 99 ms (essais 99, 99, 101 ms) — 1951 commandes, ventes nettes 12233000
+[PERF-L12E1] partenaire, relevé d’un an (fichier tableur) : médiane 401 ms (essais 405, 401, 397 ms) — 24000 commandes, ventes nettes 148051500
+[PERF-L12E1] administration, un an, toute la plateforme : médiane 1020 ms (essais 1015, 1020, 1020 ms) — 120000 commandes, ventes nettes 748292500
+[PERF-L12E1] administration, un an, une partenaire : médiane 417 ms (essais 421, 417, 417 ms) — 24000 commandes, ventes nettes 148051500
+[PERF-L12E1] administration, relevé d’un an : médiane 1026 ms (essais 1022, 1063, 1026 ms) — 120000 commandes, ventes nettes 748292500
+[PERF-L12E1] plan — commandes de la partenaire sur un an
+    Aggregate (actual rows=1 loops=1)
+      Buffers: shared hit=1087
+      ->  Bitmap Heap Scan on orders o (actual rows=24000 loops=1)
+            Recheck Cond: (partner_id = '8b9d3eb2-7373-4318-9661-027a7a555239'::uuid)
+            Filter: ((venue_id IS NOT NULL) AND (received_at >= '2025-11-29 00:00:00+00'::timestamp with time zone) AND (received_at < '2026-11-30 00:00:00+00'::timestamp with time zone))
+            Heap Blocks: exact=1067
+            Buffers: shared hit=1087
+            ->  Bitmap Index Scan on idx_orders_partner_id (actual rows=24000 loops=1)
+                  Index Cond: (partner_id = '8b9d3eb2-7373-4318-9661-027a7a555239'::uuid)
+                  Buffers: shared hit=20
+    Planning:
+      Buffers: shared hit=1
+    Planning Time: 0.148 ms
+    Execution Time: 11.786 ms
+[PERF-L12E1] plan — grand livre de la partenaire sur un an
+    Finalize Aggregate (actual rows=1 loops=1)
+      Buffers: shared hit=298325 read=2
+      ->  Gather (actual rows=2 loops=1)
+            Workers Planned: 1
+            Workers Launched: 1
+            Buffers: shared hit=298325 read=2
+            ->  Partial Aggregate (actual rows=1 loops=2)
+                  Buffers: shared hit=298325 read=2
+                  ->  Nested Loop (actual rows=7804 loops=2)
+                        Buffers: shared hit=298325 read=2
+                        ->  Parallel Seq Scan on payments py (actual rows=36212 loops=2)
+                              Filter: ((payment_target)::text = 'ORDER'::text)
+                              Rows Removed by Filter: 1
+                              Buffers: shared hit=2215 read=1
+                        ->  Index Scan using idx_finance_ledger_payment on finance_ledger l (actual rows=0 loops=72424)
+                              Index Cond: (payment_id = py.id)
+                              Filter: ((entry_type = ANY ('{VENTE,REMBOURSEMENT}'::text[])) AND (created_at >= '2025-11-29 00:00:00+00'::timestamp with time zone) AND (created_at < '2026-11-30 00:00:00+00'::timestamp with time zone) AND (account_kind = 'ORGANISATEUR'::text) AND (partner_id = '8b9d3eb2-7373-4318-9661-027a7a555239'::uuid))
+                              Rows Removed by Filter: 1
+                              Buffers: shared hit=296110 read=1
+    Planning:
+      Buffers: shared hit=19
+    Planning Time: 0.397 ms
+    Execution Time: 74.308 ms
+[PERF-L12E1] plan — commandes de toute la plateforme sur un an
+    Finalize Aggregate (actual rows=1 loops=1)
+      Buffers: shared hit=5331
+      ->  Gather (actual rows=3 loops=1)
+            Workers Planned: 2
+            Workers Launched: 2
+            Buffers: shared hit=5331
+            ->  Partial Aggregate (actual rows=1 loops=3)
+                  Buffers: shared hit=5331
+                  ->  Parallel Seq Scan on orders o (actual rows=40000 loops=3)
+                        Filter: ((venue_id IS NOT NULL) AND (received_at >= '2025-11-29 00:00:00+00'::timestamp with time zone) AND (received_at < '2026-11-30 00:00:00+00'::timestamp with time zone))
+                        Buffers: shared hit=5331
+    Planning:
+      Buffers: shared hit=1
+    Planning Time: 0.175 ms
+    Execution Time: 29.299 ms
+[PERF-L12E1] plan — commandes de la partenaire sur 30 jours
+    Aggregate (actual rows=1 loops=1)
+      Buffers: shared hit=945
+      ->  Bitmap Heap Scan on orders o (actual rows=2020 loops=1)
+            Recheck Cond: ((partner_id = '8b9d3eb2-7373-4318-9661-027a7a555239'::uuid) AND (received_at >= '2026-10-30 03:01:37.779+00'::timestamp with time zone) AND (received_at < '2026-11-30 00:00:00+00'::timestamp with time zone) AND (venue_id IS NOT NULL))
+            Heap Blocks: exact=927
+            Buffers: shared hit=945
+            ->  Bitmap Index Scan on idx_orders_stats_partner (actual rows=2020 loops=1)
+                  Index Cond: ((partner_id = '8b9d3eb2-7373-4318-9661-027a7a555239'::uuid) AND (received_at >= '2026-10-30 03:01:37.779+00'::timestamp with time zone) AND (received_at < '2026-11-30 00:00:00+00'::timestamp with time zone))
+                  Buffers: shared hit=18
+    Planning:
+      Buffers: shared hit=1
+    Planning Time: 0.207 ms
+    Execution Time: 1.173 ms
+[PERF-L12E1] plan — commandes d’un établissement sur 30 jours
+    Aggregate (actual rows=1 loops=1)
+      Buffers: shared hit=477 read=11
+      ->  Bitmap Heap Scan on orders o (actual rows=1017 loops=1)
+            Recheck Cond: ((venue_id = '2583128a-18c1-4eae-b16b-1fb1d175017e'::uuid) AND (received_at >= '2026-10-30 03:01:37.779+00'::timestamp with time zone) AND (received_at < '2026-11-30 00:00:00+00'::timestamp with time zone))
+            Heap Blocks: exact=477
+            Buffers: shared hit=477 read=11
+            ->  Bitmap Index Scan on idx_orders_stats_venue (actual rows=1017 loops=1)
+                  Index Cond: ((venue_id = '2583128a-18c1-4eae-b16b-1fb1d175017e'::uuid) AND (received_at >= '2026-10-30 03:01:37.779+00'::timestamp with time zone) AND (received_at < '2026-11-30 00:00:00+00'::timestamp with time zone))
+                  Buffers: shared read=11
+    Planning:
+      Buffers: shared hit=1
+    Planning Time: 0.108 ms
+    Execution Time: 0.393 ms
+[PERF-L12E1] plan — grand livre de la partenaire sur 30 jours
+    Aggregate (actual rows=1 loops=1)
+      Buffers: shared hit=374
+      ->  Bitmap Heap Scan on finance_ledger l (actual rows=1309 loops=1)
+            Recheck Cond: ((partner_id = '8b9d3eb2-7373-4318-9661-027a7a555239'::uuid) AND (created_at >= '2026-10-30 03:01:37.779+00'::timestamp with time zone) AND (created_at < '2026-11-30 00:00:00+00'::timestamp with time zone) AND (account_kind = 'ORGANISATEUR'::text) AND (entry_type = ANY ('{VENTE,REMBOURSEMENT}'::text[])))
+            Heap Blocks: exact=365
+            Buffers: shared hit=374
+            ->  Bitmap Index Scan on idx_finance_ledger_stats_partner (actual rows=1309 loops=1)
+                  Index Cond: ((partner_id = '8b9d3eb2-7373-4318-9661-027a7a555239'::uuid) AND (created_at >= '2026-10-30 03:01:37.779+00'::timestamp with time zone) AND (created_at < '2026-11-30 00:00:00+00'::timestamp with time zone))
+                  Buffers: shared hit=9
+    Planning Time: 0.169 ms
+    Execution Time: 0.830 ms
+[PERF-L12E1] plan — filtres de l’administration (partenaires et établissements qui prennent des commandes)
+    Aggregate (actual rows=1 loops=1)
+      Buffers: shared hit=27
+      CTE used
+        ->  Recursive Union (actual rows=6 loops=1)
+              Buffers: shared hit=21
+              ->  Limit (actual rows=1 loops=1)
+                    Buffers: shared hit=3
+                    ->  Index Only Scan using idx_orders_venue_id on orders o_1 (actual rows=1 loops=1)
+                          Index Cond: (venue_id IS NOT NULL)
+                          Heap Fetches: 1
+                          Buffers: shared hit=3
+              ->  WorkTable Scan on used u (actual rows=1 loops=6)
+                    Filter: (venue_id IS NOT NULL)
+                    Rows Removed by Filter: 0
+                    Buffers: shared hit=18
+                    SubPlan 1
+                      ->  Limit (actual rows=1 loops=5)
+                            Buffers: shared hit=18
+                            ->  Index Only Scan using idx_orders_venue_id on orders o (actual rows=1 loops=5)
+                                  Index Cond: (venue_id > u.venue_id)
+                                  Heap Fetches: 4
+                                  Buffers: shared hit=18
+      ->  Nested Loop (actual rows=5 loops=1)
+            Buffers: shared hit=27
+            ->  Seq Scan on venues ve (actual rows=5 loops=1)
+                  Filter: (orders_open OR (ANY (id = (hashed SubPlan 3).col1)))
+                  Rows Removed by Filter: 30
+                  Buffers: shared hit=23
+                  SubPlan 3
+                    ->  CTE Scan on used u_1 (actual rows=5 loops=1)
+                          Filter: (venue_id IS NOT NULL)
+                          Rows Removed by Filter: 1
+                          Buffers: shared hit=21
+            ->  Memoize (actual rows=1 loops=5)
+                  Cache Key: ve.partner_id
+                  Cache Mode: logical
+                  Hits: 3  Misses: 2  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                  Buffers: shared hit=4
+                  ->  Index Only Scan using partners_pkey on partners pa (actual rows=1 loops=2)
+                        Index Cond: (id = ve.partner_id)
+                        Heap Fetches: 2
+                        Buffers: shared hit=4
+    Planning:
+      Buffers: shared hit=3
+    Planning Time: 0.297 ms
+    Execution Time: 0.144 ms
+[PERF-L12E1] établissements à surveiller, plateforme, un an : 115 ms
+[PERF-L12E1] chiffres clés, plateforme, un an : 227 ms
+[PERF-L12E1] détail, plateforme, un an : 678 ms
+# Subtest: Lot 12e-1 — performance sur un an
+    # Subtest: 120 000 commandes : chaque écran répond dans les seuils ; plans d’exécution imprimés
+    ok 1 - 120 000 commandes : chaque écran répond dans les seuils ; plans d’exécution imprimés
+      ---
+      duration_ms: 35687.050256
+      type: 'test'
+      ...
+    1..1
+ok 1 - Lot 12e-1 — performance sur un an
+  ---
+  duration_ms: 37127.176816
+  type: 'suite'
+  ...
+[INVARIANT] l12e1-perf — avant purge (held = réservations ACTIVE) : 0 violation(s)
+[INVARIANT] l12e1-perf — purge des réservations échues : {"expired":0}
+[INVARIANT] l12e1-perf — après purge (held = réservations non échues) : 0 violation(s)
+[INVARIANT-FIN] l12e1-perf — (d)(e)(f) : 0 violation(s)
+[INVARIANT-ACCES] l12e1-perf — (g)(h)(i) : 0 violation(s)
+[INVARIANT-CYCLE] l12e1-perf — cron events_finish_overdue : 0 événement(s) passé(s) à TERMINE
+[INVARIANT-CYCLE] l12e1-perf — (j)(k)(l) : 0 violation(s)
+[notifications] Canal push désactivé : variables VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY et VAPID_SUBJECT absentes. Les notifications partent dans l'application et par SMS.
+[INVARIANT-NOTIF] l12e1-perf — envoyeur : 157 ligne(s) réservée(s), 0 reprise(s)
+[INVARIANT-NOTIF] l12e1-perf — (m)(n)(o) : 0 violation(s)
+[INVARIANT-TERRAIN] l12e1-perf — (p)(q) : 0 violation(s)
+[INVARIANT-RECETTE] l12e1-perf — (r)(s)(t) : 0 violation(s)
+[INVARIANT-LOT9] l12e1-perf — (t)(u)(v) : 0 violation(s)
+[INVARIANT-LOT9BIS] l12e1-perf — (w) : 0 violation(s)
+[INVARIANT-LOT9TER] l12e1-perf — (x) : 0 violation(s)
+[INVARIANT-LOT9QUATER] l12e1-perf — (q) : 0 violation(s)
+[INVARIANT-LOT9QUINQUIES] l12e1-perf — (p) : 0 violation(s)
+[INVARIANT-FINITION1] l12e1-perf — (f) : 0 violation(s)
+[INVARIANT-FINITION3A] l12e1-perf : 0 violation(s)
+[INVARIANT-FINITION3B] l12e1-perf — (h1) : 0 violation(s)
+[INVARIANT-FINITION3D] l12e1-perf — (i1) : 0 violation(s)
+[INVARIANT-LOT10A] l12e1-perf — (h1)(h2)(h3)(h4) : 0 violation(s)
+[INVARIANT-LOT11A] l12e1-perf — (t1)(t2)(t3)(t4)(t5)(t6) : 0 violation(s)
+[INVARIANT-LOT12A] l12e1-perf — (o1)(o2)(o3)(o4)(o5)(o6)(o7) : 0 violation(s)
+1..1
+# tests 1
+# suites 1
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 38373.49758
+
+━━━ tests/parcours/l12e1-statistiques.test.ts ━━━
+TAP version 13
+# Subtest: A. Accès
+    # Subtest: anon, client, autre partenaire, identifiant mal formé, administrateur sans payments.read : refusés ; REST fermée
+    ok 1 - anon, client, autre partenaire, identifiant mal formé, administrateur sans payments.read : refusés ; REST fermée
+      ---
+      duration_ms: 136.573023
+      type: 'test'
+      ...
+    1..1
+ok 1 - A. Accès
+  ---
+  duration_ms: 2614.571288
+  type: 'suite'
+  ...
+# Subtest: B. Chiffres de la partenaire
+    # Subtest: comptes, issues, répartitions, plats, livreurs, temps ; un établissement seul ; ni client, ni partenaire B
+    ok 1 - comptes, issues, répartitions, plats, livreurs, temps ; un établissement seul ; ni client, ni partenaire B
+      ---
+      duration_ms: 78.071427
+      type: 'test'
+      ...
+    1..1
+ok 2 - B. Chiffres de la partenaire
+  ---
+  duration_ms: 78.206389
+  type: 'suite'
+  ...
+# Subtest: C. Égalité avec la finance (au franc près)
+    # Subtest: ventes, reprises, net = routes de la finance et grand livre ; remboursements ; courbe = total ; administration
+    ok 1 - ventes, reprises, net = routes de la finance et grand livre ; remboursements ; courbe = total ; administration
+      ---
+      duration_ms: 231.7266
+      type: 'test'
+      ...
+    1..1
+ok 3 - C. Égalité avec la finance (au franc près)
+  ---
+  duration_ms: 231.961042
+  type: 'suite'
+  ...
+# Subtest: D. P1 — remboursement à la charge d’Event Village
+    # Subtest: les ventes de l’établissement ne baissent pas ; la part d’Event Village est montrée
+    ok 1 - les ventes de l’établissement ne baissent pas ; la part d’Event Village est montrée
+      ---
+      duration_ms: 82.984428
+      type: 'test'
+      ...
+    1..1
+ok 4 - D. P1 — remboursement à la charge d’Event Village
+  ---
+  duration_ms: 83.18522
+  type: 'suite'
+  ...
+# Subtest: E. Fuseau de Dakar
+    # Subtest: commande à 23 h 30 la veille et à 0 h 30 le jour même : chacune dans son jour et son heure, quel que soit le fuseau de la session
+    ok 1 - commande à 23 h 30 la veille et à 0 h 30 le jour même : chacune dans son jour et son heure, quel que soit le fuseau de la session
+      ---
+      duration_ms: 272.643211
+      type: 'test'
+      ...
+    1..1
+ok 5 - E. Fuseau de Dakar
+  ---
+  duration_ms: 272.927898
+  type: 'suite'
+  ...
+# Subtest: F. Périodes
+    # Subtest: vide, 366 jours acceptés, 367 refusés, inversée, future, inconnue
+    ok 1 - vide, 366 jours acceptés, 367 refusés, inversée, future, inconnue
+      ---
+      duration_ms: 155.214647
+      type: 'test'
+      ...
+    1..1
+ok 6 - F. Périodes
+  ---
+  duration_ms: 155.344712
+  type: 'suite'
+  ...
+# Subtest: G. Relevé tableur
+    # Subtest: partenaire et administration : vrai .xlsx, en français, montants en F CFA, sans code, identifiant ni donnée de client
+    ok 1 - partenaire et administration : vrai .xlsx, en français, montants en F CFA, sans code, identifiant ni donnée de client
+      ---
+      duration_ms: 48.588722
+      type: 'test'
+      ...
+    1..1
+ok 7 - G. Relevé tableur
+  ---
+  duration_ms: 48.714811
+  type: 'suite'
+  ...
+[INVARIANT] l12e1-statistiques — avant purge (held = réservations ACTIVE) : 0 violation(s)
+[INVARIANT] l12e1-statistiques — purge des réservations échues : {"expired":0}
+[INVARIANT] l12e1-statistiques — après purge (held = réservations non échues) : 0 violation(s)
+[INVARIANT-FIN] l12e1-statistiques — (d)(e)(f) : 0 violation(s)
+[INVARIANT-ACCES] l12e1-statistiques — (g)(h)(i) : 0 violation(s)
+[INVARIANT-CYCLE] l12e1-statistiques — cron events_finish_overdue : 0 événement(s) passé(s) à TERMINE
+[INVARIANT-CYCLE] l12e1-statistiques — (j)(k)(l) : 0 violation(s)
+[notifications] Canal push désactivé : variables VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY et VAPID_SUBJECT absentes. Les notifications partent dans l'application et par SMS.
+[INVARIANT-NOTIF] l12e1-statistiques — envoyeur : 186 ligne(s) réservée(s), 0 reprise(s)
+[INVARIANT-NOTIF] l12e1-statistiques — (m)(n)(o) : 0 violation(s)
+[INVARIANT-TERRAIN] l12e1-statistiques — (p)(q) : 0 violation(s)
+[INVARIANT-RECETTE] l12e1-statistiques — (r)(s)(t) : 0 violation(s)
+[INVARIANT-LOT9] l12e1-statistiques — (t)(u)(v) : 0 violation(s)
+[INVARIANT-LOT9BIS] l12e1-statistiques — (w) : 0 violation(s)
+[INVARIANT-LOT9TER] l12e1-statistiques — (x) : 0 violation(s)
+[INVARIANT-LOT9QUATER] l12e1-statistiques — (q) : 0 violation(s)
+[INVARIANT-LOT9QUINQUIES] l12e1-statistiques — (p) : 0 violation(s)
+[INVARIANT-FINITION1] l12e1-statistiques — (f) : 0 violation(s)
+[INVARIANT-FINITION3A] l12e1-statistiques : 0 violation(s)
+[INVARIANT-FINITION3B] l12e1-statistiques — (h1) : 0 violation(s)
+[INVARIANT-FINITION3D] l12e1-statistiques — (i1) : 0 violation(s)
+[INVARIANT-LOT10A] l12e1-statistiques — (h1)(h2)(h3)(h4) : 0 violation(s)
+[INVARIANT-LOT11A] l12e1-statistiques — (t1)(t2)(t3)(t4)(t5)(t6) : 0 violation(s)
+[INVARIANT-LOT12A] l12e1-statistiques — (o1)(o2)(o3)(o4)(o5)(o6)(o7) : 0 violation(s)
+1..7
+# tests 7
+# suites 7
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4547.185533
+
+━━━ tests/schema/migration-lot12e1-rejouable.test.ts ━━━
+TAP version 13
+# Subtest: Lot 12e-1 — migration des statistiques
+    # Subtest: une migration, 20270105…, après toutes celles de main
+    ok 1 - une migration, 20270105…, après toutes celles de main
+      ---
+      duration_ms: 3.108698
+      type: 'test'
+      ...
+    # Subtest: fonctions nouvelles seulement (aucune recopie) ; aucune écriture de données, de droit de table ni de règle
+    ok 2 - fonctions nouvelles seulement (aucune recopie) ; aucune écriture de données, de droit de table ni de règle
+      ---
+      duration_ms: 29.994587
+      type: 'test'
+      ...
+    # Subtest: rejouée deux fois de plus sans erreur ; droits et index en base
+    ok 3 - rejouée deux fois de plus sans erreur ; droits et index en base
+      ---
+      duration_ms: 43.467006
+      type: 'test'
+      ...
+    1..3
+ok 1 - Lot 12e-1 — migration des statistiques
+  ---
+  duration_ms: 77.577631
+  type: 'suite'
+  ...
+1..1
+# tests 3
+# suites 1
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 89.115411
+
+━━━ tests/parcours/l12e1-statique.test.ts ━━━
+TAP version 13
+# Subtest: Lot 12e-1 — contrôles sans base
+    # Subtest: S1 — aucune lecture REST ni calcul de montant ; gardes des routes
+    ok 1 - S1 — aucune lecture REST ni calcul de montant ; gardes des routes
+      ---
+      duration_ms: 3.266026
+      type: 'test'
+      ...
+    # Subtest: S2 — aucune bibliothèque de graphiques ; SVG maison sur les jetons
+    ok 2 - S2 — aucune bibliothèque de graphiques ; SVG maison sur les jetons
+      ---
+      duration_ms: 2.058104
+      type: 'test'
+      ...
+    # Subtest: S3 — les fonctions du lot ne lisent aucune donnée de client
+    ok 3 - S3 — les fonctions du lot ne lisent aucune donnée de client
+      ---
+      duration_ms: 0.997364
+      type: 'test'
+      ...
+    # Subtest: S4 — écrans dans la liste du système de design ; administration dans le contrôle responsive général, partenaire exclue (spec du lot)
+    ok 4 - S4 — écrans dans la liste du système de design ; administration dans le contrôle responsive général, partenaire exclue (spec du lot)
+      ---
+      duration_ms: 0.380825
+      type: 'test'
+      ...
+    # Subtest: S5 — phrases et conseils
+    ok 5 - S5 — phrases et conseils
+      ---
+      duration_ms: 0.935271
+      type: 'test'
+      ...
+    # Subtest: S6 — fichier tableur : CRC, échappement, aucune formule
+    ok 6 - S6 — fichier tableur : CRC, échappement, aucune formule
+      ---
+      duration_ms: 2.551808
+      type: 'test'
+      ...
+    1..6
+ok 1 - Lot 12e-1 — contrôles sans base
+  ---
+  duration_ms: 11.000932
+  type: 'suite'
+  ...
+1..1
+# tests 6
+# suites 1
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 30.760242
+
+
+═══════════════════ RÉCAPITULATIF ═══════════════════
+Suite                                             Statut   Durée     Code  Journal
+tests/parcours/l12e1-perf.test.ts                 PASS     39.0s     0     .test-logs/tests__parcours__l12e1-perf.test.ts.log
+tests/parcours/l12e1-statistiques.test.ts         PASS     5.2s      0     .test-logs/tests__parcours__l12e1-statistiques.test.ts.log
+tests/schema/migration-lot12e1-rejouable.test.ts  PASS     390ms     0     .test-logs/tests__schema__migration-lot12e1-rejouable.test.ts.log
+tests/parcours/l12e1-statique.test.ts             PASS     322ms     0     .test-logs/tests__parcours__l12e1-statique.test.ts.log
+──────────────────────────────────────────────────────
+TOTAL : 4 suite(s) — 4 réussie(s), 0 en échec, 0 expirée(s)
+
+═══════════════ ci-rapide › résumé ═══════════════
+suites citées : tests/parcours/l12e1-perf.test.ts tests/parcours/l12e1-statistiques.test.ts tests/schema/migration-lot12e1-rejouable.test.ts tests/parcours/l12e1-statique.test.ts
+typecheck  OK     code 0   40 s
+lint       OK     code 0   13 s
+tests      OK     code 0   45 s
