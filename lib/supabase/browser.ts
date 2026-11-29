@@ -11,7 +11,9 @@
  *    les autres onglets) ; tout de suite si le jeton du cookie arrive à échéance ou si le cookie est illisible ;
  *  - par le temps réel (hooks/useRealtimeRefresh.ts, scanner), après l'affichage ;
  *  - par les écrans de connexion (formulaire, code, mot de passe oublié, inscription) au moment du geste.
- * Le service worker garde ce morceau pour la page hors ligne (public/sw.js, lien de préchargement de /billet/hors-ligne).
+ * Hors ligne : rien n'est demandé sans réseau (lib/auth/auth-state.ts attend « online »). Le service worker ne garde PAS
+ * ce morceau (public/sw.js ne garde que les morceaux cités par le HTML de /billet/hors-ligne) : la page hors ligne n'en a
+ * pas besoin (e2e terrain n° 13).
  */
 import { warmWhenIdle } from '@/lib/ui/warm-when-idle';
 

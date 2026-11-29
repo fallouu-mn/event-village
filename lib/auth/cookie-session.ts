@@ -44,8 +44,9 @@ function parseCookies(header: string): Map<string, string> {
         if (eq < 0) continue;
         const name = part.slice(0, eq).trim();
         if (!name || out.has(name)) continue;
+        // CV poids 2 (T2) : pas de retrait des guillemets. @supabase/ssr lit la valeur telle quelle (une valeur entre
+        // guillemets lui est illisible) : même lecture, jamais un compte que la bibliothèque ne lirait pas.
         let value = part.slice(eq + 1).trim();
-        if (value.startsWith('"') && value.endsWith('"') && value.length >= 2) value = value.slice(1, -1);
         if (value.includes('%')) {
             try {
                 value = decodeURIComponent(value);
