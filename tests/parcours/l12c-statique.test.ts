@@ -73,7 +73,7 @@ describe('l12c — contrôles sans base', () => {
         for (const name of RECOPIED) {
             const defs = definitions('public', name);
             const mainDef = defs.filter((d) => d.file < FIRST_12C).at(-1);
-            const lotDefs = defs.filter((d) => d.file >= FIRST_12C);
+            const lotDefs = defs.filter((d) => d.file >= FIRST_12C && d.file < '20261226'); // lot 13-0 : borne haute de lotFiles (12c : 20261224000001 à 005)
             assert.ok(mainDef, `${name} : aucune définition avant le lot`);
             assert.equal(lotDefs.length, 1, `${name} : une seule recopie dans le lot (${lotDefs.map((d) => d.file).join(', ')})`);
             const expected = name === 'order_quote_compute' ? '20261130000004_l12a_devis_commande.sql' : '20261130000002_l12a_catalogue.sql';
