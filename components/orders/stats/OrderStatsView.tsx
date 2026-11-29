@@ -22,7 +22,7 @@ import { ColumnChart, HeatChart, RankBars, SplitBar, type BarPoint } from './Sta
 import {
     PERIOD_CHOICES, WATCH_FLAG_LABELS, WEEKDAYS, WEEKDAYS_SHORT, bucketLabel, bucketLongLabel, changeSentence, hourLabel,
     isIsoDay, partnerAdvice, peakSentence, periodLabel, periodParam, plural, trendOf, weekdayName,
-    type Advice, type OrderStats, type StatsCourier, type StatsPeriodKind, type StatsWatchItem,
+    type Advice, type OrderStats, type StatsCourier, type StatsPartnerOption, type StatsPeriodKind, type StatsWatchItem,
 } from '@/lib/orders/stats-types';
 
 /**
@@ -202,6 +202,58 @@ function AdviceList({ items }: { items: Advice[] }) {
     );
 }
 
+// ── Recherche d'une partenaire (administration ; T2 : au lieu d'une liste coupée) ─────────────────────────────────
+function PartnerPicker({ selectedId, selectedName, onChoose }: { selectedId: string; selectedName: string | null; onChoose: (id: string) => void }) {
+    const [q, setQ] = useState('');
+    const [results, setResults] = useState<StatsPartnerOption[] | null>(null);
+    const [searchError, setSearchError] = useState<string | null>(null);
+    const seqRef = useRef(0);
+
+    useEffect(() => {
+        const text = q.trim();
+        if (text.length < 2) { setResults(null); setSearchError(null); return undefined; }
+        const mine = ++seqRef.current;
+        const timer = window.setTimeout(() => {
+            fetchJson<{ partners: StatsPartnerOption[] }>(`/api/admin/orders/stats/partenaires?${new URLSearchParams({ q: text }).toString()}`)
+                .then((body) => { if (mine === seqRef.current) { setResults(body.partners); setSearchError(null); } })
+                .catch((err) => { if (mine === seqRef.current) setSearchError(errorMessage(err, 'Recherche momentanément indisponible.')); });
+        }, 300);
+        return () => window.clearTimeout(timer);
+    }, [q]);
+
+    if (selectedId) {
+        return (
+            <div className="flex min-w-0 flex-col gap-1.5">
+                <p className="text-sm font-semibold text-foreground-strong">Partenaire</p>
+                <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2">
+                    <span className="min-w-0 break-words text-base text-foreground-strong" data-testid="partenaire-choisie">{selectedName ?? 'Partenaire choisie'}</span>
+                    <Button variant="ghost" size="sm" onClick={() => onChoose('')}>Toutes les partenaires</Button>
+                </div>
+            </div>
+        );
+    }
+    return (
+        <div className="flex min-w-0 flex-col gap-2">
+            <TextInput id="stats-partenaire" label="Partenaire" type="search" value={q} onChange={(e) => setQ(e.target.value)}
+                hint="Toutes les partenaires ; tapez au moins deux lettres d’un nom pour en choisir une" autoComplete="off" />
+            {searchError && <p role="alert" className="text-sm text-danger-text">{searchError}</p>}
+            {results && (
+                results.length === 0
+                    ? <p className="text-sm text-muted-foreground" aria-live="polite">Aucune partenaire ne porte ce nom.</p>
+                    : (
+                        <ul className="flex flex-col gap-1" aria-label="Partenaires trouvées">
+                            {results.map((r) => (
+                                <li key={r.id}>
+                                    <Button variant="secondary" size="sm" fullWidth className="justify-start" onClick={() => onChoose(r.id)}>{r.name}</Button>
+                                </li>
+                            ))}
+                        </ul>
+                    )
+            )}
+        </div>
+    );
+}
+
 // ── Squelette (même gabarit que l'écran chargé) ─────────────────────────────────────────────────────────────────
 function StatsSkeleton() {
     return (
@@ -244,6 +296,10 @@ export function OrderStatsView({ audience, initial }: { audience: StatsAudience;
     const [error, setError] = useState<string | null>(null);
     const [exporting, setExporting] = useState(false);
     const [exportError, setExportError] = useState<string | null>(null);
+    // « Voir plus » (correctifs après contre-vérification, T2) : listes de l'écran jusqu'à 500 lignes ; remis à zéro à chaque
+    // changement de période ou de périmètre
+    const [more, setMore] = useState(false);
+    const moreRef = useRef(false);
     const seq = useRef(0);
 
     const query = useCallback((p: StatsPeriodKind, f: string, t: string, v: string, pa: string): URLSearchParams => {
@@ -254,12 +310,16 @@ export function OrderStatsView({ audience, initial }: { audience: StatsAudience;
         return sp;
     }, [audience]);
 
-    const load = useCallback(async (p: StatsPeriodKind, f: string, t: string, v: string, pa: string) => {
+    const load = useCallback(async (p: StatsPeriodKind, f: string, t: string, v: string, pa: string, wantMore = false) => {
         const mine = ++seq.current;
+        moreRef.current = wantMore;
+        setMore(wantMore);
         setLoading(true);
         setError(null);
         try {
-            const body = await fetchJson<{ stats: OrderStats }>(`${base}?${query(p, f, t, v, pa).toString()}`);
+            const sp = query(p, f, t, v, pa);
+            if (wantMore) sp.set('plus', '1');
+            const body = await fetchJson<{ stats: OrderStats }>(`${base}?${sp.toString()}`);
             if (mine === seq.current) setStats(body.stats);
         } catch (err) {
             if (mine === seq.current) setError(errorMessage(err, 'Statistiques momentanément indisponibles.'));
@@ -315,6 +375,8 @@ export function OrderStatsView({ audience, initial }: { audience: StatsAudience;
         syncUrl(period, from, to, '', pa, tab);
         void load(period, from, to, '', pa);
     };
+
+    const showMore = () => { void load(period, from, to, venueId, partnerId, true); };
 
     const chooseTab = (t: string) => {
         const k = t as TabKey;
@@ -387,8 +449,7 @@ export function OrderStatsView({ audience, initial }: { audience: StatsAudience;
                 {(audience === 'admin' || venues.length > 1 || venueId) && (
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         {audience === 'admin' && (
-                            <Select id="stats-partenaire" label="Partenaire" value={partnerId} onChange={(e) => choosePartner(e.target.value)}
-                                options={[{ value: '', label: 'Toutes les partenaires' }, ...(s?.filters ?? []).map((p) => ({ value: p.id, label: p.name }))]} />
+                            <PartnerPicker selectedId={partnerId} selectedName={partnerId ? s?.scope.partner_name ?? null : null} onChoose={choosePartner} />
                         )}
                         {(audience === 'partner' || partnerId) && (
                             <Select id="stats-etablissement" label="Établissement" value={venueId} onChange={(e) => chooseVenue(e.target.value)}
@@ -415,7 +476,7 @@ export function OrderStatsView({ audience, initial }: { audience: StatsAudience;
                         <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-2 xs:gap-3">
                             <KeyFigure testId="chiffre-ventes" label="Ventes en ligne" value={s.figures.online_net} format={formatFcfa} change={s.changes.online_net}
                                 kind={s.period.kind} icon={<TrendingUp size={18} />}
-                                note={s.figures.taken_back > 0 ? `Après ${formatFcfa(s.figures.taken_back)} repris pour des remboursements.` : undefined} />
+                                note={salesNote(s, audience)} />
                             <KeyFigure testId="chiffre-commandes" label="Commandes" value={s.figures.orders} format={formatInteger} change={s.changes.orders}
                                 kind={s.period.kind} icon={<ShoppingBag size={18} />}
                                 note={`${formatInteger(s.figures.handed)} ${plural(s.figures.handed, 'remise', 'remises')} au client.`} />
@@ -442,10 +503,10 @@ export function OrderStatsView({ audience, initial }: { audience: StatsAudience;
                         ) : (
                             <>
                                 {tab === 'ensemble' && <Overview s={s} audience={audience} />}
-                                {tab === 'surveiller' && s.watch && <Watch s={s} />}
-                                {tab === 'plats' && <Dishes s={s} audience={audience} />}
+                                {tab === 'surveiller' && s.watch && <Watch s={s} more={more} onMore={showMore} />}
+                                {tab === 'plats' && <Dishes s={s} audience={audience} more={more} onMore={showMore} />}
                                 {tab === 'heures' && <Hours s={s} audience={audience} />}
-                                {tab === 'livreurs' && <Couriers s={s} audience={audience} />}
+                                {tab === 'livreurs' && <Couriers s={s} audience={audience} more={more} onMore={showMore} />}
                             </>
                         )}
                     </div>
@@ -538,12 +599,22 @@ function Overview({ s, audience }: { s: OrderStats; audience: StatsAudience }) {
                     <dl>
                         <Row label="Ventes en ligne" value={formatFcfa(s.figures.online_sales)} />
                         <Row label="Repris pour des remboursements" value={formatFcfa(s.figures.taken_back)} />
-                        <Row label="dont en créance, à compenser sur vos prochains gains" value={formatFcfa(s.figures.taken_back_debt ?? 0)} />
+                        {(s.figures.taken_back_debt ?? 0) > 0 && (
+                            <Row label={audience === 'partner' ? 'À reprendre sur vos prochaines ventes' : 'À reprendre sur les prochaines ventes des établissements'}
+                                hint="Le solde ne suffisait pas au moment du remboursement" value={formatFcfa(s.figures.taken_back_debt ?? 0)} />
+                        )}
                         <Row label="Ventes en ligne nettes" value={formatFcfa(s.figures.online_net)} strong />
                         <Row label="Espèces reçues à la remise" hint="Hors Event Village" value={formatFcfa(s.figures.cash)} />
                         <Row label="Remboursés aux clients" value={`${formatFcfa(s.figures.refunded)} · ${formatInteger(s.figures.refunds)}`} />
                         <Row label={audience === 'partner' ? 'dont repris sur vos ventes' : 'dont repris sur les établissements'} value={formatFcfa(s.figures.refunded_taken_back)} />
+                        {(s.figures.refunded_debt ?? 0) > 0 && (
+                            <Row label={audience === 'partner' ? 'dont à reprendre sur vos prochaines ventes' : 'dont à reprendre sur les prochaines ventes'} value={formatFcfa(s.figures.refunded_debt ?? 0)} />
+                        )}
                         <Row label="dont pris en charge par Event Village" value={formatFcfa(s.figures.refunded_by_event_village)} />
+                        {audience === 'admin' && s.orphans && s.orphans.payments > 0 && (
+                            <Row label="Paiements remboursés sans commande" hint="Payés trop tard ou deux fois : rendus aux clients, jamais des ventes"
+                                value={`${formatFcfa(s.orphans.refunded)} · ${formatInteger(s.orphans.payments)}`} />
+                        )}
                     </dl>
                     <p className="text-sm text-muted-foreground">Les montants sont datés du jour où l’argent bouge ; les commandes, du jour où elles sont reçues.</p>
                 </Panel>
@@ -552,7 +623,30 @@ function Overview({ s, audience }: { s: OrderStats; audience: StatsAudience }) {
     );
 }
 
-function Dishes({ s, audience }: { s: OrderStats; audience: StatsAudience }) {
+/** « 5 plats sur 1 240 » et « Voir plus » (T2) ; au plus large, renvoie au relevé. */
+function MoreLine({ shown, total, what, more, onMore }: { shown: number; total: number; what: string; more: boolean; onMore: () => void }) {
+    if (shown >= total) return null;
+    return (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+            <p className="text-sm tabular-nums text-muted-foreground">
+                {more ? `${formatInteger(shown)} ${what} sur ${formatInteger(total)} : le relevé les donne toutes.` : `${formatInteger(shown)} ${what} sur ${formatInteger(total)}.`}
+            </p>
+            {!more && <Button variant="secondary" size="sm" onClick={onMore}>Voir plus</Button>}
+        </div>
+    );
+}
+
+/** Phrase sous les ventes en ligne : reprises passées et reprises à faire (T1b). */
+function salesNote(s: OrderStats, audience: StatsAudience): string | undefined {
+    const debt = s.figures.taken_back_debt ?? 0;
+    if (s.figures.taken_back <= 0 && debt <= 0) return undefined;
+    const parts: string[] = [];
+    if (s.figures.taken_back > 0) parts.push(`${formatFcfa(s.figures.taken_back)} repris pour des remboursements`);
+    if (debt > 0) parts.push(`${formatFcfa(debt)} à reprendre sur ${audience === 'partner' ? 'vos' : 'les'} prochaines ventes`);
+    return `Après ${parts.join(' et ')}.`;
+}
+
+function Dishes({ s, audience, more, onMore }: { s: OrderStats; audience: StatsAudience; more: boolean; onMore: () => void }) {
     const p = s.detail.products;
     const withVenue = audience === 'admin' && !s.scope.venue_id;
     const top = p.top[0];
@@ -567,6 +661,7 @@ function Dishes({ s, audience }: { s: OrderStats; audience: StatsAudience }) {
                         primary: `${formatInteger(x.quantity)} vendus`, secondary: formatFcfa(x.amount),
                     }))} />
                 )}
+                <MoreLine shown={p.top.length} total={p.sold} what={plural(p.sold, 'plat', 'plats')} more={more} onMore={onMore} />
             </Panel>
             {p.low.length > 0 && (
                 <Panel title="Les moins vendus" icon={<ArrowDownRight size={18} />} testId="stats-plats-moins">
@@ -581,8 +676,8 @@ function Dishes({ s, audience }: { s: OrderStats; audience: StatsAudience }) {
                     takeaway={`${formatInteger(p.unsold)} ${plural(p.unsold, 'plat en vente n’a', 'plats en vente n’ont')} reçu aucune commande.`}>
                     <ul className="flex flex-wrap gap-2">
                         {p.unsold_names.map((name) => <li key={name} className="rounded-full border border-border bg-muted px-3 py-1.5 text-sm text-foreground">{name}</li>)}
-                        {p.unsold > p.unsold_names.length && <li className="px-1 py-1.5 text-sm tabular-nums text-muted-foreground">{`et ${formatInteger(p.unsold - p.unsold_names.length)} autres`}</li>}
                     </ul>
+                    <MoreLine shown={p.unsold_names.length} total={p.unsold} what={plural(p.unsold, 'plat jamais commandé', 'plats jamais commandés')} more={more} onMore={onMore} />
                     {audience === 'partner' && <LinkButton href="/partner/products" variant="secondary" size="sm" className="self-start">Ouvrir le catalogue</LinkButton>}
                 </Panel>
             )}
@@ -614,7 +709,7 @@ function Hours({ s, audience }: { s: OrderStats; audience: StatsAudience }) {
     );
 }
 
-function Couriers({ s, audience }: { s: OrderStats; audience: StatsAudience }) {
+function Couriers({ s, audience, more, onMore }: { s: OrderStats; audience: StatsAudience; more: boolean; onMore: () => void }) {
     const list = s.detail.couriers;
     const columns: DataColumn<StatsCourier>[] = [
         { key: 'name', header: 'Livreur', render: (c) => <span className="font-semibold text-foreground-strong">{c.name}</span>, hideOnCard: true },
@@ -638,12 +733,13 @@ function Couriers({ s, audience }: { s: OrderStats; audience: StatsAudience }) {
                 empty={<EmptyState icon={<Bike size={28} />} title="Aucune livraison sur la période"
                     description={audience === 'partner' ? 'Les livraisons de vos livreurs apparaîtront ici.' : 'Les livraisons des livreurs apparaîtront ici.'}
                     actionLabel={audience === 'partner' ? 'Gérer mes livreurs' : undefined} actionHref={audience === 'partner' ? '/partner/orders/livreurs' : undefined} />} />
+            <MoreLine shown={list.length} total={s.detail.couriers_total ?? list.length} what={plural(s.detail.couriers_total ?? list.length, 'livreur', 'livreurs')} more={more} onMore={onMore} />
             <p className="text-sm text-muted-foreground">En retard : remise plus de 10 minutes après l’heure prévue. Espèces : reste payé à la remise et encaissé par le livreur.</p>
         </Panel>
     );
 }
 
-function Watch({ s }: { s: OrderStats }) {
+function Watch({ s, more, onMore }: { s: OrderStats; more: boolean; onMore: () => void }) {
     const w = s.watch!;
     const columns: DataColumn<StatsWatchItem>[] = [
         {
@@ -681,6 +777,7 @@ function Watch({ s }: { s: OrderStats }) {
             <DataList items={w.items} columns={columns} getKey={(v) => v.venue_id} caption="Établissements, ceux qui posent problème en tête"
                 cardTitle={(v) => `${v.venue_name} · ${v.partner_name}`} breakpoint="xl"
                 empty={<EmptyState icon={<Store size={28} />} title="Aucune commande sur la période" description="Les établissements apparaîtront ici dès leurs premières commandes." />} />
+            <MoreLine shown={w.items.length} total={w.venues} what={plural(w.venues, 'établissement', 'établissements')} more={more} onMore={onMore} />
             <p className="text-sm text-muted-foreground">
                 {`Signalé à partir de ${w.min_orders} commandes : refus ou annulations par l’établissement ${w.thresholds.cancelled_pct} % et plus, sans réponse ${w.thresholds.no_response_pct} % et plus, clients absents ${w.thresholds.absent_pct} % et plus, signalements ${w.thresholds.issues_pct} % et plus.`}
             </p>

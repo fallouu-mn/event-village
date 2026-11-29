@@ -25,14 +25,16 @@ export interface StatsFigures {
     handed: number;
     basket: number;
     online_sales: number;
-    /** Reprises sur l'établissement : grand livre + créance (correctifs après contre-vérification, T1b). */
+    /** Reprises sur l'établissement réellement passées au grand livre (correctifs après contre-vérification, T1b). */
     taken_back: number;
-    /** Part des reprises partie en créance, à compenser sur les prochains gains (T1b). */
+    /** Reprises parties en créance, à reprendre sur les prochaines ventes (T1b) ; déduites des ventes nettes. */
     taken_back_debt?: number;
     online_net: number;
     refunds: number;
     refunded: number;
     refunded_taken_back: number;
+    /** Part des remboursements de la période partie en créance (T1b). */
+    refunded_debt?: number;
     refunded_by_event_village: number;
     cash: number;
 }
@@ -142,6 +144,8 @@ export interface OrderStats {
     changes: StatsChanges;
     detail: StatsDetail;
     watch?: StatsWatch;
+    /** Administration seulement (T1a) : paiements de commande remboursés sans avoir été une vente. */
+    orphans?: { payments: number; refunded: number };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

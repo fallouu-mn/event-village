@@ -6,7 +6,7 @@
 import { NextResponse } from 'next/server';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { releaseQuota, reserveQuota, type QuotaRule } from '@/lib/security/quota';
-import { PERIOD_CHOICES, type OrderStats } from '@/lib/orders/stats-types';
+import { PERIOD_CHOICES, type OrderStats, type StatsPartnerOption } from '@/lib/orders/stats-types';
 
 export interface StatsQuery {
     period: string;
@@ -14,6 +14,8 @@ export interface StatsQuery {
     to: string | null;
     venueId: string | null;
     partnerId: string | null;
+    /** « Voir plus » (correctifs après contre-vérification, T2) : listes de l'écran jusqu'à 500 lignes. */
+    more: boolean;
 }
 
 /** ?periode=aujourdhui|7j|30j|mois|dates&du=AAAA-MM-JJ&au=AAAA-MM-JJ&etablissement=…&partenaire=… */
@@ -33,20 +35,21 @@ export function statsQuery(sp: URLSearchParams): StatsQuery {
         to: kind === 'DATES' ? au : null,
         venueId: id(sp.get('etablissement')),
         partnerId: id(sp.get('partenaire')),
+        more: sp.get('plus') === '1',
     };
 }
 
 export type StatsResult = { ok: true; stats: OrderStats } | { ok: false; code: string; message: string; retryAfterSeconds?: number };
 
 /**
- * Correctifs après contre-vérification (T3) : quota par compte, mécanisme existant (public.quota_reserve, lib/security/quota.ts) :
- * 30 statistiques et 10 relevés par minute. Seules les statistiques SERVIES comptent : une demande refusée par la base
+ * Correctifs après contre-vérification (T3, décision du 29/11) : quota par compte, mécanisme existant (public.quota_reserve,
+ * lib/security/quota.ts) : 300 consultations et 20 relevés par heure. Seules les statistiques SERVIES comptent : une demande refusée par la base
  * (période invalide ou trop longue, établissement d'autrui, droit manquant) rend son unité (quota_release), elle ne coûte
  * qu'un contrôle. Garde indisponible : refus (fail-closed, 503).
  */
-export const STATS_QUOTA = { ECRAN: { scope: 'order_stats', max: 30 }, RELEVE: { scope: 'order_stats_export', max: 10 } } as const;
-const STATS_QUOTA_WINDOW_SECS = 60;
-const TOO_MANY = 'Trop de demandes : réessayez dans une minute.';
+export const STATS_QUOTA = { ECRAN: { scope: 'order_stats', max: 300 }, RELEVE: { scope: 'order_stats_export', max: 20 } } as const;
+export const STATS_QUOTA_WINDOW_SECS = 3600;
+export const TOO_MANY = 'Trop de demandes en peu de temps. Réessayez dans quelques minutes.';
 
 function quotaRule(actorId: string, detail: 'ECRAN' | 'RELEVE'): QuotaRule {
     return { scope: STATS_QUOTA[detail].scope, bucket: actorId, windowSecs: STATS_QUOTA_WINDOW_SECS, max: STATS_QUOTA[detail].max };
@@ -106,10 +109,19 @@ async function quotaCall(fn: 'order_stats_partner' | 'order_stats_admin', actorI
 
 /** Statistiques de la partenaire du compte (ses établissements seulement : la base le vérifie). */
 export function partnerStats(actorId: string, q: StatsQuery, detail: 'ECRAN' | 'RELEVE'): Promise<StatsResult> {
-    return quotaCall('order_stats_partner', actorId, detail, { actor_id: actorId, venue_id: q.venueId, period: q.period, from: q.from, to: q.to, detail });
+    return quotaCall('order_stats_partner', actorId, detail, { actor_id: actorId, venue_id: q.venueId, period: q.period, from: q.from, to: q.to, detail, more: q.more });
 }
 
 /** Statistiques de la plateforme (droit payments.read : la base le vérifie aussi). */
 export function adminStats(actorId: string, q: StatsQuery, detail: 'ECRAN' | 'RELEVE'): Promise<StatsResult> {
-    return quotaCall('order_stats_admin', actorId, detail, { actor_id: actorId, partner_id: q.partnerId, venue_id: q.venueId, period: q.period, from: q.from, to: q.to, detail });
+    return quotaCall('order_stats_admin', actorId, detail, { actor_id: actorId, partner_id: q.partnerId, venue_id: q.venueId, period: q.period, from: q.from, to: q.to, detail, more: q.more });
+}
+
+/** Recherche d'une partenaire pour les filtres de l'administration (T2 : au lieu d'une liste coupée). */
+export async function searchPartners(actorId: string, q: string): Promise<{ ok: true; items: StatsPartnerOption[] } | { ok: false; code: string; message: string }> {
+    const { data, error } = await getServiceRoleClient().rpc('order_partners_search', { p: { actor_id: actorId, q: q.slice(0, 80) } });
+    if (error) throw new Error(`order_partners_search : ${error.message}`);
+    const r = data as Record<string, unknown> | null;
+    if (!r || r.ok !== true) return { ok: false, code: String(r?.code ?? 'UNKNOWN'), message: String(r?.message ?? 'Recherche momentanément indisponible.') };
+    return { ok: true, items: (r.items ?? []) as StatsPartnerOption[] };
 }

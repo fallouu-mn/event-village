@@ -17,6 +17,19 @@ const bold = (v: string): Cell => ({ v, s: 'bold' });
 const note = (v: string): Cell => ({ v, s: 'note' });
 const minutes = (v: number | null | undefined): Cell => (v === null || v === undefined ? 'pas encore mesuré' : { v, s: 'integer' });
 
+/** Correctifs après contre-vérification (T2, décision du 29/11) : relevé jusqu'à 10 000 lignes par liste ; au-delà, dit en tête. */
+export const STATEMENT_MAX_ROWS = 10_000;
+export const LIMIT_NOTICE = 'Relevé limité aux 10 000 premières lignes : choisissez une période plus courte.';
+
+/** Une liste du relevé est-elle coupée ? (totaux servis par la base) */
+export function isTruncated(s: OrderStats): boolean {
+    const d = s.detail;
+    return d.products.top.length < d.products.sold
+        || d.products.unsold_names.length < d.products.unsold
+        || d.couriers.length < (d.couriers_total ?? d.couriers.length)
+        || (s.watch !== undefined && s.watch.items.length < s.watch.venues);
+}
+
 function summary(s: OrderStats, audience: 'partner' | 'admin', generatedAt: Date): Sheet {
     const f: StatsFigures = s.figures;
     const p: StatsFigures = s.previous;
@@ -25,6 +38,7 @@ function summary(s: OrderStats, audience: 'partner' | 'admin', generatedAt: Date
     const scopeVenue = s.scope.venue_name ?? 'Tous les établissements';
     const rows: Cell[][] = [
         [{ v: 'Relevé des commandes', s: 'title' }],
+        ...(isTruncated(s) ? [[{ v: LIMIT_NOTICE, s: 'bold' }] as Cell[]] : []),
         [],
         [bold('Partenaire'), s.scope.partner_name ?? 'Toutes les partenaires'],
         [bold('Établissement'), scopeVenue],
@@ -38,12 +52,19 @@ function summary(s: OrderStats, audience: 'partner' | 'admin', generatedAt: Date
         ['Panier moyen (commandes remises)', amount(f.basket), amount(p.basket)],
         ['Ventes en ligne', amount(f.online_sales), amount(p.online_sales)],
         ['Repris sur les ventes pour des remboursements', amount(f.taken_back), amount(p.taken_back)],
-        ['dont en créance, à compenser sur vos prochains gains', amount(f.taken_back_debt ?? 0), amount(p.taken_back_debt ?? 0)],
+        // Correctifs après contre-vérification (T1b, décision du 29/11) : une reprise devenue créance n'est pas déjà reprise
+        ['À reprendre sur les prochaines ventes (remboursements)', amount(f.taken_back_debt ?? 0), amount(p.taken_back_debt ?? 0)],
         ['Ventes en ligne nettes', amount(f.online_net), amount(p.online_net)],
         ['Espèces reçues à la remise (hors Event Village)', amount(f.cash), amount(p.cash)],
         ['Remboursements aux clients', amount(f.refunded), amount(p.refunded)],
         ['dont repris sur les ventes de l’établissement', amount(f.refunded_taken_back), amount(p.refunded_taken_back)],
+        ['dont à reprendre sur les prochaines ventes', amount(f.refunded_debt ?? 0), amount(p.refunded_debt ?? 0)],
         ['dont pris en charge par Event Village', amount(f.refunded_by_event_village), amount(p.refunded_by_event_village)],
+        // T1a : administration seulement (la base ne sert ce chiffre qu'à l'administration)
+        ...(audience === 'admin' && s.orphans
+            ? [['Paiements remboursés sans commande (payés trop tard ou deux fois)', `${s.orphans.payments} paiement(s)`, null],
+               ['Montant de ces paiements, rendu aux clients', amount(s.orphans.refunded), null]] as Cell[][]
+            : []),
         [],
         [head('Issue des commandes reçues'), head('Nombre'), head('Part')],
         ['Remises au client', int(o.handed), pct(o.handed_pct)],

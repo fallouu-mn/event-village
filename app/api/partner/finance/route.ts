@@ -61,9 +61,10 @@ export async function GET(request: NextRequest) {
             const bucket = split.byTarget[key] ?? EMPTY_BUCKET;
             return {
                 grossRevenue: bucket.sales,
-                // Lot 12e-1 (T1b) : reprises = grand livre + créance (servies par la base, finance_partner_summary),
-                // comme les statistiques des commandes ; sans créance, égales aux écritures REMBOURSEMENT
-                refunded: summary.refundedByTarget[key] ?? 0,
+                refunded: bucket.refunded,
+                // Lot 12e-1 (T1b, décision du 29/11) : reprise partie en créance, à reprendre sur les prochaines ventes (servie
+                // par la base, finance_partner_summary) ; netRevenue la déduit, comme les statistiques des commandes
+                toTakeBack: summary.debtByTarget[key] ?? 0,
                 netRevenue: summary.byTarget[key] ?? 0,
             };
         };
@@ -74,7 +75,7 @@ export async function GET(request: NextRequest) {
                 grossRevenue: summary.onlineSales,
                 netRevenue: summary.organizerNet,
                 refunded: summary.refunded,
-                refundedDebt: summary.refundedDebt,
+                toTakeBack: summary.refundedDebt,
                 availableRevenue: summary.available,
                 pendingRevenue: summary.pending,
                 nextAvailableAt: balance.next_available_at,
