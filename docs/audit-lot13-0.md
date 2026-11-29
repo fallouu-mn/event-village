@@ -1,9 +1,12 @@
 # Contre-vérification du lot 13-0 — bornes des six tests, gardes générales des recopies et de l'argent
 
-Branche auditée : `origin/lot13/preparation` (`4e2d65e91`, rapport `docs/lot13-0-rapport.md`), partie de `main` à
-`e916d008c`. **Le lot n'est pas fusionné dans `main`** (`origin/main` = `525d4a114`, qui ne contient ni `CLAUDE.md` ni
-les gardes) : la consigne le disait fusionné. La contre-vérification part donc de la tête du lot, seule base qui contient
-ce qu'il faut auditer ; le « diff avant/après la fusion » est le diff `525d4a114…4e2d65e91`.
+Branche auditée : `origin/lot13/preparation` (`4e2d65e91`, rapport `docs/lot13-0-rapport.md`). Au début de la
+contre-vérification, `origin/main` était encore à `525d4a114` (lot non fusionné) ; le lot a été fusionné pendant le
+travail (`28e428dab`, en-tête `19cff4991`, run de main 875). La fusion ne change que `docs/lot13-0-rapport.md` et
+`docs/avis-phase2-rapport.md` : gardes, registres, `CLAUDE.md` et migrations sont identiques octet pour octet entre
+`4e2d65e91` et `19cff4991`. **Ce rapport vaut donc pour main.** Le « diff avant/après la fusion » est le diff
+`525d4a114…4e2d65e91`. Décisions de Fallou du 29/11 prises en compte : `GARDES_DEPUIS = 20261231` accepté (M3 ne le
+remet pas en cause), SQL dynamique interdit par `CLAUDE.md` (M9).
 
 Tests de la contre-vérification sur `cv/lot13-0` (jamais fusionnée sans accord) : `tests/audit/cv13-0-trous.test.ts`,
 sans base. Aucun fichier existant modifié, aucune migration écrite dans `supabase/migrations`, `.env.local` et `.private/`
