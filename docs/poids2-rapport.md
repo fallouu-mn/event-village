@@ -555,5 +555,25 @@ verts.
 4 × 54, rechargements répétés 4 × 72, page tardive 4 × 54, groupes ordinaires 16 × 19 chargements, tous à 0 en échec ;
 141, 408 et 282 morceaux de page retardés par groupe) ; suites 21/21 puis 2/2 ; contrôle responsive 287/287.
 
-**Run complet** : [[RUN_A]]
+**Run complet** : **930** (`0f06a0e47`, `main` 656d5e33c fusionné) — **ROUGE, arrêt sans fusion** (rouges hors de la liste permise).
+Vert : 689/689 suites, typecheck, lint, responsive 200 / 0 défaut, budgets (/ 153 839, fiche 162 269, Mes billets
+177 718, scanner 162 970, hors ligne 152 569, Explorer 164 517 : +1 010 octets par route pour l'option A), mesure mobile
+**93 / 94 / 97** (tentative 1), e2e : connexion, emails, dev-page, PWA, déconnexion, connexion-course, fake-prod, perf ;
+terrain n° 15 et 16 (cloche, favori, connecté et visiteur) **verts** : au toucher, session « unknown », bouton
+`aria-busy=true`, puis panneau, favori enregistré ou connexion. Rouges :
+
+| Phase | Test | Erreur | Statut |
+|---|---|---|---|
+| captures | `pilotage-apercu` mobile sombre | axe `document-title` | intermittent connu (permis) |
+| recette | acte 4, « visiteur : recherche… » | `getByLabel(/^rechercher un événement/i) resolved to 2 elements` sur Explorer | signature du n° 418 connue (permise) — de nouveau avec l'annonce après `DOMContentLoaded` (déjà aux runs 874 et 911) |
+| captures | `billet-vignette-hors-ligne` mobile clair (client, service worker autorisé) | lot hors ligne du billet en vignette jamais enregistré en 60 s (`captures.spec.ts:302`) | **nouveau, hors liste** |
+| terrain | n° 1, téléphone en avance puis en retard de 5 min | `locator.click` de la vignette du billet : 15 s à « attendre visible, actif et stable » (`terrain.spec.ts:104` via `openTicketThumb`) | **nouveau, hors liste** |
+| fumée | étape 5, « le partenaire propriétaire scanne le billet (caméra simulée) » | test arrêté au bout de 20 min, `browserContext.close` en erreur | **nouveau, hors liste** |
+
+Les trois nouveaux rouges touchent Mes billets et le billet hors ligne (téléchargement du lot, vignette du carrousel,
+scan du billet). Aucune erreur de page ni exception n'est relevée dans le journal. Ils étaient verts aux runs 877, 911 et
+923 ; ils apparaissent avec l'option A (`930918397`). Cause non établie : rien n'est relancé ni corrigé, conformément à
+la consigne (« pour tout autre rouge : arrête-toi »). Pistes à examiner en premier : l'effet de garde des billets d'un
+autre compte (`clearOfflineStoreOfOtherAccount`, appelé à chaque changement du compte connecté) face à la
+synchronisation des billets hors ligne, et le nouvel état « session pas encore connue » vu par Mes billets.
 
