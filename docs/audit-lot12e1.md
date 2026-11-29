@@ -379,4 +379,4 @@ Run complet 914 (`923221dae`, `main` à jour) : 684 suites sur 684, dont `cv12e1
 `cv12e1-2-gardes` (G1 à G7) et `cv12e1-3-statique` (T2a, T2b et ses 8 contrôles statiques), toutes **vertes sans changement
 d'assertion** ; gardes du 13-0 (recopies, argent, bornes) et `03-verification` (`hotfix-scripts`) vertes ; e2e et
 responsive verts. Mesure mobile faussée au run 914 (machine de la CI trop rapide, aucune page du lot en cause), refaite au
-run [[PERF_RUN]] : [[PERF_RESULT]]
+run 919 : **valide à la première tentative, tous les seuils tenus** : accueil 94 [89 ; 94 ; 93 ; 96 ; 94], fiche 94 [94 ; 94 ; 93 ; 95 ; 94], Mes billets 94 [93 ; 92 ; 94 ; 96 ; 96] (médianes sur 5 passages, seuil ≥ 90).

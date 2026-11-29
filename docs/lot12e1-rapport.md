@@ -1,6 +1,6 @@
 # Lot 12e-1 — Statistiques des commandes
 
-**Correctifs après contre-vérification (29/11) : livrés, non fusionnés** — run complet 914 vert sauf la mesure mobile faussée (machine trop rapide), refaite au run [[PERF_RUN]] ; détail dans la section « Correctifs après contre-vérification ». Le texte ci-dessous, jusqu'à cette section, décrit la livraison du lot (run 883).
+**Correctifs après contre-vérification (29/11) : livrés, non fusionnés** — run complet 914 vert sauf la mesure mobile faussée (machine trop rapide), refaite au run 919 ; détail dans la section « Correctifs après contre-vérification ». Le texte ci-dessous, jusqu'à cette section, décrit la livraison du lot (run 883).
 
 **Livré, non fusionné.** Run complet final **883** (`c424aff80`, `main` à jour : `19cff4991`, lots avis phase 2 et 13-0
 compris) : **671 suites sur 671**, budgets JS OK, mesure mobile valide à la première tentative (accueil 93, fiche 93,
@@ -28,7 +28,7 @@ Branche `lot12e/statistiques` (worktree `event-village-lot12e`), partie de `main
 lot, en clair et en sombre). Seule la **mesure mobile** n'a pas conclu : « mesure faussée, à relancer » — la machine de la
 CI est restée trop rapide aux trois tentatives (indice 3 260 à 3 710, plage du téléphone de référence 1 000 à 3 000),
 seule la page Mes billets (que le lot ne touche pas) est sortie à 87 ; ce n'est pas un défaut des pages. Mesure refaite
-seule, sur le même code (commit de documentation seulement), au run [[PERF_RUN]] (ligne `ci-perf: oui`) : [[PERF_RESULT]]
+seule, sur le même code (commit de documentation seulement), au run 919 (ligne `ci-perf: oui`) : **valide à la première tentative, tous les seuils tenus** : accueil 94 [89 ; 94 ; 93 ; 96 ; 94], fiche 94 [94 ; 94 ; 93 ; 95 ; 94], Mes billets 94 [93 ; 92 ; 94 ; 96 ; 96] (médianes sur 5 passages, seuil ≥ 90).
 
 Contre-vérification : `docs/audit-lot12e1.md` (branche `lot12e/cv-rouges`, `acec3c59b`), aucun trou critique ni élevé ;
 T1a et T1b moyens, T2 à T4 faibles. Décisions de Fallou du 29/11 appliquées telles quelles. Les suites
@@ -103,7 +103,7 @@ droits vérifiés). `03-verification.sql` entièrement OK (run 914, `hotfix-scri
 | 907 | `1a74b7900` | rapide : `l12e1-statique`, `cv12e1-3-statique` | vert |
 | 908 | `b9af1eb43` | rapide : 18 suites qui lisent le tableau de bord, les indicateurs ou l'export comptable + responsive | vert (18/18, responsive 0 défaut) |
 | **914** | `923221dae` | **complet**, après fusion de `main` (lot 13c-1) | 684/684, e2e, responsive, budgets verts ; mesure mobile faussée (machine trop rapide) |
-| [[PERF_RUN]] | (documentation) | rapide : mesure mobile seule (`ci-perf: oui`) | [[PERF_RESULT]] |
+| 919 | `07982467c` (documentation) | rapide : mesure mobile seule (`ci-perf: oui`) | **valide à la première tentative, tous les seuils tenus** : accueil 94 [89 ; 94 ; 93 ; 96 ; 94], fiche 94 [94 ; 94 ; 93 ; 95 ; 94], Mes billets 94 [93 ; 92 ; 94 ; 96 ; 96] (médianes sur 5 passages, seuil ≥ 90). |
 
 Conflits de la fusion de `main` (`923221dae`) : ajouts seulement (registre des recopies : entrée du 12e-1 et entrées du
 13c-1 ; liste des fichiers d'écran ; `docs/apres-lancement.md`). Aucune migration du 13c-1 ne redéfinit une fonction du
