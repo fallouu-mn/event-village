@@ -3,7 +3,7 @@
  *
  * Même contrat que client.auth.onAuthStateChange (mêmes événements, même forme de retour), en deux temps :
  *
- *  1. Juste après l'hydratation (afterHydration : page chargée, premier moment libre ; décision du 29/11), d'après le
+ *  1. Juste après l'hydratation (afterHydration : document lu, premier moment libre ; décision du 29/11), d'après le
  *     cookie de session (lib/auth/cookie-session.ts), ce que la bibliothèque annonçait au
  *     chargement : session lisible et jeton valable encore plus de 10 s → SIGNED_IN puis INITIAL_SESSION (ordre
  *     d'auth-js : _recoverAndRefresh puis _emitInitialSession) ; aucun cookie de session → INITIAL_SESSION sans session.
@@ -83,12 +83,12 @@ type IdleWindow = Window & { requestIdleCallback?: (cb: () => void, o?: { timeou
 export const ANNOUNCE_IDLE_TIMEOUT_MS = 2_000;
 
 /**
- * Décision du 29/11 (option 1) : les annonces faites d'après le cookie partent APRÈS l'hydratation, jamais pendant le
- * premier rendu. La page doit être entièrement chargée (événement « load » : document lu ET tous ses scripts exécutés,
- * morceaux de la page compris, donc toutes ses parties hydratées avec l'état initial d'AuthProvider, identique au
- * serveur), puis le premier moment libre (requestIdleCallback, 2 s au plus ; sans requestIdleCallback : 50 ms).
- * Run 916 : avec DOMContentLoaded seul, l'annonce tombait avant un morceau de page retardé et déclenchait l'erreur React
- * n° 418 (rejeu d'une partie encore suspendue). Rend l'annulation.
+ * Décision du 29/11 (option 1, puis option A) : les annonces faites d'après le cookie partent APRÈS l'hydratation, jamais
+ * pendant le premier rendu : document entièrement lu (DOMContentLoaded : toutes les parties envoyées en flux sont
+ * arrivées), puis premier moment libre (requestIdleCallback, 2 s au plus ; sans requestIdleCallback : 50 ms).
+ * Option A (run 923 : la fumée touchait la cloche avant l'annonce faite après « load ») : l'annonce revient à la fin de
+ * la lecture du document, et les gestes qui dépendent du compte attendent la session (hooks/useSessionGate.ts) au lieu
+ * de la traiter en visiteur. Rend l'annulation.
  */
 export function afterHydration(run: () => void): () => void {
     let cancelled = false;
@@ -103,12 +103,12 @@ export function afterHydration(run: () => void): () => void {
         if (typeof w.requestIdleCallback === 'function') idleId = w.requestIdleCallback(fire, { timeout: ANNOUNCE_IDLE_TIMEOUT_MS });
         else timer = setTimeout(fire, 50);
     };
-    const loading = typeof document !== 'undefined' && (document.readyState === 'loading' || document.readyState === 'interactive');
-    if (loading) window.addEventListener('load', idle, { once: true });
+    const loading = typeof document !== 'undefined' && document.readyState === 'loading';
+    if (loading) document.addEventListener('DOMContentLoaded', idle, { once: true });
     else idle();
     return () => {
         cancelled = true;
-        if (loading) window.removeEventListener('load', idle);
+        if (loading) document.removeEventListener('DOMContentLoaded', idle);
         clearTimeout(timer);
         if (idleId !== null && typeof w.cancelIdleCallback === 'function') w.cancelIdleCallback(idleId);
     };

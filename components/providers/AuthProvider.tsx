@@ -129,7 +129,18 @@ interface AuthContextType {
      * d'un ADMIN, toutes pour un SUPERADMIN, aucune sinon). Sert seulement à masquer un bouton : la route décide.
      */
     hasPermission: (permission: string) => boolean;
+    /**
+     * Lot « poids 2 » (décision du 29/11, option A) : trois états distincts. « unknown » : session pas encore connue
+     * (premier rendu, identique au serveur, puis jusqu'à la première annonce) ; « connected » ; « visitor ». Aucun écran ni
+     * aucun geste ne traite « unknown » comme « visitor » (hooks/useSessionGate.ts pour les gestes).
+     */
+    sessionState: SessionState;
+    /** Promesse tenue quand la session est connue (vrai), ou au bout de `timeoutMs` (faux) ; tout de suite si elle l'est. */
+    waitForSession: (timeoutMs: number) => Promise<boolean>;
 }
+
+/** Session pas encore connue, compte connecté, visiteur. */
+export type SessionState = 'unknown' | 'connected' | 'visitor';
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -359,6 +370,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return () => { current = false; clearTimeout(timer); };
     }, [pushAccount]);
 
+    // Lot « poids 2 » (option A) : attente de la session pour les gestes (hors de l'écouteur, inchangé)
+    const loadingRef = useRef(true);
+    loadingRef.current = isLoading;
+    const sessionWaiters = useRef(new Set<(known: boolean) => void>());
+    useEffect(() => {
+        if (isLoading) return;
+        for (const finish of Array.from(sessionWaiters.current)) finish(true);
+    }, [isLoading]);
+    const waitForSession = useCallback((timeoutMs: number): Promise<boolean> => new Promise<boolean>((resolve) => {
+        if (!loadingRef.current) {
+            resolve(true);
+            return;
+        }
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const finish = (known: boolean): void => {
+            if (!sessionWaiters.current.delete(finish)) return;
+            clearTimeout(timer);
+            resolve(known);
+        };
+        sessionWaiters.current.add(finish);
+        timer = setTimeout(() => finish(false), timeoutMs);
+    }), []);
+    const sessionState: SessionState = isLoading ? 'unknown' : user ? 'connected' : 'visitor';
+    // État de la session posé sur <html> après le montage (jamais au premier rendu) : repère des tests de bout en bout et
+    // des feuilles de style ; aucun écran n'en dépend pour s'afficher
+    useEffect(() => {
+        document.documentElement.setAttribute('data-ev-session', sessionState);
+    }, [sessionState]);
+
     const hasRole = useCallback((role: string): boolean => {
         return profile?.roles?.includes(role) ?? false;
     }, [profile]);
@@ -389,6 +429,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 hasRole,
                 hasAnyRole,
                 hasPermission,
+                sessionState,
+                waitForSession,
             }}
         >
             {syncOfflineTickets && <LazyOfflineTicketsSync />}
@@ -417,6 +459,8 @@ export const useAuth = (): AuthContextType => {
             hasRole: () => false,
             hasAnyRole: () => false,
             hasPermission: () => false,
+            sessionState: 'visitor',
+            waitForSession: async () => true,
         };
     }
     return context;

@@ -12,6 +12,7 @@ import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { useSessionGate } from '@/hooks/useSessionGate';
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh';
 import { PhoneVerifyDialog } from '@/components/tickets/PhoneVerifyDialog';
 import { formatFcfa } from '@/lib/format';
@@ -348,6 +349,9 @@ export function TablesOffer({ event, active }: { event: TablesEventInfo; active:
         setFailedPayment(null);
         setStep('pay');
     };
+    // Lot « poids 2 » (option A) : session pas encore connue → le geste attend la réponse (« en cours »), puis agit selon
+    // elle ; jamais traité en visiteur avant (hooks/useSessionGate.ts)
+    const reserveGate = useSessionGate(reserve);
 
     const restart = () => {
         setStep('choose');
@@ -496,7 +500,7 @@ export function TablesOffer({ event, active }: { event: TablesEventInfo; active:
                         {selectedType.onsiteNote && <p className="text-sm text-muted-foreground"><span className="font-semibold">Sur place : </span>{selectedType.onsiteNote}</p>}
                         <p className="text-sm text-muted-foreground">Payée en entier. Pas d’annulation de votre part ; toute la table est remboursée si la soirée est annulée ou reportée de plus de 24 h.</p>
                     </div>
-                    <Button variant="gradient" fullWidth className="ev-press" onClick={reserve} disabled={!quote}>
+                    <Button variant="gradient" fullWidth className="ev-press" onClick={() => reserveGate.run()} {...reserveGate.waitProps} disabled={!quote}>
                         {ctaLabel}
                     </Button>
                 </>

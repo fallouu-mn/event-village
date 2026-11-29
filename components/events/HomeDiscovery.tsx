@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MapPin } from 'lucide-react';
 import { EventCard, cityLabel } from '@/components/events/EventCard';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { useSessionGate } from '@/hooks/useSessionGate';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { Select, type SelectOption } from '@/components/ui/Field';
 import { readCatalog, type CatalogEvent } from '@/lib/events/catalog-client';
@@ -205,6 +206,9 @@ function NearbySection({ cities, liveTick }: { cities: string[]; liveTick: numbe
     else await refreshProfile();
     setSavingCity(null);
   };
+  // Lot « poids 2 » (option A) : session pas encore connue → le geste attend la réponse (« en cours »), puis agit selon
+  // elle ; jamais traité en visiteur avant (hooks/useSessionGate.ts)
+  const cityGate = useSessionGate(choose);
 
   if (cityReady && !city && cities.length === 0) return null;
 
@@ -223,7 +227,8 @@ function NearbySection({ cities, liveTick }: { cities: string[]; liveTick: numbe
             fieldClassName="w-full sm:w-64"
             value={savingCity ?? selected ?? ''}
             disabled={savingCity !== null}
-            onChange={(e) => void choose(e.target.value)}
+            onChange={(e) => cityGate.run(e.target.value)}
+            {...cityGate.waitProps}
             options={options}
             error={saveError}
           />

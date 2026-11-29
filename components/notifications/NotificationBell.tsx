@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useCallback, useId } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bell } from 'lucide-react';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { useSessionGate } from '@/hooks/useSessionGate';
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh';
 import { usePageSettled } from '@/hooks/usePageSettled';
 import { setUnreadCount as publishUnread } from '@/components/notifications/unread-store';
@@ -259,21 +260,26 @@ function NotificationBellView() {
         ? `Notifications, ${countText} non lue${unreadCount > 1 ? 's' : ''}`
         : 'Notifications';
 
+    // Lot « poids 2 » (option A) : session pas encore connue → la cloche attend la réponse (« en cours »), puis s'ouvre ou
+    // mène à la connexion ; jamais traitée en visiteur avant la réponse (hooks/useSessionGate.ts)
+    const bellGate = useSessionGate(() => {
+        if (!isUserLoggedIn) {
+            router.push('/login');
+            return;
+        }
+        if (isOpen) { closePanel(); return; }
+        setIsOpen(true);
+        loadPanel();
+        void fetchNotifications();
+    });
+
     return (
         <div className="relative">
             <button
                 ref={bellRef}
                 type="button"
-                onClick={() => {
-                    if (!isUserLoggedIn) {
-                        router.push('/login');
-                        return;
-                    }
-                    if (isOpen) { closePanel(); return; }
-                    setIsOpen(true);
-                    loadPanel();
-                    void fetchNotifications();
-                }}
+                onClick={() => bellGate.run()}
+                {...bellGate.waitProps}
                 onPointerEnter={isUserLoggedIn ? loadPanel : undefined}
                 onFocus={isUserLoggedIn ? loadPanel : undefined}
                 className={cn(

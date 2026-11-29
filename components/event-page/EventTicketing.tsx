@@ -41,6 +41,7 @@ import { CATEGORY_STRIPE, CATEGORY_STRIPE_NONE } from './category-colors';
 // Design 1d : compte à rebours des ventes chargé après l'affichage (il ne montre rien au premier rendu)
 const SaleCloseCountdown = dynamic(() => import('./Countdowns').then((m) => ({ default: m.SaleCloseCountdown })), { ssr: false });
 import { onPending, requestPendingRefresh, TICKETS_AFTER_PURCHASE } from './signals';
+import { useSessionGate } from '@/hooks/useSessionGate';
 
 // Lot 7 (7.3, 7.5) : la fenêtre de paiement (formulaire, opérateurs, Modal) n'est chargée qu'au premier « Acheter » ;
 // aucune valeur de son module n'est importée statiquement (aides dans lib/payments/payment-client).
@@ -588,6 +589,10 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
     </div>
   );
 
+  // Lot « poids 2 » (option A) : session pas encore connue → l'achat attend la réponse (« en cours »), puis achète ou mène
+  // à la connexion (hooks/useSessionGate.ts)
+  const buyGate = useSessionGate(handleBuyClick);
+
   return (
     <>
       <div className="space-y-5">
@@ -753,7 +758,8 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
                 className="lg:hidden"
                 disabled={isClaimingFree || buyBlocked}
                 isLoading={isClaimingFree}
-                onClick={() => void handleBuyClick()}
+                onClick={() => buyGate.run()}
+                {...buyGate.waitProps}
                 leftIcon={<Ticket size={18} />}
               >
                 {panelBuyLabel}
@@ -764,7 +770,8 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
                 className="ev-press hidden lg:inline-flex"
                 disabled={isClaimingFree || buyBlocked}
                 isLoading={isClaimingFree}
-                onClick={() => void handleBuyClick()}
+                onClick={() => buyGate.run()}
+                {...buyGate.waitProps}
                 leftIcon={<Ticket size={20} />}
               >
                 {panelBuyLabel}
@@ -839,7 +846,8 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
                 className="ev-press w-full flex-shrink-0 px-5 min-[390px]:w-auto"
                 disabled={isClaimingFree || buyBlocked}
                 isLoading={isClaimingFree}
-                onClick={() => void handleBuyClick()}
+                onClick={() => buyGate.run()}
+                {...buyGate.waitProps}
               >
                 {barBuyLabel}
               </Button>
