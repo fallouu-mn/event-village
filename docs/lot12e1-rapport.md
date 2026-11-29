@@ -1,6 +1,8 @@
 # Lot 12e-1 — Statistiques des commandes
 
-**Correctifs après contre-vérification (29/11) : livrés, non fusionnés** — run complet 914 vert sauf la mesure mobile faussée (machine trop rapide), refaite au run 919 ; détail dans la section « Correctifs après contre-vérification ». Le texte ci-dessous, jusqu'à cette section, décrit la livraison du lot (run 883).
+**Fusionné dans main (`7da90e3b3`), run complet de main 921** (29/11) : 684 suites sur 684, e2e, responsive (0 défaut), budgets JS et mesure mobile verts (valide à la première tentative : accueil 92, fiche 94, Mes billets 94). Avant la fusion : run complet de la branche 914 (même code, `main` 3ccbf9fab compris) et mesure refaite seule au run 919 ; détail dans la section « Correctifs après contre-vérification ». Le texte ci-dessous, jusqu'à cette section, décrit la livraison du lot (run 883).
+
+**Migrations à appliquer sur event-village-dev, dans cet ordre** (aucune n'est appliquée) : `20270105000001_l12e1_statistiques.sql`, `20270105000002_l12e1cv_correctifs.sql`, puis celles du lot 13c-1 : `20270110000001_l13c1_codes.sql`, `20270110000002_l13c1_inscription.sql`, `20270110000003_l13c1_commissions.sql`, `20270110000004_l13c1_comptes_lies.sql`.
 
 **Livré, non fusionné.** Run complet final **883** (`c424aff80`, `main` à jour : `19cff4991`, lots avis phase 2 et 13-0
 compris) : **671 suites sur 671**, budgets JS OK, mesure mobile valide à la première tentative (accueil 93, fiche 93,
