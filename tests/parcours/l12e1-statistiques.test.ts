@@ -339,13 +339,21 @@ describe('C. Égalité avec la finance (au franc près)', () => {
                        FROM public.finance_ledger l JOIN public.payments p ON p.id = l.payment_id
                       WHERE l.account_kind = 'ORGANISATEUR' AND p.payment_target::text = 'ORDER'
                         AND l.created_at >= $1::timestamptz AND l.created_at < $2::timestamptz`, [from, toExcl])).rows[0];
-                return { st, sums };
+                // Correctifs après contre-vérification (T1b, run 895) : les reprises parties en créance comptent aussi
+                // (créances REMB-<remboursement>-CREANCE des remboursements de la période, paiements vendus)
+                const debts = (await c.query<{ d: string }>(
+                    `SELECT COALESCE(sum(d.amount), 0)::text AS d
+                       FROM public.refunds r JOIN public.payments p ON p.id = r.payment_id AND p.payment_target::text = 'ORDER'
+                       JOIN public.finance_debts d ON d.source_key = 'REMB-' || r.id::text || '-CREANCE'
+                      WHERE r.created_at >= $1::timestamptz AND r.created_at < $2::timestamptz`, [from, toExcl])).rows[0];
+                return { st, sums, debts };
             } finally {
                 await c.query('ROLLBACK');
             }
         });
         const allFig = snap.st.figures as Row;
-        assert.deepEqual([n(allFig.online_sales), n(allFig.taken_back)], [Number(snap.sums.v), Number(snap.sums.r)]);
+        assert.deepEqual([n(allFig.online_sales), n(allFig.taken_back), n(allFig.taken_back_debt)],
+            [Number(snap.sums.v), Number(snap.sums.r) + Number(snap.debts.d), Number(snap.debts.d)]);
         const all = await adminStats('periode=30j');
         assert.ok(all.watch && all.watch.items.some((v) => v.venue_id === shopA2) || (all.watch?.items.length ?? 0) === 20,
             'établissement présent dans la liste à surveiller (ou liste pleine)');
