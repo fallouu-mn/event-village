@@ -23,4 +23,18 @@ export type EcritureArgent = {
     raison: string;
 };
 
-export const ECRITURES_ARGENT: readonly EcritureArgent[] = [];
+export const ECRITURES_ARGENT: readonly EcritureArgent[] = [
+    // ── Lot 13c-1 (parrainage des prestataires) ──
+    {
+        fichier: '20270110000003_l13c1_commissions.sql',
+        fonction: 'public.calculate_referral_commissions',
+        table: 'referral_commissions',
+        raison: 'recopie du calcul (20261130000005_l12a_paiement.sql:429-534) : commissions N1 et N2 du côté de l’acheteur (lignes d’origine) et, nouveau, du côté de la prestataire qui vend (side SELLER), dans un budget commun égal au revenu net du paiement ; grand livre par fin_ledger_credit',
+    },
+    {
+        fichier: '20270110000003_l13c1_commissions.sql',
+        fonction: 'public.fin_referral_on_refund',
+        table: 'referral_commissions',
+        raison: 'recopie du remboursement (20261106000004_lot8_commissions.sql:123-192) : annulation (UPDATE), remplacement au prorata et régularisation (INSERT) des commissions des deux côtés, dans l’ordre de priorité, le côté recopié sur chaque nouvelle ligne ; grand livre par fin_ledger_credit et fin_ledger_debit',
+    },
+];
