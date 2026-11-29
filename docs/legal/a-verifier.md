@@ -369,6 +369,38 @@ la phrase concernée. **Ensuite** = lot suivant.
 | G29 | Les images Unsplash restent autorisées pour la démonstration. | — | Retirer de `next.config.mjs` avant le lancement. | Lancement | P13 |
 | G30 | La région de la base de données et l'hébergeur de l'application ne sont écrits nulle part dans le dépôt. | Loi 2008-12 art. 49, 58 ; loi 2008-08 art. 5 | Les documenter dans `docs/deploiement-projet-neuf.md` (Q2, Q3). | Lancement | P6, P7 |
 
+
+### Statut des écarts après le lot « Légal A » (29/11/2026, branche `legal/integration`, non fusionnée)
+
+Détail et preuves : `docs/legal-a-rapport.md`. « Légal B » : lot suivant, déjà commandé (branche `legal/donnees`).
+
+| N° | Statut | Ce qui est fait, ou ce qui reste |
+|---|---|---|
+| G1 | Corrigé | Pages `/conditions`, `/confidentialite`, `/mentions-legales` (versions publiées, téléchargement), pied de page commun, liens à l'inscription, avant chaque paiement et dans l'aide. |
+| G2 | Corrigé | Cases « J'accepte les conditions générales » à l'inscription (client et partenaire) et avant chaque paiement (une fois par version) ; version, date, canal et paiement enregistrés (`legal_acceptances`). |
+| G3 | Corrigé | Case des conditions d'annulation d'une salle envoyée, exigée et enregistrée avec la réservation. |
+| G4 | Corrigé | Encadré avant chaque paiement : billets, tables d'un événement, salles, tables de restaurant, repas ; accord exprès « pas de droit de rétractation » pour les billets et les tables d'un événement. |
+| G5 | Corrigé | Reçu de chaque paiement (page et PDF) : vendeur pour son compte (nom, raison sociale et NINEA s'ils sont renseignés), Event Village pour les frais, identité légale, TVA selon le réglage. Limite : la ligne « Reçu » de l'email n'est pas un lien (gabarit des emails). |
+| G6 | Corrigé | Délai de 15 jours promis (textes et encadrés) ; alerte de l'équipe à 10 jours (`refund_overdue_alert`, tâche de rapprochement des paiements). |
+| G7 | Corrigé | Retenue annoncée dans les conditions et dès le premier remboursement d'un doublon. |
+| G8, G9 | Lot « Légal B » | Anonymisation sans copie de l'ancien profil au journal ; effacements complémentaires. |
+| G10, G14 | Lot « Légal B » | Avis chiffré demandé par la consigne du lot B. |
+| G11, G12 | Lot « Légal B » | Purges réelles et contrôle de leur planification (ajouté à la garde de mise en ligne). |
+| G13, G15 | Ouvert | Non traités par le lot A ; à rattacher aux purges du lot B ou au lot suivant. |
+| G16, G17, G18 | Lot « Légal B » | Avis facultatifs coupés par défaut, moyen d'arrêt, campagnes réservées aux comptes qui ont accepté, phrase avant les notifications. |
+| G19 | Corrigé | « J'ai 18 ans ou plus » exigé à l'inscription (client et partenaire) et enregistré. |
+| G20 | Corrigé | « Allergènes non indiqués : demandez au restaurant » affiché quand rien n'est renseigné. |
+| G21 | Partiel | Frais du reste payé plus tard annoncés dans l'encadré ; durée limite d'une livraison « en route » et remboursement après la remise : non traités (lot suivant). |
+| G22 | Ouvert | Client absent ou litige d'une salle, annulation d'une seule table par l'organisateur : non traités par le lot A. |
+| G23 | Corrigé | Textes de la suspension alignés (bandeau de l'événement, compte suspendu). |
+| G24 | Ouvert | Outil d'annulation d'une commission pour fraude (décision Q12) : à faire. |
+| G25 | Partiel | Offres et mise en avant masquées dans les textes par un réglage tant qu'elles ne sont pas livrées (Q13, Q14) ; application des limites des offres : lot suivant. |
+| G26 | Lot « Légal B » | Grand livre en lecture seule hors du moteur. |
+| G27 | Lot « Légal B » | Session de 30 jours au plus. |
+| G28 | Corrigé | Lien « Signaler » sur les fiches, page de signalement (quota), traitement par l'équipe, accusé de réception. |
+| G29 | **Non fait** | Bloqué : le test d'audit `cvcb-2-gardes` exige qu'Unsplash reste autorisé ; décision à prendre (voir le rapport). |
+| G30 | Corrigé | Région de la base dans l'Union européenne (Irlande conseillée) écrite dans `docs/deploiement-projet-neuf.md` ; hébergeur, son adresse, son téléphone et son pays en réglages (à choisir). |
+
 ---
 
 ## Partie C. Les questions au client — remplacées par les décisions du 29/11/2026

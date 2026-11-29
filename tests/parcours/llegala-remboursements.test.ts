@@ -1,5 +1,5 @@
 /**
- * Lot « Légal A » — remboursements (décisions Q8 et Q9 du 29/11/2026 ; écarts G17, G18 et G19 de docs/legal/a-verifier.md).
+ * Lot « Légal A » — remboursements (décisions Q8 et Q9 du 29/11/2026 ; écart G6 de docs/legal/a-verifier.md).
  *
  *  R1  changement de ville d'un événement = droit au remboursement total, comme un report de plus de 24 h : le billet
  *      acheté avant le changement s'ouvre (ticket_postponement_refund_open, Mes billets, POST /api/tickets/[id]/refund),
