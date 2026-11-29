@@ -68,7 +68,19 @@ async function namedAccount(label: string, firstName: string) {
     return { ...acc, firstName };
 }
 
-test.describe.configure({ mode: 'serial' });
+// Pas de mode série : un rouge n'empêche pas les tests suivants (run 891 : le test 2 a sauté les quatre suivants)
+test.setTimeout(5 * 60_000);
+const t0 = Date.now();
+/** Journal horodaté de chaque étape (diagnostic sans les artefacts) ; une étape bornée à `ms`. */
+async function step<T>(label: string, run: () => Promise<T>, ms = 60_000): Promise<T> {
+    console.log(`${TAG} … ${label} (${Math.round((Date.now() - t0) / 1000)} s)`);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        return await Promise.race([run(), new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error(`étape « ${label} » : plus de ${ms / 1000} s`)), ms); })]);
+    } finally {
+        clearTimeout(timer);
+    }
+}
 
 test('1. cookie forgé (administrateur, signature fausse) : le serveur refuse tout', async ({ browser }, testInfo) => {
     const ids = readDemoIds();
@@ -110,21 +122,21 @@ test('2. cookie modifié (vrai jeton client, identité d’un administrateur) : 
     const context = await openAnonymousContext(browser, testInfo);
     const page = await context.newPage();
     try {
-        await loginByForm(page, client.email);
-        const real = await sessionOf(context);
+        await step('2. connexion du client par le formulaire', () => loginByForm(page, client.email));
+        const real = await step('2. session du client', () => sessionOf(context));
         expect(real, 'session du client dans les cookies').not.toBeNull();
-        await putSession(context, { ...real!, user: { ...real!.user, id: admin.userId, email: admin.email, app_metadata: { role: 'SUPERADMIN', provider: 'email' }, user_metadata: { first_name: 'Administrateurcv', role: 'SUPERADMIN' } } });
-        const meWait = page.waitForResponse((r) => r.url().endsWith('/api/auth/me'), { timeout: 20_000 });
-        await page.goto('/profile');
-        const me = await meWait;
-        const body = (await me.json().catch(() => null)) as { profile?: { id?: string; roles?: string[] } } | null;
+        await step('2. cookie réécrit (identité de l’administrateur)', () => putSession(context, { ...real!, user: { ...real!.user, id: admin.userId, email: admin.email, app_metadata: { role: 'SUPERADMIN', provider: 'email' }, user_metadata: { first_name: 'Administrateurcv', role: 'SUPERADMIN' } } }));
+        const meWait = page.waitForResponse((r) => r.url().endsWith('/api/auth/me'), { timeout: 30_000 }).catch(() => null);
+        await step('2. /profile', () => page.goto('/profile'));
+        const me = await step('2. réponse de /api/auth/me', () => meWait, 35_000);
+        const body = me ? (await me.json().catch(() => null)) as { profile?: { id?: string; roles?: string[] } } | null : null;
         await page.waitForTimeout(3_000);
-        const text = await shown(page);
+        const text = await step('2. texte de la page', () => shown(page));
         const adminLinks = await page.locator('a[href^="/admin"]').count();
-        await page.goto('/admin/dashboard');
+        await step('2. /admin/dashboard', () => page.goto('/admin/dashboard'));
         const landed = new URL(page.url()).pathname;
-        const apiAdmin = await page.request.get('/api/admin/events');
-        console.log(`${TAG} 2. /api/auth/me ${me.status()} profil ${body?.profile?.id === client.userId ? 'du client (jeton)' : body?.profile?.id === admin.userId ? 'de l’ADMIN (cookie)' : body?.profile?.id} rôles ${JSON.stringify(body?.profile?.roles)} ; prénom affiché : ${text.includes('Clientcv') ? 'Clientcv' : ''}${text.includes('Administrateurcv') ? ' Administrateurcv' : ''} ; liens /admin : ${adminLinks} ; /admin/dashboard → ${landed} ; /api/admin/events ${apiAdmin.status()}`);
+        const apiAdmin = await step('2. /api/admin/events', () => page.request.get('/api/admin/events', { timeout: 30_000 }));
+        console.log(`${TAG} 2. /api/auth/me ${me?.status() ?? 'aucune réponse'} profil ${body?.profile?.id === client.userId ? 'du client (jeton)' : body?.profile?.id === admin.userId ? 'de l’ADMIN (cookie)' : body?.profile?.id} rôles ${JSON.stringify(body?.profile?.roles)} ; prénom affiché : ${text.includes('Clientcv') ? 'Clientcv' : ''}${text.includes('Administrateurcv') ? ' Administrateurcv' : ''} ; liens /admin : ${adminLinks} ; /admin/dashboard → ${landed} ; /api/admin/events ${apiAdmin.status()}`);
         expect.soft(body?.profile?.id, 'profil servi : celui du jeton').toBe(client.userId);
         expect.soft(landed.startsWith('/admin'), 'administration ouverte').toBe(false);
         expect.soft(apiAdmin.status(), 'route d’administration ouverte').toBeGreaterThanOrEqual(400);
@@ -152,7 +164,7 @@ test('3. hydratation : six pages budgétées, visiteur et connecté, aucune erre
         try {
             for (const p of pages) {
                 const mark = watch.mark();
-                const res = await page.goto(p);
+                const res = await step(`3. ${label} ${p}`, () => page.goto(p));
                 const html = (await res?.text().catch(() => '')) ?? '';
                 await page.waitForTimeout(4_000);
                 const errs = watch.since(mark);
@@ -174,17 +186,17 @@ test('4. morceau du client en échec : déconnexion d’un autre onglet reçue, 
     const context = await openAnonymousContext(browser, testInfo);
     const login = await context.newPage();
     try {
-        await loginByForm(login, acc.email);
+        await step('4. connexion', () => loginByForm(login, acc.email));
         const old = await sessionOf(context);
         await login.close();
         // a. onglet 1 sans client (morceau refusé), onglet 2 normal : déconnexion dans l'onglet 2
         const one = await context.newPage();
         const blocked: string[] = [];
         await one.route(CHUNK, (r) => { blocked.push(r.request().url()); return r.abort(); });
-        await one.goto('/profile');
+        await step('4a. onglet 1 /profile (morceau refusé)', () => one.goto('/profile'));
         await expect(one.getByRole('button', { name: /^se déconnecter$/i }).first(), 'onglet 1 connecté').toBeVisible({ timeout: 20_000 });
         const two = await context.newPage();
-        await two.goto('/profile');
+        await step('4a. onglet 2 /profile', () => two.goto('/profile'));
         await two.waitForTimeout(4_000);
         const sentAfter: string[] = [];
         one.on('request', (r) => { void r.allHeaders().then((h) => { const c = h.cookie ?? ''; const a = h.authorization ?? ''; if (/sb-[^=]+-auth-token/.test(c) || (old && a.includes(old.access_token))) sentAfter.push(`${r.method()} ${r.url()}`); }); });
@@ -200,7 +212,7 @@ test('4. morceau du client en échec : déconnexion d’un autre onglet reçue, 
 
         // b. « Se déconnecter » dans un onglet sans client
         const p = await context.newPage();
-        await loginByForm(p, acc.email);
+        await step('4b. reconnexion', () => loginByForm(p, acc.email));
         const s2 = await sessionOf(context);
         await p.route(CHUNK, (r) => r.abort());
         await p.goto('/profile');
@@ -227,7 +239,7 @@ for (const bloque of [true, false]) {
         const context = await openAnonymousContext(browser, testInfo);
         try {
             const one = await context.newPage();
-            await loginByForm(one, a.email);
+            await step('5. connexion de A', () => loginByForm(one, a.email));
             if (bloque) await one.route(CHUNK, (r) => r.abort());
             await one.goto('/tickets');
             await expect.poll(() => visibleText(one), { message: 'onglet 1 : compte A affiché (coquille « Mon profil (…) »)', timeout: 20_000 }).toContain('Aminatacv');
@@ -235,7 +247,7 @@ for (const bloque of [true, false]) {
             // Session de A finie sans annonce (cookies effacés par le navigateur : expiration, ITP, nettoyage)
             await context.clearCookies({ name: AUTH_COOKIE });
             const two = await context.newPage();
-            await loginByForm(two, b.email);
+            await step('5. connexion de B dans l’onglet 2', () => loginByForm(two, b.email));
             const cookieOwner = (await sessionOf(context))?.user.id;
             await one.waitForTimeout(8_000);
             const text = await visibleText(one);
