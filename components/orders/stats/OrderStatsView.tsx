@@ -538,6 +538,7 @@ function Overview({ s, audience }: { s: OrderStats; audience: StatsAudience }) {
                     <dl>
                         <Row label="Ventes en ligne" value={formatFcfa(s.figures.online_sales)} />
                         <Row label="Repris pour des remboursements" value={formatFcfa(s.figures.taken_back)} />
+                        <Row label="dont en créance, à compenser sur vos prochains gains" value={formatFcfa(s.figures.taken_back_debt ?? 0)} />
                         <Row label="Ventes en ligne nettes" value={formatFcfa(s.figures.online_net)} strong />
                         <Row label="Espèces reçues à la remise" hint="Hors Event Village" value={formatFcfa(s.figures.cash)} />
                         <Row label="Remboursés aux clients" value={`${formatFcfa(s.figures.refunded)} · ${formatInteger(s.figures.refunds)}`} />

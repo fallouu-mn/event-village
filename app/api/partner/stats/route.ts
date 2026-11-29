@@ -53,9 +53,16 @@ export async function GET(request: NextRequest) {
             fetchAllRows<{ id: string; status: string }>('réservations de salle', (f, t) => period(supabase
                 .from("hall_reservations").select("id,status,created_at").eq("partner_id", partnerId))
                 .order('id', { ascending: true }).range(f, t)),
-            fetchAllRows<{ id: string; order_status: string; total_amount: number }>('commandes', (f, t) => period(supabase
-                .from("orders").select("id,order_status,total_amount,created_at").eq("partner_id", partnerId))
-                .order('id', { ascending: true }).range(f, t)),
+            // Lot 12e-1, correctifs après contre-vérification (T4) : mêmes commandes que « Statistiques des commandes »
+            // (order_stats_partner) : commandes d'un établissement TRANSMISES (payées ou payables à la remise, jamais une
+            // commande non payée), datées de leur réception ; avant : toutes les lignes créées, non payées comprises
+            fetchAllRows<{ id: string; order_status: string; order_state: string; goods_total: number }>('commandes', (f, t) => {
+                let q = supabase.from("orders").select("id,order_status,order_state,goods_total,received_at")
+                    .eq("partner_id", partnerId).not('venue_id', 'is', null).not('received_at', 'is', null);
+                if (from) q = q.gte('received_at', from);
+                if (to) q = q.lte('received_at', to);
+                return q.order('id', { ascending: true }).range(f, t);
+            }),
             fetchAllRows<{ id: string; status: string }>('produits', (f, t) => supabase
                 .from("products").select("id,status").eq("partner_id", partnerId)
                 .order('id', { ascending: true }).range(f, t)),
@@ -78,6 +85,7 @@ export async function GET(request: NextRequest) {
         const hallRevenue = net('HALL_RESERVATION');
         const tableRevenue = net('TABLE_RESERVATION');
 
+        const handed = orders.filter((o) => o.order_state === 'REMISE');
         const ordersByStatus = orders.reduce((acc: Record<string, number>, o) => {
             acc[o.order_status] = (acc[o.order_status] || 0) + 1;
             return acc;
@@ -107,10 +115,11 @@ export async function GET(request: NextRequest) {
                 },
                 orders: {
                     total: orders.length,
-                    completed: orders.filter((o) => o.order_status === "LIVREE").length,
+                    completed: handed.length,
                     revenue: orderRevenue,
-                    avgBasket: orders.length > 0
-                        ? Math.round(orders.reduce((s, o) => s + Number(o.total_amount || 0), 0) / orders.length)
+                    // T4 : panier moyen des commandes remises (plats, suppléments, livraison), comme order_stats_figures
+                    avgBasket: handed.length > 0
+                        ? Math.round(handed.reduce((s, o) => s + Number(o.goods_total || 0), 0) / handed.length)
                         : 0,
                     byStatus: ordersByStatus,
                 },

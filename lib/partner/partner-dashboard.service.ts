@@ -226,6 +226,10 @@ export interface PartnerFinanceSummary {
     buyerServiceFees: number;
     cashSales: number;
     cashTickets: number;
+    /** Lot 12e-1 (T1b) : reprises de remboursements parties en créance (comprises dans refunded et organizerNet). */
+    refundedDebt: number;
+    /** Lot 12e-1 (T1b) : reprises par activité, grand livre + créance (servies par la base). */
+    refundedByTarget: Record<string, number>;
 }
 
 export interface LedgerBucket {
@@ -314,6 +318,8 @@ export function toPartnerSummary(res: { data: unknown; error: { message: string 
     const s = res.data as Record<string, unknown>;
     const byTarget: Record<string, number> = {};
     for (const [k, v] of Object.entries((s.by_target ?? {}) as Record<string, unknown>)) byTarget[k] = Number(v);
+    const refundedByTarget: Record<string, number> = {};
+    for (const [k, v] of Object.entries((s.refunded_by_target ?? {}) as Record<string, unknown>)) refundedByTarget[k] = Number(v);
     return {
         organizerNet: Number(s.organizer_net),
         onlineSales: Number(s.online_sales),
@@ -324,6 +330,8 @@ export function toPartnerSummary(res: { data: unknown; error: { message: string 
         buyerServiceFees: Number(s.buyer_service_fees),
         cashSales: Number(s.cash_sales),
         cashTickets: Number(s.cash_tickets),
+        refundedDebt: Number(s.refunded_debt ?? 0),
+        refundedByTarget,
     };
 }
 

@@ -38,6 +38,7 @@ function summary(s: OrderStats, audience: 'partner' | 'admin', generatedAt: Date
         ['Panier moyen (commandes remises)', amount(f.basket), amount(p.basket)],
         ['Ventes en ligne', amount(f.online_sales), amount(p.online_sales)],
         ['Repris sur les ventes pour des remboursements', amount(f.taken_back), amount(p.taken_back)],
+        ['dont en créance, à compenser sur vos prochains gains', amount(f.taken_back_debt ?? 0), amount(p.taken_back_debt ?? 0)],
         ['Ventes en ligne nettes', amount(f.online_net), amount(p.online_net)],
         ['Espèces reçues à la remise (hors Event Village)', amount(f.cash), amount(p.cash)],
         ['Remboursements aux clients', amount(f.refunded), amount(p.refunded)],
@@ -91,9 +92,16 @@ function products(s: OrderStats, audience: 'partner' | 'admin'): Sheet {
         rows.push([p.name, ...(withVenue ? [p.venue_name ?? ''] : []), int(p.quantity), amount(p.amount), pct(p.share_pct)]);
     }
     if (s.detail.products.top.length === 0) rows.push(['Aucun plat remis sur la période.']);
+    // Correctifs après contre-vérification (T2) : une liste coupée le dit (totaux servis par la base)
+    if (s.detail.products.top.length < s.detail.products.sold) {
+        rows.push([note(`${s.detail.products.top.length} premiers plats sur ${s.detail.products.sold} vendus (les plus vendus d’abord).`)]);
+    }
     if (s.detail.products.unsold > 0) {
         rows.push([], [head(`Plats jamais commandés sur la période (${s.detail.products.unsold})`)]);
         for (const name of s.detail.products.unsold_names) rows.push([name]);
+        if (s.detail.products.unsold_names.length < s.detail.products.unsold) {
+            rows.push([note(`${s.detail.products.unsold_names.length} premiers plats jamais commandés sur ${s.detail.products.unsold} (par ordre alphabétique).`)]);
+        }
     }
     rows.push([], [note('Plats des commandes remises au client ; montant : prix payé, suppléments compris.')]);
     return { name: 'Plats', widths: withVenue ? [40, 30, 16, 18, 18] : [40, 16, 18, 18], rows };
@@ -115,6 +123,10 @@ function couriers(s: OrderStats): Sheet {
         rows.push([c.name, int(c.deliveries), int(c.late), pct(c.late_pct), int(c.absents), minutes(c.minutes), amount(c.cash), amount(c.remitted), amount(c.to_remit)]);
     }
     if (s.detail.couriers.length === 0) rows.push(['Aucune livraison sur la période.']);
+    const couriersTotal = s.detail.couriers_total ?? s.detail.couriers.length;
+    if (s.detail.couriers.length < couriersTotal) {
+        rows.push([note(`${s.detail.couriers.length} premiers livreurs sur ${couriersTotal} (le plus de livraisons d’abord).`)]);
+    }
     rows.push([], [note('En retard : remise plus de 10 minutes après l’heure prévue. Espèces : reste payé à la remise, encaissé par le livreur.')]);
     return { name: 'Livreurs', widths: [24, 12, 12, 14, 14, 18, 18, 18, 18], rows };
 }
@@ -129,6 +141,9 @@ function venues(s: OrderStats): Sheet | null {
             pct(v.problems_pct), v.flags.length > 0 ? v.flags.map((f) => WATCH_FLAG_LABELS[f]).join(' ; ') : '']);
     }
     if (w.items.length === 0) rows.push(['Aucune commande sur la période.']);
+    if (w.items.length < w.venues) {
+        rows.push([note(`${w.items.length} premiers établissements sur ${w.venues} (ceux qui posent problème d’abord).`)]);
+    }
     rows.push([], [note(`À surveiller à partir de ${w.min_orders} commandes : refus ou annulations ${w.thresholds.cancelled_pct} % et plus, `
         + `sans réponse ${w.thresholds.no_response_pct} % et plus, absences ${w.thresholds.absent_pct} % et plus, signalements ${w.thresholds.issues_pct} % et plus.`)]);
     return { name: 'Établissements', widths: [32, 28, 12, 18, 14, 16, 12, 16, 44], rows };

@@ -25,7 +25,10 @@ export interface StatsFigures {
     handed: number;
     basket: number;
     online_sales: number;
+    /** Reprises sur l'établissement : grand livre + créance (correctifs après contre-vérification, T1b). */
     taken_back: number;
+    /** Part des reprises partie en créance, à compenser sur les prochains gains (T1b). */
+    taken_back_debt?: number;
     online_net: number;
     refunds: number;
     refunded: number;
@@ -98,6 +101,8 @@ export interface StatsDetail {
     };
     products: { sold: number; quantity: number; top: StatsProduct[]; low: StatsProduct[]; unsold: number; unsold_names: string[] };
     couriers: StatsCourier[];
+    /** Nombre total de livreurs de la période (la liste peut être coupée : T2). */
+    couriers_total?: number;
     issues: { reports: number; orders: number; orders_pct: number; late: number; incomplete: number; mistake: number; other: number };
 }
 

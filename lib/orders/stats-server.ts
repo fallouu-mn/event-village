@@ -5,6 +5,7 @@
  */
 import { NextResponse } from 'next/server';
 import { getServiceRoleClient } from '@/lib/supabase/server';
+import { releaseQuota, reserveQuota, type QuotaRule } from '@/lib/security/quota';
 import { PERIOD_CHOICES, type OrderStats } from '@/lib/orders/stats-types';
 
 export interface StatsQuery {
@@ -35,10 +36,26 @@ export function statsQuery(sp: URLSearchParams): StatsQuery {
     };
 }
 
-export type StatsResult = { ok: true; stats: OrderStats } | { ok: false; code: string; message: string };
+export type StatsResult = { ok: true; stats: OrderStats } | { ok: false; code: string; message: string; retryAfterSeconds?: number };
+
+/**
+ * Correctifs après contre-vérification (T3) : quota par compte, mécanisme existant (public.quota_reserve, lib/security/quota.ts) :
+ * 30 statistiques et 10 relevés par minute. Seules les statistiques SERVIES comptent : une demande refusée par la base
+ * (période invalide ou trop longue, établissement d'autrui, droit manquant) rend son unité (quota_release), elle ne coûte
+ * qu'un contrôle. Garde indisponible : refus (fail-closed, 503).
+ */
+export const STATS_QUOTA = { ECRAN: { scope: 'order_stats', max: 30 }, RELEVE: { scope: 'order_stats_export', max: 10 } } as const;
+const STATS_QUOTA_WINDOW_SECS = 60;
+const TOO_MANY = 'Trop de demandes : réessayez dans une minute.';
+
+function quotaRule(actorId: string, detail: 'ECRAN' | 'RELEVE'): QuotaRule {
+    return { scope: STATS_QUOTA[detail].scope, bucket: actorId, windowSecs: STATS_QUOTA_WINDOW_SECS, max: STATS_QUOTA[detail].max };
+}
 
 function statusOf(code: string): number {
     switch (code) {
+        case 'TOO_MANY_REQUESTS': return 429;
+        case 'QUOTA_UNAVAILABLE': return 503;
         case 'FORBIDDEN': return 403;
         case 'VENUE_NOT_FOUND':
         case 'PARTNER_NOT_FOUND': return 404;
@@ -48,8 +65,10 @@ function statusOf(code: string): number {
     }
 }
 
-export function statsRefusal(r: { code: string; message: string }): NextResponse {
-    return NextResponse.json({ success: false, error: r.message, code: r.code }, { status: statusOf(r.code), headers: { 'Cache-Control': 'no-store' } });
+export function statsRefusal(r: { code: string; message: string; retryAfterSeconds?: number }): NextResponse {
+    const headers: Record<string, string> = { 'Cache-Control': 'no-store' };
+    if (r.retryAfterSeconds !== undefined) headers['Retry-After'] = String(r.retryAfterSeconds);
+    return NextResponse.json({ success: false, error: r.message, code: r.code }, { status: statusOf(r.code), headers });
 }
 
 async function call(fn: 'order_stats_partner' | 'order_stats_admin', p: Record<string, unknown>): Promise<StatsResult> {
@@ -63,12 +82,34 @@ async function call(fn: 'order_stats_partner' | 'order_stats_admin', p: Record<s
     return { ok: true, stats: stats as unknown as OrderStats };
 }
 
+/** Appel sous quota (T3) : unité réservée avant, rendue si la base refuse ou si l'appel échoue. */
+async function quotaCall(fn: 'order_stats_partner' | 'order_stats_admin', actorId: string, detail: 'ECRAN' | 'RELEVE',
+                         p: Record<string, unknown>): Promise<StatsResult> {
+    const rule = quotaRule(actorId, detail);
+    const label = detail === 'RELEVE' ? 'relevé des commandes' : 'statistiques des commandes';
+    const q = await reserveQuota([rule], label);
+    if (!q.allowed) {
+        return q.reason === 'EXCEEDED'
+            ? { ok: false, code: 'TOO_MANY_REQUESTS', message: TOO_MANY, retryAfterSeconds: q.retryAfterSeconds }
+            : { ok: false, code: 'QUOTA_UNAVAILABLE', message: 'Statistiques momentanément indisponibles.' };
+    }
+    let result: StatsResult;
+    try {
+        result = await call(fn, p);
+    } catch (err) {
+        await releaseQuota([rule], label);
+        throw err;
+    }
+    if (!result.ok) await releaseQuota([rule], label);
+    return result;
+}
+
 /** Statistiques de la partenaire du compte (ses établissements seulement : la base le vérifie). */
 export function partnerStats(actorId: string, q: StatsQuery, detail: 'ECRAN' | 'RELEVE'): Promise<StatsResult> {
-    return call('order_stats_partner', { actor_id: actorId, venue_id: q.venueId, period: q.period, from: q.from, to: q.to, detail });
+    return quotaCall('order_stats_partner', actorId, detail, { actor_id: actorId, venue_id: q.venueId, period: q.period, from: q.from, to: q.to, detail });
 }
 
 /** Statistiques de la plateforme (droit payments.read : la base le vérifie aussi). */
 export function adminStats(actorId: string, q: StatsQuery, detail: 'ECRAN' | 'RELEVE'): Promise<StatsResult> {
-    return call('order_stats_admin', { actor_id: actorId, partner_id: q.partnerId, venue_id: q.venueId, period: q.period, from: q.from, to: q.to, detail });
+    return quotaCall('order_stats_admin', actorId, detail, { actor_id: actorId, partner_id: q.partnerId, venue_id: q.venueId, period: q.period, from: q.from, to: q.to, detail });
 }
