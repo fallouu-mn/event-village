@@ -1,0 +1,743 @@
+===== supabase_db_event-village =====
+	                                              ORDER BY s.rk_low) FROM soldn s WHERE s.rk_low <= 5 AND s.total_n > 5 AND NOT p_full), '[]'::jsonb),
+	            'unsold', (SELECT count(*) FROM unsold),
+	            'unsold_names', COALESCE((SELECT jsonb_agg(z.name ORDER BY z.name) FROM (SELECT u.name FROM unsold u ORDER BY u.name, u.id
+	                                                                                      LIMIT CASE WHEN p_full THEN 500 ELSE 5 END) z), '[]'::jsonb)),
+	        'couriers', (SELECT j FROM courj),
+	        'issues', (SELECT jsonb_build_object('reports', i.n, 'orders', i.orders, 'orders_pct', private.order_stats_pct(i.orders, (SELECT received FROM agg)),
+	                                             'late', i.late, 'incomplete', i.incomplete, 'mistake', i.mistake, 'other', i.other) FROM iss i))
+	      INTO v_out;
+	    RETURN v_out;
+	END;
+	$$
+172.18.0.1 2026-11-29 04:47:24.447 UTC [248] postgres@postgres LOG:  execute <unnamed>: -- Établissements à surveiller (administration) : sur la période, part des commandes refusées ou annulées par
+	-- l'établissement, sans réponse, client absent ou non retirée, signalées ; signal à partir de 5 commandes et des seuils
+	-- servis avec la réponse ; ceux qui posent problème en tête.
+	CREATE OR REPLACE FUNCTION private.order_stats_watch(p_partner uuid, p_venue uuid, p_from timestamptz, p_to timestamptz, p_limit integer)
+	RETURNS jsonb
+	LANGUAGE plpgsql
+	STABLE
+	SECURITY DEFINER
+	SET search_path = public
+	SET plan_cache_mode = force_custom_plan
+	AS $$
+	DECLARE
+	    v_out jsonb;
+	BEGIN
+	    WITH c AS MATERIALIZED (
+	        SELECT o.id, o.venue_id, o.order_state AS st, o.absent_reported_at
+	          FROM public.orders o
+	         WHERE o.venue_id IS NOT NULL AND o.received_at >= p_from AND o.received_at < p_to
+	           AND (p_partner IS NULL OR o.partner_id = p_partner) AND (p_venue IS NULL OR o.venue_id = p_venue)
+	    ), iss AS (
+	        SELECT DISTINCT i.order_id FROM public.order_issues i JOIN c ON c.id = i.order_id
+	    ), v AS (
+	        SELECT c.venue_id, count(*) AS received,
+	               count(*) FILTER (WHERE c.st IN ('REFUSEE', 'ANNULEE_PARTENAIRE')) AS cancelled,
+	               count(*) FILTER (WHERE c.st = 'ANNULEE_CLIENT') AS cancelled_client,
+	               count(*) FILTER (WHERE c.st = 'SANS_REPONSE') AS no_response,
+	               count(*) FILTER (WHERE c.absent_reported_at IS NOT NULL OR c.st = 'NON_RETIREE') AS absent,
+	               count(iss.order_id) AS issues,
+	               count(*) FILTER (WHERE c.st IN ('REFUSEE', 'ANNULEE_PARTENAIRE', 'SANS_REPONSE', 'NON_RETIREE')
+	                                   OR c.absent_reported_at IS NOT NULL OR iss.order_id IS NOT NULL) AS problems
+	          FROM c LEFT JOIN iss ON iss.order_id = c.id
+	         GROUP BY c.venue_id
+	    ), s AS (
+	        SELECT v.*, ve.name AS venue_name, COALESCE(pa.commercial_name, pa.company_name) AS partner_name,
+	               private.order_stats_pct(v.cancelled, v.received) AS cancelled_pct,
+	               private.order_stats_pct(v.no_response, v.received) AS no_response_pct,
+	               private.order_stats_pct(v.absent, v.received) AS absent_pct,
+	               private.order_stats_pct(v.issues, v.received) AS issues_pct,
+	               private.order_stats_pct(v.problems, v.received) AS problems_pct
+	          FROM v JOIN public.venues ve ON ve.id = v.venue_id JOIN public.partners pa ON pa.id = ve.partner_id
+	    ), f AS (
+	        SELECT s.*, array_remove(ARRAY[
+	                   CASE WHEN s.received >= 5 AND s.cancelled_pct >= 15 THEN 'ANNULATIONS' END,
+	                   CASE WHEN s.received >= 5 AND s.no_response_pct >= 10 THEN 'SANS_REPONSE' END,
+	                   CASE WHEN s.received >= 5 AND s.absent_pct >= 10 THEN 'ABSENCES' END,
+	                   CASE WHEN s.received >= 5 AND s.issues_pct >= 10 THEN 'SIGNALEMENTS' END], NULL) AS flags
+	          FROM s
+	    )
+	    SELECT jsonb_build_object(
+	        'min_orders', 5,
+	        'thresholds', jsonb_build_object('cancelled_pct', 15, 'no_response_pct', 10, 'absent_pct', 10, 'issues_pct', 10),
+	        'venues', (SELECT count(*) FROM f),
+	        'flagged', (SELECT count(*) FROM f WHERE cardinality(f.flags) > 0),
+	        'items', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+	                     'venue_id', z.venue_id, 'venue_name', z.venue_name, 'partner_name', z.partner_name, 'orders', z.received,
+	                     'cancelled', z.cancelled, 'cancelled_pct', z.cancelled_pct, 'cancelled_client', z.cancelled_client,
+	                     'no_response', z.no_response, 'no_response_pct', z.no_response_pct,
+	                     'absent', z.absent, 'absent_pct', z.absent_pct, 'issues', z.issues, 'issues_pct', z.issues_pct,
+	                     'problems', z.problems, 'problems_pct', z.problems_pct, 'flags', to_jsonb(z.flags))
+	                   ORDER BY z.rk)
+	                   FROM (SELECT f.*, row_number() OVER (ORDER BY (cardinality(f.flags) > 0) DESC, f.problems_pct DESC, f.received DESC,
+	                                                                 f.venue_name, f.venue_id) AS rk
+	                           FROM f) z
+	                  WHERE z.rk <= p_limit), '[]'::jsonb))
+	      INTO v_out;
+	    RETURN v_out;
+	END;
+	$$
+172.18.0.1 2026-11-29 04:47:24.448 UTC [248] postgres@postgres LOG:  execute <unnamed>: -- ----------------------------------------------------------------------------
+	-- 3. Partenaire : ses établissements seulement
+	-- ----------------------------------------------------------------------------
+	-- p : actor_id (session), venue_id (facultatif : un de ses établissements), period (AUJOURDHUI, 7J, 30J, MOIS, DATES),
+	-- from et to (DATES), detail (ECRAN par défaut, RELEVE pour le fichier tableur : toutes les lignes, un point par jour).
+	CREATE OR REPLACE FUNCTION public.order_stats_partner(p jsonb)
+	RETURNS jsonb
+	LANGUAGE plpgsql
+	STABLE
+	SECURITY DEFINER
+	SET search_path = public
+	AS $$
+	DECLARE
+	    v_actor   uuid := public.try_uuid(p->>'actor_id');
+	    v_venue   uuid := public.try_uuid(NULLIF(p->>'venue_id', ''));
+	    v_full    boolean := upper(COALESCE(p->>'detail', '')) = 'RELEVE';
+	    v_partner uuid;
+	    v_pname   text;
+	    v_per     jsonb;
+	    v_cur     jsonb;
+	    v_prev    jsonb;
+	    v_venues  jsonb;
+	    v_from    timestamptz;
+	    v_to      timestamptz;
+	BEGIN
+	    SELECT pa.id, COALESCE(pa.commercial_name, pa.company_name) INTO v_partner, v_pname
+	      FROM public.partners pa WHERE pa.user_id = v_actor ORDER BY pa.created_at LIMIT 1;
+	    IF v_actor IS NULL OR v_partner IS NULL OR NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = v_actor AND u.status::text = 'ACTIF') THEN
+	        RETURN jsonb_build_object('ok', false, 'code', 'FORBIDDEN', 'message', 'Réservé aux partenaires.');
+	    END IF;
+	    IF NULLIF(p->>'venue_id', '') IS NOT NULL
+	       AND (v_venue IS NULL OR NOT EXISTS (SELECT 1 FROM public.venues ve WHERE ve.id = v_venue AND ve.partner_id = v_partner)) THEN
+	        RETURN jsonb_build_object('ok', false, 'code', 'VENUE_NOT_FOUND', 'message', 'Cet établissement n’existe pas ou n’est pas le vôtre.');
+	    END IF;
+	    v_per := private.order_stats_period(p);
+	    IF NOT COALESCE((v_per->>'ok')::boolean, false) THEN
+	        RETURN v_per;
+	    END IF;
+	    v_from := (v_per->>'from_ts')::timestamptz;
+	    v_to := (v_per->>'to_ts')::timestamptz;
+	    v_cur := private.order_stats_figures(v_partner, v_venue, v_from, v_to);
+	    v_prev := private.order_stats_figures(v_partner, v_venue, (v_per->>'previous_from_ts')::timestamptz, (v_per->>'previous_to_ts')::timestamptz);
+	    -- Établissements qui ont déjà reçu une commande : parcours « en sauts » de idx_orders_venue_id (une recherche par
+	    -- établissement distinct ; un EXISTS par établissement parcourait toutes les commandes pour un établissement qui n'en a
+	    -- aucune : 1,5 s sur 120 000 commandes, run 872)
+	    WITH RECURSIVE used AS (
+	        (SELECT o.venue_id FROM public.orders o WHERE o.venue_id IS NOT NULL ORDER BY o.venue_id LIMIT 1)
+	        UNION ALL
+	        SELECT (SELECT o.venue_id FROM public.orders o WHERE o.venue_id > u.venue_id ORDER BY o.venue_id LIMIT 1)
+	          FROM used u WHERE u.venue_id IS NOT NULL
+	    )
+	    SELECT COALESCE(jsonb_agg(jsonb_build_object('id', ve.id, 'name', ve.name) ORDER BY ve.name, ve.id), '[]'::jsonb) INTO v_venues
+	      FROM public.venues ve
+	     WHERE ve.partner_id = v_partner
+	       AND (ve.orders_open OR ve.id IN (SELECT u.venue_id FROM used u WHERE u.venue_id IS NOT NULL));
+	    RETURN jsonb_build_object(
+	        'ok', true,
+	        'scope', jsonb_build_object('partner_name', v_pname, 'venue_id', v_venue,
+	                                    'venue_name', (SELECT ve.name FROM public.venues ve WHERE ve.id = v_venue)),
+	        'period', v_per - 'ok' - 'from_ts' - 'to_ts' - 'previous_from_ts' - 'previous_to_ts',
+	        'venues', v_venues,
+	        'figures', v_cur,
+	        'previous', v_prev,
+	        'changes', jsonb_build_object(
+	            'orders', private.order_stats_change((v_cur->>'orders')::numeric, (v_prev->>'orders')::numeric),
+	            'online_net', private.order_stats_change((v_cur->>'online_net')::numeric, (v_prev->>'online_net')::numeric),
+	            'basket', private.order_stats_change((v_cur->>'basket')::numeric, (v_prev->>'basket')::numeric),
+	            'cash', private.order_stats_change((v_cur->>'cash')::numeric, (v_prev->>'cash')::numeric)),
+	        'detail', private.order_stats_detail(v_partner, v_venue, v_from, v_to,
+	                                             CASE WHEN v_full AND (v_per->>'days')::int > 1 THEN 'JOUR' ELSE v_per->>'bucket' END, v_full));
+	END;
+	$$
+172.18.0.1 2026-11-29 04:47:24.449 UTC [248] postgres@postgres LOG:  execute <unnamed>: -- ----------------------------------------------------------------------------
+	-- 4. Administration : toute la plateforme (droit payments.read ou super-administrateur)
+	-- ----------------------------------------------------------------------------
+	-- p : actor_id, partner_id et venue_id (facultatifs ; l'établissement doit être celui de la partenaire choisie), period,
+	-- from, to, detail (ECRAN ou RELEVE).
+	CREATE OR REPLACE FUNCTION public.order_stats_admin(p jsonb)
+	RETURNS jsonb
+	LANGUAGE plpgsql
+	STABLE
+	SECURITY DEFINER
+	SET search_path = public
+	AS $$
+	DECLARE
+	    v_actor   uuid := public.try_uuid(p->>'actor_id');
+	    v_partner uuid := public.try_uuid(NULLIF(p->>'partner_id', ''));
+	    v_venue   uuid := public.try_uuid(NULLIF(p->>'venue_id', ''));
+	    v_full    boolean := upper(COALESCE(p->>'detail', '')) = 'RELEVE';
+	    v_vpart   uuid;
+	    v_per     jsonb;
+	    v_cur     jsonb;
+	    v_prev    jsonb;
+	    v_filters jsonb;
+	    v_from    timestamptz;
+	    v_to      timestamptz;
+	BEGIN
+	    IF NOT private.order_admin_allowed(v_actor, ARRAY['payments.read']) THEN
+	        RETURN jsonb_build_object('ok', false, 'code', 'FORBIDDEN', 'message', 'Vous n’avez pas le droit de voir les statistiques des commandes.');
+	    END IF;
+	    IF NULLIF(p->>'partner_id', '') IS NOT NULL AND (v_partner IS NULL OR NOT EXISTS (SELECT 1 FROM public.partners pa WHERE pa.id = v_partner)) THEN
+	        RETURN jsonb_build_object('ok', false, 'code', 'PARTNER_NOT_FOUND', 'message', 'Cette partenaire n’existe pas.');
+	    END IF;
+	    IF NULLIF(p->>'venue_id', '') IS NOT NULL THEN
+	        SELECT ve.partner_id INTO v_vpart FROM public.venues ve WHERE ve.id = v_venue;
+	        IF v_venue IS NULL OR v_vpart IS NULL OR (v_partner IS NOT NULL AND v_vpart <> v_partner) THEN
+	            RETURN jsonb_build_object('ok', false, 'code', 'VENUE_NOT_FOUND', 'message', 'Cet établissement n’existe pas ou n’est pas à cette partenaire.');
+	        END IF;
+	        v_partner := v_vpart;
+	    END IF;
+	    v_per := private.order_stats_period(p);
+	    IF NOT COALESCE((v_per->>'ok')::boolean, false) THEN
+	        RETURN v_per;
+	    END IF;
+	    v_from := (v_per->>'from_ts')::timestamptz;
+	    v_to := (v_per->>'to_ts')::timestamptz;
+	    v_cur := private.order_stats_figures(v_partner, v_venue, v_from, v_to);
+	    v_prev := private.order_stats_figures(v_partner, v_venue, (v_per->>'previous_from_ts')::timestamptz, (v_per->>'previous_to_ts')::timestamptz);
+	    -- Filtres : partenaires qui ont au moins un établissement ouvert aux commandes ou déjà commandé
+	    -- (établissements déjà commandés : parcours « en sauts » de idx_orders_venue_id, comme pour la partenaire)
+	    WITH RECURSIVE used AS (
+	        (SELECT o.venue_id FROM public.orders o WHERE o.venue_id IS NOT NULL ORDER BY o.venue_id LIMIT 1)
+	        UNION ALL
+	        SELECT (SELECT o.venue_id FROM public.orders o WHERE o.venue_id > u.venue_id ORDER BY o.venue_id LIMIT 1)
+	          FROM used u WHERE u.venue_id IS NOT NULL
+	    )
+	    SELECT COALESCE(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'venues', x.venues) ORDER BY x.name, x.id), '[]'::jsonb)
+	      INTO v_filters
+	      FROM (SELECT pa.id, COALESCE(pa.commercial_name, pa.company_name) AS name,
+	                   jsonb_agg(jsonb_build_object('id', ve.id, 'name', ve.name) ORDER BY ve.name, ve.id) AS venues
+	              FROM public.partners pa
+	              JOIN public.venues ve ON ve.partner_id = pa.id
+	             WHERE ve.orders_open OR ve.id IN (SELECT u.venue_id FROM used u WHERE u.venue_id IS NOT NULL)
+	             GROUP BY pa.id
+	             ORDER BY COALESCE(pa.commercial_name, pa.company_name), pa.id
+	             LIMIT 500) x;
+	    RETURN jsonb_build_object(
+	        'ok', true,
+	        'scope', jsonb_build_object(
+	            'partner_id', v_partner, 'venue_id', v_venue,
+	            'partner_name', (SELECT COALESCE(pa.commercial_name, pa.company_name) FROM public.partners pa WHERE pa.id = v_partner),
+	            'venue_name', (SELECT ve.name FROM public.venues ve WHERE ve.id = v_venue)),
+	        'period', v_per - 'ok' - 'from_ts' - 'to_ts' - 'previous_from_ts' - 'previous_to_ts',
+	        'filters', v_filters,
+	        'figures', v_cur,
+	        'previous', v_prev,
+	        'changes', jsonb_build_object(
+	            'orders', private.order_stats_change((v_cur->>'orders')::numeric, (v_prev->>'orders')::numeric),
+	            'online_net', private.order_stats_change((v_cur->>'online_net')::numeric, (v_prev->>'online_net')::numeric),
+	            'basket', private.order_stats_change((v_cur->>'basket')::numeric, (v_prev->>'basket')::numeric),
+	            'cash', private.order_stats_change((v_cur->>'cash')::numeric, (v_prev->>'cash')::numeric)),
+	        'detail', private.order_stats_detail(v_partner, v_venue, v_from, v_to,
+	                                             CASE WHEN v_full AND (v_per->>'days')::int > 1 THEN 'JOUR' ELSE v_per->>'bucket' END, v_full),
+	        'watch', private.order_stats_watch(v_partner, v_venue, v_from, v_to, CASE WHEN v_full THEN 1000 ELSE 20 END));
+	END;
+	$$
+172.18.0.1 2026-11-29 04:47:24.449 UTC [248] postgres@postgres LOG:  execute <unnamed>: -- ----------------------------------------------------------------------------
+	-- Droits : publiques au seul rôle de service ; aides private à aucun rôle de l'API
+	-- ----------------------------------------------------------------------------
+	REVOKE ALL ON FUNCTION private.order_stats_pct(numeric, numeric) FROM PUBLIC, anon, authenticated, service_role
+172.18.0.1 2026-11-29 04:47:24.450 UTC [248] postgres@postgres LOG:  execute <unnamed>: REVOKE ALL ON FUNCTION private.order_stats_change(numeric, numeric) FROM PUBLIC, anon, authenticated, service_role
+172.18.0.1 2026-11-29 04:47:24.450 UTC [248] postgres@postgres LOG:  execute <unnamed>: REVOKE ALL ON FUNCTION private.order_stats_period(jsonb) FROM PUBLIC, anon, authenticated, service_role
+172.18.0.1 2026-11-29 04:47:24.450 UTC [248] postgres@postgres LOG:  execute <unnamed>: REVOKE ALL ON FUNCTION private.order_stats_figures(uuid, uuid, timestamptz, timestamptz) FROM PUBLIC, anon, authenticated, service_role
+172.18.0.1 2026-11-29 04:47:24.450 UTC [248] postgres@postgres LOG:  execute <unnamed>: REVOKE ALL ON FUNCTION private.order_stats_detail(uuid, uuid, timestamptz, timestamptz, text, boolean) FROM PUBLIC, anon, authenticated, service_role
+172.18.0.1 2026-11-29 04:47:24.450 UTC [248] postgres@postgres LOG:  execute <unnamed>: REVOKE ALL ON FUNCTION private.order_stats_watch(uuid, uuid, timestamptz, timestamptz, integer) FROM PUBLIC, anon, authenticated, service_role
+172.18.0.1 2026-11-29 04:47:24.451 UTC [248] postgres@postgres LOG:  execute <unnamed>: REVOKE ALL ON FUNCTION public.order_stats_partner(jsonb) FROM PUBLIC, anon, authenticated
+172.18.0.1 2026-11-29 04:47:24.451 UTC [248] postgres@postgres LOG:  execute <unnamed>: REVOKE ALL ON FUNCTION public.order_stats_admin(jsonb) FROM PUBLIC, anon, authenticated
+172.18.0.1 2026-11-29 04:47:24.451 UTC [248] postgres@postgres LOG:  execute <unnamed>: GRANT EXECUTE ON FUNCTION public.order_stats_partner(jsonb) TO service_role
+172.18.0.1 2026-11-29 04:47:24.451 UTC [248] postgres@postgres LOG:  execute <unnamed>: GRANT EXECUTE ON FUNCTION public.order_stats_admin(jsonb) TO service_role
+172.18.0.1 2026-11-29 04:47:24.457 UTC [248] postgres@postgres ERROR:  relation "supabase_migrations.seed_files" does not exist at character 24
+172.18.0.1 2026-11-29 04:47:24.457 UTC [248] postgres@postgres STATEMENT:  SELECT path, hash FROM supabase_migrations.seed_files
+172.18.0.1 2026-11-29 04:47:24.461 UTC [248] postgres@postgres LOG:  statement: CREATE SCHEMA IF NOT EXISTS supabase_migrations
+172.18.0.1 2026-11-29 04:47:24.462 UTC [248] postgres@postgres LOG:  statement: CREATE TABLE IF NOT EXISTS supabase_migrations.seed_files (path text NOT NULL PRIMARY KEY, hash text NOT NULL)
+172.18.0.8 2026-11-29 04:47:24.530 UTC [213] supabase_storage_admin@postgres LOG:  could not receive data from client: Connection reset by peer
+172.18.0.2 2026-11-29 04:50:06.024 UTC [506] supabase_admin@postgres LOG:  logical decoding found initial starting point at 0/432E8F8
+172.18.0.2 2026-11-29 04:50:06.024 UTC [506] supabase_admin@postgres DETAIL:  Waiting for transactions (approximately 1) older than 4030 to end.
+172.18.0.2 2026-11-29 04:50:06.024 UTC [506] supabase_admin@postgres STATEMENT:  select
+	        case when not exists (
+	          select 1
+	          from pg_replication_slots
+	          where slot_name = $1
+	        )
+	        then (
+	          select 1 from pg_create_logical_replication_slot(slot_name => $1, plugin => 'wal2json', temporary => true)
+	        )
+	        else 1
+	        end;
+172.18.0.2 2026-11-29 04:50:06.025 UTC [506] supabase_admin@postgres LOG:  logical decoding found consistent point at 0/432EAC8
+172.18.0.2 2026-11-29 04:50:06.025 UTC [506] supabase_admin@postgres DETAIL:  There are no running transactions.
+172.18.0.2 2026-11-29 04:50:06.025 UTC [506] supabase_admin@postgres STATEMENT:  select
+	        case when not exists (
+	          select 1
+	          from pg_replication_slots
+	          where slot_name = $1
+	        )
+	        then (
+	          select 1 from pg_create_logical_replication_slot(slot_name => $1, plugin => 'wal2json', temporary => true)
+	        )
+	        else 1
+	        end;
+172.18.0.2 2026-11-29 04:50:06.026 UTC [512] supabase_admin@postgres LOG:  logical decoding found consistent point at 0/432EB00
+172.18.0.2 2026-11-29 04:50:06.026 UTC [512] supabase_admin@postgres DETAIL:  There are no running transactions.
+172.18.0.2 2026-11-29 04:50:06.026 UTC [512] supabase_admin@postgres STATEMENT:  CREATE_REPLICATION_SLOT supabase_realtime_messages_replication_slot_ TEMPORARY LOGICAL pgoutput NOEXPORT_SNAPSHOT
+172.18.0.2 2026-11-29 04:50:06.027 UTC [512] supabase_admin@postgres LOG:  starting logical decoding for slot "supabase_realtime_messages_replication_slot_"
+172.18.0.2 2026-11-29 04:50:06.027 UTC [512] supabase_admin@postgres DETAIL:  Streaming transactions committing after 0/432EB38, reading WAL from 0/432EB00.
+172.18.0.2 2026-11-29 04:50:06.027 UTC [512] supabase_admin@postgres STATEMENT:  START_REPLICATION SLOT supabase_realtime_messages_replication_slot_ LOGICAL 0/0 (proto_version '2', publication_names 'supabase_realtime_messages_publication', binary 'true')
+172.18.0.2 2026-11-29 04:50:06.029 UTC [512] supabase_admin@postgres LOG:  logical decoding found consistent point at 0/432EB00
+172.18.0.2 2026-11-29 04:50:06.029 UTC [512] supabase_admin@postgres DETAIL:  There are no running transactions.
+172.18.0.2 2026-11-29 04:50:06.029 UTC [512] supabase_admin@postgres STATEMENT:  START_REPLICATION SLOT supabase_realtime_messages_replication_slot_ LOGICAL 0/0 (proto_version '2', publication_names 'supabase_realtime_messages_publication', binary 'true')
+ 2026-11-29 04:52:05.053 UTC [205] LOG:  checkpoint starting: time
+ 2026-11-29 04:54:35.043 UTC [205] LOG:  checkpoint complete: wrote 3888 buffers (23.7%); 0 WAL file(s) added, 0 removed, 3 recycled; write=149.975 s, sync=0.006 s, total=149.990 s; sync files=1261, longest=0.001 s, average=0.001 s; distance=42532 kB, estimate=42532 kB; lsn=0/44F0320, redo lsn=0/44725A8
+ 2026-11-29 04:57:05.146 UTC [205] LOG:  checkpoint starting: time
+ 2026-11-29 04:58:30.448 UTC [205] LOG:  checkpoint complete: wrote 855 buffers (5.2%); 0 WAL file(s) added, 0 removed, 0 recycled; write=85.286 s, sync=0.010 s, total=85.302 s; sync files=343, longest=0.001 s, average=0.001 s; distance=4387 kB, estimate=38718 kB; lsn=0/4C8E5B8, redo lsn=0/48BB4E0
+ 2026-11-29 05:02:05.547 UTC [205] LOG:  checkpoint starting: time
+ 2026-11-29 05:04:28.358 UTC [205] LOG:  checkpoint complete: wrote 1435 buffers (8.8%); 0 WAL file(s) added, 0 removed, 1 recycled; write=142.803 s, sync=0.001 s, total=142.811 s; sync files=236, longest=0.001 s, average=0.001 s; distance=10369 kB, estimate=35883 kB; lsn=0/5392FA0, redo lsn=0/52DBBC0
+ 2026-11-29 05:07:05.458 UTC [205] LOG:  checkpoint starting: time
+ 2026-11-29 05:07:19.701 UTC [205] LOG:  checkpoint complete: wrote 146 buffers (0.9%); 0 WAL file(s) added, 0 removed, 0 recycled; write=14.238 s, sync=0.002 s, total=14.243 s; sync files=54, longest=0.001 s, average=0.001 s; distance=1390 kB, estimate=32434 kB; lsn=0/545D718, redo lsn=0/5437440
+ 2026-11-29 05:12:05.706 UTC [205] LOG:  checkpoint starting: time
+ 2026-11-29 05:12:14.631 UTC [205] LOG:  checkpoint complete: wrote 91 buffers (0.6%); 0 WAL file(s) added, 0 removed, 0 recycled; write=8.918 s, sync=0.001 s, total=8.925 s; sync files=41, longest=0.001 s, average=0.001 s; distance=932 kB, estimate=29283 kB; lsn=0/5524F38, redo lsn=0/55205E8
+ 2026-11-29 05:17:05.650 UTC [205] LOG:  checkpoint starting: time
+ 2026-11-29 05:17:16.984 UTC [205] LOG:  checkpoint complete: wrote 115 buffers (0.7%); 0 WAL file(s) added, 0 removed, 0 recycled; write=11.329 s, sync=0.001 s, total=11.335 s; sync files=46, longest=0.001 s, average=0.001 s; distance=1046 kB, estimate=26460 kB; lsn=0/5634550, redo lsn=0/5626030
+===== supabase_auth_event-village =====
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":4731288,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"6d87394b-d92c-44e6-aeac-2c103cdbaf00","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2374340,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"5754c9a9-a602-416f-9ccf-9f37cbc02942","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":4479057,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"1d81c43a-180a-4170-ab7e-a45a48b315cd","status":200,"time":"2026-11-29T05:20:00Z"}
+{"component":"api","duration":4853876,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"e2511f5c-7ea7-46fd-bd51-3aea455b22e6","status":200,"time":"2026-11-29T05:20:00Z"}
+{"component":"api","duration":4129759,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"949213fc-49f9-4563-a8ad-947cf1735270","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3968007,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"8c0da414-0a3c-4da0-99ec-d9bd752cae24","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2385452,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"0f06a708-7bc1-4cd5-8cf9-55a4badb4823","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2872600,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"10a002c5-114e-455c-ac78-237b5e089661","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3901935,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"44b9f813-7bad-4811-b7d2-cfbf254049b9","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3509103,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"9cc02665-236b-4639-a2ca-db6cc4528fbf","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2590753,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"b93a926e-22dd-4b17-9033-bb424e2ac243","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2112734,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"83ef3168-0882-458d-b672-3372ba0c854e","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3448722,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"194dd152-6323-4c25-b754-d83f946d20d7","status":200,"time":"2026-11-29T05:20:00Z"}
+{"component":"api","duration":3629777,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"4304e210-e6f0-4837-a5b7-107667b87ea3","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1951613,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"8577ea0a-654e-442f-9fff-989c12f6fd79","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3207391,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"ac1bdffc-0ea3-4ea5-886b-8101004c8034","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2189957,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"59eca355-d750-4857-aa9c-6667d53c509a","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3936229,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"19922e8d-33cd-4b4d-b8ba-4542d29c9070","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3561470,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"88e24a6a-ef60-46fc-9b6f-7884a528cf92","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":4158802,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"7cd79ae4-5325-4722-896f-4c70814cbd88","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":4660165,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"096c10cd-8583-48de-8837-096831c86f54","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3338775,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"1f2fd3de-4500-4c25-990c-7e48532d1578","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2910388,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"dac03b1b-f55a-4d49-862b-e1c8ece30de3","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2633984,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"807a66be-b5e5-4133-8d99-6dca89d7b743","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2119097,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"3d9d4b8d-768e-4067-b0bb-f90705c2e563","status":200,"time":"2026-11-29T05:20:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:02Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3002300,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"4d8f1673-5d49-49e3-8e1c-4c5efa37784c","status":200,"time":"2026-11-29T05:20:02Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:03Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":4474871,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"a298bd4d-5695-4d01-a7e6-3640eda7713c","status":200,"time":"2026-11-29T05:20:03Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:03Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:03Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":6411375,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"0d0b25da-beb2-41b3-af83-2cf28c8c133b","status":200,"time":"2026-11-29T05:20:03Z"}
+{"component":"api","duration":3465894,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"007f3445-485e-4954-a35c-16e5eb21ad37","status":200,"time":"2026-11-29T05:20:03Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:03Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3104429,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"14be186e-7098-4fb8-9961-1a4067eafc0e","status":200,"time":"2026-11-29T05:20:03Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:03Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3246403,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"5bfc950b-6992-4cff-aefc-f9e28b7fece6","status":200,"time":"2026-11-29T05:20:03Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:03Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":6124351,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"ce8e1c22-c4f5-4c19-b9a2-ce2c34a587c4","status":200,"time":"2026-11-29T05:20:03Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:03Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":11207294,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"850eedac-fb67-49c0-afd1-aada7481a87b","status":200,"time":"2026-11-29T05:20:03Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:03Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2005221,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"5676284b-c6f4-43af-92d6-2ab8db415618","status":200,"time":"2026-11-29T05:20:03Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:03Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2239458,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"517cdbf4-27df-4a2b-8a89-a4a30d2370ee","status":200,"time":"2026-11-29T05:20:03Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:03Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2186131,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"5fa0ad07-3857-42a1-98c0-58ef446bf789","status":200,"time":"2026-11-29T05:20:03Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:03Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2669088,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"bb781574-e2f7-4e05-b1d0-42001ddb0200","status":200,"time":"2026-11-29T05:20:03Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:03Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:03Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3292991,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"f5c6ef84-cdc7-4cd1-a17d-7592421584ee","status":200,"time":"2026-11-29T05:20:03Z"}
+{"component":"api","duration":5279797,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"a7561a14-4057-4025-9b87-8f17031b0dde","status":200,"time":"2026-11-29T05:20:03Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:03Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2914606,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"1ea3b0a9-d8bb-4b85-9542-a4ef886549a1","status":200,"time":"2026-11-29T05:20:03Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:03Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3774527,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"d340bea2-6b95-40b9-8a74-66fe217f2f1f","status":200,"time":"2026-11-29T05:20:03Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:03Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2494163,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"2d619e27-91dd-488b-9a93-ede4073ebf9d","status":200,"time":"2026-11-29T05:20:03Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:03Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2321544,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"3535c1c1-8934-4f22-9415-1e0adc8c05ae","status":200,"time":"2026-11-29T05:20:03Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:03Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3022737,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"58d02b6d-1429-40e6-a2f0-3d0c35ae84fd","status":200,"time":"2026-11-29T05:20:03Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:03Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2761090,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"81a21020-95c0-42ed-af75-e4f471bc19ea","status":200,"time":"2026-11-29T05:20:03Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:04Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2606963,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"50cf06a4-fa3d-426e-881a-f25cbc9790aa","status":200,"time":"2026-11-29T05:20:04Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:04Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1982200,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"d7802edd-bfd7-48d8-a30a-8e54dc9d987e","status":200,"time":"2026-11-29T05:20:04Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:04Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2309068,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"ffce9d12-9576-479c-93e3-6b6ac2957d5d","status":200,"time":"2026-11-29T05:20:04Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:04Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3167666,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"aafd1da9-7217-44b1-9925-051f8f132da9","status":200,"time":"2026-11-29T05:20:04Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:04Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:04Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":4091017,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"802350b5-a578-4922-b628-6e4e649937cf","status":200,"time":"2026-11-29T05:20:04Z"}
+{"component":"api","duration":5268366,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"4d434a28-e178-45ea-b5c1-983a9c842453","status":200,"time":"2026-11-29T05:20:04Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:04Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2824028,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"7fc3cb31-b1ae-422d-9d17-14381bcade74","status":200,"time":"2026-11-29T05:20:04Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:04Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3278676,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"faa1bb62-2d85-4652-a5e2-60c7bca977ab","status":200,"time":"2026-11-29T05:20:04Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:04Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1853111,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"1775bf4a-f10e-474a-afeb-6decdb76274a","status":200,"time":"2026-11-29T05:20:04Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:04Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":4263567,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"7868437b-14a6-4f54-8d61-21a288364326","status":200,"time":"2026-11-29T05:20:04Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:04Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2486890,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"9db5e895-2a27-4926-be68-d0b8399d0c85","status":200,"time":"2026-11-29T05:20:04Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:04Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2491688,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"28f558e9-c6bb-43a1-900f-546f9e4095a8","status":200,"time":"2026-11-29T05:20:04Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:04Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3667828,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"d293fe0a-b7e7-4615-afc0-ae5b59aff8dc","status":200,"time":"2026-11-29T05:20:04Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:04Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3692135,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"ae6c3d66-b23c-47d1-b598-2d6e29d65afb","status":200,"time":"2026-11-29T05:20:04Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:04Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3456934,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"33a9096d-dcfa-4df8-8d05-5576f88c8d9f","status":200,"time":"2026-11-29T05:20:04Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:04Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3184588,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"a8d6df8f-a025-4564-975b-bd7acefe3eb7","status":200,"time":"2026-11-29T05:20:04Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:04Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2204163,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"276b7005-70cf-433d-8d4c-a8a8aad61c26","status":200,"time":"2026-11-29T05:20:04Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:04Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2813006,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"707d0aa8-69a6-4c89-8dfd-6135b371cdec","status":200,"time":"2026-11-29T05:20:04Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:06Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2037633,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"dc43c5de-a8f1-449b-a24b-f6a3c519108c","status":200,"time":"2026-11-29T05:20:06Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:06Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:06Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":4839358,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"2d7796d8-40fe-4d65-bdea-c596078a3831","status":200,"time":"2026-11-29T05:20:06Z"}
+{"component":"api","duration":5942183,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"2d92b144-d4bb-469d-a85c-c13a367695a9","status":200,"time":"2026-11-29T05:20:06Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:06Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2788151,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"60528ebe-d220-4e98-9d43-fdaff821a56e","status":200,"time":"2026-11-29T05:20:06Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:06Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:06Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":4428234,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"c09f7965-8c99-4561-9131-704cab86b9e3","status":200,"time":"2026-11-29T05:20:06Z"}
+{"component":"api","duration":3945856,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"ef393e00-cf35-4e09-a014-0d8dbc90d19d","status":200,"time":"2026-11-29T05:20:06Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:06Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3228079,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"61c9d4fe-b2ec-4733-b4cd-fb76074903d8","status":200,"time":"2026-11-29T05:20:06Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:06Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2583329,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"5a331fd2-c212-4fe7-ad43-a74ee9d46f37","status":200,"time":"2026-11-29T05:20:06Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:06Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3195118,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"e89134a5-b3dd-4632-ae0a-4259d095676f","status":200,"time":"2026-11-29T05:20:06Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:06Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2211708,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"91dc039b-775a-43e7-ac94-ee08b7c70d72","status":200,"time":"2026-11-29T05:20:06Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:07Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2041781,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"fafc3d3e-eb5f-4b9c-bc91-930d792f28c6","status":200,"time":"2026-11-29T05:20:07Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:07Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":5755850,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"c56bd9e4-9acf-4271-bd18-f9a19249d10d","status":200,"time":"2026-11-29T05:20:07Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:07Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:07Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2778475,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"2c4b2533-0e2e-4b20-a968-9657475719f6","status":200,"time":"2026-11-29T05:20:07Z"}
+{"component":"api","duration":3309112,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"67ff23a1-0e87-41fa-8ac7-a62560b63d9d","status":200,"time":"2026-11-29T05:20:07Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:07Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2423874,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"92cffb2c-6661-4427-b7e9-eba63acaf698","status":200,"time":"2026-11-29T05:20:07Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:07Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:07Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":4251260,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"c4a6de5e-1656-44cb-8336-5b15dbbfa377","status":200,"time":"2026-11-29T05:20:07Z"}
+{"component":"api","duration":7083364,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"19be041d-046d-461f-9d83-f8cd541d2e55","status":200,"time":"2026-11-29T05:20:07Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:07Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2173828,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"16ce6e5b-3fe6-437b-adff-2f1f78f793be","status":200,"time":"2026-11-29T05:20:07Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:07Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2749022,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"9539c6cf-70b6-4f76-807d-fec810aef6e0","status":200,"time":"2026-11-29T05:20:07Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:07Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2987003,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"50f53d1d-8258-4c5c-8a01-69df49bf3ca7","status":200,"time":"2026-11-29T05:20:07Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:07Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2863103,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"bf7d9f14-cdca-480d-adc9-03682fd31566","status":200,"time":"2026-11-29T05:20:07Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:07Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1888758,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"54411d95-689a-47c0-90d3-bf62e47d3346","status":200,"time":"2026-11-29T05:20:07Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:07Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1854103,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"d04e4d94-a281-4296-a44a-b9d80f86bbdd","status":200,"time":"2026-11-29T05:20:07Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:07Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2560269,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"ce55c7b7-b54d-49e9-aa4e-9d121f438cd0","status":200,"time":"2026-11-29T05:20:07Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:07Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:07Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":4029577,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"e88c079e-d4ad-4d71-8843-f9eb11f3ecb9","status":200,"time":"2026-11-29T05:20:07Z"}
+{"component":"api","duration":3480943,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"027dd07e-5e37-4783-9a6a-5759285ba854","status":200,"time":"2026-11-29T05:20:07Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:07Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2051071,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"6c9240f7-7044-4518-a714-a785c9c61437","status":200,"time":"2026-11-29T05:20:07Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:07Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":4072745,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"739eb837-609b-4226-94d0-2c2b709c90cb","status":200,"time":"2026-11-29T05:20:07Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:07Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":4792546,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"efd07225-4667-45a0-962d-ab6ea33a5260","status":200,"time":"2026-11-29T05:20:07Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:07Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3340832,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"ac77a7e2-99a1-46e2-965c-b5476b041243","status":200,"time":"2026-11-29T05:20:08Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:08Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2443391,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"6ae30393-c31d-4d82-8285-6376245d48e5","status":200,"time":"2026-11-29T05:20:08Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:08Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2768817,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"64fcc330-c451-4801-976d-1741e79e31cc","status":200,"time":"2026-11-29T05:20:08Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:08Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":5438078,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"16cb9014-4330-44b0-a3dd-dfddb472bb0c","status":200,"time":"2026-11-29T05:20:08Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:08Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2273725,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"e1bc46c5-7619-4a0f-aa60-3ca0ae8eaad3","status":200,"time":"2026-11-29T05:20:08Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:08Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2605082,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"3efde6b1-0152-472a-b143-2d83b81af209","status":200,"time":"2026-11-29T05:20:08Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:08Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2181183,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"ac099e99-bfea-4653-99fc-955b72cd7094","status":200,"time":"2026-11-29T05:20:08Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:08Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":4267989,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"9fa89958-2a10-4691-9359-85c76c45d22a","status":200,"time":"2026-11-29T05:20:08Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:08Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1885323,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"2f063581-8570-4abb-a439-a8392920fb71","status":200,"time":"2026-11-29T05:20:08Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:09Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3145009,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"f16bd341-1beb-4068-8320-06f023983e0d","status":200,"time":"2026-11-29T05:20:09Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:10Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3434576,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"ef9e1638-476e-4c3c-8802-abf01a309836","status":200,"time":"2026-11-29T05:20:10Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:10Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":5859894,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"1bcd250f-89ab-4e45-9e34-d59cc191e824","status":200,"time":"2026-11-29T05:20:10Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:10Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2786841,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"c14be494-7d06-420f-b009-1cbf45b42459","status":200,"time":"2026-11-29T05:20:10Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:10Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2640177,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"146d564f-78a8-4d0c-90f5-72c0bbc41471","status":200,"time":"2026-11-29T05:20:10Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:10Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2332564,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"92de7cd5-6801-4502-ad59-cae094505700","status":200,"time":"2026-11-29T05:20:10Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:10Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3149285,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"cc3d31b2-62f6-444d-bad3-fcbddb370151","status":200,"time":"2026-11-29T05:20:10Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:10Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3022600,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"9d6e14cd-7b90-4404-bcf5-c9404844a580","status":200,"time":"2026-11-29T05:20:10Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:10Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2673359,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"3ed0f7f1-c15f-4479-9140-9fca775ad113","status":200,"time":"2026-11-29T05:20:10Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:10Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1879300,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"2a1f4a08-9cb4-4fab-8692-78df420d34f2","status":200,"time":"2026-11-29T05:20:10Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:10Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1833866,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"4eb9882a-2088-45fb-bf37-58bc752a7da7","status":200,"time":"2026-11-29T05:20:10Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:11Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1842863,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"f4cdf989-f9a7-418d-9f7b-0bf9d3839680","status":200,"time":"2026-11-29T05:20:11Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:11Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2463708,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"dbb49d7d-a1f3-4b37-993a-60b43689b34c","status":200,"time":"2026-11-29T05:20:11Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:11Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3350440,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"dd5d63cc-bbc9-49cd-bab6-d1e6653d38b2","status":200,"time":"2026-11-29T05:20:11Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:11Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:11Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":4115646,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"267aedf6-831d-4385-ad01-4f37660d4822","status":200,"time":"2026-11-29T05:20:11Z"}
+{"component":"api","duration":4880539,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"b32c69ee-4cf3-48d1-8e07-4748012f695e","status":200,"time":"2026-11-29T05:20:11Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:11Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:11Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3303442,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"1fbc3927-ac0f-4f15-a4e7-672284abe08d","status":200,"time":"2026-11-29T05:20:11Z"}
+{"component":"api","duration":3456676,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"ad6e8feb-b10f-4486-8b93-9f6512ad320c","status":200,"time":"2026-11-29T05:20:11Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:11Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2588170,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"46b9b0b3-1904-4d2e-94cb-018145682370","status":200,"time":"2026-11-29T05:20:11Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:11Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2769479,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"98c718b0-74b3-462d-864c-9ff86d7d1145","status":200,"time":"2026-11-29T05:20:11Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:11Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3959875,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"bf236d91-a22d-4cac-b183-51adaff1ee2f","status":200,"time":"2026-11-29T05:20:11Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:11Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3813482,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"1e668c29-0aa4-44f4-bcf5-eea9640d1806","status":200,"time":"2026-11-29T05:20:11Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:11Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":4520198,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"ebed9e9f-fc77-403a-852f-1f8b14cc5442","status":200,"time":"2026-11-29T05:20:11Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:11Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2624609,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"46b43d00-ef30-4990-b581-e98b7ac410f5","status":200,"time":"2026-11-29T05:20:11Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:11Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":4516761,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"e33b5454-94f2-410d-8f02-34f70f3b8150","status":200,"time":"2026-11-29T05:20:11Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:11Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2298773,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"4a95d2b4-96c4-4680-adaf-f13ee7d2571f","status":200,"time":"2026-11-29T05:20:11Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:11Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2766712,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"204c374b-3910-496a-ac93-4d32954238b0","status":200,"time":"2026-11-29T05:20:11Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:13Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2136537,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"c3377097-9811-48fa-8198-a9fa3009982b","status":200,"time":"2026-11-29T05:20:13Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:13Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2407240,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"bc54d4a0-83f7-4898-857e-d561e7872625","status":200,"time":"2026-11-29T05:20:13Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:13Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:13Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3767724,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"d3b169e7-7b66-4253-a090-038e244f7f55","status":200,"time":"2026-11-29T05:20:13Z"}
+{"component":"api","duration":4899299,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"1d796af2-b09c-4729-bce2-92a5c800a036","status":200,"time":"2026-11-29T05:20:13Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:13Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2023917,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"bb9fd43c-27bf-4bc4-8b89-b68f88bf942b","status":200,"time":"2026-11-29T05:20:13Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:13Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3859884,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"c6b328d8-ed39-4074-a099-b5ea3edac7b4","status":200,"time":"2026-11-29T05:20:13Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:13Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3238589,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"605515aa-9a59-49f6-ae19-f3d276062a6f","status":200,"time":"2026-11-29T05:20:13Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:13Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":3497312,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"c47bb470-61a8-4bef-a3a5-ad344274802e","status":200,"time":"2026-11-29T05:20:13Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:13Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2534558,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"3da703c6-43fc-463a-a898-c8289917ba75","status":200,"time":"2026-11-29T05:20:13Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:13Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2317594,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"d1437e83-23cd-48d5-b4ae-e65584acfe67","status":200,"time":"2026-11-29T05:20:13Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:13Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1557309,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"8f7a2b8f-0930-467f-8bed-9481400e25db","status":200,"time":"2026-11-29T05:20:13Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:17Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2220654,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"53ee10a8-619a-46cf-b989-6536d3c6d62b","status":200,"time":"2026-11-29T05:20:17Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:17Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":4807039,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"855a5b3e-ff5c-437b-8e7a-7f36d0967472","status":200,"time":"2026-11-29T05:20:17Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:17Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:17Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:17Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:17Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":8113374,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"f74cc838-eb04-4025-adb1-eb0d2ed91ba3","status":200,"time":"2026-11-29T05:20:17Z"}
+{"component":"api","duration":8982772,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"07021445-c197-415a-b25b-910748c44dd4","status":200,"time":"2026-11-29T05:20:17Z"}
+{"component":"api","duration":7612522,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"1e4a8d46-6d8d-498d-9d4b-1440c4ce35fd","status":200,"time":"2026-11-29T05:20:17Z"}
+{"component":"api","duration":3701029,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"3b3fdf2f-f7d3-4d7b-9b57-7e4a49810959","status":200,"time":"2026-11-29T05:20:17Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:17Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:17Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":4149184,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"98d7be0e-84a9-41ac-b51e-e1919a3bb6ca","status":200,"time":"2026-11-29T05:20:17Z"}
+{"component":"api","duration":5552418,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"c3953f59-d033-4b15-bc3e-bca42e55daf9","status":200,"time":"2026-11-29T05:20:17Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:17Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2421105,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"c7a44a86-f22a-4fb5-aee0-fa7449779871","status":200,"time":"2026-11-29T05:20:17Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:17Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2514180,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"a0fd1dce-5949-4d53-b8c3-baadce35a53a","status":200,"time":"2026-11-29T05:20:17Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-11-29T05:20:17Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1854612,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"a5f62a5d-a955-4a65-a2df-25fd54d96956","status":200,"time":"2026-11-29T05:20:17Z"}
+===== supabase_realtime_event-village (filtré) =====
+----- supabase_realtime_event-village (autres lignes filtrées) -----
+2026-11-29T04:46:18.519867527Z 04:46:18.507 [warning] Failed to load OTP-trusted CAs: :error::function_clause, falling back to hardcoded authorities
+2026-11-29T04:46:19.707536212Z 04:46:19.706 [warning] MFA {Realtime.PromEx.Plugins.Tenant, :execute_tenant_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-11-29T04:46:19.711054552Z 04:46:19.707 [warning] MFA {Realtime.PromEx.Plugins.TenantGlobal, :execute_global_connection_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-11-29T04:46:20.267947502Z 04:46:20.267 [warning] Zero region nodes for us-east-1 using :nonode@nohost
+2026-11-29T04:46:20.278155823Z 04:46:20.277 project=realtime-dev external_id=realtime-dev error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_event-village resolved to an IPv4 address
+2026-11-29T04:46:20.351344294Z 04:46:20.347 error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_event-village resolved to an IPv4 address
+2026-11-29T04:46:22.746398932Z =WARNING REPORT==== 29-Nov-2026::04:46:22.745678 ===
+2026-11-29T04:46:22.746429750Z Failed to load OTP-trusted CAs: error:function_clause, falling back to hardcoded authorities
+2026-11-29T04:46:22.861869892Z 04:46:22.861 [warning] MFA {Realtime.PromEx.Plugins.TenantGlobal, :execute_global_connection_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-11-29T04:46:22.885956799Z 04:46:22.885 [warning] MFA {Realtime.PromEx.Plugins.Tenant, :execute_tenant_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-11-29T04:46:59.311445250Z 04:46:59.301 [error] :gen_statem #PID<0.3613.0> terminating
+2026-11-29T04:46:59.311478452Z ** (Postgrex.Error) FATAL 57P01 (admin_shutdown) terminating connection due to unexpected postmaster exit
+2026-11-29T04:46:59.311508177Z 04:46:59.310 [error] GenServer #PID<0.3609.0> terminating
+2026-11-29T04:46:59.311542020Z ** (stop) %Postgrex.Error{message: nil, postgres: %{code: :admin_shutdown, line: "235", message: "terminating connection due to unexpected postmaster exit", file: "be-secure.c", unknown: "FATAL", severity: "FATAL", pg_code: "57P01", routine: "secure_read"}, connection_id: 285, query: nil}
+2026-11-29T04:46:59.311546899Z Last message: {:EXIT, #PID<0.3608.0>, %Postgrex.Error{message: nil, postgres: %{code: :admin_shutdown, line: "235", message: "terminating connection due to unexpected postmaster exit", file: "be-secure.c", unknown: "FATAL", severity: "FATAL", pg_code: "57P01", routine: "secure_read"}, connection_id: 285, query: nil}}
+2026-11-29T04:46:59.313230604Z 04:46:59.312 [error] #PID<0.4031.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused
+2026-11-29T04:46:59.315468129Z 04:46:59.313 [error] GenServer #PID<0.4028.0> terminating
+2026-11-29T04:46:59.315505930Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-11-29T04:46:59.315511601Z Last message: {:EXIT, #PID<0.4027.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-11-29T04:46:59.316375889Z 04:46:59.314 [error] #PID<0.4036.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused
+2026-11-29T04:46:59.319995605Z 04:46:59.315 [error] GenServer #PID<0.4033.0> terminating
+2026-11-29T04:46:59.320015552Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-11-29T04:46:59.320023778Z Last message: {:EXIT, #PID<0.4032.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-11-29T04:46:59.320028596Z 04:46:59.317 [error] #PID<0.4041.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused
+2026-11-29T04:46:59.320032474Z 04:46:59.317 [error] GenServer #PID<0.4038.0> terminating
+2026-11-29T04:46:59.320054104Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-11-29T04:46:59.320058532Z Last message: {:EXIT, #PID<0.4037.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-11-29T04:46:59.321031345Z 04:46:59.320 [error] #PID<0.4047.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused
+2026-11-29T04:46:59.321940066Z 04:46:59.320 [error] GenServer #PID<0.4044.0> terminating
+2026-11-29T04:46:59.321951548Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-11-29T04:46:59.321968179Z Last message: {:EXIT, #PID<0.4043.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-11-29T04:46:59.323671719Z 04:46:59.323 [error] #PID<0.4052.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused
+2026-11-29T04:46:59.324302883Z 04:46:59.323 [error] GenServer #PID<0.4049.0> terminating
+2026-11-29T04:46:59.324315606Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-11-29T04:46:59.324320085Z Last message: {:EXIT, #PID<0.4048.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-11-29T04:46:59.325465939Z 04:46:59.324 [error] #PID<0.4057.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused
+2026-11-29T04:46:59.325697340Z 04:46:59.325 [error] GenServer #PID<0.4054.0> terminating
+2026-11-29T04:46:59.325703421Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-11-29T04:46:59.325707759Z Last message: {:EXIT, #PID<0.4053.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-11-29T04:46:59.326623364Z 04:46:59.326 [error] #PID<0.4062.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused
+2026-11-29T04:46:59.326880322Z 04:46:59.326 [error] GenServer #PID<0.4059.0> terminating
+2026-11-29T04:46:59.326888758Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-11-29T04:46:59.326943529Z Last message: {:EXIT, #PID<0.4058.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-11-29T04:46:59.327718893Z 04:46:59.327 [error] #PID<0.4068.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused
+2026-11-29T04:46:59.328365877Z 04:46:59.327 [error] GenServer #PID<0.4065.0> terminating
+2026-11-29T04:46:59.328378601Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-11-29T04:46:59.328383199Z Last message: {:EXIT, #PID<0.4064.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-11-29T04:46:59.329429316Z 04:46:59.328 [error] #PID<0.4073.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused
+2026-11-29T04:46:59.329442331Z 04:46:59.329 [error] GenServer #PID<0.4070.0> terminating
+2026-11-29T04:46:59.329447260Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-11-29T04:46:59.329451498Z Last message: {:EXIT, #PID<0.4069.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-11-29T04:46:59.331019927Z 04:46:59.330 [error] #PID<0.4078.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused
+2026-11-29T04:46:59.331072904Z 04:46:59.330 [error] GenServer #PID<0.4075.0> terminating
+2026-11-29T04:46:59.331080037Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-11-29T04:46:59.331084626Z Last message: {:EXIT, #PID<0.4074.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-11-29T04:46:59.331800280Z 04:46:59.331 [error] #PID<0.4083.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused
+2026-11-29T04:46:59.333315029Z 04:46:59.332 [error] #PID<0.4089.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused
+2026-11-29T04:46:59.333456372Z 04:46:59.332 [error] GenServer #PID<0.4080.0> terminating
+2026-11-29T04:46:59.333464768Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-11-29T04:46:59.333469897Z Last message: {:EXIT, #PID<0.4079.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-11-29T04:46:59.333812425Z 04:46:59.332 [error] GenServer #PID<0.4086.0> terminating
+2026-11-29T04:46:59.333820450Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-11-29T04:46:59.333824668Z Last message: {:EXIT, #PID<0.4085.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-11-29T04:46:59.334313407Z 04:46:59.333 [error] #PID<0.4094.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused
+2026-11-29T04:46:59.334625629Z 04:46:59.333 [error] GenServer #PID<0.4091.0> terminating
+2026-11-29T04:46:59.334634616Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-11-29T04:46:59.334639224Z Last message: {:EXIT, #PID<0.4090.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-11-29T04:46:59.335595725Z 04:46:59.335 [error] #PID<0.4099.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused
+2026-11-29T04:46:59.337269308Z 04:46:59.335 [error] GenServer #PID<0.4096.0> terminating
+2026-11-29T04:46:59.337281982Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-11-29T04:46:59.337287081Z Last message: {:EXIT, #PID<0.4095.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-11-29T04:46:59.337368292Z 04:46:59.336 [error] #PID<0.4104.0> (Postgrex.Notifications) failed to connect to Postgres: ** (DBConnection.ConnectionError) tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused
+2026-11-29T04:46:59.337873885Z 04:46:59.336 [error] GenServer #PID<0.4101.0> terminating
+2026-11-29T04:46:59.337882140Z ** (stop) %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}
+2026-11-29T04:46:59.337886589Z Last message: {:EXIT, #PID<0.4100.0>, %DBConnection.ConnectionError{message: "tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused", severity: :error, reason: :error}}
+2026-11-29T04:47:02.688509638Z 04:47:02.674 [error] Postgrex.Protocol (#PID<0.154.0> ("db_conn_2")) failed to connect: ** (DBConnection.ConnectionError) tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused
+2026-11-29T04:47:02.688549792Z 04:47:02.674 [error] Postgrex.Protocol (#PID<0.153.0> ("db_conn_1")) failed to connect: ** (DBConnection.ConnectionError) tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused
+2026-11-29T04:47:03.713312185Z 04:47:03.713 [error] Postgrex.Protocol (#PID<0.154.0> ("db_conn_2")) failed to connect: ** (DBConnection.ConnectionError) tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused
+2026-11-29T04:47:03.913859251Z 04:47:03.913 [error] Postgrex.Protocol (#PID<0.153.0> ("db_conn_1")) failed to connect: ** (DBConnection.ConnectionError) tcp connect (supabase_db_event-village:5432): connection refused - :econnrefused
+2026-11-29T04:47:07.917524506Z 04:47:07.907 [warning] Failed to load OTP-trusted CAs: :error::function_clause, falling back to hardcoded authorities
+2026-11-29T04:47:08.828989266Z 04:47:08.827 [warning] MFA {Realtime.PromEx.Plugins.TenantGlobal, :execute_global_connection_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-11-29T04:47:08.832830677Z 04:47:08.832 [warning] MFA {Realtime.PromEx.Plugins.Tenant, :execute_tenant_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-11-29T04:47:09.257038903Z 04:47:09.256 [warning] Zero region nodes for us-east-1 using :nonode@nohost
+2026-11-29T04:47:09.264916797Z 04:47:09.264 project=realtime-dev external_id=realtime-dev error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_event-village resolved to an IPv4 address
+2026-11-29T04:47:09.364729226Z 04:47:09.364 error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_event-village resolved to an IPv4 address
+2026-11-29T04:47:12.010045783Z =WARNING REPORT==== 29-Nov-2026::04:47:12.009309 ===
+2026-11-29T04:47:12.010072914Z Failed to load OTP-trusted CAs: error:function_clause, falling back to hardcoded authorities
+2026-11-29T04:47:12.155951131Z 04:47:12.155 [warning] MFA {Realtime.PromEx.Plugins.TenantGlobal, :execute_global_connection_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-11-29T04:47:12.193633573Z 04:47:12.192 [warning] MFA {Realtime.PromEx.Plugins.Tenant, :execute_tenant_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-11-29T04:47:24.538165803Z 04:47:24.532 [error] Elixir.Realtime.SignalHandler: :sigterm received
+2026-11-29T04:47:27.956351637Z 04:47:27.948 [warning] Failed to load OTP-trusted CAs: :error::function_clause, falling back to hardcoded authorities
+2026-11-29T04:47:28.985826481Z 04:47:28.985 [warning] MFA {Realtime.PromEx.Plugins.Tenant, :execute_tenant_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-11-29T04:47:28.986064725Z 04:47:28.985 [warning] MFA {Realtime.PromEx.Plugins.TenantGlobal, :execute_global_connection_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-11-29T04:47:29.505094055Z 04:47:29.504 [warning] Zero region nodes for us-east-1 using :nonode@nohost
+2026-11-29T04:47:29.512769582Z 04:47:29.511 project=realtime-dev external_id=realtime-dev error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_event-village resolved to an IPv4 address
+2026-11-29T04:47:29.570265317Z 04:47:29.569 error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_event-village resolved to an IPv4 address
+2026-11-29T04:47:32.372051545Z =WARNING REPORT==== 29-Nov-2026::04:47:32.370802 ===
+2026-11-29T04:47:32.372081921Z Failed to load OTP-trusted CAs: error:function_clause, falling back to hardcoded authorities
+2026-11-29T04:47:32.550867586Z 04:47:32.549 [warning] MFA {Realtime.PromEx.Plugins.TenantGlobal, :execute_global_connection_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-11-29T04:47:32.590222815Z 04:47:32.589 [warning] MFA {Realtime.PromEx.Plugins.Tenant, :execute_tenant_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-11-29T04:50:05.917886956Z 04:50:05.917 project=realtime-dev external_id=realtime-dev error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_event-village resolved to an IPv4 address
+2026-11-29T04:50:05.955510727Z 04:50:05.948 project=realtime-dev external_id=realtime-dev error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_event-village resolved to an IPv4 address
+2026-11-29T04:50:05.970668776Z 04:50:05.962 project=realtime-dev external_id=realtime-dev error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_event-village resolved to an IPv4 address
+2026-11-29T04:50:05.970703110Z 04:50:05.962 project=realtime-dev external_id=realtime-dev error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_event-village resolved to an IPv4 address
+2026-11-29T04:50:05.978607496Z 04:50:05.972 project=realtime-dev external_id=realtime-dev error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_event-village resolved to an IPv4 address
+2026-11-29T04:50:05.987966438Z 04:50:05.985 error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_event-village resolved to an IPv4 address
+2026-11-29T04:50:05.991004074Z   replication_slot_name: "supabase_realtime_messages_replication_slot_",
+2026-11-29T04:50:06.007605820Z 04:50:06.007 project=realtime-dev external_id=realtime-dev [info] Checking if replication slot supabase_realtime_messages_replication_slot_ exists
+2026-11-29T04:50:06.022797530Z 04:50:06.022 project=realtime-dev external_id=realtime-dev [info] Create replication slot supabase_realtime_messages_replication_slot_ using plugin pgoutput
+2026-11-29T04:50:06.027439132Z 04:50:06.027 project=realtime-dev external_id=realtime-dev [info] #PID<0.4111.0> Starting stream replication for slot supabase_realtime_messages_replication_slot_ using publication supabase_realtime_messages_publication and protocol version 2
+2026-11-29T04:50:06.785170781Z 04:50:06.784 [info] Starting Elixir.Realtime.RateCounter for: {:channel, :subscription_errors, "realtime-dev"}
+2026-11-29T04:55:08.428375828Z 04:55:08.427 [info] Starting Elixir.Realtime.RateCounter for: {:channel, :subscription_errors, "realtime-dev"}
+2026-11-29T05:00:10.049936528Z 05:00:10.049 [info] Starting Elixir.Realtime.RateCounter for: {:channel, :subscription_errors, "realtime-dev"}
+2026-11-29T05:05:18.981382896Z 05:05:18.979 [info] Starting Elixir.Realtime.RateCounter for: {:channel, :subscription_errors, "realtime-dev"}
+2026-11-29T05:10:21.296264901Z 05:10:21.295 [info] Starting Elixir.Realtime.RateCounter for: {:channel, :subscription_errors, "realtime-dev"}
+2026-11-29T05:15:24.052036044Z 05:15:24.051 [info] Starting Elixir.Realtime.RateCounter for: {:channel, :subscription_errors, "realtime-dev"}
+===== supabase_db_event-village (lecteur Realtime, filtré) =====
+2026-11-29T04:50:06.024367584Z 172.18.0.2 2026-11-29 04:50:06.024 UTC [506] supabase_admin@postgres LOG:  logical decoding found initial starting point at 0/432E8F8
+2026-11-29T04:50:06.024385047Z 172.18.0.2 2026-11-29 04:50:06.024 UTC [506] supabase_admin@postgres DETAIL:  Waiting for transactions (approximately 1) older than 4030 to end.
+2026-11-29T04:50:06.024390357Z 172.18.0.2 2026-11-29 04:50:06.024 UTC [506] supabase_admin@postgres STATEMENT:  select
+2026-11-29T04:50:06.024394745Z 	        case when not exists (
+--
+2026-11-29T04:50:06.025668666Z 172.18.0.2 2026-11-29 04:50:06.025 UTC [506] supabase_admin@postgres LOG:  logical decoding found consistent point at 0/432EAC8
+2026-11-29T04:50:06.025712688Z 172.18.0.2 2026-11-29 04:50:06.025 UTC [506] supabase_admin@postgres DETAIL:  There are no running transactions.
+2026-11-29T04:50:06.025717076Z 172.18.0.2 2026-11-29 04:50:06.025 UTC [506] supabase_admin@postgres STATEMENT:  select
+2026-11-29T04:50:06.025720162Z 	        case when not exists (
+--
+2026-11-29T04:50:06.026635326Z 172.18.0.2 2026-11-29 04:50:06.026 UTC [512] supabase_admin@postgres LOG:  logical decoding found consistent point at 0/432EB00
+2026-11-29T04:50:06.026695738Z 172.18.0.2 2026-11-29 04:50:06.026 UTC [512] supabase_admin@postgres DETAIL:  There are no running transactions.
+2026-11-29T04:50:06.026700968Z 172.18.0.2 2026-11-29 04:50:06.026 UTC [512] supabase_admin@postgres STATEMENT:  CREATE_REPLICATION_SLOT supabase_realtime_messages_replication_slot_ TEMPORARY LOGICAL pgoutput NOEXPORT_SNAPSHOT
+2026-11-29T04:50:06.027358833Z 172.18.0.2 2026-11-29 04:50:06.027 UTC [512] supabase_admin@postgres LOG:  starting logical decoding for slot "supabase_realtime_messages_replication_slot_"
+2026-11-29T04:50:06.027370104Z 172.18.0.2 2026-11-29 04:50:06.027 UTC [512] supabase_admin@postgres DETAIL:  Streaming transactions committing after 0/432EB38, reading WAL from 0/432EB00.
+2026-11-29T04:50:06.027374312Z 172.18.0.2 2026-11-29 04:50:06.027 UTC [512] supabase_admin@postgres STATEMENT:  START_REPLICATION SLOT supabase_realtime_messages_replication_slot_ LOGICAL 0/0 (proto_version '2', publication_names 'supabase_realtime_messages_publication', binary 'true')
+2026-11-29T04:50:06.029420489Z 172.18.0.2 2026-11-29 04:50:06.029 UTC [512] supabase_admin@postgres LOG:  logical decoding found consistent point at 0/432EB00
+2026-11-29T04:50:06.029434014Z 172.18.0.2 2026-11-29 04:50:06.029 UTC [512] supabase_admin@postgres DETAIL:  There are no running transactions.
+2026-11-29T04:50:06.029438092Z 172.18.0.2 2026-11-29 04:50:06.029 UTC [512] supabase_admin@postgres STATEMENT:  START_REPLICATION SLOT supabase_realtime_messages_replication_slot_ LOGICAL 0/0 (proto_version '2', publication_names 'supabase_realtime_messages_publication', binary 'true')
+2026-11-29T04:52:05.053939743Z  2026-11-29 04:52:05.053 UTC [205] LOG:  checkpoint starting: time
+2026-11-29T04:54:35.043768897Z  2026-11-29 04:54:35.043 UTC [205] LOG:  checkpoint complete: wrote 3888 buffers (23.7%); 0 WAL file(s) added, 0 removed, 3 recycled; write=149.975 s, sync=0.006 s, total=149.990 s; sync files=1261, longest=0.001 s, average=0.001 s; distance=42532 kB, estimate=42532 kB; lsn=0/44F0320, redo lsn=0/44725A8
+2026-11-29T04:57:05.146813304Z  2026-11-29 04:57:05.146 UTC [205] LOG:  checkpoint starting: time
