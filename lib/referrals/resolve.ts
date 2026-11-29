@@ -1,5 +1,6 @@
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { normalizeReferralCode } from '@/lib/referrals/invite';
+import { reserveQuota, type QuotaResult } from '@/lib/security/quota';
 
 /**
  * Lot 13c-1 — code de parrainage (nouveau ou ancien code tiré du numéro) → parrain, par public.referral_code_resolve
@@ -26,3 +27,24 @@ export async function resolveReferralCode(raw: string | null | undefined): Promi
         label: typeof r.label === 'string' && r.label.trim() ? r.label : null,
     };
 }
+
+/**
+ * Vérifications de code par adresse et par heure (même compteur pour GET /api/referrals/code, /api/auth/register et
+ * l'appel 2 de /api/partner/register : correctifs de la contre-vérification du lot 13c-1, T2) : assez pour corriger une
+ * faute de frappe, trop peu pour essayer des codes (31^6 codes nouveaux).
+ */
+export const REFERRAL_CODE_CHECKS_PER_IP_HOUR = 30;
+
+/** Réserve une vérification de code pour cette adresse (refus 429, ou 503 si la garde est indisponible : jamais de passage). */
+export async function reserveReferralCodeCheck(ip: string | null): Promise<QuotaResult> {
+    return reserveQuota(
+        [{ scope: 'referral_code_check_ip', bucket: ip ?? 'unknown', windowSecs: 3600, max: REFERRAL_CODE_CHECKS_PER_IP_HOUR }],
+        'vérification d’un code de parrainage',
+    );
+}
+
+/** Corps du refus 429 (même phrase partout ; le formulaire reste tel quel). */
+export const REFERRAL_CODE_RATE_LIMITED = {
+    error: 'Trop de vérifications de code depuis cette connexion. Réessayez plus tard.',
+    code: 'REFERRAL_CODE_RATE_LIMITED',
+} as const;
