@@ -446,3 +446,44 @@ arrive désormais, d'après le cookie, dès l'effet d'AuthProvider, pendant l'hy
 qui la rapproche de la fenêtre du défaut. Piste proposée, non faite : annoncer la session du cookie après la fin de
 l'hydratation (tâche suivante ou moment libre), sans rien changer d'autre ; ou attendre le lot Next 16, qui corrige le
 défaut (0 erreur sur 576 chargements de stress)..
+
+### 14.1 Annonce de la session après l'hydratation (décision du 29/11, option 1) — ARRÊT avant la fusion
+
+**Changement** (`lib/auth/auth-state.ts`, `lib/auth/session-signal.ts`) : les annonces faites d'après le cookie
+(`SIGNED_IN` puis `INITIAL_SESSION`, ou `INITIAL_SESSION` sans session) partent après le chargement complet de la page
+(événement `load` : document lu et tous ses scripts exécutés, morceaux de la page compris), puis au premier moment libre
+(`requestIdleCallback`, 2 s au plus ; sans lui : 50 ms) — `afterHydration`. Même contrat, mêmes événements, même ordre :
+si un autre événement arrive avant (autre onglet, client chargé), l'annonce en attente part juste avant lui. Sans
+cookie, l'état de la session est relevé au chargement (`snapshotSessionEnd`) et rendu par le `sessionEnded()` de
+l'annonce : mêmes purges qu'auth-js annonçant au chargement. Écouteur d'AuthProvider intact. Premier rendu : AuthProvider
+part en visiteur « en chargement », comme le serveur ; aucun composant ne lit la session ni le cookie de session pendant
+le rendu (seul `ThemeProvider` lit un cookie, le thème, dans un effet, inchangé).
+
+Commits : `0f2429dc9` (annonce après l’hydratation), `9d06d95c8` (stress élargi), `865a46771` (attente de `load` au lieu de `DOMContentLoaded`, après le
+run 916). Tests du lot modifiés (signalés) : `tests/schema/poids2-supabase.test.ts` (attente 50 → 300 ms, test
+d'`afterHydration`) ; `e2e/hydratation.responsive.spec.ts` (compteur des morceaux retardés repris de `deps/next16` ;
+accueil, Explorer et fiche en client connecté dans « page tardive » et « flux retardé » ; assertions ajoutées, aucune
+retirée). Local : banc de l'audit 24/24, cinq audits verts, `poids2-supabase` 13/13, `poids2-billets` 6/6.
+
+**Preuve par le stress** (runs rapides, `ci-hydratation: stress`, visiteur et connecté ; ≈ 1 024 chargements par run :
+flux retardé 216, rechargements répétés 288, page tardive 216, groupes ordinaires 304) :
+
+| Run | Tête | Erreurs d'hydratation | Détail |
+|---|---|---|---|
+| 915 | `9d06d95c8` (annonce après `DOMContentLoaded`) | **0** | tous groupes verts |
+| 916 | `9d06d95c8` (jumeau) | **1** | Explorer, visiteur, flux retardé (fin du document +600 ms, morceaux de page +2 000 ms), sombre, 390 px : n° 418 « HTML » à 2 057 ms, rejeu `$RV`, dernier nœud rattaché dans l'en-tête (menu du compte), `<main>` non rattaché |
+| 917 | `865a46771` (annonce après `load`) | **0** | tous groupes verts |
+| 918 | `865a46771` (jumeau) | **1** | accueil, visiteur, flux retardé, sombre, 1 440 px : n° 418 « HTML » à 2 087 ms, même signature ; aucune écriture dans le document avant l'écart |
+
+**Critère non tenu** (0 erreur sur 2 runs) : je me suis arrêté avant la fusion de `main` (13c-1), le run complet et la
+fusion dans `main`. Les deux n° 418 tombent **à l'arrivée du morceau de page retardé** (2 057 et 2 087 ms, pour un retard
+de 2 000 ms), pendant le rejeu de React ; avec l'attente de `load`, l'annonce de la session ne peut partir qu'après ce
+morceau, et le relevé ne montre aucune écriture dans le document avant l'écart. Ce sont donc, selon toute
+vraisemblance, le défaut de React de Next 15.5 provoqué par le stress lui-même (le lot stabilité l'avait reproduit sur
+`main`, run 809, avec ces mêmes groupes), et non un écart causé par l'annonce de la session. Taux observé : 2 sur ≈ 4 100
+chargements de stress (runs 915-918). Run 918 : aussi un échec de la carte B (« prix retiré de l'Explorer : toujours faux
+après 65 000 ms », invalidation du catalogue), vert aux runs 856 à 917 de la branche ; non analysé plus avant.
+
+Décision attendue : accepter ces deux n° 418 de stress comme le défaut connu (puis fusion de `main`, run complet, fusion),
+ou attendre le lot Next 16, qui corrige ce défaut (0 erreur sur 576 chargements de stress au run 845).
+
