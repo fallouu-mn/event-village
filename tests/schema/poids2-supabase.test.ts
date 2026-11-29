@@ -269,7 +269,7 @@ function collect(onAuthStateChange: (cb: (e: string, s: Session | null) => void)
 const settle = () => new Promise((r) => setTimeout(r, 300));
 
 describe('d. relais de la session (lib/auth/auth-state.ts)', () => {
-    test('après l’hydratation : page en cours de chargement → rien ; chargée (load) → premier moment libre ; annulable', async () => {
+    test('après l’hydratation : document en cours de lecture → rien ; lu (DOMContentLoaded) → premier moment libre ; annulable', async () => {
         fakeBrowser('ev-theme=clair');
         const doc = g.document as EventTarget & { readyState?: string };
         doc.readyState = 'loading';
@@ -288,11 +288,8 @@ describe('d. relais de la session (lib/auth/auth-state.ts)', () => {
         assert.deepEqual(order, [], 'rien pendant la lecture du document');
         doc.readyState = 'interactive';
         doc.dispatchEvent(new Event('DOMContentLoaded'));
-        assert.equal(idle, null, 'document lu, scripts de la page pas encore tous exécutés : rien');
-        doc.readyState = 'complete';
-        (g.window as EventTarget).dispatchEvent(new Event('load'));
-        assert.deepEqual(order, [], 'page chargée : attente du moment libre');
-        assert.ok(idle, 'moment libre demandé après « load »');
+        assert.deepEqual(order, [], 'document lu : attente du moment libre');
+        assert.ok(idle, 'moment libre demandé après DOMContentLoaded');
         (idle as unknown as () => void)();
         assert.deepEqual(order, ['annonce']);
         delete (g.window as Record<string, unknown>).requestIdleCallback;

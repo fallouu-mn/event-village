@@ -33,7 +33,7 @@
  *  (8.2 f). Vague F (T26) : expectResumed est dans support/parcours.ts, partagé avec la recette, sans changement.
  */
 import type { Browser, BrowserContext, Locator, Page, Route, TestInfo } from '@playwright/test';
-import { test, expect, openRoleContext } from './support/fixtures';
+import { test, expect, openAnonymousContext, openRoleContext } from './support/fixtures';
 import type { RoleKey } from './support/accounts';
 import { CDP_NO_THROTTLING, cdpNetworkConditions, NET_3G } from './support/devices';
 import { PageGuard } from './support/network';
@@ -1148,3 +1148,85 @@ test('14. réseau coupé : jeton échu puis cookie supprimé → billet gardé ;
         restoreTerrainSetting(ev);
     }
 });
+
+// ── 15-16. Lot « poids 2 », option A : gestes touchés quand la session n'est pas encore connue ──────────────────────
+
+/**
+ * Moment libre retardé de 1,5 s (la session lue dans le cookie est annoncée au premier moment libre, après la lecture du
+ * document) : la fenêtre « session pas encore connue » est assez longue pour la toucher à coup sûr, et plus courte que
+ * l'attente maximale des gestes (3 s, hooks/useSessionGate.ts).
+ */
+async function slowIdle(context: BrowserContext): Promise<void> {
+    await context.addInitScript(() => {
+        (window as unknown as { requestIdleCallback: (cb: () => void) => number }).requestIdleCallback = (cb) => window.setTimeout(cb, 1_500);
+    });
+}
+
+/** Page hydratée, session pas encore connue (repère posé par AuthProvider après le montage). */
+async function arriveUnknown(page: Page, path: string): Promise<void> {
+    await page.goto(path, { waitUntil: 'commit' });
+    await page.waitForSelector('html[data-ev-session="unknown"]', { state: 'attached', timeout: 20_000 });
+}
+
+for (const who of ['connecté', 'visiteur'] as const) {
+    test(`15. cloche touchée juste après l’arrivée, ${who} : « en cours », puis ${who === 'connecté' ? 'panneau des notifications' : 'connexion'}`, async ({ browser }, testInfo) => {
+        test.setTimeout(2 * 60_000);
+        const context = who === 'connecté'
+            ? await openRoleContext(browser, testInfo, 'fumee-client', 'clair', { serviceWorkers: 'block' })
+            : await openAnonymousContext(browser, testInfo, 'clair', { serviceWorkers: 'block' });
+        try {
+            await slowIdle(context);
+            const page = await context.newPage();
+            await arriveUnknown(page, '/explore');
+            const bell = page.getByRole('button', { name: /^notifications/i }).filter({ visible: true }).first();
+            await bell.click();
+            const busy = await bell.getAttribute('aria-busy');
+            const state = await page.locator('html').getAttribute('data-ev-session');
+            console.log(`[e2e][terrain] 15 ${who} : au toucher, session « ${state} », bouton aria-busy=${busy}`);
+            expect(state, 'toucher fait pendant « session pas encore connue »').toBe('unknown');
+            expect(busy, 'cloche « en cours » pendant l’attente de la session').toBe('true');
+            if (who === 'connecté') {
+                await expect(page.getByRole('dialog', { name: /^notifications$/i }), 'panneau ouvert après la réponse').toBeVisible({ timeout: 10_000 });
+                expect(new URL(page.url()).pathname).toBe('/explore');
+            } else {
+                await page.waitForURL((u) => u.pathname === '/login', { timeout: 10_000 });
+            }
+        } finally {
+            await context.close();
+        }
+    });
+}
+
+for (const who of ['connecté', 'visiteur'] as const) {
+    test(`16. favori touché juste après l’arrivée, ${who} : ${who === 'connecté' ? 'enregistré' : 'connexion'}`, async ({ browser }, testInfo) => {
+        test.setTimeout(2 * 60_000);
+        const context = who === 'connecté'
+            ? await openRoleContext(browser, testInfo, 'fumee-client', 'clair', { serviceWorkers: 'block' })
+            : await openAnonymousContext(browser, testInfo, 'clair', { serviceWorkers: 'block' });
+        try {
+            await slowIdle(context);
+            const page = await context.newPage();
+            await arriveUnknown(page, '/explore');
+            const heart = page.locator('[data-ev-fav]').filter({ visible: true }).first();
+            await expect(heart, 'cœur d’une carte d’Explorer').toBeVisible({ timeout: 20_000 });
+            const before = await heart.getAttribute('aria-pressed');
+            await heart.click();
+            const state = await page.locator('html').getAttribute('data-ev-session');
+            console.log(`[e2e][terrain] 16 ${who} : au toucher, session « ${state} », cœur aria-pressed=${before}`);
+            expect(state, 'toucher fait pendant « session pas encore connue »').toBe('unknown');
+            if (who === 'connecté') {
+                const want = before === 'true' ? 'false' : 'true';
+                await expect(heart, 'favori enregistré après la réponse').toHaveAttribute('aria-pressed', want, { timeout: 10_000 });
+                expect(new URL(page.url()).pathname).toBe('/explore');
+                // Remise en l'état (base partagée par les phases suivantes)
+                await heart.click();
+                await expect(heart).toHaveAttribute('aria-pressed', before ?? 'false', { timeout: 10_000 });
+            } else {
+                await page.waitForURL((u) => u.pathname === '/login', { timeout: 10_000 });
+            }
+        } finally {
+            await context.close();
+        }
+    });
+}
+
