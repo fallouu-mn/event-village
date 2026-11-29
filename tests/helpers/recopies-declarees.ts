@@ -23,13 +23,13 @@ export type RecopieDeclaree = {
 };
 
 export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
-    // Lot 12e-1, correctifs après contre-vérification (T1b, docs/audit-lot12e1.md) : la synthèse financière compte les
-    // reprises de remboursements parties en créance ; deux clés ajoutées à la fin de la réponse
+    // Lot 12e-1, correctifs après contre-vérification (T1b, docs/audit-lot12e1.md) : la synthèse financière déduit du net
+    // les reprises de remboursements parties en créance ; deux clés ajoutées à la fin de la réponse
     {
-        fichier: '20270105000002_l12e1cv_finance_creances.sql',
+        fichier: '20270105000002_l12e1cv_correctifs.sql',
         fonction: 'public.finance_partner_summary',
         ligneOrigine: "'cash_tickets', v_cash_count);",
         nouvelleLigne: "'cash_tickets', v_cash_count,",
-        raison: 'la réponse continue avec refunded_debt (reprises en créance) et refunded_by_target (reprises par activité, grand livre + créance), pour que l’écran Finances reste égal aux statistiques des commandes (T1b)',
+        raison: 'la réponse continue avec refunded_debt et debt_by_target (reprises parties en créance, à reprendre sur les prochaines ventes, déduites du net) pour que l’écran Finances reste égal aux statistiques des commandes (T1b, décision du 29/11)',
     },
 ];

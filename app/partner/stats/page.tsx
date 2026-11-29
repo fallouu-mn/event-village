@@ -23,8 +23,7 @@ import { formatFcfa, formatInteger, formatPercent } from '@/lib/format';
  *  - « Recettes nettes » : seul nom du net (ventes en ligne de la période moins les remboursements, lu dans le grand livre
  *    par GET /api/partner/stats ; espèces et invitations hors du compte).
  *  - Commandes, salles, tables et produits : affichés seulement si le service est ouvert (useFeatureFlags), comme le menu.
- *  - Statuts en mots (StatusBadge pour les événements), jamais en code brut ; commandes : lien vers « Statistiques des
- *    commandes » seulement (lot 12e-1, T4 de la contre-vérification : un seul compte des commandes).
+ *  - Statuts en mots (StatusBadge pour les événements, libellés pour les commandes), jamais en code brut.
  */
 interface StatsData {
     period: { from: string | null; to: string | null };
@@ -64,6 +63,17 @@ const PERIOD_LABELS: Record<PeriodKey, string> = {
     '30d': '30 derniers jours',
     month: 'Mois en cours',
     custom: 'Personnalisée',
+};
+
+const ORDER_STATUS_LABELS: Record<string, string> = {
+    EN_ATTENTE: 'En attente',
+    CONFIRMEE: 'Confirmée',
+    EN_PREPARATION: 'En préparation',
+    PRETE: 'Prête',
+    EN_LIVRAISON: 'En livraison',
+    LIVREE: 'Livrée',
+    ANNULEE: 'Annulée',
+    REJETEE: 'Refusée',
 };
 
 /** Barre de répartition : longueur proportionnelle, jamais seule (libellé, montant et part à côté). */
@@ -162,6 +172,8 @@ export default function PartnerStatsPage() {
         : [];
     const channelMax = Math.max(0, ...channels.map((c) => c.value));
     const channelTotal = channels.reduce((n, c) => n + Math.max(0, c.value), 0);
+    const orderStatuses = s ? Object.entries(s.orders.byStatus) : [];
+    const orderMax = Math.max(0, ...orderStatuses.map(([, n]) => n));
 
     return (
         <div className="mx-auto max-w-5xl space-y-6 pb-16">
@@ -233,6 +245,9 @@ export default function PartnerStatsPage() {
                                 tone="info"
                                 icon={<Ticket size={18} />}
                             />
+                            {showOrders && (
+                                <KpiCard label="Commandes" value={formatInteger(s.orders.total)} hint={`${formatInteger(s.orders.completed)} livrées.`} tone="brand" icon={<ShoppingBag size={18} />} />
+                            )}
                             {showHalls && (
                                 <KpiCard label="Réservations de salle" value={formatInteger(s.hallReservations.confirmed)} hint="Confirmées sur la période." tone="neutral" icon={<Building2 size={18} />} />
                             )}
@@ -284,14 +299,29 @@ export default function PartnerStatsPage() {
                         </Panel>
                     </div>
 
-                    {/* Lot 12e-1, correctifs après contre-vérification (T4) : plus de compte des commandes ici (deux écrans, deux
-                        comptes) ; les commandes, leur panier moyen et leurs issues sont dans « Statistiques des commandes » */}
-                    {showOrders && (
-                        <Panel title="Commandes" icon={<ShoppingBag size={18} />}>
-                            <p className="text-sm text-muted-foreground">Vos commandes, vos plats, vos heures chargées et vos livreurs ont leur propre page.</p>
+                    {showOrders && s.orders.total > 0 && (
+                        <Panel title="Commandes par statut" icon={<ShoppingBag size={18} />} aside={<span className="text-sm tabular-nums text-muted-foreground">{`${formatInteger(s.orders.total)} au total`}</span>}>
+                            <ul className="flex flex-col gap-3">
+                                {orderStatuses.map(([status, count]) => (
+                                    <li key={status} className="flex flex-col gap-1.5">
+                                        <div className="flex items-baseline justify-between gap-3">
+                                            <span className="text-sm font-semibold text-foreground-strong">{ORDER_STATUS_LABELS[status] ?? 'Autre statut'}</span>
+                                            <span className="text-sm font-bold tabular-nums text-foreground-strong">{formatInteger(count)}</span>
+                                        </div>
+                                        <ShareBar value={count} max={orderMax} className="bg-info" />
+                                    </li>
+                                ))}
+                            </ul>
+                            {/* Lot 12e-1 : statistiques détaillées des commandes (plats, heures de pointe, livreurs) */}
                             <LinkButton href="/partner/orders/stats" variant="secondary" size="sm" leftIcon={<ShoppingBag size={16} />} className="self-start">
                                 Statistiques des commandes
                             </LinkButton>
+                            {s.orders.avgBasket > 0 && (
+                                <dl className="border-t border-border pt-2">
+                                    <Row label="Panier moyen" value={formatFcfa(s.orders.avgBasket)} />
+                                    <Row label="Commandes livrées" value={formatInteger(s.orders.completed)} />
+                                </dl>
+                            )}
                         </Panel>
                     )}
 

@@ -183,7 +183,7 @@ BEGIN
     -- une vente (écriture VENTE-<paiement> au grand livre ; un paiement arrivé trop tard ou en double, jamais une vente, est
     -- remboursé sans rien reprendre à l'établissement) ; la part reprise sur l'établissement se lit dans le grand livre
     -- (écriture REMB-<remboursement>) et dans la créance REMB-<remboursement>-CREANCE quand le solde ne suffisait pas
-    -- (fin_ledger_debit) ; jamais dans refunds.facial_part
+    -- (fin_ledger_debit, montrée à part) ; jamais dans refunds.facial_part
     SELECT count(*) AS n, COALESCE(sum(r.amount), 0) AS amount,
            COALESCE(sum((SELECT -sum(l.amount) FROM public.finance_ledger l WHERE l.source_key = 'REMB-' || r.id::text)), 0) AS ledger_part,
            COALESCE(sum((SELECT sum(d.amount) FROM public.finance_debts d WHERE d.source_key = 'REMB-' || r.id::text || '-CREANCE')), 0) AS debt_part
@@ -203,19 +203,22 @@ BEGIN
 
     RETURN jsonb_build_object(
         'orders', v_o.received, 'handed', v_o.handed, 'basket', v_o.basket,
-        -- Repris sur les ventes = écritures du grand livre + créances (T1b) ; ventes nettes en tiennent compte
-        'online_sales', v_l.sales, 'taken_back', v_l.taken_back + v_r.debt_part, 'taken_back_debt', v_r.debt_part,
+        -- Décision du 29/11 (T1b) : « repris » = écritures de remboursement réellement passées au grand livre ; une reprise
+        -- devenue créance est à part (« À reprendre sur vos prochaines ventes ») ; les ventes nettes déduisent les deux
+        'online_sales', v_l.sales, 'taken_back', v_l.taken_back, 'taken_back_debt', v_r.debt_part,
         'online_net', v_l.sales - v_l.taken_back - v_r.debt_part,
-        'refunds', v_r.n, 'refunded', v_r.amount, 'refunded_taken_back', v_r.ledger_part + v_r.debt_part,
+        'refunds', v_r.n, 'refunded', v_r.amount, 'refunded_taken_back', v_r.ledger_part, 'refunded_debt', v_r.debt_part,
         'refunded_by_event_village', v_r.amount - v_r.ledger_part - v_r.debt_part,
         'cash', v_cash);
 END;
 $$;
 
 -- Détail d'une période : courbe, répartitions, issues, heures de pointe, plats, temps, livreurs, signalements.
--- p_bucket : HEURE, JOUR, SEMAINE ou MOIS ; p_full : relevé (toutes les lignes) au lieu de l'écran (les premières).
+-- p_bucket : HEURE, JOUR, SEMAINE ou MOIS ; p_full : relevé (toutes les lignes, 10 000 au plus) au lieu de l'écran (les
+-- premières) ; p_more : écran avec « Voir plus » (500 lignes au plus par liste). Correctifs après contre-vérification (T2) :
+-- chaque liste coupée est accompagnée de son total (products.sold, products.unsold, couriers_total, watch.venues).
 CREATE OR REPLACE FUNCTION private.order_stats_detail(p_partner uuid, p_venue uuid, p_from timestamptz, p_to timestamptz,
-                                                       p_bucket text, p_full boolean)
+                                                       p_bucket text, p_full boolean, p_more boolean DEFAULT false)
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
@@ -229,8 +232,8 @@ DECLARE
                                        WHEN 'SEMAINE' THEN interval '1 week' ELSE interval '1 month' END;
     v_lfrom timestamp := p_from AT TIME ZONE 'Africa/Dakar';
     v_lto   timestamp := p_to AT TIME ZONE 'Africa/Dakar';
-    v_top   integer := CASE WHEN p_full THEN 500 ELSE 5 END;
-    v_rows  integer := CASE WHEN p_full THEN 200 ELSE 20 END;
+    v_top   integer := CASE WHEN p_full THEN 10000 WHEN p_more THEN 500 ELSE 5 END;
+    v_rows  integer := CASE WHEN p_full THEN 10000 WHEN p_more THEN 500 ELSE 20 END;
     v_out   jsonb;
 BEGIN
     WITH c AS MATERIALIZED (
@@ -418,7 +421,7 @@ BEGIN
                                               ORDER BY s.rk_low) FROM soldn s WHERE s.rk_low <= 5 AND s.total_n > 5 AND NOT p_full), '[]'::jsonb),
             'unsold', (SELECT count(*) FROM unsold),
             'unsold_names', COALESCE((SELECT jsonb_agg(z.name ORDER BY z.name) FROM (SELECT u.name FROM unsold u ORDER BY u.name, u.id
-                                                                                      LIMIT CASE WHEN p_full THEN 500 ELSE 5 END) z), '[]'::jsonb)),
+                                                                                      LIMIT v_top) z), '[]'::jsonb)),
         'couriers', (SELECT j FROM courj),
         -- Correctifs après contre-vérification (T2) : nombre total de livreurs (le relevé dit quand la liste est coupée)
         'couriers_total', (SELECT count(*) FROM (SELECT uid FROM cour UNION SELECT uid FROM ccash) t),
@@ -567,7 +570,8 @@ BEGIN
             'basket', private.order_stats_change((v_cur->>'basket')::numeric, (v_prev->>'basket')::numeric),
             'cash', private.order_stats_change((v_cur->>'cash')::numeric, (v_prev->>'cash')::numeric)),
         'detail', private.order_stats_detail(v_partner, v_venue, v_from, v_to,
-                                             CASE WHEN v_full AND (v_per->>'days')::int > 1 THEN 'JOUR' ELSE v_per->>'bucket' END, v_full));
+                                             CASE WHEN v_full AND (v_per->>'days')::int > 1 THEN 'JOUR' ELSE v_per->>'bucket' END, v_full,
+                                             COALESCE(p->>'more', '') = 'true'));
 END;
 $$;
 
@@ -617,24 +621,25 @@ BEGIN
     v_to := (v_per->>'to_ts')::timestamptz;
     v_cur := private.order_stats_figures(v_partner, v_venue, v_from, v_to);
     v_prev := private.order_stats_figures(v_partner, v_venue, (v_per->>'previous_from_ts')::timestamptz, (v_per->>'previous_to_ts')::timestamptz);
-    -- Filtres : partenaires qui ont au moins un établissement ouvert aux commandes ou déjà commandé
-    -- (établissements déjà commandés : parcours « en sauts » de idx_orders_venue_id, comme pour la partenaire)
+    -- Filtres (correctifs après contre-vérification, T2) : plus de liste coupée à 500 partenaires ; la partenaire choisie
+    -- seulement (nom et établissements qui prennent ou ont pris des commandes) ; la recherche d'une partenaire passe par
+    -- public.order_partners_search (migration 20270105000002)
     WITH RECURSIVE used AS (
         (SELECT o.venue_id FROM public.orders o WHERE o.venue_id IS NOT NULL ORDER BY o.venue_id LIMIT 1)
         UNION ALL
         SELECT (SELECT o.venue_id FROM public.orders o WHERE o.venue_id > u.venue_id ORDER BY o.venue_id LIMIT 1)
           FROM used u WHERE u.venue_id IS NOT NULL
     )
-    SELECT COALESCE(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'venues', x.venues) ORDER BY x.name, x.id), '[]'::jsonb)
+    SELECT COALESCE(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'venues', x.venues)), '[]'::jsonb)
       INTO v_filters
       FROM (SELECT pa.id, COALESCE(pa.commercial_name, pa.company_name) AS name,
-                   jsonb_agg(jsonb_build_object('id', ve.id, 'name', ve.name) ORDER BY ve.name, ve.id) AS venues
+                   COALESCE(jsonb_agg(jsonb_build_object('id', ve.id, 'name', ve.name) ORDER BY ve.name, ve.id)
+                            FILTER (WHERE ve.id IS NOT NULL), '[]'::jsonb) AS venues
               FROM public.partners pa
-              JOIN public.venues ve ON ve.partner_id = pa.id
-             WHERE ve.orders_open OR ve.id IN (SELECT u.venue_id FROM used u WHERE u.venue_id IS NOT NULL)
-             GROUP BY pa.id
-             ORDER BY COALESCE(pa.commercial_name, pa.company_name), pa.id
-             LIMIT 500) x;
+              LEFT JOIN public.venues ve ON ve.partner_id = pa.id
+                    AND (ve.orders_open OR ve.id IN (SELECT u.venue_id FROM used u WHERE u.venue_id IS NOT NULL))
+             WHERE pa.id = v_partner
+             GROUP BY pa.id) x;
     RETURN jsonb_build_object(
         'ok', true,
         'scope', jsonb_build_object(
@@ -651,8 +656,19 @@ BEGIN
             'basket', private.order_stats_change((v_cur->>'basket')::numeric, (v_prev->>'basket')::numeric),
             'cash', private.order_stats_change((v_cur->>'cash')::numeric, (v_prev->>'cash')::numeric)),
         'detail', private.order_stats_detail(v_partner, v_venue, v_from, v_to,
-                                             CASE WHEN v_full AND (v_per->>'days')::int > 1 THEN 'JOUR' ELSE v_per->>'bucket' END, v_full),
-        'watch', private.order_stats_watch(v_partner, v_venue, v_from, v_to, CASE WHEN v_full THEN 1000 ELSE 20 END));
+                                             CASE WHEN v_full AND (v_per->>'days')::int > 1 THEN 'JOUR' ELSE v_per->>'bucket' END, v_full,
+                                             COALESCE(p->>'more', '') = 'true'),
+        'watch', private.order_stats_watch(v_partner, v_venue, v_from, v_to,
+                                           CASE WHEN v_full THEN 10000 WHEN COALESCE(p->>'more', '') = 'true' THEN 500 ELSE 20 END),
+        -- Décision du 29/11 (T1a) : paiements de commande remboursés sans avoir été une vente (payés après le délai, deux
+        -- fois, remboursés d'office), à part, pour l'administration seulement
+        'orphans', (SELECT jsonb_build_object('payments', count(*), 'refunded', COALESCE(sum(r.amount), 0))
+                      FROM public.refunds r
+                      JOIN public.payments py ON py.id = r.payment_id AND py.payment_target::text = 'ORDER'
+                      LEFT JOIN public.orders o ON o.id = py.order_id
+                     WHERE r.created_at >= v_from AND r.created_at < v_to
+                       AND NOT EXISTS (SELECT 1 FROM public.finance_ledger v WHERE v.source_key = 'VENTE-' || py.id::text)
+                       AND (v_partner IS NULL OR py.partner_id = v_partner) AND (v_venue IS NULL OR o.venue_id = v_venue)));
 END;
 $$;
 
@@ -663,7 +679,7 @@ REVOKE ALL ON FUNCTION private.order_stats_pct(numeric, numeric) FROM PUBLIC, an
 REVOKE ALL ON FUNCTION private.order_stats_change(numeric, numeric) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.order_stats_period(jsonb) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.order_stats_figures(uuid, uuid, timestamptz, timestamptz) FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON FUNCTION private.order_stats_detail(uuid, uuid, timestamptz, timestamptz, text, boolean) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION private.order_stats_detail(uuid, uuid, timestamptz, timestamptz, text, boolean, boolean) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.order_stats_watch(uuid, uuid, timestamptz, timestamptz, integer) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.order_stats_partner(jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.order_stats_admin(jsonb) FROM PUBLIC, anon, authenticated;
