@@ -34,7 +34,7 @@ let superadmin: string;
 
 before(async () => {
     partner = await newPartner('llegala-acc');
-    ev = await createDraftEvent(partner, 'llegala-acc', [{ name: 'Standard', price: 3_000, total: 40 }], { startsInHours: 240, durationHours: 4 });
+    ev = await createDraftEvent(partner, 'llegala-acc', [{ name: 'Standard', price: 3_000, total: 40 }, { name: 'Gratuit', price: 0, total: 40 }], { startsInHours: 240, durationHours: 4 });
     await advanceEventTo(ev.eventId, 'PUBLIE', { partnerUserId: partner.userId });
     restoreHalls = await openHallsService();
     superadmin = await superadminId();
@@ -121,6 +121,16 @@ describe('A2. Paiement d’un billet', () => {
         const rows = await acceptances(buyer.userId);
         assert.equal(rows.length, 2);
         assert.deepEqual([rows[1].version, rows[1].no_withdrawal, rows[1].payment_id], ['1.0', true, again.payment!.id]);
+    });
+    test('panier gratuit sans opérateur : billets émis sans paiement, rien à accepter de plus (régression évitée)', async () => {
+        const b = await newBuyer('llegala-gratuit');
+        const res = await checkout(b, { eventId: ev.eventId, items: [{ categoryId: ev.categories.Gratuit.id, quantity: 1 }], legal: null });
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        assert.equal(res.body.free, true);
+        assert.deepEqual(await acceptances(b.userId), []);
+        // Panier payant sans opérateur : refus du service, aucun paiement
+        const paid = await checkout(b, { eventId: ev.eventId, items: [{ categoryId: ev.categories.Standard.id, quantity: 1 }], legal: null });
+        assert.deepEqual([paid.status, paid.body.code, paid.payment], [400, 'OPERATOR_REQUIRED', null]);
     });
 });
 

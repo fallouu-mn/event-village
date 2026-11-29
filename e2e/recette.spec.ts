@@ -50,7 +50,7 @@ import type { RoleKey } from './support/accounts';
 import { e2eConfig } from './support/env';
 import { PageGuard } from './support/network';
 import {
-    actionWithConfirm, assertInvariants, buyThroughUi, cardOf, dakarDayFrom, dakarParts, drainOutbox, escapeRe, expectResumed, fakeServices, fakeSmsTo, fillOtp, kpi,
+    acceptSignupTerms, actionWithConfirm, assertInvariants, buyThroughUi, cardOf, dakarDayFrom, dakarParts, drainOutbox, escapeRe, expectResumed, fakeServices, fakeSmsTo, fillOtp, kpi,
     openTab, payloadFromLot, readStoredLots, restoreSetting, settingValue, smsCode, smsSeen, type StoredLot,
 } from './support/parcours';
 import { posterHtml, POSTER_SIZE } from './support/poster';
@@ -384,6 +384,7 @@ test('acte 2 [partenaire] [admin] : inscription avec pièces, validation, E1 et 
         await partner.locator('#partenaire-confirmation').fill(TEST_PASSWORD);
         await partner.locator('#partenaire-piece-identite').setInputFiles(pdfDocument('piece-identite.pdf'));
         await partner.locator('#partenaire-document-entreprise').setInputFiles(pdfDocument('rccm.pdf'));
+        await acceptSignupTerms(partner, 'partenaire'); // lot « Légal A »
         const seen = await smsSeen(r.p1.phone);
         // Lot 9 bis (R53, B40) : appel 1, code envoyé, rien n'est créé tant que le code n'est pas saisi
         await expectRoute(partner, 'POST', '/api/partner/register', () => partner.getByRole('button', { name: /^envoyer mon dossier$/i }).click(), 200, 'dossier, appel 1 : envoi du code');
@@ -611,6 +612,7 @@ test('acte 4 [client] : découverte, fiche, refus direct, inscription depuis l�
         await client.getByLabel(/^prénom/i).fill(r.c1.firstName);
         await client.getByLabel(/^nom/i).fill('Recette');
         await client.getByLabel(/^mot de passe/i).first().fill(TEST_PASSWORD);
+        await acceptSignupTerms(client, 'client'); // lot « Légal A »
         await client.getByRole('button', { name: /^créer mon compte$/i }).click();
         await client.waitForURL(new RegExp(`/events/${r.e1.id}`), { timeout: 30_000 });
     });
@@ -623,7 +625,7 @@ test('acte 4 [client] : découverte, fiche, refus direct, inscription depuis l�
             const res = await fetch('/api/checkout', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
-                body: JSON.stringify({ eventId, items: [{ categoryId, quantity: 1 }], operator: 'WAVE', payerPhone: phone }),
+                body: JSON.stringify({ eventId, items: [{ categoryId, quantity: 1 }], operator: 'WAVE', payerPhone: phone, legal: { conditionsVersion: '1.0', noWithdrawal: true } }), // lot « Légal A »
             });
             return { status: res.status, body: (await res.json()) as { code?: string; problems?: Array<{ code?: string }> } };
         }, { eventId: r.e1.id, categoryId: r.e1.categories['Sur place'], phone: r.c1.local, key: `recette-${randomUUID()}` });
@@ -1034,6 +1036,7 @@ test('acte 9 [partenaire] [client] [contrôleur] : invitation d’un numéro san
         await invitee.getByLabel(/^prénom/i).fill(invite.firstName);
         await invitee.getByLabel(/^nom/i).fill('Recette');
         await invitee.getByLabel(/^mot de passe/i).first().fill(TEST_PASSWORD);
+        await acceptSignupTerms(invitee, 'client'); // lot « Légal A »
         await invitee.getByRole('button', { name: /^créer mon compte$/i }).click();
         await invitee.waitForURL((url) => !url.pathname.startsWith('/register'), { timeout: 30_000 });
 

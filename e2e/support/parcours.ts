@@ -132,6 +132,35 @@ export function brief(rows: OutboxLine[]): string {
 }
 
 /**
+ * Lot « Légal A » (G2, Q8) — encadré avant paiement (components/legal/PaymentTerms.tsx) : coche « J’accepte les conditions
+ * générales » si le compte ne les a pas encore acceptées dans leur version en vigueur (case montrée une fois par version)
+ * et l’accord exprès « pas de droit de rétractation » des billets et des tables d’un événement, s’il est demandé.
+ */
+export async function acceptPaymentTerms(scope: Locator | Page): Promise<void> {
+    const box = scope.getByTestId('payment-terms');
+    await expect(box, 'encadré avant paiement').toBeVisible({ timeout: 30_000 });
+    for (const id of ['accept-conditions', 'accept-no-withdrawal']) {
+        const c = box.getByTestId(id);
+        if ((await c.count()) > 0) {
+            await c.check();
+            await expect(c).toBeChecked();
+        }
+    }
+}
+
+/**
+ * Lot « Légal A » (G2, Q7) — cases de l’inscription (client : #inscription-*, partenaire : #partenaire-*) : conditions
+ * générales acceptées et 18 ans ou plus.
+ */
+export async function acceptSignupTerms(page: Page, form: 'client' | 'partenaire'): Promise<void> {
+    const ids = form === 'client' ? ['[data-testid="inscription-conditions"]', '[data-testid="inscription-majeur"]'] : ['#partenaire-conditions', '#partenaire-majeur'];
+    for (const sel of ids) {
+        await page.locator(sel).check();
+        await expect(page.locator(sel)).toBeChecked();
+    }
+}
+
+/**
  * Achat par l'interface, comme à l'étape 4, depuis la page publique de l'événement ; renvoie tous les billets émis
  * (lot 7 : `quantity` billets de la catégorie, pour la fumée prolongée).
  */
@@ -149,6 +178,7 @@ export async function buyThroughUi(client: Page, eventId: string, category: stri
     await wave.dispatchEvent('click');
     await expect(wave).toBeChecked();
     await dialog.getByLabel(/numéro/i).fill(payerPhone);
+    await acceptPaymentTerms(dialog); // lot « Légal A »
     await dialog.getByRole('button', { name: /payer|confirmer|continuer/i }).last().click();
     await client.waitForURL(/\/paiement\/[0-9a-f-]{36}/);
     const succeeded = client.waitForResponse(async (r) => {

@@ -92,7 +92,7 @@ async function buyTable(eventId: string, buyer: ControllerAccount, typeId: strin
         expect(log.status(), `connexion de l’acheteuse : ${await log.text()}`).toBe(200);
         const res = await api.post(`/api/events/${eventId}/tables/checkout`, {
             headers: { 'Idempotency-Key': `l11cc-${randomUUID()}` },
-            data: { typeId, tableId, operator: 'WAVE', payerPhone: buyer.local },
+            data: { typeId, tableId, operator: 'WAVE', payerPhone: buyer.local, legal: { conditionsVersion: '1.0', noWithdrawal: true } }, // lot « Légal A »
         });
         const body = await res.json() as Record<string, unknown>;
         expect(res.status(), `achat de la table : ${JSON.stringify(body)}`).toBe(200);
