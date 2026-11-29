@@ -2,11 +2,10 @@
  * Contre-vérification du lot 13c-1 — contrôles STATIQUES de ce que les gardes générales du 13-0 ne voient pas
  * (tests/audit/lot13-0-recopies-generales.test.ts compte les lignes, sans leur ordre). Sans base : `npx tsx --test`.
  *
- * S1 (trou de garde, faible) — ORDRE des lignes de chaque recopie du lot : les lignes de la dernière définition (moins les
- *    lignes déclarées au registre) doivent se retrouver DANS LE MÊME ORDRE dans la recopie (plus longue sous-suite commune ;
- *    ajouter des lignes reste libre). Rouge attendu pour calculate_referral_commissions : deux « RETURN; » du côté acheteur
- *    devenus « EXIT acheteur; » et le calcul de la date de disponibilité remonté avant la relation N1. La garde du 13-0 ne
- *    le voit pas (le côté vendeur ajoute trois « RETURN; »), le registre ne le porte pas (rapport du lot, « À relire »).
+ * S1 (ordre des lignes des recopies) : DÉPLACÉ AU LOT 13-0 BIS, décision de Fallou du 29/11, à la fusion du lot 13c-1. Le
+ *    cas reste sur la branche lot13/cv13c1-rouges ; il décrit un manque de la garde des recopies du 13-0 (règle d'ordre,
+ *    décompte des lignes répétées), que le 13-0 bis reprendra avec la version prête de lot13/c1-correctifs (b2efb52b1) en
+ *    inscrivant les lignes du 13c-1. Seul le contrôle préalable « cinq recopies trouvées » reste ici, inchangé.
  * S2 (garde) — en-têtes des recopies identiques à la dernière définition (ALTER FUNCTION postérieurs compris) : paramètres,
  *    RETURNS, LANGUAGE, volatilité, SECURITY, search_path ; aucun ALTER FUNCTION dans le lot ; aucun GRANT à anon ou
  *    authenticated.
@@ -20,8 +19,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MONEY_TABLES, fileDefs, maskComments, normLine, normLines, readMigrations, type FnDef, type SqlFile } from '../helpers/sql-fonctions';
-import { RECOPIES_DECLAREES } from '../helpers/recopies-declarees';
+import { MONEY_TABLES, fileDefs, maskComments, readMigrations, type FnDef, type SqlFile } from '../helpers/sql-fonctions';
 
 const MIG = join(process.cwd(), 'supabase', 'migrations');
 const files = readMigrations(MIG);
@@ -44,23 +42,8 @@ function pairs(): Array<{ name: string; prev: FnDef; mine: FnDef; prevFile: SqlF
     return out;
 }
 
-/** Lignes de `a` hors de la plus longue sous-suite commune avec `b` (perdues, changées ou déplacées). */
-function outOfOrder(a: string[], b: string[]): string[] {
-    const n = a.length;
-    const m = b.length;
-    const L: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
-    for (let i = n - 1; i >= 0; i -= 1) for (let j = m - 1; j >= 0; j -= 1) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
-    const lost: string[] = [];
-    let i = 0;
-    let j = 0;
-    while (i < n && j < m) {
-        if (a[i] === b[j]) { i += 1; j += 1; } else if (L[i + 1][j] >= L[i][j + 1]) { lost.push(a[i]); i += 1; } else j += 1;
-    }
-    while (i < n) lost.push(a[i++]);
-    return lost;
-}
-
-describe('S1 — ordre des lignes des recopies du lot (la garde du 13-0 compte les lignes, sans leur ordre)', () => {
+// S1 (ordre des lignes) déplacé au lot 13-0 bis, décision de Fallou du 29/11 ; contrôle préalable gardé, inchangé.
+describe('recopies du lot', () => {
     const all = pairs();
     test('cinq recopies trouvées', () => {
         assert.deepEqual(all.map((p) => p.name).sort(), [
@@ -68,20 +51,6 @@ describe('S1 — ordre des lignes des recopies du lot (la garde du 13-0 compte l
             'public.partner_register_finalize', 'public.set_referral_code_on_insert',
         ]);
     });
-    for (const p of all) {
-        test(`${p.name} (depuis ${p.prevFile.file}) : lignes d’origine gardées dans leur ordre, ou déclarées`, () => {
-            const declared = RECOPIES_DECLAREES.filter((r) => r.fichier === p.mineFile.file && r.fonction === p.name).map((r) => normLine(r.ligneOrigine));
-            const prevLines = normLines(p.prev.body ?? '');
-            for (const d of declared) {
-                const k = prevLines.indexOf(d);
-                if (k >= 0) prevLines.splice(k, 1);
-            }
-            const lost = outOfOrder(prevLines, normLines(p.mine.body ?? ''));
-            console.log(`[CV13C1-S1] ${p.name} : ${lost.length} ligne(s) d’origine changée(s) ou déplacée(s) sans déclaration`);
-            for (const l of lost) console.log(`[CV13C1-S1]   ${l}`);
-            assert.deepEqual(lost, [], `${p.name} : lignes changées ou déplacées hors du registre`);
-        });
-    }
 });
 
 // ── S2. En-têtes ───────────────────────────────────────────────────────────────────────────────────────────────────

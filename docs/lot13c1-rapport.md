@@ -422,6 +422,10 @@ d'assertion**. Décisions de Fallou du 29/11.
 - **S1** : rien n'est changé dans la fonction ; la description ligne par ligne est ci-dessous. La règle d'ordre sera
   ajoutée aux gardes par le lot 13-0 bis, qui inscrira alors ces lignes. **Le test S1 de l'audit reste donc rouge dans ce
   lot**, par décision (confirmée le 29/11 : run complet avec S1 seul rouge).
+  **À la fusion : S1 déplacé au lot 13-0 bis, décision de Fallou du 29/11.** Le cas est retiré de
+  `tests/audit/cv13c1-3-statique.test.ts` sur cette branche. Il reste sur `lot13/cv13c1-rouges`, et le 13-0 bis le
+  reprendra avec la version prête de `lot13/c1-correctifs` (b2efb52b1). Les autres cas (contrôle préalable « cinq
+  recopies trouvées », S2, S3, S4) sont gardés sans changement d'assertion.
 
 ### Trous, correctifs, commits, preuves
 
