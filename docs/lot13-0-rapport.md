@@ -1,6 +1,22 @@
 # Lot 13-0 — préparation des lots 13 : gardes des recopies et de l'argent rendues durables, deux textes corrigés
 
-Branche `lot13/preparation`, partie de `main` à `e916d008c`. **Non fusionnée.** Aucune migration, aucune construction
+> **Fusionné dans main (`28e428dab`), run complet de main 875 vert** du premier coup, le 29/11 : 667 suites sur 667,
+> e2e, responsive sans défaut (198 résultats), mesure mobile 94/91/92, budgets JS OK. La fusion est faite au-dessus de
+> `525d4a114` (en-tête du rapport avis, documentation seule), sans fusionner main dans la branche. **Rien à appliquer sur
+> la base** : le lot n'a aucune migration.
+>
+> Décisions de Fallou du 29/11 sur les points ouverts (§ 8) :
+> 1. gardes à partir de `20261231` : acceptées, la constante `GARDES_DEPUIS` reste telle quelle ;
+> 2. encadré « Le changement d’offre se fait avec l’équipe Event Village… Contacter le support » : laissé tel quel,
+>    repris par le lot 13a ;
+> 3. titre « Page professionnelle » : gardé ;
+> 4. SQL dynamique : phrase ajoutée à `CLAUDE.md` (`4e2d65e91`, run rapide 873 vert) : « Toute écriture d'argent
+>    construite en SQL dynamique (EXECUTE) est interdite dans les lots ; si elle est indispensable, elle est déclarée au
+>    registre et signalée en tête du rapport. »
+>
+> Une contre-vérification en lecture seule suivra sur main.
+
+Branche `lot13/preparation`, partie de `main` à `e916d008c`. Aucune migration, aucune construction
 locale, aucun appel au projet distant, aucune lecture de `.env.local` ni de `.private/`. Source : état des lieux des lots
 13 (`docs/lot13-etat-des-lieux.md` sur `etat/lot13`, `b9776ecf3`, § 1). Accord de Fallou du 28/11 pour modifier les
 tests d'audit, à condition de ne perdre aucune protection.
