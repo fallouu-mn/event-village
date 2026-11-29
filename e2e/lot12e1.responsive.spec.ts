@@ -327,8 +327,9 @@ for (const theme of THEMES) {
                 await ap.goto(`/admin/orders/stats?periode=30j&partenaire=${d.partnerId}&vue=surveiller`, { waitUntil: 'load' });
                 const watch = ap.getByTestId('stats-surveiller');
                 await expect(watch).toBeVisible({ timeout: 30_000 });
-                await expect(watch.getByText(d.venue2Name).first()).toBeVisible();
-                await expect(watch.getByText('Beaucoup de commandes sans réponse').first()).toBeVisible();
+                // Tableau à partir de 1 280 px, cartes en dessous (DataList) : seul l'élément affiché compte
+                await expect(ap.locator(`[data-testid="stats-surveiller"] :text("${d.venue2Name}") >> visible=true`).first()).toBeVisible();
+                await expect(ap.locator('[data-testid="stats-surveiller"] :text("Beaucoup de commandes sans réponse") >> visible=true').first()).toBeVisible();
                 await settle(ap);
                 await checkLayout(ap, w.width, w.phone, 'établissements à surveiller');
                 await shot(ap, 'admin-surveiller', w.width, theme.key);
