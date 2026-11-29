@@ -78,9 +78,29 @@ rejouable (rejouée deux fois de plus dans une transaction annulée). `03-verifi
 migrations de `main` (`…20261228000007` est la dernière) et, si le lot avis phase 2 fusionne avant, après ses
 `20261230…` (l'horodatage `20270105` est déjà au-dessus).
 
+### Registres du lot 13-0 (`CLAUDE.md`, fusionné dans `main` pendant le lot)
+
+- **Recopies déclarées** (`tests/helpers/recopies-declarees.ts`) : **aucune entrée** — la migration ne redéfinit aucune
+  fonction existante (garde `tests/audit/lot13-0-recopies-generales.test.ts`, verte).
+- **Écritures d'argent** (`tests/helpers/ecritures-argent.ts`) : **aucune entrée** — aucune fonction du lot n'écrit dans
+  `finance_ledger`, `payments`, `cashouts`, `refunds`, `withdrawals`, `referral_commissions`, `referral_commission_payouts`
+  ni `finance_debts` ; aucun SQL dynamique (`EXECUTE`) (garde `tests/audit/lot13-0-argent-general.test.ts`, verte). Seul
+  le test de performance écrit ces tables, dans une transaction annulée (hors migration).
+
 ### Failles
 
-[[FAILLES]]
+**Aucune faille trouvée** pendant le lot (les fonctions sont des lectures nouvelles au seul rôle de service ; la
+partenaire n'a pas de paramètre « partenaire » : elle est déduite du compte en base ; un établissement d'autrui ou mal formé
+est refusé en base ; l'administration est contrôlée deux fois, route et base). Deux **constats** sans risque de sécurité :
+
+- `GET /api/partner/stats` (lot 3) compte dans « Commandes par statut » et dans son « panier moyen » les commandes jamais
+  payées (voir ci-dessus) ; non modifié (hors du lot), signalé pour la suite.
+- **Paliers arbitraires de Tailwind non produits** : `tailwind.config.ts:31-36` déclare un palier brut (`paysage`), ce qui
+  empêche Tailwind de produire les variantes `min-[…]` (le commentaire de la configuration le dit pour le palier `xs`).
+  Mes premières classes `min-[340px]`/`min-[400px]` étaient donc sans effet (vu sur les captures du run 862, corrigé par
+  `xs:` et une grille `auto-fit`). **D'autres écrans du dépôt emploient encore `min-[…]`** (`grep -rhoE "min-\[[0-9]+px\]:" app components` :
+  `min-[360px]:grid-cols-` ×8, `min-[360px]:col-span-`, `min-[375px]:whitespace-nowrap`, `min-[380px]:grid-cols-`,
+  `min-[390px]:flex-row`…) : ces règles ne s'appliquent pas ; non touchés (hors du lot), à reprendre par un lot d'interface.
 
 ### Tests existants modifiés
 
@@ -222,7 +242,8 @@ net 12 500, espèces 10 000, 6 commandes, 3 remises, panier moyen 6 000. **P1** 
 net **inchangés** ; « dont pris en charge par Event Village » augmente du montant remboursé. Le test de performance
 refait l'égalité ventes/reprises = grand livre sur la graine de 120 000 commandes.
 
-[[EGALITE_RUN]]
+Sortie brute : section C verte aux runs 841 (rapide), 862 (complet) et 869 (rapide) ; égalité sur la graine de
+120 000 commandes verte aux runs 841, 862 et 869.
 
 ---
 
@@ -244,6 +265,38 @@ livreurs, signalements ; plus la liste à surveiller pour l'administration) :
 [PERF-L12E1] administration, un an, toute la plateforme : médiane 849 ms (essais 857, 849, 832 ms) — 120009 commandes, ventes nettes 743049000
 [PERF-L12E1] administration, un an, une partenaire : médiane 358 ms (essais 358, 359, 355 ms) — 24000 commandes, ventes nettes 148424500
 [PERF-L12E1] administration, relevé d’un an : médiane 836 ms (essais 839, 836, 836 ms) — 120009 commandes, ventes nettes 743049000
+```
+
+**Défaut trouvé et corrigé pendant le lot (administration)** : sur la base remplie du run complet (des dizaines
+d'établissements sans commande), les fonctions de l'administration prenaient 1,3 à 3,0 s alors que celles de la partenaire
+restaient à 0,3-0,5 s (runs 862 et 872). Le plan de la liste des filtres (partenaires et établissements qui prennent des
+commandes) montrait un parcours de **toutes** les commandes pour chaque établissement sans commande (run 872) :
+
+```
+->  Seq Scan on venues ve (actual rows=16 loops=1)
+      Filter: (orders_open OR EXISTS(SubPlan 1))
+      SubPlan 1
+        ->  Seq Scan on orders o (actual rows=0 loops=69)
+              Filter: (venue_id = ve.id)
+              Rows Removed by Filter: 120033
+Execution Time: 1536.896 ms
+```
+
+Correctif (`d36bf3b8b`) : les établissements déjà commandés sont lus par un parcours « en sauts » de l'index
+`idx_orders_venue_id` (une recherche par établissement distinct), dans la liste des filtres et dans celle des
+établissements de la partenaire ; le test crée 30 établissements sans commande et exige un plan sans parcours complet des
+commandes et moins de 200 ms. Run 876 : **0,144 ms** ; administration filtrée sur une partenaire 417 ms (partenaire seule
+399 ms) ; toute la plateforme 1 020 ms :
+
+```
+[PERF-L12E1] partenaire, un an, tous les établissements : médiane 399 ms (essais 443, 399, 397 ms) — 24000 commandes, ventes nettes 148051500
+[PERF-L12E1] partenaire, 30 jours : médiane 99 ms (essais 99, 99, 101 ms) — 1951 commandes, ventes nettes 12233000
+[PERF-L12E1] administration, un an, toute la plateforme : médiane 1020 ms (essais 1015, 1020, 1020 ms) — 120000 commandes, ventes nettes 748292500
+[PERF-L12E1] administration, un an, une partenaire : médiane 417 ms (essais 421, 417, 417 ms) — 24000 commandes, ventes nettes 148051500
+[PERF-L12E1] plan — filtres de l’administration (partenaires et établissements qui prennent des commandes) : Execution Time: 0.144 ms
+[PERF-L12E1] établissements à surveiller, plateforme, un an : 115 ms
+[PERF-L12E1] chiffres clés, plateforme, un an : 227 ms
+[PERF-L12E1] détail, plateforme, un an : 678 ms
 ```
 
 Seuils du test : 3 s (partenaire, administration filtrée), 6 s (toute la plateforme) ; marge de 4 à 7 fois. Sur la même
@@ -292,7 +345,21 @@ jamais un plan générique figé.
 
 ## Captures
 
-[[CAPTURES]]
+Run complet [[FINAL]] : `ci-results/runs/<run>/captures-responsive/` — 24 captures du spec du lot (`l12e1-<écran>__<largeur>__<thème>.jpg`) :
+
+| Écran | Téléphone (390 px) | Ordinateur (1 440 px) |
+|---|---|---|
+| Partenaire, vue d'ensemble | `l12e1-partenaire-ensemble__390__clair.jpg`, `…__sombre.jpg` | `l12e1-partenaire-ensemble__1440__clair.jpg`, `…__sombre.jpg` |
+| Partenaire, plats | `l12e1-partenaire-plats__390__…` | `l12e1-partenaire-plats__1440__…` |
+| Partenaire, heures de pointe | `l12e1-partenaire-heures__390__…` | `l12e1-partenaire-heures__1440__…` |
+| Partenaire, livreurs | `l12e1-partenaire-livreurs__390__…` | `l12e1-partenaire-livreurs__1440__…` |
+| Administration, vue d'ensemble (une partenaire, un établissement) | `l12e1-admin-ensemble__390__…` | `l12e1-admin-ensemble__1440__…` |
+| Administration, à surveiller | `l12e1-admin-surveiller__390__…` | `l12e1-admin-surveiller__1440__…` |
+
+et 6 captures du contrôle responsive général (`adm-commandes-stats__360|768|1440__clair|sombre.jpg`, données des autres
+specs). Relecture des captures du run 862 : courbe, carte de chaleur (clair et sombre), plats classés, « À surveiller » en
+cartes au téléphone (motifs en rouge avec un pictogramme, pas la couleur seule) ; défaut vu et corrigé : chiffres clés sur
+une colonne au téléphone (paliers `min-[…]` non produits, voir « Failles »).
 
 ---
 
