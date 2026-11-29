@@ -170,7 +170,7 @@ describe('Lot 12e-1 — contrôles sans base', () => {
         assert.ok(!whole.includes(LIMIT_NOTICE), 'rien de coupé : aucune phrase');
         const cut = { ...base, detail: { ...base.detail, products: { ...base.detail.products, sold: 12_000 } } } as OrderStats;
         const text = buildText(statementWorkbook(cut, 'partner'));
-        const resume = text.slice(text.indexOf('xl/worksheets/sheet1.xml'), text.indexOf('xl/worksheets/sheet2.xml'));
+        const resume = sheetText(statementWorkbook(cut, 'partner'), 'xl/worksheets/sheet1.xml');
         assert.ok(resume.includes(LIMIT_NOTICE), 'phrase en tête du relevé (feuille Résumé)');
         assert.ok(resume.indexOf(LIMIT_NOTICE) < resume.indexOf('Partenaire'), 'avant tout le reste, sous le titre');
         assert.match(text, /2 premiers plats sur 12000 vendus/);
@@ -180,4 +180,18 @@ describe('Lot 12e-1 — contrôles sans base', () => {
 /** Texte des feuilles d'un relevé (archive « stockée ») : fichiers XML lus tels quels. */
 function buildText(buf: Buffer): string {
     return buf.toString('utf8');
+}
+
+/** Texte d'un seul fichier de l'archive « stockée » (en-têtes locaux lus un à un). */
+function sheetText(buf: Buffer, name: string): string {
+    let i = 0;
+    while (buf.readUInt32LE(i) === 0x04034b50) {
+        const size = buf.readUInt32LE(i + 18);
+        const nameLen = buf.readUInt16LE(i + 26);
+        const extra = buf.readUInt16LE(i + 28);
+        const start = i + 30 + nameLen + extra;
+        if (buf.subarray(i + 30, i + 30 + nameLen).toString('utf8') === name) return buf.subarray(start, start + size).toString('utf8');
+        i = start + size;
+    }
+    assert.fail(`${name} absent du relevé`);
 }
