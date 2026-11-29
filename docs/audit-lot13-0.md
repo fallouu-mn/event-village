@@ -525,3 +525,42 @@ du test. L'écart `20261231` / `20270110` reste à trancher par Fallou (rapport 
   un déclenchement manuel (Actions → verify → Run workflow → branche `cv/lot13-0`) suffit. Résultat attendu : typecheck et
   lint verts (contrôle de types du fichier fait en local : 0 erreur), suite rouge avec 29 échecs et 15 réussites.
 - Le contrôle de types complet (`tsc --noEmit`) manque de mémoire sur le poste ; seul le fichier ajouté a été contrôlé.
+
+---
+
+## Corrections (lot 13-0 bis, branche `lot13/gardes-bis`, 29/11)
+
+Rapport du lot : `docs/lot13-0bis-rapport.md` (règle de chaque trou, registres, manifeste, ce que la garde ne voit
+toujours pas). C3 et M10 avaient été corrigés par le lot 13c-1. `tests/audit/cv13-0-trous.test.ts` est repris dans la
+branche ; **run rapide 927** (`2f535bdf2`) : `# tests 44 / # pass 44 / # fail 0`.
+
+Deux changements d'outillage du test, sans toucher une assertion (décisions de Fallou du 29/11) :
+
+- **T6a** : le filtre des « fichiers fictifs » (`b >= '20261231'`) écartait la migration antidatée elle-même ; aucune ligne
+  ne pouvait la citer et T6a ne pouvait jamais être rouge. Fichier fictif = fichier absent du vrai dossier des migrations.
+- **T20** : le registre de l'argent était remplacé par la seule entrée fictive ; depuis la fusion du 13c-1 (après cet
+  audit), il contient deux écritures réelles, qui perdaient leur inscription. L'entrée fictive est désormais ajoutée au
+  vrai registre.
+
+| Test | Constat | Correctif | Run 927 |
+|---|---|---|---|
+| T13 | C1 | quinze tables d'argent ; `CREATE TABLE` classée ; table « argent » entrée dans la garde | rouge (la garde voit la faute) → test vert |
+| T19 | C2 | écritures TypeScript : inventaire figé, nouvelles inscrites (`ECRITURES_TS`) | rouge → test vert |
+| T3 | C3 | (13c-1) fichiers 0001-0012 lus | rouge → test vert |
+| T1a, T1b | M1 | en-tête comparé comme des lignes ; `ALTER FUNCTION` inscrit | rouges → tests verts (T1a vert sur un poste en CRLF seulement : le test n'y retire rien) |
+| T2a, T2b | M2 | ordre (R5) ; redéfinition d'argent inscrite même par ajouts seuls (sauf recopie identique) | rouges → tests verts |
+| T6a, T6b (×6) | M3 | manifeste ; gardes sur tout fichier absent du manifeste ; six tests bornés : fichier antidaté avant 20261231 refusé | rouges → tests verts |
+| T7 | M4 | empreintes du manifeste ; recopie depuis un fichier modifié refusée | rouge → test vert |
+| T4 | M5 | fonction nouvelle reprenant la moitié d'une fonction d'argent = sa recopie | rouge → test vert |
+| T10, T11a, T11b, T12, T17, T18 | M6, M7, F4, F6, F7 | DDL sur une table d'argent inscrit ; `U&` refusé | rouges → tests verts |
+| T14 | M8 | écrivains calculés ; appels inscrits | rouge → test vert |
+| T15 | M9 | `EXECUTE` inscrit | rouge → test vert |
+| T20 | M10 | (13c-1) borne du témoin ; règle des écritures seule | vert → test vert |
+| T5 | F1 | tout préfixe lu ; nom hors modèle refusé (manifeste) | rouge → test vert |
+| T8 | F2 | une entrée par occurrence, remplaçante absente de l'ancienne définition, raison ≥ 4 mots | rouge → test vert |
+| T9 | F3 | pas de coupe sur `--` dans un corps masqué | rouge → test vert |
+| T16 | F5 | lecteur `E'…'` / `"…"` ; texte brut | rouge → test vert |
+| — | F8 | champ `rapport`, vérifié par `tests/audit/lot13-0bis-registres.test.ts` | vert |
+| témoin, R-a à R-h, A-a à A-f | ce qui tient | inchangés ; R-h reste vert (recopie identique, décision du 29/11) | verts |
+
+Le run complet de la branche est donné au rapport du lot (§ 6).
