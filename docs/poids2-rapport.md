@@ -515,3 +515,45 @@ Pistes, à décider (rien n'est fait) :
   « en chargement » (état « en cours » au toucher, puis action) au lieu de les traiter en visiteur ;
 - ou revenir à l'annonce dès l'effet (runs 870-911) et accepter le n° 418 jusqu'au lot Next 16.
 
+### 14.3 Option A : trois états de la session, gestes qui attendent la réponse
+
+**Décision de Fallou (29/11, après le run 923)** : annonce de la session juste après l'hydratation, dès la lecture
+complète du document (comme au run 915), plus après `load` ; trois états distincts partout ; les gestes qui dépendent du
+compte attendent la réponse.
+
+**Changements** (commits `930918397`, code ; `0692639a4`, tests) :
+- `lib/auth/auth-state.ts` : `afterHydration` attend de nouveau `DOMContentLoaded`, puis le premier moment libre (2 s au
+  plus) ; jamais pendant le premier rendu. Même contrat, mêmes événements, même ordre (annonce en attente envoyée juste
+  avant tout autre événement ; état « sans cookie » relevé au chargement).
+- `components/providers/AuthProvider.tsx` (hors de l'écouteur, intact) : `sessionState` (« unknown » : session pas encore
+  connue — premier rendu, identique au serveur, puis jusqu'à l'annonce ; « connected » ; « visitor »), `waitForSession`,
+  repère `html[data-ev-session]` posé après le montage (pour les tests).
+- **Une seule aide commune**, `hooks/useSessionGate.ts` : session connue → le geste agit tout de suite ; pas encore
+  connue → « en cours » sur le bouton (`aria-busy`, `data-ev-session-wait` : opacité en 150 ms, aucune taille ni place
+  changée, coupé si « réduire les animations »), attente de la réponse, puis le geste avec l'état du rendu qui suit ; pas
+  de réponse en 3 s → comme avant.
+- **Gestes branchés** (trouvés en cherchant les décisions prises au toucher sur la session : renvois vers la connexion,
+  tests de `isAuthenticated`, `user`, `isUserLoggedIn` dans un gestionnaire) : cloche, menu du compte, favoris (cœurs des
+  cartes, délégation), acheter des billets (trois boutons de la fiche), réserver une table depuis la fiche, réserver une
+  table au restaurant, réserver une salle, commander à la carte, choisir sa ville sur l'accueil. Les autres décisions
+  attendaient déjà la session (pages du profil, de l'espace partenaire, des commandes, des livreurs, rejeu d'un cœur
+  touché avant le chargement) ou se fondent sur la réponse du serveur (paiement : 401 → reconnexion).
+- **Écrans** : la coquille n'affiche ni le compte ni « Se connecter » tant que la session n'est pas connue (en-tête du
+  téléphone, pied du menu, pied de la barre latérale : place réservée neutre de même taille ; état connu en fondu de
+  180 ms) ; le menu du compte de l'ordinateur garde son bouton neutre « Mon compte » et n'ouvre son contenu qu'après la
+  réponse ; l'inscription partenaire ne montre ni le formulaire du visiteur ni l'encart « déjà connecté » avant la réponse.
+  Le panier de la commande restait déjà « inactif » sans invite de connexion pendant le chargement.
+
+**Tests** : `tests/schema/poids2-gestes.test.ts` (nouveau : trois états, aide unique, chaque geste branché, coquille,
+annonce après `DOMContentLoaded`) ; e2e `terrain.spec.ts` n° 15 (cloche) et 16 (favori), connecté et visiteur : moment
+libre retardé de 1,5 s, toucher pendant `html[data-ev-session="unknown"]`, bouton « en cours », puis panneau ouvert ou
+favori enregistré (connecté), connexion (visiteur). Test du lot modifié (signalé) : `poids2-supabase` (attente de
+`DOMContentLoaded`). Écouteur d'AuthProvider intact ; cinq audits, banc de la contre-vérification (T1 à T3) et e2e T4
+verts.
+
+**Stress d'hydratation** (connecté et visiteur, ≈ 1 024 chargements par run) : runs rapides **926** (`0692639a4`) et **929** (`d6de39179`) : **0 erreur d'hydratation sur chacun** (flux retardé
+4 × 54, rechargements répétés 4 × 72, page tardive 4 × 54, groupes ordinaires 16 × 19 chargements, tous à 0 en échec ;
+141, 408 et 282 morceaux de page retardés par groupe) ; suites 21/21 puis 2/2 ; contrôle responsive 287/287.
+
+**Run complet** : [[RUN_A]]
+
