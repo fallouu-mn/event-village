@@ -490,3 +490,28 @@ morceau retardé), et la signature est celle du rapport stabilité. Le changemen
 branche jumelle `poids/lot2-stress-b` est supprimée (locale et distante). Suite : fusion de `main` (13c-1), un run
 complet, puis la fusion dans `main` s'il est entièrement vert.
 
+### 14.2 Run complet 923 — ARRÊT, pas de fusion
+
+Run complet **923** (`f817227c1`, `main` 7da90e3b3 fusionné : lots 13c-1 et 12e-1) : 688/688 suites, typecheck, lint,
+contrôle responsive 200 / 0 défaut, budgets, mesure mobile **95 / 95 / 96** (tentative 1), e2e vert pour connexion,
+emails, dev-page, terrain, PWA, déconnexion, connexion-course, fake-prod, perf, recette. Deux rouges :
+
+1. capture `pilotage-apercu` ordinateur sombre (`document-title`) : intermittente connue, permise par la consigne ;
+2. **fumée, étape 8** (« rappels J-1 puis H-3 … cloche ») : `getByRole('dialog', { name: /^notifications$/i })` jamais
+   visible (15 s) après le toucher de la cloche (`e2e/support/parcours.ts:227`, appelé par `e2e/fumee.spec.ts:397`).
+   **Hors de la liste permise : arrêt, aucune relance.**
+
+Cause (lecture du code, non contredite par le journal) : la cloche décide au toucher (`components/notifications/
+NotificationBell.tsx:268-271`) : sans compte connecté, elle mène à `/login` au lieu d'ouvrir le panneau. Depuis
+`865a46771`, la session lue dans le cookie n'est annoncée qu'après le chargement complet de la page (`load`) puis le
+premier moment libre ; pendant cette fenêtre, AuthProvider est « en chargement », sans compte, et un toucher de la
+cloche part vers `/login`. La fumée touche la cloche juste après l'arrivée sur la page : elle tombe dans la fenêtre. C'est
+un défaut réel causé par l'annonce retardée (aux runs 870 à 911, annonce dès l'effet, la même étape était verte), pas un
+intermittent.
+
+Pistes, à décider (rien n'est fait) :
+- garder l'annonce après l'hydratation, mais la rapprocher (fin de la lecture du document au lieu de `load`, comme au
+  run 915) **et** faire attendre les gestes qui dépendent du compte (cloche, menu du compte, achat) tant que la session est
+  « en chargement » (état « en cours » au toucher, puis action) au lieu de les traiter en visiteur ;
+- ou revenir à l'annonce dès l'effet (runs 870-911) et accepter le n° 418 jusqu'au lot Next 16.
+
