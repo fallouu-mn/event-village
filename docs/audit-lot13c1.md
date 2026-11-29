@@ -314,3 +314,28 @@ n'appelle `fin_ledger_*`.
    pourcentage : message simple au parrain, coût connu d'avance.
 6. **Rappel au parrain un mois avant la fin d'une relation** (24 ou 36 mois) : occasion de réinviter, et pas de surprise
    quand les commissions s'arrêtent.
+
+## Corrections
+
+Correctifs du lot 13c-1 sur `lot13/parrainage-prestataire` : section « Correctifs après contre-vérification » de
+`docs/lot13c1-rapport.md`. Les tests de cette contre-vérification y sont repris **sans changement d'assertion**
+(fusion 79fdf9132).
+
+| Test de l'audit | Avant (run 889) | Après | Correctif |
+|---|---|---|---|
+| T1 a — le parrain a payé avec le numéro de la prestataire | rouge (23,98 F et 6,85 F au parrain lié) | **vert**, run 900 : `[CV13C1-T1a] vente à un tiers, net 342.5 F : []` | calcul : aucune commission côté vendeur pour un parrain lié, cas au journal (d1761bf0d) |
+| T1 b — la prestataire a payé avec le numéro de son parrain | rouge | **vert**, run 900 : `[CV13C1-T1b] … : []` | idem |
+| T1 c — numéro de la fiche au parrain | rouge | **vert**, run 900 : `[CV13C1-T1c] … : []` | idem |
+| T2 — 40 codes essayés par l'inscription client | rouge (`{"400:REFERRAL_CODE_UNKNOWN":40}`) | **vert**, run 900 : 429 au 31e essai | quota `referral_code_check_ip` avant « code inconnu » (fb5ff44c5) |
+| S1 — ordre des lignes de `calculate_referral_commissions` | rouge (6 lignes) | **rouge, par décision** (4 lignes au run 900) | aucun : fonction inchangée, lignes décrites au rapport du lot ; la règle d'ordre et l'inscription de ces lignes viendront avec le lot 13-0 bis |
+| G1 à G7 | verts | **verts**, run 900 | — |
+| S2 à S4 | verts | **verts**, run 900 | — |
+
+Invariants a à t et p1 à p5 : 0 violation à la fin de chaque suite (run 900).
+
+Décisions du 29/11, en réponse aux points à décider :
+- **Q8** : 7 % gardés sur tous les achats d'une prestataire invitée.
+- **P1** : aucune commission, d'aucun côté, pour un achat chez soi, c'est-à-dire par la propriétaire, son équipe
+  (contrôleurs, livreurs, tout compte rattaché) ou au même numéro.
+
+Run complet final : voir `docs/lot13c1-rapport.md`, section « Correctifs après contre-vérification », « Runs ».

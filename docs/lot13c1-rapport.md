@@ -400,3 +400,102 @@ Error: Minified React error #418
 Deux runs, deux pages différentes, aucune touchée par le lot (aucun fichier des salles ni des tables modifié ; le
 middleware ne reçoit qu'une route d'API publique de plus) : c'est le défaut aléatoire connu. Je ne relance pas une
 troisième fois. Une relance du job responsive du run 887 est à faire par toi si tu veux un verdict entièrement vert.
+
+## Correctifs après contre-vérification
+
+Référence : `docs/audit-lot13c1.md` (`lot13/cv13c1-rouges`, 963a3bb04). La contre-vérification n'a trouvé aucune faille
+critique ; T1 est moyen, T2 et S1 sont faibles. Ses tests sont fusionnés dans cette branche (79fdf9132) **sans changement
+d'assertion**. Décisions de Fallou du 29/11.
+
+### Décisions
+
+- **Prestataire parrainée qui achète chez une autre organisatrice** : taux de sa relation (7 %, ou 10 % si son parrain
+  est Ambassadeur), comme aujourd'hui. Rien n'a changé ; G1 le vérifie.
+- **Achats chez soi** : aucune commission, d'aucun côté, quand l'acheteur est la propriétaire de la fiche vendeuse, un
+  membre de son équipe (contrôleur, livreur, tout compte rattaché à la fiche), ou paie au même numéro que l'un d'eux.
+  - **Équipe** : propriétaire, `partner_controllers` (lien durable posé à toute affectation), `event_controllers` des
+    événements de la fiche, `partner_couriers` (sauf une invitation refusée).
+  - **Abonnement hors règle** : Event Village y est le vendeur. La décision du 28/11 s'applique : taux prestataire de la
+    relation.
+- **T1** : corrigé à deux endroits (ci-dessous).
+- **T2** : le quota passe avant « code inconnu ».
+- **S1** : rien n'est changé dans la fonction ; la description ligne par ligne est ci-dessous. La règle d'ordre sera
+  ajoutée aux gardes par le lot 13-0 bis, qui inscrira alors ces lignes. **Le test S1 de l'audit reste donc rouge dans ce
+  lot**, par décision (confirmée le 29/11 : run complet avec S1 seul rouge).
+
+### Trous, correctifs, commits, preuves
+
+| Trou | Correctif | Commit | Preuve |
+|---|---|---|---|
+| **T1** au calcul (moyen) — prestataire parrainée par un second compte à elle | `calculate_referral_commissions` (migration 3, lignes ajoutées). Après la lecture de la relation prestataire, `private.referral_links` (migration 4) cherche trois liens : le parrain a payé avec le numéro de la prestataire ; la prestataire a payé avec le numéro du parrain ; le numéro de la fiche est celui du parrain. S'il en trouve un : aucune commission côté vendeur pour ce paiement, ligne `REFERRAL_LINKED_ACCOUNTS` au journal (une fois par paiement, liens en phrases), **aucun avis au parrain**. | d1761bf0d | `cv13c1-1-trous` T1 a, b, c ; `l13c1-correctifs` cas 2 (journal une fois après un rejeu, aucun avis) |
+| **T1** à l'inscription pro | `partner_register_finalize` (migration 2, lignes ajoutées) : mêmes liens → relation refusée, inscription sans parrain, réponse `referral` à `REFUSED`, journal `REFERRAL_RELATION_REFUSED`. La route répond « Ce code ne peut pas être utilisé pour ce compte. », affiché sur l'écran « Dossier reçu ». | d1761bf0d, d7d8cfa1f | `l13c1-correctifs` cas 3 (et un témoin) |
+| **Achats chez soi** (décision) | `private.referral_own_purchase` (migration 4), lue au début du calcul : aucune commission d'aucun côté | d1761bf0d | `l13c1-correctifs` cas 1 a (propriétaire), 1 b (contrôleur), 1 c (livreur), 1 d (même numéro qu'un contrôleur, et un témoin) ; `l13c1-commissions` cas 6 a modifié |
+| **T2** (faible) | Quota `referral_code_check_ip` (30 par heure et par adresse, même compteur que `GET /api/referrals/code`) réservé avant `resolveReferralCode`, dans `/api/auth/register` et à l'appel 2 de `/api/partner/register`. Un 429 garde le formulaire. | fb5ff44c5 | `cv13c1-1-trous` T2 (`429` au 31e essai) ; `l13c1-correctifs` cas 4 (appel 2 : 429, rien de créé, le code SMS sert encore) |
+| **S1** (faible) | Aucun dans ce lot (décision) | — | voir ci-dessous |
+
+**Limite connue de T1** : un troisième numéro, jamais utilisé pour payer ni par l'un ni par l'autre, passe encore. Le
+repérage des comptes liés est prévu au lot 13d ; le journal en garde déjà la trace pour les cas trouvés.
+
+### S1 : le bloc déplacé et les deux `RETURN` devenus `EXIT`, ligne par ligne
+
+Dans `calculate_referral_commissions` (`20270110000003_l13c1_commissions.sql`), par rapport à sa définition précédente
+(`20261130000005_l12a_paiement.sql:429-534`) :
+
+| Ligne d'origine | Devient | Raison |
+|---|---|---|
+| `SELECT * INTO v_rel_n1 FROM public.referral_relationships` | même ligne, placée après le calcul de la date de disponibilité, dans le bloc `<<acheteur>>` | la date de disponibilité sert maintenant aux deux côtés : elle est calculée avant ; la lecture de la relation N1 de l'acheteur ouvre le bloc acheteur |
+| `WHERE referred_id = v_payment.client_id AND is_active = TRUE AND expires_at >= now();` | même ligne (suite du `SELECT`) | idem |
+| `IF NOT FOUND THEN` (relation N1 absente) | même ligne, dans le bloc | idem |
+| `RETURN;` (relation N1 absente) | `EXIT acheteur;` | sans parrain côté acheteur, on passe au côté vendeur au lieu de sortir de la fonction ; avant le lot, rien n'était calculé dans ce cas, et le côté acheteur ne calcule toujours rien |
+| `END IF;` | même ligne, dans le bloc | idem |
+| `RETURN;` (relation N2 absente, plus bas) | `EXIT acheteur;` | le parrain N1 de l'acheteur n'a pas de parrain : on passe au côté vendeur ; la N2 du côté acheteur n'est toujours pas calculée dans ce cas |
+
+Les montants du côté acheteur sont inchangés : cas 1 à 11 de `l13c1-commissions`, G1 à G3 de l'audit.
+
+Au run 900, le test S1 signale 4 lignes (`SELECT`, `WHERE`, `IF NOT FOUND THEN`, `RETURN;`). Il retire des lignes à
+mesure qu'il les retrouve ailleurs, ce qui explique l'écart avec les 6 lignes ci-dessus. Un effet de bord, noté par
+l'audit, est couvert : la date de disponibilité est calculée pour chaque paiement confirmé, et le réglage
+`finance.referral_availability_days` existe et est validé (7 à 14).
+
+### Textes nouveaux
+
+- Écran « Dossier reçu » de l'inscription pro, quand la relation est refusée : « Ce code ne peut pas être utilisé pour ce
+  compte. »
+- Refus du quota (429) dans les deux inscriptions : « Trop de vérifications de code depuis cette connexion. Réessayez plus
+  tard. » (même phrase que la route de recherche).
+- Journal de l'administration :
+  - « Parrainage écarté sur une vente : comptes liés » (`REFERRAL_LINKED_ACCOUNTS`) ;
+  - « Parrainage refusé à l'inscription : comptes liés » (`REFERRAL_RELATION_REFUSED`) ;
+  - dans le détail, les liens en phrases (« le parrain a payé avec le numéro de la prestataire », « la prestataire a payé
+    avec le numéro du parrain », « le numéro de la fiche est celui du parrain »).
+
+### Registres et tests existants modifiés
+
+- **Registre des recopies** : aucune entrée nouvelle. Les correctifs n'ajoutent que des lignes. Les lignes de S1 seront
+  inscrites par le 13-0 bis.
+- **Registre des écritures d'argent** : inchangé, les mêmes deux fonctions écrivent.
+- **Tests du lot modifiés**, signalés :
+  - `l13c1-commissions` 6 a : la prestataire qui achète chez elle ne rapporte plus rien, d'aucun côté, par décision ;
+    avant, 7 % et 2 % côté acheteur ;
+  - `l13c1-statique` et `migration-lot13c1-rejouable` : quatrième migration et deux fonctions privées.
+- **Tests de l'audit** (`tests/audit/cv13c1-*`) : repris sans changement.
+- **Commentaire du simulateur** (migration 3) : 26 % au plus (10 + 3 + 10 + 3), pas 20 %.
+
+### Migrations à appliquer (dans cet ordre, aucune n'est appliquée)
+
+1. `20270110000001_l13c1_codes.sql`
+2. `20270110000002_l13c1_inscription.sql`
+3. `20270110000003_l13c1_commissions.sql`
+4. `20270110000004_l13c1_comptes_lies.sql`
+
+La branche `lot13/c1-correctifs` suivait une version antérieure de ces consignes (règle d'ordre R5 dans la garde, et
+migration `20270111000001_l13c1cv_correctifs.sql`). **Elle est obsolète** : ne pas la fusionner, et ne pas appliquer sa
+migration.
+
+### Runs
+
+- **Run rapide 900** (69 suites) : 67 vertes. Deux rouges :
+  - S1 (attendu) ;
+  - `l13c1-correctifs` cas 2 : mon test n'attendait qu'un lien, alors que la fiche de test porte le numéro de sa
+    propriétaire, payé par le parrain (deux liens, à juste titre). Test corrigé (487fe4464).
+- **Run complet final** : (à compléter)
