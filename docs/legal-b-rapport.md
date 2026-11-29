@@ -5,7 +5,7 @@ aucune migration appliquée.** Consigne du 29/11/2026 ; précisions du 29/11 : f
 session, laissée à un petit lot après la fusion du poids 2), ne toucher à aucun fichier de `lib/auth/`, `lib/supabase/` ni à
 `AuthProvider`, sur les pages d'inscription n'ajouter que la case.
 
-**État :** [à compléter : runs]
+**État :** run rapide 949 rouge (5 suites du lot, corrigées), run rapide 950 vert. Run complet : après la fusion du poids 2 dans `main` (consigne du 29/11).
 
 ## À lire en premier
 
@@ -22,7 +22,7 @@ session, laissée à un petit lot après la fusion du poids 2), ne toucher à au
 |---|---|
 | G8 (en premier) | Ligne `ANONYMIZE_USER` : identifiant et statut seulement (`lib/admin/admin.service.ts`) ; lignes du déclencheur réduites ; anciennes lignes corrigées par la migration 1 |
 | G9 | Photo (adresse et fichier de l'espace `avatars`), ville, code de parrainage et anciens codes tirés du numéro, cloche, contenu des avis terminés, abonnements du navigateur, réglages et accord, vérifications d'email, liens de réinitialisation, code de parrainage du compte de connexion ; paiements gardés 10 ans |
-| G11, G12, G13, G15 | Purges réelles et quotidiennes (tâche `ev_retention`), idempotentes, compte rendu sans contenu ; pièces des partenaires (ancienne effacée au remplacement, toutes 1 an après la fin du partenariat) ; IP de l'inscription partenaire 12 mois ; garde de déploiement `npm run verif:conservation` |
+| G11, G12, G13, G15 | Purges réelles, chaque heure (tâche `ev_retention`), idempotentes, compte rendu sans contenu ; pièces des partenaires (ancienne effacée au remplacement, toutes 1 an après la fin du partenariat) ; IP de l'inscription partenaire 12 mois ; garde de déploiement `npm run verif:conservation` |
 | G16, G17, G18, Q19 | Avis facultatifs coupés sans accord ; case non cochée à l'inscription (client et partenaire) ; carte « Avis facultatifs » du profil ; « STOP » dans chaque SMS facultatif (un SMS au pire cas) ; « Communications » : comptes ACTIF qui ont accepté ; phrase avant la demande d'autorisation du navigateur |
 | G26 | Grand livre : suppression et modification refusées, sauf la date de disponibilité décalée par le moteur |
 | G27 | **Non fait, à la demande du 29/11** : petit lot après la fusion du poids 2 (session) |
@@ -59,8 +59,103 @@ session, laissée à un petit lot après la fusion du poids 2), ne toucher à au
 
 ### Tests modifiés (aucune assertion d'audit changée ; `tests/audit/` et `tests/audit-auth/` inchangés)
 
-[à compléter]
+Décision qui les justifie : Q19 (avis facultatifs coupés sans accord) et G16 (moyen d'arrêt des SMS facultatifs).
+
+| Fichier | Changement |
+|---|---|
+| `tests/parcours/paiement-helpers.ts` (`newBuyer`) | les comptes des suites acceptent les avis facultatifs (comme une inscription case cochée) ; `optionalNotifications: false` pour tester le défaut |
+| `tests/parcours/terrain-helpers.ts` | `registerSubmit` envoie la case cochée sauf si le corps la donne ; `massHolders` pose l'accord avant les coupures demandées par la suite |
+| `tests/seed/seed-test.ts`, `tests/seed/seed-demo.ts`, `e2e/support/service.ts` | comptes des graines et de l'e2e avec l'accord |
+| `tests/parcours/notif-preferences.test.ts` | défaut sans ligne : coupé (4 tests, comptes créés sans accord) |
+| `tests/parcours/notif-outbox.test.ts` | `notif_preference_enabled` : coupée sans ligne ; un test pose l'accord au lieu de l'absence de ligne |
+| `tests/parcours/notif-modeles.test.ts`, `f4-textes.test.ts`, `notif-pros.test.ts`, `notif-rappels.test.ts`, `notif-rappels-annulation.test.ts`, `sms-commande-4-billets.test.ts`, `sms-plafond-optionnel.test.ts` | textes des 12 SMS facultatifs : « STOP <adresse>/s » en fin, titres et lieux raccourcis là où il le fallait pour rester d'un SMS |
+| `tests/schema/planification-crons.test.ts`, `tests/schema/essai-cron-local.test.ts` | tâche `ev_retention` ajoutée à la liste attendue |
+| `e2e/lot12e1.responsive.spec.ts` | antidatage des écritures de démonstration par le réglage de session `event_village.ledger_backdate` |
+| `e2e/support/responsive-pages.ts` | `/s` (lien court, redirection) exclu du contrôle responsive, avec sa raison |
+
+Nouvelles suites : `tests/schema/llegalb-statique.test.ts` (sans base : 12 SMS au pire cas, cases, carte du profil,
+« Communications », phrase avant la demande du navigateur, anonymisation, tâche et garde, grand livre),
+`tests/schema/migration-llegalb-rejouable.test.ts` (rejeu et droits), `tests/parcours/llegalb-donnees.test.ts` (en base :
+journal après anonymisation, lignes passées, effacements, défaut des facultatifs, inscription, route de l'accord, grand
+livre, chaque purge, pièces, garde de planification).
 
 ### Noté pour après
 
-[à compléter : G10, G14, G27, tables du lot A]
+- **G27** (durée de la session, 30 jours au plus) : petit lot après la fusion du poids 2 (précision du 29/11).
+- **G10** (« Supprimer mon compte » et « Copie de mes données » en libre-service). Avis chiffré : environ **2 jours**. Le
+  bouton, une confirmation par code SMS et l'appel de l'anonymisation existante prennent une demi-journée ; l'export JSON
+  du profil, des billets, des paiements et des avis prend une journée ; tests et écrans une demi-journée. La procédure par le
+  support suffit au lancement.
+- **G14** (photos de profil dans un espace privé, liens signés). Avis chiffré : environ **1,5 jour**. Il faut changer
+  l'espace `avatars` en privé, servir des liens signés dans le profil et partout où la photo s'affiche, migrer les photos
+  existantes, puis tester. Un avertissement à l'envoi (« visible par quiconque a l'adresse ») prend une heure et peut
+  suffire d'ici là.
+- **Tables du lot « Légal A »** : purge des signalements (12 mois après leur traitement) et des acceptations (10 ans) à
+  ajouter à `retention_purge` quand les deux lots seront dans `main` ; contrôle `retention_schedule_check` à brancher dans
+  `npm run verif:mise-en-ligne`.
+- **Avis facultatifs vers un numéro sans compte** (contrôleur invité par son numéro, par exemple) : aucun accord possible,
+  `notification_outbox_claim` les laisse passer comme avant (fonction d'argent, non recopiée). À trancher.
+- Jours fériés, journal complet des changements de statut des autres comptes (le déclencheur `trg_audit_users` recopie
+  toujours la ligne entière du compte) : à réduire de la même façon dans un lot suivant.
+
+## Écarts G corrigés, un par un
+
+| N° | Statut | Ce qui est fait |
+|---|---|---|
+| G8 | Corrigé | journal sans profil après l'anonymisation (deux chemins, dont la fuite B-F1) ; anciennes lignes corrigées |
+| G9 | Corrigé | effacements complémentaires (liste plus haut) ; paiements gardés 10 ans sans le nom |
+| G11 | Corrigé | purges de toutes les données de R6 (tableau des durées) |
+| G12 | Corrigé | tâche `ev_retention`, garde `npm run verif:conservation`, procédure (section 7.2 bis du document de déploiement) |
+| G13 | Corrigé | pièce remplacée effacée, toutes 1 an après la fin du partenariat |
+| G15 | Corrigé | IP de l'inscription partenaire effacée avec sa ligne du journal à 12 mois |
+| G16 | Corrigé | facultatifs coupés sans accord, case de l'inscription, réglage du profil, « STOP » |
+| G17 | Corrigé | « Communications » : comptes ACTIF qui ont accepté |
+| G18 | Corrigé | phrase avant la demande d'autorisation du navigateur |
+| G26 | Corrigé | grand livre verrouillé hors date de disponibilité |
+| G27 | Après le poids 2 | demande du 29/11 |
+| G10, G14 | Après le lancement | avis chiffré plus haut |
+
+## Durées appliquées
+
+| Donnée | Durée | Comment |
+|---|---|---|
+| Codes à usage unique | 24 h | supprimés |
+| Vérifications d'email, liens de réinitialisation | 24 h après leur échéance | supprimés |
+| IP et numéro des demandes de code | 2 jours | supprimés |
+| Tentatives de connexion | 1 jour | supprimées |
+| Recherches d'adresse | 30 jours | supprimées |
+| Cloche, file d'envoi des avis | 12 mois | supprimées (lignes terminées) |
+| Journal des actions sensibles | 12 mois ; 10 ans pour l'argent | supprimé ; IP et navigateur effacés au-delà de 12 mois pour l'argent |
+| IP de l'inscription partenaire | 12 mois | supprimée avec sa ligne |
+| Journal du contrôle à l'entrée, billets hors ligne | 12 mois après l'événement | supprimés |
+| Exports des participants | 12 mois | supprimés |
+| Numéro du destinataire d'un transfert | 12 mois après l'événement | remplacé par « [effacé] » |
+| Inscriptions aux notifications du navigateur | 6 mois sans usage | supprimées |
+| Notes d'une réservation de salle ou de table | 3 mois après la date | vidées |
+| Numéros des paiements, versements et retraits | 10 ans après l'événement, la réservation ou la commande | effacés, avec les lignes du journal de ces objets |
+| Pièces d'un partenaire | remplacée : tout de suite ; toutes : 1 an après la fin du partenariat | fichiers retirés, lignes supprimées |
+| Grand livre | 10 ans | gardé : aucune donnée personnelle, les soldes en sont la somme |
+
+Déjà en place avant le lot : adresse et téléphone d'une commande (7 jours après la remise), pièces jamais rattachées (24 h).
+
+## Captures
+
+Contrôle responsive (320 à 1 440 px, captures à 360, 768 et 1 440 px, clair et sombre) : inscription client et
+partenaire (case des avis facultatifs), réglages des notifications (carte « Avis facultatifs », phrase avant la demande du
+navigateur). [lien des captures du run complet à compléter]
+
+## Essais pour un non-développeur
+
+1. Créer un compte sans cocher « Recevoir aussi les rappels et nouveautés facultatifs » : Profil > Notifications montre
+   « Avis facultatifs » coupé et tous les sujets coupés. La veille d'un événement acheté, aucun rappel facultatif n'arrive ;
+   la confirmation d'achat et les changements de l'événement arrivent toujours.
+2. Activer « Avis facultatifs » : tous les sujets passent à « activé ». Un SMS de rappel finit par « STOP » et une adresse
+   courte ; l'ouvrir mène à cette même page.
+3. Sur la même page, avant « Activer les notifications », une phrase dit ce qui sera envoyé et par quel service.
+4. Administration > Communications : le nombre de destinataires ne compte que les comptes qui ont accepté.
+5. Anonymiser un compte de test (Administration > Comptes) : sa photo, sa ville et son code de parrainage disparaissent ;
+   dans le Journal, la ligne « Anonymisation » ne montre ni le nom ni le numéro.
+6. Sur un poste qui a le `.env.local` de production : `npm run verif:conservation` répond « MISE EN LIGNE REFUSÉE » tant
+   que la tâche n'est pas planifiée (section 7.2 du document de déploiement), puis « Purges planifiées ».
+7. Le lendemain : `select job, rows_affected, ran_at from public.retention_purge_runs order by ran_at desc limit 40;`
+   (des nombres seulement).
