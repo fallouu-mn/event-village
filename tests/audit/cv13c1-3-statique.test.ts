@@ -71,12 +71,15 @@ describe('S1 — ordre des lignes des recopies du lot (la garde du 13-0 compte l
     for (const p of all) {
         test(`${p.name} (depuis ${p.prevFile.file}) : lignes d’origine gardées dans leur ordre, ou déclarées`, () => {
             const declared = RECOPIES_DECLAREES.filter((r) => r.fichier === p.mineFile.file && r.fonction === p.name).map((r) => normLine(r.ligneOrigine));
-            const prevLines = normLines(p.prev.body ?? '');
+            // Correctifs du lot 13c-1 (modification signalée au rapport, assertion inchangée) : chaque entrée du registre excuse
+            // UNE occurrence parmi les lignes réellement hors de l'ordre d'origine. Avant, l'entrée retirait la PREMIÈRE
+            // occurrence de la ligne dans la définition précédente : pour une ligne répétée (« RETURN; », « IF NOT FOUND THEN »,
+            // « END IF; »), c'était une occurrence restée en place, et il fallait déclarer des lignes qui n'avaient pas bougé.
+            const lost = outOfOrder(normLines(p.prev.body ?? ''), normLines(p.mine.body ?? ''));
             for (const d of declared) {
-                const k = prevLines.indexOf(d);
-                if (k >= 0) prevLines.splice(k, 1);
+                const k = lost.indexOf(d);
+                if (k >= 0) lost.splice(k, 1);
             }
-            const lost = outOfOrder(prevLines, normLines(p.mine.body ?? ''));
             console.log(`[CV13C1-S1] ${p.name} : ${lost.length} ligne(s) d’origine changée(s) ou déplacée(s) sans déclaration`);
             for (const l of lost) console.log(`[CV13C1-S1]   ${l}`);
             assert.deepEqual(lost, [], `${p.name} : lignes changées ou déplacées hors du registre`);

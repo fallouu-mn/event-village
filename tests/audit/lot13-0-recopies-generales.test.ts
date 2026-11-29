@@ -12,7 +12,13 @@
  *     La création d'une fonction nouvelle n'est pas une redéfinition ;
  *  R3 fonction d'argent (liste ci-dessous, ou toute fonction dont l'ancienne ou la nouvelle définition écrit une table
  *     d'argent) : une ligne remplacée exige une raison non vide ;
- *  R4 une entrée du registre qui ne correspond à aucune ligne perdue est refusée (registre périmé).
+ *  R4 une entrée du registre qui ne correspond à aucune ligne perdue est refusée (registre périmé) ;
+ *  R5 (correctifs de la contre-vérification du lot 13c-1, S1 de docs/audit-lot13c1.md) ORDRE : les lignes de la dernière
+ *     définition restent dans le même ordre (plus longue sous-suite commune avec la redéfinition, comme outOfOrder de
+ *     tests/audit/cv13c1-3-statique.test.ts ; ajouter des lignes reste libre). Une ligne hors de cette sous-suite est
+ *     « déplacée » : elle doit être déclarée au registre comme une ligne perdue (R1, R3), et son entrée n'est pas périmée
+ *     (R4). Sans R5, une ligne changée dont le compte est compensé par une ligne identique ajoutée ailleurs, ou un contrôle
+ *     déplacé après une écriture, passaient sans entrée au registre.
  *
  * Cas fictifs : la même fonction de contrôle est appliquée à des migrations écrites dans le test ; rien n'est écrit dans
  * supabase/migrations.
@@ -40,6 +46,22 @@ const MONEY_FUNCTIONS = [
 const writesMoney = (body: string | null): boolean => body !== null && new RegExp(MONEY_WRITE.source, 'i').test(body);
 const isMoney = (name: string, ...bodies: Array<string | null>): boolean =>
     (MONEY_FUNCTIONS as readonly string[]).includes(name.split('.')[1]) || bodies.some(writesMoney);
+
+/** R5 : lignes de `a` hors de la plus longue sous-suite commune avec `b` (perdues, changées ou déplacées), dans l'ordre. */
+function outOfOrder(a: string[], b: string[]): string[] {
+    const n = a.length;
+    const m = b.length;
+    const L: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i -= 1) for (let j = m - 1; j >= 0; j -= 1) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    const lost: string[] = [];
+    let i = 0;
+    let j = 0;
+    while (i < n && j < m) {
+        if (a[i] === b[j]) { i += 1; j += 1; } else if (L[i + 1][j] >= L[i][j + 1]) { lost.push(a[i]); i += 1; } else j += 1;
+    }
+    while (i < n) lost.push(a[i++]);
+    return lost;
+}
 
 function count(ls: string[]): Map<string, number> {
     const m = new Map<string, number>();
@@ -76,13 +98,15 @@ function checkRecopies(files: SqlFile[], start: string, registre: readonly Recop
             }
             const money = isMoney(name, prev.body, d.body);
             const now = count(normLines(d.body));
-            for (const [l, k] of count(normLines(prev.body))) {
-                if ((now.get(l) ?? 0) >= k) continue;
+            // R1 : lignes dont une occurrence manque ; R5 : lignes hors de l'ordre d'origine (compte égal, place changée)
+            const missing = new Set([...count(normLines(prev.body))].filter(([l, k]) => (now.get(l) ?? 0) < k).map(([l]) => l));
+            const moved = new Set(outOfOrder(normLines(prev.body), normLines(d.body)).filter((l) => !missing.has(l)));
+            for (const l of [...missing, ...moved]) {
                 const entries = registre
                     .map((e, idx) => ({ e, idx }))
                     .filter(({ e }) => e.fichier === d.file && e.fonction.toLowerCase() === name && normLine(e.ligneOrigine) === l);
                 if (entries.length === 0) {
-                    problems.push(`${d.file} : ${name} — ligne de ${prev.file} perdue sans être déclarée : ${JSON.stringify(l)}`);
+                    problems.push(`${d.file} : ${name} — ligne de ${prev.file} ${moved.has(l) ? 'déplacée' : 'perdue'} sans être déclarée : ${JSON.stringify(l)}`);
                     continue;
                 }
                 for (const { e, idx } of entries) {
@@ -173,6 +197,16 @@ describe('lot 13-0 — garde générale des recopies : cas fictifs', () => {
             files: at(L13, fn('zz_calc', V1)), expect: [/public\.zz_calc — ligne de 20261102000001_l4_suite\.sql perdue/] },
         { what: '« $$ » dans un commentaire avant la fonction : corps lu correctement, ligne perdue → rouge',
             files: at(L13, `-- corps entre $$ et $$ ci-dessous\n${fn('public.zz_calc', V1)}`), expect: [/zz_calc — ligne de 20261102000001_l4_suite\.sql perdue sans être déclarée : "PERFORM 1;"/] },
+        // R5 (correctifs de la contre-vérification du lot 13c-1)
+        { what: 'R5 : ligne déplacée (aucune ligne perdue au compte) sans déclaration → rouge',
+            files: at(L13, fn('public.zz_calc', ['PERFORM 1;', 'v := p + 1;', 'RETURN v;'])),
+            expect: [/zz_calc — ligne de 20261102000001_l4_suite\.sql déplacée sans être déclarée : "v := p \+ 1;"/] },
+        { what: 'R5 : ligne changée dont le compte est compensé par la même ligne ajoutée ailleurs → rouge',
+            files: at(L13, fn('public.zz_calc', ['v := p + 1;', 'EXIT bloc;', 'RETURN v;', 'PERFORM 1;'])),
+            expect: [/zz_calc — ligne de 20261102000001_l4_suite\.sql déplacée sans être déclarée : "PERFORM 1;"/] },
+        { what: 'R5 : ligne déplacée déclarée (même ligne, raison) → vert, entrée non périmée (R4)',
+            files: at(L13, fn('public.zz_calc', ['PERFORM 1;', 'v := p + 1;', 'RETURN v;'])),
+            registre: [declare({ fonction: 'public.zz_calc', ligneOrigine: 'v := p + 1;', nouvelleLigne: 'v := p + 1;', raison: 'calcul remonté après le contrôle' })], expect: 'vert' },
         { what: 'migration antérieure à GARDES_DEPUIS qui perd une ligne : hors de cette garde (son lot a son propre test) → vert',
             files: [...BASE, { file: '20261103000001_l5_ancien.sql', text: fn('public.zz_calc', V1) }], expect: 'vert' },
     ];

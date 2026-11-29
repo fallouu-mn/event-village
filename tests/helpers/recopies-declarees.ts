@@ -91,4 +91,48 @@ export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
         nouvelleLigne: "'REGULARISATION', c.id, p_refund_id, c.side)",
         raison: 'argent : valeur du côté de la régularisation (c.side), avec la colonne ajoutée juste au-dessus',
     },
+    // Lot 13c-1, correctifs de la contre-vérification (S1) : six lignes de calculate_referral_commissions déplacées ou
+    // changées sans changer de compte, vues par la règle R5 « ordre » de la garde (plus longue sous-suite commune)
+    {
+        fichier: L13C1_COMMISSIONS,
+        fonction: 'public.calculate_referral_commissions',
+        ligneOrigine: 'SELECT * INTO v_rel_n1 FROM public.referral_relationships',
+        nouvelleLigne: 'SELECT * INTO v_rel_n1 FROM public.referral_relationships',
+        raison: 'argent, ordre seulement (règle R5, S1 de docs/audit-lot13c1.md) : la lecture de la relation N1 de l’acheteur est descendue dans le bloc « acheteur », après le calcul de la date de disponibilité (commun aux deux côtés), pour qu’une relation absente passe au côté vendeur au lieu de sortir ; ligne inchangée, montants du côté acheteur inchangés (cas 1 à 11 de l13c1-commissions, G1 à G3 de cv13c1-2-gardes)',
+    },
+    {
+        fichier: L13C1_COMMISSIONS,
+        fonction: 'public.calculate_referral_commissions',
+        ligneOrigine: 'WHERE referred_id = v_payment.client_id AND is_active = TRUE AND expires_at >= now();',
+        nouvelleLigne: 'WHERE referred_id = v_payment.client_id AND is_active = TRUE AND expires_at >= now();',
+        raison: 'argent, ordre seulement (règle R5, S1 de docs/audit-lot13c1.md) : la lecture de la relation N1 de l’acheteur est descendue dans le bloc « acheteur », après le calcul de la date de disponibilité (commun aux deux côtés), pour qu’une relation absente passe au côté vendeur au lieu de sortir ; ligne inchangée, montants du côté acheteur inchangés (cas 1 à 11 de l13c1-commissions, G1 à G3 de cv13c1-2-gardes)',
+    },
+    {
+        fichier: L13C1_COMMISSIONS,
+        fonction: 'public.calculate_referral_commissions',
+        ligneOrigine: 'IF NOT FOUND THEN',
+        nouvelleLigne: 'IF NOT FOUND THEN',
+        raison: 'argent, ordre seulement (règle R5, S1 de docs/audit-lot13c1.md) : la lecture de la relation N1 de l’acheteur est descendue dans le bloc « acheteur », après le calcul de la date de disponibilité (commun aux deux côtés), pour qu’une relation absente passe au côté vendeur au lieu de sortir ; ligne inchangée, montants du côté acheteur inchangés (cas 1 à 11 de l13c1-commissions, G1 à G3 de cv13c1-2-gardes)',
+    },
+    {
+        fichier: L13C1_COMMISSIONS,
+        fonction: 'public.calculate_referral_commissions',
+        ligneOrigine: 'RETURN;',
+        nouvelleLigne: 'EXIT acheteur;',
+        raison: 'argent : acheteur sans relation N1 active → on sort du bloc « acheteur » (côté vendeur ensuite) au lieu de sortir de la fonction ; avant le lot, rien n’était calculé dans ce cas, et le côté acheteur ne calcule toujours rien',
+    },
+    {
+        fichier: L13C1_COMMISSIONS,
+        fonction: 'public.calculate_referral_commissions',
+        ligneOrigine: 'END IF;',
+        nouvelleLigne: 'END IF;',
+        raison: 'argent, ordre seulement (règle R5, S1 de docs/audit-lot13c1.md) : la lecture de la relation N1 de l’acheteur est descendue dans le bloc « acheteur », après le calcul de la date de disponibilité (commun aux deux côtés), pour qu’une relation absente passe au côté vendeur au lieu de sortir ; ligne inchangée, montants du côté acheteur inchangés (cas 1 à 11 de l13c1-commissions, G1 à G3 de cv13c1-2-gardes)',
+    },
+    {
+        fichier: L13C1_COMMISSIONS,
+        fonction: 'public.calculate_referral_commissions',
+        ligneOrigine: 'RETURN;',
+        nouvelleLigne: 'EXIT acheteur;',
+        raison: 'argent : parrain N1 de l’acheteur sans relation N2 active → on sort du bloc « acheteur » (côté vendeur ensuite) au lieu de sortir de la fonction ; la N2 du côté acheteur n’est toujours pas calculée dans ce cas',
+    },
 ];
