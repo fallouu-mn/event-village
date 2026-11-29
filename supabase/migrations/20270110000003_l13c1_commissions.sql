@@ -35,6 +35,14 @@
 -- Écritures d'argent : celles des deux recopies (referral_commissions), déclarées dans tests/helpers/ecritures-argent.ts ;
 -- grand livre par fin_ledger_credit et fin_ledger_debit (appels, non recopiées). Aucune écriture en SQL dynamique.
 -- Sans BEGIN ni COMMIT, rejouable. Droits : rôle de service seul.
+--
+-- CORRECTIFS APRÈS LA CONTRE-VÉRIFICATION (docs/audit-lot13c1.md ; décisions de Fallou du 29/11), lignes ajoutées seulement :
+--  - achat chez soi (private.referral_own_purchase, migration 4) : l'acheteur est la propriétaire de la fiche vendeuse ou un
+--    membre de son équipe (contrôleurs, livreurs), ou paie au même numéro que l'un d'eux → aucune commission, d'aucun côté
+--    (abonnement hors règle : Event Village vend) ;
+--  - T1 : parrain lié à la prestataire par un numéro (private.referral_links, migration 4) → aucune commission côté
+--    vendeur pour ce paiement, cas écrit au journal (audit_logs, REFERRAL_LINKED_ACCOUNTS, une fois par paiement), aucun
+--    avis au parrain. Limite connue : un troisième numéro jamais utilisé passe encore (registre des comptes liés : 13d).
 -- ============================================================================
 
 
@@ -62,6 +70,8 @@ DECLARE
     v_rel_v1 record;
     v_rel_v2 record;
     v_paid uuid[] := ARRAY[]::uuid[];
+    -- Correctifs après la contre-vérification (T1) : liens par un numéro entre le parrain et la prestataire
+    v_links text[];
 BEGIN
     SELECT * INTO v_payment FROM public.payments WHERE id = p_payment_id;
     IF NOT FOUND THEN
@@ -71,6 +81,12 @@ BEGIN
         RETURN;
     END IF;
     IF v_payment.net_event_village_revenue IS NULL OR v_payment.net_event_village_revenue <= 0 THEN
+        RETURN;
+    END IF;
+    -- Décision du 29/11 (correctifs après la contre-vérification) : achat chez soi — l'acheteur est la propriétaire de la
+    -- fiche vendeuse ou un membre de son équipe (contrôleurs, livreurs), ou paie au même numéro que l'un d'eux → aucune
+    -- commission, d'aucun côté (private.referral_own_purchase ; abonnement hors règle)
+    IF private.referral_own_purchase(v_payment.id) THEN
         RETURN;
     END IF;
     -- Lot 13c-1 : budget commun aux deux côtés et aux deux niveaux, consommé dans l'ordre de priorité
@@ -178,6 +194,20 @@ BEGIN
     SELECT * INTO v_rel_v1 FROM public.referral_relationships
      WHERE referred_id = v_owner AND referral_type = 'CLIENT_TO_PRESTATAIRE' AND is_active = TRUE AND expires_at >= now();
     IF NOT FOUND THEN
+        RETURN;
+    END IF;
+    -- Correctifs après la contre-vérification (T1) : parrain lié à la prestataire par un numéro (il a payé avec le sien, elle
+    -- a payé avec celui du parrain, ou la fiche porte celui du parrain) → aucune commission côté vendeur pour ce paiement ;
+    -- le cas est écrit au journal (une fois par paiement), sans avis au parrain. Limite : un 3e numéro jamais utilisé passe.
+    v_links := private.referral_links(v_rel_v1.sponsor_id, v_owner, v_payment.partner_id);
+    IF cardinality(v_links) > 0 THEN
+        INSERT INTO public.audit_logs (user_id, user_role, action, object_type, object_id, metadata)
+        SELECT NULL, 'SYSTEM', 'REFERRAL_LINKED_ACCOUNTS', 'payments', v_payment.id,
+               jsonb_build_object('paiement', v_payment.id, 'parrain', v_rel_v1.sponsor_id, 'prestataire', v_owner,
+                                  'fiche', v_payment.partner_id, 'liens', to_jsonb(v_links),
+                                  'effet', 'aucune commission côté vendeur pour ce paiement')
+         WHERE NOT EXISTS (SELECT 1 FROM public.audit_logs a
+                            WHERE a.action = 'REFERRAL_LINKED_ACCOUNTS' AND a.object_type = 'payments' AND a.object_id = v_payment.id);
         RETURN;
     END IF;
     v_id := NULL;
@@ -321,7 +351,8 @@ $$;
 -- billet qu'un NOUVEAU filleul prestataire rapporterait au compte p_user, avec les vrais réglages : frais de service et
 -- frais de l'opérateur (finance_compute, le plus défavorable de Wave et Orange Money : jamais une promesse trop haute),
 -- taux N1 de la grille CLIENT_TO_PRESTATAIRE du statut actuel du compte (celui que figerait une inscription aujourd'hui).
--- Le plafond commun ne coupe rien avec la grille (au plus 5 + 2 + 10 + 3 = 20 % du revenu net). Prix hors de ]0, 1 000 000]
+-- Le plafond commun ne coupe rien avec la grille (au plus 10 + 3 + 10 + 3 = 26 % du revenu net : un acheteur invité comme
+-- prestataire par un Ambassadeur paie au taux de sa relation, 10 et 3, et la prestataire qui vend aussi). Prix hors de ]0, 1 000 000]
 -- ignorés ; 10 prix au plus.
 CREATE OR REPLACE FUNCTION public.referral_provider_simulation(p_user uuid, p_prices numeric[])
 RETURNS jsonb

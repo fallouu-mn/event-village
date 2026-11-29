@@ -26,6 +26,12 @@
 --     private.notif_referral_provider_validated, déclencheur AFTER UPDATE OF status ON partners.
 -- Aucune écriture d'argent. Sans BEGIN ni COMMIT, rejouable. Fonctions private à aucun rôle de l'API ; recopies publiques :
 -- droits inchangés (CREATE OR REPLACE), au rôle de service seul.
+--
+-- CORRECTIF APRÈS LA CONTRE-VÉRIFICATION (T1 de docs/audit-lot13c1.md ; décision de Fallou du 29/11), lignes ajoutées
+-- seulement : relation refusée si le numéro du compte ou de la fiche est celui du parrain, ou si le parrain et la
+-- prestataire ont déjà payé l'un avec le numéro de l'autre (private.referral_links, migration 4) ; l'inscription continue
+-- sans parrain (réponse { ok, partner_id, referral: 'REFUSED' } ; la route dit « Ce code ne peut pas être utilisé pour ce
+-- compte. ») ; cas écrit au journal (audit_logs, REFERRAL_RELATION_REFUSED).
 -- ============================================================================
 
 
@@ -53,6 +59,9 @@ DECLARE
     v_sponsor jsonb;
     v_sponsor_id uuid;
     v_config record;
+    -- Correctifs après la contre-vérification (T1) : relation refusée pour un parrain lié par un numéro
+    v_links text[];
+    v_ref_refused boolean := false;
 BEGIN
     IF v_user IS NULL OR jsonb_typeof(v_partner) IS DISTINCT FROM 'object'
        OR jsonb_typeof(p->'activities') IS DISTINCT FROM 'array'
@@ -115,6 +124,18 @@ BEGIN
             IF NOT FOUND THEN
                 RAISE EXCEPTION 'Barème de parrainage des prestataires absent pour le statut %.', v_sponsor->>'referral_status';
             END IF;
+            -- Correctifs après la contre-vérification (T1) : numéro du compte ou de la fiche celui du parrain, ou parrain et
+            -- prestataire qui ont déjà payé l'un avec le numéro de l'autre → relation refusée, l'inscription continue sans
+            -- parrain (la route dit « Ce code ne peut pas être utilisé pour ce compte. ») ; cas écrit au journal
+            v_links := private.referral_links(v_sponsor_id, v_user, v_partner_id);
+            v_ref_refused := cardinality(v_links) > 0;
+            IF v_ref_refused THEN
+                INSERT INTO public.audit_logs (user_id, user_role, action, object_type, object_id, metadata)
+                VALUES (v_user, 'PARTENAIRE', 'REFERRAL_RELATION_REFUSED', 'partners', v_partner_id,
+                        jsonb_build_object('parrain', v_sponsor_id, 'prestataire', v_user, 'fiche', v_partner_id,
+                                           'liens', to_jsonb(v_links), 'effet', 'inscription sans parrain'));
+            END IF;
+            IF NOT v_ref_refused THEN
             INSERT INTO public.referral_relationships (sponsor_id, referred_id, referral_type, sponsor_status_at_creation,
                                                        rate_n1_at_creation, rate_n2_at_creation, duration_months, start_date,
                                                        expires_at, is_active)
@@ -122,6 +143,7 @@ BEGIN
                     v_config.rate_n1, v_config.rate_n2, v_config.duration_months, now(),
                     now() + make_interval(months => v_config.duration_months), TRUE)
             ON CONFLICT ON CONSTRAINT uq_referred_user DO NOTHING;
+            END IF;
         END IF;
 
         INSERT INTO public.audit_logs (user_id, user_role, action, object_type, object_id, new_value, metadata)
@@ -137,6 +159,9 @@ BEGIN
                                   'message', 'Code d’invitation inconnu : vérifiez-le ou laissez le champ vide.');
     END;
 
+    IF v_ref_refused THEN
+        RETURN jsonb_build_object('ok', true, 'partner_id', v_partner_id, 'referral', 'REFUSED');
+    END IF;
     RETURN jsonb_build_object('ok', true, 'partner_id', v_partner_id);
 END;
 $$;
