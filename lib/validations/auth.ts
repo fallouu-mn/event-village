@@ -239,6 +239,10 @@ export const RegisterPartnerFieldsSchema = z.object({
     ninea: z.string().optional(),
     rccm: z.string().optional(),
 
+    // Lot 13c-1 : code d'invitation (lien « Inviter un prestataire » ou saisi), facultatif ; vérifié par la route avant
+    // tout code SMS et revérifié dans la transaction de l'inscription
+    referralCode: z.string().trim().max(64, 'Code d’invitation invalide.').optional(),
+
     // Documents Professionnels Obligatoires (Bucket Privé Sécurisé).
     // Lot 1C.2 : jetons de dépôt remis par /api/partner/documents/upload (plus de chemin libre).
     idCardUploadToken: z.string().min(32, "La pièce d'identité du gérant (CNI ou Passeport) est obligatoire"),
