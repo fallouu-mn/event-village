@@ -21,7 +21,7 @@ import { TECHNICAL_EMAIL_RE } from '@/lib/notifications/channels';
 import { RESERVED_EMAIL_MESSAGE } from '@/lib/validations/auth';
 import { emailVerificationState, sendEmailVerification, type EmailVerificationState } from '@/lib/email/verification';
 import { normalizeReferralCode } from '@/lib/referrals/invite';
-import { resolveReferralCode } from '@/lib/referrals/resolve';
+import { REFERRAL_CODE_RATE_LIMITED, reserveReferralCodeCheck, resolveReferralCode } from '@/lib/referrals/resolve';
 
 export const dynamic = 'force-dynamic';
 
@@ -132,6 +132,13 @@ export async function POST(req: NextRequest) {
         // 0 quater. Lot 13c-1 : code d'invitation reconnu avant tout SMS (appel 1) et avant la consommation du code SMS
         //           (appel 2) ; une lecture en échec répond 500 (aucune création, jamais « code inconnu » par défaut).
         const referralCode = normalizeReferralCode(data.referralCode);
+        // Correctifs de la contre-vérification (T2) : à l'appel 2 (que le quota par adresse de l'appel 1 ne couvre pas), le
+        // code compte dans le quota des vérifications de code par adresse (30 par heure) AVANT de dire s'il existe ; 429 :
+        // le formulaire et le code SMS restent tels quels.
+        if (referralCode && otpCode !== null) {
+            const codeQuota = await reserveReferralCodeCheck(clientIp);
+            if (!codeQuota.allowed) return quotaRefusalResponse(codeQuota, REFERRAL_CODE_RATE_LIMITED);
+        }
         if (referralCode && !(await resolveReferralCode(referralCode)).found) {
             return NextResponse.json({ error: REFERRAL_UNKNOWN_MESSAGE, code: 'REFERRAL_CODE_UNKNOWN', field: 'referralCode' }, { status: 400 });
         }

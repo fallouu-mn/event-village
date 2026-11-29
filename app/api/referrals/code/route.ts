@@ -4,12 +4,10 @@ import { reserveQuota } from '@/lib/security/quota';
 import { quotaRefusalResponse } from '@/lib/security/quota-http';
 import { getClientIp } from '@/lib/security/client-ip';
 import { normalizeReferralCode } from '@/lib/referrals/invite';
-import { resolveReferralCode } from '@/lib/referrals/resolve';
+import { REFERRAL_CODE_CHECKS_PER_IP_HOUR, resolveReferralCode } from '@/lib/referrals/resolve';
 
 export const dynamic = 'force-dynamic';
 
-/** Vérifications de code par adresse et par heure : assez pour corriger une faute de frappe, trop peu pour essayer des codes. */
-const REFERRAL_CODE_CHECKS_PER_IP_HOUR = 30;
 
 /**
  * GET /api/referrals/code?code=… — lot 13c-1 : à l'inscription pro (lien « Inviter un prestataire » ou code saisi), dire

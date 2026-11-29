@@ -9,7 +9,8 @@ import { emailVerificationState, sendEmailVerification, type EmailVerificationSt
 import { getServerEnv } from '@/lib/env';
 import { reserveQuota } from '@/lib/security/quota';
 import { quotaRefusalResponse } from '@/lib/security/quota-http';
-import { resolveReferralCode } from '@/lib/referrals/resolve';
+import { REFERRAL_CODE_RATE_LIMITED, reserveReferralCodeCheck, resolveReferralCode } from '@/lib/referrals/resolve';
+import { getClientIp } from '@/lib/security/client-ip';
 
 export const dynamic = 'force-dynamic';
 
@@ -138,7 +139,11 @@ export async function POST(req: NextRequest) {
         // Lot 9 bis (R86, B87) : un code de parrainage inconnu est signalé AVANT la consommation du code SMS (le même
         // code sert encore, sans parrainage ou avec le bon code). Lecture en échec : 500 (aucune création).
         // Lot 13c-1 : même recherche que linkReferral (anciens codes compris ; compte suspendu ou supprimé : inconnu).
+        // Correctifs de la contre-vérification (T2) : chaque code saisi compte dans le quota des vérifications de code par
+        // adresse (30 par heure, le même que GET /api/referrals/code), AVANT de dire s'il existe ; 429 : le formulaire reste.
         if (referralCode) {
+            const codeQuota = await reserveReferralCodeCheck(getClientIp(req));
+            if (!codeQuota.allowed) return quotaRefusalResponse(codeQuota, REFERRAL_CODE_RATE_LIMITED);
             if (!(await resolveReferralCode(referralCode)).found) {
                 return NextResponse.json(
                     { error: 'Code de parrainage inconnu. Vérifiez-le ou laissez le champ vide.', code: 'REFERRAL_CODE_UNKNOWN', field: 'referralCode' },
