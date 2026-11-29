@@ -11,6 +11,10 @@
 > mêmes poids qu'au run 928** (médianes 424,2 / 346,1 / 405,9 Ko ; run 928 : 428,6 / 346,1 / 405,9 Ko) et **sans
 > changement de `app/`**. Décision de Fallou : pas de relance du job e2e ; la mesure seule est relancée
 > par ce commit (ligne `ci-perf: oui`).
+>
+> **Mesure seule relancée, run 943** (`cc0272eb5`, ligne `ci-perf: oui`) : **valide à la première tentative, 95 / 92 / 91**
+> (accueil [95 ; 95 ; 95 ; 96 ; 94], fiche [91 ; 92 ; 90 ; 92 ; 94], Mes billets [91 ; 91 ; 91 ; 93 ; 92] ; temps de
+> blocage 254 / 326 / 369 ms ; poids 423,0 / 345,3 / 405,9 Ko), verdict « OK — tous les seuils sont tenus ».
 
 Branche `lot13/gardes-bis` (depuis main `656d5e33c`), fusionnée (en-tête ci-dessus). Aucune migration. Trous fermés : ceux de
 `docs/audit-lot13-0.md` (C1, C2, M1 à M9, F1 à F8 ; C3 et M10 l'étaient déjà par le 13c-1) et S1 de
