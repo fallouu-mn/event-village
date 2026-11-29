@@ -865,6 +865,21 @@ jobs:
           set -o pipefail
           npm run e2e 2>&1 | tee /tmp/e2e.log
 
+      # Contre-vérification du lot « poids 2 » (branche poids/cv-rouges seulement, jamais fusionnée) : fuite de code serveur
+      # dans les morceaux du navigateur (scripts/cv-poids2-morceaux.mjs), puis parcours réels (e2e/cv-poids2.spec.ts)
+      - name: "CV poids 2 : morceaux du navigateur et parcours réels (phase cvpoids2)"
+        id: cv-poids2
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.e2e-start.outcome == 'success' }}
+        timeout-minutes: 25
+        env:
+          EV_E2E_PHASES: cvpoids2
+        run: |
+          set -o pipefail
+          code=0
+          node scripts/cv-poids2-morceaux.mjs 2>&1 | tee -a /tmp/e2e.log || code=1
+          npm run e2e 2>&1 | tee -a /tmp/e2e.log || code=1
+          exit $code
+
       - name: "Perf : performance mobile mesurée (mode rapide, ligne ci-perf ; mêmes seuils)"
         id: perf-mobile-rapide
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.e2e-start.outcome == 'success' }}
