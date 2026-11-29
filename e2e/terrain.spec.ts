@@ -1074,3 +1074,77 @@ test('13. réseau coupé : billet affiché, aucun script en échec, client Supab
         restoreTerrainSetting(ev);
     }
 });
+
+// ── 14. Lot « poids 2 », correctifs après contre-vérification (T1, T3) : billets hors ligne sans session ni réseau ─────
+
+/** Cookie de session du client (entier ou morceaux .0, .1…), recollé et décodé (base64url de @supabase/ssr). */
+async function sessionCookie(context: BrowserContext): Promise<{ name: string; parts: string[]; session: Record<string, unknown> }> {
+    const all = (await context.cookies()).filter((c) => /^sb-.+-auth-token(?:\.\d+)?$/.test(c.name) && c.value);
+    expect(all.length, 'cookie de session du client présent').toBeGreaterThan(0);
+    const base = all[0].name.replace(/\.\d+$/, '');
+    const whole = all.find((c) => c.name === base);
+    const chunks = all.filter((c) => c.name !== base).sort((x, y) => Number(x.name.split('.').pop()) - Number(y.name.split('.').pop()));
+    const raw = decodeURIComponent(whole ? whole.value : chunks.map((c) => c.value).join(''));
+    expect(raw.startsWith('base64-'), 'cookie encodé par @supabase/ssr (base64-)').toBe(true);
+    const session = JSON.parse(Buffer.from(raw.slice('base64-'.length), 'base64url').toString('utf8')) as Record<string, unknown>;
+    return { name: base, parts: all.map((c) => c.name), session };
+}
+
+test('14. réseau coupé : jeton échu puis cookie supprimé → billet gardé ; session close par le serveur → billet effacé', async ({ browser }, testInfo) => {
+    test.setTimeout(4 * 60_000);
+    const s = new Session(browser, testInfo);
+    let ev: TerrainEvent | null = null;
+    try {
+        ev = prepareTerrainEvent('poids 2 billets gardés', 'client', 1);
+        const ticket = ev.tickets[0];
+        const client = await s.open('fumee-client', { serviceWorkers: 'allow' });
+        await client.page.goto('/tickets');
+        await openWalletTicketOffline(client.page, ticket.id, ticket.number);
+        const origin = new URL(client.page.url()).origin;
+        const failed: string[] = [];
+        client.page.on('requestfailed', (r) => { if (r.resourceType() === 'script') failed.push(`${r.url()} : ${r.failure()?.errorText ?? '?'}`); });
+        const qr = client.page.locator('[data-ev-qr-payload]');
+        const missing = client.page.getByText(/n’est pas enregistré sur ce téléphone/);
+        const offlineUrl = `${OFFLINE_PATH}?id=${ticket.id}`;
+
+        // 1. Jeton échu (cookie encore là, expires_at dépassé), sans réseau : T1 « aucune session » sans purge
+        const { name, parts, session } = await sessionCookie(client.context);
+        const expired = { ...session, expires_at: Math.floor(Date.now() / 1000) - 3_600 };
+        await client.context.clearCookies({ name: new RegExp(`^${name.replace(/[-.]/g, '\\$&')}(?:\\.\\d+)?$`) });
+        await client.context.addCookies([{ name, value: `base64-${Buffer.from(JSON.stringify(expired), 'utf8').toString('base64url')}`, url: origin }]);
+        await client.context.setOffline(true);
+        client.guard.freeze(); // passage hors ligne volontaire
+        const res = await client.page.goto(offlineUrl);
+        expect(res?.fromServiceWorker(), 'page hors ligne servie par le service worker').toBe(true);
+        await expect(qr, '1. jeton échu, sans réseau : billet affiché').toBeVisible({ timeout: 20_000 });
+        await client.page.waitForTimeout(6_000); // AuthProvider : « aucune session » annoncé, aucune purge
+        await client.page.reload();
+        await expect(qr, '1. jeton échu, sans réseau : billet toujours là après un nouveau chargement').toBeVisible({ timeout: 20_000 });
+        console.log(`[e2e][terrain] 14.1 jeton échu (cookie ${parts.join(', ')} → ${name}, expires_at dépassé), sans réseau : billet gardé`);
+
+        // 2. Cookie supprimé (navigateur : cookie expiré ou effacé), sans réseau, sans signal du serveur : billet gardé
+        await client.context.clearCookies({ name: /^sb-.+-auth-token(?:\.\d+)?$/ });
+        await client.page.reload();
+        await expect(qr, '2. cookie supprimé : billet affiché').toBeVisible({ timeout: 20_000 });
+        await client.page.waitForTimeout(6_000); // AuthProvider : INITIAL_SESSION sans session, sessionEnded() vrai
+        await client.page.reload();
+        await expect(qr, '2. cookie supprimé, sans réseau : billet toujours là (décision T3)').toBeVisible({ timeout: 20_000 });
+        console.log('[e2e][terrain] 14.2 cookie de session supprimé, sans réseau, sans signal : billet gardé');
+
+        // 3. (b) Session close par le serveur : signal du middleware (ev-session-close=1) : billet effacé
+        await client.context.addCookies([{ name: 'ev-session-close', value: '1', url: origin }]);
+        await client.page.reload();
+        await expect.poll(async () => {
+            await client.page.waitForTimeout(1_500);
+            await client.page.reload();
+            return (await missing.count()) > 0 && (await qr.count()) === 0;
+        }, { message: '3. session close par le serveur : le billet n’est plus sur le téléphone', timeout: 30_000 }).toBe(true);
+        const signal = (await client.context.cookies()).some((c) => c.name === 'ev-session-close' && c.value);
+        console.log(`[e2e][terrain] 14.3 signal du serveur : billet effacé ; signal consommé : ${!signal}`);
+        expect(signal, 'signal du middleware consommé par la page').toBe(false);
+        expect(failed, 'aucun script en échec sans réseau').toEqual([]);
+    } finally {
+        await s.close();
+        restoreTerrainSetting(ev);
+    }
+});

@@ -5,7 +5,7 @@ import type { User, Session } from '@supabase/supabase-js';
 import { peekBrowserClient } from '@/lib/supabase/browser';
 import { authState } from '@/lib/auth/auth-state';
 import { usePathname, useRouter } from 'next/navigation';
-import { clearOfflineStore } from '@/lib/tickets/offline-store';
+import { clearOfflineStore, clearOfflineStoreOfOtherAccount } from '@/lib/tickets/offline-store';
 import { clearAllScanMemory } from '@/lib/scan/scan-memory';
 import { clearAllDrafts } from '@/lib/events/draft-purge';
 import { clearPaymentHandoffs } from '@/lib/payments/payment-handoff-purge';
@@ -289,6 +289,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             for (const e of events) removeEventListener(e, relire);
         };
     }, [user, profile, session, fetchUserProfile]);
+
+    /**
+     * Décision du 29/11 (CV poids 2, T3, cas c) : un AUTRE compte connecté sur cet appareil efface les billets hors ligne
+     * du compte précédent, même quand celui-ci n'est plus en mémoire (page rechargée : lastUserIdRef vaut null) et quel
+     * que soit le rôle du nouveau compte. Hors de l'écouteur de la session (inchangé) : effet sur le compte connecté.
+     */
+    const connectedId = user?.id ?? null;
+    useEffect(() => {
+        if (connectedId) void clearOfflineStoreOfOtherAccount(connectedId);
+    }, [connectedId]);
 
     /**
      * Sécurité (déconnexion sans réseau) : la session est fermée sur ce téléphone TOUT DE SUITE, avec ou sans réseau, avant
