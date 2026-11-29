@@ -3,7 +3,8 @@
  *
  * Même contrat que client.auth.onAuthStateChange (mêmes événements, même forme de retour), en deux temps :
  *
- *  1. Tout de suite, d'après le cookie de session (lib/auth/cookie-session.ts), ce que la bibliothèque annonçait au
+ *  1. Juste après l'hydratation (afterHydration : document lu, premier moment libre ; décision du 29/11), d'après le
+ *     cookie de session (lib/auth/cookie-session.ts), ce que la bibliothèque annonçait au
  *     chargement : session lisible et jeton valable encore plus de 10 s → SIGNED_IN puis INITIAL_SESSION (ordre
  *     d'auth-js : _recoverAndRefresh puis _emitInitialSession) ; aucun cookie de session → INITIAL_SESSION sans session.
  *     Cookie illisible ou jeton à moins de 10 s de son échéance : rien d'annoncé ici, le client est chargé tout de suite et
@@ -32,7 +33,7 @@
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { afterDisplay, loadBrowserClient, onBrowserClientReady, peekBrowserClient, type BrowserClient } from '@/lib/supabase/browser';
 import { readCookieSession, sessionRemainingMs, sessionStorageKey, type CookieSession } from '@/lib/auth/cookie-session';
-import { sessionCloseSignalled } from '@/lib/auth/session-signal';
+import { dropSessionEndSnapshot, sessionCloseSignalled, snapshotSessionEnd } from '@/lib/auth/session-signal';
 
 export type AuthStateListener = (event: AuthChangeEvent, session: Session | null) => void | Promise<void>;
 
@@ -76,6 +77,42 @@ export function channelMessage(data: unknown): { event: AuthChangeEvent; session
     return { event: event as AuthChangeEvent, session: session as Session };
 }
 
+type IdleWindow = Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+
+/** Au plus, attente du moment libre avant l'annonce faite d'après le cookie (page jamais libre : animations, minuteries). */
+export const ANNOUNCE_IDLE_TIMEOUT_MS = 2_000;
+
+/**
+ * Décision du 29/11 (option 1) : les annonces faites d'après le cookie partent APRÈS l'hydratation, jamais pendant le
+ * premier rendu. Le document doit être entièrement lu (DOMContentLoaded : toutes les parties envoyées en flux par le
+ * serveur sont arrivées, donc hydratées avec l'état initial d'AuthProvider, identique au serveur), puis le premier moment
+ * libre (requestIdleCallback, 2 s au plus ; sans requestIdleCallback : 50 ms). Une mise à jour de la session pendant
+ * l'hydratation d'une partie encore en flux rapprocherait la page de l'erreur React n° 418. Rend l'annulation.
+ */
+export function afterHydration(run: () => void): () => void {
+    let cancelled = false;
+    let idleId: number | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const w = window as IdleWindow;
+    const fire = (): void => {
+        if (!cancelled) run();
+    };
+    const idle = (): void => {
+        if (cancelled) return;
+        if (typeof w.requestIdleCallback === 'function') idleId = w.requestIdleCallback(fire, { timeout: ANNOUNCE_IDLE_TIMEOUT_MS });
+        else timer = setTimeout(fire, 50);
+    };
+    const loading = typeof document !== 'undefined' && document.readyState === 'loading';
+    if (loading) document.addEventListener('DOMContentLoaded', idle, { once: true });
+    else idle();
+    return () => {
+        cancelled = true;
+        if (loading) document.removeEventListener('DOMContentLoaded', idle);
+        clearTimeout(timer);
+        if (idleId !== null && typeof w.cancelIdleCallback === 'function') w.cancelIdleCallback(idleId);
+    };
+}
+
 /** Attente avant un nouvel essai de chargement du client : 1 s, 2 s, 4 s… jusqu'à 30 s. */
 export function retryDelayMs(failures: number): number {
     return Math.min(30_000, 1_000 * 2 ** Math.max(0, failures - 1));
@@ -111,8 +148,23 @@ function onAuthStateChange(listener: AuthStateListener): { data: { subscription:
     // est annoncé, comme le faisait auth-js après ses essais (T1) : aucune purge des billets (le cookie est là).
     let failures = 0;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    // Décision du 29/11 : l'annonce faite d'après le cookie attend la fin de l'hydratation (afterHydration). Si un autre
+    // événement arrive avant (autre onglet, client chargé), elle part juste AVANT lui : même ordre qu'avant, rien de perdu.
+    let pending: (() => void) | null = null;
+    const flushPending = (): void => {
+        const announce = pending;
+        pending = null;
+        if (active) announce?.();
+    };
+    const announceLater = (announce: () => void): void => {
+        pending = announce;
+        cleanups.push(afterHydration(flushPending));
+    };
     const announceNoSession = (): void => {
-        if (active && announced === undefined) void deliver('INITIAL_SESSION', null);
+        if (!active || announced !== undefined || pending) return;
+        announceLater(() => {
+            if (announced === undefined) void deliver('INITIAL_SESSION', null);
+        });
     };
     const tryLoad = (reason: string): void => {
         if (!active || peekBrowserClient()) return;
@@ -142,6 +194,7 @@ function onAuthStateChange(listener: AuthStateListener): { data: { subscription:
         if (!active) return;
         const { data } = client.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
             if (!active) return undefined;
+            flushPending(); // annonce du cookie encore en attente : avant les événements du client
             const cookie = event === 'INITIAL_SESSION' ? readCookieSession().kind : 'session';
             const closed = event === 'INITIAL_SESSION' && sessionCloseSignalled();
             return deliver(relayedEvent(event, session?.user?.id ?? null, announced, cookie, closed), session);
@@ -153,14 +206,20 @@ function onAuthStateChange(listener: AuthStateListener): { data: { subscription:
     const fromCookie = initial.kind === 'session' && sessionRemainingMs(initial.session) > FAST_PATH_MIN_MS;
     if (initial.kind === 'session' && fromCookie) {
         const session = initial.session;
-        void deliver('SIGNED_IN', session);
-        void deliver('INITIAL_SESSION', session);
+        // Décision du 29/11 : annoncé après l'hydratation, au premier moment libre (ou juste avant tout autre événement)
+        announceLater(() => {
+            void deliver('SIGNED_IN', session);
+            void deliver('INITIAL_SESSION', session);
+        });
         // Client chargé après l'affichage, au plus tard 90 s avant l'échéance du jeton (renouvellement)
         cleanups.push(afterDisplay(() => tryLoad('après l’affichage')));
         const timer = setTimeout(() => tryLoad('échéance du jeton'), Math.max(0, sessionRemainingMs(session) - REFRESH_MARGIN_MS));
         cleanups.push(() => clearTimeout(timer));
     } else if (initial.kind === 'none') {
-        void deliver('INITIAL_SESSION', null);
+        // État de la session relevé au chargement : l'annonce faite après l'hydratation dit ce qu'auth-js disait alors
+        snapshotSessionEnd();
+        cleanups.push(dropSessionEndSnapshot);
+        announceNoSession();
     } else {
         // Cookie illisible, ou jeton presque échu : le client tranche tout de suite (renouvellement ou refus). Sans réseau ou
         // en échec : « aucune session » annoncé (T1), le client tranche au retour du réseau.
@@ -194,6 +253,7 @@ function onAuthStateChange(listener: AuthStateListener): { data: { subscription:
                 if (!active || peekBrowserClient()) return;
                 const m = channelMessage(message.data);
                 if (!m) return;
+                flushPending(); // annonce du cookie encore en attente : avant celle de l'autre onglet
                 void deliver(m.event, m.session);
                 if (m.event !== 'SIGNED_OUT') tryLoad('annonce d’un autre onglet');
             };

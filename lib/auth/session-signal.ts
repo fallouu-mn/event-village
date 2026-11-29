@@ -45,11 +45,36 @@ export function sessionClosedBySignal(): boolean {
     return closedBySignal;
 }
 
+/** Décision du 29/11 (annonce après l'hydratation) : état relevé au chargement, rendu par le prochain sessionEnded(). */
+let snapshot: { ended: boolean; bySignal: boolean } | null = null;
+
+/**
+ * Relève tout de suite l'état de la session (même lecture que sessionEnded(), signal consommé) pour l'annonce « aucune
+ * session » faite plus tard, après l'hydratation : le prochain sessionEnded() rend cet état du chargement et non celui
+ * du moment de l'annonce (un autre onglet a pu se connecter entre-temps). Comme auth-js, qui annonçait au chargement.
+ */
+export function snapshotSessionEnd(): void {
+    snapshot = null;
+    const ended = sessionEnded();
+    snapshot = { ended, bySignal: closedBySignal };
+}
+
+/** Oublie un état relevé et non utilisé (abonnement retiré avant l'annonce). */
+export function dropSessionEndSnapshot(): void {
+    snapshot = null;
+}
+
 /**
  * Vrai quand ce navigateur n'a plus de session : signal du middleware (consommé ici), ou aucun cookie de session non
- * vide. Faux hors du navigateur. Ne lève jamais.
+ * vide. Faux hors du navigateur. Ne lève jamais. État relevé au chargement (snapshotSessionEnd) : rendu une fois.
  */
 export function sessionEnded(): boolean {
+    if (snapshot) {
+        const taken = snapshot;
+        snapshot = null;
+        closedBySignal = taken.bySignal;
+        return taken.ended;
+    }
     try {
         const signalled = sessionCloseSignalled();
         closedBySignal = signalled;

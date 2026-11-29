@@ -265,9 +265,37 @@ function collect(onAuthStateChange: (cb: (e: string, s: Session | null) => void)
     return { events, stop: () => subscription.unsubscribe() };
 }
 
-const settle = () => new Promise((r) => setTimeout(r, 50));
+// Décision du 29/11 : annonces d'après le cookie après l'hydratation (sans requestIdleCallback : 50 ms)
+const settle = () => new Promise((r) => setTimeout(r, 300));
 
 describe('d. relais de la session (lib/auth/auth-state.ts)', () => {
+    test('après l’hydratation : document en cours de lecture → rien ; lu → premier moment libre ; annulable', async () => {
+        fakeBrowser('ev-theme=clair');
+        const doc = g.document as EventTarget & { readyState?: string };
+        doc.readyState = 'loading';
+        let idle: (() => void) | null = null;
+        (g.window as Record<string, unknown>).requestIdleCallback = (cb: () => void, o?: { timeout: number }) => {
+            assert.equal(o?.timeout, 2_000, 'moment libre attendu 2 s au plus');
+            idle = cb;
+            return 1;
+        };
+        const { afterHydration } = await import('../../lib/auth/auth-state');
+        const order: string[] = [];
+        afterHydration(() => order.push('annonce'));
+        const cancel = afterHydration(() => order.push('annulée'));
+        cancel();
+        await settle();
+        assert.deepEqual(order, [], 'rien pendant la lecture du document');
+        doc.readyState = 'interactive';
+        doc.dispatchEvent(new Event('DOMContentLoaded'));
+        assert.deepEqual(order, [], 'document lu : attente du moment libre');
+        assert.ok(idle, 'moment libre demandé après DOMContentLoaded');
+        (idle as unknown as () => void)();
+        assert.deepEqual(order, ['annonce']);
+        delete (g.window as Record<string, unknown>).requestIdleCallback;
+        delete doc.readyState;
+    });
+
     test('session du cookie : SIGNED_IN puis INITIAL_SESSION, sans le client', async () => {
         const id = '33333333-4444-4555-8666-777777777777';
         fakeBrowser(await cookiesWrittenBySsr(fakeSession(id)));
