@@ -10,6 +10,8 @@
  *      page de la partenaire (derrière l'interrupteur) exclue de ce contrôle et contrôlée par e2e/lot12e1.responsive.spec.ts.
  *  S5. Phrases : évolutions, périodes, heures de pointe, conseils (seuils, trois au plus, liens vers l'espace partenaire).
  *  S6. Fichier tableur : CRC-32 de référence, texte échappé (une cellule « =… » reste du texte), caractères de contrôle retirés.
+ *  S7. (correctifs après contre-vérification, T2) relevé coupé au-delà de 10 000 lignes : la phrase décidée en tête du relevé,
+ *      et le compte sous la liste ; rien de tel quand rien n'est coupé.
  */
 import '../helpers/env';
 import { describe, test } from 'node:test';
@@ -18,6 +20,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MIGRATED_DESIGN_FILES } from '../helpers/design-files';
 import { buildXlsx, crc32 } from '../../lib/orders/xlsx-writer';
+import { LIMIT_NOTICE, statementWorkbook } from '../../lib/orders/stats-workbook';
 import { changeSentence, partnerAdvice, peakSentence, periodLabel, type OrderStats } from '../../lib/orders/stats-types';
 
 const ROOT = process.cwd();
@@ -34,6 +37,7 @@ const SERVER = [
     'app/api/partner/orders/stats/export/route.ts',
     'app/api/admin/orders/stats/route.ts',
     'app/api/admin/orders/stats/export/route.ts',
+    'app/api/admin/orders/stats/partenaires/route.ts',
     'lib/orders/stats-server.ts',
     'lib/orders/stats-workbook.ts',
     'lib/orders/stats-types.ts',
@@ -58,7 +62,7 @@ describe('Lot 12e-1 — contrôles sans base', () => {
             assert.ok(t.indexOf('requireActiveSession(') > 0 && t.indexOf('requireActiveSession(') < t.indexOf("guardFeature('orders'"), `${f} : session puis interrupteur`);
             assert.match(t, /serverIsPartner\(user\)/);
         }
-        for (const f of ['app/api/admin/orders/stats/route.ts', 'app/api/admin/orders/stats/export/route.ts']) {
+        for (const f of ['app/api/admin/orders/stats/route.ts', 'app/api/admin/orders/stats/export/route.ts', 'app/api/admin/orders/stats/partenaires/route.ts']) {
             assert.match(read(f), /verifyAdminAuth\(req, \{ requiredPermission: 'payments\.read' \}\)/, `${f} : payments.read`);
         }
     });
@@ -141,4 +145,39 @@ describe('Lot 12e-1 — contrôles sans base', () => {
         assert.match(text, /<sheet name="Essai {3}x" sheetId="1"/, 'nom de feuille nettoyé (« : », « [ » et « ] » remplacés)');
         assert.match(text, /<c r="A4" s="4"><v>1500<\/v><\/c>/);
     });
+
+    test('S7 — relevé coupé au-delà de 10 000 lignes : dit en tête et sous la liste', () => {
+        assert.equal(LIMIT_NOTICE, 'Relevé limité aux 10 000 premières lignes : choisissez une période plus courte.');
+        const base = {
+            scope: { partner_name: 'Chez Awa', venue_id: null, venue_name: null },
+            period: { kind: 'DATES', from: '2026-01-01', to: '2026-12-31', days: 365, today: '2026-12-31', previous_from: '2025-01-01', previous_to: '2025-12-31', bucket: 'MOIS' },
+            figures: { orders: 1, handed: 1, basket: 1, online_sales: 1, taken_back: 0, online_net: 1, refunds: 0, refunded: 0, refunded_taken_back: 0, refunded_by_event_village: 0, cash: 0 },
+            previous: { orders: 0, handed: 0, basket: 0, online_sales: 0, taken_back: 0, online_net: 0, refunds: 0, refunded: 0, refunded_taken_back: 0, refunded_by_event_village: 0, cash: 0 },
+            changes: { orders: null, online_net: null, basket: null, cash: null },
+            detail: {
+                bucket: 'JOUR', series: [], heatmap: Array.from({ length: 7 }, () => Array(24).fill(0)), by_hour: Array(24).fill(0), by_weekday: Array(7).fill(0),
+                outcomes: { received: 1, handed: 1, handed_pct: 100, ongoing: 0, cancelled_client: 0, cancelled_partner: 0, cancelled_ev: 0, cancelled: 0, cancelled_pct: 0, refused: 0, refused_pct: 0, no_response: 0, no_response_pct: 0, absent: 0, absent_pct: 0, not_collected: 0 },
+                modes: { delivery: 0, delivery_pct: 0, pickup: 1, pickup_pct: 100, onsite: 0, onsite_pct: 0 },
+                payments: { online: 1, online_pct: 100, deposit: 0, deposit_pct: 0, handover: 0, handover_pct: 0 },
+                times: { response_minutes: null, response_orders: 0, prep_minutes: null, prep_orders: 0, delivery_minutes: null, delivery_orders: 0, late: 0, late_pct: 0 },
+                peak: { slot: null, day: null, hour: null },
+                products: { sold: 2, quantity: 2, top: [{ name: 'Yassa', venue_name: null, quantity: 1, amount: 1, share_pct: 50 }, { name: 'Mafé', venue_name: null, quantity: 1, amount: 1, share_pct: 50 }], low: [], unsold: 0, unsold_names: [] },
+                couriers: [], couriers_total: 0,
+                issues: { reports: 0, orders: 0, orders_pct: 0, late: 0, incomplete: 0, mistake: 0, other: 0 },
+            },
+        } as unknown as OrderStats;
+        const whole = buildText(statementWorkbook(base, 'partner'));
+        assert.ok(!whole.includes(LIMIT_NOTICE), 'rien de coupé : aucune phrase');
+        const cut = { ...base, detail: { ...base.detail, products: { ...base.detail.products, sold: 12_000 } } } as OrderStats;
+        const text = buildText(statementWorkbook(cut, 'partner'));
+        const resume = text.slice(text.indexOf('xl/worksheets/sheet1.xml'), text.indexOf('xl/worksheets/sheet2.xml'));
+        assert.ok(resume.includes(LIMIT_NOTICE), 'phrase en tête du relevé (feuille Résumé)');
+        assert.ok(resume.indexOf(LIMIT_NOTICE) < resume.indexOf('Partenaire'), 'avant tout le reste, sous le titre');
+        assert.match(text, /2 premiers plats sur 12000 vendus/);
+    });
 });
+
+/** Texte des feuilles d'un relevé (archive « stockée ») : fichiers XML lus tels quels. */
+function buildText(buf: Buffer): string {
+    return buf.toString('utf8');
+}

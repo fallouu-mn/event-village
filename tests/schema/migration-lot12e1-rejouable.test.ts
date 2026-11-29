@@ -90,23 +90,33 @@ describe('Lot 12e-1 — migration des statistiques', () => {
     });
 });
 
-describe('Lot 12e-1, correctifs après contre-vérification — synthèse financière avec les créances (T1b)', () => {
+describe('Lot 12e-1, correctifs après contre-vérification — migration 02 (T1b, T2, T4)', () => {
     const CV = fs.readdirSync(DIR).filter((f) => f.includes('_l12e1cv_') && f.endsWith('.sql')).sort();
 
-    test('une migration 20270105…, après celle du lot ; une seule fonction, recopiée (registre du lot 13-0) ; lecture seule', () => {
-        assert.deepEqual(CV, ['20270105000002_l12e1cv_finance_creances.sql']);
+    test('une migration 20270105000002, après celle du lot ; une recopie (registre du lot 13-0) et deux fonctions nouvelles ; lecture seule', () => {
+        assert.deepEqual(CV, ['20270105000002_l12e1cv_correctifs.sql']);
         assert.ok(CV[0] > FILES[0], 'après la migration du lot');
         const sql = fs.readFileSync(path.join(DIR, CV[0]), 'utf8');
-        assert.deepEqual(definedFunctions(sql), ['public.finance_partner_summary']);
+        assert.deepEqual(definedFunctions(sql), ['public.finance_partner_summary', 'public.order_partners_search', 'public.order_partner_period_figures']);
+        const before = new Set(fs.readdirSync(DIR).filter((f) => f.endsWith('.sql') && f < CV[0])
+            .flatMap((f) => definedFunctions(fs.readFileSync(path.join(DIR, f), 'utf8'))));
+        assert.ok(before.has('public.finance_partner_summary'), 'finance_partner_summary : recopie');
+        for (const f of ['public.order_partners_search', 'public.order_partner_period_figures']) assert.ok(!before.has(f), `${f} : nouvelle`);
+        for (const f of ['order_partners_search', 'order_partner_period_figures']) {
+            assert.match(sql, new RegExp(`REVOKE ALL ON FUNCTION public\\.${f}\\(jsonb\\) FROM PUBLIC, anon, authenticated;`));
+            assert.match(sql, new RegExp(`GRANT EXECUTE ON FUNCTION public\\.${f}\\(jsonb\\) TO service_role;`));
+        }
         const top = strip(sql).replace(/\$\$[\s\S]*?\$\$/g, '');
         assert.doesNotMatch(top, /^\s*(BEGIN|COMMIT)\s*;\s*$/im, 'ni BEGIN ni COMMIT');
-        assert.doesNotMatch(top, /\b(INSERT\s+INTO|UPDATE\s+public\.|DELETE\s+FROM|ALTER\s+TABLE|GRANT|REVOKE|CREATE\s+POLICY)\b/i, 'aucune donnée, aucun droit');
+        assert.doesNotMatch(top, /\b(INSERT\s+INTO|UPDATE\s+public\.|DELETE\s+FROM|ALTER\s+TABLE|CREATE\s+POLICY)\b/i, 'aucune donnée, aucune règle');
+        assert.doesNotMatch(top, /GRANT [^;]*(anon|authenticated)/i, 'rien pour anon ni authenticated');
+        assert.doesNotMatch(top, /\b(GRANT|REVOKE)\b[^;]*finance_partner_summary/i, 'droits de finance_partner_summary inchangés');
         for (const body of [...strip(sql).matchAll(/\$\$([\s\S]*?)\$\$/g)].map((m) => m[1])) {
             assert.doesNotMatch(body, /\b(INSERT\s+INTO|UPDATE\s+public\.|DELETE\s+FROM|EXECUTE|set_config)\b/i, 'lecture seule, aucun SQL dynamique');
         }
     });
 
-    test('rejouée deux fois de plus sans erreur ; droits de la fonction inchangés (rôle de service seul)', async () => {
+    test('rejouée deux fois de plus sans erreur ; droits : rôle de service seul', async () => {
         const sql = fs.readFileSync(path.join(DIR, CV[0]), 'utf8');
         await inRolledBackTransaction(async (c) => {
             await c.query(sql);
@@ -114,10 +124,13 @@ describe('Lot 12e-1, correctifs après contre-vérification — synthèse financ
             const { rows } = await c.query<{ anon: boolean; auth: boolean; svc: boolean; cfg: string[] | null; definer: boolean }>(
                 `SELECT has_function_privilege('anon', p.oid, 'EXECUTE') AS anon, has_function_privilege('authenticated', p.oid, 'EXECUTE') AS auth,
                         has_function_privilege('service_role', p.oid, 'EXECUTE') AS svc, p.proconfig AS cfg, p.prosecdef AS definer
-                   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'finance_partner_summary'`);
-            assert.equal(rows.length, 1);
-            assert.deepEqual([rows[0].anon, rows[0].auth, rows[0].svc, rows[0].definer], [false, false, true, true]);
-            assert.ok((rows[0].cfg ?? []).some((x) => x.startsWith('search_path=')));
+                   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                  WHERE n.nspname = 'public' AND p.proname IN ('finance_partner_summary', 'order_partners_search', 'order_partner_period_figures')`);
+            assert.equal(rows.length, 3);
+            for (const r of rows) {
+                assert.deepEqual([r.anon, r.auth, r.svc, r.definer], [false, false, true, true]);
+                assert.ok((r.cfg ?? []).some((x) => x.startsWith('search_path=')));
+            }
         });
     });
 });
