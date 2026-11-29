@@ -13,14 +13,20 @@
  *  - raison : pourquoi cette fonction écrit cette table (non vide).
  *
  * Une entrée qui ne correspond à aucune écriture trouvée rend le test rouge.
+ *
+ * Lot 13-0 bis : quinze tables d'argent (C1 : les huit, plus sponsored_promotions, subscription_plans, platform_settings,
+ * event_cash_refund_marks, payment_webhook_events, orders pour ses colonnes de montant, order_items), et toute table créée
+ * et classée « argent » à TABLES_CLASSEES (tests/helpers/registres-gardes.ts) ; raison d'au moins quatre mots (F2) ;
+ * rapport du lot qui inscrit l'entrée (F8). Les règles ajoutées (tables créées, DDL, appels des écrivains, EXECUTE,
+ * écritures TypeScript) ont leurs registres dans tests/helpers/registres-gardes.ts.
  */
-import type { MONEY_TABLES } from './sql-fonctions';
-
 export type EcritureArgent = {
     fichier: string;
     fonction: string;
-    table: (typeof MONEY_TABLES)[number];
+    /** Une des tables d'argent (MONEY_TABLES de tests/helpers/sql-fonctions.ts) ou une table classée « argent ». */
+    table: string;
     raison: string;
+    rapport: string;
 };
 
 export const ECRITURES_ARGENT: readonly EcritureArgent[] = [
@@ -30,11 +36,13 @@ export const ECRITURES_ARGENT: readonly EcritureArgent[] = [
         fonction: 'public.calculate_referral_commissions',
         table: 'referral_commissions',
         raison: 'recopie du calcul (20261130000005_l12a_paiement.sql:429-534) : commissions N1 et N2 du côté de l’acheteur (lignes d’origine) et, nouveau, du côté de la prestataire qui vend (side SELLER), dans un budget commun égal au revenu net du paiement ; grand livre par fin_ledger_credit',
+        rapport: 'docs/lot13c1-rapport.md',
     },
     {
         fichier: '20270110000003_l13c1_commissions.sql',
         fonction: 'public.fin_referral_on_refund',
         table: 'referral_commissions',
         raison: 'recopie du remboursement (20261106000004_lot8_commissions.sql:123-192) : annulation (UPDATE), remplacement au prorata et régularisation (INSERT) des commissions des deux côtés, dans l’ordre de priorité, le côté recopié sur chaque nouvelle ligne ; grand livre par fin_ledger_credit et fin_ledger_debit',
+        rapport: 'docs/lot13c1-rapport.md',
     },
 ];
