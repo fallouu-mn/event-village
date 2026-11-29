@@ -5,8 +5,8 @@ Branche `lot13/gardes-bis` (depuis main `656d5e33c`), **non fusionnée**. Aucune
 `docs/audit-lot13c1.md`. Décisions de Fallou du 29/11 appliquées, plus trois décisions prises pendant le lot (§ 1.3).
 
 Runs : run rapide **927** (`2f535bdf2`) vert, 16 suites sur 16, typecheck et lint OK ; **run complet 928** (`97b81e372`) :
-tout vert sauf **un** test responsive du 13c-1 (`e2e/lot13c1.responsive.spec.ts:87`, thème sombre), hors de ce lot, non
-relancé (§ 6).
+tout vert sauf **un** test responsive du 13c-1 (`e2e/lot13c1.responsive.spec.ts:87`, thème sombre), hors de ce lot ;
+**accepté par Fallou le 29/11** (famille de l'erreur d'hydratation de Next 15, § 6).
 
 ---
 
@@ -333,3 +333,7 @@ Lecture : ce n'est **ni** l'erreur React 418 nommée **ni** la capture « pilota
 deux vides (le `?ref=` n'est pas appliqué) : symptôme compatible avec la reprise d'une hydratation manquée (famille de la
 418), sans que le journal le nomme. **Non relancé** : à décider par Fallou (relance du job responsive, ou commit vide qui
 relance tout le run).
+
+**Décision de Fallou (29/11) : run 928 accepté.** Le seul rouge (deux champs `#partenaire-code-invitation` sur
+`/partner/register`, thème sombre) est de la famille de l'erreur d'hydratation de Next 15 ; ce lot ne touche que
+`tests/`, `docs/`, `CLAUDE.md` et `.github/workflows/verify.yml`.
