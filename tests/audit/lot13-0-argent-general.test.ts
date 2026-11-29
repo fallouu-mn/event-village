@@ -109,7 +109,9 @@ describe('lot 13-0 — garde générale de l’argent : migrations réelles', ()
     });
 
     test('témoin : sur le lot avis (depuis 20261230), même verdict que cvavis2-3 S3 (aucune écriture)', () => {
-        assert.deepEqual(checkArgent(files, '20261230', []), []);
+        // Lot 13c-1 (fenêtre seule, assertion inchangée, signalé en tête du rapport) : borne haute du lot avis (20261230…),
+        // comme les six filtres bornés par le 13-0 ; sans elle, toute écriture d'argent déclarée d'un lot 13 rend ce témoin rouge
+        assert.deepEqual(checkArgent(files.filter((f) => f.file < '20261231'), '20261230', []), []);
     });
 
     test(`toutes les migrations à partir de ${GARDES_DEPUIS} : écritures d’argent toutes inscrites au registre`, () => {
