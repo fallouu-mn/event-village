@@ -1,0 +1,24 @@
+/**
+ * Lot 13-0 bis (C2) — inventaire figé des écritures d'argent faites depuis le code TypeScript (app/, lib/,
+ * supabase/functions/), fichier → nombre, relevé par tsMoneyWrites (tests/helpers/ecritures-ts.ts) sur main 656d5e33c.
+ *
+ * Ces écritures existaient avant les gardes ; elles ne sont pas excusées pour autant : elles passent par la clé de service
+ * et sont relues par chaque contre-vérification qui touche le fichier. Une écriture NOUVELLE (au-delà de ce nombre) s'inscrit
+ * à ECRITURES_TS (tests/helpers/registres-gardes.ts) ; une écriture retirée oblige à baisser le nombre ici (sinon la place
+ * libérée pourrait servir à une écriture nouvelle non inscrite) : tests/audit/lot13-0bis-registres.test.ts exige
+ * l'égalité exacte.
+ */
+export const INVENTAIRE_ECRITURES_TS: Readonly<Record<string, number>> = {
+    'app/api/admin/promotions/route.ts': 1,
+    'app/api/cron/payments-reconcile/route.ts': 1,
+    'lib/event-tables/event-tables.server.ts': 1,
+    'lib/halls/hall-payment.service.ts': 1,
+    'lib/orders/order-payment.service.ts': 1,
+    'lib/payments/cashin-init.ts': 1,
+    'lib/payments/cashout.service.ts': 5,
+    'lib/payments/checkout.service.ts': 1,
+    'lib/payments/confirmation.service.ts': 3,
+    'lib/payments/payment.service.ts': 2,
+    'lib/payments/webhook.service.ts': 2,
+    'lib/tables/table-payment.service.ts': 1,
+};

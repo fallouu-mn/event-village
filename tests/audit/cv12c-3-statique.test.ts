@@ -175,3 +175,13 @@ describe('S3 — avis', () => {
         assert.deepEqual(bad, []);
     });
 });
+
+// ── Lot 13-0 bis (M3, M4 ; T6b de docs/audit-lot13-0.md), ajouté en fin de fichier (aucune ligne existante déplacée) ──
+// La fenêtre de ce test finit avant 20261231 (GARDES_DEPUIS) : une migration antidatée dans cette zone, ou une migration
+// fusionnée réécrite, changerait ce qu'il lit sans qu'aucune garde générale la juge. Le nom reprend le motif de
+// tests/audit/lot13-0-bornes.test.ts et tests/audit/cv13-0-trous.test.ts pour être lancé avec les recopies du lot.
+test('S1 — recopies : migrations figées avant 20261231 (manifeste, lot 13-0 bis)', async () => {
+    const { MIGRATIONS_DIR, figeesAvantGardes, lectureDossier } = await import('../helpers/manifeste');
+    assert.deepEqual(figeesAvantGardes(lectureDossier(MIGRATIONS_DIR)), [],
+        'migration antidatée ou réécrite avant 20261231 : la dernière définition lue par ce test borné n’est plus sûre');
+});
