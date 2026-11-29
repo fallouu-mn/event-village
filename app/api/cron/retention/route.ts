@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Lot « Légal B » (G11, G12, G13, G15) — durées de conservation de la partie 6 de la politique de confidentialité,
- * appliquées chaque jour (tâche ev_retention, supabase/ops/schedule-crons.sql). Protégée par CRON_SECRET.
+ * appliquées chaque heure (tâche ev_retention, supabase/ops/schedule-crons.sql ; idempotentes). Protégée par CRON_SECRET.
  *  1. retention_purge : toutes les purges en base, idempotentes, avec leur compte rendu (nombre de lignes par purge,
  *     jamais leur contenu, table retention_purge_runs) ;
  *  2. pièces des partenaires : fichiers retirés par l'API de stockage, puis lignes.

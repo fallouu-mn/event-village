@@ -138,8 +138,8 @@ describe('B4 — anonymisation', () => {
 });
 
 describe('B5 — durées de conservation', () => {
-    test('tâche ev_retention planifiée chaque nuit, route protégée, procédure écrite', () => {
-        assert.match(read('supabase/ops/schedule-crons.sql'), /\('ev_retention',\s+'15 4 \* \* \*',\s+'\/api\/cron\/retention',\s+120000\)/);
+    test('tâche ev_retention planifiée chaque heure, route protégée, procédure écrite', () => {
+        assert.match(read('supabase/ops/schedule-crons.sql'), /\('ev_retention',\s+'47 \* \* \* \*',\s+'\/api\/cron\/retention',\s+120000\)/);
         const route = read('app/api/cron/retention/route.ts');
         assert.match(route, /refuseUnlessCron\(req\)/);
         assert.match(route, /'retention_purge', \{\}\)/);

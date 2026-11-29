@@ -4,7 +4,7 @@
 -- Durées de la partie 6 de docs/legal/confidentialite.md, validées le 29/11/2026 (valeurs entre crochets adoptées).
 -- public.retention_purge(p_now) applique toutes les purges en base, en une fois, idempotente (relancée, elle n'efface
 -- rien de plus) ; chaque purge écrit son compte rendu dans retention_purge_runs (nom, nombre de lignes, jamais leur
--- contenu). Appelée chaque jour par la tâche planifiée ev_retention (route /api/cron/retention, supabase/ops/
+-- contenu). Appelée chaque heure par la tâche planifiée ev_retention (route /api/cron/retention, supabase/ops/
 -- schedule-crons.sql), qui retire aussi les fichiers des pièces des partenaires (API de stockage) :
 -- retention_partner_documents_due / _done.
 --

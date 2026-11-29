@@ -221,7 +221,7 @@ describe('D5. Durées de conservation (G11-G15)', () => {
             const s11 = { notif: await exists('notifications', notif), audit: await exists('audit_logs', audit) };
             const r13 = await run('13 months');
             const s13 = { notif: await exists('notifications', notif), audit: await exists('audit_logs', audit), money: await exists('audit_logs', moneyAudit),
-                moneyIp: (await q<{ ip: string | null }>('SELECT ip_address::text AS ip FROM public.audit_logs WHERE id = $1', [moneyAudit]))[0]?.ip ?? 'absente' };
+                moneyIp: await (async () => { const rows = await q<{ ip: string | null }>('SELECT ip_address::text AS ip FROM public.audit_logs WHERE id = $1', [moneyAudit]); return rows.length ? rows[0].ip : 'absente'; })() };
             const again = await run('13 months');
             const phoneBefore = (await q<{ p: string | null }>('SELECT payer_phone AS p FROM public.payments WHERE id = $1', [payment.id]))[0].p;
             await run('10 years 6 months');
@@ -256,8 +256,9 @@ describe('D5. Durées de conservation (G11-G15)', () => {
             const due = async () => (await db.query<{ kind: string; upload_id: string | null }>('SELECT kind, upload_id FROM public.retention_partner_documents_due(now())')).rows
                 .filter((r) => r.upload_id === old || r.upload_id === recent || r.upload_id === null);
             const replaced = (await due()).filter((r) => r.upload_id !== null);
-            await db.query(`UPDATE public.partners SET status = 'REJETE', id_card_url = 'partner/ancienne.pdf' WHERE id = $1`, [p.partnerId]);
-            await db.query(`UPDATE public.partners SET updated_at = now() - interval '13 months' WHERE id = $1`, [p.partnerId]);
+            // Fin du partenariat : compte du gérant anonymisé il y a 13 mois (updated_at de la fiche est reposé par son déclencheur)
+            await db.query(`UPDATE public.partners SET id_card_url = 'partner/ancienne.pdf' WHERE id = $1`, [p.partnerId]);
+            await db.query(`UPDATE public.users SET anonymized_at = now() - interval '13 months' WHERE id = $1`, [p.userId]);
             const ended = (await db.query<{ kind: string; upload_id: string | null; object_path: string }>(
                 'SELECT kind, upload_id, object_path FROM public.retention_partner_documents_due(now()) WHERE partner_id = $1', [p.partnerId])).rows;
             const done = (await db.query<{ r: Row }>(`SELECT public.retention_partner_documents_done($1::uuid[], $2::uuid[], now()) AS r`, [[old, recent], [p.partnerId]])).rows[0].r;
@@ -274,7 +275,9 @@ describe('D5. Durées de conservation (G11-G15)', () => {
         const out = await inRolledBackTransaction(async (db) => {
             const check = async () => (await db.query<{ r: { ok: boolean; missing: string[] } }>('SELECT public.retention_schedule_check() AS r')).rows[0].r;
             const without = await check();
-            await db.query(`SELECT cron.schedule('ev_retention', '15 4 * * *', 'SELECT 1')`);
+            // pg_cron est préchargé sur la base locale ; l'extension n'est créée que dans cette transaction annulée
+            await db.query('CREATE EXTENSION IF NOT EXISTS pg_cron');
+            await db.query(`SELECT cron.schedule('ev_retention', '47 * * * *', 'SELECT 1')`);
             const withJob = await check();
             return { without, withJob };
         });

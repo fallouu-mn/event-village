@@ -108,8 +108,8 @@ BEGIN
             ('ev_tables',                 '3-59/5 * * * *',  '/api/cron/tables',                 60000),
             -- Lot 12a : commandes (attente de paiement, réponse de la partenaire, retrait, masquage des coordonnées)
             ('ev_orders',                 '3-59/5 * * * *',  '/api/cron/orders',                 60000),
-            -- Lot « Légal B » : durées de conservation (purges idempotentes, compte rendu sans contenu), chaque nuit à 04:15
-            ('ev_retention',              '15 4 * * *',      '/api/cron/retention',              120000)
+            -- Lot « Légal B » : durées de conservation (purges idempotentes, compte rendu sans contenu), chaque heure à la minute 47
+            ('ev_retention',              '47 * * * *',      '/api/cron/retention',              120000)
           ) AS e(jobname, schedule, path, timeout_ms)
     LOOP
         -- URL et secret relus dans Vault à chaque exécution de la tâche : rien de secret dans cron.job.

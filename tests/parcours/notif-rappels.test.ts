@@ -284,7 +284,8 @@ function h3Sms(ev: ReminderEvent): string {
     return `Event Village : ${smsVar(ev.title, 15)} à ${hhmm(ev.startAt)}. Ouvrez le billet : QR changé toutes les 20 s. ${APP_URL}/tickets STOP ${APP_URL}/s`; // lot « Légal B »
 }
 function controllerSms(ev: ReminderEvent, point: string | null, cash: boolean): string {
-    return `Event Village : demain ${ev.title} à ${hhmm(ev.startAt)}, point ${point ?? 'à préciser'}, espèces ${cash ? 'autorisées' : 'non autorisées'}. Connexion : ${APP_URL}/login`;
+    // Lot « Légal B » (G16, modification signalée) : texte raccourci, moyen d'arrêt du SMS facultatif
+    return `Event Village : demain ${smsVar(ev.title, 20)} à ${hhmm(ev.startAt)}, point ${point ? smsVar(point, 14) : 'à préciser'}, espèces ${cash ? 'oui' : 'non'}. ${APP_URL}/login STOP ${APP_URL}/s`;
 }
 
 // Contenus in-app (catalogue G4), comparés après norm().
@@ -553,7 +554,7 @@ describe('6.5 Rappel H-3 : au début moins le nombre d’heures réglé (contrat
         const qSms = await freshRow(qRows.SMS.id);
         assertStatus(qSms, 'SENT', null, 'SMS du porteur sans appareil');
         assert.ok(qSms.provider_message_id, 'identifiant du fournisseur');
-        assert.deepEqual(remindersSmsTo(noPush.phoneE164, qMark, /Ouvrez votre billet/), [h3Sms(ev)], 'un seul SMS de H-3, texte exact (G3)');
+        assert.deepEqual(remindersSmsTo(noPush.phoneE164, qMark, /Ouvrez le billet/), [h3Sms(ev)], 'un seul SMS de H-3, texte exact (G3)');
     });
 });
 
@@ -639,7 +640,7 @@ describe('6.5 Destinataires et unicité (contrat I2)', () => {
         const m2 = smsMark(noCash.phoneE164);
         await dispatchTwice(due, [ev.eventId]);
         assert.deepEqual(remindersSmsTo(withCash.phoneE164, m1, /^Event Village : demain /), [controllerSms(ev, 'Porte Nord', true)], 'SMS de C1, texte exact (G3)');
-        assert.deepEqual(remindersSmsTo(noCash.phoneE164, m2, /^Event Village : demain /), [controllerSms(ev, null, false)], 'SMS de C2 (« à préciser », « non autorisées »)');
+        assert.deepEqual(remindersSmsTo(noCash.phoneE164, m2, /^Event Village : demain /), [controllerSms(ev, null, false)], 'SMS de C2 (« à préciser », espèces « non »)');
         const n1 = await inAppOf(c1.IN_APP);
         assert.equal(norm(n1.title), CTRL_TITLE, 'titre in-app du rappel contrôleur');
         assert.match(norm(n1.content), controllerInAppRe(ev, 'Porte Nord', true), 'contenu in-app de C1 (G4)');
