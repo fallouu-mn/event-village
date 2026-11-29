@@ -1,0 +1,140 @@
+# Lot « Légal A » — textes légaux dans l'application
+
+Branche `legal/integration` (depuis `main` 656d5e33c, textes de `legal/textes` de2e8446e repris), worktree
+`event-village-legala`. **Non fusionnée, aucune migration appliquée.** Consigne : version révisée du 29/11/2026
+(garde de mise en ligne (a) + (b), récépissé CDP facultatif, SamirPay agréé et autorisation CDP confirmés).
+
+**État :** [ÉTAT DE LA CI — à compléter à la fin du lot]
+
+## À lire en premier
+
+### Failles et défauts trouvés (test rouge, correctif)
+
+| # | Constat | Gravité | Preuve rouge | Correctif |
+|---|---|---|---|---|
+| D1 | **Rétractation des salles jamais ouverte.** Le déclencheur qui pose l'échéance (`private.hall_reservation_retract_stamp`) lisait `slot`, colonne générée encore vide dans un déclencheur BEFORE INSERT : `retract_until` restait toujours vide, le droit de 7 jours ouvrables ne s'ouvrait jamais. Défaut créé par ce lot, jamais livré. | Élevée (argent du client) | run rapide 932, `llegala-remboursements` R2 | 3c6cbdde3 : début calculé par `hall_slot` depuis les dates |
+| D2 | **Garde de mise en ligne en erreur.** `legal_launch_check` ajoutait un texte non typé à un tableau (`malformed array literal`) : dès qu'un champ manquait, la fonction échouait. `npm run verif:mise-en-ligne` aurait répondu « contrôle impossible » (code 2) au lieu de lister ce qui manque ; la page « Informations légales » n'aurait rien affiché. Défaut créé par ce lot. | Moyenne (la production restait refusée, mais sans dire pourquoi) | run rapide 932, `llegala-signalements-recus` S4 | 3c6cbdde3 : `array_append` |
+| D3 | **Réservation gratuite cassée.** Exiger l'accord exprès à chaque appel de `/api/checkout` aurait refusé la réservation de billets gratuits de la fiche (elle n'envoie ni opérateur ni case). Trouvé en relisant l'e2e de la recette, avant tout run. | Élevée (parcours principal) | — (trouvé à la relecture) | ad57fafb5 : l'acceptation est exigée dès qu'un opérateur est donné (seul cas où un paiement peut être créé) ; test `llegala-acceptations` A2 |
+
+Aucune faille trouvée dans le code existant. Aucun montant d'argent n'est calculé ou écrit différemment : le seul chemin
+d'argent touché est la rétractation, qui appelle la fonction de remboursement existante (`hall_cancel_apply`) à 100 %.
+
+### Bloqué, à décider
+
+- **G29 (images Unsplash) non fait.** Le test d'audit `tests/audit/cvcb-2-gardes.test.ts` (ligne 231) exige qu'Unsplash
+  reste autorisé dans la politique des images ; les audits ne changent pas d'assertion. **À décider** : faire retirer
+  Unsplash par un lot qui modifie aussi cet audit, au moment du lancement.
+
+### Décisions appliquées (version révisée et Q1 à Q22)
+
+| Décision | Où |
+|---|---|
+| Garde : production refusée si l'identité de l'exploitant (nom ou raison sociale, siège, email, téléphone, RCCM ou NINEA) est incomplète ou si « Textes validés par le juriste » n'est pas coché | `legal_launch_check`, `npm run verif:mise-en-ligne`, `docs/deploiement-projet-neuf.md` § 9 bis, tête de la page « Informations légales » |
+| Récépissé CDP facultatif, jamais bloquant | réglage `legal.cdp_recepisse`, absent du contrôle (test statique T3 bis) |
+| Juriste : seulement les changements imposés, listés | `docs/legal/changements-apres-relecture.md` (T1-T4, C1-C35, P1-P13, M1-M5) |
+| SamirPay agréé, autorisation CDP : retirés de `a-verifier.md` | J2 et J16 marqués réglés |
+| Q1 informations légales en réglages du super-administrateur, historisés, « [à compléter] » si vides | `legal_settings`, `legal_settings_history`, Administration > Informations légales |
+| Q3 base dans l'Union européenne | `docs/deploiement-projet-neuf.md` § 2 (Irlande conseillée) |
+| Q4 jamais de paiement avec un solde | opérateurs Wave et Orange Money seulement (test statique T8) |
+| Q6 vente au nom et pour le compte du partenaire, vendeur affiché | encadré avant paiement et reçu |
+| Q7 18 ans et plus | cases de l'inscription (client et partenaire), base `AGE_REQUIRED` |
+| Q8 changement de ville = remboursement ; salles 7 jours ouvrables ; billets, tables, repas sans rétractation | `event_city_changed_since`, `hall_reservation_retract`, case d'accord exprès |
+| Q9 15 jours, alerte à 10 jours | encadrés, textes, `refund_overdue_alert` (tâche de rapprochement) |
+| Q13, Q14 offres et mise en avant masquées tant qu'elles ne sont pas livrées | blocs conditionnels des textes, réglages `afficher_abonnements`, `afficher_mise_en_avant` (non par défaut) |
+| Q16 TVA | réglages `tva_assujettie` (non par défaut) et `tva_taux` (18) ; reçu |
+| Q21 français seulement | aucun texte traduit |
+
+Les autres décisions (Q2, Q5, Q10-Q12, Q15, Q17-Q20, Q22) sont dans les textes, sans écran nouveau : voir
+`docs/legal/a-verifier.md`, partie C.
+
+### Migrations (`20270115000001` à `20270115000006`, préfixe `_llegala_`, sans BEGIN ni COMMIT, rejouables)
+
+| Fichier | Contenu |
+|---|---|
+| `…01_llegala_informations.sql` | `legal_settings` (clés `legal.*`), historique par déclencheur, `legal_setting_set` (super-administrateur actif seul), `legal_launch_check` |
+| `…02_llegala_textes.sql` | `legal_documents` (versions figées, code LG001), `legal_current_version`, `legal_document_publish`, versions 1.0 des trois textes (contenu exact de `docs/legal`) |
+| `…03_llegala_acceptations.sql` | `legal_acceptances` (version, date, canal, paiement ; ni modifiée ni supprimée, LG003), `legal_has_accepted_current`, `legal_acceptance_record`, `legal_acceptance_link_payment` |
+| `…04_llegala_remboursements.sql` | journal `event_city_changes`, `event_city_changed_since`, recopies par ajout de `ticket_postponement_refund_open` et `private.event_table_postponement_window`, `business_days_shift`, `hall_reservations.retract_until`, `hall_retract_window`, `hall_reservation_retract`, `refund_overdue_alert` et type d'avis `ADMIN_REFUND_OVERDUE` |
+| `…05_llegala_signalements.sql` | `content_reports`, permissions de modération, `content_report_create`, `content_report_handle`, avis `ADMIN_CONTENT_REPORTED` et `CONTENT_REPORT_RECEIVED` |
+| `…06_llegala_recus.sql` | `payment_receipt` (lecture seule) |
+
+Droits (test `tests/schema/migration-llegala-rejouable.test.ts`) : nouvelles fonctions publiques au rôle de service
+seul ; fonctions `private` à aucun rôle de l'API ; sept tables fermées à la REST (RLS active, aucune règle).
+
+### Registres du 13-0
+
+- **Recopies déclarées : aucune entrée.** Les deux recopies (`ticket_postponement_refund_open`,
+  `private.event_table_postponement_window`) partent de leur dernière définition et gardent chaque ligne ; elles
+  ajoutent seulement un bloc `IF public.event_city_changed_since(…) THEN … END IF;`. La garde des recopies est verte.
+- **Écritures d'argent : aucune entrée.** Aucune migration du lot n'écrit dans les huit tables d'argent ; la
+  rétractation appelle `hall_cancel_apply` (migration `20261122000005`, antérieure aux registres), sans la recopier.
+  Aucun SQL dynamique. La garde de l'argent est verte.
+
+### Tests modifiés (aucune assertion d'audit changée ; `tests/audit/` et `tests/audit-auth/` inchangés)
+
+| Fichier | Changement |
+|---|---|
+| `tests/helpers/legal.ts` (nouveau) | `LEGAL_OK` (version 1.0, accord exprès) et `withLegal` |
+| `tests/parcours/paiement-helpers.ts`, `l10a-helpers.ts`, `l11a-helpers.ts`, `l11c-helpers.ts`, `l12a-helpers.ts` et 11 suites (finance-cibles, interrupteurs, l12b-commandes-client, l13c1-commissions, lot9bis-abonnement, notif-abonnement, paiement-retour-9ter, paiement-attente-lot7, paiement-controles, achat-serveur, email-optionnel) | champ `legal` ajouté aux corps de paiement ; case des conditions d'annulation des salles ; aucune assertion changée |
+| `terrain-helpers.ts` (`registerSubmit`), `tests/security/helpers.ts`, 15 suites d'inscription partenaire, `validations-metier` | cases `acceptTerms` et `adult` ajoutées aux corps d'inscription |
+| `tests/schema/f3b-ecrans.test.ts` | menu de l'administration : « Signalements » et « Informations légales » ajoutés aux listes attendues |
+| `tests/parcours/notif-modeles.test.ts` | texte du doublon (retenue annoncée, G7) ; trois nouveaux types d'avis |
+| `tests/schema/f5-liens-avis.test.ts` | trois exceptions pour les nouveaux avis (pages de liste, sans fiche) |
+
+### Fichiers partagés modifiés
+
+`middleware.ts` (pages légales publiques), `.github/workflows/verify.yml` (branches `legal/**`), `package.json`
+(`verif:mise-en-ligne`), `components/layout/AppLayout.tsx` et `app/layout.tsx` (pied de page commun),
+`lib/notifications/catalog.ts` et `catalog-types.ts`, `lib/validations/auth.ts`, aides de test (ci-dessus), aides e2e
+(`e2e/support/parcours.ts`, `responsive-pages.ts`).
+
+## Écarts G corrigés, un par un
+
+Tableau complet : `docs/legal/a-verifier.md`, « Statut des écarts après le lot Légal A ». Résumé :
+
+- **Corrigés :** G1, G2, G3, G4, G5, G6, G7, G19, G20, G23, G28, G30.
+- **Partiels :** G21 (frais du reste annoncés ; livraison « en route » et remboursement après remise : lot suivant),
+  G25 (offres masquées dans les textes ; limites des offres : lot suivant).
+- **Lot « Légal B » :** G8, G9, G10, G11, G12, G14, G16, G17, G18, G26, G27.
+- **Ouverts :** G13, G15, G22, G24.
+- **Bloqué :** G29 (voir plus haut).
+
+Limites à connaître :
+- la ligne « Reçu » de l'email de confirmation n'est pas un lien (le gabarit des emails n'en accepte pas) ;
+- l'avis automatique et le changement programmé du préavis de 30 jours aux partenaires : lot 13a ;
+- à la création d'une commande, l'acceptation n'est imposée que si l'écran l'envoie (tests d'audit cv12b) ; elle est
+  toujours imposée au paiement ;
+- à l'inscription d'un partenaire, un échec de l'enregistrement de l'acceptation est journalisé, sans bloquer (le compte
+  est déjà créé à ce moment) ;
+- jours fériés non décomptés dans les 7 jours ouvrables (lundi à samedi) ;
+- la raison sociale et le NINEA du partenaire sont montrés à l'acheteur connecté avant paiement (décision Q6) ;
+- le changement de ville est annoncé dans Mes billets et par l'avis, pas sur la fiche publique ;
+- le refus `POSTPONEMENT_REFUND_CLOSED` ne parle pas de la ville.
+
+## Écrans
+
+[à compléter : liste des écrans, captures]
+
+## Tests
+
+[à compléter : suites nouvelles, runs]
+
+## Poids JavaScript et mesure mobile
+
+[à compléter]
+
+## Captures
+
+[à compléter]
+
+## Essais pour un non-développeur
+
+[à compléter]
+
+## Idées
+
+[à compléter]
+
+## Ce qui reste pour le juriste
+
+[à compléter]
