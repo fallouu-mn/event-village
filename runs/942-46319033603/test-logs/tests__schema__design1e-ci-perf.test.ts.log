@@ -1,0 +1,322 @@
+TAP version 13
+# Subtest: design 1e — mesure mobile en mode rapide (ci-perf)
+    # Subtest: ligne « ci-perf: oui » lue par le job mode, sortie perf
+    ok 1 - ligne « ci-perf: oui » lue par le job mode, sortie perf
+      ---
+      duration_ms: 0.798634
+      type: 'test'
+      ...
+    # Subtest: job « perf » : mode rapide et demande seulement
+    ok 2 - job « perf » : mode rapide et demande seulement
+      ---
+      duration_ms: 0.148364
+      type: 'test'
+      ...
+    # Subtest: mêmes étapes que le job e2e, phase « connexion » seule, même script de mesure
+    not ok 3 - mêmes étapes que le job e2e, phase « connexion » seule, même script de mesure
+      ---
+      duration_ms: 1.63192
+      type: 'test'
+      location: '/home/runner/work/event-village/event-village/tests/schema/design1e-ci-perf.test.ts:2:2146'
+      failureType: 'testCodeFailure'
+      error: |-
+        The input did not match the regular expression /node scripts\/e2e\/perf-mobile\.mjs 2>&1 \| tee \/tmp\/perf-mobile\.log/. Input:
+        
+        '\n' +
+          '  perf:\n' +
+          '    name: perf (mesure mobile seule, mode rapide)\n' +
+          '    needs: mode\n' +
+          "    if: ${{ needs.mode.outputs.rapide == '1' && needs.mode.outputs.perf == '1' }}\n" +
+          '    runs-on: ubuntu-latest\n' +
+          '    timeout-minutes: 60\n' +
+          '    # Lot poids : relevé des modules de chaque morceau du navigateur (scripts/poids-modules.mjs), lecture seule du graphe\n' +
+          '    env:\n' +
+          "      EV_ANALYSE_POIDS: '1'\n" +
+          '    outputs:\n' +
+          '      build: ${{ steps.build.outcome }}\n' +
+          '      js_budget: ${{ steps.js-budget-perf.outcome }}\n' +
+          '      perf_mobile: ${{ steps.perf-mobile-rapide.outcome }}\n' +
+          '    steps:\n' +
+          '      - *horodatage\n' +
+          '      - *checkout\n' +
+          '      - *supabase-cli\n' +
+          '      - *e2e-jwt\n' +
+          '      - *supabase-start-lance\n' +
+          '      - *node\n' +
+          '      - *npm-ci\n' +
+          '      - *supabase-start-attente\n' +
+          '      - *env-test\n' +
+          '      - *e2e-env\n' +
+          '      - *e2e-pw\n' +
+          '      - *e2e-pw-cache\n' +
+          '      - *e2e-chromium\n' +
+          '      - *e2e-seed-lance\n' +
+          '      - *build\n' +
+          '\n' +
+          '      - name: "Perf : poids JavaScript (scripts/verify.mjs --etapes js-budget)"\n' +
+          '        id: js-budget-perf\n' +
+          "        if: ${{ !cancelled() && steps.build.outcome == 'success' }}\n" +
+          '        run: |\n' +
+          '          . /tmp/etape.sh js-budget\n' +
+          '          set -o pipefail\n' +
+          '          node scripts/verify.mjs --etapes js-budget 2>&1 | tee -a /tmp/build.log\n' +
+          '\n' +
+          '      # Lot poids (diagnostic, aucun verdict) : modules par paquet et par fichier du premier chargement (texte recopié dans\n' +
+          '      # les journaux du job : poids-rapport.log, publié sur ci-results), puis artefact « poids-analyse » (relevé complet,\n' +
+          "      # morceaux et manifeste) hors journaux-* : il n'est pas publié sur ci-results\n" +
+          '      - name: "Perf : relevé des modules (scripts/poids-rapport.mjs, diagnostic)"\n' +
+          "        if: ${{ !cancelled() && steps.build.outcome == 'success' }}\n" +
+          '        run: |\n' +
+          '          mkdir -p /tmp/poids /tmp/sortie\n' +
+          '          node scripts/poids-rapport.mjs --top 80 2>&1 | tee /tmp/poids/poids-rapport.txt || true\n' +
+          '          cp /tmp/poids/poids-rapport.txt /tmp/sortie/poids-rapport.log 2>/dev/null || true\n' +
+          '          cp .verify/poids-modules.tsv /tmp/poids/ 2>/dev/null || true\n' +
+          '          cp .verify/js-budget.tsv /tmp/poids/ 2>/dev/null || true\n' +
+          '          tar czf /tmp/poids/morceaux.tgz .next/app-build-manifest.json .next/build-manifest.json .next/static/chunks 2>/dev/null || true\n' +
+          '      - name: "Perf : déposer le relevé des modules (artefact poids-analyse)"\n' +
+          "        if: ${{ !cancelled() && steps.build.outcome == 'success' }}\n" +
+          '        uses: actions/upload-artifact@v4\n' +
+          '        with:\n' +
+          '          name: poids-analyse\n' +
+          '          path: /tmp/poids/\n' +
+          '          if-no-files-found: warn\n' +
+          '          retention-days: 14\n' +
+          '\n' +
+          '      - *e2e-seed\n' +
+          '      - *e2e-start\n' +
+          '\n' +
+          '      - name: "Perf : connexion des rôles de démonstration (EV_E2E_PHASES=connexion)"\n' +
+          '        id: connexion-perf\n' +
+          "        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.e2e-start.outcome == 'success' }}\n" +
+          '        timeout-minutes: 10\n' +
+          '        env:\n' +
+          '          EV_E2E_PHASES: connexion\n' +
+          '        run: |\n' +
+          '          . /tmp/etape.sh connexion\n' +
+          '          set -o pipefail\n' +
+          '          npm run e2e 2>&1 | tee /tmp/e2e.log\n' +
+          '\n' +
+          "      # BRANCHE JETABLE (reproduction des rouges de l'option A, jamais fusionnée) : trois tests ciblés, traces, journal du\n" +
+          '      # navigateur (EV_REPRO_CONSOLE) dans le journal du job\n' +
+          '      - name: "Repro poids 2 : vignette hors ligne, terrain n° 1, fumée (traces, journal du navigateur)"\n' +
+          '        id: perf-mobile-rapide\n' +
+          "        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.e2e-start.outcome == 'success' }}\n" +
+          '        timeout-minutes: 50\n' +
+          '        env:\n' +
+          "          EV_REPRO_CONSOLE: '1'\n" +
+          '        run: |\n' +
+          '          mkdir -p /tmp/sortie/repro\n' +
+          '          echo "═══ repro : terrain n° 1 ═══" | tee -a /tmp/e2e.log\n' +
+          '          npm run e2e -- --project=terrain -g "téléphone en avance de 5 min" --trace on 2>&1 | tee -a /tmp/e2e.log || true\n' +
+          '          echo "═══ repro : capture billet en vignette hors ligne ═══" | tee -a /tmp/e2e.log\n' +
+          '          npm run e2e -- --project=mobile -g billet-vignette-hors-ligne --trace on 2>&1 | tee -a /tmp/e2e.log || true\n' +
+          '          echo "═══ repro : fumée ═══" | tee -a /tmp/e2e.log\n' +
+          '          npm run e2e -- --project=fumee -g piloter --repeat-each=3 --trace on 2>&1 | tee -a /tmp/e2e.log || true\n' +
+          `          find test-results -name 'trace.zip' | while read f; do cp "$f" "/tmp/sortie/repro/$(echo "$f" | tr '/ ' '__')"; done\n` +
+          '          ls -la /tmp/sortie/repro | tee -a /tmp/e2e.log\n' +
+          `          find test-results -name 'error-context.md' | while read f; do echo "═══ $f ═══"; head -c 6000 "$f"; echo; done >> /tmp/e2e.log || true\n` +
+          '\n' +
+          '      - *diagnostic\n' +
+          '      - *annotations\n' +
+          '\n' +
+          '      - name: Rassembler les mesures et le poids JavaScript\n' +
+          '        if: always()\n' +
+          '        run: |\n' +
+          '          mkdir -p /tmp/sortie\n' +
+          '          W="$GITHUB_WORKSPACE"\n' +
+          '          if [ -f "$W/.verify/js-budget.tsv" ]; then cp "$W/.verify/js-budget.tsv" /tmp/sortie/js-budget.tsv; fi\n' +
+          '          if [ -d "$W/.e2e-captures/perf" ]; then\n' +
+          '            mkdir -p /tmp/sortie/perf\n' +
+          `            find "$W/.e2e-captures/perf" -maxdepth 1 -type f \\( -name '*.tsv' -o -name '*.txt' -o -name 'lighthouse*.json' -o -name 'lighthouse*.json.gz' -o -name 'profil-*.cpuprofile.gz' \\) -exec cp {} /tmp/sortie/perf/ \\;\n` +
+          '          fi\n' +
+          '\n' +
+          '      - *rassembler\n' +
+          '      - *deposer\n' +
+          '\n' +
+          '  # ── Verdict : vert seulement si tout est vert ; seul job qui publie sur ci-results ───────────────────────────────'
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual: |-
+        
+          perf:
+            name: perf (mesure mobile seule, mode rapide)
+            needs: mode
+            if: ${{ needs.mode.outputs.rapide == '1' && needs.mode.outputs.perf == '1' }}
+            runs-on: ubuntu-latest
+            timeout-minutes: 60
+            # Lot poids : relevé des modules de chaque morceau du navigateur (scripts/poids-modules.mjs), lecture seule du graphe
+            env:
+              EV_ANALYSE_POIDS: '1'
+            outputs:
+              build: ${{ steps.build.outcome }}
+              js_budget: ${{ steps.js-budget-perf.outcome }}
+              perf_mobile: ${{ steps.perf-mobile-rapide.outcome }}
+            steps:
+              - *horodatage
+              - *checkout
+              - *supabase-cli
+              - *e2e-jwt
+              - *supabase-start-lance
+              - *node
+              - *npm-ci
+              - *supabase-start-attente
+              - *env-test
+              - *e2e-env
+              - *e2e-pw
+              - *e2e-pw-cache
+              - *e2e-chromium
+              - *e2e-seed-lance
+              - *build
+        
+              - name: "Perf : poids JavaScript (scripts/verify.mjs --etapes js-budget)"
+                id: js-budget-perf
+                if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+                run: |
+                  . /tmp/etape.sh js-budget
+                  set -o pipefail
+                  node scripts/verify.mjs --etapes js-budget 2>&1 | tee -a /tmp/build.log
+        
+              # Lot poids (diagnostic, aucun verdict) : modules par paquet et par fichier du premier chargement (texte recopié dans
+              # les journaux du job : poids-rapport.log, publié sur ci-results), puis artefact « poids-analyse » (relevé complet,
+              # morceaux et manifeste) hors journaux-* : il n'est pas publié sur ci-results
+              - name: "Perf : relevé des modules (scripts/poids-rapport.mjs, diagnostic)"
+                if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+                run: |
+                  mkdir -p /tmp/poids /tmp/sortie
+                  node scripts/poids-rapport.mjs --top 80 2>&1 | tee /tmp/poids/poids-rapport.txt || true
+                  cp /tmp/poids/poids-rapport.txt /tmp/sortie/poids-rapport.log 2>/dev/null || true
+                  cp .verify/poids-modules.tsv /tmp/poids/ 2>/dev/null || true
+                  cp .verify/js-budget.tsv /tmp/poids/ 2>/dev/null || true
+                  tar czf /tmp/poids/morceaux.tgz .next/app-build-manifest.json .next/build-manifest.json .next/static/chunks 2>/dev/null || true
+              - name: "Perf : déposer le relevé des modules (artefact poids-analyse)"
+                if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+                uses: actions/upload-artifact@v4
+                with:
+                  name: poids-analyse
+                  path: /tmp/poids/
+                  if-no-files-found: warn
+                  retention-days: 14
+        
+              - *e2e-seed
+              - *e2e-start
+        
+              - name: "Perf : connexion des rôles de démonstration (EV_E2E_PHASES=connexion)"
+                id: connexion-perf
+                if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.e2e-start.outcome == 'success' }}
+                timeout-minutes: 10
+                env:
+                  EV_E2E_PHASES: connexion
+                run: |
+                  . /tmp/etape.sh connexion
+                  set -o pipefail
+                  npm run e2e 2>&1 | tee /tmp/e2e.log
+        
+              # BRANCHE JETABLE (reproduction des rouges de l'option A, jamais fusionnée) : trois tests ciblés, traces, journal du
+              # navigateur (EV_REPRO_CONSOLE) dans le journal du job
+              - name: "Repro poids 2 : vignette hors ligne, terrain n° 1, fumée (traces, journal du navigateur)"
+                id: perf-mobile-rapide
+                if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.e2e-start.outcome == 'success' }}
+                timeout-minutes: 50
+                env:
+                  EV_REPRO_CONSOLE: '1'
+                run: |
+                  mkdir -p /tmp/sortie/repro
+                  echo "═══ repro : terrain n° 1 ═══" | tee -a /tmp/e2e.log
+                  npm run e2e -- --project=terrain -g "téléphone en avance de 5 min" --trace on 2>&1 | tee -a /tmp/e2e.log || true
+                  echo "═══ repro : capture billet en vignette hors ligne ═══" | tee -a /tmp/e2e.log
+                  npm run e2e -- --project=mobile -g billet-vignette-hors-ligne --trace on 2>&1 | tee -a /tmp/e2e.log || true
+                  echo "═══ repro : fumée ═══" | tee -a /tmp/e2e.log
+                  npm run e2e -- --project=fumee -g piloter --repeat-each=3 --trace on 2>&1 | tee -a /tmp/e2e.log || true
+                  find test-results -name 'trace.zip' | while read f; do cp "$f" "/tmp/sortie/repro/$(echo "$f" | tr '/ ' '__')"; done
+                  ls -la /tmp/sortie/repro | tee -a /tmp/e2e.log
+                  find test-results -name 'error-context.md' | while read f; do echo "═══ $f ═══"; head -c 6000 "$f"; echo; done >> /tmp/e2e.log || true
+        
+              - *diagnostic
+              - *annotations
+        
+              - name: Rassembler les mesures et le poids JavaScript
+                if: always()
+                run: |
+                  mkdir -p /tmp/sortie
+                  W="$GITHUB_WORKSPACE"
+                  if [ -f "$W/.verify/js-budget.tsv" ]; then cp "$W/.verify/js-budget.tsv" /tmp/sortie/js-budget.tsv; fi
+                  if [ -d "$W/.e2e-captures/perf" ]; then
+                    mkdir -p /tmp/sortie/perf
+                    find "$W/.e2e-captures/perf" -maxdepth 1 -type f \( -name '*.tsv' -o -name '*.txt' -o -name 'lighthouse*.json' -o -name 'lighthouse*.json.gz' -o -name 'profil-*.cpuprofile.gz' \) -exec cp {} /tmp/sortie/perf/ \;
+                  fi
+        
+              - *rassembler
+              - *deposer
+        
+          # ── Verdict : vert seulement si tout est vert ; seul job qui publie sur ci-results ───────────────────────────────
+      operator: 'match'
+      stack: |-
+        TestContext.<anonymous> (/home/runner/work/event-village/event-village/tests/schema/design1e-ci-perf.test.ts:38:16)
+        Test.runInAsyncScope (node:async_hooks:214:14)
+        Test.run (node:internal/test_runner/test:1047:25)
+        Suite.processPendingSubtests (node:internal/test_runner/test:744:18)
+        Test.postRun (node:internal/test_runner/test:1173:19)
+        Test.run (node:internal/test_runner/test:1101:12)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: profil processeur : diagnostic du job perf seulement, après la mesure, hors verdict
+    not ok 4 - profil processeur : diagnostic du job perf seulement, après la mesure, hors verdict
+      ---
+      duration_ms: 1.457147
+      type: 'test'
+      location: '/home/runner/work/event-village/event-village/tests/schema/design1e-ci-perf.test.ts:2:2776'
+      failureType: 'testCodeFailure'
+      error: 'profil lancé après la mesure'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: true
+      actual: false
+      operator: '=='
+      stack: |-
+        TestContext.<anonymous> (/home/runner/work/event-village/event-village/tests/schema/design1e-ci-perf.test.ts:46:16)
+        Test.runInAsyncScope (node:async_hooks:214:14)
+        Test.run (node:internal/test_runner/test:1047:25)
+        Suite.processPendingSubtests (node:internal/test_runner/test:744:18)
+        Test.postRun (node:internal/test_runner/test:1173:19)
+        Test.run (node:internal/test_runner/test:1101:12)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: au run complet, la mesure reste dans le job e2e (étape bloquante inchangée)
+    ok 5 - au run complet, la mesure reste dans le job e2e (étape bloquante inchangée)
+      ---
+      duration_ms: 0.225941
+      type: 'test'
+      ...
+    # Subtest: requis par le verdict quand il est demandé ; mesures publiées aux mêmes noms
+    ok 6 - requis par le verdict quand il est demandé ; mesures publiées aux mêmes noms
+      ---
+      duration_ms: 0.191138
+      type: 'test'
+      ...
+    # Subtest: seuils et calibration inchangés (90, 2,5 s, 0,1, 200 ms ; ×4 pour un indice de 2 000 ; 5 passages)
+    ok 7 - seuils et calibration inchangés (90, 2,5 s, 0,1, 200 ms ; ×4 pour un indice de 2 000 ; 5 passages)
+      ---
+      duration_ms: 1.334332
+      type: 'test'
+      ...
+    1..7
+not ok 1 - design 1e — mesure mobile en mode rapide (ci-perf)
+  ---
+  duration_ms: 6.555062
+  type: 'suite'
+  location: '/home/runner/work/event-village/event-village/tests/schema/design1e-ci-perf.test.ts:2:1228'
+  failureType: 'subtestsFailed'
+  error: '2 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 7
+# suites 1
+# pass 5
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 35.972651
