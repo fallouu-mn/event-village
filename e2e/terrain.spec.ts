@@ -1007,6 +1007,25 @@ test('12. clôture de caisse avec écart, sans réponse imposée : refus 400, é
     }
 });
 
+/**
+ * Lot « poids 2 » (run 874) : billet ouvert dans le carrousel de Mes billets sans course avec l'accrochage du défilement.
+ * Le carrousel déplie lui-même le billet qui devient la position courante : faire défiler la vignette jusqu'à l'écran
+ * (ce que fait le clic) peut la remplacer par la carte pendant le clic. Ici : place du billet ramenée à l'écran, puis
+ * vignette touchée seulement si elle est encore là ; on attend ensuite la carte et son état « available ».
+ */
+async function openWalletTicketOffline(page: Page, ticketId: string, ticketNumber: string): Promise<void> {
+    const slot = page.locator(`[data-wallet-key="${ticketId}"]`);
+    await expect(slot, `place du billet ${ticketNumber} dans le carrousel`).toHaveCount(1, { timeout: 45_000 });
+    await slot.scrollIntoViewIfNeeded();
+    const thumb = slot.locator('[data-ev-ticket-thumb]').getByRole('button');
+    await expect.poll(async () => (await thumb.count()) === 0 || (await thumb.isVisible()), { timeout: 5_000 }).toBe(true);
+    if (await thumb.count() > 0) await thumb.click();
+    const card = ticketCard(page, ticketNumber);
+    await expect(card, `carte du billet ${ticketNumber} dans Mes billets`).toBeVisible({ timeout: 45_000 });
+    await expect(card.locator('[data-ev-offline-state]'), `indicateur hors ligne de la carte ${ticketNumber} : « available » attendu`)
+        .toHaveAttribute('data-ev-offline-state', 'available', { timeout: 45_000 });
+}
+
 // ── 13. Lot « poids 2 » : page hors ligne sans réseau, client Supabase chargé plus tard ─────────────────────────────
 
 test('13. réseau coupé : billet affiché, aucun script en échec, client Supabase jamais demandé hors ligne, chargé au retour du réseau', async ({ browser }, testInfo) => {
@@ -1018,7 +1037,7 @@ test('13. réseau coupé : billet affiché, aucun script en échec, client Supab
         const ticket = ev.tickets[0];
         const client = await s.open('fumee-client', { serviceWorkers: 'allow' });
         await client.page.goto('/tickets');
-        await expectOfflineAvailable(client.page, ticket.number);
+        await openWalletTicketOffline(client.page, ticket.id, ticket.number);
 
         // Le client Supabase (morceau « ev-supabase ») n'est pas dans le premier chargement : la page servie ne le cite pas
         // (les morceaux chargés plus tard sont ajoutés par webpack après coup, d'où la lecture du HTML servi)
