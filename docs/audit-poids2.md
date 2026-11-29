@@ -323,4 +323,6 @@ Correctifs du 29/11 (décisions de Fallou), tests de cette contre-vérification 
 | `cv-poids2-morceaux` | aucune fuite | **aucune fuite** | 904 |
 | N1 | — | commentaire corrigé | `245ff87aa` |
 
-Run complet final de la branche du lot : [[RUN_CV]].
+Run complet final de la branche du lot : **911** (`50de92fee`) : 671/671 suites (dont `cvpoids2-trous`, 24/24), responsive, budgets, mesure 96 / 97 / 98, e2e vert
+sauf la recette, acte 4 : erreur React n° 418 connue (Explorer, deux champs de recherche), arrêt sans relance (consigne).
+L'e2e `cv-poids2` ne fait pas partie du job e2e (phase à la demande) : sa preuve est le run 904 (6/6)..

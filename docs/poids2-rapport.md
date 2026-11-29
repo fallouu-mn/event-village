@@ -415,4 +415,34 @@ ajout des contrôles `channelMessage` et `retryDelayMs`. **Ajoutés** : `tests/s
 
 **Runs** : 904 (`2cfc7df66`, rapide) : 15/15 suites (banc de l'audit, 5 audits, suites de la session et du hors-ligne),
 typecheck, lint, e2e de l'audit 6/6 (T4 vert), morceaux « aucune fuite » ; mesure mobile **faussée** (machine trop rapide,
-indice ≈ 3 050, trois tentatives : sans rapport avec le code). Run complet final : [[RUN_CV]].
+indice ≈ 3 050, trois tentatives : sans rapport avec le code). Run complet final : **911** (`50de92fee`, `main` 19cff4991 fusionné) — rouge **seulement** sur l'erreur React n° 418 connue ; arrêté sans
+relance, comme le demande la consigne :
+- 671/671 suites (4 lots), typecheck, lint, contrôle responsive 198 / 0 défaut, budgets (/ 152 829, fiche 161 227,
+  Mes billets 176 708, scanner 161 960, hors ligne 151 559, Explorer 163 507), mesure mobile **96 / 97 / 98**
+  dès la tentative 1 ;
+- e2e : connexion des 11 rôles, captures **783/783**, emails, dev-page, fumée, **terrain 15/15** (n° 13, et n° 14 :
+  « 14.1 jeton échu … billet gardé », « 14.2 cookie de session supprimé … billet gardé », « 14.3 signal du serveur : billet
+  effacé ; signal consommé : true »), PWA, déconnexion, connexion-course, fake-prod, perf ;
+- seul rouge : recette, acte 4 (« visiteur : recherche… ») — `getByLabel(/^rechercher un événement/i) resolved to 2
+  elements` sur Explorer, l'ancien champ du serveur et le nouveau : signature du n° 418 décrite au rapport stabilité
+  (run 775, avant ce lot). Les actes suivants sont sautés (même projet).
+
+Run complet précédent **906** (`19ff10fc8`) : 670/671 — `design1c-responsive` rouge, causé par la reprise de
+`scripts/e2e/run-e2e.mjs` de la contre-vérification (ligne `PAR_DEFAUT` réécrite, lue mot pour mot par ce test), corrigé
+en `50de92fee` sans changer d'assertion ; e2e rouge seulement sur la capture intermittente `pilotage-apercu`
+(`document-title`, ×3) ; mesure 94 / 95 / 97.
+
+**Point d'attention (à trancher, rien n'a été relancé ni changé pour lui).** Les deux constats « connus » sortent plus
+souvent sur cette branche que sur les autres, relevé des e2e de ci-results (runs 852 à 911) :
+
+| Constat | `poids/lot2` (runs complets 870, 874, 877, 906, 911) | autres branches (12 runs complets) |
+|---|---|---|
+| n° 418 sur Explorer (deux champs de recherche, recette acte 4) | 2 (874, 911) | 0 |
+| capture `pilotage-apercu` sans `<title>` | 3 (870, 874, 906) | 2 (`lot12e/statistiques` 872, 883) |
+
+Hypothèse (non prouvée) : le défaut de React se déclenche quand une limite `Suspense` reçoit une mise à jour avant la
+fin de son hydratation. Avant ce lot, la première annonce de session arrivait après l'initialisation d'auth-js ; elle
+arrive désormais, d'après le cookie, dès l'effet d'AuthProvider, pendant l'hydratation des parties encore en flux, ce
+qui la rapproche de la fenêtre du défaut. Piste proposée, non faite : annoncer la session du cookie après la fin de
+l'hydratation (tâche suivante ou moment libre), sans rien changer d'autre ; ou attendre le lot Next 16, qui corrige le
+défaut (0 erreur sur 576 chargements de stress)..
