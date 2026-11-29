@@ -517,4 +517,8 @@ du test. L'écart `20261231` / `20270110` reste à trancher par Fallou (rapport 
 
 - Aucun correctif : la contre-vérification n'écrit que des tests rouges.
 - Le cas antidaté (T6) n'a été lancé que devant les deux gardes et les six tests bornés, pas devant toute la CI.
-- RUN_RAPIDE
+- **Run rapide non lancé.** La branche imposée `cv/lot13-0` ne correspond à aucun motif `push` de `verify.yml` (`cv/**`
+  absent), et `gh` n'est pas installé sur le poste. Le commit de tête porte la ligne `ci-rapide: tests/audit/cv13-0-trous.test.ts` :
+  un déclenchement manuel (Actions → verify → Run workflow → branche `cv/lot13-0`) suffit. Résultat attendu : typecheck et
+  lint verts (contrôle de types du fichier fait en local : 0 erreur), suite rouge avec 29 échecs et 15 réussites.
+- Le contrôle de types complet (`tsc --noEmit`) manque de mémoire sur le poste ; seul le fichier ajouté a été contrôlé.
