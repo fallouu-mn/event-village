@@ -71,10 +71,11 @@ tests d'audit, à condition de ne perdre aucune protection.
      Billetterie au Sénégal ») : **absents du code** (§ 4.3).
 
 6. **Tests modifiés :** les six tests ci-dessus (fenêtres seules), et `tests/parcours/partenaire-lot7.test.ts`, où un test
-   a été ajouté après les lignes 837-850 sans rien changer d'autre. Dans `tests/audit/` et `tests/audit-auth/`, aucune
+   a été ajouté, dans un bloc à lui en fin de fichier, sans rien changer d'autre (aucune ligne existante décalée : run
+   858, § 7.2). Dans `tests/audit/` et `tests/audit-auth/`, aucune
    autre ligne n'est modifiée. Les nouveaux fichiers de `tests/audit/` sont les trois tests du lot.
 
-7. **Runs :** run rapide 857 vert (tête `218e80dd6` : typecheck, lint, 11 suites sur 11, dont les 25 cas de la preuve) ; run complet : [[COMPLET]].
+7. **Runs :** run rapide 857 vert (tête `218e80dd6` : typecheck, lint, 11 suites sur 11, dont les 25 cas de la preuve) ; run complet 858 rouge (une faute du lot, corrigée, et l'erreur React 418 connue, hors lot) ; **run complet 866 entièrement vert** (tête `18ef5fef2` : 667 suites sur 667, e2e, responsive sans défaut, mesure mobile 93/92/91, budgets JS OK).
 
 ---
 
@@ -443,7 +444,7 @@ est « de la part d’Event Village », et le bloc disparaît sans ligne active.
 
 - Aucun test ne citait les anciens textes. Les lignes 837-850 de `tests/parcours/partenaire-lot7.test.ts` contrôlent la
   structure de la page d'abonnement (pourcentage servi, offres, état vide, `ErrorState`) et restent vertes sans changement.
-- **Ajout** après la ligne 850 : le test « abonnement : fin d’essai sans renvoi au support pour choisir une offre ; page
+- **Ajout**, dans un bloc à lui en fin de fichier (`describe('lot 13-0 — textes de l’espace pro')`) : le test « abonnement : fin d’essai sans renvoi au support pour choisir une offre ; page
   pro sans « présentation publique » ». Il vérifie que les nouveaux textes sont présents et que les anciennes promesses
   ont disparu. Vert avec les nouveaux textes, rouge avec les anciens (pages remises pour un moment dans leur état de
   `main`) :
@@ -525,7 +526,75 @@ entier.
 
 ### 7.2 Run complet
 
-[[COMPLET-DETAIL]]
+#### Run complet 858 (id 46203164935, tête `d080410dc`) — rouge, deux causes
+
+```
+job_status=failure
+build=success
+js_budget=success
+e2e_seed=success
+e2e=success
+perf_mobile=success
+controle_lots=echec
+responsive=failure
+perf_mobile_mesure=ok
+job_tests-1=resultat:failure   job_tests-2/3/4=resultat:success
+TOTAL : 667 suite(s) — 666 réussie(s), 1 en échec, 0 expirée(s)
+tests/schema/recette-matrice.test.ts                          FAIL     453ms     1
+```
+
+1. **`recette-matrice` (8.3 a), faute du lot :**
+   `"la ligne n'ouvre pas un test : tests/parcours/partenaire-lot7.test.ts:899"`. Mon test, inséré après la ligne 850,
+   décalait les lignes que `docs/recette-billetterie.md` cite par leur numéro. Je ne l'avais pas lancé en local. Correctif
+   `18ef5fef2` : le test est déplacé dans un bloc à lui en fin de fichier, et aucune ligne existante ne bouge (diff avec
+   `main` : 14 lignes ajoutées, aucune retirée). `recette-matrice` local : `ℹ pass 21 / ℹ fail 0`.
+2. **Responsive, hors lot :**
+   `erreur d'hydratation sur org-tables-modification à 768 px : exception sur /partner/tables/edition/… : Error: Minified React error #418`
+   (thème sombre, 1 défaut sur 198 résultats). C'est le défaut React connu de Next 15.5, laissé au lot Next 16 (rapport
+   du lot stabilité) ; il est intermittent. Ce lot ne touche ni cette page ni ses composants.
+
+#### Run complet 866 (id 46207856839, tête `18ef5fef2`)
+
+Fichiers bruts : `ci-results/runs/866-46207856839/run.txt`, `verify.log`, `responsive.txt`, `perf-mobile.log`,
+`js-budget.tsv`.
+
+```
+job_status=success
+build=success
+js_budget=success
+e2e_seed=success
+e2e=success
+perf_mobile=success
+controle_lots=ok
+lots=4
+responsive=success
+perf_mobile_mesure=ok
+perf_mobile_tentatives=1
+mode=complet
+job_elapsed_s=3078
+TOTAL : 667 suite(s) — 667 réussie(s), 0 en échec, 0 expirée(s)
+tests/audit/lot13-0-argent-general.test.ts                    PASS     855ms     0
+tests/audit/lot13-0-bornes.test.ts                            PASS     25.0s     0
+tests/audit/lot13-0-recopies-generales.test.ts                PASS     757ms     0
+tests/parcours/f4-recopies.test.ts                            PASS     1.6s      0
+tests/parcours/partenaire-lot7.test.ts                        PASS     9.8s      0
+tests/schema/recette-matrice.test.ts                          PASS     605ms     0
+Contrôle responsive : 198 résultat(s) (page × thème), 0 défaut(s) bloquant(s).
+  OK — score Lighthouse mobile : médiane 93 sur 5 passage(s) [91 ; 93 ; 93 ; 91 ; 95] (seuil ≥ 90)
+  OK — score Lighthouse mobile : médiane 92 sur 5 passage(s) [90 ; 94 ; 93 ; 91 ; 92] (seuil ≥ 90)
+  OK — score Lighthouse mobile : médiane 91 sur 5 passage(s) [89 ; 94 ; 90 ; 91 ; 93] (seuil ≥ 90)
+  OK — réaction au toucher (mesure témoin : de l'appui à l'image qui suit le clic) : 95 ms (seuil < 200 ms)
+route	fichiers	octets_gzip	octets_bruts	budget	statut
+/	18	215768	729739	226342	OK
+/events/[id]	18	225640	761354	233316	OK
+/tickets	19	240684	811579	250417	OK
+/controller/scanner	16	225483	765371	234911	OK
+/billet/hors-ligne	15	214382	731131	224268	OK
+/explore	19	226395	760245	235712	OK
+```
+
+Poids : les pages budgétées n'ont pas bougé de façon notable par rapport au run 834 de `main` (/ 215 741 → 215 768 ;
+fiche 225 589 → 225 640). Le lot ne touche aucune page budgétée.
 
 ## 8. Points ouverts
 
