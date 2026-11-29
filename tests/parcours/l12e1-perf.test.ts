@@ -206,18 +206,21 @@ describe('Lot 12e-1 — performance sur un an', () => {
                 assert.ok(m <= k.limit, `${k.label} : ${m} ms > ${k.limit} ms`);
             }
             for (const line of report) console.log(line);
-            // Égalité sur la graine : ventes de la partenaire = grand livre, sur l'année
+            // Égalité sur la graine : ventes et reprises de la partenaire = grand livre, sur la MÊME période (bornes de Dakar =
+            // UTC). Run 878 : sans bornes, la somme comptait les reprises datées du lendemain (remboursement 30 minutes après
+            // une commande reçue en fin de dernier jour), hors de la période des statistiques
+            const from = `${yearAgo}T00:00:00Z`;
+            const to = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString();
             const fullYear = (await c.query<{ r: Record<string, unknown> }>(`SELECT public.order_stats_partner($1::jsonb) AS r`,
                 [{ actor_id: P.userId, period: 'DATES', from: yearAgo, to: today }])).rows[0].r.figures as Record<string, number>;
             const ledger = (await c.query<{ v: string; r: string }>(`
                 SELECT COALESCE(sum(amount) FILTER (WHERE entry_type = 'VENTE'), 0)::text AS v, COALESCE(-sum(amount) FILTER (WHERE entry_type = 'REMBOURSEMENT'), 0)::text AS r
-                  FROM public.finance_ledger WHERE partner_id = $1 AND account_kind = 'ORGANISATEUR' AND source_key LIKE 'PERF-%'`, [P.partnerId])).rows[0];
+                  FROM public.finance_ledger WHERE partner_id = $1 AND account_kind = 'ORGANISATEUR' AND source_key LIKE 'PERF-%'
+                   AND created_at >= $2::timestamptz AND created_at < $3::timestamptz`, [P.partnerId, from, to])).rows[0];
             assert.deepEqual([Number(fullYear.online_sales), Number(fullYear.taken_back)], [Number(ledger.v), Number(ledger.r)]);
             assert.equal(Number(fullYear.orders), 24_000);
 
             // Plans d'exécution des requêtes principales (partenaire sur un an, plateforme sur un an)
-            const from = `${yearAgo}T00:00:00Z`;
-            const to = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString();
             const explain = async (label: string, sql: string, params: unknown[]) => {
                 const rows = (await c.query<{ 'QUERY PLAN': string }>(`EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING OFF) ${sql}`, params)).rows;
                 console.log(`[PERF-L12E1] plan — ${label}\n${rows.map((r) => `    ${r['QUERY PLAN']}`).join('\n')}`);
