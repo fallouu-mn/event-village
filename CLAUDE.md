@@ -26,6 +26,9 @@ Un `INSERT`, `UPDATE` ou `DELETE` sur `finance_ledger`, `payments`, `cashouts`, 
 - n'est permis que **dans une fonction** inscrite dans `tests/helpers/ecritures-argent.ts` : fichier, fonction, table,
   raison. Une recopie d'une fonction qui écrit déjà de l'argent s'inscrit aussi ;
 - n'est jamais permis hors fonction (instruction directe d'une migration, bloc `DO`).
+- Toute écriture d'argent construite en SQL dynamique (EXECUTE) est interdite dans les lots ; si elle est indispensable,
+  elle est déclarée au registre et signalée en tête du rapport. (La garde ne lit pas le SQL dynamique : la
+  contre-vérification de chaque lot le cherche.)
 
 ## 3. Pour les deux registres
 
