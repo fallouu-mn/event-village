@@ -48,6 +48,10 @@ before(async () => {
         products[v] = [];
         for (let k = 0; k < 8; k += 1) products[v].push(await newProduct(owner, v, { price: 1_000 + k * 500, name: `Plat perf ${k + 1}` }));
     }
+    // Établissements sans aucune commande (fermés aux commandes) : la base du run complet en compte des dizaines (run 872),
+    // cas où l'ancienne liste des filtres parcourait toutes les commandes pour chacun
+    const { newVenue } = await import('./l11a-helpers');
+    for (let i = 0; i < 30; i += 1) await newVenue(Q, {});
     const { service } = await import('./l12a-helpers');
     const admin = await newBuyer('l12e1-perf-admin');
     const { error } = await service.from('user_roles').upsert([{ user_id: admin.userId, role: 'SUPERADMIN' }], { onConflict: 'user_id,role' });
@@ -243,9 +247,19 @@ describe('Lot 12e-1 — performance sur un an', () => {
                 assert.doesNotMatch(plan, /Seq Scan on (orders|finance_ledger)/, `${label} sur 30 jours : aucun parcours complet`);
             }
             // Requêtes propres à l'administration (temps à part, run 862) : filtres et établissements à surveiller
-            await explain('filtres de l’administration (partenaires et établissements qui prennent des commandes)', `
+            // Run 872 : l'ancien EXISTS par établissement parcourait toutes les commandes (1,5 s) ; parcours en sauts de l'index
+            const filters = await explain('filtres de l’administration (partenaires et établissements qui prennent des commandes)', `
+                WITH RECURSIVE used AS (
+                    (SELECT o.venue_id FROM public.orders o WHERE o.venue_id IS NOT NULL ORDER BY o.venue_id LIMIT 1)
+                    UNION ALL
+                    SELECT (SELECT o.venue_id FROM public.orders o WHERE o.venue_id > u.venue_id ORDER BY o.venue_id LIMIT 1)
+                      FROM used u WHERE u.venue_id IS NOT NULL
+                )
                 SELECT count(*) FROM public.partners pa JOIN public.venues ve ON ve.partner_id = pa.id
-                 WHERE ve.orders_open OR EXISTS (SELECT 1 FROM public.orders o WHERE o.venue_id = ve.id LIMIT 1)`, []);
+                 WHERE ve.orders_open OR ve.id IN (SELECT u.venue_id FROM used u WHERE u.venue_id IS NOT NULL)`, []);
+            assert.doesNotMatch(filters, /Seq Scan on orders/, 'filtres : aucun parcours complet des commandes');
+            const filtersMs = Number(/Execution Time: ([\d.]+) ms/.exec(filters)?.[1] ?? 'NaN');
+            assert.ok(filtersMs < 200, `filtres : ${filtersMs} ms`);
             for (const [label, sql, params] of [
                 ['établissements à surveiller, plateforme, un an', 'SELECT private.order_stats_watch(NULL, NULL, $1::timestamptz, $2::timestamptz, 20)', [from, to]],
                 ['chiffres clés, plateforme, un an', 'SELECT private.order_stats_figures(NULL, NULL, $1::timestamptz, $2::timestamptz)', [from, to]],

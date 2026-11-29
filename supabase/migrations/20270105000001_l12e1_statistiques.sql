@@ -515,11 +515,19 @@ BEGIN
     v_to := (v_per->>'to_ts')::timestamptz;
     v_cur := private.order_stats_figures(v_partner, v_venue, v_from, v_to);
     v_prev := private.order_stats_figures(v_partner, v_venue, (v_per->>'previous_from_ts')::timestamptz, (v_per->>'previous_to_ts')::timestamptz);
+    -- Établissements qui ont déjà reçu une commande : parcours « en sauts » de idx_orders_venue_id (une recherche par
+    -- établissement distinct ; un EXISTS par établissement parcourait toutes les commandes pour un établissement qui n'en a
+    -- aucune : 1,5 s sur 120 000 commandes, run 872)
+    WITH RECURSIVE used AS (
+        (SELECT o.venue_id FROM public.orders o WHERE o.venue_id IS NOT NULL ORDER BY o.venue_id LIMIT 1)
+        UNION ALL
+        SELECT (SELECT o.venue_id FROM public.orders o WHERE o.venue_id > u.venue_id ORDER BY o.venue_id LIMIT 1)
+          FROM used u WHERE u.venue_id IS NOT NULL
+    )
     SELECT COALESCE(jsonb_agg(jsonb_build_object('id', ve.id, 'name', ve.name) ORDER BY ve.name, ve.id), '[]'::jsonb) INTO v_venues
       FROM public.venues ve
      WHERE ve.partner_id = v_partner
-       -- LIMIT 1 : une recherche par l'index des commandes par établissement, jamais un parcours de toutes les commandes
-       AND (ve.orders_open OR EXISTS (SELECT 1 FROM public.orders o WHERE o.venue_id = ve.id LIMIT 1));
+       AND (ve.orders_open OR ve.id IN (SELECT u.venue_id FROM used u WHERE u.venue_id IS NOT NULL));
     RETURN jsonb_build_object(
         'ok', true,
         'scope', jsonb_build_object('partner_name', v_pname, 'venue_id', v_venue,
@@ -585,14 +593,20 @@ BEGIN
     v_cur := private.order_stats_figures(v_partner, v_venue, v_from, v_to);
     v_prev := private.order_stats_figures(v_partner, v_venue, (v_per->>'previous_from_ts')::timestamptz, (v_per->>'previous_to_ts')::timestamptz);
     -- Filtres : partenaires qui ont au moins un établissement ouvert aux commandes ou déjà commandé
+    -- (établissements déjà commandés : parcours « en sauts » de idx_orders_venue_id, comme pour la partenaire)
+    WITH RECURSIVE used AS (
+        (SELECT o.venue_id FROM public.orders o WHERE o.venue_id IS NOT NULL ORDER BY o.venue_id LIMIT 1)
+        UNION ALL
+        SELECT (SELECT o.venue_id FROM public.orders o WHERE o.venue_id > u.venue_id ORDER BY o.venue_id LIMIT 1)
+          FROM used u WHERE u.venue_id IS NOT NULL
+    )
     SELECT COALESCE(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'venues', x.venues) ORDER BY x.name, x.id), '[]'::jsonb)
       INTO v_filters
       FROM (SELECT pa.id, COALESCE(pa.commercial_name, pa.company_name) AS name,
                    jsonb_agg(jsonb_build_object('id', ve.id, 'name', ve.name) ORDER BY ve.name, ve.id) AS venues
               FROM public.partners pa
               JOIN public.venues ve ON ve.partner_id = pa.id
-             -- LIMIT 1 : une recherche par l'index des commandes par établissement, jamais un parcours de toutes les commandes
-             WHERE ve.orders_open OR EXISTS (SELECT 1 FROM public.orders o WHERE o.venue_id = ve.id LIMIT 1)
+             WHERE ve.orders_open OR ve.id IN (SELECT u.venue_id FROM used u WHERE u.venue_id IS NOT NULL)
              GROUP BY pa.id
              ORDER BY COALESCE(pa.commercial_name, pa.company_name), pa.id
              LIMIT 500) x;
