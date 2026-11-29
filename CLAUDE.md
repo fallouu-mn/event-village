@@ -1,36 +1,103 @@
 # Règles des lots — Event Village
 
-Règles ajoutées au lot 13-0 (28/11/2026). Elles valent pour toute migration à partir de `20261231` (lot 12e-1,
-correctifs urgents, lots 13 et suivants). Deux tests les vérifient à chaque run :
-`tests/audit/lot13-0-recopies-generales.test.ts` et `tests/audit/lot13-0-argent-general.test.ts`.
+Règles ajoutées au lot 13-0 (28/11/2026) et complétées au lot 13-0 bis (29/11/2026, trous de `docs/audit-lot13-0.md`).
+Elles valent pour toute migration à partir de `20261231` (lot 12e-1, correctifs urgents, lots 13 et suivants) **et pour
+toute migration absente du manifeste, quelle que soit sa date**. Tests qui les vérifient à chaque run :
+`tests/audit/lot13-0-recopies-generales.test.ts`, `tests/audit/lot13-0-argent-general.test.ts`,
+`tests/audit/lot13-0bis-manifeste.test.ts`, `tests/audit/lot13-0bis-registres.test.ts` (et, pour les preuves,
+`tests/audit/cv13-0-trous.test.ts`).
 
 ## 1. Registre des recopies déclarées
 
 Quand une migration redéfinit une fonction qui existe déjà :
 
 - partir de sa **dernière** définition (le dernier fichier de `supabase/migrations` qui la définit), jamais d'une plus ancienne ;
-- garder **chaque ligne** de cette dernière définition. Ajouter des lignes est libre ;
-- une ligne qui change ou disparaît s'inscrit dans `tests/helpers/recopies-declarees.ts` : fichier, fonction, ligne
-  d'origine recopiée telle quelle, nouvelle ligne (ou `null` si elle est retirée exprès), raison ;
-- pour une fonction d'argent (commissions, réglages, paiements, remboursements, retraits, relevés, commandes recopiées par
-  le 12d, file d'envoi des avis, ou toute fonction qui écrit une table d'argent), la raison est obligatoire ;
+- garder **chaque ligne** de cette dernière définition, **dans le même ordre**. Ajouter des lignes est libre (sauf
+  fonction d'argent, ci-dessous) ;
+- garder l'**en-tête** : paramètres et `DEFAULT`, `RETURNS`, `LANGUAGE`, volatilité, `SECURITY`, `STRICT`, chaque `SET`
+  (`search_path`…). Une ligne d'en-tête qui change se déclare comme une ligne du corps (par exemple
+  `ligneOrigine: 'SET search_path = public'`) ;
+- une ligne qui change, disparaît ou change de place s'inscrit dans `tests/helpers/recopies-declarees.ts`, **une entrée par
+  occurrence** : fichier, fonction, ligne d'origine recopiée telle quelle, nouvelle ligne (présente dans la recopie,
+  **absente** de l'ancienne définition ; pour une ligne seulement déplacée : la même ligne ; `null` si elle est retirée
+  exprès), raison, rapport. Une ligne coupée en plusieurs : une entrée par nouvelle ligne, les suivantes avec `suite: true` ;
+- **fonction d'argent** (liste de la garde, toute fonction qui écrit une table d'argent, ou qui appelle — même de loin —
+  une fonction qui en écrit une : les écrivains sont calculés par la garde) : toute redéfinition, **même par ajouts
+  seuls**, s'inscrit aussi à `REDEFINITIONS_ARGENT` (`tests/helpers/registres-gardes.ts`) ; chaque raison a au moins
+  quatre mots. Seule une recopie **identique** (en-tête et corps, commentaires et espaces mis à part) n'a rien à inscrire ;
+- une fonction **nouvelle** qui reprend au moins la moitié des lignes d'une fonction d'argent est traitée comme sa recopie :
+  `REDEFINITIONS_ARGENT` avec `source`, lignes perdues déclarées sous le nom de la fonction nouvelle ;
+- tout `ALTER FUNCTION` / `ALTER ROUTINE` / `ALTER PROCEDURE` sur une fonction déjà définie s'inscrit à `ALTER_FUNCTIONS` ;
 - **une seule** redéfinition d'une même fonction par lot. Le lot se lit dans le nom du fichier : le premier mot après
   l'horodatage (`20270110000001_l13c1_commissions.sql` → `l13c1`). Une correction après contre-vérification qui doit
   redéfinir encore la même fonction prend son propre mot (par exemple `l13c1cv`).
 
 ## 2. Registre des écritures d'argent
 
-Un `INSERT`, `UPDATE` ou `DELETE` sur `finance_ledger`, `payments`, `cashouts`, `refunds`, `withdrawals`,
-`referral_commissions`, `referral_commission_payouts` ou `finance_debts` :
+Tables d'argent : `finance_ledger`, `payments`, `cashouts`, `refunds`, `withdrawals`, `referral_commissions`,
+`referral_commission_payouts`, `finance_debts`, `sponsored_promotions`, `subscription_plans`, `platform_settings`,
+`event_cash_refund_marks`, `payment_webhook_events`, `order_items`, `orders` (pour `orders`, un `UPDATE` ne compte que s'il
+change une colonne de montant : `ORDERS_AMOUNT_COLUMNS` de `tests/helpers/sql-fonctions.ts`), et toute table créée et
+classée « argent ».
 
-- n'est permis que **dans une fonction** inscrite dans `tests/helpers/ecritures-argent.ts` : fichier, fonction, table,
-  raison. Une recopie d'une fonction qui écrit déjà de l'argent s'inscrit aussi ;
-- n'est jamais permis hors fonction (instruction directe d'une migration, bloc `DO`).
-- Toute écriture d'argent construite en SQL dynamique (EXECUTE) est interdite dans les lots ; si elle est indispensable,
-  elle est déclarée au registre et signalée en tête du rapport. (La garde ne lit pas le SQL dynamique : la
-  contre-vérification de chaque lot le cherche.)
+- Un `INSERT`, `UPDATE`, `DELETE`, `MERGE` ou `TRUNCATE` sur une table d'argent n'est permis que **dans une fonction**
+  inscrite dans `tests/helpers/ecritures-argent.ts` (fichier, fonction, table, raison, rapport). Une recopie d'une fonction
+  qui écrit déjà de l'argent s'inscrit aussi. Jamais hors fonction (instruction directe d'une migration, bloc `DO`).
+- La garde cherche aussi dans le texte brut : un commentaire qui cite une écriture (`-- UPDATE public.payments …`) donne un
+  rouge ; reformuler le commentaire.
+- Toute `CREATE TABLE` est classée dans `TABLES_CLASSEES` (argent ou non, raison, rapport).
+- Tout DDL qui nomme une table d'argent (`CREATE`/`DROP TRIGGER … ON`, `ALTER TABLE`, `CREATE`/`DROP RULE`, vue,
+  `INHERITS`, `PARTITION OF`, `LIKE`, `COPY`, `DROP TABLE`, `TRUNCATE`, `POLICY`, `GRANT`, `REVOKE`, `CREATE INDEX`)
+  s'inscrit dans `DDL_ARGENT`. Tout `U&"…"` / `U&'…'` est refusé, sans exception.
+- Tout appel d'un écrivain depuis une fonction nouvelle, ou ajouté par une recopie, s'inscrit dans `APPELS_ECRIVAINS`.
+- Tout `EXECUTE` (SQL dynamique ; hors `EXECUTE FUNCTION` des déclencheurs et `GRANT`/`REVOKE EXECUTE ON`) s'inscrit dans
+  `EXECUTE_DECLARES`, et une écriture d'argent en SQL dynamique reste interdite sauf nécessité signalée en tête du rapport.
+- Code TypeScript (`app/`, `lib/`, `supabase/functions/`) : un `.from('<table d'argent>')` suivi de `.insert`, `.update`,
+  `.upsert` ou `.delete` au-delà de l'inventaire figé (`tests/helpers/inventaire-ecritures-ts.ts`) s'inscrit dans
+  `ECRITURES_TS` ; une écriture retirée oblige à baisser l'inventaire (égalité exacte).
 
-## 3. Pour les deux registres
+## 3. Pour tous les registres
 
-- Chaque lot inscrit ses entrées et les **cite dans son rapport** ; sa contre-vérification les relit une à une.
-- Une entrée qui ne correspond plus à rien rend le test rouge : le registre reste exact.
+- Chaque lot inscrit ses entrées, avec le chemin de **son** rapport (`rapport: 'docs/<lot>-rapport.md'`), et les **cite
+  dans ce rapport** (nom de la fonction ou de la table, et nom du fichier) : un test le vérifie. Sa contre-vérification les
+  relit une à une.
+- Une entrée qui ne correspond plus à rien rend le test rouge : le registre reste exact. Les entrées d'un lot fusionné ne
+  changent plus, sauf pour être complétées (raison écrite au rapport).
+
+## 4. Manifeste des migrations
+
+- `tests/helpers/manifeste-migrations.ts` liste chaque migration fusionnée dans main avec son empreinte sha256. Une
+  migration listée n'est **jamais** modifiée ni retirée : toute correction passe par une migration nouvelle.
+- Toute migration nouvelle a un horodatage **strictement supérieur** au plus grand du manifeste, et un nom
+  `^\d{14}_[a-z0-9]+_[a-z0-9_]+\.sql$` (seules les douze `0001` à `0012` y échappent). Deux lots en parallèle : celui qui
+  fusionne le second renumérote ses migrations au-dessus de celles du premier.
+- **Chaque lot ajoute ses fichiers au manifeste dans son commit de fusion dans main**, jamais avant (le test du manifeste
+  affiche la ligne à recopier pour chaque fichier nouveau). Sa contre-vérification relit l'ajout.
+
+## 5. Portée exacte des gardes, et ce qui reste à vérifier à la main
+
+Les gardes lisent **les fichiers `.sql` de `supabase/migrations`** (tout préfixe numérique, comme le CLI de Supabase) et,
+pour l'argent seulement, le code TypeScript de `app/`, `lib/`, `supabase/functions/`. Elles jugent les fichiers à partir de
+`20261231` et ceux absents du manifeste. Elles ne voient pas :
+
+- le **SQL dynamique** au-delà du mot `EXECUTE` (inscrit, il n'est plus lu) : la contre-vérification relit chaque `EXECUTE`
+  inscrit et la chaîne qu'il exécute ;
+- une écriture TypeScript dont la table est dans une variable, ou une requête coupée en deux instructions
+  (`const q = db.from('payments'); q.update(…)`), un appel `rpc` (la garde des migrations juge la fonction appelée) ;
+- l'**effet** d'une ligne : une ligne ajoutée dans une fonction ordinaire (non argent) est libre ; une recopie identique
+  d'une fonction d'argent n'est pas inscrite ; une ligne changée dont la place est prise par une ligne identique ajoutée
+  juste à côté peut être appariée par la plus longue sous-suite commune (cas du second `RETURN;` du 13c-1) — la
+  redéfinition d'argent, elle, reste inscrite et relue ;
+- un déclencheur posé sur une table **ordinaire** qui modifie `NEW` (montants recopiés dans une table d'argent ensuite) :
+  vu seulement si la fonction écrit elle-même une table d'argent ;
+- une fonction nouvelle qui reprend **moins de la moitié** d'une fonction d'argent (ou dont les lignes reprises font moins
+  de 15 caractères) ;
+- les droits (`GRANT EXECUTE` sur une fonction) et les politiques des tables non classées « argent » (autres tests) ;
+- les `ALTER FUNCTION` posés par un bloc `DO … EXECUTE format(…)` **avant** 20261231 (l'en-tête précédent ne les
+  connaît pas) ;
+- les migrations d'avant `20261231` déjà au manifeste : leurs propres tests, bornés à leur lot, les gardent.
+
+Chaque contre-vérification vérifie donc à la main, pour le lot : chaque entrée de registre citée au rapport ; les
+`EXECUTE` inscrits ; les écritures TypeScript nouvelles (y compris par variable ou en deux temps) ; les déclencheurs
+nouveaux sur des tables ordinaires ; les fonctions nouvelles proches d'une fonction d'argent ; l'ajout au manifeste dans le
+commit de fusion.

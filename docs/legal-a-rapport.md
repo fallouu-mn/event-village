@@ -61,14 +61,28 @@ Les autres décisions (Q2, Q5, Q10-Q12, Q15, Q17-Q20, Q22) sont dans les textes,
 Droits (test `tests/schema/migration-llegala-rejouable.test.ts`) : nouvelles fonctions publiques au rôle de service
 seul ; fonctions `private` à aucun rôle de l'API ; sept tables fermées à la REST (RLS active, aucune règle).
 
-### Registres du 13-0
+### Registres du 13-0 et du 13-0 bis (`main` 7bc2b39dd fusionné dans la branche)
 
-- **Recopies déclarées : aucune entrée.** Les deux recopies (`ticket_postponement_refund_open`,
-  `private.event_table_postponement_window`) partent de leur dernière définition et gardent chaque ligne ; elles
-  ajoutent seulement un bloc `IF public.event_city_changed_since(…) THEN … END IF;`. La garde des recopies est verte.
-- **Écritures d'argent : aucune entrée.** Aucune migration du lot n'écrit dans les huit tables d'argent ; la
-  rétractation appelle `hall_cancel_apply` (migration `20261122000005`, antérieure aux registres), sans la recopier.
-  Aucun SQL dynamique. La garde de l'argent est verte.
+- **Recopies déclarées (`tests/helpers/recopies-declarees.ts`) : aucune entrée.** Les deux recopies
+  (`public.ticket_postponement_refund_open` et `private.event_table_postponement_window`, dans
+  `20270115000004_llegala_remboursements.sql`) partent de leur dernière définition (`20261201000005_l11c_remboursement.sql`)
+  et gardent chaque ligne, dans le même ordre, en-tête compris ; elles ajoutent seulement un bloc
+  `IF public.event_city_changed_since(…) THEN … END IF;`. Ce ne sont pas des fonctions d'argent (lecture seule, aucun
+  écrivain appelé) : rien à inscrire à `REDEFINITIONS_ARGENT`.
+- **Écritures d'argent (`tests/helpers/ecritures-argent.ts`) : aucune entrée.** Aucune migration du lot n'écrit dans une
+  table d'argent ; aucune écriture TypeScript nouvelle ; aucun `EXECUTE` ; aucun DDL sur une table d'argent.
+- **`TABLES_CLASSEES` (`tests/helpers/registres-gardes.ts`) : sept tables, toutes « pas d'argent »** (aucun montant,
+  RLS active, fermées à anon et authenticated) :
+  - `public.legal_settings` et `public.legal_settings_history` — `20270115000001_llegala_informations.sql` ;
+  - `public.legal_documents` — `20270115000002_llegala_textes.sql` ;
+  - `public.legal_acceptances` — `20270115000003_llegala_acceptations.sql` ;
+  - `public.event_city_changes` et `public.refund_overdue_alerts` — `20270115000004_llegala_remboursements.sql` ;
+  - `public.content_reports` — `20270115000005_llegala_signalements.sql`.
+- **`APPELS_ECRIVAINS` : une entrée.** `public.hall_reservation_retract` (`20270115000004_llegala_remboursements.sql`)
+  appelle `public.hall_cancel_apply` (migration `20261122000005_l10a_annulation.sql`, non recopiée) : la rétractation
+  rembourse à 100 % par la fonction existante, avec les mêmes verrou et contrôles que l'annulation par le client.
+- **Manifeste des migrations :** les six fichiers `20270115…_llegala_` sont au-dessus du plus grand horodatage du
+  manifeste ; ils s'y ajoutent dans le commit de fusion dans `main` (règle 4), pas avant.
 
 ### Tests modifiés (aucune assertion d'audit changée ; `tests/audit/` et `tests/audit-auth/` inchangés)
 
