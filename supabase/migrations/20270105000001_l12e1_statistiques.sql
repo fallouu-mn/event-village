@@ -179,12 +179,20 @@ BEGIN
        AND l.created_at >= p_from AND l.created_at < p_to
        AND (p_partner IS NULL OR l.partner_id = p_partner) AND (p_venue IS NULL OR o.venue_id = p_venue);
 
-    SELECT count(*) AS n, COALESCE(sum(r.amount), 0) AS amount, COALESCE(sum(r.facial_part), 0) AS facial
+    -- Correctifs après contre-vérification (T1a, T1b) : un remboursement de commande ne compte que pour un paiement qui a été
+    -- une vente (écriture VENTE-<paiement> au grand livre ; un paiement arrivé trop tard ou en double, jamais une vente, est
+    -- remboursé sans rien reprendre à l'établissement) ; la part reprise sur l'établissement se lit dans le grand livre
+    -- (écriture REMB-<remboursement>) et dans la créance REMB-<remboursement>-CREANCE quand le solde ne suffisait pas
+    -- (fin_ledger_debit) ; jamais dans refunds.facial_part
+    SELECT count(*) AS n, COALESCE(sum(r.amount), 0) AS amount,
+           COALESCE(sum((SELECT -sum(l.amount) FROM public.finance_ledger l WHERE l.source_key = 'REMB-' || r.id::text)), 0) AS ledger_part,
+           COALESCE(sum((SELECT sum(d.amount) FROM public.finance_debts d WHERE d.source_key = 'REMB-' || r.id::text || '-CREANCE')), 0) AS debt_part
       INTO v_r
       FROM public.refunds r
       JOIN public.payments py ON py.id = r.payment_id AND py.payment_target::text = 'ORDER'
       LEFT JOIN public.orders o ON o.id = py.order_id
      WHERE r.created_at >= p_from AND r.created_at < p_to
+       AND EXISTS (SELECT 1 FROM public.finance_ledger v WHERE v.source_key = 'VENTE-' || py.id::text)
        AND (p_partner IS NULL OR py.partner_id = p_partner) AND (p_venue IS NULL OR o.venue_id = p_venue);
 
     SELECT COALESCE(sum(o.onsite_amount), 0) INTO v_cash
@@ -195,8 +203,11 @@ BEGIN
 
     RETURN jsonb_build_object(
         'orders', v_o.received, 'handed', v_o.handed, 'basket', v_o.basket,
-        'online_sales', v_l.sales, 'taken_back', v_l.taken_back, 'online_net', v_l.sales - v_l.taken_back,
-        'refunds', v_r.n, 'refunded', v_r.amount, 'refunded_taken_back', v_r.facial, 'refunded_by_event_village', v_r.amount - v_r.facial,
+        -- Repris sur les ventes = écritures du grand livre + créances (T1b) ; ventes nettes en tiennent compte
+        'online_sales', v_l.sales, 'taken_back', v_l.taken_back + v_r.debt_part, 'taken_back_debt', v_r.debt_part,
+        'online_net', v_l.sales - v_l.taken_back - v_r.debt_part,
+        'refunds', v_r.n, 'refunded', v_r.amount, 'refunded_taken_back', v_r.ledger_part + v_r.debt_part,
+        'refunded_by_event_village', v_r.amount - v_r.ledger_part - v_r.debt_part,
         'cash', v_cash);
 END;
 $$;
@@ -238,6 +249,17 @@ BEGIN
          WHERE l.account_kind = 'ORGANISATEUR' AND l.entry_type IN ('VENTE', 'REMBOURSEMENT')
            AND l.created_at >= p_from AND l.created_at < p_to
            AND (p_partner IS NULL OR l.partner_id = p_partner) AND (p_venue IS NULL OR o.venue_id = p_venue)
+    ), deb AS MATERIALIZED (
+        -- Correctifs après contre-vérification (T1b) : reprises parties en créance, datées du remboursement (comme le
+        -- grand livre) ; la courbe des ventes nettes redonne le total des chiffres clés
+        SELECT d.amount, r.created_at AT TIME ZONE 'Africa/Dakar' AS lat
+          FROM public.refunds r
+          JOIN public.payments py ON py.id = r.payment_id AND py.payment_target::text = 'ORDER'
+          JOIN public.finance_debts d ON d.source_key = 'REMB-' || r.id::text || '-CREANCE'
+          LEFT JOIN public.orders o ON o.id = py.order_id
+         WHERE r.created_at >= p_from AND r.created_at < p_to
+           AND EXISTS (SELECT 1 FROM public.finance_ledger v WHERE v.source_key = 'VENTE-' || py.id::text)
+           AND (p_partner IS NULL OR py.partner_id = p_partner) AND (p_venue IS NULL OR o.venue_id = p_venue)
     ), cash AS MATERIALIZED (
         SELECT o.onsite_amount AS amount, o.onsite_recorded_by AS by_user, o.courier_user_id, o.cash_remitted_at,
                o.handed_over_at AT TIME ZONE 'Africa/Dakar' AS lat
@@ -279,11 +301,12 @@ BEGIN
         SELECT COALESCE(jsonb_agg(jsonb_build_object(
                    'start', to_char(bk.b, 'YYYY-MM-DD"T"HH24:MI'),
                    'orders', COALESCE(so.n, 0), 'handed', COALESCE(so.h, 0),
-                   'online_net', COALESCE(sl.net, 0), 'cash', COALESCE(sc.amount, 0)) ORDER BY bk.b), '[]'::jsonb) AS j
+                   'online_net', COALESCE(sl.net, 0) - COALESCE(sd.debt, 0), 'cash', COALESCE(sc.amount, 0)) ORDER BY bk.b), '[]'::jsonb) AS j
           FROM buckets bk
           LEFT JOIN (SELECT date_trunc(v_unit, lat) AS b, count(*) AS n, count(*) FILTER (WHERE st = 'REMISE') AS h
                        FROM c GROUP BY 1) so ON so.b = bk.b
           LEFT JOIN (SELECT date_trunc(v_unit, lat) AS b, sum(amount) AS net FROM led GROUP BY 1) sl ON sl.b = bk.b
+          LEFT JOIN (SELECT date_trunc(v_unit, lat) AS b, sum(amount) AS debt FROM deb GROUP BY 1) sd ON sd.b = bk.b
           LEFT JOIN (SELECT date_trunc(v_unit, lat) AS b, sum(amount) AS amount FROM cash GROUP BY 1) sc ON sc.b = bk.b
     ), heat AS (
         SELECT extract(isodow FROM lat)::integer AS d, extract(hour FROM lat)::integer AS h, count(*) AS n FROM c GROUP BY 1, 2
@@ -397,6 +420,8 @@ BEGIN
             'unsold_names', COALESCE((SELECT jsonb_agg(z.name ORDER BY z.name) FROM (SELECT u.name FROM unsold u ORDER BY u.name, u.id
                                                                                       LIMIT CASE WHEN p_full THEN 500 ELSE 5 END) z), '[]'::jsonb)),
         'couriers', (SELECT j FROM courj),
+        -- Correctifs après contre-vérification (T2) : nombre total de livreurs (le relevé dit quand la liste est coupée)
+        'couriers_total', (SELECT count(*) FROM (SELECT uid FROM cour UNION SELECT uid FROM ccash) t),
         'issues', (SELECT jsonb_build_object('reports', i.n, 'orders', i.orders, 'orders_pct', private.order_stats_pct(i.orders, (SELECT received FROM agg)),
                                              'late', i.late, 'incomplete', i.incomplete, 'mistake', i.mistake, 'other', i.other) FROM iss i))
       INTO v_out;
