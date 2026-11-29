@@ -228,7 +228,45 @@ refait l'égalité ventes/reprises = grand livre sur la graine de 120 000 comman
 
 ## Performance (temps mesurés)
 
-[[PERF]]
+`tests/parcours/l12e1-perf.test.ts`, base locale de la CI (run 841, sortie brute `[PERF-L12E1]`), dans une transaction
+annulée : 120 000 commandes sur un an (partenaire mesurée : 2 établissements, 24 000 commandes ≈ 66 par jour ; une autre
+partenaire : 96 000), 240 000 lignes, 71 833 paiements, 78 289 écritures au grand livre, 6 456 remboursements ; graine
+écrite en 18 s, statistiques du planificateur recalculées. Temps de la fonction en base, médiane de 3 appels (tous les
+blocs de l'écran : chiffres clés, période précédente, courbe, issues, répartitions, temps, carte de chaleur, plats,
+livreurs, signalements ; plus la liste à surveiller pour l'administration) :
+
+```
+[PERF-L12E1] graine : 120000 commandes, 240000 lignes, 71833 paiements, 78289 écritures, 6456 remboursements, écrite en 18 s
+[PERF-L12E1] partenaire, un an, tous les établissements : médiane 341 ms (essais 352, 341, 339 ms) — 24000 commandes, ventes nettes 148424500
+[PERF-L12E1] partenaire, un an, un établissement : médiane 317 ms (essais 325, 317, 316 ms) — 12000 commandes, ventes nettes 73827500
+[PERF-L12E1] partenaire, 30 jours : médiane 88 ms (essais 89, 88, 87 ms) — 2037 commandes, ventes nettes 12631500
+[PERF-L12E1] partenaire, relevé d’un an (fichier tableur) : médiane 344 ms (essais 359, 344, 341 ms) — 24000 commandes, ventes nettes 148424500
+[PERF-L12E1] administration, un an, toute la plateforme : médiane 849 ms (essais 857, 849, 832 ms) — 120009 commandes, ventes nettes 743049000
+[PERF-L12E1] administration, un an, une partenaire : médiane 358 ms (essais 358, 359, 355 ms) — 24000 commandes, ventes nettes 148424500
+[PERF-L12E1] administration, relevé d’un an : médiane 836 ms (essais 839, 836, 836 ms) — 120009 commandes, ventes nettes 743049000
+```
+
+Seuils du test : 3 s (partenaire, administration filtrée), 6 s (toute la plateforme) ; marge de 4 à 7 fois. Sur la même
+graine, ventes et reprises de la partenaire sur l'année = somme du grand livre (égalité vérifiée). Aucune lecture ligne
+par ligne : chaque bloc est une agrégation en base (une seule réponse JSON par écran) ; les lignes de commande ne sont lues
+que pour les commandes remises de la période (plats).
+
+**Plans d'exécution** (extraits bruts, `EXPLAIN (ANALYZE, BUFFERS)`) — périodes courantes, les index du lot servent :
+
+```
+commandes de la partenaire sur 30 jours : Bitmap Index Scan on idx_orders_stats_partner (actual rows=2043) — Execution Time: 1.152 ms
+commandes d’un établissement sur 30 jours : Bitmap Index Scan on idx_orders_stats_venue (actual rows=1006) — Execution Time: 0.501 ms
+grand livre de la partenaire sur 30 jours : Bitmap Index Scan on idx_finance_ledger_stats_partner (actual rows=1337) — Execution Time: 0.667 ms
+```
+
+Sur un an (20 % de la table pour cette partenaire), le planificateur préfère l'index existant `idx_orders_partner_id`
+(8,2 ms) pour les commandes, un parcours parallèle pour toute la plateforme (20,4 ms) et, pour le grand livre joint aux
+paiements, un parcours des paiements de commande avec l'index `idx_finance_ledger_payment` (70,5 ms) : choix du
+planificateur sur une sélectivité forte, temps faibles. Index ajoutés (tous partiels) : `idx_orders_stats_partner`,
+`idx_orders_stats_venue`, `idx_orders_stats_received`, `idx_orders_stats_handover_partner`, `idx_orders_stats_handover`,
+`idx_finance_ledger_stats_partner`, `idx_finance_ledger_stats`, `idx_refunds_created`. Les fonctions d'agrégat fixent
+`plan_cache_mode = force_custom_plan` : un plan par appel avec le vrai périmètre (partenaire, établissement ou plateforme),
+jamais un plan générique figé.
 
 ---
 
