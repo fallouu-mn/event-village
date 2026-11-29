@@ -1,5 +1,7 @@
 # Lot « Avis » — phase 2 : avis manquants ajoutés, noms et mots techniques corrigés
 
+**Fusionné dans main (e916d008c), run complet de main 852 vert en deux tentatives : 1re tentative tout vert sauf mesure faussée (machine trop rapide) ; 2e tentative mesure valide 94 / 94 / 90, une capture rouge sur l'erreur d'hydratation React 418 connue (fiche-en-cours, mobile, clair), sans lien avec le lot, corrigée par la montée en Next 16.**
+
 Branche `avis/phase2`, partie de `main` à `f7bf7ad94` (lot 12b fusionné), le 27/11/2026. **Pas de fusion, aucune migration
 appliquée.** Inventaire de départ : `docs/avis-inventaire.md` et son annexe (branche `etat/avis`, `3fa45cce4`), repris dans la
 branche. Règle du 27/11 : on n'enlève aucun avis, on ajoute ce qui manque. Chaque écart a été revérifié dans le code avant
