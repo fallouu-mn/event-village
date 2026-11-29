@@ -343,6 +343,8 @@ const EXPECTED_REGISTRY: RegistryRow[] = [
     ess('REFERRAL_AVAILABLE', [I, S, M, P], 'CLIENT', 'B'),
     ess('PAYMENT_NOT_COMPLETED', [I, S, P], 'ANY', 'B'),
     ess('ACCOUNT_ANONYMIZATION_NOTICE', [S, M], 'ANY', 'A'),
+    // Lot 13c-1 (migration 20270110000002) : dossier d'une prestataire invitée validé (ajout signalé)
+    ess('REFERRAL_PROVIDER_VALIDATED', [I, P], 'CLIENT', 'B'),
     sync('OTP_ADMIN_PHONE'),
     sync('ORDER_HANDOVER_CODE'), // lot 12a (ajout signalé)
 ];

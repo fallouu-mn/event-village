@@ -50,6 +50,9 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
     FINANCE_ALERT: 'Alerte financière',
     ADMIN_FINANCE_DEBT: 'Créance sur un compte',
     REFERRAL_COMMISSION_DEFERRED: 'Commission de parrainage reportée',
+    // Lot 13c-1, correctifs après la contre-vérification (T1) : comptes liés par un numéro
+    REFERRAL_LINKED_ACCOUNTS: 'Parrainage écarté sur une vente : comptes liés',
+    REFERRAL_RELATION_REFUSED: 'Parrainage refusé à l’inscription : comptes liés',
     CONTROLLER_INVITATION_CREATED: 'Invitation de contrôleur envoyée',
     CONTROLLER_INVITATION_ACCEPTED: 'Invitation de contrôleur acceptée',
     CONTROLLER_INVITATION_DECLINED: 'Invitation de contrôleur refusée',

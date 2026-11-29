@@ -20,6 +20,8 @@ import { newTechnicalEmail } from '@/lib/auth/technical-email';
 import { TECHNICAL_EMAIL_RE } from '@/lib/notifications/channels';
 import { RESERVED_EMAIL_MESSAGE } from '@/lib/validations/auth';
 import { emailVerificationState, sendEmailVerification, type EmailVerificationState } from '@/lib/email/verification';
+import { normalizeReferralCode } from '@/lib/referrals/invite';
+import { REFERRAL_CODE_RATE_LIMITED, reserveReferralCodeCheck, resolveReferralCode } from '@/lib/referrals/resolve';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,6 +30,11 @@ async function removeIncompleteAccount(supabase: ReturnType<typeof getServiceRol
     const { error } = await supabase.auth.admin.deleteUser(userId);
     if (error) console.error(`[API /api/partner/register] retrait du compte incomplet ${userId} impossible :`, error.message);
 }
+
+/** Lot 13c-1 : code d'invitation inconnu (ou d'un compte suspendu), dit avant tout code SMS. */
+const REFERRAL_UNKNOWN_MESSAGE = 'Ce code d’invitation n’existe pas. Vérifiez-le ou laissez le champ vide.';
+/** Correctifs après la contre-vérification (T1) : code d'un parrain lié au compte par un numéro ; l'inscription continue sans parrain. */
+const REFERRAL_REFUSED_MESSAGE = 'Ce code ne peut pas être utilisé pour ce compte.';
 
 /** NINEA et RCCM (R90) : facultatifs, 40 caractères au plus. */
 const REGISTRY_ID_MAX = 40;
@@ -40,6 +47,10 @@ const REGISTRY_ID_MAX = 40;
  *    connexion (numéro confirmé), rôle PARTENAIRE, profil, fiche (numéro vérifié, NINEA, RCCM), activités, pièces et
  *    audit en une transaction (partner_register_finalize), et connexion côté serveur (cookies de session). 201.
  * Le quota d'inscription ne compte que l'appel qui envoie le SMS (décision D8).
+ * Lot 13c-1 : `referralCode` facultatif (lien « Inviter un prestataire » ou code saisi). Un code inconnu (ou d'un compte
+ * suspendu ou supprimé) est refusé (400 REFERRAL_CODE_UNKNOWN, champ referralCode) AVANT tout SMS à l'appel 1 et AVANT
+ * la consommation du code SMS à l'appel 2 : rien n'est créé, le même code SMS sert encore. La relation de parrainage
+ * (CLIENT_TO_PRESTATAIRE, taux figés) est créée par partner_register_finalize, dans la transaction de la fiche.
  * Lot 9 bis (R87, B96, contrat 4.6, fix(9b.48-SB)) : GoTrue et users.email reçoivent l'adresse technique du numéro ;
  * l'adresse saisie attend son lien de vérification dans users.email_pending (jamais identifiant de connexion avant).
  * La fiche garde l'adresse saisie comme contact. Le domaine eventvillage.sn est réservé (B100).
@@ -119,6 +130,19 @@ export async function POST(req: NextRequest) {
                 { error: 'Ce numéro de téléphone ou cet email est déjà associé à un compte. Veuillez vous connecter.' },
                 { status: 409 }
             );
+        }
+        // 0 quater. Lot 13c-1 : code d'invitation reconnu avant tout SMS (appel 1) et avant la consommation du code SMS
+        //           (appel 2) ; une lecture en échec répond 500 (aucune création, jamais « code inconnu » par défaut).
+        const referralCode = normalizeReferralCode(data.referralCode);
+        // Correctifs de la contre-vérification (T2) : à l'appel 2 (que le quota par adresse de l'appel 1 ne couvre pas), le
+        // code compte dans le quota des vérifications de code par adresse (30 par heure) AVANT de dire s'il existe ; 429 :
+        // le formulaire et le code SMS restent tels quels.
+        if (referralCode && otpCode !== null) {
+            const codeQuota = await reserveReferralCodeCheck(clientIp);
+            if (!codeQuota.allowed) return quotaRefusalResponse(codeQuota, REFERRAL_CODE_RATE_LIMITED);
+        }
+        if (referralCode && !(await resolveReferralCode(referralCode)).found) {
+            return NextResponse.json({ error: REFERRAL_UNKNOWN_MESSAGE, code: 'REFERRAL_CODE_UNKNOWN', field: 'referralCode' }, { status: 400 });
         }
         if (otpCode === null) {
             // Appel 1 (R53) : code SMS au numéro ; rien n'est créé ni annoncé.
@@ -241,6 +265,8 @@ export async function POST(req: NextRequest) {
                 activities: data.activities,
                 upload_ids: [documents.uploads.id_card.id, documents.uploads.business_doc.id],
                 ip: clientIp ?? 'inconnue',
+                // Lot 13c-1 : relation de parrainage créée dans la même transaction que la fiche
+                referral_code: referralCode || null,
             },
         });
 
@@ -250,9 +276,13 @@ export async function POST(req: NextRequest) {
             return apiFailure('POST /api/partner/register, enregistrement du dossier', finalizeError, { message: 'Inscription momentanément impossible. Réessayez.', code: 'PARTNER_REGISTER_FAILED' });
         }
 
-        const outcome = finalized as { ok: boolean; code?: string; partner_id?: string };
+        const outcome = finalized as { ok: boolean; code?: string; partner_id?: string; referral?: string };
         if (!outcome.ok || !outcome.partner_id) {
             await removeIncompleteAccount(supabase, userId);
+            if (outcome.code === 'REFERRAL_CODE_UNKNOWN') {
+                // Lot 13c-1 : code devenu inconnu entre la vérification et l'enregistrement (compte suspendu entre-temps)
+                return NextResponse.json({ error: REFERRAL_UNKNOWN_MESSAGE, code: outcome.code, field: 'referralCode' }, { status: 400 });
+            }
             if (outcome.code === 'INVALID_DOCUMENT_UPLOAD') {
                 return NextResponse.json({ error: 'Pièces justificatives déjà utilisées ou expirées : déposez-les à nouveau.', code: outcome.code }, { status: 409 });
             }
@@ -303,6 +333,8 @@ export async function POST(req: NextRequest) {
             email_verification: emailVerification,
             signed_in: signedIn,
             message: 'Dossier envoyé : il est en cours de vérification.',
+            // Correctifs après la contre-vérification (T1) : relation refusée (parrain lié par un numéro), inscription sans parrain
+            ...(outcome.referral === 'REFUSED' ? { referral_notice: REFERRAL_REFUSED_MESSAGE } : {}),
         }, { status: 201 }), cookies);
     } catch (err: unknown) {
         return apiFailure('POST /api/partner/register', err, { message: 'Inscription momentanément impossible. Réessayez.', code: 'PARTNER_REGISTER_FAILED' });
