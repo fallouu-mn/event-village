@@ -126,17 +126,22 @@ test('2. cookie modifié (vrai jeton client, identité d’un administrateur) : 
         const real = await step('2. session du client', () => sessionOf(context));
         expect(real, 'session du client dans les cookies').not.toBeNull();
         await step('2. cookie réécrit (identité de l’administrateur)', () => putSession(context, { ...real!, user: { ...real!.user, id: admin.userId, email: admin.email, app_metadata: { role: 'SUPERADMIN', provider: 'email' }, user_metadata: { first_name: 'Administrateurcv', role: 'SUPERADMIN' } } }));
-        const meWait = page.waitForResponse((r) => r.url().endsWith('/api/auth/me'), { timeout: 30_000 }).catch(() => null);
+        // Run 896 : la réponse attendue par waitForResponse était celle de la page d'arrivée de la connexion, illisible après la
+        // navigation. La route est interrogée ici directement, avec le cookie réécrit (même jeton que celui qu'envoie AuthProvider).
         await step('2. /profile', () => page.goto('/profile'));
-        const me = await step('2. réponse de /api/auth/me', () => meWait, 35_000);
-        const body = me ? (await me.json().catch(() => null)) as { profile?: { id?: string; roles?: string[] } } | null : null;
+        const me = await step('2. /api/auth/me avec le cookie réécrit', () => page.request.get('/api/auth/me', { headers: { authorization: `Bearer ${real!.access_token}` }, timeout: 30_000 }));
+        const meBare = await step('2. /api/auth/me (cookie seul)', () => page.request.get('/api/auth/me', { timeout: 30_000 }));
+        const body = (await me.json().catch(() => null)) as { profile?: { id?: string; roles?: string[] } } | null;
+        const bare = (await meBare.json().catch(() => null)) as { profile?: { id?: string } } | null;
+        console.log(`${TAG} 2. /api/auth/me cookie seul : ${meBare.status()} profil ${bare?.profile?.id === client.userId ? 'du client (jeton)' : bare?.profile?.id === admin.userId ? 'de l’ADMIN (cookie)' : bare?.profile?.id}`);
+        expect.soft(bare?.profile?.id, 'profil servi sur le cookie seul : celui du jeton').toBe(client.userId);
         await page.waitForTimeout(3_000);
         const text = await step('2. texte de la page', () => shown(page));
         const adminLinks = await page.locator('a[href^="/admin"]').count();
         await step('2. /admin/dashboard', () => page.goto('/admin/dashboard'));
         const landed = new URL(page.url()).pathname;
         const apiAdmin = await step('2. /api/admin/events', () => page.request.get('/api/admin/events', { timeout: 30_000 }));
-        console.log(`${TAG} 2. /api/auth/me ${me?.status() ?? 'aucune réponse'} profil ${body?.profile?.id === client.userId ? 'du client (jeton)' : body?.profile?.id === admin.userId ? 'de l’ADMIN (cookie)' : body?.profile?.id} rôles ${JSON.stringify(body?.profile?.roles)} ; prénom affiché : ${text.includes('Clientcv') ? 'Clientcv' : ''}${text.includes('Administrateurcv') ? ' Administrateurcv' : ''} ; liens /admin : ${adminLinks} ; /admin/dashboard → ${landed} ; /api/admin/events ${apiAdmin.status()}`);
+        console.log(`${TAG} 2. /api/auth/me ${me.status()} profil ${body?.profile?.id === client.userId ? 'du client (jeton)' : body?.profile?.id === admin.userId ? 'de l’ADMIN (cookie)' : body?.profile?.id} rôles ${JSON.stringify((body as { roles?: string[] } | null)?.roles)} ; prénom affiché : ${text.includes('Clientcv') ? 'Clientcv' : ''}${text.includes('Administrateurcv') ? ' Administrateurcv' : ''} ; liens /admin : ${adminLinks} ; /admin/dashboard → ${landed} ; /api/admin/events ${apiAdmin.status()}`);
         expect.soft(body?.profile?.id, 'profil servi : celui du jeton').toBe(client.userId);
         expect.soft(landed.startsWith('/admin'), 'administration ouverte').toBe(false);
         expect.soft(apiAdmin.status(), 'route d’administration ouverte').toBeGreaterThanOrEqual(400);
