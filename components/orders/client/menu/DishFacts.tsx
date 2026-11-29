@@ -2,7 +2,8 @@
 
 /**
  * Lot 12d (points 6 et 7) — carte des plats du client :
- *  - DishFacts : allergènes (libellés de la liste fermée) et niveau de piment d'un plat, sur sa fiche ;
+ *  - DishFacts : allergènes (libellés de la liste fermée) et niveau de piment d'un plat, sur sa fiche ; lot « Légal A »
+ *    (G20) : sans allergène renseigné, « Allergènes non indiqués : demandez au restaurant » (jamais rien) ;
  *  - PauseBanner : pause des commandes de l'établissement (« Ce restaurant reprend les commandes à 13 h 30 »), heure
  *    servie par la base (ordering.pausedUntil, « AAAA-MM-JJTHH:MI », heure de Dakar) ;
  *  - NoSpiceToggle : filtre « Sans piment » (niveau de piment 0, renseigné par l'établissement).
@@ -33,7 +34,7 @@ export function PauseBanner({ pausedUntil }: { pausedUntil: string | null | unde
 export function DishFacts({ allergens, spiceLevel }: { allergens: string[] | null | undefined; spiceLevel: number | null | undefined }) {
     const labels = allergenLabels(allergens ?? []);
     const spice = typeof spiceLevel === 'number' ? spiceLabel(spiceLevel) : null;
-    if (labels.length === 0 && !spice) return null;
+    // Lot « Légal A » (G20) : jamais de silence sur les allergènes ; rien de renseigné → « demandez au restaurant »
     return (
         <div className="space-y-3 rounded-2xl border border-border bg-muted/50 p-4">
             {spice && (
@@ -56,7 +57,7 @@ export function DishFacts({ allergens, spiceLevel }: { allergens: string[] | nul
                     </ul>
                 </div>
             )}
-            {labels.length === 0 && spice && <p className="text-sm text-muted-foreground">Allergènes : non indiqués par l’établissement.</p>}
+            {labels.length === 0 && <p className="text-sm text-foreground-strong">Allergènes non indiqués : demandez au restaurant.</p>}
         </div>
     );
 }

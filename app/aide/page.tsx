@@ -62,9 +62,9 @@ const ANSWERS: Array<{ id: string; title: string; icon: React.ReactNode; body: R
         icon: <ShieldAlert size={20} aria-hidden="true" />,
         body: (
             <>
-                Le motif vous a été envoyé par SMS. Vos billets payés restent valables : à l’entrée, donnez le numéro du
-                billet et une pièce d’identité. Pour comprendre la suspension ou demander la réactivation, contactez le
-                support avec les moyens ci-dessus.
+                Le motif vous a été envoyé par SMS. Vos billets payés restent valables : avant de vous rendre à un événement,
+                contactez le support avec les moyens ci-dessus. Il vous dit aussi comment comprendre la suspension ou demander
+                la réactivation.
             </>
         ),
     },

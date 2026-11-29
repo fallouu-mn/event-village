@@ -53,7 +53,9 @@ type SheetBannerKind = Exclude<PublicEventStatus, 'PUBLIE'>;
 const BANNERS: Record<SheetBannerKind, { title: string; message: string }> = {
     SUSPENDU: {
         title: 'Événement suspendu',
-        message: 'La billetterie est momentanément fermée par l’organisation. Les billets déjà achetés restent valables ; vous serez informé de la suite.',
+        // Lot « Légal A » (G23) : seule l'équipe Event Village suspend ; pendant la suspension, le QR n'est pas affiché et
+        // l'entrée n'est pas contrôlée : les billets ne sont pas annulés, la suite (reprise ou annulation) est annoncée
+        message: 'La billetterie est momentanément fermée par l’équipe Event Village. Les billets déjà achetés ne sont pas annulés ; leur QR code revient à la reprise, et vous serez informé de la suite.',
     },
     ANNULE: {
         title: 'Événement annulé',

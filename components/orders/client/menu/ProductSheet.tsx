@@ -15,6 +15,7 @@ import { blockedReason } from './ProductCard';
 import { portionsText } from './DailyBanner';
 import { ProductVisual } from './ProductVisual';
 import { DishFacts } from './DishFacts';
+import { reportHref } from '@/lib/legal/reports';
 
 /**
  * Lot 12b — fiche d'un plat (feuille du bas sur téléphone, fenêtre sur ordinateur) : photo, description, suppléments
@@ -84,6 +85,11 @@ export function ProductSheet({ product, facts, onClose, onAdd }: {
                 </div>
                 {/* Lot 12d : allergènes et piment, servis par la carte */}
                 <DishFacts allergens={facts?.allergens} spiceLevel={facts?.spiceLevel} />
+                {/* Lot « Légal A » (G28) : signaler ce plat */}
+                <p className="text-sm text-muted-foreground">
+                    Un problème avec ce plat ?{' '}
+                    <a href={reportHref('PRODUCT', product.id)} className="font-semibold text-primary-text underline underline-offset-4">Signaler</a>
+                </p>
                 {blocked && (
                     <StatusBanner tone={blocked.tone === 'warning' ? 'warning' : 'neutral'} title={blocked.label}>
                         {product.regulated
