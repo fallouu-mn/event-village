@@ -484,6 +484,9 @@ vraisemblance, le défaut de React de Next 15.5 provoqué par le stress lui-mêm
 chargements de stress (runs 915-918). Run 918 : aussi un échec de la carte B (« prix retiré de l'Explorer : toujours faux
 après 65 000 ms », invalidation du catalogue), vert aux runs 856 à 917 de la branche ; non analysé plus avant.
 
-Décision attendue : accepter ces deux n° 418 de stress comme le défaut connu (puis fusion de `main`, run complet, fusion),
-ou attendre le lot Next 16, qui corrige ce défaut (0 erreur sur 576 chargements de stress au run 845).
+**Décision de Fallou (29/11)** : les deux erreurs des runs 916 et 918 sont acceptées comme le défaut connu de React de
+Next 15.5 déclenché par le stress : l'annonce de la session est impossible à ce moment-là (elle attend `load`, donc le
+morceau retardé), et la signature est celle du rapport stabilité. Le changement « annonce après `load` » est gardé. La
+branche jumelle `poids/lot2-stress-b` est supprimée (locale et distante). Suite : fusion de `main` (13c-1), un run
+complet, puis la fusion dans `main` s'il est entièrement vert.
 
