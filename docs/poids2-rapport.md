@@ -366,3 +366,53 @@ touchée.
 - Jonction `node_modules` du worktree retirée (`cmd /c rmdir`), `.env.test` local (copie de `.env.test.example`) retiré.
 - Mémoire de la mesure : la consigne habituelle s'applique ; une mesure « faussée » (machine trop rapide) se refait sans
   toucher au code (run 859 → 864).
+
+## 14. Correctifs après contre-vérification
+
+Contre-vérification : `docs/audit-poids2.md` (branche `poids/cv-rouges`, `6b2f155ca`) — aucun trou critique ni élevé ;
+T4 moyen, T1 et T2 faibles, T3 moyen préexistant, remarque N1. Décisions de Fallou du 29/11 appliquées telles quelles.
+Tests de l'audit repris dans cette branche **sans changement** (`380601dd6`). **L'écouteur d'AuthProvider n'est pas
+touché** : les cinq audits qui le lisent mot pour mot restent verts.
+
+| Trou | Correctif | Commit | Preuve |
+|---|---|---|---|
+| **T4** (moyen) — morceau du client en échec : bascule de compte faite dans un autre onglet non vue | Le canal entre onglets relaie **chaque** annonce telle quelle (`deliver(event, session)`, forme vérifiée par `channelMessage`), comme `GoTrueClient._notifyAllSubscribers(…, false)`, puis charge le client. Chargement en échec : nouvel essai après une attente qui double (1 s → 30 s), au retour du réseau et **au retour sur l'onglet** (`focus`, `visibilitychange`) | `2cfc7df66` | e2e de l'audit n° 5 en **vrai navigateur à deux onglets**, morceau refusé : « onglet 1 affiche A : false, B : true » (run 904, rouge au run 899) ; témoin vert |
+| **T1** (faible) — sans réseau, jeton échu ou cookie illisible : aucun événement, chargement sans fin | Tant que rien n'est annoncé, « aucune session » (`INITIAL_SESSION` sans session) est annoncé quand le client ne peut pas être chargé (sans réseau) ou que son chargement échoue, comme auth-js après ses essais. Le cookie est là : `sessionEnded()` faux, **aucune purge**. Au retour du réseau, le client relu passe en `SIGNED_IN` | `2cfc7df66` | banc `cvpoids2-trous` T1 ×3 verts ; e2e terrain n° 14 (étape 1 : jeton échu, réseau coupé, billet gardé) |
+| **T2** (faible) — cookie entre guillemets lu, alors que @supabase/ssr ne le lit pas | Ligne `cookie-session.ts:48` retirée : même lecture que la bibliothèque (« illisible », le client tranche) | `245ff87aa` | banc T2 vert (`"lot":"unreadable","ssr":"∅"`) |
+| **T3** (moyen, préexistant) — billets hors ligne effacés quand la page s'ouvre sans cookie | **Décision** : jamais sur la seule absence de cookie ou de session. `clearOfflineStore(true)` (seul appel : chemin « page chargée sans session » d'AuthProvider) garde les billets sauf si `sessionEnded()` vient de lire le **signal du serveur** (`sessionClosedBySignal()`). Les autres purges de ce chemin (mémoire du contrôle, brouillons, paiement, notifications) restent. Le rapprochement « plus de cookie → `SIGNED_OUT` » du relais exige aussi ce signal. Cas (c) : `clearOfflineStoreOfOtherAccount`, appelé par un effet d'AuthProvider sur le compte connecté (**hors de l'écouteur**), efface les billets d'un autre compte même après un rechargement et quel que soit le rôle | `9a4773e7d` (+ `2cfc7df66` pour le relais) | banc T3 vert (« billets du téléphone : 1 → 1 ») ; `poids2-billets` (vrai stockage) ; e2e terrain n° 14 |
+| **N1** (remarque) — commentaire faux sur le service worker | Corrigé (`lib/supabase/browser.ts`) | `245ff87aa` | lecture |
+
+**(a), (b), (c) purgent toujours** (`tests/schema/poids2-billets.test.ts`, vrai `offline-store` sur faux IndexedDB, vrai
+`session-signal` sur faux `document.cookie` ; le test sait échouer : sans la garde T3, 2 rouges) :
+- (a) « Se déconnecter » et « Déconnecter tous mes appareils » sur cet appareil : `signOut` appelle `clearOfflineStore()`
+  (sans argument : effacement entier) ; `SIGNED_OUT` vu d'un autre onglet aussi. Billets : 1 → 0.
+- (b) session close par le serveur (révocation, « Déconnecter tous mes appareils » depuis un autre appareil) : le
+  middleware pose `ev-session-close=1` ; `sessionEnded()` le consomme, `clearOfflineStore(true)` efface. Billets : 1 → 0 ;
+  e2e terrain n° 14 étape 3 (réseau coupé, signal posé : « billet n'est pas enregistré sur ce téléphone »).
+- (c) un autre compte : 1 → 0 ; le même compte : gardés.
+- Gardés : cookie supprimé sans signal (1 → 1, e2e n° 14 étape 2) ; jeton échu (`sessionEnded()` faux, e2e n° 14 étape 1).
+
+**Assertion de l'audit et décision T3** : aucune assertion de l'audit n'a eu à changer. Le garde-fou « visiteur »
+(`cvpoids2-trous.test.ts`, G, « purges faites avant le lot et plus après ») compare les **noms** des purges notées par le
+banc : `clearOfflineStore(true)` est toujours appelé sur ce chemin, seul son effet sur les billets change ; le test T3,
+lui, exécute le vrai `clearOfflineStore(true)` et constate que le billet reste. Les deux sont verts.
+
+**Test du lot modifié (signalé)** : `tests/schema/poids2-supabase.test.ts`, case c : le cas « cookie effacé → `SIGNED_OUT` »
+devient deux cas (avec le signal du serveur → `SIGNED_OUT` ; sans → `INITIAL_SESSION`), conformément à la décision T3 ;
+ajout des contrôles `channelMessage` et `retryDelayMs`. **Ajoutés** : `tests/schema/poids2-billets.test.ts`, e2e
+`terrain.spec.ts` n° 14.
+
+**Poids** (run 904, même mesure) : +467 octets sur chaque route pour les correctifs ; marges toujours ≥ 72 000.
+
+| Route | Run 877 | Run 904 | Écart | Marge |
+|---|---:|---:|---:|---:|
+| `/` | 152 362 | 152 829 | +467 | 73 513 |
+| `/events/[id]` | 160 761 | 161 227 | +466 | 72 089 |
+| `/tickets` | 176 242 | 176 708 | +466 | 73 709 |
+| `/controller/scanner` | 161 495 | 161 960 | +465 | 72 951 |
+| `/billet/hors-ligne` | 151 093 | 151 559 | +466 | 72 709 |
+| `/explore` | 163 042 | 163 507 | +465 | 72 205 |
+
+**Runs** : 904 (`2cfc7df66`, rapide) : 15/15 suites (banc de l'audit, 5 audits, suites de la session et du hors-ligne),
+typecheck, lint, e2e de l'audit 6/6 (T4 vert), morceaux « aucune fuite » ; mesure mobile **faussée** (machine trop rapide,
+indice ≈ 3 050, trois tentatives : sans rapport avec le code). Run complet final : [[RUN_CV]].

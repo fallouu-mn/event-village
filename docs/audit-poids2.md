@@ -303,3 +303,24 @@ d'un autre compte n'apparaît, mais aucune issue de session n'est donnée avant 
 `e2e/cv-poids2.spec.ts`, `scripts/cv-poids2-morceaux.mjs`. S'y ajoutent, pour cette branche seulement, le projet
 `cvpoids2` de `playwright.config.ts`, la phase `cvpoids2` de `scripts/e2e/run-e2e.mjs` (hors des phases par défaut) et
 l'étape du job perf de `.github/workflows/verify.yml`. Aucune modification du code du lot ni de ses tests.
+
+## 9. Corrections (lot « poids 2 », branche `poids/lot2`)
+
+Correctifs du 29/11 (décisions de Fallou), tests de cette contre-vérification repris tels quels dans la branche du lot
+(`380601dd6`). Détail : `docs/poids2-rapport.md`, § 14.
+
+| Test de l'audit | Avant (runs 891, 899) | Après | Run |
+|---|---|---|---|
+| `cvpoids2-trous` G (19 garde-fous, dont « visiteur ») | vert | **vert** | 904 ; local 24/24 |
+| `cvpoids2-trous` T1 `echu-hors-ligne` | rouge | **vert** : `INITIAL_SESSION ∅ @1.6s ; effets : sessionEnded()=false` | 904 |
+| `cvpoids2-trous` T1 `illisible-hors-ligne` | rouge | **vert** : `INITIAL_SESSION ∅ @1.3s` | 904 |
+| `cvpoids2-trous` T1 `autre-projet-hors-ligne` | rouge | **vert** : `INITIAL_SESSION ∅ @1.3s` | 904 |
+| `cvpoids2-trous` T2 | rouge | **vert** : `{"cas":"valeur entre guillemets","lot":"unreadable","ssr":"∅","accord":true}` | 904 |
+| `cvpoids2-trous` T3 | rouge | **vert** : « billets du téléphone : 1 → 1 » | 904 |
+| e2e `cv-poids2` 1 à 4 | vert | **vert** | 904 (job perf) |
+| e2e `cv-poids2` 5 (T4) | rouge | **vert** : « onglet 1 affiche A : false, B : true » | 904 (job perf) |
+| e2e `cv-poids2` 5 témoin | vert | **vert** | 904 |
+| `cv-poids2-morceaux` | aucune fuite | **aucune fuite** | 904 |
+| N1 | — | commentaire corrigé | `245ff87aa` |
+
+Run complet final de la branche du lot : [[RUN_CV]].
