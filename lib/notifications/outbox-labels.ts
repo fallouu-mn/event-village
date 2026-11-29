@@ -259,6 +259,8 @@ export const OUTBOX_TYPE_LABELS: Readonly<Record<string, string>> = {
     ADMIN_MONEY_SMS: 'SMS : argent à vérifier',
     // Lot « Avis », phase 2 (2f, 2g, D8)
     REFERRAL_SIGNUP: 'Nouveau filleul',
+    // Lot 13c-1
+    REFERRAL_PROVIDER_VALIDATED: 'Prestataire invité validé',
     REFERRAL_EARNED: 'Commissions de parrainage de la veille',
     REFERRAL_AVAILABLE: 'Commissions de parrainage disponibles',
     PAYMENT_NOT_COMPLETED: 'Paiement non abouti',

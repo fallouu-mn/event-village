@@ -9,6 +9,8 @@ import { emailVerificationState, sendEmailVerification, type EmailVerificationSt
 import { getServerEnv } from '@/lib/env';
 import { reserveQuota } from '@/lib/security/quota';
 import { quotaRefusalResponse } from '@/lib/security/quota-http';
+import { REFERRAL_CODE_RATE_LIMITED, reserveReferralCodeCheck, resolveReferralCode } from '@/lib/referrals/resolve';
+import { getClientIp } from '@/lib/security/client-ip';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,17 +23,15 @@ const OTP_REFUSAL_CODE = { INVALID: 'INVALID_CODE', EXPIRED: 'CODE_EXPIRED', TOO
 /**
  * Parrainage (comportement conservé du lot 1) : relation CLIENT_TO_CLIENT aux taux de referral_config du
  * statut du parrain. Une erreur est journalisée et n'a aucun effet sur l'inscription (le compte est créé).
+ * Lot 13c-1 : parrain lu par referral_code_resolve (nouveau code tiré au hasard, ou ancien code tiré du numéro gardé en
+ * alias : les anciens liens marchent encore ; compte suspendu ou supprimé : aucun parrain).
  */
 async function linkReferral(userId: string, referralCode: string): Promise<void> {
     const supabase = getServiceRoleClient();
-    const code = referralCode.trim().toUpperCase();
-    const { data: sponsor, error: sponsorErr } = await supabase
-        .from('users')
-        .select('id, referral_status')
-        .eq('referral_code', code)
-        .neq('id', userId)
-        .maybeSingle();
-    if (sponsorErr) throw new Error(`recherche du parrain : ${sponsorErr.message}`);
+    const resolved = await resolveReferralCode(referralCode);
+    const sponsor = resolved.found && resolved.sponsorId !== userId
+        ? { id: resolved.sponsorId, referral_status: resolved.referralStatus }
+        : null;
     if (!sponsor) {
         console.warn(`[API /api/auth/register] code de parrainage inconnu pour le compte ${userId} : aucune relation créée`);
         return;
@@ -138,14 +138,13 @@ export async function POST(req: NextRequest) {
 
         // Lot 9 bis (R86, B87) : un code de parrainage inconnu est signalé AVANT la consommation du code SMS (le même
         // code sert encore, sans parrainage ou avec le bon code). Lecture en échec : 500 (aucune création).
+        // Lot 13c-1 : même recherche que linkReferral (anciens codes compris ; compte suspendu ou supprimé : inconnu).
+        // Correctifs de la contre-vérification (T2) : chaque code saisi compte dans le quota des vérifications de code par
+        // adresse (30 par heure, le même que GET /api/referrals/code), AVANT de dire s'il existe ; 429 : le formulaire reste.
         if (referralCode) {
-            const { data: sponsor, error: sponsorErr } = await supabase
-                .from('users')
-                .select('id')
-                .eq('referral_code', referralCode.trim().toUpperCase())
-                .limit(1);
-            if (sponsorErr) throw new Error(`recherche du code de parrainage : ${sponsorErr.message}`);
-            if (!sponsor || sponsor.length === 0) {
+            const codeQuota = await reserveReferralCodeCheck(getClientIp(req));
+            if (!codeQuota.allowed) return quotaRefusalResponse(codeQuota, REFERRAL_CODE_RATE_LIMITED);
+            if (!(await resolveReferralCode(referralCode)).found) {
                 return NextResponse.json(
                     { error: 'Code de parrainage inconnu. Vérifiez-le ou laissez le champ vide.', code: 'REFERRAL_CODE_UNKNOWN', field: 'referralCode' },
                     { status: 400 },

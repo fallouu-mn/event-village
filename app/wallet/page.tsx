@@ -13,6 +13,9 @@
  * Lot 7 (7.3, E4) : système de design (tokens, 14 px au moins, aucune couleur écrite en dur, plus de dégradé
  * sous du texte) ; montants par formatFcfa de lib/format (D60) ; statuts et opérations par leurs libellés
  * français, jamais le code brut ; statut effectif du retrait (effective_status) lu s'il est servi.
+ * Lot 13c-1 : section du parrainage refaite par components/referral/ReferralInvite.tsx (deux boutons « Inviter un client » et
+ * « Inviter un prestataire », simulateur, filleuls clients et prestataires en prénom et initiale) ; commission côté vendeur
+ * dite « sur les ventes d'un prestataire invité ».
  * Lot 9 ter (9t.7, contrat A.5.3) : `frozen` (commissions gelées parce qu'un événement de leurs achats est suspendu,
  * calculé par le serveur) est lu ; s'il est positif, un bandeau « Commissions gelées » le dit au-dessus du disponible.
  */
@@ -58,6 +61,7 @@ import { maskPhone, normalizePayerPhone } from '@/lib/payments/payer-phone';
 import { SAMIRPAY_OPERATORS, type SamirPayOperatorName } from '@/lib/samirpay/types';
 import { OperatorLogo } from '@/components/payment/OperatorLogo';
 import { isWithdrawalPaid, withdrawalAmountLine } from '@/lib/finance/withdrawal-text';
+import { ReferralInvite, parseReferralInvite, type ReferralInviteData } from '@/components/referral/ReferralInvite';
 
 const ACCOUNT = 'PARRAINAGE';
 
@@ -126,7 +130,9 @@ interface ReferralInfo {
   isAmbassador: boolean;
   rates: { level1: number; level2: number };
   network: { level1Count: number; level2Count: number };
-  recentCommissions: Array<{ id: string; amount: number; generation: string; status: string; createdAt: string }>;
+  recentCommissions: Array<{ id: string; amount: number; generation: string; status: string; side: string; createdAt: string }>;
+  /** Lot 13c-1 : invitations, simulateur et filleuls (null si la réponse ne les porte pas : ancien affichage du lien). */
+  invite: ReferralInviteData | null;
 }
 
 type Step = 'form' | 'otp' | 'done';
@@ -272,8 +278,9 @@ function parseReferral(body: unknown): ReferralInfo | null {
       const amount = readAmount(c.amount);
       const createdAt = text(c.created_at);
       if (!id || amount === null || !createdAt) return [];
-      return [{ id, amount, generation: text(c.generation) ?? 'N1', status: text(c.status) ?? 'PENDING', createdAt }];
+      return [{ id, amount, generation: text(c.generation) ?? 'N1', status: text(c.status) ?? 'PENDING', side: text(c.side) ?? 'BUYER', createdAt }];
     }),
+    invite: parseReferralInvite(body),
   };
 }
 
@@ -303,6 +310,9 @@ const COMMISSION_LEVEL: Record<string, string> = {
   N1: 'Commission sur un filleul direct',
   N2: 'Commission sur un filleul indirect',
 };
+
+/** Lot 13c-1 : commission sur les ventes d'une prestataire invitée (côté vendeur). */
+const COMMISSION_SELLER = 'Commission sur les ventes d’un prestataire invité';
 
 const COMMISSION_STATUS: Record<string, string> = {
   PENDING: 'En attente',
@@ -996,9 +1006,9 @@ export default function WalletPage() {
             <Gift size={20} />
           </span>
           <div>
-            <h2 id={`${fieldId}-lien`} className="text-lg font-bold text-foreground-strong">Votre lien de parrainage</h2>
+            <h2 id={`${fieldId}-lien`} className="text-lg font-bold text-foreground-strong">Inviter et gagner</h2>
             <p className="text-sm text-muted-foreground">
-              Partagez ce lien : vous touchez une commission sur les achats en ligne de vos filleuls.
+              Invitez vos proches et les prestataires que vous connaissez : vous touchez une commission sur leurs achats ou leurs ventes en ligne.
             </p>
           </div>
         </div>
@@ -1011,6 +1021,8 @@ export default function WalletPage() {
           </div>
         ) : !referral ? (
           <Skeleton className="h-12 rounded-xl" />
+        ) : referral.invite ? (
+          <ReferralInvite data={referral.invite} />
         ) : (
           <>
             <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
@@ -1037,7 +1049,9 @@ export default function WalletPage() {
                 </div>
               </div>
             </div>
-            {referral.recentCommissions.length > 0 && (
+          </>
+        )}
+        {referral && referral.recentCommissions.length > 0 && (
               <div className="space-y-2">
                 <h3 className="text-base font-bold text-foreground-strong">Dernières commissions</h3>
                 <ul className="space-y-2">
@@ -1055,7 +1069,7 @@ export default function WalletPage() {
                         </span>
                         <div className="min-w-0">
                           <span className="block font-semibold text-foreground-strong">
-                            {COMMISSION_LEVEL[comm.generation] ?? 'Commission de parrainage'} · {COMMISSION_STATUS[comm.status] ?? 'statut à vérifier'}
+                            {comm.side === 'SELLER' ? COMMISSION_SELLER : COMMISSION_LEVEL[comm.generation] ?? 'Commission de parrainage'} · {COMMISSION_STATUS[comm.status] ?? 'statut à vérifier'}
                           </span>
                           <span className="text-muted-foreground">{formatDateTime(comm.createdAt) ?? '—'}</span>
                         </div>
@@ -1065,8 +1079,6 @@ export default function WalletPage() {
                   ))}
                 </ul>
               </div>
-            )}
-          </>
         )}
       </section>
 

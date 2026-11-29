@@ -586,4 +586,7 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'app/courier/invitations/page.tsx',
     'components/orders/courier/CourierInvitations.tsx',
     'components/orders/partner/orders/CourierCash.tsx',
+    // Lot 13c-1 : invitations du portefeuille (deux boutons, simulateur, filleuls) et code d'invitation de l'inscription pro
+    'components/referral/ReferralInvite.tsx',
+    'components/referral/InviteCodeField.tsx',
 ];

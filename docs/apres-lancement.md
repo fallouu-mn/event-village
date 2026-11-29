@@ -292,3 +292,17 @@ problème » du lot 12a sont traitées. Restent :
 | Liste des commandes d'une fermeture : une panne autre qu'un « introuvable » masque la section (écrite dans la console du navigateur). | Section complémentaire de l'écran des fermetures (lot 11b) ; un bandeau d'erreur dédié est à prévoir. | Lot 12d |
 | Écran de réussite du livreur après la remise : le reste encaissé n'y est pas rappelé (la route ne le rend pas au livreur). | Ajout simple à la réponse de la route (montant déjà noté en base). | Lot 12d |
 | Pause programmée à l'avance (« fermé de 14 h à 15 h tous les jours ») et pause de tous les établissements d'un coup. | La pause en un geste couvre le coup de feu ; les horaires et les fermetures exceptionnelles couvrent le reste. | Lot 12d |
+
+## Parrainage des prestataires (lot 13c-1)
+
+| Point | Pourquoi plus tard | Source |
+|---|---|---|
+| Grille modifiable, conditions par personne, statut Ambassadeur avec dates et historique. | Lot 13c-2 (hors périmètre du 13c-1). | Consigne du lot 13c-1 |
+| Listes et statistiques du parrainage côté administration, annulation d'une commission pour fraude, désactivation d'une relation. | Lots 13d et 13g. | Consigne du lot 13c-1 |
+| Une prestataire invitée qui achète des billets chez une autre organisatrice rapporte à son parrain le taux de SA relation (7 %, ou 10 % d'un Ambassadeur), côté acheteur, et non le taux client (5 %). | Le côté acheteur est inchangé (consigne) : il applique toujours les taux figés de la relation du payeur. À trancher par le client : taux prestataire seulement sur ses ventes, son abonnement et sa mise en avant, ou sur tout. | Lot 13c-1 |
+| Anciens codes tirés du numéro (comptes d'avant le lot) : toujours reconnus, gardés en alias ; « ce code est-il valable » renseigne donc encore, pour ces seuls comptes, sur l'existence d'un compte à ce numéro (sans prénom). | Exigence du client : les anciens liens continuent de marcher. Le projet de production est neuf : il n'aura aucun ancien code. Retirer les alias quand plus aucun ancien lien ne circule. | Lot 13c-1 |
+| `generate_referral_code` (code tiré du numéro) reste en base, appelée par personne. | La supprimer touche un test de sécurité qui la nomme (`tests/security/r3-fonctions-rpc.test.ts:246`) ; à retirer avec lui. | Lot 13c-1 |
+| `partners.user_id` sans clé d'unicité : deux appels directs et simultanés de `partner_register_finalize` pour un même compte, avec deux jeux de pièces, créeraient deux fiches (une seule relation de parrainage, clé `uq_referred_user`). | Impossible par la route (chaque inscription crée son propre compte de connexion) ; à poser avec le lot 13e-1 (un compte, plusieurs services), qui touche la même fonction. | Lot 13c-1 |
+| Mise en avant payée par une prestataire parrainée : la cible de paiement n'existe pas encore. | Lot 13b : la règle s'appliquera d'elle-même (côté acheteur, taux de sa relation, aucune commission côté vendeur pour un achat de la propriétaire de la fiche). | Lot 13c-1 |
+| « Invitée par Awa D. » aussi sur l'inscription client (`/register`). | Le code y est déjà lu depuis le lien ; ajout simple avec le même composant. | Lot 13c-1 |
+| Simulateur : nombre de billets au choix parmi 50, 100 et 500 ; prix parmi 2 000, 5 000, 10 000 et 20 000 F. | Les quatre prix sont calculés par la base en une lecture ; une saisie libre demanderait un appel par changement. | Lot 13c-1 |
