@@ -4,11 +4,50 @@ Branche `poids/lot2`, partie de `main` à `e916d008c` (lot « avis » phase 2 d�
 `node_modules` en jonction vers `event-village-recette`. **Non fusionnée.** Aucune migration, aucune dépendance ajoutée,
 montée ni retirée (`package.json` et `package-lock.json` inchangés). Aucune construction locale : la CI construit.
 
-[[ETAT]]
+> **État : terminé, non fusionné.** Run complet [[RUN_FINAL]]. Run complet précédent **870** (`9aa2e1bfb`) : tout vert
+> (4 lots de suites, typecheck, lint, responsive 198 / 0 défaut, budgets, mesure **97 / 95 / 95**, e2e 782 captures
+> sur 783, fumée, terrain, déconnexion, recette) **sauf une capture** : `pilotage-apercu` ordinateur sombre, axe-core
+> `document-title` (page sans `<title>` au moment du contrôle). Constat intermittent connu, hors lot (rapport
+> stabilité : run 810, « à surveiller ») ; page du pilotage non touchée par ce lot ; les trois autres variantes de la
+> même capture sont vertes.
 
 ## À lire en premier
 
-[[A_LIRE]]
+**Objectif dépassé de plus du double : de −63 263 à −64 829 octets gzip par route** (objectif : −30 000), sans rien
+retirer à l'écran ni aux fonctions. Mesure mobile **97 / 95 / 95** au run complet (Mes billets : visée 94 atteinte,
+passages 89 à 97, médiane 95). Avec Next 16 (preuve), les six routes tiennent leurs budgets avec **42 913 à 44 820
+octets de marge** (exigé : 5 000).
+
+| Route | Budget | Avant (run 834) | Après (run complet 870) | Gain | Marge après |
+|---|---:|---:|---:|---:|---:|
+| `/` | 226 342 | 215 741 | **152 361** | **−63 380** | 73 981 |
+| `/events/[id]` | 233 316 | 225 589 | **160 760** | **−64 829** | 72 556 |
+| `/tickets` | 250 417 | 240 632 | **176 241** | **−64 391** | 74 176 |
+| `/controller/scanner` | 234 911 | 225 412 | **161 494** | **−63 918** | 73 417 |
+| `/billet/hors-ligne` | 224 268 | 214 355 | **151 092** | **−63 263** | 73 176 |
+| `/explore` | 235 712 | 226 368 | **163 041** | **−63 327** | 72 671 |
+
+**Ce qui a changé**
+1. **Client Supabase chargé seulement quand il sert, après l'affichage** (≈ −59 550 par route) : la session est lue dans
+   son cookie sans la bibliothèque, un relais garde exactement le contrat d'événements d'`AuthProvider` (écouteur inchangé
+   mot pour mot), le client arrive après l'affichage (session, temps réel) ou au geste (connexion). § 2.
+2. **Modules en double entre le layout et les pages** rangés une seule fois (−3 683 à −5 400). Cause des +1 047 octets de
+   la fiche au 12d : un morceau partagé créé au 12d recopiait `Toast`, `IconButton` et `human-message` dans la fiche. § 3.
+3. **Mes billets** : la création du client passe au tour suivant de son chargement, la tâche longue de Supabase tombe de
+   114 à 64 ms (TBT). § 5.
+
+**Risques** : la session (piste 1). Rien n'accorde de droit côté navigateur, et chaque exigence de sécurité est tenue
+et testée (§ 6), mais ce lot doit avoir sa contre-vérification, comme prévu. Différences visibles, sans effet sur les
+droits : l'indicateur « Connexion… » du temps réel dure jusqu'au chargement du client ; un onglet de visiteur voit une
+connexion faite ailleurs au retour sur l'onglet. Captures des six pages : aucune différence (§ 9).
+
+**Tests modifiés : aucun** (assertions comprises ; `tests/audit/` et `tests/audit-auth/` intacts). Ajoutés :
+`poids2-supabase`, `poids2-doublons`, e2e terrain n° 13 (réseau coupé). **À signaler** : `'poids/**'` ajouté aux branches
+de `verify.yml` ; anciens noms de couleur remplacés (alias exacts) dans les 4 écrans de connexion touchés.
+
+**Budgets : non relevés.** Proposition (non appliquée) : les **baisser une fois Next 16 fusionné**, à son poids + 10 000
+(≈ `/` 192 000, fiche 200 400, Mes billets 215 600, scanner 200 100, hors ligne 190 400, Explorer 202 400). Les baisser
+dès maintenant au poids de Next 15 bloquerait la montée en Next 16 (+28 620 à +29 642 octets, § 8).
 
 ## 1. Inventaire chiffré (run 853, code de `main` e916d008c)
 
@@ -67,8 +106,6 @@ Entre 834 et 853 : +30 à +57 octets (fusion du lot « avis », code commun).
 | 6 | zod, dates | 0 | — | rien à faire : zod (26 285) n'est dans le premier chargement d'aucune route budgétée |
 | 7 | Police | 0 | — | une seule police locale (woff2 variable), déjà en `display: swap` |
 
-[[PISTES_DETAIL]]
-
 ## 2. Piste 1 — client Supabase chargé seulement quand il sert
 
 ### 2.1 Constat
@@ -120,11 +157,43 @@ La page `/billet/hors-ligne` ne demande **aucun** morceau sans réseau : le rela
 service worker. Preuve : e2e `terrain.spec.ts` n° 13 (réseau coupé : billet affiché, aucun script en échec pendant 8 s
 de chargements différés, `ev-supabase` jamais demandé, puis chargé au retour du réseau).
 
-[[SUPABASE_GAIN]]
+### 2.4 Gain
+
+Lu sur le run qui l'introduit (856) contre le run de référence (853), même mesure :
+
+| Route | 853 | 856 | Gain |
+|---|---:|---:|---:|
+| `/` | 215 771 | 156 239 | −59 532 |
+| `/events/[id]` | 225 643 | 166 086 | −59 557 |
+| `/tickets` | 240 689 | 181 139 | −59 550 |
+| `/controller/scanner` | 225 486 | 165 913 | −59 573 |
+| `/billet/hors-ligne` | 214 385 | 154 701 | −59 684 |
+| `/explore` | 226 398 | 166 844 | −59 554 |
+
+Code commun : 197 894 → 138 210 octets. Les modules de Supabase sont dans trois morceaux chargés plus tard :
+`ev-supabase` (le module `client.ts`), `96140` (47 469 octets : `storage-js`, `postgrest-js`, `phoenix`, `realtime-js`…) et
+`44530001` (13 948 : `GoTrueClient`).
 
 ## 3. Piste 2 — modules en double entre le layout et les pages
 
-[[DOUBLONS]]
+**Constat** (relevé du run 853) : 11 à 21 modules par route téléchargés deux fois, dans le morceau du layout (ou un
+morceau commun) et dans celui de la page : `Toast` (529 à 779), `useRealtimeRefresh`, `warm-when-idle`, `IconButton`,
+`LinkButton`, `IntentLink`, `human-message`, `usePageSettled`, `Logo`, `offline-store` (1 085 sur la page hors ligne), le
+cœur de `lucide-react`, `clsx`. Cause : Next construit le layout et chaque page comme des entrées séparées, et webpack ne
+met en commun un groupe de modules qu'au-delà de 20 000 octets.
+
+**Cause des +1 047 octets de la fiche apparus au 12d** (runs 825 → 834) : la fiche passe de 17 à 18 fichiers ; le 12d a
+créé un morceau partagé `91901.js` (4 648 octets, 8 modules, commun à la fiche et aux écrans des commandes) qui
+recopiait `Toast` (779), `IconButton` (288) et `human-message` (170), déjà présents dans le code commun.
+
+**Économie** : groupe `evCommun` de `next.config.mjs`. Tout module de l'application, de `lucide-react` ou de `clsx`
+présent dans l'entrée `app/layout` **et** dans une autre entrée va dans `ui-base`, déjà chargé par toutes les pages.
+Lecture seule du graphe des morceaux ; React, Next et les morceaux chargés plus tard ne sont pas concernés
+(`tests/schema/poids2-doublons.test.ts`). Rien de plus au premier chargement d'aucune route.
+
+**Gain** (run 859 contre 856) : `/` −3 952, fiche −5 400, Mes billets −4 972, scanner −4 493, hors ligne −3 683, Explorer
+−3 877 ; de 2 à 4 fichiers de moins par route. Le gain dépasse l'estimation du relevé (1 913 à 3 367) : moins de fichiers,
+donc moins d'enveloppes de morceaux et une meilleure compression.
 
 ## 4. Pistes non appliquées
 
@@ -145,7 +214,18 @@ de chargements différés, `ev-supabase` jamais demandé, puis chargé au retour
 
 ## 5. Mes billets
 
-[[MES_BILLETS]]
+Mesure de départ (run 853) : 91, passages de 88 à 93, TBT 276 à 466 ms. L'affichage principal (LCP) est l'en-tête de
+la page, prêt à 0,93 s : c'est le **travail du navigateur** (TBT) qui fait varier la note.
+
+1. **Supabase hors du chargement** (piste 1) : l'initialisation d'auth-js ne se fait plus pendant l'hydratation. Run 856 :
+   **94**.
+2. **Tâche longue restante** (run 864, rapport Lighthouse) : l'évaluation des modules de Supabase et la création du client
+   formaient une tâche de **114 ms** après l'affichage (166 ms sous Next 16), comptée dans le TBT. La création passe au
+   tour suivant (`scheduler.yield`, sinon `setTimeout 0`) : **64 ms** au run 867, Mes billets **94** (93 à 96), et **95** au
+   run complet 870. Sous Next 16 : 88 → **93** (runs 865 → 868).
+3. Restent dans le TBT les tâches de l'hydratation elle-même (amorçage de Next, React : 60 à 255 ms, environ 450 ms au
+   total) et le calcul du QR (bibliothèque `qrcode.react`, 33 ms, déjà chargée à la demande avec sa place réservée).
+   Pistes au § 12 (client réduit, transitions).
 
 ## 6. Sécurité : ce qui a été vérifié
 
@@ -175,19 +255,73 @@ Différences de comportement, toutes sans effet sur les droits :
 
 ## 7. Mesure mobile, avant et après
 
-[[MESURE]]
+Lighthouse mobile, médiane de 5 passages, seuil 90 ; seuils, calibration et médiane inchangés.
+
+| Run | Contenu | Accueil | Fiche | Mes billets |
+|---|---|---|---|---|
+| 853 | référence (code de `main`) | 95 | 93 | 91 |
+| 856 | Supabase après l'affichage | 96 | 94 | 94 |
+| 859 | + doublons | faussée (machine trop rapide, 3 tentatives) | — | — |
+| 864 | remesure | 93 | 93 | 93 |
+| 867 | + création au tour suivant | 96 | 96 | 94 |
+| **870** | **run complet** | **97** | **95** | **95** |
 
 ## 8. Preuve pour Next 16
 
-[[NEXT16]]
+Branche **jetable** `deps/next16-poids2` = `deps/next16` (`7984e4dc6`) + `poids/lot2` ; rien fusionné dans
+`deps/next16`. Conflits : `verify.yml` (branches `deps/**` et `poids/**`, les deux gardées), `next.config.mjs` (fonctions
+des deux lots, gardées). Construction webpack, mesure `scripts/js-budget.mjs` inchangée. Run 868 (tête de ce lot,
+`b858cd78a`) :
+
+| Route | Budget | Next 16 avant ce lot (run 845) | Next 16 + ce lot (run 868) | Marge | Next 15, même code (run 867) | Écart Next 16 |
+|---|---:|---:|---:|---:|---:|---:|
+| `/` | 226 342 | 244 169 | **182 003** | **44 339** | 152 362 | +29 641 |
+| `/events/[id]` | 233 316 | 254 510 | **190 403** | **42 913** | 160 761 | +29 642 |
+| `/tickets` | 250 417 | 269 100 | **205 597** | **44 820** | 176 242 | +29 355 |
+| `/controller/scanner` | 234 911 | 253 212 | **190 115** | **44 796** | 161 495 | +28 620 |
+| `/billet/hors-ligne` | 224 268 | 242 832 | **180 384** | **43 884** | 151 093 | +29 291 |
+| `/explore` | 235 712 | 254 429 | **192 412** | **43 300** | 163 042 | +29 370 |
+
+Les six routes tiennent leur budget avec au moins 42 913 octets de marge (exigé : 5 000).
+
+Pour le lot Next 16 (information, hors critère de cette preuve) : mesure mobile sous Next 16, runs 865 puis 868 :
+accueil 93 / 92, fiche **90 / 89**, Mes billets **88 / 93**. Le TBT reste plus élevé qu'en Next 15 (routeur et react-dom
+plus lourds) ; la fiche est au seuil, à surveiller à la reprise.
 
 ## 9. Captures comparées
 
-[[CAPTURES]]
+Six pages budgétées : accueil, fiche en cours, Mes billets, Explorer (concerts), scanner (accueil du contrôle, sombre
+seulement), billet hors ligne (QR) ; mobile et ordinateur, clair et sombre : 22 captures. Avant : run complet de `main`
+852 (`e916d008c`, point de départ du lot) ; après : run complet 870. Comparaison pixel à pixel (écart par canal > 16),
+puis à l'œil des zones différentes.
+
+| Capture | Pixels différents | Ce qui diffère |
+|---|---:|---|
+| accueil (×4) | 0,10 à 0,15 % | dates des événements de démonstration (« jeudi 10 » → « vendredi 11 décembre ») |
+| Explorer (×4) | 0 à 0,14 % | heures et dates de démonstration |
+| fiche en cours (×4) | 0,03 à 0,05 % | heure et compte à rebours |
+| Mes billets (×4) | 0,001 à 0,02 % | compte à rebours |
+| scanner (×2) | 0,15 à 0,27 % | date du contrôle |
+| billet hors ligne (×4) | 0,12 à 0,52 % | QR (codes de l'heure) |
+
+**Aucune différence de mise en page, de couleur ni d'élément.** Les écarts sont des données qui changent d'un run à
+l'autre ; témoin : deux runs de `main` sans changement de ces pages (834 et 852) diffèrent de 0 à 0,76 %, aux mêmes
+endroits. Les 24 captures de référence du run 834 restent dans
+`C:\Users\DELL\Documents\sauvegarde-event-village\next16-captures-reference-run834\`.
 
 ## 10. Runs
 
-[[RUNS]]
+| Run | Commit | Contenu | Résultat |
+|---|---|---|---|
+| 853 | `4fe1f29e9` | référence (code de `main`, `poids/**` dans `verify.yml`) | vert ; relevé des modules |
+| 856 | `2807ecbba` | Supabase après l'affichage | 25/25 suites ; lint rouge (anciens noms de couleur, 4 écrans touchés) ; responsive : 1 × n° 418 connue (fiche, minuit, signature `$RV` du rapport stabilité) ; budgets −59 532 à −59 684 ; mesure 96 / 94 / 94 |
+| 859 | `48ee1f45e` | + doublons, + couleurs | suites, lint, responsive (0 défaut, 0 erreur d'hydratation) verts ; mesure faussée (machine trop rapide) |
+| 864 | `1cabce433` | remesure | vert : 93 / 93 / 93 |
+| 865 | `3e4eb0540` (jetable) | preuve Next 16 | budgets tenus (marges 42 960 à 44 867) ; mesure 93 / 90 / 88 |
+| 867 | `b858cd78a` | + création au tour suivant | vert : 96 / 96 / 94 |
+| 868 | `d4f3c71f5` (jetable) | preuve Next 16, tête du lot | budgets tenus (marges 42 913 à 44 820) ; mesure 92 / 89 / 93 |
+| 870 | `9aa2e1bfb` | **run complet** | tout vert sauf 1 capture sur 783 (`pilotage-apercu`, `document-title`, intermittente connue, hors lot) |
+| [[RUN_FINAL_LIGNE]] |
 
 ## 11. Tests ajoutés ou modifiés
 
