@@ -162,7 +162,7 @@ function Simulator({ simulation }: { simulation: NonNullable<ReferralInviteData[
   const perTicket = simulation.prices.find((p) => p.unitPrice === price)?.perTicket ?? 0;
   const total = Math.round(perTicket * count);
   const chip = (active: boolean) => cn(
-    'min-h-11 rounded-xl border px-3 text-sm font-semibold tabular-nums transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+    'min-h-11 min-w-11 rounded-xl border px-3 text-sm font-semibold tabular-nums transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
     active ? 'border-primary bg-primary-soft text-primary-text' : 'border-border bg-card text-foreground hover:bg-muted',
   );
   return (
