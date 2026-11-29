@@ -18,6 +18,8 @@ const PUBLIC_PREFIXES = [
     '/api/cron',
     // Lot 9 quater (F4 : AUD-11) : rapports de violation de la CSP (mode rapport seulement), envoyés par le navigateur
     '/api/csp-report',
+    // Lot « Légal A » : téléchargement des versions publiées des textes légaux (textes publics, GET seulement)
+    '/api/legal/',
     '/branding',
     '/favicon.ico',
     '/icon-192x192.png',
@@ -88,6 +90,10 @@ const PUBLIC_EXACT_ROUTES = [
     '/activation',
     // Lot 9 quinquies (B1 : AUTH-06) : page publique d'aide et de contact du support
     '/aide',
+    // Lot « Légal A » : pages légales publiques (texte en vigueur ; versions : préfixes plus bas)
+    '/conditions',
+    '/confidentialite',
+    '/mentions-legales',
     // Design 1a (point 6) : page hors ligne statique (aucune session lue, aucune donnée)
     '/hors-ligne',
     // Design 1a : vitrine des composants pour les captures de l'e2e (introuvable sans EV_VITRINE_DESIGN=1)
@@ -193,7 +199,11 @@ export async function middleware(req: NextRequest) {
         // Lot 11b : fiche d'un établissement ; « Mes réservations » et le lien court /t/<code> vérifient eux-mêmes la
         // session (renvoi vers la connexion, puis retour)
         pathname.startsWith('/tables/') ||
-        pathname.startsWith('/t/');
+        pathname.startsWith('/t/') ||
+        // Lot « Légal A » : versions publiées des textes légaux (/conditions/versions, /conditions/versions/1.0…)
+        pathname.startsWith('/conditions/') ||
+        pathname.startsWith('/confidentialite/') ||
+        pathname.startsWith('/mentions-legales/');
     const isAuthPage =
         pathname === '/login' ||
         pathname === '/register' ||

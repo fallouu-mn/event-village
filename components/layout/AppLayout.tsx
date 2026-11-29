@@ -130,7 +130,9 @@ function navLinkClass(active: boolean, variant: NavVariant = 'side'): string {
   );
 }
 
-export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+// Lot « Légal A » (G1) : siteFooter = pied de page commun (composant serveur passé par app/layout.tsx), affiché hors des
+// espaces professionnels ; jamais pour le contrôle ni le billet hors ligne (rendus nus plus bas)
+export const AppLayout: React.FC<{ children: React.ReactNode; siteFooter?: React.ReactNode }> = ({ children, siteFooter }) => {
   const pathname = usePathname();
   const { user, profile, isAuthenticated, isLoading, signOut, hasPermission } = useAuth();
   const featureFlags = useFeatureFlags();
@@ -588,6 +590,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
           {/* Contenu de la page : une seule gouttière, réserve pour la barre du bas sur mobile */}
           <main className="mx-auto w-full max-w-7xl flex-1 p-4 pb-28 sm:p-6 sm:pb-28 lg:p-8">
             {children}
+            {!isProShell && siteFooter}
           </main>
         </div>
 

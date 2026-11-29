@@ -4,6 +4,7 @@ import './globals.css';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { AuthProvider } from '@/components/providers/AuthProvider';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { SiteFooter } from '@/components/layout/SiteFooter';
 import { ToastProvider } from '@/components/ui/Toast';
 import { ServiceWorkerRegister } from '@/components/pwa/ServiceWorkerRegister';
 import { THEME_BOOT_SCRIPT } from '@/lib/theme';
@@ -98,7 +99,7 @@ export default function RootLayout({
                 quand ils ne servent plus) est montée par AuthProvider et chargée à la demande, pour un compte
                 client seulement : elle n'est plus dans le JavaScript de chaque page. */}
             <ToastProvider>
-              <AppLayout>{children}</AppLayout>
+              <AppLayout siteFooter={<SiteFooter />}>{children}</AppLayout>
             </ToastProvider>
           </ThemeProvider>
         </AuthProvider>

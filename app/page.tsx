@@ -30,7 +30,7 @@ import { formatPercent } from '@/lib/format';
  * Ordre : accroche et recherche ; « En ce moment » (seulement s'il y en a) ; « À la une » (choix du Superadmin, sinon
  * les plus vendus des 7 derniers jours, sinon les prochains événements) ; Cette semaine ; Gratuits ; Par catégorie ;
  * Près de chez vous ; comment ça marche ; parrainage (taux lus dans referral_config, bloc absent sans ligne active) ;
- * organisateurs (le seul grand bouton en dégradé de la page) ; pied de page.
+ * organisateurs (le seul grand bouton en dégradé de la page) ; pied de page commun (components/layout/SiteFooter.tsx, lot « Légal A »).
  * Aucun chiffre ni promesse inventés (docs/design/stitch/charte-faciloop.md) : les nombres affichés sont des comptes du
  * catalogue ou des réglages lus en base.
  */
@@ -84,7 +84,6 @@ async function readHome(): Promise<HomeData | null> {
 
 export default async function HomePage() {
   const data = await readHome();
-  const year = new Date().getUTCFullYear();
   const live = data?.sections.liveCandidates ?? [];
   const liveAtRender = data?.sections.liveAtRender ?? [];
   // Image principale du premier écran : la première carte en cours si la rangée est rendue, sinon la première de « À la une ».
@@ -345,36 +344,6 @@ export default async function HomePage() {
         )}
       </section>
 
-      {/* 11. Pied de page */}
-      <footer className="border-t border-border pt-8">
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-          <div className="max-w-sm">
-            <p className="text-base font-bold text-foreground-strong">Event Village</p>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              {data?.hallsEnabled ? 'Billetterie, salles et événements au Sénégal.' : 'Billetterie et événements au Sénégal.'}
-            </p>
-          </div>
-          <nav aria-label="Liens du pied de page">
-            <ul className="flex flex-wrap gap-x-2 gap-y-1">
-              {[
-                { label: 'Explorer', href: '/explore' },
-                { label: 'Mes billets', href: '/tickets' },
-                ...(data?.hallsEnabled ? [{ label: 'Salles', href: '/halls' }] : []),
-                { label: 'Devenir partenaire', href: '/partner/register' },
-              ].map((link) => (
-                <li key={link.href}>
-                  <LinkButton href={link.href} variant="ghost" size="sm">
-                    {link.label}
-                  </LinkButton>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </div>
-        <p className="mt-6 text-sm text-muted-foreground">
-          Event Village, {year}. Tous droits réservés.
-        </p>
-      </footer>
     </div>
   );
 }
