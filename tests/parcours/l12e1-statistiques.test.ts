@@ -53,6 +53,8 @@ import { STATS_QUOTA, STATS_QUOTA_WINDOW_SECS, TOO_MANY } from '../../lib/orders
 import { withSettings } from './finance-helpers';
 import { GET as financeGet } from '../../app/api/partner/finance/route';
 import { GET as oldStatsGet } from '../../app/api/partner/stats/route';
+import { GET as metricsGet } from '../../app/api/partner/metrics/route';
+import { PartnerDashboardService } from '../../lib/partner/partner-dashboard.service';
 import { POST as adminCancelPost } from '../../app/api/admin/orders/[id]/cancel/route';
 import { crc32 } from '../../lib/orders/xlsx-writer';
 import type { OrderStats } from '../../lib/orders/stats-types';
@@ -620,6 +622,19 @@ describe('I. Reprise en partie en créance (T1b)', () => {
         // Relevé : la créance à part
         const file = Buffer.from(await (await statsExportGet(req('/api/partner/orders/stats/export?periode=30j', Q.accessToken))).arrayBuffer()).toString('utf8');
         assert.ok(file.includes('À reprendre sur les prochaines ventes (remboursements)') && file.includes('dont à reprendre sur les prochaines ventes'));
+        // Tableau de bord, indicateurs et export comptable (même source, net corrigé) : le compte tombe juste
+        // (brut 7 000 − remboursés 3 000 − à reprendre 1 000 = net 3 000)
+        const kpis = (await PartnerDashboardService.getDashboardData(Q.userId)).kpis;
+        assert.deepEqual([n(kpis.grossRevenue), n(kpis.refundedAmount), n(kpis.toTakeBack), n(kpis.netRevenue)], [7_000, 3_000, 1_000, 3_000]);
+        const met = await reply(await metricsGet(req('/api/partner/metrics', Q.accessToken)));
+        assert.equal(met.status, 200, met.text);
+        const mm = met.body.metrics as Row;
+        assert.deepEqual([n(mm.grossRevenue), n(mm.refunded), n(mm.toTakeBack), n(mm.netRevenue)], [7_000, 3_000, 1_000, 3_000]);
+        const csv = (await PartnerDashboardService.generateAccountingExport(Q.userId, undefined, 'csv')).buffer.toString('utf8');
+        const total = (label: string) => csv.split(/\r?\n/).map((l) => l.split(';')).find((c) => c[1] === label)?.[10];
+        assert.deepEqual(['SYNTHÈSE DU GRAND LIVRE : ventes en ligne (prix faciaux)', 'Remboursements (part organisateur)',
+            'Remboursements à reprendre sur les prochaines ventes (part organisateur)', 'NET ORGANISATEUR (ventes en ligne)'].map(total),
+            ['7000', '-3000', '-1000', '3000']);
     });
 });
 
