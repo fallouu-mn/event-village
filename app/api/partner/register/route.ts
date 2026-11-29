@@ -33,6 +33,8 @@ async function removeIncompleteAccount(supabase: ReturnType<typeof getServiceRol
 
 /** Lot 13c-1 : code d'invitation inconnu (ou d'un compte suspendu), dit avant tout code SMS. */
 const REFERRAL_UNKNOWN_MESSAGE = 'Ce code d’invitation n’existe pas. Vérifiez-le ou laissez le champ vide.';
+/** Correctifs après la contre-vérification (T1) : code d'un parrain lié au compte par un numéro ; l'inscription continue sans parrain. */
+const REFERRAL_REFUSED_MESSAGE = 'Ce code ne peut pas être utilisé pour ce compte.';
 
 /** NINEA et RCCM (R90) : facultatifs, 40 caractères au plus. */
 const REGISTRY_ID_MAX = 40;
@@ -274,7 +276,7 @@ export async function POST(req: NextRequest) {
             return apiFailure('POST /api/partner/register, enregistrement du dossier', finalizeError, { message: 'Inscription momentanément impossible. Réessayez.', code: 'PARTNER_REGISTER_FAILED' });
         }
 
-        const outcome = finalized as { ok: boolean; code?: string; partner_id?: string };
+        const outcome = finalized as { ok: boolean; code?: string; partner_id?: string; referral?: string };
         if (!outcome.ok || !outcome.partner_id) {
             await removeIncompleteAccount(supabase, userId);
             if (outcome.code === 'REFERRAL_CODE_UNKNOWN') {
@@ -331,6 +333,8 @@ export async function POST(req: NextRequest) {
             email_verification: emailVerification,
             signed_in: signedIn,
             message: 'Dossier envoyé : il est en cours de vérification.',
+            // Correctifs après la contre-vérification (T1) : relation refusée (parrain lié par un numéro), inscription sans parrain
+            ...(outcome.referral === 'REFUSED' ? { referral_notice: REFERRAL_REFUSED_MESSAGE } : {}),
         }, { status: 201 }), cookies);
     } catch (err: unknown) {
         return apiFailure('POST /api/partner/register', err, { message: 'Inscription momentanément impossible. Réessayez.', code: 'PARTNER_REGISTER_FAILED' });

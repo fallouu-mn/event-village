@@ -147,6 +147,8 @@ export default function PartnerRegisterPage() {
   /** Résultat de l'appel 2 : session ouverte côté serveur, lien de vérification de l'email. */
   const [signedIn, setSignedIn] = useState(false);
   const [emailLink, setEmailLink] = useState<{ sent: boolean; to: string | null } | null>(null);
+  // Correctifs après la contre-vérification (T1) : code d'invitation refusé pour ce compte, phrase servie par la route
+  const [referralNotice, setReferralNotice] = useState<string | null>(null);
 
   // Lot 13c-1 : ?ref= du lien « Inviter un prestataire », lu dans le navigateur seulement (comme /register)
   useEffect(() => {
@@ -334,6 +336,7 @@ export default function PartnerRegisterPage() {
       setSignedIn(body.signed_in === true);
       const pending = typeof body.email_pending === 'string' ? body.email_pending : null;
       setEmailLink({ sent: body.email_verification === 'SENT' && pending !== null, to: pending });
+      setReferralNotice(typeof body.referral_notice === 'string' && body.referral_notice ? body.referral_notice : null);
       setIsSuccess(true);
     } catch (err) {
       console.error('[inscription partenaire] vérification injoignable :', err instanceof Error ? err.message : String(err));
@@ -452,6 +455,9 @@ export default function PartnerRegisterPage() {
           <p className="mx-auto max-w-md text-base leading-relaxed text-muted-foreground">
             Votre numéro est vérifié. Notre équipe examine votre dossier et vos pièces.
           </p>
+          {referralNotice && (
+            <p className="mx-auto max-w-md text-sm leading-relaxed text-foreground" data-invitation-refusee>{referralNotice}</p>
+          )}
           {emailLink && (
             emailLink.sent && emailLink.to ? (
               <p className="mx-auto max-w-md break-words text-sm leading-relaxed text-foreground">
