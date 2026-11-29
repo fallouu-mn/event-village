@@ -4,7 +4,9 @@ Branche `lot13/gardes-bis` (depuis main `656d5e33c`), **non fusionnée**. Aucune
 `docs/audit-lot13-0.md` (C1, C2, M1 à M9, F1 à F8 ; C3 et M10 l'étaient déjà par le 13c-1) et S1 de
 `docs/audit-lot13c1.md`. Décisions de Fallou du 29/11 appliquées, plus trois décisions prises pendant le lot (§ 1.3).
 
-Runs : run rapide **927** (`2f535bdf2`) vert, 16 suites sur 16, typecheck et lint OK ; run complet : § 6.
+Runs : run rapide **927** (`2f535bdf2`) vert, 16 suites sur 16, typecheck et lint OK ; **run complet 928** (`97b81e372`) :
+tout vert sauf **un** test responsive du 13c-1 (`e2e/lot13c1.responsive.spec.ts:87`, thème sombre), hors de ce lot, non
+relancé (§ 6).
 
 ---
 
@@ -301,5 +303,33 @@ hors de l'ordre : ["RAISE EXCEPTION 'calculate_referral_commissions : paiement %
 
 ## 6. Run complet
 
-Run complet lancé sur le commit de ce rapport (sans ligne `ci-rapide`) ; son résultat est écrit au commit suivant, en
-tête de ce paragraphe.
+**Run complet 928** (`97b81e372`, commit du rapport, sans ligne `ci-rapide`) : **rouge sur un seul test, hors de ce lot.**
+
+- Verts : qualité (typecheck, lint), les quatre jobs de tests (`etape_tests-1..4_verify code:0`), build, budget JS,
+  e2e (`e2e=success`), mesure mobile valide à la première tentative (accueil : médiane 93 [92 ; 93 ; 94 ; 95 ; 93]),
+  contrôle des lots.
+- Rouge : job `responsive` (`etape_responsive_responsive code:1`), **1 échec sur 287** (`274 passed`, `12 skipped`) :
+
+```
+✓   86 [responsive] › e2e/lot13c1.responsive.spec.ts:87:9 › portefeuille (deux boutons) et inscription pro avec code · clair (390 et 1 440 px) (10.4s)
+✘   88 [responsive] › e2e/lot13c1.responsive.spec.ts:87:9 › portefeuille (deux boutons) et inscription pro avec code · sombre (390 et 1 440 px) (9.7s)
+    Error: expect(locator).toHaveValue(expected) failed
+    Locator: locator('#partenaire-code-invitation')
+    Expected: "EV-SQ3ATQ"
+    Error: strict mode violation: locator('#partenaire-code-invitation') resolved to 2 elements:
+        1) <input value="" type="text" … id="partenaire-code-invitation" …
+        2) <input value="" type="text" … id="partenaire-code-invitation" …
+      > 123 |             await expect(rp.locator('#partenaire-code-invitation')).toHaveValue(d.code, { timeout: 30_000 });
+  1 failed
+  12 skipped
+  274 passed (29.7m)
+[e2e] phase responsive : ÉCHEC (code 1) en 1782s
+```
+
+Lecture : ce n'est **ni** l'erreur React 418 nommée **ni** la capture « pilotage — aperçu ». Ce lot ne change ni `app/` ni
+`e2e/` (seulement `tests/`, `docs/`, `CLAUDE.md`, `verify.yml`) ; le run 924 de main sur le même code applicatif
+(`656d5e33c`) est vert, et le cas clair passe dans ce même run. L'instantané de la page (`error-context.md`) montre
+`/partner/register` avec **deux** champs `#partenaire-code-invitation` dans le DOM, un seul dans l'arbre accessible, tous
+deux vides (le `?ref=` n'est pas appliqué) : symptôme compatible avec la reprise d'une hydratation manquée (famille de la
+418), sans que le journal le nomme. **Non relancé** : à décider par Fallou (relance du job responsive, ou commit vide qui
+relance tout le run).
