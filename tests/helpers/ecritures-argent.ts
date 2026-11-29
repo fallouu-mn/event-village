@@ -37,4 +37,11 @@ export const ECRITURES_ARGENT: readonly EcritureArgent[] = [
         table: 'referral_commissions',
         raison: 'recopie du remboursement (20261106000004_lot8_commissions.sql:123-192) : annulation (UPDATE), remplacement au prorata et régularisation (INSERT) des commissions des deux côtés, dans l’ordre de priorité, le côté recopié sur chaque nouvelle ligne ; grand livre par fin_ledger_credit et fin_ledger_debit',
     },
+    // ── Lot 13c-1, correctifs de la contre-vérification (T1) ──
+    {
+        fichier: '20270111000001_l13c1cv_correctifs.sql',
+        fonction: 'public.calculate_referral_commissions',
+        table: 'referral_commissions',
+        raison: 'recopie du calcul (20270110000003_l13c1_commissions.sql:44-234), mêmes quatre INSERT ; ajout seulement : aucune commission côté vendeur quand le parrain et la propriétaire de la fiche sont liés par un numéro (T1 de docs/audit-lot13c1.md)',
+    },
 ];
