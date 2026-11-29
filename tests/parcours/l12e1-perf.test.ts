@@ -236,9 +236,25 @@ describe('Lot 12e-1 — performance sur un an', () => {
             const q3 = await explain('grand livre de la partenaire sur 30 jours', `
                 SELECT sum(l.amount) FROM public.finance_ledger l
                  WHERE l.account_kind = 'ORGANISATEUR' AND l.entry_type IN ('VENTE', 'REMBOURSEMENT') AND l.created_at >= $1 AND l.created_at < $2 AND l.partner_id = $3`, [month, to, P.partnerId]);
-            assert.match(q1, /idx_orders_stats_(partner|received)/, 'index des commandes (partenaire ou réception) utilisé sur 30 jours');
-            assert.match(q2, /idx_orders_stats_venue/, 'index des commandes par établissement utilisé sur 30 jours');
-            assert.match(q3, /idx_finance_ledger_stats(_partner)?/, 'index du grand livre utilisé sur 30 jours');
+            // Un index sert (le planificateur choisit entre l'index du lot et idx_orders_partner_id selon les statistiques
+            // tirées : run 862) ; jamais un parcours complet de la table sur une période courante
+            for (const [label, plan] of [['commandes de la partenaire', q1], ['commandes d’un établissement', q2], ['grand livre de la partenaire', q3]] as const) {
+                assert.match(plan, /Index (Only )?Scan|Bitmap Index Scan/, `${label} sur 30 jours : index utilisé`);
+                assert.doesNotMatch(plan, /Seq Scan on (orders|finance_ledger)/, `${label} sur 30 jours : aucun parcours complet`);
+            }
+            // Requêtes propres à l'administration (temps à part, run 862) : filtres et établissements à surveiller
+            await explain('filtres de l’administration (partenaires et établissements qui prennent des commandes)', `
+                SELECT count(*) FROM public.partners pa JOIN public.venues ve ON ve.partner_id = pa.id
+                 WHERE ve.orders_open OR EXISTS (SELECT 1 FROM public.orders o WHERE o.venue_id = ve.id LIMIT 1)`, []);
+            for (const [label, sql, params] of [
+                ['établissements à surveiller, plateforme, un an', 'SELECT private.order_stats_watch(NULL, NULL, $1::timestamptz, $2::timestamptz, 20)', [from, to]],
+                ['chiffres clés, plateforme, un an', 'SELECT private.order_stats_figures(NULL, NULL, $1::timestamptz, $2::timestamptz)', [from, to]],
+                ['détail, plateforme, un an', `SELECT private.order_stats_detail(NULL, NULL, $1::timestamptz, $2::timestamptz, 'MOIS', false)`, [from, to]],
+            ] as const) {
+                const start = process.hrtime.bigint();
+                await c.query(sql, [...params]);
+                console.log(`[PERF-L12E1] ${label} : ${Math.round(Number(process.hrtime.bigint() - start) / 1e6)} ms`);
+            }
         });
     });
 });

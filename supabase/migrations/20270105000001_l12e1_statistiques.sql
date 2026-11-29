@@ -518,7 +518,8 @@ BEGIN
     SELECT COALESCE(jsonb_agg(jsonb_build_object('id', ve.id, 'name', ve.name) ORDER BY ve.name, ve.id), '[]'::jsonb) INTO v_venues
       FROM public.venues ve
      WHERE ve.partner_id = v_partner
-       AND (ve.orders_open OR EXISTS (SELECT 1 FROM public.orders o WHERE o.venue_id = ve.id));
+       -- LIMIT 1 : une recherche par l'index des commandes par établissement, jamais un parcours de toutes les commandes
+       AND (ve.orders_open OR EXISTS (SELECT 1 FROM public.orders o WHERE o.venue_id = ve.id LIMIT 1));
     RETURN jsonb_build_object(
         'ok', true,
         'scope', jsonb_build_object('partner_name', v_pname, 'venue_id', v_venue,
@@ -590,7 +591,8 @@ BEGIN
                    jsonb_agg(jsonb_build_object('id', ve.id, 'name', ve.name) ORDER BY ve.name, ve.id) AS venues
               FROM public.partners pa
               JOIN public.venues ve ON ve.partner_id = pa.id
-             WHERE ve.orders_open OR EXISTS (SELECT 1 FROM public.orders o WHERE o.venue_id = ve.id)
+             -- LIMIT 1 : une recherche par l'index des commandes par établissement, jamais un parcours de toutes les commandes
+             WHERE ve.orders_open OR EXISTS (SELECT 1 FROM public.orders o WHERE o.venue_id = ve.id LIMIT 1)
              GROUP BY pa.id
              ORDER BY COALESCE(pa.commercial_name, pa.company_name), pa.id
              LIMIT 500) x;
