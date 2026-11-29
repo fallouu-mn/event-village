@@ -359,3 +359,24 @@ OK    1A.6 toutes les tables de public ont la RLS — toutes
    refus) sans nommer les autres, à partir de 5 établissements comparables.
 5. **Prévision du jour** : commandes attendues par heure d'après les mêmes jours des 8 dernières semaines, pour préparer
    les portions et les livreurs.
+
+## 7. Corrections (lot 12e-1, 29/11)
+
+Correctifs sur `lot12e/statistiques` selon les décisions de Fallou du 29/11 (`35b619278`, `f68bb4836`, `690598fbc`,
+`1a74b7900`, `b9af1eb43`) ; détail et preuves dans `docs/lot12e1-rapport.md`, section « Correctifs après
+contre-vérification ». Les suites de cette contre-vérification sont reprises **sans aucun changement**
+(`git diff origin/lot12e/cv-rouges HEAD -- tests/audit/` vide) et passent au vert par le code.
+
+| Trou | Correctif | Résultat |
+|---|---|---|
+| T1a | remboursements des seules ventes (`VENTE-<paiement>`) ; « dont repris » = écritures `REMB-<remboursement>` du grand livre, plus jamais `refunds.facial_part` ; « Paiements remboursés sans commande » à part, administration seulement | vert (run 914) ; nouveaux tests : paiement en double (`l12e1-statistiques` H), paiement trop tard (J) |
+| T1b | part devenue créance à part : « À reprendre sur vos prochaines ventes » ; net = vendu − repris − à reprendre ; Finances corrigé à la même source (`finance_partner_summary` recopiée), tableau de bord et export comptable alignés | vert (run 914) ; `l12e1-statistiques` I : statistiques = Finances = tableau de bord = grand livre + créance |
+| T2a, T2b | relevé jusqu'à 10 000 lignes, phrase en tête au-delà, compte sous chaque liste coupée ; « X plats sur Y » et « Voir plus » à l'écran ; recherche de partenaires dans les filtres | vert (run 914) ; `l12e1-statique` S7, `l12e1-statistiques` K et L |
+| T3 | quota par compte, mécanisme existant : 20 relevés et 300 consultations par heure ; 429 et « Trop de demandes en peu de temps. Réessayez dans quelques minutes. » | vert (run 914) ; `l12e1-statistiques` M |
+| T4 | carte « Commandes » de « Statistiques de ventes » gardée, lue par la même fonction (`order_partner_period_figures` → `order_stats_figures`) | vert (run 914) ; `l12e1-statistiques` N |
+
+Run complet 914 (`923221dae`, `main` à jour) : 684 suites sur 684, dont `cv12e1-1-trous` (T1a, T1b, T3, T4),
+`cv12e1-2-gardes` (G1 à G7) et `cv12e1-3-statique` (T2a, T2b et ses 8 contrôles statiques), toutes **vertes sans changement
+d'assertion** ; gardes du 13-0 (recopies, argent, bornes) et `03-verification` (`hotfix-scripts`) vertes ; e2e et
+responsive verts. Mesure mobile faussée au run 914 (machine de la CI trop rapide, aucune page du lot en cause), refaite au
+run [[PERF_RUN]] : [[PERF_RESULT]]

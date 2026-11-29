@@ -1,5 +1,7 @@
 # Lot 12e-1 — Statistiques des commandes
 
+**Correctifs après contre-vérification (29/11) : livrés, non fusionnés** — run complet 914 vert sauf la mesure mobile faussée (machine trop rapide), refaite au run [[PERF_RUN]] ; détail dans la section « Correctifs après contre-vérification ». Le texte ci-dessous, jusqu'à cette section, décrit la livraison du lot (run 883).
+
 **Livré, non fusionné.** Run complet final **883** (`c424aff80`, `main` à jour : `19cff4991`, lots avis phase 2 et 13-0
 compris) : **671 suites sur 671**, budgets JS OK, mesure mobile valide à la première tentative (accueil 93, fiche 93,
 Mes billets 92), contrôle responsive 0 défaut bloquant (dont le spec du lot, vert en clair et en sombre), e2e 782 sur 783.
@@ -16,6 +18,96 @@ je ne peux pas relancer un job moi-même.
 Branche `lot12e/statistiques` (worktree `event-village-lot12e`), partie de `main` à `7fd5f0de1` (lots 12a à 12d fusionnés).
 **Non fusionnée. Aucune migration appliquée** (ni sur event-village-dev, ni ailleurs). Le service reste fermé par
 `features.orders_enabled` ; les tests l'ouvrent le temps de leur passage.
+
+---
+
+## Correctifs après contre-vérification (29/11)
+
+**Livrés, non fusionnés.** Run complet final **914** (`923221dae`, `main` à jour : `3ccbf9fab`, lot 13c-1 compris) :
+**684 suites sur 684**, typecheck et lint, budgets JS OK, e2e vert, contrôle responsive 0 défaut bloquant (dont le spec du
+lot, en clair et en sombre). Seule la **mesure mobile** n'a pas conclu : « mesure faussée, à relancer » — la machine de la
+CI est restée trop rapide aux trois tentatives (indice 3 260 à 3 710, plage du téléphone de référence 1 000 à 3 000),
+seule la page Mes billets (que le lot ne touche pas) est sortie à 87 ; ce n'est pas un défaut des pages. Mesure refaite
+seule, sur le même code (commit de documentation seulement), au run [[PERF_RUN]] (ligne `ci-perf: oui`) : [[PERF_RESULT]]
+
+Contre-vérification : `docs/audit-lot12e1.md` (branche `lot12e/cv-rouges`, `acec3c59b`), aucun trou critique ni élevé ;
+T1a et T1b moyens, T2 à T4 faibles. Décisions de Fallou du 29/11 appliquées telles quelles. Les suites
+`tests/audit/cv12e1-*` sont reprises **sans aucun changement** : `git diff origin/lot12e/cv-rouges HEAD -- tests/audit/`
+est vide. Aucune ligne de préparation n'est devenue impossible.
+
+Commits de cette passe : `35b619278` (base), `f68bb4836` (écrans, routes, relevé, quotas), `690598fbc` (tests),
+`1a74b7900` (S7, run 901), `b9af1eb43` (tableau de bord partenaire, voir T1b). Une première passe (`f6bcf371c` à
+`5ff8ba205`) suivait une consigne remplacée depuis (créance comptée dans « repris », quota par minute, carte retirée) :
+tout ce qu'elle avait de contraire aux décisions du 29/11 est défait par `35b619278` et `f68bb4836`.
+
+### Trous fermés
+
+| Trou | Correctif | Preuve |
+|---|---|---|
+| **T1a** (moyen) : paiement jamais devenu une vente (payé après l'échéance, payé deux fois, remboursé d'office) compté comme remboursement d'une commande, avec une « reprise » tirée de `refunds.facial_part` | `order_stats_figures` : un remboursement ne compte que pour un paiement qui a été une vente (écriture `VENTE-<paiement>` du grand livre) ; « dont repris sur les ventes de l'établissement » = écritures `REMB-<remboursement>` réellement passées, **plus jamais `refunds.facial_part`**. Un paiement qui n'a jamais été une vente n'est ni dans les ventes ni dans « repris ». Administration seulement : ligne à part « Paiements remboursés sans commande (payés trop tard ou deux fois) » (nombre, montant rendu aux clients), écran et relevé ; jamais servie à la partenaire | `cv12e1-1-trous` T1a ; **nouveau** `l12e1-statistiques` H (paiement en double : 1 commande, 3 000 vendus, aucun remboursement de commande, rien de repris ; Finances identique) et J (paiement arrivé après l'échéance : administration 1 paiement et son montant, aucun remboursement de commande ni reprise ; rien dans la réponse de la partenaire) |
+| **T1b** (moyen) : reprise partie en créance après un retrait, invisible | la part devenue créance (`finance_debts`, clé `REMB-<remboursement>-CREANCE`) est **à part** : « À reprendre sur vos prochaines ventes : X F CFA » (onglet Argent et relevé), jamais comptée comme déjà reprise ; ventes nettes = vendu − repris − à reprendre (courbe comprise). **Écran Finances corrigé à la même source** : `finance_partner_summary` recopiée, son net (total et par activité) déduit les créances ; « remboursé » reste le grand livre ; deux clés ajoutées (`refunded_debt`, `debt_by_target`), servies par `GET /api/partner/finance` (`toTakeBack`). **Signalé** : la même source alimente le tableau de bord partenaire (« Recettes nettes »), `GET /api/partner/metrics` et la synthèse de l'export comptable ; leur net baisse donc aussi de la créance. Pour que le compte tombe juste à l'écran, l'indication de la carte devient « Ventes en ligne moins X de remboursements et Y à reprendre sur vos prochaines ventes. » (seulement s'il y a une créance) et l'export comptable reçoit la ligne « Remboursements à reprendre sur les prochaines ventes (part organisateur) » (seulement s'il y a une créance) | `cv12e1-1-trous` T1b ; `cv12e1-2-gardes` G1 ; **nouveau** `l12e1-statistiques` I : vente 4 000, retrait, vente 3 000, refus de la première → grand livre 3 000 repris + créance 1 000. Statistiques : vendu 7 000, repris 3 000, à reprendre 1 000, net 3 000 ; « dont repris » 3 000, « dont à reprendre » 1 000. Finances (commandes) : 7 000 / 3 000 / 1 000 / 3 000. Tableau de bord, indicateurs et export comptable : mêmes quatre montants. Courbe = net ; administration filtrée = partenaire ; « Statistiques de ventes » : 3 000 |
+| **T2** (faible) : listes coupées en silence | rien n'est coupé en silence. **Relevé** : toutes les lignes jusqu'à 10 000 par liste ; au-delà, en tête du Résumé : « Relevé limité aux 10 000 premières lignes : choisissez une période plus courte. », et sous chaque liste coupée « N premiers plats sur M vendus… » (plats, plats jamais commandés, livreurs, établissements ; totaux servis par la base). **Écrans** : « 5 plats sur 1 240 » avec « Voir plus » (jusqu'à 500, puis « … : le relevé les donne toutes ») ; même chose pour les livreurs et la surveillance des établissements. **Filtres de l'administration** : un champ de recherche de partenaires (nom, 20 résultats, droit `payments.read`) au lieu d'une liste coupée ; les établissements proposés sont ceux de la partenaire choisie | `cv12e1-3-statique` T2a, T2b ; **nouveau** `l12e1-statique` S7 (phrase en tête du Résumé, rien quand rien n'est coupé) ; `l12e1-statistiques` K (« Voir plus » : 5 puis tous) et L (recherche : droits, résultats, filtres) ; captures e2e de la recherche |
+| **T3** (faible) : aucune limite de débit | mécanisme existant (`reserveQuota` → `public.quota_reserve`), par compte : **20 relevés par heure, 300 consultations par heure** ; au-delà, 429 et « Trop de demandes en peu de temps. Réessayez dans quelques minutes. » (avec `Retry-After`) ; une demande refusée par la base (période invalide, établissement d'autrui) rend son unité ; garde indisponible : 503 (refus, jamais d'accès par défaut) | `cv12e1-1-trous` T3 ; **nouveau** `l12e1-statistiques` M (21 relevés : le 21e refusé avec la phrase ; constantes 20, 300, 3 600 s) |
+| **T4** (faible) : deux écrans, deux comptes | la carte « Commandes » et le panneau « Commandes par statut » de « Statistiques de ventes » sont **gardés** et lisent la même fonction que les statistiques des commandes : `GET /api/partner/stats` appelle `order_partner_period_figures` (→ `private.order_stats_figures`) pour le nombre de commandes, les remises, le panier moyen et les ventes nettes des commandes ; la répartition par statut ne compte que les commandes transmises (payées), datées de leur réception | `cv12e1-1-trous` T4 ; **nouveau** `l12e1-statistiques` N (carte = statistiques, au franc) |
+
+**PREMIUM (§ 27)** : rien à faire dans ce lot (décision du 29/11). Les statistiques des commandes restent ouvertes à toutes
+les partenaires jusqu'au lot 13a.
+
+### Migrations à appliquer (dans l'ordre, après un run de `main` vert)
+
+| # | Fichier | Contenu |
+|---|---|---|
+| 1 | `supabase/migrations/20270105000001_l12e1_statistiques.sql` | migration du lot, **modifiée en place** (jamais appliquée) : T1a, T1b (`order_stats_figures`), créances dans la courbe, `couriers_total`, « Voir plus » (`order_stats_detail`, paramètre `p_more`), paiements sans commande et filtres de la partenaire choisie (`order_stats_admin`) ; fonctions nouvelles seulement |
+| 2 | `supabase/migrations/20270105000002_l12e1cv_correctifs.sql` | **nouvelle** : recopie de `public.finance_partner_summary` (dernière définition `20261102000005_lot5_pilotage.sql:1184-1244`) ; nouvelles `public.order_partners_search` (recherche de partenaires, T2) et `public.order_partner_period_figures` (carte « Commandes », T4), rôle de service seul (`REVOKE … FROM PUBLIC, anon, authenticated` ; `GRANT EXECUTE … TO service_role`) |
+
+Lecture seule, aucune écriture d'argent, aucun SQL dynamique. Rejouables (`migration-lot12e1-rejouable` : deux replays,
+droits vérifiés). `03-verification.sql` entièrement OK (run 914, `hotfix-scripts`).
+
+### Registres du lot 13-0 (`CLAUDE.md`)
+
+- **Recopies déclarées** (`tests/helpers/recopies-declarees.ts`) : **une entrée** — fichier
+  `20270105000002_l12e1cv_correctifs.sql`, fonction `public.finance_partner_summary`, ligne d'origine
+  `'cash_tickets', v_cash_count);` remplacée par `'cash_tickets', v_cash_count,` (la réponse continue avec
+  `'refunded_debt', v_debt, 'debt_by_target', v_debt_target);`) ; raison : T1b, décision du 29/11. Toutes les autres
+  lignes de la dernière définition sont gardées ; les ajouts (créances, par activité, `v_ledger.net := v_ledger.net - v_debt`)
+  sont des lignes nouvelles. Lot de la recopie : `l12e1cv`, une seule redéfinition. Les fonctions de
+  `20270105000001` restent nouvelles (jamais définies avant).
+- **Écritures d'argent** (`tests/helpers/ecritures-argent.ts`) : **aucune entrée** — rien n'écrit dans une table d'argent.
+- Gardes `lot13-0-recopies-generales`, `lot13-0-argent-general` et `lot13-0-bornes` vertes (run 914).
+
+### Tests existants modifiés (preuve : aucune assertion affaiblie)
+
+- `tests/audit/` et `tests/audit-auth/` : **aucun changement** par rapport à `lot12e/cv-rouges`.
+- Hors de ces dossiers, `git diff 36cf8d791 HEAD -- tests e2e` ne retire que 5 lignes, toutes remplacées (liste élargie ou contrôle plus strict) :
+
+```
+-export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [];
+-        for (const f of ['app/api/admin/orders/stats/route.ts', 'app/api/admin/orders/stats/export/route.ts']) {
+-    orderBody, partnerAct, payOrder, placed, service, shiftOrder, tick, toReady, userClient, type Buyer, type Row, type TestPartner,
+-                return { st, sums };
+-        assert.deepEqual([n(allFig.online_sales), n(allFig.taken_back)], [Number(snap.sums.v), Number(snap.sums.r)]);
+```
+
+| Fichier | Changement | Raison |
+|---|---|---|
+| `tests/helpers/recopies-declarees.ts` | + une entrée | registre du lot 13-0 |
+| `tests/parcours/l12e1-statique.test.ts` (mon test) | la nouvelle route de recherche ajoutée à la liste des routes d'administration contrôlées ; + S7 | T2 |
+| `tests/parcours/l12e1-statistiques.test.ts` (mon test) | import élargi ; C « plateforme » : repris comparé au grand livre, créances comparées à `finance_debts`, net = vendu − les deux ; + sections H à N | un test par correctif ; règle T1a/T1b (plus strict) |
+| `tests/schema/migration-lot12e1-rejouable.test.ts` (mon test) | + contrôle de la migration 20270105000002 (recopie, deux fonctions nouvelles, droits) | nouvelle migration |
+
+### Runs des correctifs
+
+| Run | Commit | Contenu | Résultat |
+|---|---|---|---|
+| 901 | `690598fbc` | rapide : 26 suites (audit, mes suites, gardes du 13-0, finance, pilotage, `hotfix-scripts`) + responsive + captures sombres | 25/26 : seul `l12e1-statique` S7 rouge (mon test découpait l'archive sur un nom de fichier qui apparaît d'abord dans la liste des types) ; responsive 0 défaut |
+| 907 | `1a74b7900` | rapide : `l12e1-statique`, `cv12e1-3-statique` | vert |
+| 908 | `b9af1eb43` | rapide : 18 suites qui lisent le tableau de bord, les indicateurs ou l'export comptable + responsive | vert (18/18, responsive 0 défaut) |
+| **914** | `923221dae` | **complet**, après fusion de `main` (lot 13c-1) | 684/684, e2e, responsive, budgets verts ; mesure mobile faussée (machine trop rapide) |
+| [[PERF_RUN]] | (documentation) | rapide : mesure mobile seule (`ci-perf: oui`) | [[PERF_RESULT]] |
+
+Conflits de la fusion de `main` (`923221dae`) : ajouts seulement (registre des recopies : entrée du 12e-1 et entrées du
+13c-1 ; liste des fichiers d'écran ; `docs/apres-lancement.md`). Aucune migration du 13c-1 ne redéfinit une fonction du
+12e-1.
 
 ---
 
