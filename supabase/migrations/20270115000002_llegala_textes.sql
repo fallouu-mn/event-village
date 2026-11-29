@@ -1007,7 +1007,7 @@ plus, comme rester connecté ou ouvrir son billet sans réseau.
 
 | Nom | À quoi il sert | Durée |
 |---|---|---|
-| `sb-…-auth-token` | Vous garder connecté | Jusqu'à la déconnexion, au plus 400 jours |
+| Cookie de connexion (`sb-…`) | Vous garder connecté | Jusqu'à la déconnexion, au plus 400 jours |
 | `ev-theme` | Retenir le thème clair ou sombre | 1 an |
 | `ev-session-close` | Effacer vos données de l'appareil à la déconnexion | 5 minutes |
 | `ev_admin_device` | Reconnaître l'appareil d'un membre de l'équipe | 1 an |

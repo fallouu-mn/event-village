@@ -118,7 +118,7 @@ function PublishForm({ doc, onDone }: { doc: Doc; onDone: () => void }) {
                 <TextInput label="Nouvelle version" hint="Plus grande que la version en vigueur." value={version} onChange={(e) => setVersion(e.target.value)} />
                 <TextInput label="Ce qui change" hint="Affiché dans la liste des versions." value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} />
             </div>
-            <Textarea label="Texte complet" hint="Champs entre {{ }} remplis par les informations légales ; blocs « si » gardés tels quels." value={content} rows={14} className="font-mono text-sm" onChange={(e) => setContent(e.target.value)} />
+            <Textarea label="Texte complet" hint="Champs entre {{ }} remplis par les informations légales ; blocs « si » gardés tels quels." value={content} rows={14} onChange={(e) => setContent(e.target.value)} />
             <StatusBanner tone="warning" title="Une version publiée ne se modifie plus">
                 Elle s’applique tout de suite : les clients l’acceptent à leur paiement suivant. Faites-la relire par le juriste avant.
             </StatusBanner>
@@ -177,7 +177,7 @@ export default function InformationsLegalesPage() {
             )}
 
             {LEGAL_SECTIONS.map((section) => (
-                <section key={section.title} className="space-y-4 rounded-3xl border border-border bg-card p-5 sm:p-6">
+                <section key={section.title} className="space-y-4 rounded-xl border border-border bg-card p-5 sm:p-6">
                     <h2 className="text-lg font-bold text-foreground-strong">{section.title}</h2>
                     <div className="space-y-4">
                         {section.fields.map((f) => (
@@ -187,18 +187,18 @@ export default function InformationsLegalesPage() {
                 </section>
             ))}
 
-            <section className="space-y-4 rounded-3xl border border-border bg-card p-5 sm:p-6">
+            <section className="space-y-4 rounded-xl border border-border bg-card p-5 sm:p-6">
                 <h2 className="flex items-center gap-2 text-lg font-bold text-foreground-strong"><FileText size={18} aria-hidden="true" />Textes légaux</h2>
                 <ul className="space-y-3">
                     {currentDocs.map((d) => (
-                        <li key={d.kind} className="space-y-3 rounded-2xl border border-border p-4">
+                        <li key={d.kind} className="space-y-3 rounded-xl border border-border p-4">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div>
                                     <p className="font-semibold text-foreground-strong">{KIND_LABEL[d.kind].label}</p>
                                     <p className="text-sm text-muted-foreground">Version {d.version} en vigueur depuis le {formatDateTime(d.published_at)}</p>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
-                                    <Link href={KIND_LABEL[d.kind].path} className="inline-flex min-h-11 items-center rounded-2xl border border-border px-3 text-sm font-semibold text-foreground-strong hover:border-primary-text">Voir la page</Link>
+                                    <Link href={KIND_LABEL[d.kind].path} className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-sm font-semibold text-foreground-strong hover:border-primary-text">Voir la page</Link>
                                     {data.superadmin && (
                                         <Button variant="secondary" onClick={() => setPublishing(publishing === d.kind ? null : d.kind)}>
                                             {publishing === d.kind ? 'Fermer' : 'Publier une nouvelle version'}
@@ -212,7 +212,7 @@ export default function InformationsLegalesPage() {
                 </ul>
             </section>
 
-            <section className="space-y-3 rounded-3xl border border-border bg-card p-5 sm:p-6">
+            <section className="space-y-3 rounded-xl border border-border bg-card p-5 sm:p-6">
                 <h2 className="flex items-center gap-2 text-lg font-bold text-foreground-strong"><History size={18} aria-hidden="true" />Derniers changements</h2>
                 {data.history.length === 0 ? (
                     <p className="text-sm text-muted-foreground">Aucun changement pour le moment.</p>

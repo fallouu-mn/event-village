@@ -2563,14 +2563,14 @@ const CATALOG = {
     }),
     // Lot « Légal A » (Q9) : remboursement de la plateforme non versé 10 jours après sa décision (délai promis : 15 jours)
     ADMIN_REFUND_OVERDUE: define('ADMIN_REFUND_OVERDUE', {
-        label: 'Remboursement non versé depuis 10 jours', channels: ['IN_APP', 'PUSH'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'refunds.manage', inAppType: 'CASHOUT_ALERT', night: 'DEFER',
+        label: 'Remboursement non versé depuis 10 jours', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'refunds.manage', inAppType: 'CASHOUT_ALERT', night: 'DEFER',
         link: () => '/admin/finance#remboursements-a-verser',
         inApp: (d) => ({ title: 'Remboursement en retard', content: `Un remboursement de ${money(d, 'amount')} décidé le ${formatDateTime(iso(d, 'decided_at'))} n'est toujours pas versé. Le client doit le recevoir au plus tard 15 jours après la décision : versez-le avant.` }),
         sample: { refund_id: SAMPLE_ID.cashout, payment_id: SAMPLE_ID.payment, amount: 10_200, decided_at: '2026-11-19T10:00:00.000Z', days: 10 },
     }),
     // Lot « Légal A » (G28) : fiche signalée, aux administrateurs qui modèrent cette sorte de fiche
     ADMIN_CONTENT_REPORTED: define('ADMIN_CONTENT_REPORTED', {
-        label: 'Contenu signalé', channels: ['IN_APP', 'PUSH'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'events.write', inAppType: 'ADMIN_REVIEW', night: 'DEFER',
+        label: 'Contenu signalé', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'events.write', inAppType: 'ADMIN_REVIEW', night: 'DEFER',
         link: () => '/admin/signalements',
         inApp: (d) => ({ title: 'Contenu signalé', content: `${reportTargetText(text(d, 'target_type'))} ${q(text(d, 'title'))} a été signalé : ${reportReasonText(text(d, 'reason'))}. Regardez-le vite et retirez-le s'il est manifestement illégal.` }),
         sample: { report_id: SAMPLE_ID.outbox, target_type: 'EVENT', target_id: SAMPLE_ID.otherEvent, title: 'Gala Dakar', reason: 'MISLEADING' },

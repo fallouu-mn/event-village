@@ -588,10 +588,13 @@ export const AppLayout: React.FC<{ children: React.ReactNode; siteFooter?: React
           </header>
 
           {/* Contenu de la page : une seule gouttière, réserve pour la barre du bas sur mobile */}
-          <main className="mx-auto w-full max-w-7xl flex-1 p-4 pb-28 sm:p-6 sm:pb-28 lg:p-8">
+          <main className={cn('mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8', !isProShell && siteFooter ? 'pb-8 sm:pb-8' : 'pb-28 sm:pb-28')}>
             {children}
-            {!isProShell && siteFooter}
           </main>
+          {/* Lot « Légal A » (G1) : pied de page HORS de <main>, après lui. Placé dans <main> après la page, il suivait un
+              contenu encore suspendu pendant l'hydratation et rendait fréquent le défaut React n° 418 de Next 15.5 (run 937 :
+              53 erreurs d'hydratation, 0 sur main) ; réserve de la barre du bas sur mobile portée par le pied de page. */}
+          {!isProShell && siteFooter && <div className="mx-auto w-full max-w-7xl px-4 pb-28 sm:px-6 lg:px-8 lg:pb-8">{siteFooter}</div>}
         </div>
 
         {/* 3. Barre du bas flottante (< 1024 px) */}

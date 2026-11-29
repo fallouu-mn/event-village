@@ -12,7 +12,7 @@
 -- ============================================================================
 
 INSERT INTO public.notification_types (type, family, topic, channels, audience, suspended_policy, sync_only, admin_permission, night_policy) VALUES
-    ('ADMIN_CONTENT_REPORTED', 'ESSENTIAL', NULL, ARRAY['IN_APP','PUSH'], 'ADMIN', 'BLOCK', FALSE, 'events.write', 'DEFER'),
+    ('ADMIN_CONTENT_REPORTED', 'ESSENTIAL', NULL, ARRAY['IN_APP','PUSH','EMAIL'], 'ADMIN', 'BLOCK', FALSE, 'events.write', 'DEFER'),
     ('CONTENT_REPORT_RECEIVED', 'ESSENTIAL', NULL, ARRAY['IN_APP','EMAIL'], 'CLIENT', 'ALLOW', FALSE, NULL, 'SEND')
 ON CONFLICT (type) DO UPDATE SET
     family = EXCLUDED.family, topic = EXCLUDED.topic, channels = EXCLUDED.channels, audience = EXCLUDED.audience,

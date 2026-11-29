@@ -21,7 +21,7 @@ function Toc({ toc }: { toc: TocEntry[] }) {
                 <li key={t.id} className={t.level === 2 ? 'pl-3' : 'pt-2 first:pt-0'}>
                     <a
                         href={`#${t.id}`}
-                        className={`block rounded-lg px-2 py-1.5 leading-snug transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${t.level === 1 ? 'font-semibold text-foreground-strong' : 'text-muted-foreground hover:text-foreground-strong'}`}
+                        className={`flex min-h-11 items-center rounded-lg px-2 py-1.5 leading-snug transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${t.level === 1 ? 'font-semibold text-foreground-strong' : 'text-muted-foreground hover:text-foreground-strong'}`}
                     >
                         {t.label}
                     </a>

@@ -326,7 +326,7 @@ GRANT EXECUTE ON FUNCTION public.hall_reservation_retract(jsonb) TO service_role
 -- 3. Remboursement non versé 10 jours après sa décision : alerte de l'équipe (Q9)
 -- ----------------------------------------------------------------------------
 INSERT INTO public.notification_types (type, family, topic, channels, audience, suspended_policy, sync_only, admin_permission, night_policy) VALUES
-    ('ADMIN_REFUND_OVERDUE', 'ESSENTIAL', NULL, ARRAY['IN_APP','PUSH'], 'ADMIN', 'BLOCK', FALSE, 'refunds.manage', 'DEFER')
+    ('ADMIN_REFUND_OVERDUE', 'ESSENTIAL', NULL, ARRAY['IN_APP','PUSH','EMAIL'], 'ADMIN', 'BLOCK', FALSE, 'refunds.manage', 'DEFER')
 ON CONFLICT (type) DO UPDATE SET
     family = EXCLUDED.family, topic = EXCLUDED.topic, channels = EXCLUDED.channels, audience = EXCLUDED.audience,
     suspended_policy = EXCLUDED.suspended_policy, sync_only = EXCLUDED.sync_only, admin_permission = EXCLUDED.admin_permission,

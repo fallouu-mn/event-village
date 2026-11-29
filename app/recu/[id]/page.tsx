@@ -111,7 +111,7 @@ export default function ReceiptPage() {
 
                 <p className="text-sm text-foreground">Moyen de paiement : {operatorText(r.operator, r.payer_phone_end)}</p>
 
-                <footer className="space-y-0.5 border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
+                <footer className="space-y-0.5 border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground">
                     {eventVillageIdentity(r).map((l) => <p key={l}>{l}</p>)}
                 </footer>
             </article>

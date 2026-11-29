@@ -57,6 +57,13 @@ const PatchSchema = z.object({
 export async function PATCH(req: NextRequest) {
     const auth = await verifyAdminAuth(req);
     if (!auth.authorized) return auth.errorResponse!;
+    // Droit de modération d'au moins une sorte de fiche, avant de lire la demande (403 sans droit, comme GET) ; la base
+    // revérifie le droit pour la sorte de fiche du signalement (content_report_handle)
+    const superadmin = auth.user?.roles.includes('SUPERADMIN') ?? false;
+    const perms = auth.permissions ?? [];
+    if (!superadmin && !Object.values(PERMISSION).some((perm) => perms.includes(perm))) {
+        return NextResponse.json({ error: 'Vous n’avez pas le droit de traiter les signalements.', code: 'FORBIDDEN' }, { status: 403 });
+    }
     let body: unknown;
     try {
         body = await req.json();

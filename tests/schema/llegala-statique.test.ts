@@ -183,7 +183,10 @@ describe('T7 — pied de page et pages publiques', () => {
         for (const t of ['Sortir', 'Services', 'Mon compte', 'Event Village', 'Aide et contact', 'Conditions générales', 'Confidentialité', 'Mentions légales', 'Vendre mes billets']) assert.ok(f.includes(`'${t}'`), t);
         for (const h of ['/aide', '/conditions', '/confidentialite', '/mentions-legales', '/partner/register']) assert.ok(f.includes(`'${h}'`), h);
         assert.doesNotMatch(f, /'use client'/, 'composant serveur');
-        assert.match(read('components/layout/AppLayout.tsx'), /\{!isProShell && siteFooter\}/);
+        // Hors de <main>, après lui (défaut React n° 418 de Next 15.5 quand il suivait la page dans <main> : run 937)
+        const layout = read('components/layout/AppLayout.tsx');
+        assert.match(layout, /\{!isProShell && siteFooter && <div [^>]*>\{siteFooter\}<\/div>\}/);
+        assert.ok(layout.indexOf('{!isProShell && siteFooter &&') > layout.indexOf('</main>'), 'pied de page après </main>');
         assert.match(read('app/layout.tsx'), /siteFooter=\{<SiteFooter \/>\}/);
         assert.doesNotMatch(read('app/page.tsx'), /Liens du pied de page/);
     });

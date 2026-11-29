@@ -1,5 +1,6 @@
 import React from 'react';
 import type { Block, Inline } from '@/lib/legal/markdown';
+import { DataList } from '@/components/ui/DataList';
 
 /**
  * Lot « Légal A » — rendu serveur d'un texte légal analysé (lib/legal/markdown.ts). Composant serveur : aucun JavaScript
@@ -7,12 +8,16 @@ import type { Block, Inline } from '@/lib/legal/markdown';
  * `data-legal-section` pour la recherche dans la page (LegalTools) ; « L'essentiel en 6 points » est mis en avant.
  */
 
+function plainText(parts: Inline[]): string {
+    return parts.map((p) => (p.t === 'strong' ? plainText(p.v) : p.v)).join('');
+}
+
 function InlineText({ parts }: { parts: Inline[] }) {
     return (
         <>
             {parts.map((p, i) => {
                 if (p.t === 'strong') return <strong key={i} className="font-semibold text-foreground-strong"><InlineText parts={p.v} /></strong>;
-                if (p.t === 'code') return <code key={i} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em] text-foreground-strong">{p.v}</code>;
+                if (p.t === 'code') return <code key={i} className="rounded bg-muted px-1 py-0.5 font-semibold text-foreground-strong">{p.v}</code>;
                 return <React.Fragment key={i}>{p.v}</React.Fragment>;
             })}
         </>
@@ -43,36 +48,33 @@ function BlockView({ block }: { block: Block }) {
             );
         }
         case 'paragraph':
-            return <p className="text-[15px] leading-relaxed text-foreground"><InlineText parts={block.text} /></p>;
+            return <p className="text-base leading-relaxed text-foreground"><InlineText parts={block.text} /></p>;
         case 'list': {
             const Tag = block.ordered ? 'ol' : 'ul';
             return (
-                <Tag className={`space-y-1.5 pl-5 text-[15px] leading-relaxed text-foreground ${block.ordered ? 'list-decimal' : 'list-disc'} marker:text-muted-foreground`}>
+                <Tag className={`space-y-1.5 pl-5 text-base leading-relaxed text-foreground ${block.ordered ? 'list-decimal' : 'list-disc'} marker:text-muted-foreground`}>
                     {block.items.map((item, i) => <li key={i} className="pl-1"><InlineText parts={item} /></li>)}
                 </Tag>
             );
         }
-        case 'table':
+        case 'table': {
+            // Système de design (contrat Q) : DataList, cartes sur téléphone, tableau à partir de md ; aucun défilement en largeur
+            const columns = block.head.map((h, i) => ({
+                key: String(i),
+                header: plainText(h),
+                render: (row: Inline[][]) => <span className="leading-relaxed text-foreground"><InlineText parts={row[i] ?? []} /></span>,
+            }));
+            const rows = block.rows.map((cells, r) => ({ r, cells }));
             return (
-                <div className="-mx-1 overflow-x-auto rounded-2xl border border-border">
-                    <table className="w-full min-w-[32rem] border-collapse text-left text-sm">
-                        <thead className="bg-muted">
-                            <tr>
-                                {block.head.map((h, i) => (
-                                    <th key={i} scope="col" className="px-3 py-2 font-semibold text-foreground-strong"><InlineText parts={h} /></th>
-                                ))}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {block.rows.map((row, r) => (
-                                <tr key={r} className="border-t border-border align-top">
-                                    {row.map((c, i) => <td key={i} className="px-3 py-2 leading-relaxed text-foreground"><InlineText parts={c} /></td>)}
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                <DataList
+                    items={rows}
+                    columns={columns.map((c) => ({ ...c, render: (item: { r: number; cells: Inline[][] }) => c.render(item.cells) }))}
+                    getKey={(item) => String(item.r)}
+                    caption={plainText(block.head[0] ?? [])}
+                    breakpoint="md"
+                />
             );
+        }
         case 'rule':
             return <hr className="border-border" />;
         default:

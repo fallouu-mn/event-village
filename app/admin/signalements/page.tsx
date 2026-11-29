@@ -81,7 +81,7 @@ export default function SignalementsPage() {
                     {reports.map((r) => {
                         const href = targetHref(r);
                         return (
-                            <li key={r.id} className="space-y-3 rounded-3xl border border-border bg-card p-5">
+                            <li key={r.id} className="space-y-3 rounded-xl border border-border bg-card p-5">
                                 <div className="flex flex-wrap items-start justify-between gap-2">
                                     <div className="min-w-0 space-y-1">
                                         <p className="text-sm text-muted-foreground">{REPORT_TARGET_LABEL[r.target_type]} — {formatDateTime(r.created_at)}</p>
@@ -97,7 +97,7 @@ export default function SignalementsPage() {
                                         </div>
                                     )}
                                 </div>
-                                {r.details && <p className="break-words rounded-2xl bg-muted p-3 text-sm leading-relaxed text-foreground">{r.details}</p>}
+                                {r.details && <p className="break-words rounded-xl bg-muted p-3 text-sm leading-relaxed text-foreground">{r.details}</p>}
                                 {r.handled_note && <p className="text-sm text-muted-foreground">Suite donnée ({r.handled_at ? formatDateTime(r.handled_at) : ''}) : {r.handled_note}</p>}
                             </li>
                         );

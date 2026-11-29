@@ -127,28 +127,86 @@ Limites à connaître :
 
 ## Écrans
 
-[à compléter : liste des écrans, captures]
+| Écran | Adresse | Qui | Ce qui change |
+|---|---|---|---|
+| Conditions générales, Confidentialité, Mentions légales | `/conditions`, `/confidentialite`, `/mentions-legales` | tout le monde, sans compte | texte en vigueur avec les informations légales des réglages ; « L'essentiel en 6 points » en tête ; sommaire (collant sur ordinateur, repliable sur téléphone) ; recherche dans le texte ; impression ; version et date affichées |
+| Versions publiées | `/…/versions`, `/…/versions/1.0` | tout le monde | liste des versions, texte archivé, téléchargement en `.txt` |
+| Pied de page commun | toutes les pages hors espaces professionnels | tout le monde | Sortir, Services, Mon compte, Event Village ; liens Aide et contact, Conditions, Confidentialité, Mentions légales, Vendre mes billets. Rendu serveur, aucun module ajouté au premier chargement |
+| Inscription client et partenaire | `/register`, `/partner/register` | nouveau compte | deux cases jamais cochées d'avance : « J'accepte les conditions générales » (lien), « J'ai 18 ans ou plus » |
+| Encadré avant paiement | fenêtre de paiement des billets, tables d'un événement, salles, tables de restaurant ; panier et suivi d'une commande | client | ce qui est remboursé et quand ; délai de 15 jours ; vendeur (pour son compte) et frais d'Event Village ; case des conditions (une fois par version) ; case « Je comprends qu'il n'y a pas de droit de rétractation » (billets, tables d'un événement) |
+| Reçu | `/recu/<paiement>`, liens dans Mes billets, Mes paiements, Mes commandes | acheteur seul | vendeur, Event Village, détail, total, moyen de paiement (2 derniers chiffres du numéro), numéro de commande, date, TVA si le réglage est activé ; bouton PDF |
+| Ma réservation de salle | `/halls/reservations/<id>` | client | « Me rétracter » tant que le délai court (date limite affichée) ; remboursement de tout ce qui est payé |
+| Mes billets | `/tickets` | client | « déplacé dans une autre ville » ouvre le même remboursement qu'un report |
+| Signaler un contenu | lien « Signaler » des fiches d'événement, de salle, d'établissement et des plats ; `/signaler` | compte connecté | motif, détail, accusé de réception dans la cloche |
+| Signalements | `/admin/signalements` | administrateurs qui modèrent cette sorte de fiche | files Nouveaux, Traités, Rejetés ; suite donnée avec une note |
+| Informations légales | `/admin/informations-legales` | lecture : `settings.read` ; modification : super-administrateur | identité de l'exploitant, hébergeur, région de la base, TVA, affichage des offres, « Textes validés par le juriste » ; contrôle de mise en ligne en tête ; historique |
+| Plats | fiche d'un plat | client | « Allergènes non indiqués : demandez au restaurant » quand rien n'est renseigné |
+
+Aucun repère `[JURISTE …]` ni `[ÉCART …]` dans un texte public (test statique T2). Aucun mot technique à l'écran.
 
 ## Tests
 
-[à compléter : suites nouvelles, runs]
+| Suite | Ce qu'elle prouve |
+|---|---|
+| `tests/schema/llegala-statique.test.ts` (sans base) | textes en base = fichiers `docs/legal` à l'octet ; aucun repère juridique ; champs des textes = réglages ; blocs conditionnels ; rendu Markdown ; phrases exactes des encadrés par service ; SMS du changement de ville en un seul SMS au pire cas ; pied de page et pages publiques ; jamais de paiement avec un solde ; cœur de la garde de mise en ligne ; PDF du reçu ; motifs de signalement = base |
+| `tests/schema/migration-llegala-rejouable.test.ts` | six migrations dans l'ordre, rejouées deux fois sans erreur, textes 1.0 intacts ; droits des fonctions et des tables |
+| `tests/parcours/llegala-acceptations.test.ts` | inscription (cases exigées, acceptation enregistrée) ; paiement (409 TERMS_REQUIRED, 400 NO_WITHDRAWAL_REQUIRED, 409 VERSION_OUTDATED, rien chez l'opérateur, acceptation rattachée au paiement, une fois par version) ; panier gratuit ; nouvelle version (transaction annulée) ; LG001, LG003 ; salle ; tables illisibles par anon et authenticated |
+| `tests/parcours/llegala-remboursements.test.ts` | changement de ville : droit ouvert, avis, remboursement total égal au paiement ; même ville réécrite : rien ; retour à la ville d'origine : droit refermé ; jours ouvrables ; rétractation dans le délai (règle stricte : 100 %), délai passé, date trop proche ; alerte à 10 jours, une seule, jamais pour un remboursement versé |
+| `tests/parcours/llegala-signalements-recus.test.ts` | signalement (401, 404, 400, doublon, quota 429) ; traitement (403 sans le droit, note exigée, journal, une seule fois) ; reçu égal au paiement enregistré, autre compte 404, paiement non abouti 404, TVA, PDF ; garde de mise en ligne |
+
+Runs : voir « État » en tête.
 
 ## Poids JavaScript et mesure mobile
 
-[à compléter]
+[à compléter avec le run complet]
 
 ## Captures
 
-[à compléter]
+Contrôle responsive (320 à 1 440 px ; captures à 360, 768 et 1 440 px, en clair et en sombre) des pages nouvelles :
+conditions, confidentialité, mentions légales, versions, version 1.0, signalement, reçu, encadré avant paiement des
+billets, informations légales et signalements de l'administration. Le pied de page est visible sur toutes les pages
+publiques capturées. Encadré des tables d'un événement : `e2e/lot11cb.responsive.spec.ts` ; des commandes :
+`e2e/lot12b.responsive.spec.ts`. [lien des captures du run complet à compléter]
 
 ## Essais pour un non-développeur
 
-[à compléter]
+Sur l'environnement de recette, une fois les migrations appliquées :
 
-## Idées
+1. Sans être connecté, ouvrir `/conditions` : le texte s'affiche, avec « [à compléter] » là où une information légale
+   manque. En bas de page : les liens Conditions, Confidentialité, Mentions légales.
+2. Administration > Informations légales (super-administrateur) : en tête, « Mise en ligne refusée » et la liste de ce qui
+   manque. Remplir la raison sociale, puis recharger `/mentions-legales` : elle y apparaît, et dans l'historique.
+3. Créer un compte client : le bouton reste refusé tant que les deux cases ne sont pas cochées.
+4. Acheter un billet payant : l'encadré dit « Remboursé si l'événement est annulé, reporté de plus de 24 h ou déplacé
+   dans une autre ville » et donne le délai de 15 jours ; « Payer » reste grisé tant que la case « pas de droit de
+   rétractation » n'est pas cochée. Au deuxième achat, la case des conditions ne revient pas, celle de la rétractation si.
+5. Paiement réussi : Mes paiements > « Reçu » : vendeur, total, frais ; bouton « PDF ».
+6. Réserver une salle à plus de deux semaines et payer l'acompte : Ma réservation affiche « Droit de rétractation »,
+   « Jusqu'au …, vous pouvez annuler et être remboursé en entier » et le bouton « Me rétracter » : tout l'acompte est remboursé.
+7. Avec le compte de l'organisateur, changer la ville d'un événement dont un client a un billet : le client reçoit l'avis
+   « déplacé à … » et voit « Me faire rembourser » dans Mes billets.
+8. Sur une fiche d'événement, « Signaler » : choisir un motif, envoyer ; l'administrateur le voit dans Signalements.
+9. Sur un poste qui a le `.env.local` de production : `npm run verif:mise-en-ligne` répond « MISE EN LIGNE REFUSÉE » et la
+   liste, tant que l'étape 2 n'est pas complète et que la case du juriste n'est pas cochée.
 
-[à compléter]
+## Idées (classées, de la plus utile à la moins utile)
+
+1. **Lien cliquable « Reçu » dans l'email** de confirmation : demande un gabarit d'email qui accepte un lien.
+2. **Jours fériés** du Sénégal dans le calcul des 7 jours ouvrables (liste tenue par l'équipe).
+3. **Bandeau sur la fiche publique** quand l'événement a changé de ville, avec la date du changement.
+4. **Publication guidée d'une nouvelle version** des conditions depuis l'administration (aujourd'hui : fonction en base),
+   avec l'avis aux comptes et le préavis de 30 jours aux partenaires (lot 13a).
+5. **Export des acceptations** d'un compte (version, date, canal) pour un litige ou une demande d'accès.
+6. **Signalement sans compte** depuis la fiche, avec un quota par adresse, pour les visiteurs.
 
 ## Ce qui reste pour le juriste
 
-[à compléter]
+1. Relire **seulement** les passages de `docs/legal/changements-apres-relecture.md` (57 changements, chacun avec sa
+   raison), puis faire cocher « Textes validés par le juriste » par le super-administrateur.
+2. Confirmer le point de départ des 7 jours ouvrables (création de la réservation) et le choix « lundi à samedi, jours
+   fériés non décomptés ».
+3. Confirmer que montrer la raison sociale et le NINEA du partenaire à l'acheteur connecté, avant paiement et sur le
+   reçu, suffit pour la vente « au nom et pour le compte » (Q6).
+4. Dire si l'accusé de réception d'un signalement et la file de l'équipe suffisent pour la loi n° 2008-08, art. 3-5, ou
+   s'il faut aussi publier une adresse email dédiée dans les mentions légales.
+5. Les points de la partie A de `docs/legal/a-verifier.md` encore ouverts.

@@ -394,8 +394,8 @@ const EXPECTED: ExpectedType[] = [...lot9bisExpected(), ...lot9terExpected(), ..
     sync('OTP_PHONE_CHANGE'), // lot 9, tâche 9.2
     // Lot « Légal A » (ajouts signalés au rapport) : remboursement non versé à 10 jours (Q9), signalement d'un contenu et
     // accusé de réception (G28)
-    ess('ADMIN_REFUND_OVERDUE', [I, P], 'ADMIN', 'B', 'CASHOUT_ALERT', ['/admin/finance#remboursements-a-verser'], 'Remboursement en retard', 'refunds.manage'),
-    ess('ADMIN_CONTENT_REPORTED', [I, P], 'ADMIN', 'B', 'ADMIN_REVIEW', ['/admin/signalements'], 'Contenu signalé', 'events.write'),
+    ess('ADMIN_REFUND_OVERDUE', [I, P, M], 'ADMIN', 'B', 'CASHOUT_ALERT', ['/admin/finance#remboursements-a-verser'], 'Remboursement en retard', 'refunds.manage'),
+    ess('ADMIN_CONTENT_REPORTED', [I, P, M], 'ADMIN', 'B', 'ADMIN_REVIEW', ['/admin/signalements'], 'Contenu signalé', 'events.write'),
     ess('CONTENT_REPORT_RECEIVED', [I, M], 'CLIENT', 'A', 'ALERT', ['/aide#signaler'], 'Signalement reçu'),
     sync('OTP_AUTH_HOOK'),
     sync('CONTROLLER_INVITE'),

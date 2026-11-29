@@ -33,7 +33,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             userId: session.user.id, body, target: 'EVENT_TABLE', targetId: UUID_RE.test(eventId) ? eventId : null,
         });
         if (!acceptance.ok) return acceptance.response;
-        const outcome = await startTableCheckout({ userId: session.user.id, eventId, body, idempotencyKey: request.headers.get('idempotency-key') });
+        // Le schéma de l'achat d'une table est strict (toute clé inconnue est refusée) : le champ `legal`, déjà enregistré
+        // ci-dessus, n'y est pas transmis (run 937 : « Choix de table illisible » sur chaque achat)
+        const { legal: _legal, ...purchase } = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+        void _legal;
+        const outcome = await startTableCheckout({ userId: session.user.id, eventId, body: purchase, idempotencyKey: request.headers.get('idempotency-key') });
         await linkAcceptanceToPayment(acceptance.acceptanceId, session.user.id, outcome.body);
         return NextResponse.json(outcome.body, { status: outcome.status, headers: { 'Cache-Control': 'no-store' } });
     } catch (err) {

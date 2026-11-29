@@ -46,7 +46,7 @@ export async function LegalVersionsPage({ kind }: { kind: LegalKind }) {
                         <div className="min-w-0 space-y-1">
                             <p className="text-base font-bold text-foreground-strong">
                                 Version {v.version} du {formatLegalDate(v.publishedAt)}
-                                {i === 0 && <span className="ml-2 rounded-full bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary-text">En vigueur</span>}
+                                {i === 0 && <span className="ml-2 rounded-full bg-primary-soft px-2 py-0.5 text-sm font-semibold text-primary-text">En vigueur</span>}
                             </p>
                             {v.notes && <p className="text-sm leading-relaxed text-muted-foreground">{v.notes}</p>}
                         </div>

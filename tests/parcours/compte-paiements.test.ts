@@ -40,7 +40,8 @@ after(async () => {
 
 const PAYMENTS_PATH = '/api/account/payments';
 const SENTINEL = 'SENTINELLE_PAIEMENT';
-const ITEM_KEYS = ['amount', 'created_at', 'event_title', 'id', 'operator_label', 'refunded_amount', 'status_label', 'target_label'];
+// Lot « Légal A » (G5, modification signalée au rapport) : has_receipt (lien « Reçu » de Mes paiements)
+const ITEM_KEYS = ['amount', 'created_at', 'event_title', 'has_receipt', 'id', 'operator_label', 'refunded_amount', 'status_label', 'target_label'];
 
 interface Reply { status: number; body: Record<string, unknown>; text: string; headers: Headers }
 

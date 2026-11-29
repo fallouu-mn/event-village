@@ -681,7 +681,7 @@ const TicketCardView: React.FC<TicketCardProps> = ({
           </dl>
 
           {receiptPaymentId && (
-            <a href={`/recu/${receiptPaymentId}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-text underline underline-offset-4">
+            <a href={`/recu/${receiptPaymentId}`} className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm font-semibold text-primary-text underline underline-offset-4">
               Reçu
             </a>
           )}

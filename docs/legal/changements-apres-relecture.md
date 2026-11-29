@@ -70,6 +70,7 @@ du chef de projet du 29/11/2026 (questions Q1 à Q22 de `a-verifier.md`) ou d'un
 | P11 | 6, tableau | Colonne « Appliqué aujourd'hui ? » et valeurs entre crochets ([1 an], [3 mois], [12 mois], [6 mois]) | Colonne retirée ; valeurs sans crochets. Lignes ajoutées : « Conditions acceptées : 10 ans après le paiement ou l'inscription » ; « Signalements de contenu : 12 mois après leur traitement ». | Durées validées (décision du lot « Légal B ») ; G2, G28 |
 | P12 | 10 | « Event Village est réservé aux personnes de 18 ans ou plus. » | Ajout : « …, qui le confirment en cochant une case à l'inscription. » | Q7 |
 | P13 | 11, cookies | « au plus [400 jours] » | « au plus 400 jours » (durée actuelle ; le lot « Légal B » la ramène à 30 jours au plus) | Retrait des crochets |
+| P14 | 11, cookies | Nom du cookie de connexion écrit en entier (`sb-…-auth-token`) | « Cookie de connexion (`sb-…`) » | Aucun mot technique à l'écran (contrôle de la page, run 937) ; le nom exact reste dans `a-verifier.md` (K1) |
 
 ## Mentions légales (`mentions-legales.md`)
 

@@ -320,7 +320,6 @@ const PUBLIQUES: Array<Omit<ResponsivePage, 'groupe'>> = [
             await page.getByRole('button', { name: /^acheter \d+ billets? \(/i }).click();
             const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog'));
             await expect(dialog.getByTestId('payment-terms')).toBeVisible({ timeout: 30_000 });
-            await dialog.getByTestId('payment-terms').scrollIntoViewIfNeeded();
         },
     }),
     P({ id: 'hors-ligne', titre: 'Page hors ligne', role: 'anonyme', path: () => '/hors-ligne' }),
