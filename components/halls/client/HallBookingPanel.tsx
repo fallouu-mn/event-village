@@ -176,7 +176,8 @@ export function HallBookingPanel({ hall, today }: { hall: { id: string; name: st
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 cache: 'no-store',
-                body: JSON.stringify({ hallId: hall.id, startDate: date, mode, units, ...(mode === 'HEURE' ? { startTime: time } : {}) }),
+                // Lot « Légal A » (G3) : la case « J'ai lu les conditions d'annulation » est envoyée et gardée avec la réservation
+                body: JSON.stringify({ hallId: hall.id, startDate: date, mode, units, ...(mode === 'HEURE' ? { startTime: time } : {}), cancellationTermsRead: accepted }),
             });
             if (res.status === 401) {
                 router.push(loginHref());

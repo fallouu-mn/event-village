@@ -42,7 +42,7 @@ import { normalizeReferralCode } from '@/lib/referrals/invite';
 type FieldName =
   | 'companyName' | 'commercialName' | 'description' | 'address' | 'city' | 'activities'
   | 'firstName' | 'lastName' | 'phone' | 'email' | 'password' | 'confirmPassword' | 'ninea' | 'rccm'
-  | 'idCard' | 'businessDoc' | 'referralCode';
+  | 'idCard' | 'businessDoc' | 'referralCode' | 'acceptTerms' | 'adult';
 
 type FieldErrors = Partial<Record<FieldName, string>>;
 
@@ -72,6 +72,9 @@ const FIELD_IDS: Record<FieldName, string> = {
   idCard: 'partenaire-piece-identite',
   businessDoc: 'partenaire-document-entreprise',
   referralCode: 'partenaire-code-invitation',
+  // Lot « Légal A » (G2, Q7) : cases obligatoires
+  acceptTerms: 'partenaire-conditions',
+  adult: 'partenaire-majeur',
 };
 
 const FIELD_ORDER = Object.keys(FIELD_IDS) as FieldName[];
@@ -126,6 +129,9 @@ export default function PartnerRegisterPage() {
   const uploaded = useRef<Partial<Record<DocType, UploadedDoc>>>({});
   // Lot 13c-1 : code d'invitation, prérempli depuis le lien
   const [referralCode, setReferralCode] = useState('');
+  // Lot « Légal A » (G2, Q7) : deux cases obligatoires, jamais cochées d'avance
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [adult, setAdult] = useState(false);
   const [refFromLink, setRefFromLink] = useState(false);
 
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -219,6 +225,8 @@ export default function PartnerRegisterPage() {
       ninea: ninea.trim() || undefined,
       rccm: rccm.trim() || undefined,
       referralCode: normalizeReferralCode(referralCode) || undefined,
+      acceptTerms,
+      adult,
     };
 
     // 1. Tout le formulaire, pièces comprises, avant le moindre envoi.
@@ -660,6 +668,26 @@ export default function PartnerRegisterPage() {
               {progress}
             </p>
           )}
+
+          {/* Lot « Légal A » (G2, Q7) : le gérant accepte les conditions et confirme avoir 18 ans ou plus */}
+          <fieldset className="space-y-2 rounded-xl border border-border bg-card p-4 sm:p-6">
+            <legend className="px-1 text-sm font-semibold text-foreground-strong">Conditions</legend>
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-foreground">
+              <input id={FIELD_IDS.acceptTerms} type="checkbox" checked={acceptTerms} onChange={(e) => { setAcceptTerms(e.target.checked); clearError('acceptTerms'); }} className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-input accent-primary" aria-invalid={fieldErrors.acceptTerms ? true : undefined} />
+              <span>
+                J’accepte les{' '}
+                <a href="/conditions" target="_blank" rel="noopener" className="font-semibold text-primary-text underline underline-offset-4">conditions générales</a>
+                {' '}(partie 3 pour les partenaires) et j’ai lu la{' '}
+                <a href="/confidentialite" target="_blank" rel="noopener" className="font-semibold text-primary-text underline underline-offset-4">politique de confidentialité</a>.
+              </span>
+            </label>
+            {fieldErrors.acceptTerms && <p className="text-sm font-medium text-danger-text">{fieldErrors.acceptTerms}</p>}
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-foreground">
+              <input id={FIELD_IDS.adult} type="checkbox" checked={adult} onChange={(e) => { setAdult(e.target.checked); clearError('adult'); }} className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-input accent-primary" aria-invalid={fieldErrors.adult ? true : undefined} />
+              <span>Le gérant a 18 ans ou plus.</span>
+            </label>
+            {fieldErrors.adult && <p className="text-sm font-medium text-danger-text">{fieldErrors.adult}</p>}
+          </fieldset>
 
           <p className="text-sm text-muted-foreground">Un code vous est d’abord envoyé par SMS au téléphone professionnel ; le dossier n’est enregistré qu’une fois ce code saisi.</p>
           <Button type="submit" variant="gradient" size="lg" fullWidth isLoading={isSubmitting} leftIcon={<Upload size={18} aria-hidden="true" />}>

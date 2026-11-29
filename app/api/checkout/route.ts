@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireActiveSession, requireVerifiedPhone } from '@/lib/auth/session';
 import { startTicketCheckout } from '@/lib/payments/checkout.service';
+import { linkAcceptanceToPayment, requirePaymentAcceptance } from '@/lib/legal/acceptance.server';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const dynamic = 'force-dynamic';
 
@@ -10,6 +13,8 @@ export const dynamic = 'force-dynamic';
  * operator: 'WAVE' | 'ORANGE_MONEY', payerPhone } (opérateur et téléphone exigés dès qu'il y a
  * un montant à payer). Les URL de retour fournies par le client ne sont plus acceptées : le suivi
  * se fait sur /paiement/[id] (status_page_url de la réponse).
+ * Lot « Légal A » (G2, Q8) : corps `legal` { conditionsVersion, noWithdrawal } — version en vigueur des conditions acceptée
+ * (une fois par version) et accord exprès sur l'absence de rétractation, enregistrés AVANT le paiement (409 ou 400 sinon).
  */
 export async function POST(req: NextRequest) {
     const session = await requireActiveSession(req);
@@ -24,7 +29,13 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Demande illisible. Rechargez la page, puis réessayez.', code: 'INVALID_CHECKOUT' }, { status: 400 });
     }
     try {
+        const eventId = body && typeof body === 'object' ? (body as { eventId?: unknown }).eventId : null;
+        const acceptance = await requirePaymentAcceptance({
+            userId: session.user.id, body, target: 'TICKET', targetId: typeof eventId === 'string' && UUID_RE.test(eventId) ? eventId : null,
+        });
+        if (!acceptance.ok) return acceptance.response;
         const outcome = await startTicketCheckout({ userId: session.user.id, body, idempotencyKey: req.headers.get('idempotency-key') });
+        await linkAcceptanceToPayment(acceptance.acceptanceId, session.user.id, outcome.body);
         return NextResponse.json(outcome.body, { status: outcome.status });
     } catch (err) {
         console.error('[API /api/checkout] erreur interne :', err instanceof Error ? err.message : String(err));

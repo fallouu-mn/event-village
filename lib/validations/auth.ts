@@ -155,6 +155,10 @@ export const RegisterWithCodeSchema = z.object({
         .optional().or(z.literal('')),
     password: StrongPasswordSchema,
     referralCode: z.string().trim().max(64, 'Code de parrainage invalide').optional(),
+    // Lot « Légal A » (G2, Q7) : deux cases obligatoires, jamais cochées d'avance ; version des conditions montrée
+    acceptTerms: z.literal(true, { message: 'Acceptez les conditions générales pour créer votre compte.' }),
+    adult: z.literal(true, { message: 'Event Village est réservé aux personnes de 18 ans ou plus.' }),
+    conditionsVersion: z.string().regex(/^[0-9]{1,3}\.[0-9]{1,3}$/, 'Version des conditions illisible.').optional(),
 });
 
 export type RegisterWithCodeInput = z.infer<typeof RegisterWithCodeSchema>;
@@ -242,6 +246,11 @@ export const RegisterPartnerFieldsSchema = z.object({
     // Lot 13c-1 : code d'invitation (lien « Inviter un prestataire » ou saisi), facultatif ; vérifié par la route avant
     // tout code SMS et revérifié dans la transaction de l'inscription
     referralCode: z.string().trim().max(64, 'Code d’invitation invalide.').optional(),
+
+    // Lot « Légal A » (G2, Q7) : deux cases obligatoires (gérant majeur, conditions acceptées), version montrée
+    acceptTerms: z.literal(true, { message: 'Acceptez les conditions générales pour créer votre compte.' }),
+    adult: z.literal(true, { message: 'Le gérant doit avoir 18 ans ou plus.' }),
+    conditionsVersion: z.string().regex(/^[0-9]{1,3}\.[0-9]{1,3}$/, 'Version des conditions illisible.').optional(),
 
     // Documents Professionnels Obligatoires (Bucket Privé Sécurisé).
     // Lot 1C.2 : jetons de dépôt remis par /api/partner/documents/upload (plus de chemin libre).

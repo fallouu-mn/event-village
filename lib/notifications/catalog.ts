@@ -559,6 +559,10 @@ function eventChangedSms(d: object, ctx: RenderContext): string {
             ? `${SMS_PREFIX}${smsVar(text(d, 'title'), 20)} reporté au ${smsDateTime(startAt)}, nouveau lieu. Remboursement total avant cette date : ${tickets}`
             : `${SMS_PREFIX}${smsVar(text(d, 'title'), 20)} reporté au ${smsDateTime(startAt)}. Remboursement total possible avant cette date : ${tickets}`;
     }
+    // Lot « Légal A » (Q8) : déplacement dans une autre ville qui ouvre le remboursement (même règle qu'un report)
+    if (!c.start && c.city && refundOpen(d)) {
+        return `${SMS_PREFIX}${smsVar(text(d, 'title'), 20)} déplacé à ${endWithPeriod(smsVar(optText(d, 'new_city') ?? text(d, 'city'), 20))} Remboursement total possible avant le début : ${tickets}`;
+    }
     // Lot 9 bis (11.2 M1, R80) : adresse retirée, le lieu reste.
     if (addressClearedOnly(d, c)) {
         return `${SMS_PREFIX}${smsVar(text(d, 'title'), 30)} : adresse retirée, lieu ${endWithPeriod(smsVar(text(d, 'location'), 20))} Billets toujours valables. ${tickets}`;
@@ -578,6 +582,14 @@ function eventChangedSms(d: object, ctx: RenderContext): string {
 
 function eventChangedInApp(d: object): { title: string; content: string } {
     const c = changeSet(d);
+    // Lot « Légal A » (Q8) : déplacement dans une autre ville qui ouvre le remboursement
+    if (!c.start && c.city && refundOpen(d)) {
+        const loc = c.location ? optText(d, 'new_location') : null;
+        return {
+            title: 'Événement modifié',
+            content: `${q(text(d, 'title'))} est déplacé à ${optText(d, 'new_city') ?? text(d, 'city')}${loc ? `, ${loc}` : ''}. Vos billets restent valables ; vous pouvez aussi demander leur remboursement total, frais compris, dans Mes billets jusqu'au début de l'événement.`,
+        };
+    }
     // Lot 9 bis (R32, découverte argent) : report qui ouvre le remboursement.
     if (c.start && refundOpen(d)) {
         const loc = c.place ? optText(d, 'new_location') ?? text(d, 'location') : null;
@@ -779,6 +791,19 @@ function confirmationBlocks(facts: EmailFact[], list?: EmailList): EmailBlocks {
     return { facts, list, notice: TICKET_IN_APP_NOTICE, ctaLabel: TICKETS_BUTTON, footnote: MANUAL_ENTRY_FOOTNOTE };
 }
 
+/** Lot « Légal A » (G28) : sorte de fiche signalée, en tête de phrase. */
+function reportTargetText(t: string): string {
+    return ({ EVENT: 'L’événement', HALL: 'La salle', VENUE: 'L’établissement', PRODUCT: 'Le plat' } as Record<string, string>)[t] ?? 'La fiche';
+}
+
+/** Lot « Légal A » (G28) : motif d'un signalement, en minuscules (mêmes motifs que lib/legal/reports.ts). */
+function reportReasonText(r: string): string {
+    return ({
+        ILLEGAL: 'contenu illégal', HATE: 'haine ou violence', FRAUD: 'arnaque ou fraude', MISLEADING: 'information fausse',
+        SHOCKING: 'image ou texte choquant', RIGHTS: 'droits non respectés', OTHER: 'autre motif',
+    } as Record<string, string>)[r] ?? 'motif non précisé';
+}
+
 // ── Le catalogue ───────────────────────────────────────────────────────────
 
 // Design 1b (point 8) : chaque lien vers Mes billets (in-app, push, bouton de l'email) ouvre l'onglet qui montre le billet
@@ -803,6 +828,8 @@ const CATALOG = {
             ...eventFacts(d),
             ticketsFact(d, 'Billets', 'billet', 'billets'),
             { label: 'Montant payé', value: `${money(d, 'total')}, dont frais de service ${money(d, 'service_fee')}` },
+            // Lot « Légal A » (G5) : le reçu (vendeur, détail, frais, total) est dans l'application
+            { label: 'Reçu', value: 'dans Mes billets, bouton « Reçu », à l’écran et en PDF' },
         ], ticketNumbersList(d)),
         sample: {
             ...SAMPLE_EVENT, payment_id: SAMPLE_ID.payment, ticket_count: 2, service_fee: 100, total: 10_100,
@@ -2534,6 +2561,27 @@ const CATALOG = {
             : { title: 'Paiement en double remboursé', content: `Un second paiement de ${money(d, 'amount')} a été encaissé pour le même panier : son remboursement au client est lancé.` }),
         sample: { payment_id: SAMPLE_ID.payment, duplicate_of: SAMPLE_ID.keptPayment, amount: 21_000 },
     }),
+    // Lot « Légal A » (Q9) : remboursement de la plateforme non versé 10 jours après sa décision (délai promis : 15 jours)
+    ADMIN_REFUND_OVERDUE: define('ADMIN_REFUND_OVERDUE', {
+        label: 'Remboursement non versé depuis 10 jours', channels: ['IN_APP', 'PUSH'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'refunds.manage', inAppType: 'CASHOUT_ALERT', night: 'DEFER',
+        link: () => '/admin/finance#remboursements-a-verser',
+        inApp: (d) => ({ title: 'Remboursement en retard', content: `Un remboursement de ${money(d, 'amount')} décidé le ${formatDateTime(iso(d, 'decided_at'))} n'est toujours pas versé. Le client doit le recevoir au plus tard 15 jours après la décision : versez-le avant.` }),
+        sample: { refund_id: SAMPLE_ID.cashout, payment_id: SAMPLE_ID.payment, amount: 10_200, decided_at: '2026-11-19T10:00:00.000Z', days: 10 },
+    }),
+    // Lot « Légal A » (G28) : fiche signalée, aux administrateurs qui modèrent cette sorte de fiche
+    ADMIN_CONTENT_REPORTED: define('ADMIN_CONTENT_REPORTED', {
+        label: 'Contenu signalé', channels: ['IN_APP', 'PUSH'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'events.write', inAppType: 'ADMIN_REVIEW', night: 'DEFER',
+        link: () => '/admin/signalements',
+        inApp: (d) => ({ title: 'Contenu signalé', content: `${reportTargetText(text(d, 'target_type'))} ${q(text(d, 'title'))} a été signalé : ${reportReasonText(text(d, 'reason'))}. Regardez-le vite et retirez-le s'il est manifestement illégal.` }),
+        sample: { report_id: SAMPLE_ID.outbox, target_type: 'EVENT', target_id: SAMPLE_ID.otherEvent, title: 'Gala Dakar', reason: 'MISLEADING' },
+    }),
+    // Lot « Légal A » (G28) : accusé de réception à la personne qui signale
+    CONTENT_REPORT_RECEIVED: define('CONTENT_REPORT_RECEIVED', {
+        label: 'Signalement reçu', channels: ['IN_APP', 'EMAIL'], audience: 'CLIENT', suspendedPolicy: 'ALLOW', inAppType: 'ALERT',
+        link: () => '/aide#signaler',
+        inApp: (d) => ({ title: 'Signalement reçu', content: `Merci : votre signalement de ${q(text(d, 'title'))} est bien reçu. L'équipe Event Village le regarde et retire rapidement un contenu manifestement illégal.` }),
+        sample: { report_id: SAMPLE_ID.outbox, target_type: 'EVENT', title: 'Gala Dakar' },
+    }),
     ADMIN_CASHOUT_UNCERTAIN: define('ADMIN_CASHOUT_UNCERTAIN', {
         label: 'Versement incertain', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'refunds.manage', inAppType: 'CASHOUT_ALERT',
         link: () => '/admin/finance#versements-a-reprendre',
@@ -2707,7 +2755,8 @@ const CATALOG = {
                 content: optText(d, 'duplicate_of') && Number(d.withheld ?? 0) > 0
                     ? `Un nouveau paiement de ${money(d, 'amount')}${what} a été encaissé en double pour le même panier. C'est le troisième en 30 jours : il vous est remboursé moins les frais de l'opérateur (${money(d, 'withheld')}), soit ${money(d, 'refund_amount')}, sur votre compte ${op} ; vos billets restent valables.`
                     : optText(d, 'duplicate_of')
-                    ? `Un second paiement de ${money(d, 'amount')}${what} a été encaissé pour le même panier. Il vous est remboursé sur votre compte ${op} ; vos billets restent valables.`
+                    // Lot « Légal A » (G7) : la retenue des frais au 3e doublon est annoncée dès le premier
+                    ? `Un second paiement de ${money(d, 'amount')}${what} a été encaissé pour le même panier. Il vous est remboursé sur votre compte ${op} ; vos billets restent valables. À partir du troisième paiement en double en 30 jours, les frais de l'opérateur de paiement sont retenus.`
                     : `Votre paiement de ${money(d, 'amount')}${what} a été reçu, mais aucun billet n'a pu être émis. Il vous est remboursé sur votre compte ${op} : vous serez prévenu du versement.`,
             };
         },

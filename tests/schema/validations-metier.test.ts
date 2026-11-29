@@ -34,6 +34,7 @@ describe('A21 — schémas d’authentification', () => {
         const valid = {
             companyName: 'Traiteur Royal Dakar',
             commercialName: 'Royal Buffet',
+            acceptTerms: true, adult: true, // lot « Légal A » : cases obligatoires
             description: 'Service traiteur haut de gamme',
             address: 'Almadies Zone 4',
             city: 'Dakar',

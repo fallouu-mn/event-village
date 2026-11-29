@@ -27,6 +27,7 @@ import {
     type PaymentRequestError,
 } from '@/lib/payments/payment-client';
 import { SAMIRPAY_OPERATORS, type SamirPayOperatorName } from '@/lib/samirpay/types';
+import { PaymentTerms, type PaymentLegalState } from '@/components/legal/PaymentTerms';
 
 /**
  * Lot 11c-b — paiement d'une table, dans la feuille (téléphone) ou le panneau (ordinateur) : opérateur choisi
@@ -121,17 +122,19 @@ export function PayStep({
         }
     }, [operator, onOperator, profile?.phone]);
 
+    const [legalState, setLegalState] = useState<PaymentLegalState>({ ready: false, legal: null });
     const payerPhone = normalizePayerPhone(phone);
     const phoneError = rejected ?? (touched ? (phone.trim() === '' ? 'Le numéro du payeur est obligatoire.' : !payerPhone ? 'Numéro invalide : mobile sénégalais de 9 chiffres commençant par 70, 75, 76, 77 ou 78.' : null) : null);
     const label = operator ? operatorLabel(operator) : null;
 
     const submit = async () => {
-        if (busy) return;
+        if (busy || !legalState.ready) return;
         setTouched(true);
         if (!operator) { setOperatorMissing(true); return; }
         if (!payerPhone || rejected) { phoneRef.current?.focus(); return; }
         // Total affiché envoyé pour comparaison seulement : le serveur refuse s'il ne correspond plus au prix de la base
-        const body = { typeId, tableId, operator, payerPhone, ...(total !== null ? { expectedTotal: total } : {}) };
+        // Lot « Légal A » (G2, Q8) : conditions acceptées (une fois par version) et accord exprès sur l'absence de rétractation
+        const body = { typeId, tableId, operator, payerPhone, ...(total !== null ? { expectedTotal: total } : {}), legal: legalState.legal };
         const key = attempt.keyFor(JSON.stringify(body));
         setBusy(true);
         setFailure(null);
@@ -275,7 +278,9 @@ export function PayStep({
                     : <p id={`${uid}-tel-aide`} className="mt-1.5 text-sm text-muted-foreground">La demande de paiement arrive sur ce numéro.</p>}
             </div>
 
-            <Button variant="gradient" fullWidth onClick={() => void submit()} disabled={busy || totalLoading} leftIcon={busy ? <Loader2 size={18} className="animate-spin" /> : undefined}>
+            {/* Lot « Légal A » (G4) : encadré court et cases d'acceptation, juste avant le bouton */}
+            <PaymentTerms service="EVENT_TABLE" id={eventId} onChange={setLegalState} />
+            <Button variant="gradient" fullWidth onClick={() => void submit()} disabled={busy || totalLoading || !legalState.ready} leftIcon={busy ? <Loader2 size={18} className="animate-spin" /> : undefined}>
                 {cta}
             </Button>
         </div>

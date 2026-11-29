@@ -45,7 +45,7 @@ async function codeOf(user: Buyer): Promise<string> {
 
 async function formOf(label: string, referralCode?: string): Promise<Record<string, unknown>> {
     return {
-        companyName: `TEST L13c1 ${label} ${randomBytes(3).toString('hex')}`, commercialName: 'Enseigne invitée',
+        companyName: `TEST L13c1 ${label} ${randomBytes(3).toString('hex')}`, commercialName: 'Enseigne invitée', acceptTerms: true, adult: true /* lot « Légal A » : cases obligatoires */,
         description: 'Prestataire fictive de la suite l13c1-inscription.', address: '12 rue du Parrainage', city: 'Dakar',
         activities: ['ORGANISATEUR'], firstName: 'Khady', lastName: 'Invitée', phone: randomSenegalPhone('77'),
         email: randomEmail(`l13c1-${label}`), password: STRONG_PASSWORD, confirmPassword: STRONG_PASSWORD,

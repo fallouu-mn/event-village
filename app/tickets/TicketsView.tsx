@@ -101,6 +101,7 @@ export interface MyTicket {
   eventNotice?: string | null;
   refundDelayed?: boolean;
   postponementRefund?: TicketCardProps['postponementRefund'];
+  receiptPaymentId?: string | null;
   startsAt?: string | null;
   endsAt?: string | null;
   categoryColor?: string | null;
@@ -598,6 +599,7 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
                   eventNotice={ticket.eventNotice ?? null}
                   refundDelayed={ticket.refundDelayed === true}
                   postponementRefund={ticket.postponementRefund ?? null}
+                  receiptPaymentId={ticket.receiptPaymentId ?? null}
                   categoryColor={ticket.categoryColor ?? null}
                   tableInvitedBy={ticket.table?.invitedBy ?? null}
                   tableBookingId={ticket.table?.bookingId ?? null}

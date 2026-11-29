@@ -4,6 +4,7 @@ import { requireActiveSession } from '@/lib/auth/session';
 import { guardFeature } from '@/lib/features/flags';
 import { apiFailure } from '@/lib/api/public-error';
 import { bookingStateLabel, cancellationText, fcfa, refusalStatus, type CancellationTerms } from '@/lib/halls/booking';
+import { recordHallTermsRead } from '@/lib/legal/acceptance.server';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +17,10 @@ const TIME = /^\d{2}:\d{2}$/;
  * l'absence de chevauchement, et calcule prix, frais, acompte et total ; le corps de la requête ne fixe aucun montant
  * (un montant envoyé est ignoré). Le client est toujours le compte de la session (lot 4.0).
  * Corps : { hallId, startDate (AAAA-MM-JJ), mode? « JOUR » (défaut) ou « HEURE », units? (jours ou heures),
- *           durationDays? (ancien nom de units à la journée), startTime? (HH:MM, à l'heure), notes? }.
+ *           durationDays? (ancien nom de units à la journée), startTime? (HH:MM, à l'heure), notes?,
+ *           cancellationTermsRead: true }.
+ * Lot « Légal A » (G3) : la case « J'ai lu les conditions d'annulation » est exigée et gardée avec la réservation
+ * (legal_acceptances, canal RESERVATION_SALLE).
  */
 export async function POST(req: NextRequest) {
     try {
@@ -43,6 +47,9 @@ export async function POST(req: NextRequest) {
             || (mode === 'HEURE' && !TIME.test(startTime))) {
             return NextResponse.json({ error: 'Choisissez la salle, la date et la durée de la réservation.' }, { status: 400 });
         }
+        if (body.cancellationTermsRead !== true) {
+            return NextResponse.json({ error: 'Cochez « J’ai lu les conditions d’annulation » pour continuer.', code: 'CANCELLATION_TERMS_REQUIRED' }, { status: 400 });
+        }
 
         const { data, error } = await getServiceRoleClient().rpc('hall_reserve', {
             p: {
@@ -61,6 +68,13 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: r?.message ?? 'Réservation impossible pour le moment.', code: r?.code }, { status: refusalStatus(r?.code) });
         }
         const terms = r.cancellation_terms as CancellationTerms;
+        // G3 : lecture des conditions d'annulation gardée avec la réservation (réservation déjà créée : un échec est journalisé)
+        try {
+            const read = await recordHallTermsRead(session.user.id, String(r.reservation_id));
+            if (!read.ok) console.error('[POST /api/halls/reserve] lecture des conditions non gardée :', read.code, read.message);
+        } catch (err) {
+            console.error('[POST /api/halls/reserve] lecture des conditions non gardée :', err instanceof Error ? err.message : String(err));
+        }
         return NextResponse.json({
             success: true,
             reservation: {

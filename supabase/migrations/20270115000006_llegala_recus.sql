@@ -97,7 +97,7 @@ BEGIN
           INTO v_lines FROM public.order_items i WHERE i.order_id = p.order_id;
         IF upper(COALESCE(p.metadata->>'part', '')) = 'SOLDE' THEN
             v_lines := v_lines || jsonb_build_array(jsonb_build_object('label', 'Solde payé en ligne', 'kind', 'NOTE'));
-        ELSIF COALESCE(p.facial_amount, p.amount - p.service_fee) < COALESCE((SELECT o.total_amount FROM public.orders o WHERE o.id = p.order_id), 0) THEN
+        ELSIF COALESCE(p.facial_amount, p.amount - p.service_fee) < COALESCE((SELECT o.goods_total FROM public.orders o WHERE o.id = p.order_id), 0) THEN
             v_lines := v_lines || jsonb_build_array(jsonb_build_object('label', 'Part payée en ligne (le reste se règle à la remise)', 'kind', 'NOTE'));
         END IF;
     ELSIF p.payment_target::text = 'SUBSCRIPTION' THEN

@@ -204,9 +204,15 @@ export default function OrdersPage() {
         title="Mes commandes et réservations"
         description="Vos commandes de repas et vos réservations de tables et de salles. Vos billets sont dans Mes billets."
         actions={(
-          <LinkButton href="/tickets" variant="secondary" size="sm">
-            Mes billets
-          </LinkButton>
+          <>
+            <LinkButton href="/tickets" variant="secondary" size="sm">
+              Mes billets
+            </LinkButton>
+            {/* Lot « Légal A » (G5) : reçus de chaque paiement (salles, tables, commandes) */}
+            <LinkButton href="/profile/payments" variant="ghost" size="sm">
+              Mes paiements et reçus
+            </LinkButton>
+          </>
         )}
       />
 

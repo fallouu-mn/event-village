@@ -93,7 +93,8 @@ BEGIN
         IF NOT v_age THEN
             RETURN jsonb_build_object('ok', false, 'code', 'AGE_REQUIRED', 'message', 'Confirmez que vous avez 18 ans ou plus.');
         END IF;
-        IF v_shown IS DISTINCT FROM v_current THEN
+        -- Version montrée par l'écran (facultative : sans elle, la version en vigueur, celle du lien de la case)
+        IF v_shown IS NOT NULL AND v_shown <> v_current THEN
             RETURN jsonb_build_object('ok', false, 'code', 'VERSION_OUTDATED', 'current_version', v_current,
                 'message', 'Les conditions générales viennent de changer : relisez-les puis acceptez la nouvelle version.');
         END IF;
