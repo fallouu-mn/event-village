@@ -83,7 +83,9 @@ const G49_EXCLUDED = new Set(['PUSH_TEST', 'COUNTER_RECEIPT', 'ADMIN_REVIEW_SMS'
     'REFERRAL_SIGNUP', 'REFERRAL_EARNED', 'PAYMENT_NOT_COMPLETED',
     // Lot 12d
     'ORDER_COURIER_ANSWERED', 'ORDER_COURIER_REMOVED', 'ORDER_COURIER_RETURN', 'ORDER_CLIENT_ABSENT_PRO',
-    'ORDER_ISSUE_PRO', 'ORDER_ISSUE_CLOSED', 'ORDER_CLOSURE_ORDERS', 'ORDER_PAUSE_ENDED', 'ORDER_COURIER_AT_DOOR']);
+    'ORDER_ISSUE_PRO', 'ORDER_ISSUE_CLOSED', 'ORDER_CLOSURE_ORDERS', 'ORDER_PAUSE_ENDED', 'ORDER_COURIER_AT_DOOR',
+    // Lot 13c-1 (ajout signalé au rapport) : petite étape du parrainage des prestataires, cloche et notification seulement
+    'REFERRAL_PROVIDER_VALIDATED']);
 const CATEGORIES: CategorySpec[] = [{ name: 'Standard', price: 3_000, total: 40, maxPerOrder: 10 }];
 const TRANSFER_ROUTE = '../../app/api/tickets/[id]/transfer/route';
 const TRANSFER_CANCEL_ROUTE = '../../app/api/tickets/transfers/[id]/cancel/route';
