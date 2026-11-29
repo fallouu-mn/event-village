@@ -498,4 +498,29 @@ migration.
   - S1 (attendu) ;
   - `l13c1-correctifs` cas 2 : mon test n'attendait qu'un lien, alors que la fiche de test porte le numéro de sa
     propriétaire, payé par le parrain (deux liens, à juste titre). Test corrigé (487fe4464).
-- **Run complet final** : (à compléter)
+- **Run complet final 905** (8f014ac56). Sortie brute :
+
+```
+tests/audit/cv13c1-3-statique.test.ts                         FAIL     5.4s      1
+TOTAL : 677 suite(s) — 676 réussie(s), 1 en échec, 0 expirée(s)
+js_budget=success
+e2e=success
+perf_mobile=success
+responsive=success
+perf_mobile_mesure=ok
+  OK — score Lighthouse mobile : médiane 93 sur 5 passage(s) [94 ; 90 ; 93 ; 93 ; 96] (seuil ≥ 90)
+  OK — score Lighthouse mobile : médiane 94 sur 5 passage(s) [94 ; 93 ; 94 ; 94 ; 91] (seuil ≥ 90)
+  OK — score Lighthouse mobile : médiane 91 sur 5 passage(s) [93 ; 90 ; 90 ; 91 ; 96] (seuil ≥ 90)
+VERDICT : OK — tous les seuils sont tenus
+captures       : 787 / 787 tentative(s)
+en échec       : 0 (contrôles bloquants ou erreur)
+not ok 1 - S1 — ordre des lignes des recopies du lot (la garde du 13-0 compte les lignes, sans leur ordre)
+ok 2 - S2 — en-têtes des recopies, ALTER FUNCTION, droits
+ok 3 - S3 — DDL sur les tables d’argent, tables nouvelles, grand livre, SQL dynamique
+ok 4 - S4 — code TypeScript du lot : aucune écriture d’argent
+```
+
+  - **seule ligne rouge : S1**, par décision (le lot 13-0 bis apportera la règle d'ordre et inscrira ces lignes) ;
+  - responsive vert, sans erreur React 418 cette fois ;
+  - poids JS dans le budget sur les 6 pages budgétées (même tableau qu'au run 886, à quelques octets près) ;
+  - mesure mobile valide du premier coup.

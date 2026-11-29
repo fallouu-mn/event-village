@@ -338,4 +338,7 @@ Décisions du 29/11, en réponse aux points à décider :
 - **P1** : aucune commission, d'aucun côté, pour un achat chez soi, c'est-à-dire par la propriétaire, son équipe
   (contrôleurs, livreurs, tout compte rattaché) ou au même numéro.
 
-Run complet final : voir `docs/lot13c1-rapport.md`, section « Correctifs après contre-vérification », « Runs ».
+**Run complet final 905** (8f014ac56) : `TOTAL : 677 suite(s) — 676 réussie(s), 1 en échec`. La seule suite rouge est
+`cv13c1-3-statique`, et seulement à cause de S1, par décision ; S2 à S4 y sont verts. `cv13c1-1-trous` et
+`cv13c1-2-gardes` sont verts. Responsive, e2e (787 captures, 0 en échec), poids JS et mesure mobile (93, 94, 91) sont
+verts.
