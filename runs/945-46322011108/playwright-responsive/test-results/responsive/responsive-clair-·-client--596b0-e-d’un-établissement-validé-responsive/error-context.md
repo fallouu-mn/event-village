@@ -1,0 +1,490 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: responsive.spec.ts >> clair · client >> tables-fiche — Fiche d’un établissement validé
+- Location: e2e/responsive.spec.ts:78:21
+
+# Error details
+
+```
+Error: contrôles responsive de tables-fiche (clair)
+
+expect(received).toEqual(expected) // deep equality
+
+- Expected  - 1
++ Received  + 3
+
+- Array []
++ Array [
++   "erreur d'hydratation sur tables-fiche à 1024 px : exception sur /tables/0cdc9a18-33f5-4bfd-887e-c0d7301ccfd7 : Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
++ ]
+```
+
+# Page snapshot
+
+```yaml
+- generic [active] [ref=f5e1]:
+  - generic [ref=f5e3]:
+    - banner [ref=f5e4]:
+      - generic [ref=f5e5]:
+        - link "Event Village, accueil" [ref=f5e7] [cursor=pointer]:
+          - /url: /
+          - generic [ref=f5e8]: Event Village
+        - navigation "Rubriques" [ref=f5e13]:
+          - link "Accueil" [ref=f5e14] [cursor=pointer]:
+            - /url: /
+          - link "Explorer" [ref=f5e15] [cursor=pointer]:
+            - /url: /explore
+          - link "Mes billets" [ref=f5e16] [cursor=pointer]:
+            - /url: /tickets
+          - link "Commandes" [ref=f5e17] [cursor=pointer]:
+            - /url: /orders
+          - link "Portefeuille" [ref=f5e18] [cursor=pointer]:
+            - /url: /wallet
+      - link "Rechercher un événement…" [ref=f5e20] [cursor=pointer]:
+        - /url: /explore
+      - generic [ref=f5e25]:
+        - button "Notifications, 13 non lues" [ref=f5e27] [cursor=pointer]:
+          - generic [ref=f5e31]: "13"
+        - button "Fatou Mbaye" [ref=f5e33] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f5e34]: FM
+    - main [ref=f5e38]:
+      - generic [ref=f5e40]:
+        - link "Tous les établissements" [ref=f5e41] [cursor=pointer]:
+          - /url: /tables
+        - generic [ref=f5e46]:
+          - article [ref=f5e47]:
+            - region "Photos de La Terrasse du Plateau" [ref=f5e48]:
+              - group "Faire défiler les photos avec les flèches gauche et droite" [ref=f5e49]:
+                - img "Photo 1 sur 2 de La Terrasse du Plateau" [ref=f5e51]
+              - button "Photo précédente" [ref=f5e54] [cursor=pointer]
+              - button "Photo suivante" [ref=f5e58] [cursor=pointer]
+              - generic:
+                - paragraph: Photo 1 sur 2
+            - generic [ref=f5e62]:
+              - generic [ref=f5e63]: Restaurant
+              - heading "La Terrasse du Plateau" [level=1] [ref=f5e65]
+              - paragraph [ref=f5e66]:
+                - generic [ref=f5e70]: 8, rue Carnot, Dakar-Plateau, Dakar
+              - paragraph [ref=f5e71]: Proposé par Baobab Scène
+            - list "L’essentiel" [ref=f5e72]:
+              - listitem [ref=f5e73]:
+                - generic [ref=f5e78]:
+                  - paragraph [ref=f5e79]: Acompte 5 000 F CFA par personne
+                  - paragraph [ref=f5e80]: Payé en ligne pour garder la table, frais de service en plus
+              - listitem [ref=f5e81]:
+                - generic [ref=f5e85]:
+                  - paragraph [ref=f5e86]: Confirmation immédiate
+                  - paragraph [ref=f5e87]: Votre table est confirmée tout de suite
+              - listitem [ref=f5e88]:
+                - generic [ref=f5e95]:
+                  - paragraph [ref=f5e96]: De 1 à 8 personnes
+                  - paragraph [ref=f5e97]: Selon les tables de l’établissement
+              - listitem [ref=f5e98]:
+                - generic [ref=f5e103]:
+                  - paragraph [ref=f5e104]: Table pour 2 h
+                  - paragraph [ref=f5e105]: Durée prévue pour votre repas ou votre soirée
+            - region [ref=f5e106]:
+              - heading "À propos" [level=2] [ref=f5e107]
+              - paragraph [ref=f5e108]: "Cuisine sénégalaise et grillades de la mer au cœur du Plateau : thiéboudiène le midi, poissons braisés le soir. Salle climatisée et terrasse ombragée ; menus de groupe sur demande."
+            - region [ref=f5e109]:
+              - heading "Horaires" [level=2] [ref=f5e110]
+              - list [ref=f5e111]:
+                - listitem [ref=f5e112]:
+                  - generic [ref=f5e113]: Lundi
+                  - generic [ref=f5e114]:
+                    - generic [ref=f5e115]: 12 h à 15 h
+                    - generic [ref=f5e116]: 19 h à 23 h 30
+                - listitem [ref=f5e117]:
+                  - generic [ref=f5e118]: Mardi
+                  - generic [ref=f5e119]:
+                    - generic [ref=f5e120]: 12 h à 15 h
+                    - generic [ref=f5e121]: 19 h à 23 h 30
+                - listitem [ref=f5e122]:
+                  - generic [ref=f5e123]: Mercredi
+                  - generic [ref=f5e124]:
+                    - generic [ref=f5e125]: 12 h à 15 h
+                    - generic [ref=f5e126]: 19 h à 23 h 30
+                - listitem [ref=f5e127]:
+                  - generic [ref=f5e128]: Jeudi
+                  - generic [ref=f5e129]:
+                    - generic [ref=f5e130]: 12 h à 15 h
+                    - generic [ref=f5e131]: 19 h à 23 h 30
+                - listitem [ref=f5e132]:
+                  - generic [ref=f5e133]: Vendredi
+                  - generic [ref=f5e134]:
+                    - generic [ref=f5e135]: 12 h à 15 h
+                    - generic [ref=f5e136]: 19 h à 23 h 30
+                - listitem [ref=f5e137]:
+                  - generic [ref=f5e138]: Samedi
+                  - generic [ref=f5e139]:
+                    - generic [ref=f5e140]: 12 h à 15 h
+                    - generic [ref=f5e141]: 19 h à 23 h 30
+                - listitem [ref=f5e142]:
+                  - generic [ref=f5e143]: Dimanche · aujourd’hui
+                  - generic [ref=f5e144]:
+                    - generic [ref=f5e145]: 12 h à 15 h
+                    - generic [ref=f5e146]: 19 h à 23 h 30
+              - generic [ref=f5e147]:
+                - heading "Fermetures exceptionnelles à venir" [level=3] [ref=f5e148]
+                - list [ref=f5e153]:
+                  - listitem [ref=f5e154]: Mercredi 9 décembre, toute la journée
+            - region [ref=f5e155]:
+              - heading "Adresse" [level=2] [ref=f5e156]
+              - paragraph [ref=f5e157]: 8, rue Carnot, Dakar-Plateau, Dakar
+              - generic [ref=f5e158]:
+                - img "La Terrasse du Plateau, 8, rue Carnot, Dakar-Plateau, Dakar" [ref=f5e165]:
+                  - generic [ref=f5e166]: La Terrasse du Plateau
+                - button "Afficher la carte" [ref=f5e170] [cursor=pointer]
+              - link "Voir l’itinéraire" [ref=f5e175] [cursor=pointer]:
+                - /url: https://www.google.com/maps/dir/?api=1&destination=14.6681,-17.4335
+            - region [ref=f5e185]:
+              - heading "Bon à savoir" [level=2] [ref=f5e186]
+              - list [ref=f5e187]:
+                - listitem [ref=f5e188]:
+                  - generic [ref=f5e193]:
+                    - heading "Annulation" [level=3] [ref=f5e194]
+                    - paragraph [ref=f5e195]: "Annulation gratuite jusqu’à 2 h avant l’heure : l’acompte vous est rendu en entier. Après, il est gardé par l’établissement."
+                - listitem [ref=f5e196]:
+                  - generic [ref=f5e201]:
+                    - heading "Retard" [level=3] [ref=f5e202]
+                    - paragraph [ref=f5e203]: Votre table est gardée 30 minutes après l’heure prévue. Au-delà, elle peut être donnée à d’autres clients.
+                - listitem [ref=f5e204]:
+                  - generic [ref=f5e209]:
+                    - heading "Paiement de l’acompte" [level=3] [ref=f5e210]
+                    - paragraph [ref=f5e211]: "Après la réservation, vous avez 15 minutes pour payer par Wave ou Orange Money ; sinon la table est libérée. Des frais de service s’ajoutent : leur montant exact s’affiche avant de réserver."
+            - paragraph [ref=f5e212]:
+              - text: Un problème avec cette fiche ?
+              - link "Signaler" [ref=f5e213] [cursor=pointer]:
+                - /url: /signaler?type=VENUE&id=0cdc9a18-33f5-4bfd-887e-c0d7301ccfd7
+          - complementary [ref=f5e214]:
+            - generic [ref=f5e215]:
+              - generic [ref=f5e216]:
+                - heading "Réserver une table" [level=2] [ref=f5e217]
+                - list [ref=f5e218]:
+                  - listitem [ref=f5e219]: Acompte 5 000 F CFA par personne
+                  - listitem [ref=f5e223]: Confirmation immédiate
+              - region [ref=f5e226]:
+                - heading "Combien de personnes ?" [level=3] [ref=f5e228]:
+                  - generic [aria-hidden] [ref=f5e229]: "1"
+                  - text: Combien de personnes ?
+                - generic [ref=f5e230]:
+                  - generic [ref=f5e231]: Personnes
+                  - generic [ref=f5e232]:
+                    - button "Une personne de moins" [ref=f5e233] [cursor=pointer]
+                    - generic [ref=f5e236]:
+                      - textbox "Personnes" [ref=f5e237]: "2"
+                      - generic [aria-hidden] [ref=f5e238]: personnes
+                    - button "Une personne de plus" [ref=f5e239] [cursor=pointer]
+                  - paragraph [ref=f5e242]: Tables de 1 à 8 personnes. Plus de 50 ? Contactez l’établissement.
+              - region [ref=f5e243]:
+                - heading "Quel jour ?" [level=3] [ref=f5e245]:
+                  - generic [aria-hidden] [ref=f5e246]: "2"
+                  - text: Quel jour ?
+                - group "Jour" [ref=f5e247]:
+                  - generic [ref=f5e249]:
+                    - button "Auj. 29 nov , aujourd’hui, dimanche 29 novembre" [pressed] [ref=f5e250] [cursor=pointer]:
+                      - generic [ref=f5e251]: Auj.
+                      - generic [ref=f5e252]: "29"
+                      - generic [ref=f5e253]: nov
+                      - generic [ref=f5e254]: ", aujourd’hui, dimanche 29 novembre"
+                    - button "Dem. 30 nov , demain, lundi 30 novembre" [ref=f5e255] [cursor=pointer]:
+                      - generic [ref=f5e256]: Dem.
+                      - generic [ref=f5e257]: "30"
+                      - generic [ref=f5e258]: nov
+                      - generic [ref=f5e259]: ", demain, lundi 30 novembre"
+                    - button "mar 1 déc , mardi 1 décembre" [ref=f5e260] [cursor=pointer]:
+                      - generic [ref=f5e261]: mar
+                      - generic [ref=f5e262]: "1"
+                      - generic [ref=f5e263]: déc
+                      - generic [ref=f5e264]: ", mardi 1 décembre"
+                    - button "mer 2 déc , mercredi 2 décembre" [ref=f5e265] [cursor=pointer]:
+                      - generic [ref=f5e266]: mer
+                      - generic [ref=f5e267]: "2"
+                      - generic [ref=f5e268]: déc
+                      - generic [ref=f5e269]: ", mercredi 2 décembre"
+                    - button "jeu 3 déc , jeudi 3 décembre" [ref=f5e270] [cursor=pointer]:
+                      - generic [ref=f5e271]: jeu
+                      - generic [ref=f5e272]: "3"
+                      - generic [ref=f5e273]: déc
+                      - generic [ref=f5e274]: ", jeudi 3 décembre"
+                    - button "ven 4 déc , vendredi 4 décembre" [ref=f5e275] [cursor=pointer]:
+                      - generic [ref=f5e276]: ven
+                      - generic [ref=f5e277]: "4"
+                      - generic [ref=f5e278]: déc
+                      - generic [ref=f5e279]: ", vendredi 4 décembre"
+                    - button "sam 5 déc , samedi 5 décembre" [ref=f5e280] [cursor=pointer]:
+                      - generic [ref=f5e281]: sam
+                      - generic [ref=f5e282]: "5"
+                      - generic [ref=f5e283]: déc
+                      - generic [ref=f5e284]: ", samedi 5 décembre"
+                    - button "dim 6 déc , dimanche 6 décembre" [ref=f5e285] [cursor=pointer]:
+                      - generic [ref=f5e286]: dim
+                      - generic [ref=f5e287]: "6"
+                      - generic [ref=f5e288]: déc
+                      - generic [ref=f5e289]: ", dimanche 6 décembre"
+                    - button "lun 7 déc , lundi 7 décembre" [ref=f5e290] [cursor=pointer]:
+                      - generic [ref=f5e291]: lun
+                      - generic [ref=f5e292]: "7"
+                      - generic [ref=f5e293]: déc
+                      - generic [ref=f5e294]: ", lundi 7 décembre"
+                    - button "mar 8 déc , mardi 8 décembre" [ref=f5e295] [cursor=pointer]:
+                      - generic [ref=f5e296]: mar
+                      - generic [ref=f5e297]: "8"
+                      - generic [ref=f5e298]: déc
+                      - generic [ref=f5e299]: ", mardi 8 décembre"
+                    - button "mer 9 déc , mercredi 9 décembre" [ref=f5e300] [cursor=pointer]:
+                      - generic [ref=f5e301]: mer
+                      - generic [ref=f5e302]: "9"
+                      - generic [ref=f5e303]: déc
+                      - generic [ref=f5e304]: ", mercredi 9 décembre"
+                    - button "jeu 10 déc , jeudi 10 décembre" [ref=f5e305] [cursor=pointer]:
+                      - generic [ref=f5e306]: jeu
+                      - generic [ref=f5e307]: "10"
+                      - generic [ref=f5e308]: déc
+                      - generic [ref=f5e309]: ", jeudi 10 décembre"
+                    - button "ven 11 déc , vendredi 11 décembre" [ref=f5e310] [cursor=pointer]:
+                      - generic [ref=f5e311]: ven
+                      - generic [ref=f5e312]: "11"
+                      - generic [ref=f5e313]: déc
+                      - generic [ref=f5e314]: ", vendredi 11 décembre"
+                    - button "sam 12 déc , samedi 12 décembre" [ref=f5e315] [cursor=pointer]:
+                      - generic [ref=f5e316]: sam
+                      - generic [ref=f5e317]: "12"
+                      - generic [ref=f5e318]: déc
+                      - generic [ref=f5e319]: ", samedi 12 décembre"
+                  - generic [ref=f5e320]:
+                    - generic [ref=f5e321]: Autre jour
+                    - textbox "Autre jour" [ref=f5e323]
+                    - paragraph [ref=f5e324]: Jusqu’à 90 jours à l’avance.
+              - region [ref=f5e325]:
+                - generic [ref=f5e326]:
+                  - heading "À quelle heure ?" [level=3] [ref=f5e327]:
+                    - generic [aria-hidden] [ref=f5e328]: "3"
+                    - text: À quelle heure ?
+                  - paragraph [ref=f5e329]: Table pour 2 h
+                - group "Zone (facultatif)" [ref=f5e330]:
+                  - button "Toutes les zones" [pressed] [ref=f5e331] [cursor=pointer]:
+                    - generic [aria-hidden] [ref=f5e332]: ✓
+                    - text: Toutes les zones
+                  - button "Salle climatisée" [ref=f5e333] [cursor=pointer]
+                  - button "Terrasse" [ref=f5e338] [cursor=pointer]
+                - status [ref=f5e343]
+                - generic [ref=f5e344]:
+                  - paragraph [ref=f5e345]:
+                    - generic [ref=f5e350]: Complet ce jour-là pour 2 personnes. Essayez un autre jour ou une autre zone.
+                  - button "Jour suivant" [ref=f5e351] [cursor=pointer]
+              - region [ref=f5e356]:
+                - heading "Une demande particulière ?" [level=3] [ref=f5e358]:
+                  - generic [aria-hidden] [ref=f5e359]: "4"
+                  - text: Une demande particulière ?
+                - generic [ref=f5e360]:
+                  - generic [ref=f5e361]:
+                    - generic [ref=f5e362]: Demande particulière (facultatif)
+                    - generic [ref=f5e363]: 0 / 500
+                  - textbox "Demande particulière (facultatif)" [ref=f5e364]:
+                    - /placeholder: "Par exemple : anniversaire, chaise haute, table au calme"
+                  - paragraph [ref=f5e365]: Transmise à l’établissement avec votre réservation.
+              - generic [ref=f5e366]:
+                - paragraph [ref=f5e367]:
+                  - generic [ref=f5e372]: Dimanche 29 novembre · 2 personnes · choisissez une heure
+                - generic [ref=f5e373]:
+                  - status [ref=f5e374]: "Total à payer : 10 500 F CFA."
+                  - generic [ref=f5e375]:
+                    - generic [ref=f5e376]:
+                      - term [ref=f5e377]: Acompte (2 personnes)
+                      - definition [ref=f5e378]: 10 000 F CFA
+                    - generic [ref=f5e379]:
+                      - term [ref=f5e380]: Frais de service
+                      - definition [ref=f5e381]: 500 F CFA
+                    - generic [ref=f5e382]:
+                      - term [ref=f5e383]: Total à payer
+                      - definition [ref=f5e384]: 10 500 F CFA
+              - generic [ref=f5e385]:
+                - button "Réserver et payer l’acompte" [disabled] [ref=f5e386]
+                - paragraph [ref=f5e388]: Choisissez une heure pour réserver.
+                - paragraph [ref=f5e389]: Après la réservation, la table vous est gardée 15 minutes, le temps de payer l’acompte par Wave ou Orange Money.
+    - contentinfo [ref=f5e391]:
+      - heading "Pied de page" [level=2] [ref=f5e392]
+      - generic [ref=f5e393]:
+        - navigation "Sortir" [ref=f5e394]:
+          - paragraph [ref=f5e395]: Sortir
+          - list [ref=f5e396]:
+            - listitem [ref=f5e397]:
+              - link "Explorer les événements" [ref=f5e398] [cursor=pointer]:
+                - /url: /explore
+            - listitem [ref=f5e399]:
+              - link "Aujourd’hui" [ref=f5e400] [cursor=pointer]:
+                - /url: /explore?quand=aujourdhui
+            - listitem [ref=f5e401]:
+              - link "Ce week-end" [ref=f5e402] [cursor=pointer]:
+                - /url: /explore?quand=weekend
+            - listitem [ref=f5e403]:
+              - link "Événements gratuits" [ref=f5e404] [cursor=pointer]:
+                - /url: /explore?gratuit=1
+        - navigation "Services" [ref=f5e405]:
+          - paragraph [ref=f5e406]: Services
+          - list [ref=f5e407]:
+            - listitem [ref=f5e408]:
+              - link "Billetterie" [ref=f5e409] [cursor=pointer]:
+                - /url: /explore
+            - listitem [ref=f5e410]:
+              - link "Salles de fête" [ref=f5e411] [cursor=pointer]:
+                - /url: /halls
+            - listitem [ref=f5e412]:
+              - link "Restaurants et tables" [ref=f5e413] [cursor=pointer]:
+                - /url: /tables
+        - navigation "Mon compte" [ref=f5e414]:
+          - paragraph [ref=f5e415]: Mon compte
+          - list [ref=f5e416]:
+            - listitem [ref=f5e417]:
+              - link "Mes billets" [ref=f5e418] [cursor=pointer]:
+                - /url: /tickets
+            - listitem [ref=f5e419]:
+              - link "Mes commandes" [ref=f5e420] [cursor=pointer]:
+                - /url: /orders
+            - listitem [ref=f5e421]:
+              - link "Notifications" [ref=f5e422] [cursor=pointer]:
+                - /url: /notifications
+            - listitem [ref=f5e423]:
+              - link "Mon profil" [ref=f5e424] [cursor=pointer]:
+                - /url: /profile
+        - navigation "Event Village" [ref=f5e425]:
+          - paragraph [ref=f5e426]: Event Village
+          - list [ref=f5e427]:
+            - listitem [ref=f5e428]:
+              - link "Aide et contact" [ref=f5e429] [cursor=pointer]:
+                - /url: /aide
+            - listitem [ref=f5e430]:
+              - link "Conditions générales" [ref=f5e431] [cursor=pointer]:
+                - /url: /conditions
+            - listitem [ref=f5e432]:
+              - link "Confidentialité" [ref=f5e433] [cursor=pointer]:
+                - /url: /confidentialite
+            - listitem [ref=f5e434]:
+              - link "Mentions légales" [ref=f5e435] [cursor=pointer]:
+                - /url: /mentions-legales
+            - listitem [ref=f5e436]:
+              - link "Vendre mes billets" [ref=f5e437] [cursor=pointer]:
+                - /url: /partner/register
+      - paragraph [ref=f5e438]: Event Village, 2026. Billetterie, salles et restaurants au Sénégal. Tous droits réservés.
+  - alert [ref=f5e439]
+```
+
+# Test source
+
+```ts
+  39  | ];
+  40  | 
+  41  | interface Size { width: number; height: number; paysage?: boolean }
+  42  | 
+  43  | function sizesFor(p: ResponsivePage, theme: ThemeKey): Size[] {
+  44  |     const base: Size[] = RESPONSIVE_WIDTHS
+  45  |         .filter((w) => theme === 'clair' || RESPONSIVE_CAPTURE_WIDTHS.includes(w.width))
+  46  |         .map((w) => ({ width: w.width, height: w.height }));
+  47  |     const land: Size[] = p.paysage ? RESPONSIVE_LANDSCAPE.map((w) => ({ width: w.width, height: w.height, paysage: true })) : [];
+  48  |     return [...base, ...land];
+  49  | }
+  50  | 
+  51  | /** Page stable : polices chargées, réseau au repos (plafond 3 s, noté sinon), deux images d'affichage. */
+  52  | async function settle(page: Page, notes: string[], at: string): Promise<void> {
+  53  |     await page.evaluate(() => document.fonts.ready.then(() => true));
+  54  |     await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => { notes.push(`${at} : réseau jamais au repos en 3 s (attente plafonnée)`); });
+  55  |     await page.waitForFunction(() => Array.from(document.images).every((img) => img.complete), undefined, { timeout: 5_000 })
+  56  |         .catch(() => { notes.push(`${at} : images encore en chargement après 5 s`); });
+  57  |     await page.evaluate(() => new Promise<void>((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => resolve())); }));
+  58  | }
+  59  | 
+  60  | interface ResponsiveRecord {
+  61  |     page: string;
+  62  |     titre: string;
+  63  |     groupe: string;
+  64  |     role: CaptureRole;
+  65  |     theme: ThemeKey;
+  66  |     url: string | null;
+  67  |     sizes: Array<{ size: string; blocking: string[]; warnings: string[]; capture: string | null }>;
+  68  |     notes: string[];
+  69  |     error: string | null;
+  70  | }
+  71  | 
+  72  | for (const theme of THEMES) {
+  73  |     const roles = Array.from(new Set(RESPONSIVE_PAGES.map((p) => p.role)));
+  74  |     for (const role of roles) {
+  75  |         test.describe(`${theme.key} · ${role}`, () => {
+  76  |             test.use({ colorScheme: theme.colorScheme, evTheme: theme.key, evRole: role });
+  77  |             for (const p of RESPONSIVE_PAGES.filter((x) => x.role === role)) {
+  78  |                 test(`${p.id} — ${p.titre}`, async ({ page, context, guard, servicesLock }) => {
+  79  |                     test.setTimeout(240_000);
+  80  |                     const record: ResponsiveRecord = { page: p.id, titre: p.titre, groupe: p.groupe, role, theme: theme.key, url: null, sizes: [], notes: [], error: null };
+  81  |                     try {
+  82  |                         // Lot 10b (lot 11b : salles et tables) : verrou des services avant tout chargement (attente ajoutée au délai du test)
+  83  |                         await servicesLock.enter(p.services ? 'services' : 'autres');
+  84  |                         if (servicesLock.waitedMs >= 1_000) record.notes.push(`attente du verrou des services : ${Math.round(servicesLock.waitedMs / 1000)} s`);
+  85  |                         if (p.services) {
+  86  |                             record.notes.push('page des services : interrupteurs features.halls_enabled et features.tables_enabled ouverts le temps du test (e2e/support/services-switch.ts)');
+  87  |                             await keepHomeOutOfServicesWindow(page);
+  88  |                         }
+  89  |                         const demo: DemoIds | null = p.needsIds ? readDemoIds() : null;
+  90  |                         record.url = p.path(demo);
+  91  |                         guard.configure({ allowFailures: p.allowFailures ?? [], ignoreConsoleErrors: false });
+  92  |                         if (p.fakeCamera) await context.addInitScript(installFakeCamera, { mode: fakeScanMode() });
+  93  |                         // Lot stabilité (contrôle durable) : erreur d'hydratation de React (n° 418, 423, 425, « did not match ») =
+  94  |                         // page en échec, avec son nom et la largeur (les autres erreurs de la page restent notées)
+  95  |                         const hydration = watchHydration(page);
+  96  |                         let hydrationSeen = 0;
+  97  |                         // Sonde de diagnostic (e2e/support/hydration.ts) : endroit de l'écart, imprimé au journal en cas d'erreur
+  98  |                         await installHydrationProbe(context);
+  99  |                         for (const size of sizesFor(p, theme.key)) {
+  100 |                             const at = size.paysage ? `${size.width}×${size.height} px (paysage)` : `${size.width} px`;
+  101 |                             await page.setViewportSize({ width: size.width, height: size.height });
+  102 |                             const response = await page.goto(record.url, { waitUntil: 'load' });
+  103 |                             if (p.expectStatus !== undefined) expect(response?.status(), `statut HTTP de ${record.url}`).toBe(p.expectStatus);
+  104 |                             if (p.ready) await p.ready(page);
+  105 |                             else await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 30_000 });
+  106 |                             if (p.actions) await p.actions(page);
+  107 |                             await settle(page, record.notes, at);
+  108 |                             const checks = await runResponsiveChecks(page, { width: size.width, phone: !size.paysage && size.width <= PHONE_MAX_WIDTH });
+  109 |                             const blocking = checks.blocking.map((b) => (size.paysage ? b.replace(`${size.width} px`, at) : b));
+  110 |                             // Finition 5 (point 1) : thème demandé vraiment affiché (classe dark et fond lus sur la page), bloquant
+  111 |                             const themeIssue = themeProblem(await readTheme(page), theme.key, at);
+  112 |                             if (themeIssue) blocking.push(themeIssue);
+  113 |                             for (const h of hydration.since(hydrationSeen)) blocking.push(`erreur d'hydratation sur ${p.id} à ${at} : ${h}`);
+  114 |                             if (hydration.since(hydrationSeen).length > 0) console.log(`[hydratation] sonde · ${p.id} · ${theme.key} · ${at}
+  115 | ${formatProbe(await readProbe(page))}`);
+  116 |                             hydrationSeen = hydration.mark();
+  117 |                             let capture: string | null = null;
+  118 |                             if (size.paysage || RESPONSIVE_CAPTURE_WIDTHS.includes(size.width)) {
+  119 |                                 fs.mkdirSync(SHOTS, { recursive: true });
+  120 |                                 capture = `${p.id}__${size.paysage ? `${size.width}x${size.height}` : size.width}__${theme.key}.jpg`;
+  121 |                                 await page.screenshot({ path: path.join(SHOTS, capture), type: 'jpeg', quality: 80, animations: 'disabled', caret: 'hide', scale: 'css' });
+  122 |                             }
+  123 |                             record.sizes.push({ size: at, blocking, warnings: checks.warnings, capture });
+  124 |                         }
+  125 |                         // Erreur d'hydratation arrivée après le relevé de la dernière largeur : rattachée à celle-ci
+  126 |                         const late = hydration.since(hydrationSeen);
+  127 |                         const last = record.sizes[record.sizes.length - 1];
+  128 |                         if (last) for (const h of late) last.blocking.push(`erreur d'hydratation sur ${p.id} (après le relevé de ${last.size}) : ${h}`);
+  129 |                     } catch (err) {
+  130 |                         record.error = err instanceof Error ? err.message.split('\n')[0] : String(err);
+  131 |                         throw err;
+  132 |                     } finally {
+  133 |                         // Erreurs de la page (console, requêtes) : notées, déjà bloquantes dans les captures
+  134 |                         record.notes.push(...guard.blockingIssues().map((i) => `erreur de la page : ${i}`));
+  135 |                         fs.mkdirSync(RESULTS, { recursive: true });
+  136 |                         fs.writeFileSync(path.join(RESULTS, `${p.id}__${theme.key}.json`), `${JSON.stringify(record, null, 1)}\n`, 'utf8');
+  137 |                     }
+  138 |                     const blocking = record.sizes.flatMap((s) => s.blocking);
+> 139 |                     expect(blocking, `contrôles responsive de ${p.id} (${theme.key})`).toEqual([]);
+      |                                                                                        ^ Error: contrôles responsive de tables-fiche (clair)
+  140 |                 });
+  141 |             }
+  142 |         });
+  143 |     }
+  144 | }
+  145 | 
+```
