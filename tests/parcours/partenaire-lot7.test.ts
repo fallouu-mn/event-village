@@ -935,3 +935,17 @@ describe('A21 — port du SCENARIO 15, sans rien de plus', () => {
         assert.ok(code.includes('openOrders.updatedAt') && /formatTime\(\s*openOrders\.updatedAt\s*\)/.test(code), `${DASHBOARD_PAGE} ne dit plus quand les commandes ont été relues`);
     });
 });
+
+// Lot 13-0 (textes validés par le client le 28/11) : aucune promesse que l'écran ne tient pas. Bloc ajouté en fin de
+// fichier pour ne décaler aucune ligne citée par docs/recette-billetterie.md (contrôle 8.3 a de tests/schema/recette-matrice).
+describe('lot 13-0 — textes de l’espace pro', () => {
+    test('abonnement : fin d’essai sans renvoi au support pour choisir une offre ; page pro sans « présentation publique »', () => {
+        const sub = screenFiles(SUBSCRIPTION_PAGE).flatMap(stringsOf);
+        assert.ok(sub.includes('Votre essai est terminé.'), 'titre « Votre essai est terminé. » absent');
+        assert.ok(sub.includes('Rien ne change pour vos ventes ; les offres arrivent bientôt.'), 'texte de fin d’essai absent');
+        assert.deepEqual(sub.filter((s) => /Période d(?:'|’)essai terminée|pour choisir une offre/.test(s)), [], 'ancienne promesse de fin d’essai');
+        const pro = stringsOf('app/partner/profile/page.tsx');
+        assert.ok(pro.includes('Ce que les clients voient de vous : votre nom et votre logo sur vos événements, salles et établissements.'), 'description de la page pro absente');
+        assert.deepEqual(pro.filter((s) => /présentation publique/i.test(s)), [], 'promesse d’une présentation publique');
+    });
+});

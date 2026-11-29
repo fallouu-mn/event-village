@@ -26,7 +26,7 @@ import { appUrlStartupProblem } from '../../lib/notifications/app-url-guard';
 
 const ROOT = process.cwd();
 const MIG = path.join(ROOT, 'supabase', 'migrations');
-const LOT = (f: string): boolean => f >= '20261230';
+const LOT = (f: string): boolean => f >= '20261230' && f < '20261231'; // lot 13-0 : borne haute, fin du lot avis (20261230000001 à 007)
 
 // ── T5 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 describe('T5 — garde de l’adresse de l’application (C3)', () => {
@@ -198,7 +198,7 @@ describe('S2 — recopies : une seule, depuis la dernière définition, aucune l
     for (const [name, from] of Object.entries(RECOPIES)) {
         test(name, () => {
             const defs = definitions(name);
-            const before = defs.filter((d) => !LOT(d.file));
+            const before = defs.filter((d) => d.file < '20261230'); // lot 13-0 : définitions d'avant le lot seulement (plus celles des lots suivants)
             const inLot = defs.filter((d) => LOT(d.file));
             assert.equal(before.at(-1)?.file, from, `${name} : dernière définition d'avant le lot`);
             assert.equal(inLot.length, 1, `${name} : une seule recopie dans le lot (${inLot.map((d) => d.file)})`);

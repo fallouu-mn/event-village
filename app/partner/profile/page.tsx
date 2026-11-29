@@ -174,7 +174,7 @@ export default function PartnerProfilePage() {
   const header = (
     <PageHeader
       title="Page professionnelle"
-      description="Votre présentation publique sur Event Village : nom, activités, contact et visuels."
+      description="Ce que les clients voient de vous : votre nom et votre logo sur vos événements, salles et établissements."
       actions={(
         <LinkButton href="/profile/notifications" variant="secondary" leftIcon={<Bell size={18} aria-hidden="true" />}>
           Préférences de notification
