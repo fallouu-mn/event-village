@@ -3,6 +3,15 @@
 Branche `lot13/parrainage-prestataire` (depuis `main` 28e428dab, `main` 19cff4991 fusionné), worktree
 `event-village-lot13c1`. Non fusionnée, aucune migration appliquée. Ce lot aura une contre-vérification.
 
+**État au 29/11 :**
+- run rapide 882 : 31/31 ;
+- runs complets 886 et 887 : 673/673 suites, e2e et captures sans échec, poids JS dans le budget, mesure mobile OK ;
+- dans chacun, une seule ligne rouge : l'erreur React 418 connue de Next 15.5, chaque fois sur une page différente que
+  le lot ne touche pas (« Ma réservation de table », puis « Fiche d'une salle »).
+
+**À décider par toi :** relancer le job responsive du run 887 (je ne peux pas le faire), ou accepter ces deux runs.
+Preuve rouge de la faille F1 : run 881.
+
 ## À lire en premier
 
 ### Failles et trous trouvés (tests rouges, correctifs)
@@ -370,5 +379,24 @@ Error: Minified React error #418
 ```
 
 C'est le défaut React 418 déjà connu de Next 15.5 (lot « stabilité », renvoyé au lot Next 16), qui demande une relance du
-job. Je ne peux pas relancer un job moi-même. Le commit de ce rapport est poussé sans ligne de run rapide : il relance un
-run complet, dont le résultat est donné dans l'en-tête ci-dessous.
+job. Je ne peux pas relancer un job moi-même. Le commit du rapport a donc été poussé sans ligne de run rapide, ce qui a
+relancé un run complet.
+
+**Run 887** (commit du rapport) :
+- `TOTAL : 673 suite(s) — 673 réussie(s), 0 en échec, 0 expirée(s)` ;
+- `e2e=success`, captures `en échec : 0` ;
+- `js_budget=success` ;
+- `perf_mobile=success` : accueil 97, fiche 95, Mes billets 92 ;
+- spec du lot vert (`270 passed`).
+
+Une seule ligne rouge, à nouveau l'erreur 418, cette fois sur une autre page non touchée :
+
+```
+salles-fiche (clair) — erreur d'hydratation sur salles-fiche à 390 px : exception sur /halls/92d42aff-…-095d0befe023 :
+Error: Minified React error #418
+1 failed  [responsive] › e2e/responsive.spec.ts:78:21 › clair · client › salles-fiche — Fiche d’une salle validée
+```
+
+Deux runs, deux pages différentes, aucune touchée par le lot (aucun fichier des salles ni des tables modifié ; le
+middleware ne reçoit qu'une route d'API publique de plus) : c'est le défaut aléatoire connu. Je ne relance pas une
+troisième fois. Une relance du job responsive du run 887 est à faire par toi si tu veux un verdict entièrement vert.
