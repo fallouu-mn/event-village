@@ -78,11 +78,12 @@ describe('S1. Signaler une fiche', () => {
         const id = String(first.body.id);
         const { data: row } = await service.from('content_reports').select('reporter_id, target_type, target_id, reason, details, status').eq('id', id).single();
         assert.deepEqual(row, { reporter_id: reporter.userId, target_type: 'EVENT', target_id: ev.eventId, reason: 'MISLEADING', details: 'Le lieu annoncé n’existe pas.', status: 'NOUVEAU' });
-        assert.ok((await outboxRows({ type: 'CONTENT_REPORT_RECEIVED', userId: reporter.userId })).length >= 1, 'accusé de réception');
+        const receipts = (await outboxRows({ type: 'CONTENT_REPORT_RECEIVED', userId: reporter.userId })).length;
+        assert.ok(receipts >= 1, 'accusé de réception');
         assert.ok((await outboxRows({ type: 'ADMIN_CONTENT_REPORTED', userId: moderator.userId })).length >= 1, 'alerte au modérateur');
         const again = await report(reporter.accessToken, { targetType: 'EVENT', targetId: ev.eventId, reason: 'FRAUD' });
         assert.deepEqual([again.status, again.body.id, again.body.duplicate], [200, id, true]);
-        assert.equal((await outboxRows({ type: 'CONTENT_REPORT_RECEIVED', userId: reporter.userId })).length, 1, 'aucun nouvel accusé');
+        assert.equal((await outboxRows({ type: 'CONTENT_REPORT_RECEIVED', userId: reporter.userId })).length, receipts, 'aucun nouvel accusé');
     });
 
     test('quota : 5 signalements par heure, 429 au 6e (avant toute écriture)', async () => {

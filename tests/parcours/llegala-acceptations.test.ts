@@ -29,6 +29,7 @@ import { newHall, openHallsService, reserveRoute, type Row } from './l10a-helper
 
 let partner: TestPartner;
 let ev: SaleEvent;
+let ev2: SaleEvent;
 let restoreHalls: () => Promise<void>;
 let superadmin: string;
 
@@ -36,6 +37,9 @@ before(async () => {
     partner = await newPartner('llegala-acc');
     ev = await createDraftEvent(partner, 'llegala-acc', [{ name: 'Standard', price: 3_000, total: 40 }, { name: 'Gratuit', price: 0, total: 40 }], { startsInHours: 240, durationHours: 4 });
     await advanceEventTo(ev.eventId, 'PUBLIE', { partnerUserId: partner.userId });
+    // Second événement : un paiement en attente sur le premier refuserait le suivant (PAYMENT_PENDING)
+    ev2 = await createDraftEvent(partner, 'llegala-acc2', [{ name: 'Standard', price: 3_000, total: 40 }], { startsInHours: 240, durationHours: 4 });
+    await advanceEventTo(ev2.eventId, 'PUBLIE', { partnerUserId: partner.userId });
     restoreHalls = await openHallsService();
     superadmin = await superadminId();
 });
@@ -50,8 +54,8 @@ async function acceptances(userId: string): Promise<Row[]> {
     return (data ?? []) as Row[];
 }
 
-function body(buyer: Buyer, legal: unknown): Record<string, unknown> {
-    return { ...cart(ev.eventId, [[ev.categories.Standard.id, 1]], buyer), legal };
+function body(buyer: Buyer, legal: unknown, on: SaleEvent = ev): Record<string, unknown> {
+    return { ...cart(on.eventId, [[on.categories.Standard.id, 1]], buyer), legal };
 }
 
 describe('A1. Inscription : conditions et 18 ans', () => {
@@ -114,9 +118,9 @@ describe('A2. Paiement d’un billet', () => {
     });
 
     test('paiement suivant : la version n’est plus redemandée, l’accord exprès l’est toujours', async () => {
-        const again = await checkout(buyer, body(buyer, { noWithdrawal: true }));
+        const again = await checkout(buyer, body(buyer, { noWithdrawal: true }, ev2));
         assert.equal(again.status, 200, JSON.stringify(again.body));
-        const without = await checkout(buyer, body(buyer, {}));
+        const without = await checkout(buyer, body(buyer, {}, ev2));
         assert.deepEqual([without.status, without.body.code], [400, 'NO_WITHDRAWAL_REQUIRED']);
         const rows = await acceptances(buyer.userId);
         assert.equal(rows.length, 2);

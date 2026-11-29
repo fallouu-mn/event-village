@@ -153,15 +153,15 @@ DECLARE
 BEGIN
     SELECT jsonb_object_agg(s.key, btrim(s.value)) INTO v FROM public.legal_settings s;
     v := COALESCE(v, '{}'::jsonb);
-    IF COALESCE(v->>'legal.raison_sociale', '') = '' THEN v_missing := v_missing || 'Nom ou raison sociale'; END IF;
-    IF COALESCE(v->>'legal.siege', '') = '' THEN v_missing := v_missing || 'Adresse du siège'; END IF;
-    IF COALESCE(v->>'legal.email', '') = '' THEN v_missing := v_missing || 'Email de contact'; END IF;
-    IF COALESCE(v->>'legal.telephone', '') = '' THEN v_missing := v_missing || 'Téléphone'; END IF;
+    IF COALESCE(v->>'legal.raison_sociale', '') = '' THEN v_missing := array_append(v_missing, 'Nom ou raison sociale'::text); END IF;
+    IF COALESCE(v->>'legal.siege', '') = '' THEN v_missing := array_append(v_missing, 'Adresse du siège'::text); END IF;
+    IF COALESCE(v->>'legal.email', '') = '' THEN v_missing := array_append(v_missing, 'Email de contact'::text); END IF;
+    IF COALESCE(v->>'legal.telephone', '') = '' THEN v_missing := array_append(v_missing, 'Téléphone'::text); END IF;
     IF COALESCE(v->>'legal.rccm', '') = '' AND COALESCE(v->>'legal.ninea', '') = '' THEN
-        v_missing := v_missing || 'RCCM ou NINEA';
+        v_missing := array_append(v_missing, 'RCCM ou NINEA'::text);
     END IF;
     IF COALESCE(v->>'legal.textes_valides', 'false') <> 'true' THEN
-        v_missing := v_missing || 'Textes validés par le juriste';
+        v_missing := array_append(v_missing, 'Textes validés par le juriste'::text);
     END IF;
     RETURN jsonb_build_object('ok', cardinality(v_missing) = 0, 'missing', to_jsonb(v_missing));
 END;

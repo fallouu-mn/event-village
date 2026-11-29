@@ -236,13 +236,17 @@ SET search_path = public
 AS $$
 DECLARE
     v_now   timestamp := public.hall_dakar_now();
+    v_start timestamp;
     v_until timestamp;
 BEGIN
-    IF NEW.slot IS NULL OR lower(NEW.slot) IS NULL THEN
+    -- slot est une colonne générée (hall_slot des dates) : pas encore calculée dans un déclencheur BEFORE, d'où le calcul
+    -- du début depuis les mêmes colonnes
+    IF NEW.start_date IS NULL OR NEW.end_date IS NULL THEN
         NEW.retract_until := NULL;
         RETURN NEW;
     END IF;
-    v_until := LEAST(public.business_days_shift(v_now, 7), public.business_days_shift(lower(NEW.slot), -7));
+    v_start := lower(public.hall_slot(NEW.start_date, NEW.end_date, NEW.start_time, NEW.end_time));
+    v_until := LEAST(public.business_days_shift(v_now, 7), public.business_days_shift(v_start, -7));
     NEW.retract_until := CASE WHEN v_until > v_now THEN v_until END;
     RETURN NEW;
 END;
