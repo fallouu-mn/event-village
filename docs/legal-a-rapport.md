@@ -4,7 +4,7 @@ Branche `legal/integration` (depuis `main` 656d5e33c, textes de `legal/textes` d
 `event-village-legala`. **Non fusionnée, aucune migration appliquée.** Consigne : version révisée du 29/11/2026
 (garde de mise en ligne (a) + (b), récépissé CDP facultatif, SamirPay agréé et autorisation CDP confirmés).
 
-**État :** [ÉTAT DE LA CI — à compléter à la fin du lot]
+**État :** runs rapides 932 (rouge : défauts D1 et D2, preuves), 935 et 936 verts ; run complet lancé sur ce commit.
 
 ## À lire en premier
 
