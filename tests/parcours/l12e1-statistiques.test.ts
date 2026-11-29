@@ -24,6 +24,8 @@
  *  F. Périodes : vide, 366 jours acceptés, 367 refusés, inversée, future, inconnue.
  *  G. Relevé tableur : vrai .xlsx (archive lisible, CRC justes), libellés en français, sans code, identifiant ni donnée
  *     de client ; feuille des établissements pour l'administration.
+ *  H. Correctifs après contre-vérification (T1a, second chemin) : paiement EN DOUBLE d'une commande déjà payée, remboursé
+ *     sans avoir été une vente : ni remboursement de commande, ni reprise annoncée ; ventes = le seul paiement vendu.
  */
 import '../helpers/env';
 import { after, before, describe, test } from 'node:test';
@@ -44,8 +46,9 @@ import { crc32 } from '../../lib/orders/xlsx-writer';
 import type { OrderStats } from '../../lib/orders/stats-types';
 import {
     addCourier, codeOf, courierAct, n, newBuyer, newDeliveryZone, newPartner, newProduct, newShop, openOrdersService, order,
-    orderBody, partnerAct, payOrder, placed, service, shiftOrder, tick, toReady, userClient, type Buyer, type Row, type TestPartner,
+    orderBody, partnerAct, payOrder, placed, service, shiftOrder, startOrderPay, tick, toReady, userClient, type Buyer, type Row, type TestPartner,
 } from './l12a-helpers';
+import { deliverWebhook, paymentById, providerSays } from './paiement-helpers';
 
 let restore: () => Promise<void>;
 let A: TestPartner;
@@ -490,5 +493,44 @@ describe('G. Relevé tableur', () => {
             assert.doesNotMatch(text, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i, 'aucun identifiant');
             assert.doesNotMatch(text, /\b(REMISE|SANS_REPONSE|REFUSEE|ANNULEE_[A-Z]+|INTEGRAL|DIFFERE|ACOMPTE|LIVRAISON|RETRAIT|SUR_PLACE|ANNULATIONS|ABSENCES|SIGNALEMENTS|HEURE|JOUR|SEMAINE)\b/, 'aucun code');
         }
+    });
+});
+
+describe('H. Paiement en double (correctifs après contre-vérification, T1a)', () => {
+    test('second paiement confirmé sur une commande déjà payée : remboursé sans être une vente ; aucune reprise annoncée', async () => {
+        const D = await newPartner('l12e1-double');
+        const shopD = await newShop(D, {});
+        const p = await newProduct(D, shopD, { price: 3_000, name: 'Soupou kandja' });
+        const buyer = await newBuyer('l12e1-double');
+        const id = await placed(buyer, orderBody(shopD, [{ productId: p, quantity: 1 }], { mode: 'RETRAIT', payment: 'INTEGRAL' }));
+        // Premier paiement lancé puis laissé en attente plus d'une heure (horloge locale) : un second paiement est permis
+        const first = await startOrderPay(buyer, id);
+        assert.equal(first.status, 201, JSON.stringify(first.body));
+        await writeLocal(async (c) => {
+            await c.query(`UPDATE public.payments SET created_at = now() - interval '61 minutes' WHERE id = $1`, [first.payment!.id]);
+        });
+        const second = await payOrder(buyer, id);
+        assert.equal(second.status, 'SUCCESS', 'second paiement confirmé : la commande est payée');
+        // Le premier paiement aboutit ensuite chez l'opérateur : commande déjà payée → remboursé en entier, jamais une vente
+        providerSays(first.payment!, 'SUCCESS');
+        const hook = await deliverWebhook(first.payment!);
+        assert.equal(hook.status, 200, `webhook : HTTP ${hook.status}`);
+        const late = await paymentById(first.payment!.id);
+        const refunds = await inspect(async (c) => (await c.query<{ amount: string; facial: string }>(
+            `SELECT amount::text, facial_part::text AS facial FROM public.refunds WHERE payment_id = $1`, [late.id])).rows);
+        const ledgerLate = await inspect(async (c) => (await c.query<{ n: string }>(
+            `SELECT count(*)::text AS n FROM public.finance_ledger WHERE payment_id = $1`, [late.id])).rows[0].n);
+        const s = await partnerStats(D);
+        console.log(`H faits : ${JSON.stringify({ late: { status: late.status, amount: n(late.amount) }, refunds, ledgerLate, figures: s.figures })}`);
+        assert.ok(['REFUND_PENDING', 'REFUNDED'].includes(String(late.status)), 'précondition : paiement en double remboursé');
+        assert.equal(refunds.length, 1, 'précondition : un remboursement du paiement en double');
+        assert.equal(ledgerLate, '0', 'précondition : aucune écriture au grand livre pour le paiement en double');
+        // Une commande, une vente de 3 000 ; le remboursement du doublon n'est ni un remboursement de commande ni une reprise
+        assert.deepEqual([s.figures.orders, n(s.figures.online_sales), n(s.figures.taken_back), n(s.figures.online_net)], [1, 3_000, 0, 3_000]);
+        assert.deepEqual([s.figures.refunds, n(s.figures.refunded), n(s.figures.refunded_taken_back), n(s.figures.refunded_by_event_village)], [0, 0, 0, 0]);
+        // Écran Finances : même chose
+        const fin = await reply(await financeGet(req('/api/partner/finance', D.accessToken)));
+        const orders = ((fin.body.finance as Row).breakdown as Row).orders as Row;
+        assert.deepEqual([n(orders.grossRevenue), n(orders.refunded), n(orders.netRevenue)], [3_000, 0, 3_000]);
     });
 });

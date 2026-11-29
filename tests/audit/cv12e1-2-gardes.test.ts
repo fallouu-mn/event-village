@@ -14,6 +14,8 @@
  *
  *  G1  Égalité au franc près : finance (GET /api/partner/finance), grand livre, remboursements, espèces des commandes ;
  *      comptes et issues ; somme des établissements = partenaire ; courbe = totaux ; administration filtrée = partenaire.
+ *      G1b (ajouté avec les correctifs du lot, T1b) : même égalité quand une reprise part en partie en créance (solde
+ *      insuffisant après un retrait) : statistiques = Finances = grand livre + créance.
  *  G2  À cheval sur minuit et sur la fin d'une période : veille + jour = les deux jours, pour chaque total.
  *  G3  Accès : établissement d'autrui (seul, en double paramètre, en majuscules), partenaire et acteur passés à la main,
  *      livreur, client, anonyme, administration sans payments.read, comptes suspendus, REST directe.
@@ -27,6 +29,9 @@
 import '../helpers/env';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { CashoutService } from '../../lib/payments/cashout.service';
+import { withSettings } from '../parcours/finance-helpers';
 import { assertLot12aInvariants } from '../helpers/lot12a-invariants';
 import { writeLocal } from '../helpers/db';
 import { GET as partnerStatsGet } from '../../app/api/partner/orders/stats/route';
@@ -216,6 +221,63 @@ describe('G1 — égalité au franc près sur des données mêlées', () => {
         assert.deepEqual((await adminStats(adminPay, `periode=30j&etablissement=${M2}`)).figures, b.figures);
         // Rien de O chez M
         assert.ok(!JSON.stringify(s).includes('Plat de O cv12e1'));
+    });
+
+    test('G1b — reprise en partie en créance (correctifs du lot, T1b) : statistiques = Finances = grand livre + créance', async () => {
+        const Q = await newPartner('cv12e1-g1b');
+        const shopQ = await newShop(Q, {});
+        const pA = await newProduct(Q, shopQ, { price: 4_000, name: 'Thiou cv12e1 g1b' });
+        const pB = await newProduct(Q, shopQ, { price: 3_000, name: 'Dibi cv12e1 g1b' });
+        const ca = await newBuyer('cv12e1-g1b-a');
+        const cb = await newBuyer('cv12e1-g1b-b');
+        const balance = async (): Promise<number> => n((await sql<{ s: string }>(
+            `SELECT COALESCE(sum(amount), 0)::text AS s FROM public.finance_ledger WHERE owner_id = $1 AND account_kind = 'ORGANISATEUR'`, [Q.userId]))[0].s);
+        let idA = '';
+        await withSettings({ 'finance.payout_hold_enabled': false, 'finance.withdrawal_min_amount': 100 }, async () => {
+            idA = await placed(ca, orderBody(shopQ, [{ productId: pA, quantity: 1 }]));
+            await payOrder(ca, idA);
+            const available = await balance();
+            assert.equal(available, 4_000, 'précondition : vente de 4 000 créditée et disponible');
+            const { data: w, error: wErr } = await service.rpc('withdrawal_request', {
+                p: { user_id: Q.userId, account_kind: 'ORGANISATEUR', gross_amount: available, method: 'MOBILE_MONEY', operator: 'WAVE', phone_number: Q.phone9, client_key: randomUUID() },
+            });
+            assert.equal(wErr, null, `withdrawal_request : ${wErr?.message}`);
+            assert.equal((w as Row | null)?.ok, true, `retrait de tout le disponible : ${JSON.stringify(w)}`);
+            const sent = await CashoutService.send(String((w as Row).cashout_id));
+            assert.equal(sent.status, 'CONFIRME', `retrait versé : ${JSON.stringify(sent)}`);
+            assert.equal(await balance(), 0, 'précondition : solde à 0 après le retrait');
+            // Nouvelle vente de 3 000, disponible tout de suite : le solde ne couvrira qu'une partie de la reprise
+            const idB = await placed(cb, orderBody(shopQ, [{ productId: pB, quantity: 1 }]));
+            await payOrder(cb, idB);
+            assert.equal(await balance(), 3_000, 'précondition : solde de 3 000');
+        });
+        const refused = await partnerAct(Q, idA, { action: 'REFUSER', reason: 'Plus de thiou ce soir' });
+        assert.equal(refused.status, 200, JSON.stringify(refused.body));
+        const debts = await sql<{ amount: string }>(`SELECT amount::text FROM public.finance_debts WHERE owner_id = $1 AND source_key LIKE 'REMB-%-CREANCE'`, [Q.userId]);
+        const led = await sql<{ sales: string; back: string }>(
+            `SELECT COALESCE(sum(l.amount) FILTER (WHERE l.entry_type = 'VENTE'), 0)::text AS sales,
+                    COALESCE(-sum(l.amount) FILTER (WHERE l.entry_type = 'REMBOURSEMENT'), 0)::text AS back
+               FROM public.finance_ledger l JOIN public.payments p ON p.id = l.payment_id
+              WHERE l.partner_id = $1 AND l.account_kind = 'ORGANISATEUR' AND p.payment_target::text = 'ORDER'`, [Q.partnerId]);
+        const s = await partnerStats(Q);
+        const f = s.figures;
+        const fin = await reply(await financeGet(req('/api/partner/finance', Q.accessToken)));
+        assert.equal(fin.status, 200, fin.text);
+        const fo = ((fin.body.finance as Row).breakdown as Row).orders as Row;
+        console.log(`G1b faits : ${JSON.stringify({ debts, ledger: led[0], figures: f, finance_orders: fo, finance_refunded_debt: (fin.body.finance as Row).refundedDebt })}`);
+        // Précondition : 3 000 repris au grand livre, 1 000 en créance (à la main : 4 000 − solde de 3 000)
+        assert.deepEqual(debts.map((d) => n(d.amount)), [1_000], 'une créance de 1 000');
+        assert.deepEqual([n(led[0].sales), n(led[0].back)], [7_000, 3_000], 'grand livre : 7 000 vendus, 3 000 repris');
+        // Statistiques : repris = grand livre + créance ; ventes nettes en tiennent compte
+        assert.deepEqual([n(f.online_sales), n(f.taken_back), n(f.taken_back_debt), n(f.online_net), n(f.refunded_taken_back)],
+            [7_000, 4_000, 1_000, 3_000, 4_000]);
+        assert.equal(n(f.taken_back), n(led[0].back) + n(debts[0].amount), 'repris = grand livre + créance');
+        // Finances = statistiques, au franc près
+        assert.deepEqual([n(fo.grossRevenue), n(fo.refunded), n(fo.netRevenue)], [n(f.online_sales), n(f.taken_back), n(f.online_net)], 'Finances = statistiques');
+        assert.equal(n((fin.body.finance as Row).refundedDebt), 1_000, 'Finances : part en créance');
+        // Courbe = totaux ; administration filtrée = partenaire
+        assert.equal(s.detail.series.reduce((acc, p) => acc + n(p.online_net), 0), n(f.online_net), 'courbe = ventes nettes');
+        assert.deepEqual((await adminStats(adminPay, `periode=30j&partenaire=${Q.partnerId}`)).figures, f);
     });
 });
 
