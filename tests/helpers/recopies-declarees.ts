@@ -13,6 +13,20 @@
  *  - raison : obligatoire (non vide) pour les fonctions d'argent ; conseillée pour toutes.
  *
  * Une entrée qui ne correspond à aucune ligne perdue (fichier, fonction ou ligne introuvables) rend le test rouge.
+ *
+ * Lot 13-0 bis (F2, F8, M1, M2/S1, décisions du 29/11) :
+ *  - une entrée par OCCURRENCE perdue ou déplacée (deux « END IF; » perdus : deux entrées) ; une entrée de trop est périmée ;
+ *  - une ligne d'origine coupée en plusieurs nouvelles lignes : une entrée par nouvelle ligne, les suivantes portent
+ *    `suite: true` (elles ne comptent pas comme une occurrence de plus) ;
+ *  - la remplaçante doit être dans la recopie et ABSENTE de la définition précédente ; seule exception : une ligne
+ *    « déplacée » (règle d'ordre R5) se déclare avec nouvelleLigne égale à ligneOrigine ;
+ *  - fonction d'argent : raison d'au moins quatre mots ;
+ *  - lignes d'en-tête : une ligne d'en-tête perdue (« SET search_path = public », « SECURITY DEFINER », « RETURNS jsonb »,
+ *    « PARAMÈTRES (…) », « LANGUAGE plpgsql », « VOLATILE », « CALLED ON NULL INPUT ») se déclare comme une ligne du corps ;
+ *  - rapport : chemin du rapport du lot qui inscrit l'entrée (tests/audit/lot13-0bis-registres.test.ts vérifie qu'il
+ *    existe et cite la fonction et le fichier).
+ * Une redéfinition de fonction d'argent, même par ajouts seuls, s'inscrit aussi à REDEFINITIONS_ARGENT
+ * (tests/helpers/registres-gardes.ts).
  */
 export type RecopieDeclaree = {
     fichier: string;
@@ -20,11 +34,15 @@ export type RecopieDeclaree = {
     ligneOrigine: string;
     nouvelleLigne: string | null;
     raison: string;
+    rapport: string;
+    suite?: true;
 };
 
 const L13C1_CODES = '20270110000001_l13c1_codes.sql';
 const L13C1_INSCRIPTION = '20270110000002_l13c1_inscription.sql';
 const L13C1_COMMISSIONS = '20270110000003_l13c1_commissions.sql';
+const R_12E1 = 'docs/lot12e1-rapport.md';
+const R_13C1 = 'docs/lot13c1-rapport.md';
 
 export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
     // Lot 12e-1, correctifs après contre-vérification (T1b, docs/audit-lot12e1.md) : la synthèse financière déduit du net
@@ -35,6 +53,7 @@ export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
         ligneOrigine: "'cash_tickets', v_cash_count);",
         nouvelleLigne: "'cash_tickets', v_cash_count,",
         raison: 'la réponse continue avec refunded_debt et debt_by_target (reprises parties en créance, à reprendre sur les prochaines ventes, déduites du net) pour que l’écran Finances reste égal aux statistiques des commandes (T1b, décision du 29/11)',
+        rapport: R_12E1,
     },
     // ── Lot 13c-1 (parrainage des prestataires) ──
     {
@@ -43,6 +62,7 @@ export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
         ligneOrigine: "NEW.referral_code := generate_referral_code(NEW.id, COALESCE(NEW.phone, ''));",
         nouvelleLigne: 'NEW.referral_code := public.referral_code_new();',
         raison: 'décision du client du 28/11 : le code d’un nouveau compte n’a plus aucun lien avec son numéro (tiré au hasard par referral_code_new) ; generate_referral_code (6 derniers chiffres du numéro) n’est plus appelée',
+        rapport: R_13C1,
     },
     {
         fichier: L13C1_INSCRIPTION,
@@ -50,6 +70,7 @@ export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
         ligneOrigine: "'user_id', NEW.sponsor_id, 'data', '{}'::jsonb));",
         nouvelleLigne: "'user_id', NEW.sponsor_id,",
         raison: 'variante prestataire de REFERRAL_SIGNUP : la ligne est coupée en deux (destinataire inchangé)',
+        rapport: R_13C1,
     },
     {
         fichier: L13C1_INSCRIPTION,
@@ -57,6 +78,8 @@ export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
         ligneOrigine: "'user_id', NEW.sponsor_id, 'data', '{}'::jsonb));",
         nouvelleLigne: "'data', CASE WHEN NEW.referral_type = 'CLIENT_TO_PRESTATAIRE' THEN jsonb_build_object('kind', 'PROVIDER') ELSE '{}'::jsonb END));",
         raison: 'variante prestataire de REFERRAL_SIGNUP (« Un prestataire s’est inscrit avec votre lien… ») : { kind: PROVIDER } pour une relation CLIENT_TO_PRESTATAIRE ; relation cliente : données vides comme avant ; jamais le nom ni le numéro du filleul',
+        rapport: R_13C1,
+        suite: true,
     },
     {
         fichier: L13C1_COMMISSIONS,
@@ -64,6 +87,7 @@ export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
         ligneOrigine: "RAISE EXCEPTION 'calculate_referral_commissions : paiement % introuvable', p_payment_id;",
         nouvelleLigne: "RAISE EXCEPTION 'Paiement % introuvable : commissions de parrainage non calculées.', p_payment_id;",
         raison: 'même refus, écrit en phrase : tests/schema/design1b-mots.test.ts relit les messages de la dernière définition et refuse un identifiant dans une phrase (son exception est liée au fichier du lot 12a)',
+        rapport: R_13C1,
     },
     {
         fichier: L13C1_COMMISSIONS,
@@ -71,6 +95,7 @@ export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
         ligneOrigine: 'ORDER BY generation, id FOR UPDATE',
         nouvelleLigne: "ORDER BY (side = 'SELLER'), generation, id FOR UPDATE",
         raison: 'argent : le budget restant d’un remboursement est consommé dans l’ordre de priorité du calcul (acheteur N1, acheteur N2, vendeur N1, vendeur N2) ; avant, deux N1 de côtés différents passaient dans l’ordre de leur identifiant (aléatoire) ; le verrou par identifiant croissant est pris juste avant (ligne ajoutée)',
+        rapport: R_13C1,
     },
     {
         fichier: L13C1_COMMISSIONS,
@@ -78,6 +103,7 @@ export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
         ligneOrigine: 'commission_rate, amount, status, idempotency_key, available_at, kind, replaces_id, refund_id, uncapped_amount)',
         nouvelleLigne: 'commission_rate, amount, status, idempotency_key, available_at, kind, replaces_id, refund_id, uncapped_amount, side)',
         raison: 'argent : la ligne de remplacement au prorata garde le côté de la commission d’origine (sinon une commission côté vendeur deviendrait côté acheteur par la valeur par défaut)',
+        rapport: R_13C1,
     },
     {
         fichier: L13C1_COMMISSIONS,
@@ -85,6 +111,7 @@ export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
         ligneOrigine: "'COMMISSION', c.id, p_refund_id, CASE WHEN v_prorata > v_new THEN v_prorata END)",
         nouvelleLigne: "'COMMISSION', c.id, p_refund_id, CASE WHEN v_prorata > v_new THEN v_prorata END, c.side)",
         raison: 'argent : valeur du côté de la ligne de remplacement (c.side), avec la colonne ajoutée juste au-dessus',
+        rapport: R_13C1,
     },
     {
         fichier: L13C1_COMMISSIONS,
@@ -92,6 +119,7 @@ export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
         ligneOrigine: 'commission_rate, amount, status, idempotency_key, available_at, kind, regularizes_id, refund_id)',
         nouvelleLigne: 'commission_rate, amount, status, idempotency_key, available_at, kind, regularizes_id, refund_id, side)',
         raison: 'argent : la régularisation d’une commission déjà versée garde le côté de la commission régularisée',
+        rapport: R_13C1,
     },
     {
         fichier: L13C1_COMMISSIONS,
@@ -99,5 +127,44 @@ export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
         ligneOrigine: "'REGULARISATION', c.id, p_refund_id)",
         nouvelleLigne: "'REGULARISATION', c.id, p_refund_id, c.side)",
         raison: 'argent : valeur du côté de la régularisation (c.side), avec la colonne ajoutée juste au-dessus',
+        rapport: R_13C1,
+    },
+    // Lot 13c-1, inscrites par le lot 13-0 bis (règle d'ordre R5, S1 de docs/audit-lot13c1.md ; tableau « S1 : le bloc
+    // déplacé et les deux RETURN devenus EXIT » de docs/lot13c1-rapport.md). Le tableau du rapport décrit six lignes ; la
+    // garde, qui compte par occurrence (F2), en voit quatre hors de l'ordre sur la fonction de main : le « END IF; » du bloc
+    // et l'un des deux « RETURN; » sont appariés par la plus longue sous-suite commune à des lignes identiques restées en
+    // place (le troisième contrôle ajouté en tête finit par « RETURN; » / « END IF; »). Six entrées seraient périmées (deux
+    // de trop). Version de lot13/c1-correctifs (b2efb52b1) : six entrées, établies sur une autre version de la fonction.
+    {
+        fichier: L13C1_COMMISSIONS,
+        fonction: 'public.calculate_referral_commissions',
+        ligneOrigine: 'SELECT * INTO v_rel_n1 FROM public.referral_relationships',
+        nouvelleLigne: 'SELECT * INTO v_rel_n1 FROM public.referral_relationships',
+        raison: 'argent, ordre seulement (règle R5 du lot 13-0 bis, S1 de docs/audit-lot13c1.md) : la lecture de la relation N1 de l’acheteur est descendue dans le bloc « acheteur », après le calcul de la date de disponibilité (commun aux deux côtés), pour qu’une relation absente passe au côté vendeur au lieu de sortir ; ligne inchangée, montants du côté acheteur inchangés (cas 1 à 11 de l13c1-commissions, G1 à G3 de cv13c1-2-gardes)',
+        rapport: R_13C1,
+    },
+    {
+        fichier: L13C1_COMMISSIONS,
+        fonction: 'public.calculate_referral_commissions',
+        ligneOrigine: 'WHERE referred_id = v_payment.client_id AND is_active = TRUE AND expires_at >= now();',
+        nouvelleLigne: 'WHERE referred_id = v_payment.client_id AND is_active = TRUE AND expires_at >= now();',
+        raison: 'argent, ordre seulement (règle R5 du lot 13-0 bis, S1 de docs/audit-lot13c1.md) : la lecture de la relation N1 de l’acheteur est descendue dans le bloc « acheteur », après le calcul de la date de disponibilité (commun aux deux côtés), pour qu’une relation absente passe au côté vendeur au lieu de sortir ; ligne inchangée, montants du côté acheteur inchangés (cas 1 à 11 de l13c1-commissions, G1 à G3 de cv13c1-2-gardes)',
+        rapport: R_13C1,
+    },
+    {
+        fichier: L13C1_COMMISSIONS,
+        fonction: 'public.calculate_referral_commissions',
+        ligneOrigine: 'IF NOT FOUND THEN',
+        nouvelleLigne: 'IF NOT FOUND THEN',
+        raison: 'argent, ordre seulement (règle R5 du lot 13-0 bis, S1 de docs/audit-lot13c1.md) : la lecture de la relation N1 de l’acheteur est descendue dans le bloc « acheteur », après le calcul de la date de disponibilité (commun aux deux côtés), pour qu’une relation absente passe au côté vendeur au lieu de sortir ; ligne inchangée, montants du côté acheteur inchangés (cas 1 à 11 de l13c1-commissions, G1 à G3 de cv13c1-2-gardes)',
+        rapport: R_13C1,
+    },
+    {
+        fichier: L13C1_COMMISSIONS,
+        fonction: 'public.calculate_referral_commissions',
+        ligneOrigine: 'RETURN;',
+        nouvelleLigne: 'EXIT acheteur;',
+        raison: 'argent : relation N1 ou N2 de l’acheteur absente → on sort du bloc « acheteur » (côté vendeur ensuite) au lieu de sortir de la fonction ; le côté acheteur ne calcule toujours rien dans ces cas (les deux RETURN; devenus EXIT acheteur; du rapport : la garde n’en voit qu’un hors de l’ordre, l’autre est apparié au RETURN; d’un contrôle ajouté)',
+        rapport: R_13C1,
     },
 ];
