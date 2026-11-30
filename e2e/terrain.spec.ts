@@ -32,7 +32,7 @@
  *  hors ligne, [HORS-LIGNE-TRANSFERE] (8.2 x) ; 11. scan repris sans ligne en base (8.2 e) ; 12. écart de caisse sans stub
  *  (8.2 f). Vague F (T26) : expectResumed est dans support/parcours.ts, partagé avec la recette, sans changement.
  */
-import type { Browser, BrowserContext, Locator, Page, Route, TestInfo } from '@playwright/test';
+import type { Browser, BrowserContext, Locator, Page, Response as PwResponse, Route, TestInfo } from '@playwright/test';
 import { test, expect, openAnonymousContext, openRoleContext } from './support/fixtures';
 import type { RoleKey } from './support/accounts';
 import { CDP_NO_THROTTLING, cdpNetworkConditions, NET_3G } from './support/devices';
@@ -1230,3 +1230,61 @@ for (const who of ['connecté', 'visiteur'] as const) {
     });
 }
 
+
+// ── 17. Lot « poids 2 », cause des rouges du run 930 (fumée, étape 5) : code dynamique jamais abandonné ───────────────
+
+/**
+ * La liste de Mes billets arrive avec la page, avant l'annonce de la session (faite après l'affichage) : la première carte
+ * demande son code dynamique tout de suite, avec le seul cookie. Avant la correction, l'annonce relançait le cycle de la
+ * carte (dépendances jeton et compte) : la demande déjà partie était abandonnée, sa réponse jamais lue — Playwright
+ * attendait ce corps sans fin (fumée, étape 5 : 20 min) et une demande de plus partait. La première réponse est retenue
+ * 3,5 s pour que l’annonce (moment libre retardé de 1,5 s) arrive à coup sûr pendant la demande.
+ */
+test('17. Mes billets, session annoncée pendant la demande du code dynamique : une seule demande, réponse lue jusqu’au bout', async ({ browser }, testInfo) => {
+    test.setTimeout(3 * 60_000);
+    const s = new Session(browser, testInfo);
+    let ev: TerrainEvent | null = null;
+    try {
+        ev = prepareTerrainEvent('poids 2 code dynamique', 'client', 1);
+        const client = await s.open('fumee-client');
+        await slowIdle(client.context);
+        const LIVE = /\/api\/tickets\/[^/?]+\/live-code/;
+        let held = false;
+        await client.context.route(LIVE, async (route) => {
+            if (!held) {
+                held = true;
+                await new Promise((r) => setTimeout(r, 3_500));
+            }
+            await route.continue();
+        });
+        const sent: Array<{ at: number; bearer: boolean; path: string }> = [];
+        const responses: Array<{ at: number; path: string; r: PwResponse }> = [];
+        client.page.on('request', (r) => { if (LIVE.test(r.url())) sent.push({ at: Date.now(), bearer: Boolean(r.headers().authorization), path: new URL(r.url()).pathname }); });
+        client.page.on('response', (r) => { if (LIVE.test(r.url())) responses.push({ at: Date.now(), path: new URL(r.url()).pathname, r }); });
+
+        await arriveUnknown(client.page, '/tickets');
+        await client.page.waitForSelector('html[data-ev-session="connected"]', { state: 'attached', timeout: 20_000 });
+        const connectedAt = Date.now();
+        await expect(client.page.getByRole('img', { name: /QR d.entrée dynamique/i }).first(), 'QR du premier billet').toBeVisible({ timeout: 20_000 });
+        await expect.poll(() => responses.length, { message: 'première réponse du code dynamique reçue', timeout: 10_000 }).toBeGreaterThan(0);
+        // Première carte : celle de la demande retenue (les autres cartes démarrent plus tard, chacune son billet)
+        const first = sent[0];
+        const firstResponseAt = responses.find((x) => x.path === first.path)?.at ?? Date.now();
+        const sameTicket = sent.filter((x) => x.path === first.path);
+        console.log(`[e2e][terrain] 17 : ${first.path} : ${sameTicket.length} demande(s) ; partie(s) avant l'annonce : ${sameTicket.filter((x) => x.at < connectedAt).length} ; jeton : ${sameTicket.map((x) => (x.bearer ? 'oui' : 'non')).join(', ')} ; annonce ${connectedAt - first.at} ms après la première, réponse ${firstResponseAt - first.at} ms après`);
+
+        expect(first.at, 'première demande partie avant l’annonce de la session (situation des rouges)').toBeLessThan(connectedAt);
+        expect(connectedAt, 'annonce arrivée pendant la première demande').toBeLessThan(firstResponseAt);
+        expect(sameTicket.filter((x) => x.at <= firstResponseAt).length, 'aucune seconde demande pendant la première : l’annonce ne relance pas le cycle').toBe(1);
+        for (const { r } of responses) {
+            const read = await Promise.race([
+                r.body().then(() => 'lue'),
+                new Promise<string>((res) => setTimeout(() => res('jamais finie'), 5_000)),
+            ]);
+            expect(read, `réponse ${new URL(r.url()).pathname} lue jusqu’au bout (aucune demande abandonnée)`).toBe('lue');
+        }
+    } finally {
+        await s.close();
+        restoreTerrainSetting(ev);
+    }
+});
