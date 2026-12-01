@@ -4,7 +4,15 @@ Branche `legal/integration` (depuis `main` 656d5e33c, textes de `legal/textes` d
 `event-village-legala`. **Non fusionnée, aucune migration appliquée.** Consigne : version révisée du 29/11/2026
 (garde de mise en ligne (a) + (b), récépissé CDP facultatif, SamirPay agréé et autorisation CDP confirmés).
 
-**État :** `main` f77d925b5 (poids 2) fusionné (aef057fbb). Runs rapides 932 (rouge : D1, D2), 935, 936 verts ; run complet 937 (pour information, avant le poids 2 : D4, D5) ; 945, 956, 957, 959 (contrôle responsive : D5 et fiche d'un plat, corrigés ; essais 951 et 954 sur `legal/essai-418`) ; run rapide 964 après la fusion : vert, responsive 0 défaut. Run complet 967 rouge (2 tests figeant le balisage d'AppLayout, corrigés ; e2e : capture « pilotage » et recette acte 4, connus) ; run rapide 970 vert (responsive : 1 erreur d'hydratation résiduelle). Run complet : sur ce commit.
+**État au 01/12 :** `main` f77d925b5 (poids 2) fusionné (aef057fbb). **Run complet 975 (deebcb905)** : 697 suites sur 697
+vertes, contrôle responsive 0 défaut (220 pages × thèmes), construction et poids JavaScript dans les budgets ; mesure
+mobile faussée (machine de la CI trop rapide, trois fois), **valide au run 983 : 93 / 94 / 91** (seuil 90). Deux rouges
+e2e, connus et sans lien avec le lot : capture « pilotage — aperçu » (axe : page sans `<title>`, intermittente, déjà au
+run 874) et recette acte 10 (une ligne de la file d'envoi devenue due entre le vidage et la vérification des invariants ;
+cet acte était vert au run 937 du lot). **À décider par toi :** accepter ce run, ou relancer le job e2e (je ne peux pas
+le faire). Historique : runs rapides 932 (rouge, D1, D2), 935, 936, 964, 970 verts ; run complet 937 (avant le poids 2 :
+D4, D5) ; 945, 956, 957, 959 (contrôle responsive) ; essais 951 et 954 (`legal/essai-418`) ; run complet 967 (2 tests
+figeant le balisage d'AppLayout, corrigés).
 
 ## À lire en premier
 
@@ -147,7 +155,7 @@ Limites à connaître :
 | Signaler un contenu | lien « Signaler » des fiches d'événement, de salle, d'établissement et des plats ; `/signaler` | compte connecté | motif, détail, accusé de réception dans la cloche |
 | Signalements | `/admin/signalements` | administrateurs qui modèrent cette sorte de fiche | files Nouveaux, Traités, Rejetés ; suite donnée avec une note |
 | Informations légales | `/admin/informations-legales` | lecture : `settings.read` ; modification : super-administrateur | identité de l'exploitant, hébergeur, région de la base, TVA, affichage des offres, « Textes validés par le juriste » ; contrôle de mise en ligne en tête ; historique |
-| Plats | fiche d'un plat | client | « Allergènes non indiqués : demandez au restaurant » quand rien n'est renseigné |
+| Plats | fiche d'un plat | client | « Allergènes non indiqués : demandez au restaurant » quand rien n'est renseigné ; « Signaler ce plat » sur la ligne du prix ; image du plat en 16/9 (était 16/10) pour que la fiche tienne sans défiler à 390 px et à 1 440 px (e2e lot12b, lot12d) |
 
 Aucun repère `[JURISTE …]` ni `[ÉCART …]` dans un texte public (test statique T2). Aucun mot technique à l'écran.
 
@@ -165,7 +173,25 @@ Runs : voir « État » en tête.
 
 ## Poids JavaScript et mesure mobile
 
-[à compléter avec le run complet]
+Octets compressés du premier chargement (run 975), comparés à `main` après le poids 2 (run 962) :
+
+| Page | `main` | Lot | Écart | Budget |
+|---|---|---|---|---|
+| Accueil `/` | 152 951 | 153 001 | +50 | 226 342 |
+| Fiche `/events/[id]` | 161 349 | 161 400 | +51 | 233 316 |
+| Mes billets `/tickets` | 176 869 | 177 013 | +144 | 250 417 |
+| Explorer `/explore` | 163 629 | 163 679 | +50 | 235 712 |
+| Scanner, billet hors ligne | 162 082, 151 681 | 162 132, 151 731 | +50 | dans le budget |
+
+Le pied de page est rendu en HTML par le serveur (aucun module ajouté au premier chargement) ; l'écart de Mes billets vient
+du lien « Reçu ». Budgets non relevés. Mesure mobile (run 983, médiane de 5 passages) : accueil 93, fiche 94, Mes billets
+91 ; LCP, CLS et toucher dans les seuils.
+
+**Erreurs d'hydratation résiduelles.** Après le correctif D5, 0 à 3 erreurs n° 418 par passage du contrôle responsive
+(0 au run 975 ; 1 à 3 aux runs rapides 954 à 970), surtout sur des pages professionnelles où le pied de page est rendu
+puis masqué. C'est le défaut de React embarqué par Next 15.5 (corrigé dans Next 16.4.6, lot « Next 16 ») ; le supprimer
+tout à fait demanderait de lire l'adresse de la page dans la mise en page racine, ce qui rendrait toutes les pages
+dynamiques (coût en vitesse) : non fait.
 
 ## Captures
 
@@ -173,7 +199,9 @@ Contrôle responsive (320 à 1 440 px ; captures à 360, 768 et 1 440 px, en cla
 conditions, confidentialité, mentions légales, versions, version 1.0, signalement, reçu, encadré avant paiement des
 billets, informations légales et signalements de l'administration. Le pied de page est visible sur toutes les pages
 publiques capturées. Encadré des tables d'un événement : `e2e/lot11cb.responsive.spec.ts` ; des commandes :
-`e2e/lot12b.responsive.spec.ts`. [lien des captures du run complet à compléter]
+`e2e/lot12b.responsive.spec.ts`. Captures du run 975 (819 images) :
+`https://github.com/fallouu-mn/event-village/tree/ci-results/runs/975-46609098062/captures` et
+`…/captures-responsive`.
 
 ## Essais pour un non-développeur
 
