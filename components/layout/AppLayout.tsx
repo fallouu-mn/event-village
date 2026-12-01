@@ -130,6 +130,8 @@ function navLinkClass(active: boolean, variant: NavVariant = 'side'): string {
   );
 }
 
+// Lot « Légal A » (G1) : le pied de page commun est rendu par app/layout.tsx hors de ce composant ; il ne s'affiche que
+// sous l'enveloppe publique (data-ev-shell="public", règle de app/globals.css) : ni espaces pros ni pages nues
 export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const pathname = usePathname();
   const { user, profile, isAuthenticated, isLoading, signOut, hasPermission } = useAuth();
@@ -466,7 +468,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
       </PushMenu></Suspense>}
 
       {/* 2. La page (recule quand le menu s'ouvre) */}
-      <div ref={pageRef} className="ev-push-page relative z-10 flex min-h-screen flex-col bg-background text-foreground-strong lg:flex-row">
+      <div ref={pageRef} className="ev-push-page relative z-10 flex min-h-screen flex-col bg-background text-foreground-strong lg:flex-row" data-ev-shell={isProShell ? 'pro' : 'public'}>
         {/* 2a. Barre latérale repliable des espaces organisatrice et administration (≥ 1024 px) */}
         {isProShell && <Suspense fallback={<div className="ev-side-spacer hidden flex-shrink-0 lg:block" aria-hidden="true" />}>
           <ProSidebar
@@ -587,7 +589,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
           </header>
 
           {/* Contenu de la page : une seule gouttière, réserve pour la barre du bas sur mobile */}
-          <main className="mx-auto w-full max-w-7xl flex-1 p-4 pb-28 sm:p-6 sm:pb-28 lg:p-8">
+          <main className={cn('mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8', isProShell ? 'pb-28 sm:pb-28' : 'pb-8 sm:pb-8')}>
             {children}
           </main>
         </div>
