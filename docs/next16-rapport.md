@@ -8,7 +8,7 @@ Branche `deps/next16`, depuis main `7fd5f0de1`, main `7f407a437` fusionné le 01
 ## Fusion du 01/12
 
 Feu vert de Fallou. main n'avait pas bougé depuis `7f407a437` (fusion sans conflit, aucune migration nouvelle : manifeste
-inchangé). Commit de fusion : [[FUSION_COMMIT]]. Runs : [[FUSION_RUNS]].
+inchangé). Commit de fusion : `2cdf3bae4` (merge --no-ff de `ec8fd7417`, pas de squash). Runs : run rapide 988 (5/5, budgets tenus aux nouvelles valeurs, mesure 94/95/93), puis run complet **989** entièrement vert (694/694, e2e, responsive 0 défaut, budgets, mesure 93/93/96).
 
 Budgets JS appliqués (`scripts/js-budget.json`, poids sous Next 16 au run 979 + 10 000 octets ; rien d'autre relevé) :
 
