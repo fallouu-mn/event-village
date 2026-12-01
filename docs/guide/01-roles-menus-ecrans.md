@@ -108,7 +108,7 @@ affiche un bandeau orange (`components/layout/AccessNotice.tsx:13-17`, `app/page
 | | Commandes | `/orders` | masquée tant que les trois services sont fermés |
 | | Portefeuille | `/wallet` | renvoi vers la connexion |
 | Services et espaces | Salles de fête ; Restaurants et tables | `/halls` ; `/restaurants/rest-terrou-bi/tables` | masquées tant que leur service est fermé |
-| Espaces métier | Devenir partenaire | `/partner/register` | inscription d’un organisateur (voir 03) |
+| Espaces professionnels | Devenir partenaire | `/partner/register` | inscription d’un organisateur (voir 03) |
 
 Bas de la barre latérale : « Se connecter ». **Barre du bas** : Accueil, Explorer, Billets, (Achats si un service est
 ouvert), Portefeuille (`AppLayout.tsx:129-135`, `:337`, libellés courts `:132-133`).
@@ -137,7 +137,7 @@ ouvert), Portefeuille (`AppLayout.tsx:129-135`, `:337`, libellés courts `:132-1
 | | Commandes (si un service est ouvert) | `/orders` | « Mes commandes et réservations » ; onglets Tables, Salles, Repas selon les services ouverts (`app/orders/page.tsx:41-43`, `:169-170`) ; page introuvable si les trois sont fermés (`app/orders/layout.tsx:15`) |
 | | Portefeuille | `/wallet` | « Portefeuille de parrainage » : soldes, retrait, lien de parrainage, « Mes retraits », « Historique du compte » (voir 09) (`app/wallet/page.tsx:593-594`, `:1001`, `:1077`, `:1118`) |
 | Services et espaces | (si ouverts) Salles de fête, Restaurants et tables | voir 01.13 | |
-| Espaces métier | Devenir partenaire | `/partner/register` | voir 03 |
+| Espaces professionnels | Devenir partenaire | `/partner/register` | voir 03 |
 
 Bas de la barre latérale : nom, « Client » (ou « Ambassadeur »), « Se déconnecter », thème. **Barre du bas** : Accueil,
 Explorer, Billets, (Achats), Portefeuille.
@@ -199,7 +199,7 @@ sous-pages) vers le tableau de bord ; `/partner/scan` reste ouvert (`app/partner
 | `/partner/dashboard` | bandeau « Compte en cours de vérification » : « Vos pièces sont vérifiées par l’équipe Event Village. Vous recevrez un SMS dès la validation de votre compte ; vous pourrez alors créer et publier vos événements. En attendant, votre profil reste modifiable. », bouton « Voir mon profil » (`app/partner/dashboard/page.tsx:452-462`) |
 | `/partner/profile` | « Page professionnelle » affichée avec son formulaire (`app/partner/profile/page.tsx:160-161`) ; la lecture admet le statut « en attente », mais l’enregistrement exige un compte actif : « Enregistrer » est refusé avec « Votre compte n'est pas actif. Contactez le support. » (`app/api/partner/profile/route.ts:114-115`, `:136-137`), malgré le « votre profil reste modifiable » du bandeau (voir 03.4, constat W3-01) |
 
-**Dans l’espace client**, la section « Espaces métier » propose « Espace partenaire » (`AppLayout.tsx:201-202`) et le
+**Dans l’espace client**, la section « Espaces professionnels » propose « Espace partenaire » (`AppLayout.tsx:201-202`) et le
 profil affiche le badge « Partenaire en attente de validation » (`app/profile/page.tsx:220-224`). Les routes qui
 exigent un compte actif refusent le statut « en attente » : par exemple, acheter un billet répond « Votre compte n'est
 pas actif. Contactez le support. » (`app/api/checkout/route.ts:15`, `lib/auth/session.ts:51-63`).
@@ -240,7 +240,7 @@ pas actif. Contactez le support. » (`app/api/checkout/route.ts:15`, `lib/auth/s
 **Barre du bas dans l’espace partenaire** : Accueil (`/partner/dashboard`), Billetterie (`/partner/events`), Scanner
 (`/partner/scan`), Finances, Profil (`/partner/profile`) (`AppLayout.tsx:161-167`, `:331-332`).
 
-**Dans l’espace client**, la partenaire voit le menu client, la section « Espaces métier » avec « Espace partenaire »
+**Dans l’espace client**, la partenaire voit le menu client, la section « Espaces professionnels » avec « Espace partenaire »
 (`AppLayout.tsx:201-202`), et dans son profil le raccourci « Espace partenaire » et le badge « Partenaire validé »
 (`app/profile/page.tsx:180-187`, `:223`). La barre du bas reste celle du client.
 
@@ -306,7 +306,7 @@ avec (`app/controller/layout.tsx:49-98`) :
 
 **Dans l’espace client**, le contrôleur voit :
 
-- le menu client, et dans « Espaces métier » : « Scanner les billets » (`/controller/scanner`) (`AppLayout.tsx:203-204`) ;
+- le menu client, et dans « Espaces professionnels » : « Scanner les billets » (`/controller/scanner`) (`AppLayout.tsx:203-204`) ;
 - le bouton « Scanner » de l’en-tête (640 px et plus) (`AppLayout.tsx:508-514`) ;
 - la **barre du bas du contrôleur** : Accueil, Explorer, Scanner (`/controller/scanner`), Billets (`/tickets`),
   Profil (`/controller/profile`) (`AppLayout.tsx:178-184`, `:335-336`) ;
@@ -366,7 +366,7 @@ plateforme » de la page Finance ou par « Ouvrir les Réglages de la plateforme
 **ADMIN avec une permission** : chaque permission ouvre un écran ou des boutons précis. Le tableau complet (ce
 qu’elle ouvre, ce qu’elle bloque, avec preuves) est en 11, section « Les 16 permissions ».
 
-**Dans l’espace client**, l’ADMIN voit le menu client et, dans « Espaces métier », dix entrées dans cet ordre :
+**Dans l’espace client**, l’ADMIN voit le menu client et, dans « Espaces professionnels », dix entrées dans cet ordre :
 « Administration », « Événements à valider », « Utilisateurs et rôles », « Catalogues et services », « Finance et
 rapprochement », « Parrainage et ambassadeurs », « Tarification », « Communications et campagnes », « Notifications »,
 « Scanner de contrôle » (`AppLayout.tsx:189-200`) — le SUPERADMIN en a onze : « Journal d’audit » s’intercale avant
@@ -399,9 +399,9 @@ Même coquille que l’ADMIN, avec en plus :
 
 | Depuis | Vers | Comment (texte exact) | Preuve |
 |---|---|---|---|
-| Espace client | Espace partenaire | menu « Espaces métier » > « Espace partenaire » ; profil > « Espace partenaire » | `AppLayout.tsx:201-202` ; `app/profile/page.tsx:180-187` |
-| Espace client | Administration | « Espaces métier » > « Administration » ; profil > « Administration » | `AppLayout.tsx:190` ; `app/profile/page.tsx:200-206` |
-| Espace client | Scanner du contrôleur | « Espaces métier » > « Scanner les billets » (contrôleur sans rôle admin ni partenaire) ; bouton « Scanner » de l’en-tête ; barre du bas « Scanner » | `AppLayout.tsx:203-204`, `:508-514`, `:181` |
+| Espace client | Espace partenaire | menu « Espaces professionnels » > « Espace partenaire » ; profil > « Espace partenaire » | `AppLayout.tsx:201-202` ; `app/profile/page.tsx:180-187` |
+| Espace client | Administration | « Espaces professionnels » > « Administration » ; profil > « Administration » | `AppLayout.tsx:190` ; `app/profile/page.tsx:200-206` |
+| Espace client | Scanner du contrôleur | « Espaces professionnels » > « Scanner les billets » (contrôleur sans rôle admin ni partenaire) ; bouton « Scanner » de l’en-tête ; barre du bas « Scanner » | `AppLayout.tsx:203-204`, `:508-514`, `:181` |
 | Espace partenaire | Espace client | pied du menu « Retour au site » | `AppLayout.tsx:357-359` |
 | Administration | Espace client | pied du menu « Retour au site » | `AppLayout.tsx:346-348` |
 | Administration | Pilotage d’un événement | fiche admin d’un événement > « Ouvrir le pilotage » (`events.read`) | `app/admin/events/[id]/page.tsx:554-558` |
@@ -410,7 +410,7 @@ Même coquille que l’ADMIN, avec en plus :
 
 Règles pour un compte à plusieurs rôles (`AppLayout.tsx:117-121`, `:187-209`, `:331-337`) :
 
-- Rôle ADMIN ou SUPERADMIN : la section « Espaces métier » montre la liste d’administration, jamais « Espace
+- Rôle ADMIN ou SUPERADMIN : la section « Espaces professionnels » montre la liste d’administration, jamais « Espace
   partenaire » ni « Scanner les billets », même si le compte est aussi partenaire ou contrôleur.
 - Partenaire et contrôleur : la section montre « Espace partenaire » (hors de l’espace partenaire) ; le scanner reste
   joignable par le bouton « Scanner » de l’en-tête.

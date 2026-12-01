@@ -4,7 +4,7 @@ import type { NavItem } from './AppLayout';
 export interface AdminNav {
   /** Barre latérale et tiroir, sur les pages de l'administration (groupes vides retirés). */
   groups: Array<{ label: string; items: NavItem[] }>;
-  /** « Espaces métier », hors des pages de l'administration. */
+  /** « Espaces professionnels », hors des pages de l'administration. */
   proItems: NavItem[];
   /** Barre du bas des pages de l'administration (5 cases au plus). */
   mobile: NavItem[];

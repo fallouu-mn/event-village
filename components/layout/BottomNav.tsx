@@ -20,8 +20,9 @@ export interface BottomNavItem {
  *    d'un onglet à l'autre (transform seulement, ressort de 250 ms ; coupé si « réduire les animations ») ; texte et icône
  *    de l'onglet actif en #1A1A1A sur l'orange (5,12:1) ;
  *  - la pastille part dès le toucher (onglet visé), sans attendre la fin de la navigation ;
- *  - hauteur fixe (onglets de 48 px, barre de 64 px avec sa marge) : un libellé sur deux lignes (« Porte-feuille ») ne la
- *    grandit pas, la barre d'achat de la fiche se cale dessus (run 537) ; cibles de 44 px au moins, libellés entiers ;
+ *  - hauteur fixe (onglets de 48 px, barre de 64 px avec sa marge) : un libellé sur deux lignes ne la grandit pas, la barre
+ *    d'achat de la fiche se cale dessus (run 537) ; cibles de 44 px au moins, libellés entiers (Accueil A : libellés courts
+ *    « Alertes » et « Gains », sur une ligne) ;
  *  - zone sûre de l'iPhone : marge du bas = max(8 px, env(safe-area-inset-bottom)) (.ev-bottom-nav, app/globals.css) ;
  *  - rien de plus au premier affichage : aucune mesure de la page, aucun effet coûteux (une position en pourcentage).
  */
