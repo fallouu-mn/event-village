@@ -5,7 +5,12 @@ aucune migration appliquée.** Consigne du 29/11/2026 ; précisions du 29/11 : f
 session, laissée à un petit lot après la fusion du poids 2), ne toucher à aucun fichier de `lib/auth/`, `lib/supabase/` ni à
 `AuthProvider`, sur les pages d'inscription n'ajouter que la case.
 
-**État :** `main` f77d925b5 (poids 2) fusionné (feea3107c). Runs rapides 949 (rouge : 5 suites du lot, corrigées), 950 vert, 965 après la fusion : vert, responsive 0 défaut. Run complet 968 rouge (B-F3 et listes de tests, corrigés) ; runs rapides 971, 974 (vert). Run complet 976 : tout vert (e2e, responsive 0 défaut, mesure mobile 94 / 95 / 95) sauf la suite llegalb-donnees (purge de plus de 120 s : index de la file d'envoi ajouté) ; run rapide 980 vert. Run complet 982 : tout vert (e2e, responsive, mesure 94 / 94 / 98) sauf la purge du journal des exports (B-F4, corrigé) ; run rapide 985 vert. Run complet : sur ce commit.
+**État au 01/12 :** `main` f77d925b5 (poids 2) fusionné (feea3107c). **Run complet 987 (ddb60218f)** : 695 suites sur 695
+vertes, contrôle responsive 0 défaut (200 pages × thèmes), construction et poids JavaScript dans les budgets, **mesure
+mobile 96 / 96 / 98** (seuil 90). Un seul rouge e2e, connu et sans lien avec le lot : capture « pilotage — aperçu »
+(axe : page sans `<title>`, intermittente, déjà aux runs 874, 967, 975, 982). **À décider par toi :** accepter ce run, ou
+relancer le job e2e (je ne peux pas le faire). Historique : runs rapides 949 (rouge), 950, 965, 974, 980, 985 verts ;
+runs complets 968 (B-F3), 976 (index de la file d'envoi), 982 (B-F4), tous corrigés.
 
 ## À lire en premier
 
@@ -151,7 +156,14 @@ Déjà en place avant le lot : adresse et téléphone d'une commande (7 jours ap
 
 Contrôle responsive (320 à 1 440 px, captures à 360, 768 et 1 440 px, clair et sombre) : inscription client et
 partenaire (case des avis facultatifs), réglages des notifications (carte « Avis facultatifs », phrase avant la demande du
-navigateur). [lien des captures du run complet à compléter]
+navigateur). Captures du run 987 : `https://github.com/fallouu-mn/event-village/tree/ci-results/runs/987-46652869679/captures`
+et `…/captures-responsive`.
+
+## Poids JavaScript et mesure mobile
+
+Octets compressés du premier chargement (run 987) : accueil 152 953, fiche 161 351, Mes billets 176 859, Explorer 163 631
+(`main` après le poids 2, run 962 : 152 951, 161 349, 176 869, 163 629) ; écart de −10 à +2 octets, budgets non relevés.
+Mesure mobile (médiane de 5 passages) : accueil 96, fiche 96, Mes billets 98.
 
 ## Essais pour un non-développeur
 
