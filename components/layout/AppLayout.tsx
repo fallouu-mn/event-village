@@ -130,9 +130,9 @@ function navLinkClass(active: boolean, variant: NavVariant = 'side'): string {
   );
 }
 
-// Lot « Légal A » (G1) : siteFooter = pied de page commun (composant serveur passé par app/layout.tsx), affiché hors des
-// espaces professionnels ; jamais pour le contrôle ni le billet hors ligne (rendus nus plus bas)
-export const AppLayout: React.FC<{ children: React.ReactNode; siteFooter?: React.ReactNode }> = ({ children, siteFooter }) => {
+// Lot « Légal A » (G1) : le pied de page commun est rendu par app/layout.tsx hors de ce composant ; data-ev-shell (pro,
+// public, bare) le masque par CSS dans les espaces professionnels et sur les pages nues
+export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const pathname = usePathname();
   const { user, profile, isAuthenticated, isLoading, signOut, hasPermission } = useAuth();
   const featureFlags = useFeatureFlags();
@@ -357,7 +357,8 @@ export const AppLayout: React.FC<{ children: React.ReactNode; siteFooter?: React
   // Les routes /controller/* ont leur propre layout — ne pas injecter AppLayout. Le billet hors ligne
   // (/billet/hors-ligne, D26) est rendu nu : page statique servie sans réseau, sans en-tête ni navigation.
   if (isControllerRoute || BARE_ROUTES.has(pathname)) {
-    return <>{children}</>;
+    // Lot « Légal A » : repère des pages nues (contrôle, billet hors ligne) — le pied de page commun y est masqué par CSS
+    return <><span data-ev-shell="bare" hidden />{children}</>;
   }
 
   // Design 1e (point 2) : barre du bas du client avec « Notifications » (point du nouveau) ; « Commandes » reste dans le
@@ -467,7 +468,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode; siteFooter?: React
       </PushMenu></Suspense>}
 
       {/* 2. La page (recule quand le menu s'ouvre) */}
-      <div ref={pageRef} className="ev-push-page relative z-10 flex min-h-screen flex-col bg-background text-foreground-strong lg:flex-row">
+      <div ref={pageRef} data-ev-shell={isProShell ? 'pro' : 'public'} className="ev-push-page relative z-10 flex min-h-screen flex-col bg-background text-foreground-strong lg:flex-row">
         {/* 2a. Barre latérale repliable des espaces organisatrice et administration (≥ 1024 px) */}
         {isProShell && <Suspense fallback={<div className="ev-side-spacer hidden flex-shrink-0 lg:block" aria-hidden="true" />}>
           <ProSidebar
@@ -588,13 +589,9 @@ export const AppLayout: React.FC<{ children: React.ReactNode; siteFooter?: React
           </header>
 
           {/* Contenu de la page : une seule gouttière, réserve pour la barre du bas sur mobile */}
-          <main className={cn('mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8', !isProShell && siteFooter ? 'pb-8 sm:pb-8' : 'pb-28 sm:pb-28')}>
+          <main className={cn('mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8', isProShell ? 'pb-28 sm:pb-28' : 'pb-8 sm:pb-8')}>
             {children}
           </main>
-          {/* Lot « Légal A » (G1) : pied de page HORS de <main>, après lui. Placé dans <main> après la page, il suivait un
-              contenu encore suspendu pendant l'hydratation et rendait fréquent le défaut React n° 418 de Next 15.5 (run 937 :
-              53 erreurs d'hydratation, 0 sur main) ; réserve de la barre du bas sur mobile portée par le pied de page. */}
-          {!isProShell && siteFooter && <div className="mx-auto w-full max-w-7xl px-4 pb-28 sm:px-6 lg:px-8 lg:pb-8">{siteFooter}</div>}
         </div>
 
         {/* 3. Barre du bas flottante (< 1024 px) */}

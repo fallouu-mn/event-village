@@ -41,6 +41,7 @@ export function ProductSheet({ product, facts, onClose, onAdd }: {
 
     if (!product) return null;
     const blocked = blockedReason(product);
+    const hasFacts = (facts?.allergens?.length ?? 0) > 0 || typeof facts?.spiceLevel === 'number';
     const toggle = (id: string) => setOptions((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
     return (
@@ -83,12 +84,12 @@ export function ProductSheet({ product, facts, onClose, onAdd }: {
                     {product.daily && <p className="text-sm font-semibold text-primary-text">{`Plat du jour · ${portionsText(product)}`}</p>}
                     {product.description && <p className="whitespace-pre-line text-base leading-relaxed text-foreground">{product.description}</p>}
                 </div>
-                {/* Lot 12d : allergènes et piment, servis par la carte */}
-                <DishFacts allergens={facts?.allergens} spiceLevel={facts?.spiceLevel} />
-                {/* Lot « Légal A » (G28) : signaler ce plat */}
+                {/* Lot 12d : allergènes et piment, servis par la carte. Lot « Légal A » (G20, G28) : rien de renseigné → une seule
+                    ligne compacte « Allergènes non indiqués » et le lien « Signaler » (la fiche tient sans défiler à 390 px) */}
+                {hasFacts && <DishFacts allergens={facts?.allergens} spiceLevel={facts?.spiceLevel} />}
                 <p className="text-sm text-muted-foreground">
-                    Un problème avec ce plat ?{' '}
-                    <a href={reportHref('PRODUCT', product.id)} className="font-semibold text-primary-text underline underline-offset-4">Signaler</a>
+                    {!hasFacts && <span className="text-foreground-strong">Allergènes non indiqués : demandez au restaurant. </span>}
+                    <a href={reportHref('PRODUCT', product.id)} className="font-semibold text-primary-text underline underline-offset-4">Signaler ce plat</a>
                 </p>
                 {blocked && (
                     <StatusBanner tone={blocked.tone === 'warning' ? 'warning' : 'neutral'} title={blocked.label}>

@@ -183,11 +183,14 @@ describe('T7 — pied de page et pages publiques', () => {
         for (const t of ['Sortir', 'Services', 'Mon compte', 'Event Village', 'Aide et contact', 'Conditions générales', 'Confidentialité', 'Mentions légales', 'Vendre mes billets']) assert.ok(f.includes(`'${t}'`), t);
         for (const h of ['/aide', '/conditions', '/confidentialite', '/mentions-legales', '/partner/register']) assert.ok(f.includes(`'${h}'`), h);
         assert.doesNotMatch(f, /'use client'/, 'composant serveur');
-        // Hors de <main>, après lui (défaut React n° 418 de Next 15.5 quand il suivait la page dans <main> : run 937)
-        const layout = read('components/layout/AppLayout.tsx');
-        assert.match(layout, /\{!isProShell && siteFooter && <div [^>]*>\{siteFooter\}<\/div>\}/);
-        assert.ok(layout.indexOf('{!isProShell && siteFooter &&') > layout.indexOf('</main>'), 'pied de page après </main>');
-        assert.match(read('app/layout.tsx'), /siteFooter=\{<SiteFooter \/>\}/);
+        // Rendu dans <body> par app/layout.tsx, HORS de tout composant client (passé à AppLayout, il rendait fréquente l'erreur
+        // d'hydratation n° 418 : runs 937 et 945, 50 erreurs ; 1 au run d'essai 954) ; masqué par CSS dans les espaces pros
+        const root = read('app/layout.tsx');
+        assert.match(root, /<div data-site-footer [^>]*>\s*<SiteFooter \/>\s*<\/div>/);
+        assert.ok(root.indexOf('<SiteFooter />') > root.indexOf('</AuthProvider>'), 'pied de page après les fournisseurs (hors composant client)');
+        assert.doesNotMatch(read('components/layout/AppLayout.tsx'), /siteFooter/);
+        assert.match(read('components/layout/AppLayout.tsx'), /data-ev-shell=\{isProShell \? 'pro' : 'public'\}/);
+        assert.match(read('app/globals.css'), /body:has\(\[data-ev-shell='pro'\]\) \[data-site-footer\]/);
         assert.doesNotMatch(read('app/page.tsx'), /Liens du pied de page/);
     });
     test('pages légales servies sans session ; signalement réservé aux comptes', () => {
