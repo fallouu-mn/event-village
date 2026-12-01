@@ -6,8 +6,8 @@
  *    les billets ou bascule le paiement en remboursement ; les notifications (confirmation d'achat,
  *    nouvelle commande, catégorie ou événement complet) sont mises en file dans la même transaction
  *    (lot 6) ; l'envoi du remboursement n'est lancé qu'au premier passage (REFUND_REQUIRED).
- *  - Autres cibles (commande, salle, table, abonnement) : transition conditionnelle vers SUCCESS
- *    puis effets métier, une seule fois.
+ *  - Salle, table, commande (lots 10a, 11a, 12a) et abonnement (lot 13a-1) : même principe, une RPC de
+ *    confirmation propre à chaque cible, transactionnelle et idempotente.
  *  - FAILED / CANCELLED chez SamirPay : payment_release (réservations rendues) ; PENDING trop
  *    ancien, ou identifiant inconnu de SamirPay (NOT_FOUND) au-delà de la même durée : expiration.
  */
@@ -66,7 +66,7 @@ export async function loadPayment(id: string): Promise<PaymentRecord | null> {
  */
 export async function confirmTicketPayment(
     paymentId: string, source: ConfirmSource,
-    rpc: 'payment_confirm' | 'hall_payment_confirm' | 'table_payment_confirm' | 'order_payment_confirm' = 'payment_confirm',
+    rpc: 'payment_confirm' | 'hall_payment_confirm' | 'table_payment_confirm' | 'order_payment_confirm' | 'subscription_payment_confirm' = 'payment_confirm',
 ): Promise<{ result: string; cashout_id?: string; ticket_ids?: string[] }> {
     // Contre-vérification T4 : places restantes de l'événement lues avant la confirmation d'un billet (une confirmation
     // tardive, réservation déjà rendue, peut épuiser une catégorie)
@@ -87,60 +87,6 @@ export async function confirmTicketPayment(
         }
     }
     return data;
-}
-
-/** Confirmation d'un paiement hors billetterie (commande, salle, table, abonnement). */
-async function confirmOtherPayment(payment: PaymentRecord, source: ConfirmSource): Promise<'CONFIRMED' | 'ALREADY_CONFIRMED' | 'NOT_CONFIRMABLE'> {
-    // Lot 10a (S4) : jamais pour une salle (confirmation en base, hall_payment_confirm) ; lot 11a : ni pour une table
-    // (table_payment_confirm) ; lot 12a : ni pour une commande (order_payment_confirm)
-    if (payment.payment_target === 'HALL_RESERVATION' || payment.payment_target === 'TABLE_RESERVATION' || payment.payment_target === 'ORDER') return 'NOT_CONFIRMABLE';
-    const supabase = getServiceRoleClient();
-    const now = new Date().toISOString();
-    const { data: won, error } = await supabase
-        .from('payments')
-        .update({ status: 'SUCCESS', provider_status: 'SUCCESS', provider_final: true, paid_at: now, confirmed_source: source })
-        .eq('id', payment.id)
-        .in('status', ['PENDING', 'EXPIRED', 'CANCELLED', 'FAILED'])
-        .select('id');
-    if (error) throw new Error(`Confirmation du paiement ${payment.id} impossible : ${error.message}`);
-    if (!won?.length) {
-        const current = await loadPayment(payment.id);
-        return current?.status === 'SUCCESS' ? 'ALREADY_CONFIRMED' : 'NOT_CONFIRMABLE';
-    }
-    if (payment.payment_target === 'SUBSCRIPTION') await activateSubscription(payment);
-    // Lot 6 (J2.10) : l'avis « paiement confirmé » est mis en file par le trigger trg_payments_other_success.
-    return 'CONFIRMED';
-}
-
-async function activateSubscription(payment: PaymentRecord): Promise<void> {
-    const supabase = getServiceRoleClient();
-    const planId = payment.subscription_plan_id || (payment.metadata?.target_id as string | undefined);
-    if (!planId) {
-        console.error(`[confirmation] abonnement payé sans plan (paiement ${payment.id})`);
-        return;
-    }
-    const { data: plan, error: planErr } = await supabase.from('subscription_plans').select('*').eq('id', planId).maybeSingle();
-    let partnerId = payment.partner_id;
-    if (!partnerId) {
-        const { data: partner } = await supabase.from('partners').select('id').eq('user_id', payment.client_id).maybeSingle();
-        partnerId = partner?.id ?? null;
-    }
-    if (planErr || !plan || !partnerId) {
-        console.error(`[confirmation] activation de l'abonnement du paiement ${payment.id} impossible :`, planErr?.message ?? 'plan ou partenaire introuvable');
-        return;
-    }
-    const days = plan.billing_period === 'YEARLY' ? 365 : 30;
-    const now = new Date();
-    // Lot 9 bis (R8, B25) : le plan et l'échéance seulement ; le statut du dossier n'est jamais écrit par un
-    // paiement (un dossier refusé ou suspendu entre la création et le succès le reste).
-    const { error } = await supabase.from('partners').update({
-        subscription_plan_id: plan.id, trial_ends_at: new Date(now.getTime() + days * 86_400_000).toISOString(), updated_at: now.toISOString(),
-    }).eq('id', partnerId);
-    if (error) {
-        console.error(`[confirmation] abonnement du partenaire ${partnerId} non activé :`, error.message);
-        return;
-    }
-    // Lot 6 (J2.7) : l'avis « abonnement activé » est mis en file par le trigger trg_partners_subscription.
 }
 
 async function releaseOther(payment: PaymentRecord, status: 'FAILED' | 'CANCELLED' | 'EXPIRED'): Promise<void> {
@@ -211,17 +157,22 @@ export async function reconcilePayment(payment: PaymentRecord, source: ConfirmSo
     }
 
     if (providerStatus === 'SUCCESS') {
-        if (payment.payment_target === 'TICKET' || payment.payment_target === 'HALL_RESERVATION' || payment.payment_target === 'TABLE_RESERVATION'
-            || payment.payment_target === 'ORDER') {
-            const rpc = payment.payment_target === 'TICKET' ? 'payment_confirm'
-                : payment.payment_target === 'HALL_RESERVATION' ? 'hall_payment_confirm'
-                : payment.payment_target === 'TABLE_RESERVATION' ? 'table_payment_confirm' : 'order_payment_confirm';
-            const r = await confirmTicketPayment(payment.id, source, rpc);
-            if (r.result === 'CONFIRMED' || r.result === 'ALREADY_CONFIRMED' || r.result === 'REFUND_REQUIRED' || r.result === 'REFUND_IN_PROGRESS') return r.result;
-            console.error(`[réconciliation] paiement ${payment.id} payé chez SamirPay mais non confirmable (${r.result})`);
+        // Lot 13a-1 : l'abonnement est confirmé en base (subscription_payment_confirm : période créée, grand livre, paiement
+        // en double remboursé, dans une seule transaction) ; avant, activateSubscription écrivait la fiche après le passage
+        // en SUCCESS, hors transaction (un échec laissait un paiement encaissé sans abonnement).
+        const rpc = payment.payment_target === 'TICKET' ? 'payment_confirm'
+            : payment.payment_target === 'HALL_RESERVATION' ? 'hall_payment_confirm'
+            : payment.payment_target === 'TABLE_RESERVATION' ? 'table_payment_confirm'
+            : payment.payment_target === 'ORDER' ? 'order_payment_confirm'
+            : payment.payment_target === 'SUBSCRIPTION' ? 'subscription_payment_confirm' : null;
+        if (!rpc) {
+            console.error(`[réconciliation] paiement ${payment.id} payé chez SamirPay, cible inconnue (${payment.payment_target})`);
             return 'NOT_CONFIRMABLE';
         }
-        return confirmOtherPayment(payment, source);
+        const r = await confirmTicketPayment(payment.id, source, rpc);
+        if (r.result === 'CONFIRMED' || r.result === 'ALREADY_CONFIRMED' || r.result === 'REFUND_REQUIRED' || r.result === 'REFUND_IN_PROGRESS') return r.result;
+        console.error(`[réconciliation] paiement ${payment.id} payé chez SamirPay mais non confirmable (${r.result})`);
+        return 'NOT_CONFIRMABLE';
     }
     if (providerStatus === 'FAILED' || providerStatus === 'CANCELLED') {
         // Lot 9 bis (H1, B102) : un FAILED peut être l'expiration d'un paiement qui redevient un succès (v1.2) ; il

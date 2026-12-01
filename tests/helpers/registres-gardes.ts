@@ -52,6 +52,9 @@ const R_LLA = 'docs/legal-a-rapport.md';
 const LLB_CONSERVATION = '20270116000004_llegalb_conservation.sql';
 const LLB_GRAND_LIVRE = '20270116000005_llegalb_grand_livre.sql';
 const R_LLB = 'docs/legal-b-rapport.md';
+const L13A1_OFFRES = '20270125000001_l13a1_offres.sql';
+const L13A1_ABONNEMENTS = '20270125000002_l13a1_abonnements.sql';
+const R_13A1 = 'docs/lot13a1-rapport.md';
 
 export const REDEFINITIONS_ARGENT: readonly RedefinitionArgent[] = [
     // ── Lot 13c-1 (parrainage des prestataires), inscrites par le lot 13-0 bis (décision 4 : même par ajouts seuls) ──
@@ -137,6 +140,42 @@ export const TABLES_CLASSEES: readonly TableClassee[] = [
         argent: false,
         raison: 'compte rendu des purges de conservation (nom de la purge, nombre de lignes, date) : jamais un contenu ni un montant, RLS active, fermée à anon et authenticated',
         rapport: R_LLB,
+    },
+    // ── Lot 13a-1 (abonnements des professionnels) ──
+    {
+        fichier: L13A1_OFFRES,
+        table: 'public.partner_subscriptions',
+        argent: true,
+        raison: 'périodes d’abonnement payées, offertes ou changées au prorata : prix catalogue et montant payé figés, paiement lié ; écrite seulement par les fonctions de la base',
+        rapport: R_13A1,
+    },
+    {
+        fichier: L13A1_OFFRES,
+        table: 'public.subscription_settings',
+        argent: false,
+        raison: 'une ligne : durée de l’essai gratuit par défaut en jours ; aucun montant, RLS active, fermée à anon et authenticated',
+        rapport: R_13A1,
+    },
+    {
+        fichier: L13A1_OFFRES,
+        table: 'public.subscription_plan_changes',
+        argent: false,
+        raison: 'journal des modifications des offres (avant, après, auteur, motif) : aucune somme encaissée ni due, fermée à anon et authenticated',
+        rapport: R_13A1,
+    },
+    {
+        fichier: L13A1_OFFRES,
+        table: 'public.subscription_trial_grants',
+        argent: false,
+        raison: 'essais déjà accordés (fiche, compte, empreinte du numéro, jours) pour un essai par compte et par numéro ; aucun montant',
+        rapport: R_13A1,
+    },
+    {
+        fichier: L13A1_OFFRES,
+        table: 'public.subscription_reminders',
+        argent: false,
+        raison: 'rappels de fin d’essai ou d’offre déjà envoyés (J-7, J-3, fin) pour ne jamais les envoyer deux fois ; aucun montant',
+        rapport: R_13A1,
     },
 ];
 
@@ -249,6 +288,70 @@ export const DDL_ARGENT: readonly DdlDeclare[] = [
         raison: 'verrou du grand livre : suppression refusée, modification refusée sauf la date de disponibilité décalée par le moteur ; aucune écriture',
         rapport: R_LLB,
     },
+    // ── Lot 13a-1 (abonnements des professionnels) ──
+    {
+        fichier: L13A1_OFFRES,
+        table: 'subscription_plans',
+        extrait: 'ALTER TABLE public.subscription_plans ADD COLUMN IF NOT EXISTS price_quarterly',
+        raison: 'colonnes des offres modifiables (prix trimestriel, avantages, limites, ordre, offre conseillée) et contrôle des montants entiers ; aucune ligne écrite',
+        rapport: R_13A1,
+    },
+    {
+        fichier: L13A1_OFFRES,
+        table: 'finance_ledger',
+        extrait: 'ALTER TABLE public.finance_ledger DROP CONSTRAINT IF EXISTS finance_ledger_account_kind_check',
+        raison: 'compte ABONNEMENT et écriture ABONNEMENT (positive) ajoutés aux contraintes du grand livre, liés l’un à l’autre ; les autres comptes et types inchangés',
+        rapport: R_13A1,
+    },
+    {
+        fichier: L13A1_OFFRES,
+        table: 'partner_subscriptions',
+        extrait: 'idx_partner_subscriptions_partner ON public.partner_subscriptions',
+        raison: 'index de lecture des périodes d’une fiche par date de fin (état, rappels) : aucune écriture, aucune unicité',
+        rapport: R_13A1,
+    },
+    {
+        fichier: L13A1_OFFRES,
+        table: 'partner_subscriptions',
+        extrait: 'ALTER TABLE public.partner_subscriptions ENABLE ROW LEVEL SECURITY',
+        raison: 'RLS active sur la table des périodes d’abonnement dès sa création : aucune ligne visible sans politique',
+        rapport: R_13A1,
+    },
+    {
+        fichier: L13A1_OFFRES,
+        table: 'partner_subscriptions',
+        extrait: 'REVOKE ALL ON TABLE public.partner_subscriptions FROM PUBLIC, anon, authenticated',
+        raison: 'aucun droit d’écriture ni de lecture par défaut pour anon et authenticated sur les périodes d’abonnement',
+        rapport: R_13A1,
+    },
+    {
+        fichier: L13A1_OFFRES,
+        table: 'partner_subscriptions',
+        extrait: 'GRANT SELECT ON TABLE public.partner_subscriptions TO authenticated',
+        raison: 'lecture seule pour un compte connecté, bornée par la politique à ses propres périodes ; aucune écriture REST',
+        rapport: R_13A1,
+    },
+    {
+        fichier: L13A1_OFFRES,
+        table: 'partner_subscriptions',
+        extrait: 'GRANT ALL ON TABLE public.partner_subscriptions TO service_role',
+        raison: 'droits du serveur et des fonctions de la base sur la table des périodes, comme les autres tables d’argent',
+        rapport: R_13A1,
+    },
+    {
+        fichier: L13A1_OFFRES,
+        table: 'partner_subscriptions',
+        extrait: 'DROP POLICY IF EXISTS partner_subscriptions_own_read ON public.partner_subscriptions',
+        raison: 'politique de lecture recréée pour que la migration soit rejouable, même contenu',
+        rapport: R_13A1,
+    },
+    {
+        fichier: L13A1_OFFRES,
+        table: 'partner_subscriptions',
+        extrait: 'CREATE POLICY partner_subscriptions_own_read ON public.partner_subscriptions',
+        raison: 'une partenaire ne lit que les périodes de sa propre fiche (partners.user_id = auth.uid()) ; aucune politique d’écriture',
+        rapport: R_13A1,
+    },
 ];
 
 export const APPELS_ECRIVAINS: readonly AppelDeclare[] = [
@@ -267,6 +370,21 @@ export const APPELS_ECRIVAINS: readonly AppelDeclare[] = [
         ecrivain: 'public.retention_money_anonymize',
         raison: 'purge quotidienne des durées de conservation : numéros des paiements, versements et retraits de plus de 10 ans effacés, aucun montant touché',
         rapport: R_LLB,
+    },
+    // ── Lot 13a-1 (abonnements des professionnels) ──
+    {
+        fichier: L13A1_ABONNEMENTS,
+        fonction: 'public.subscription_payment_confirm',
+        ecrivain: 'public.refund_request',
+        raison: 'paiement d’abonnement en double remboursé en entier par le chemin existant des remboursements (seul cas de remboursement décidé)',
+        rapport: R_13A1,
+    },
+    {
+        fichier: L13A1_ABONNEMENTS,
+        fonction: 'public.subscription_payment_confirm',
+        ecrivain: 'public.fin_ledger_credit',
+        raison: 'écriture ABONNEMENT du montant payé au compte « abonnements » du grand livre, une par paiement (clé ABONNEMENT-paiement)',
+        rapport: R_13A1,
     },
 ];
 

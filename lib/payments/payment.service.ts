@@ -5,6 +5,7 @@
  * Initiation conforme au contrat SamirPay : cashin direct, opérateur Wave ou Orange Money et
  * téléphone payeur (9 chiffres) obligatoires et persistés, callBackUrl portant un jeton propre au
  * paiement. Le montant est toujours relu en base ; le calcul des frais est inchangé (lot 3).
+ * Lot 13a-1 : l'abonnement est créé en base (subscription_payment_start), comme les commandes (lot 12a/12b).
  */
 import crypto from 'node:crypto';
 import { PublicError } from '@/lib/api/public-error';
@@ -13,7 +14,6 @@ import { cashinReturnUrls, initCashinOnce, initFailureOf, recordAdoptedInit } fr
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import type { CreatePaymentInput } from '@/lib/validations/payment';
 import { hashCallbackToken, paymentView } from './checkout.service';
-import { computeBreakdown, readFinanceSetting, type FinanceTarget } from '@/lib/finance/engine';
 import { normalizePayerPhone } from './payer-phone';
 import { rpcWithRetry } from './rpc';
 
@@ -24,27 +24,33 @@ export class PaymentInputError extends Error {
     }
 }
 
+/** Lot 13a-1 : refus de subscription_payment_start → statut HTTP (texte de la base montré tel quel). */
+const SUBSCRIPTION_REFUSAL_STATUS: Readonly<Record<string, number>> = {
+    PARTNER_NOT_VALIDATED: 403,
+    ACCOUNT_NOT_ACTIVE: 403,
+    PAYMENT_PENDING: 409,
+    SUBSCRIPTION_PRICE_CHANGED: 409,
+    ALREADY_RENEWED: 409,
+    IDEMPOTENCY_KEY_REUSED: 409,
+    PAYER_PENDING_LIMIT: 429,
+};
+
+export interface PaymentOutcome {
+    status: number;
+    body: Record<string, unknown>;
+}
+
 export class PaymentService {
     /**
-     * Crée et initie le paiement d'une cible hors billetterie. Le montant est récupéré en base,
-     * jamais fourni par le client.
+     * Crée et initie le paiement d'une cible hors billetterie. Seul l'abonnement passe encore par ce chemin : salles,
+     * tables et commandes ont leur propre création en base (refus ci-dessous). Lot 13a-1 : le paiement d'abonnement est
+     * créé EN BASE par subscription_payment_start (montant relu sur l'offre, prorata d'un changement d'offre, clé
+     * d'idempotence de l'écran, un seul paiement en attente par fiche) ; aucun montant ne vient de la requête.
      */
-    public async createPayment(userId: string, input: CreatePaymentInput): Promise<Record<string, unknown>> {
+    public async createPayment(userId: string, input: CreatePaymentInput, idempotencyKey?: string | null): Promise<PaymentOutcome> {
         if (input.targetType === 'TICKET') {
             throw new PaymentInputError('Les billets se paient par le checkout.', 'USE_TICKET_CHECKOUT');
         }
-        const supabase = getServiceRoleClient();
-        const env = getServerEnv();
-
-        let payableAmount = 0;
-        let partnerId: string | null = null;
-        const orderRefId: string | null = null;
-        const hallResRefId: string | null = null;
-        const tableResRefId: string | null = null;
-        let subscriptionRefId: string | null = null;
-        let description = '';
-
-        // 1. Récupération et vérification du montant réel depuis PostgreSQL
         switch (input.targetType) {
             case 'ORDER': {
                 // Lot 12a : une commande se paie par startOrderPayment (order_payment_create, montant relu sur la commande) ;
@@ -64,119 +70,97 @@ export class PaymentService {
                 throw new PaymentInputError('Le paiement de cette réservation se fait depuis la réservation.', 'INVALID_TARGET');
             }
 
-            case 'SUBSCRIPTION': {
-                const { data: plan, error } = await supabase
-                    .from('subscription_plans')
-                    .select('*')
-                    .eq('id', input.targetId)
-                    .single();
-
-                if (error || !plan) {
-                    throw new PublicError('Plan d\'abonnement introuvable.');
-                }
-
-                // Lot 9 bis (R8, B25) : un abonnement ne s'achète que sur un dossier partenaire VALIDE ; rien
-                // n'est créé sinon. Le paiement n'écrit jamais le statut du dossier (activateSubscription).
-                const { data: partnerRec, error: partnerErr } = await supabase
-                    .from('partners')
-                    .select('id, status')
-                    .eq('user_id', userId)
-                    .maybeSingle();
-                if (partnerErr) throw new Error(`Lecture de la fiche partenaire impossible : ${partnerErr.message}`);
-                if (!partnerRec || partnerRec.status !== 'VALIDE') {
-                    throw new PaymentInputError('Abonnement réservé aux comptes partenaires validés.', 'PARTNER_NOT_VALIDATED', 403);
-                }
-                partnerId = partnerRec.id;
-
-                payableAmount = Number(plan.price);
-                subscriptionRefId = plan.id;
-                description = `Abonnement ${plan.name}`;
-                break;
-            }
+            case 'SUBSCRIPTION':
+                return this.createSubscriptionPayment(userId, input, idempotencyKey ?? null);
 
             default:
                 throw new PublicError('Type de cible de paiement non supporté.');
         }
+    }
 
-        if (payableAmount <= 0) {
-            throw new PaymentInputError('Le montant à régler doit être supérieur à zéro.', 'NOTHING_TO_PAY');
-        }
+    private async createSubscriptionPayment(userId: string, input: CreatePaymentInput, idempotencyKey: string | null): Promise<PaymentOutcome> {
         const payerPhone = normalizePayerPhone(input.payerPhone);
         if (!payerPhone) {
             throw new PaymentInputError('Numéro du payeur invalide (mobile sénégalais, 9 chiffres).', 'INVALID_PAYER_PHONE');
         }
-
-        // 2. Répartition par le moteur financier unique (lot 3) : frais de service à la charge de
-        //    l'acheteur pour les cibles marché, aucun pour un abonnement ; taux recopiés sur le paiement.
-        const fees = await computeBreakdown(input.targetType as FinanceTarget, [{ unit_price: payableAmount, quantity: 1 }], input.operator);
-        const delayHours = await readFinanceSetting<number>('finance.payout_delay_hours');
-        const holdEnabled = await readFinanceSetting<boolean>('finance.payout_hold_enabled');
-
-        // 3. Paiement PENDING, opérateur et téléphone payeur persistés, empreinte du jeton de callback
+        const key = idempotencyKey?.trim() || null;
+        if (key !== null && !/^[A-Za-z0-9._:-]{8,128}$/.test(key)) {
+            throw new PaymentInputError('Demande illisible : rechargez la page et réessayez.', 'INVALID_IDEMPOTENCY_KEY');
+        }
+        const env = getServerEnv();
+        const supabase = getServiceRoleClient();
         const ms = Date.now();
         const suffix = crypto.randomBytes(4).toString('hex').toUpperCase();
         const externalOrderId = `ORD-EV-${ms}-${suffix}`;
         const token = crypto.randomBytes(32).toString('base64url');
-        const { data: payment, error: insErr } = await supabase.from('payments').insert({
-            transaction_id: `TX-EV-${ms}-${suffix}`,
-            external_order_id: externalOrderId,
-            client_id: userId,
-            partner_id: partnerId,
-            order_id: orderRefId,
-            hall_reservation_id: hallResRefId,
-            table_reservation_id: tableResRefId,
-            subscription_plan_id: subscriptionRefId,
-            payment_target: input.targetType,
-            amount: fees.total_amount,
-            facial_amount: fees.facial_amount,
-            currency: 'XOF',
-            is_platform_payment: true,
-            aggregator: 'SAMIRPAY',
-            aggregator_fee: fees.aggregator_fee,
-            service_fee: fees.service_fee,
-            gross_event_village_revenue: fees.gross_event_village_revenue,
-            net_event_village_revenue: fees.net_event_village_revenue,
-            partner_payout_amount: fees.partner_payout_amount,
-            service_fee_rate: fees.service_fee_rate,
-            aggregator_fee_rate: fees.aggregator_fee_rate,
-            payout_delay_hours: delayHours,
-            payout_hold_enabled: holdEnabled,
-            status: 'PENDING',
-            idempotency_key: `IDEMP-${externalOrderId}`,
-            operator: input.operator,
-            payer_phone: payerPhone,
-            callback_token_hash: hashCallbackToken(token),
-            metadata: { target_type: input.targetType, target_id: input.targetId },
-        }).select('*').single();
-        if (insErr || !payment) throw new Error(`Création du paiement impossible : ${insErr?.message}`);
 
-        // 4. Cashin direct SamirPay. Lot 9 bis (H4) : une seule relance au même orderId sur un délai dépassé ; 409
+        // 1. Paiement PENDING créé en base : offre visible, fiche VALIDE, montant relu (période ou prorata). Lot 9 bis
+        //    (R8, B25) : le paiement n'écrit jamais le statut du dossier.
+        const { data, error } = await rpcWithRetry<Record<string, unknown>>('subscription_payment_start', {
+            p: {
+                client_id: userId,
+                plan_id: input.targetId,
+                period: input.period ?? 'MONTHLY',
+                mode: input.mode ?? 'SUITE',
+                operator: input.operator,
+                payer_phone: payerPhone,
+                client_idempotency_key: key,
+                expected_amount: typeof input.expectedAmount === 'number' ? input.expectedAmount : null,
+                callback_token_hash: hashCallbackToken(token),
+                transaction_id: `TX-EV-${ms}-${suffix}`,
+                external_order_id: externalOrderId,
+            },
+        });
+        if (error || !data) throw new Error(`Création du paiement d'abonnement impossible : ${error?.message ?? 'réponse vide'}`);
+        if (data.ok === true && data.duplicate === true) {
+            const { data: existing, error: readErr } = await supabase.from('payments').select('*').eq('id', String(data.payment_id)).maybeSingle();
+            if (readErr || !existing) throw new Error(`Lecture du paiement ${String(data.payment_id)} impossible : ${readErr?.message ?? 'introuvable'}`);
+            return { status: 200, body: { success: true, ...paymentView(existing, { duplicate: true }) } };
+        }
+        if (data.ok !== true) {
+            const code = String(data.code ?? 'SUBSCRIPTION_REFUSED');
+            return {
+                status: SUBSCRIPTION_REFUSAL_STATUS[code] ?? 400,
+                body: {
+                    success: false,
+                    error: typeof data.message === 'string' ? data.message : 'Paiement impossible pour le moment.',
+                    code,
+                    ...(data.payment_id ? { payment_id: data.payment_id } : {}),
+                    ...(data.amount !== undefined ? { amount: Number(data.amount) } : {}),
+                },
+            };
+        }
+        const paymentId = String(data.payment_id);
+        const amount = Number(data.amount);
+        if (!Number.isInteger(amount) || amount <= 0) throw new Error(`Montant du paiement d'abonnement ${paymentId} invalide : ${String(data.amount)}`);
+
+        // 2. Cashin direct SamirPay. Lot 9 bis (H4) : une seule relance au même orderId sur un délai dépassé ; 409
         //    porteur de l'identifiant → transaction adoptée, paiement rendu et surveillé, aucun lien pour le client.
         try {
             const outcome = await initCashinOnce({
-                amount: fees.total_amount,
+                amount,
                 orderId: externalOrderId,
                 callBackUrl: `${env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, '')}/api/webhooks/samirpay?t=${token}`,
                 operatorName: input.operator,
                 telephone: payerPhone,
-                description: description.slice(0, 100),
+                description: `Abonnement ${String(data.plan_name ?? 'Event Village')}`.slice(0, 100),
                 // Lot 9 ter (0.4) : retour du client vers /paiement/<id>, en https seulement
-                ...cashinReturnUrls(env.NEXT_PUBLIC_APP_URL, payment.id),
+                ...cashinReturnUrls(env.NEXT_PUBLIC_APP_URL, paymentId),
             });
             if (outcome.kind === 'INITIATED') {
                 const init = outcome.init;
                 const { data: updated, error: updErr } = await supabase.from('payments')
                     .update({ external_transaction_id: init.transactionId, provider_response: { paymentUrl: init.paymentUrl, deepLinks: init.deepLinks, qrCode: init.qrCode }, provider_status: 'INIT_ACCEPTED' })
-                    .eq('id', payment.id).eq('status', 'PENDING').select('*').single();
+                    .eq('id', paymentId).eq('status', 'PENDING').select('*').single();
                 if (updErr || !updated) throw new Error(`Enregistrement de l'identifiant SamirPay impossible : ${updErr?.message ?? 'paiement introuvable'}`);
-                return paymentView(updated);
+                return { status: 201, body: { success: true, ...paymentView(updated) } };
             }
-            await recordAdoptedInit(payment.id, outcome.transactionId);
+            await recordAdoptedInit(paymentId, outcome.transactionId);
         } catch (err) {
             // Lot 9 bis (H8) : un 5xx de SamirPay donne PAYMENT_PROVIDER_INTERNAL ; seul un refus explicite est définitif.
             const failure = initFailureOf(err);
-            const { error: relErr } = await rpcWithRetry('payment_release', { p_payment_id: payment.id, p_status: 'FAILED', p_reason: failure?.reason ?? 'INIT_INTERNAL' });
-            if (relErr) console.error(`[PaymentService] paiement ${payment.id} non marqué FAILED :`, relErr.message);
+            const { error: relErr } = await rpcWithRetry('payment_release', { p_payment_id: paymentId, p_status: 'FAILED', p_reason: failure?.reason ?? 'INIT_INTERNAL' });
+            if (relErr) console.error(`[PaymentService] paiement ${paymentId} non marqué FAILED :`, relErr.message);
             if (!failure) throw err;
             throw new PaymentInputError(failure.message, failure.code, 502);
         }

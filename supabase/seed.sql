@@ -5,38 +5,33 @@
 --               des taux de parrainage selon le CDC V3.0.
 -- ============================================================================
 
--- 1. PACKS D'ABONNEMENT PARTENAIRES (STARTER, BUSINESS, PREMIUM)
-INSERT INTO subscription_plans (code, name, description, price, billing_period, features)
-VALUES 
-    (
-        'STARTER',
-        'Pack Starter',
-        'Idéal pour démarrer et tester la plateforme Event Village.',
-        0.00,
-        'MONTHLY',
-        '{"max_events": 2, "max_products": 10, "commission_rate": 10, "support": "STANDARD"}'::jsonb
-    ),
-    (
-        'BUSINESS',
-        'Pack Business',
-        'Pour les restaurants, traiteurs et organisateurs réguliers.',
-        25000.00,
-        'MONTHLY',
-        '{"max_events": 10, "max_products": 50, "commission_rate": 7, "support": "PRIORITY", "analytics": true}'::jsonb
-    ),
-    (
-        'PREMIUM',
-        'Pack Premium',
-        'Pour les grandes salles, structures événementielles et partenaires majeurs.',
-        50000.00,
-        'MONTHLY',
-        '{"max_events": -1, "max_products": -1, "commission_rate": 5, "support": "VIP", "analytics": true, "custom_branding": true}'::jsonb
-    )
+-- 1. OFFRES DES PARTENAIRES (STARTER, BUSINESS, PREMIUM)
+-- Lot 13a-1 : prix du cahier (§26 : 2 500 / 7 500, 5 000 / 15 000, 10 000 / 30 000 F), avantages et limites ; mêmes
+-- valeurs que la migration 20270125000001_l13a1_offres.sql (qui crée les offres sur un projet neuf).
+INSERT INTO subscription_plans (code, name, description, price, price_quarterly, billing_period, features, benefits,
+                                max_active_events, max_active_products, display_order, is_recommended, is_active)
+VALUES
+    ('STARTER', 'Starter', 'Pour lancer votre activité et vendre vos premiers billets.', 2500, 7500, 'MONTHLY', '{}'::jsonb,
+     '["Votre page professionnelle", "Jusqu’à 3 événements ou offres en ligne", "Jusqu’à 30 produits au catalogue", "Statistiques de vos ventes"]'::jsonb,
+     3, 30, 1, false, true),
+    ('BUSINESS', 'Business', 'Pour les organisateurs et établissements réguliers.', 5000, 15000, 'MONTHLY', '{}'::jsonb,
+     '["Tout ce que propose Starter", "Jusqu’à 10 événements ou offres en ligne", "Jusqu’à 150 produits au catalogue", "Statistiques détaillées par jour"]'::jsonb,
+     10, 150, 2, true, true),
+    ('PREMIUM', 'Premium', 'Pour les grandes structures et les salles très actives.', 10000, 30000, 'MONTHLY', '{}'::jsonb,
+     '["Tout ce que propose Business", "Événements et offres en ligne sans limite", "Produits au catalogue sans limite", "Accompagnement prioritaire"]'::jsonb,
+     NULL, NULL, 3, false, true)
 ON CONFLICT (code) DO UPDATE SET
     name = EXCLUDED.name,
     description = EXCLUDED.description,
     price = EXCLUDED.price,
-    features = EXCLUDED.features;
+    price_quarterly = EXCLUDED.price_quarterly,
+    features = EXCLUDED.features,
+    benefits = EXCLUDED.benefits,
+    max_active_events = EXCLUDED.max_active_events,
+    max_active_products = EXCLUDED.max_active_products,
+    display_order = EXCLUDED.display_order,
+    is_recommended = EXCLUDED.is_recommended,
+    is_active = EXCLUDED.is_active;
 
 -- 2. CONFIGURATION DES TAUX DE PARRAINAGE SELON LE CAHIER DES CHARGES V3.0
 -- Client standard -> Client : N1 = 5%, N2 = 2%, Durée = 12 mois
