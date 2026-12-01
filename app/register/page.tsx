@@ -13,7 +13,7 @@ import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
 import { OtpInput } from '@/components/auth/OtpInput';
 import { PasswordStrengthChecklist, allPasswordCriteriaMet } from '@/components/auth/PasswordStrengthChecklist';
-import { getBrowserClient } from '@/lib/supabase/client';
+import { loadBrowserClient } from '@/lib/supabase/browser';
 import { RegisterStartSchema, RegisterWithCodeSchema, normalizePhoneNumber } from '@/lib/validations/auth';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { safeInternalPath } from '@/lib/auth/safe-redirect';
@@ -323,7 +323,7 @@ export default function RegisterPage() {
                 return;
             }
             // Session posée par le serveur (cookies) : relue par le navigateur, comme après la connexion (LoginForm)
-            const { error: refreshError } = await getBrowserClient().auth.refreshSession();
+            const { error: refreshError } = await (await loadBrowserClient()).auth.refreshSession();
             if (refreshError) {
                 console.error('[RegisterPage] session posée par le serveur illisible dans le navigateur :', refreshError.message);
                 setSignInFailed(true);
@@ -481,7 +481,7 @@ export default function RegisterPage() {
                     {/* ÉTAPE 2 : code reçu et profil */}
                     {step === 'profile' && !created && (
                         <form noValidate onSubmit={handleCreateAccount} className="space-y-5">
-                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-muted px-4 py-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-background px-4 py-2">
                                 <p className="text-sm text-foreground-strong">
                                     Numéro : <span className="whitespace-nowrap font-semibold tabular-nums">{confirmedPhone}</span>
                                 </p>
@@ -597,7 +597,7 @@ export default function RegisterPage() {
                                     aria-expanded={moreOptions}
                                     aria-controls="inscription-options"
                                     onClick={() => setMoreOptions((v) => !v)}
-                                    className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl px-4 text-left text-sm font-semibold text-foreground-strong transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl px-4 text-left text-sm font-semibold text-foreground-strong transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
                                     <span>Plus d’options : code de parrainage</span>
                                     <ChevronDown size={18} aria-hidden="true" className={cn('shrink-0 transition-transform motion-reduce:transition-none', moreOptions && 'rotate-180')} />
