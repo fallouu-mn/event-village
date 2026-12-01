@@ -134,9 +134,12 @@ export default async function HomePage() {
         </Form>
         <nav aria-label="Raccourcis" className="mt-4">
           <ul className="flex flex-wrap gap-2">
+            {/* Lot « Next 16 » : comme les pastilles de catégorie (design 1b), préchargées au toucher seulement. Next 16 précharge
+                chaque adresse avec ses paramètres (cache par segments) : 7 requêtes RSC d'Explorer traitées pendant le chargement
+                de l'accueil (run 972 : 52 requêtes contre 43 sous Next 15, TBT 460 ms contre 260, score 88). */}
             {SHORTCUTS.map((s) => (
               <li key={s.href}>
-                <Link href={s.href} className={CHIP}>{s.label}</Link>
+                <Link href={s.href} prefetch={false} className={CHIP}>{s.label}</Link>
               </li>
             ))}
           </ul>
