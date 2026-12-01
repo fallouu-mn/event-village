@@ -4,7 +4,14 @@ Branche `poids/lot2`, partie de `main` à `e916d008c` (lot « avis » phase 2 d�
 `node_modules` en jonction vers `event-village-recette`. **Non fusionnée.** Aucune migration, aucune dépendance ajoutée,
 montée ni retirée (`package.json` et `package-lock.json` inchangés). Aucune construction locale : la CI construit.
 
-> **État : terminé, non fusionné.** **Run complet 877 (`a813aaea3`, `main` 28e428dab fusionné) entièrement vert** :
+> **État (01/12) : ARRÊT avant la fusion, non fusionné.** Recherche de la cause des rouges du run 930 en deux tentatives
+> (§ 14.4) : cause trouvée et corrigée pour la fumée (code dynamique abandonné à l'arrivée de la session), non trouvée
+> pour la capture du billet en vignette → **repli sur l'option B** (annonce dès l'effet, code du run 911). Run complet
+> **958** : tout vert sauf la capture « pilotage » (permise) et le test responsive du 13c-1 « inscription pro avec code »
+> (déjà rouge sur `main` au run 928), rouge deux fois (955, 958) → arrêt, décision attendue. L'option A reviendra, avec
+> sa cause corrigée, après Next 16.
+>
+> **État précédent : terminé, non fusionné.** **Run complet 877 (`a813aaea3`, `main` 28e428dab fusionné) entièrement vert** :
 > 669/669 suites (4 lots), typecheck, lint, e2e de toutes les phases (783 captures, fumée, terrain dont le n° 13 « réseau
 > coupé », PWA, déconnexion, connexion-course, recette), contrôle responsive 198 résultats / 0 défaut et 0 erreur
 > d'hydratation, budgets, mesure mobile **97 / 94 / 96** dès la tentative 1. Deux runs complets rouges avant lui (870, 874),
@@ -577,3 +584,109 @@ la consigne (« pour tout autre rouge : arrête-toi »). Pistes à examiner en p
 autre compte (`clearOfflineStoreOfOtherAccount`, appelé à chaque changement du compte connecté) face à la
 synchronisation des billets hors ligne, et le nouvel état « session pas encore connue » vu par Mes billets.
 
+### 14.4 Recherche de la cause des rouges du run 930 (deux tentatives), puis repli sur l'option B
+
+**Décision de Fallou (30/11)** : reproduire les trois rouges nouveaux du run 930, en runs rapides limités à ces tests,
+avec traces et journal ; comparer `f817227c1` (run 923, verts) et l'option A (`930918397`, `0692639a4`) ; deux
+tentatives au plus, puis repli sur l'option B si la cause n'est pas trouvée.
+
+**Banc** (branches jetables `poids/repro-a` = option A, `poids/repro-b` = `f817227c1`, supprimées depuis, avec leur
+worktree) : job « perf » remplacé par une seule étape qui lance le terrain n° 1, la capture `billet-vignette-hors-ligne`
+et la fumée, avec le journal du navigateur ; à la tentative 2, journal réseau du client (code dynamique, codes hors
+ligne, `/api/tickets`, `/api/auth/me`, jeton présent ou non), attente du code dynamique bornée à 90 s avec relevé de Mes
+billets, fumée répétée trois fois.
+
+| Run | Branche | Terrain n° 1 | Capture (clair et sombre) | Fumée |
+|---|---|---|---|---|
+| 939 | option A | vert | non lancée (filtre coupé par npm) | verte |
+| 940 | `f817227c1` | vert | non lancée | **rouge, étape 5, 20 min** |
+| 946 | `f817227c1` | vert | **verte** (2/2) | **rouge, étape 5, 20 min** (répétition 3 ; les répétitions 1 et 2 tombent à l'étape 1 sur un titre en double, sans rapport) |
+| 947 | option A | vert | **verte** (2/2) | **rouge, étape 5, 20 min** (idem) |
+
+(941 et 942 : lancés par erreur en runs complets — lignes du mode rapide oubliées dans le message —, annulés par la
+poussée suivante.)
+
+**Fumée, étape 5 : cause trouvée.** Journal réseau du run 947 : le test attend la réponse réussie du code dynamique du
+billet acheté (`waitForResponse`, sans limite) puis lit son corps. La liste de Mes billets arrive avec la page, avant
+l'annonce de la session (faite après l'affichage, à `load` au 923 comme à `DOMContentLoaded` dans l'option A) : la
+première carte demande son code tout de suite, sans jeton (`t=8680`). La session arrive 130 ms plus tard ; le cycle du
+code dynamique de la carte dépendait du jeton et du compte (`[id, showCode, isTransferLocked, accessToken, userId,
+started]`) : il est relancé, une seconde demande part avec le jeton (`t=8809`), la première est abandonnée — sa réponse
+arrive la première (`t=8813`, 200) mais la page ne lit jamais son corps. Playwright attend ce corps sans fin : 20 min,
+puis `browserContext.close` en erreur. Ce n'est donc pas l'option A : c'est l'annonce faite après l'affichage, présente
+dans les deux versions (même rouge sur `f817227c1` aux runs 940 et 946). Les trois pistes de la consigne ont été
+écartées : l'effacement des billets d'un autre compte ne s'applique pas (même compte), la synchronisation des billets
+hors ligne n'attend pas une session déjà connue, aucun bouton de Mes billets n'est resté « en cours » ou désactivé
+(relevés : `busy 0`, `wait 0`).
+
+**Correction à la racine** (`c9219dd4c`, `components/tickets/TicketCard.tsx`) : le jeton et le compte sont lus au moment
+de chaque demande (références) ; le cycle du code dynamique ne dépend plus de la session (`[id, showCode,
+isTransferLocked, started]`). L'arrivée ou le renouvellement de la session ne relance plus le cycle et n'abandonne plus de
+demande : la suivante part avec le jeton courant (le cookie de session suffit à la première). Une demande en moins à
+chaque ouverture de Mes billets (quota du code dynamique : 60 par minute et par compte). Écouteur d'AuthProvider intact.
+
+**Preuve** :
+- `tests/schema/poids2-code-vivant.test.ts` (nouveau) : dépendances du cycle sans jeton ni compte, lecture par
+  références ; 2/2 sur la correction, 0/2 sur l'ancien code (vérifié localement).
+- e2e `terrain.spec.ts` n° 17 (nouveau) : première réponse du code dynamique retenue 3,5 s pour que la session arrive à
+  coup sûr pendant la demande ; une seule demande pour ce billet pendant la première, chaque réponse lue jusqu'au bout.
+  **Sans la correction** (run 952, option A) : **deux demandes** pour le même billet pendant la demande retenue (sans
+  jeton, puis avec jeton) — le défaut. Le test y tombait sur une assertion d'ordre mal écrite (il comparait l'arrivée
+  de la session à la réponse de la seconde demande, arrivée avant celle de la demande retenue) : corrigée depuis (la
+  réponse prise est celle de la demande retenue). **Avec la correction** (run 953) : une demande, sans jeton ; session
+  connue 1 859 ms après, réponse 3 524 ms après ; vert.
+
+**Run complet de l'option A corrigée : 953** (`7afd35e43`, `main` aa1742cf3 fusionné) — fumée **verte**, terrain n° 1
+**vert**, n° 17 vert, suites 4 lots vertes, responsive vert, mesure mobile valide dès la tentative 1. **Un seul rouge,
+hors de la liste permise** : capture `billet-vignette-hors-ligne` mobile **clair** — de nouveau « lot hors ligne du
+billet en vignette jamais enregistré en 60 s » (comme au 930) ; la même capture en **sombre**, plus tard dans le même
+run, est verte, et elle est verte seule (946, 947). Au moment de l'échec, même le premier billet du carrousel affiche
+« Ouvrez ce billet avec du réseau avant d'arriver » (lot absent, téléchargement terminé sans succès) ; aucun avertissement
+`[hors-ligne]` n'est publié pour cette capture, et la route des codes hors ligne ne journalise pas ses refus (quota :
+12 par billet et 60 par compte par heure, partagés par les captures du client qui tournent avant elle). **Cause non
+établie après les deux tentatives.**
+
+**Repli sur l'option B** (`25aecb81c`), comme prévu :
+- annonce de la session dès l'effet, c'est-à-dire le code du run 911 (`50de92fee`) : `lib/auth/auth-state.ts`,
+  `lib/auth/session-signal.ts` et `components/providers/AuthProvider.tsx` sont **identiques** à leur état du 911
+  (`git diff 50de92fee` vide sur `lib/auth`, `lib/supabase`, `components/providers`) ; correctifs T1 à T4 et décision
+  T3 gardés (ils y sont) ;
+- option A retirée en entier : trois états, `waitForSession`, repère `data-ev-session`, `hooks/useSessionGate.ts`, les
+  neuf gestes, les places réservées de la coquille, l'inscription partenaire (seul le diff de l'option A est retiré, main
+  ayant changé ce fichier depuis), règles CSS ; tests `poids2-gestes` et e2e terrain n° 15 et 16 retirés ;
+  `poids2-supabase` revenu à son état du 911 (test du lot modifié puis rendu, signalé) ;
+- gardé : la correction du code dynamique et ses tests (n° 17 adapté : sans `data-ev-session`, la session est repérée à
+  la première lecture du profil avec le jeton, `/api/auth/me`) — le défaut existe aussi avec l'annonce dès l'effet (les
+  effets des cartes passent avant celui du fournisseur de session) ;
+- `main` fusionné dans la branche avant (`7afd35e43`, lot 13-0 bis ; conflit de `verify.yml` réglé en gardant `poids/**`
+  et `cv/**`).
+
+**L'option A reviendra, avec sa cause corrigée, après Next 16** : le rouge de la capture du billet en vignette reste à
+expliquer (journaliser les refus de `/api/tickets/[id]/offline-codes` et les sorties de `downloadIfNeeded` dans cette
+capture serait le premier pas).
+
+**Run complet de l'option B** : **955** (`25aecb81c`) puis **958** (`8933d50db`) — **ROUGE, ARRÊT SANS FUSION.**
+
+- 955 : suites 4 lots vertes, typecheck, lint, budgets, mesure mobile valide (tentative 1) ; e2e : fumée **verte**,
+  terrain n° 1 **vert**, capture `billet-vignette-hors-ligne` **verte** en clair et en sombre ; rouges : capture
+  `pilotage-apercu` (permise), **e2e terrain n° 17 (mon test)** — avec l'annonce dès l'effet la session est connue 63 ms
+  *avant* la première demande du code, qui part déjà avec le jeton : l'assertion « première demande sans jeton » tombait.
+  Test rendu indépendant de cet ordre (`8933d50db`, invariant gardé : une seule demande du même code à la fois pendant la
+  demande retenue, chaque réponse lue jusqu'au bout ; signalé). Et le contrôle responsive (ci-dessous).
+- 958 : suites 4 lots vertes, typecheck, lint ; e2e : tout vert (fumée, terrain dont n° 17 : une demande, réponse lue ;
+  capture du billet en vignette verte en clair et en sombre ; recette verte, sans n° 418 sur Explorer) **sauf** la capture
+  `pilotage-apercu` sombre (permise) ; budgets : / 152 950, fiche 161 348, Mes billets 176 868, scanner 162 081, hors
+  ligne 151 680, Explorer 163 628 octets ; mesure mobile **96 / 94 / 96** (tentative 1, valide) ; contrôle responsive
+  200 résultats, 0 défaut — mais **un test rouge** :
+
+| Run | Test | Erreur | Statut |
+|---|---|---|---|
+| 955 | `lot13c1.responsive.spec.ts:87` « portefeuille (deux boutons) et inscription pro avec code · **clair** » | `locator('#partenaire-code-invitation') resolved to 2 elements` sur `/partner/register?ref=…` | hors de la liste permise |
+| 958 | même test, **sombre** | même erreur (premier champ rempli avec le code, second vide : page doublée après une hydratation ratée) | **même rouge de nouveau → arrêt** |
+
+Ce test est celui du lot 13c-1 ; la page `app/partner/register/page.tsx` est **identique à `main`** sur la branche
+(`git diff origin/main` vide). Le même test était rouge sur le run complet 928 du lot 13-0 bis (thème sombre), accepté
+par Fallou à cette fusion comme « famille de l'erreur d'hydratation de Next 15, hors du lot ». Il n'est pas dans la liste
+des rouges permis pour ce lot (n° 418 d'Explorer, capture « pilotage ») : conformément à la consigne, rien n'est relancé
+de plus ni fusionné. **Décision attendue** : accepter ce rouge comme celui du 928 (la fusion se fait alors telle quelle,
+sur `8933d50db`, run 958), ou autre.
