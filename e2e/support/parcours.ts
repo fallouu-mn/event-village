@@ -296,11 +296,20 @@ export async function restoreSetting(key: string, value: unknown, superadminId: 
  * Boîte d'envoi vidée par la vraie route (Bearer CRON_SECRET, adaptateurs de l'application pointés sur les faux services),
  * passages répétés jusqu'à ce qu'aucune ligne due ne reste. Même hôte que run-e2e.mjs : le serveur écoute sur 127.0.0.1.
  */
+/**
+ * Lot « Next 16 » (runs 975 et 977 : « 2 lignes dues après le passage de la vraie route ») : heure de départ du dernier passage
+ * de la vraie route qui n'a plus rien trouvé. Toute ligne due à cette heure aurait dû partir ; une ligne dont l'échéance tombe
+ * APRÈS (rappel planifié, nouvel essai) n'était pas due, et le script des invariants, lancé quelques secondes plus tard, la
+ * trouve due sans qu'il y ait de faute : il reçoit cette heure (EV_OUTBOX_DRAINED_AT) pour les distinguer.
+ */
+let lastEmptyPassAt: string | null = null;
+
 export async function drainOutbox(what: string): Promise<number> {
     const secret = process.env.CRON_SECRET;
     if (!secret) throw new Error(`CRON_SECRET absente de ${e2eConfig().envFile} : la vraie route de l’envoyeur est protégée`);
     let total = 0;
     for (let i = 0; i < 30; i++) {
+        const passStartedAt = new Date().toISOString();
         const res = await fetch(`http://127.0.0.1:${new URL(APP_URL).port}/api/cron/notifications-dispatch`, { method: 'GET', headers: { authorization: `Bearer ${secret}` } });
         const text = await res.text();
         if (res.status !== 200) throw new Error(`${what} : route de l’envoyeur, HTTP ${res.status} ${text.slice(0, 300)}`);
@@ -313,7 +322,8 @@ export async function drainOutbox(what: string): Promise<number> {
         const claimed = Number(report.claimed);
         if (!Number.isInteger(claimed)) throw new Error(`${what} : réponse de l’envoyeur sans « claimed » : ${text.slice(0, 300)}`);
         if (claimed === 0) {
-            console.log(`[e2e][recette] ${what} : ${total} ligne(s) envoyée(s) par la vraie route`);
+            lastEmptyPassAt = passStartedAt;
+            console.log(`[e2e][recette] ${what} : ${total} ligne(s) envoyée(s) par la vraie route (dernier passage à vide : ${passStartedAt})`);
             return total;
         }
         total += claimed;
@@ -328,10 +338,12 @@ const INVARIANTS_SCRIPT = path.join('scripts', 'e2e', 'invariants-run.ts');
  * ne trouver aucune ligne due, ses faux adaptateurs l'enverraient dans le vide. Journaux [INVARIANT-…] recopiés dans e2e.log.
  */
 export async function assertInvariants(label: string): Promise<void> {
+    lastEmptyPassAt = null;
     await drainOutbox(`avant les invariants ${label}`);
+    if (!lastEmptyPassAt) throw new Error(`[e2e][recette] invariants ${label} : heure du dernier passage à vide inconnue`);
     e2eConfig(); // .env.e2e chargé et URL locales vérifiées avant de lancer le script
     const r = spawnSync(process.execPath, ['--import', 'tsx', '--import', './tests/helpers/env.ts', INVARIANTS_SCRIPT, label], {
-        cwd: process.cwd(), env: { ...process.env, EV_ENV_FILE: E2E_ENV_FILE }, encoding: 'utf8', timeout: 180_000, maxBuffer: 16 * 1024 * 1024,
+        cwd: process.cwd(), env: { ...process.env, EV_ENV_FILE: E2E_ENV_FILE, EV_OUTBOX_DRAINED_AT: lastEmptyPassAt }, encoding: 'utf8', timeout: 180_000, maxBuffer: 16 * 1024 * 1024,
     });
     if (r.error) throw new Error(`[e2e][recette] ${INVARIANTS_SCRIPT} ${label} : ${r.error.message}`);
     const out = (r.stdout ?? '').trim().split(/\r?\n/).filter(Boolean);
