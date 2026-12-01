@@ -5,6 +5,29 @@ Branche `deps/next16`, depuis main `7fd5f0de1`, main `7f407a437` fusionné le 01
 
 > **Reprise du 01/12 terminée : run complet 979 entièrement vert.** Next 16.4.6 en webpack, six budgets tenus, mesure ≥ 90 sur les trois pages, 0 erreur d'hydratation sur 4 runs de stress. Pas de fusion. Détail : § « Reprise du 01/12 ». Les sections suivantes (« À lire en premier » à « Reprise ») sont celles de l'arrêt du 28/11, gardées telles quelles ; les chiffres à jour sont dans la section de la reprise.
 
+## Fusion du 01/12
+
+Feu vert de Fallou. main n'avait pas bougé depuis `7f407a437` (fusion sans conflit, aucune migration nouvelle : manifeste
+inchangé). Commit de fusion : [[FUSION_COMMIT]]. Runs : [[FUSION_RUNS]].
+
+Budgets JS appliqués (`scripts/js-budget.json`, poids sous Next 16 au run 979 + 10 000 octets ; rien d'autre relevé) :
+
+| Route | Avant | Après |
+| --- | ---: | ---: |
+| `/` | 226 342 | **192 591** |
+| `/events/[id]` | 233 316 | **200 991** |
+| `/tickets` | 250 417 | **216 327** |
+| `/controller/scanner` | 234 911 | **200 702** |
+| `/billet/hors-ligne` | 224 268 | **190 972** |
+| `/explore` | 235 712 | **203 000** |
+
+`tests/schema/design1c-scanner` (« budget du scanner non relevé ») attend désormais 200 702 (égalité stricte, valeur plus
+basse). CLAUDE.md § 6 : Next 16.4.6 en webpack, procédure `db push` du CLI 3.4.0, fin de l'étape « retirer `[inbucket]` ».
+
+**Pour plus tard** : le champ « Rechercher un événement » d'Explorer compté en double juste après le chargement (4 relevés
+aux runs 977 et 979, sans erreur, seul une fois la page hydratée ; 2 sans segment caché du flux, cause non établie) : à
+reprendre avec l'option A du lot poids 2 (annonce de la session après l'hydratation), trace Playwright à l'appui.
+
 ## Reprise du 01/12 (après le lot « poids 2 »)
 
 **Terminé, non fusionné.** Run complet **979** (`091155816`, id 46629551814) **entièrement vert** :
