@@ -65,7 +65,9 @@ interface Screen {
 /** Écrans du contrat O5 (fichiers d'après la découverte du lot 5, section 4.1, et les contrats G et I). */
 const SCREENS: Screen[] = [
     { label: 'catalogue', file: 'app/explore/page.tsx', tables: ['public_event_state'], isPublic: true, indicator: true },
-    { label: 'accueil', file: 'app/page.tsx', tables: ['public_event_state'], isPublic: true, indicator: true },
+    // Accueil A : l'accueil garde son abonnement, mais n'affiche plus « En direct » (état de la connexion, lu comme « événement
+    // en direct » par le public) ; attente modifiée, signalée au rapport docs/accueil-a-rapport.md, et vérifiée à l'inverse plus bas
+    { label: 'accueil', file: 'app/page.tsx', tables: ['public_event_state'], isPublic: true, indicator: false },
     { label: 'page événement', file: 'app/events/[id]/page.tsx', tables: ['public_event_state', 'public_category_stock'], filter: 'event_id=eq.', isPublic: true, indicator: true },
     { label: 'Mes billets', file: 'app/tickets/TicketsView.tsx', tables: ['tickets', 'notifications'], filter: 'user_id=eq.', indicator: true },
     { label: 'cloche des notifications', file: BELL, tables: ['notifications'], indicator: false },
@@ -360,6 +362,13 @@ describe('Écrans du contrat O5 : un seul hook partagé', () => {
             }
         });
     }
+
+    test('Accueil A : aucun indicateur « En direct » sur l’accueil, abonnement gardé', () => {
+        const files = closure('app/page.tsx', [BELL]);
+        const withIndicator = files.filter((f) => f.imports.includes(INDICATOR)).map((f) => f.rel);
+        assert.deepEqual(withIndicator, [], 'l’accueil ne monte plus LiveIndicator');
+        assert.ok(files.some((f) => f.rel === 'app/_accueil/HomeLive.tsx' && f.imports.includes(HOOK)), 'HomeLive garde useRealtimeRefresh');
+    });
 
     test('la cloche ne lit plus la colonne inexistante notifications.is_read', () => {
         const src = source(BELL);

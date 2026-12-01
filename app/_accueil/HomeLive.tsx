@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { LiveIndicator } from '@/components/ui/LiveIndicator';
 import { emitCatalogSignal } from '@/components/events/catalogSignal';
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh';
 import { usePageSettled } from '@/hooks/usePageSettled';
@@ -17,6 +16,9 @@ const REFRESH_MIN_INTERVAL_MS = 61_000;
  * fois par minute, la page étant régénérée toutes les 60 s ; un signal reçu entre-temps est rejoué à l'échéance) et
  * « Près de chez vous » se relit (emitCatalogSignal). Le premier signal, envoyé à la connexion, est ignoré : la page vient
  * d'être servie.
+ *
+ * Accueil A : plus d'indicateur « En direct » à l'écran (il décrivait l'état de la connexion, qu'un visiteur lisait comme
+ * « événement en direct ») ; l'abonnement et la relecture restent identiques.
  */
 export function HomeLive() {
   const router = useRouter();
@@ -48,12 +50,12 @@ export function HomeLive() {
 
   // Design 1b (décision du 18/11) : abonnement ouvert une fois la page chargée et le téléphone libre
   const settled = usePageSettled();
-  const { status } = useRealtimeRefresh({
+  useRealtimeRefresh({
     channelKey: 'accueil-public',
     subscriptions: [{ table: 'public_event_state' }],
     onSignal,
     enabled: settled,
   });
 
-  return <LiveIndicator status={status} />;
+  return null;
 }
