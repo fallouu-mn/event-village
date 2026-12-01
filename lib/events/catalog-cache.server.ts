@@ -1,4 +1,4 @@
-import { unstable_cache } from 'next/cache';
+import { invalidationSafeCache } from '@/lib/cache/invalidation-safe-cache.server';
 import type { CatalogEventDto } from '@/lib/events/catalog.server';
 import { readCatalogEvents } from '@/lib/events/catalog-read.server';
 
@@ -11,7 +11,9 @@ import { readCatalogEvents } from '@/lib/events/catalog-read.server';
 /** Durée du cache des pages publiques (secondes). */
 export const PUBLIC_REVALIDATE_SECONDS = 60;
 
-const cachedRead = unstable_cache(readCatalogEvents, ['catalogue-public', 'v2'], { revalidate: PUBLIC_REVALIDATE_SECONDS, tags: ['catalogue-public'] });
+// Lot « Next 16 » (carte B, runs 918 et 962) : jamais une lecture antérieure à la dernière invalidation (forme des entrées
+// changée : clé v3)
+const cachedRead = invalidationSafeCache(readCatalogEvents, ['catalogue-public', 'v3'], { revalidate: PUBLIC_REVALIDATE_SECONDS, tags: ['catalogue-public'] });
 
 /**
  * Catalogue mis en cache 60 s pour les pages serveur. Les événements terminés depuis la lecture sont retirés à chaque
