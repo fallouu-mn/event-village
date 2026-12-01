@@ -101,3 +101,15 @@ Chaque contre-vérification vérifie donc à la main, pour le lot : chaque entr�
 `EXECUTE` inscrits ; les écritures TypeScript nouvelles (y compris par variable ou en deux temps) ; les déclencheurs
 nouveaux sur des tables ordinaires ; les fonctions nouvelles proches d'une fonction d'argent ; l'ajout au manifeste dans le
 commit de fusion.
+
+## 6. Pile et déploiement (depuis la fusion du lot « Next 16 », 01/12/2026)
+
+- Next **16.4.6**, React 19.3, construction **webpack** (`next build --webpack`, `next dev --webpack` : Turbopack ignore la
+  fonction `webpack` de `next.config.mjs` et cassait la connexion). Budgets JS : `scripts/js-budget.json` (poids sous Next 16
+  + 10 000 octets par route, décision du 01/12), jamais relevés sans décision.
+- Une route ne compresse jamais elle-même sa réponse : Next 16 retire `Content-Encoding` des réponses de route et compresse
+  lui-même (`compress: true`).
+- Migrations sur un projet hébergé : CLI Supabase **3.4.0**, procédure de `docs/deploiement-projet-neuf.md` § 3 septies
+  (`config validate`, `migration list --remote`, `db push --remote --dry-run`, `db push --remote`). **Plus aucune retouche
+  de `supabase/config.toml`** : l'étape « retirer `[inbucket]` » est finie (`[local_smtp]`). Sans `--remote`, le CLI 3.x vise
+  la base LOCALE.

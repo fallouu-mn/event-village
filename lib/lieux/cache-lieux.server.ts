@@ -12,8 +12,9 @@ import { revalidateTag } from 'next/cache';
  */
 export const PLACES_CACHE_TAG = 'lieux-publics';
 
+// Lot « Next 16 » : { expire: 0 } = comportement de revalidateTag(t) en Next 15 (aucun contenu périmé servi).
 /** Rend la liste de ce qui a été invalidé (`tag:lieux-publics`), vide hors du serveur Next. */
-export function invalidatePublicPlaces(why: string, tag: (t: string) => void = (t) => revalidateTag(t)): string[] {
+export function invalidatePublicPlaces(why: string, tag: (t: string) => void = (t) => revalidateTag(t, { expire: 0 })): string[] {
     try {
         tag(PLACES_CACHE_TAG);
         return [`tag:${PLACES_CACHE_TAG}`];

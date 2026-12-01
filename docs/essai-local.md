@@ -46,7 +46,7 @@ cd $HOME\Documents\event-village
 3. **L'outil Supabase.** Rien à installer : il se lance par `npx`, à la version exacte des contrôles automatiques. Essayez :
 
    ```powershell
-   npx supabase@2.122.0 --version
+   npx supabase@3.4.0 --version
    ```
 
 4. **cloudflared**, seulement pour les essais au téléphone (section 9). Téléchargez [cloudflared-windows-amd64.exe](https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe), renommez-le `cloudflared.exe` et placez-le dans le dossier `Documents`. Si `winget` existe sur votre PC, `winget install --id Cloudflare.cloudflared` convient aussi : vous écrirez alors `cloudflared` au lieu de `.\cloudflared.exe`.
@@ -66,25 +66,25 @@ Votre **référence de projet** est la suite de lettres au début de l'adresse S
 1. Connectez l'outil à votre compte. Le navigateur s'ouvre.
 
    ```powershell
-   npx supabase@2.122.0 login
+   npx supabase@3.4.0 login
    ```
 
 2. Reliez le dossier au projet. Remplacez `VOTRE_REFERENCE` par la référence, **sans rien ajouter autour** : ni chevrons, ni guillemets. PowerShell refuse `<` et `>` dans une commande. Le mot de passe de la base peut être demandé. L'outil peut encore afficher l'ancien nom `event-village-prod` : c'est le même projet, seule la référence compte.
 
    ```powershell
-   npx supabase@2.122.0 link --project-ref VOTRE_REFERENCE
+   npx supabase@3.4.0 link --project-ref VOTRE_REFERENCE
    ```
 
 3. Comparez l'historique. Les colonnes Local et Remote doivent être identiques jusqu'à `20261109000012`. Seules les onze lignes `20261110…` n'ont rien dans la colonne Remote (dix si la migration 1 est déjà passée).
 
    ```powershell
-   npx supabase@2.122.0 migration list --linked
+   npx supabase@3.4.0 migration list --remote
    ```
 
 4. Demandez la liste de ce qui serait appliqué, sans rien appliquer :
 
    ```powershell
-   npx supabase@2.122.0 db push --linked --dry-run
+   npx supabase@3.4.0 db push --remote --dry-run
    ```
 
    La liste doit contenir **exactement** ces onze fichiers, dans cet ordre (sans le premier si la migration 1 est déjà passée) :
@@ -110,7 +110,7 @@ Votre **référence de projet** est la suite de lettres au début de l'adresse S
 6. Appliquez. Confirmez par `y` si l'outil le demande. Des avis « … does not exist, skipping » peuvent s'afficher : ils sont normaux. Aucune ligne `NOTICE` n'est à recopier pour ce lot.
 
    ```powershell
-   npx supabase@2.122.0 db push --linked
+   npx supabase@3.4.0 db push --remote
    ```
 
 7. Contrôlez dans **SQL Editor** : les contrôles « après » de `docs/deploiement-projet-neuf.md`, section 3 sexies, une requête à la fois. Au minimum :
@@ -169,11 +169,11 @@ Votre **référence de projet** est la suite de lettres au début de l'adresse S
 ```powershell
 git worktree add ..\event-village-m01 bcb1d3da
 cd ..\event-village-m01; git checkout 6796ecf0 -- supabase/migrations/20261110000001_lot9ter_rls.sql; findstr /C:"users_select_policy" supabase\migrations\20261110000001_lot9ter_rls.sql
-npx supabase@2.122.0 link --project-ref VOTRE_REFERENCE
-npx supabase@2.122.0 db push --linked --dry-run
+npx supabase@3.4.0 link --project-ref VOTRE_REFERENCE
+npx supabase@3.4.0 db push --remote --dry-run
 ```
 
-La deuxième ligne remet dans ce dossier la version finale de la migration 1 : celle du commit `bcb1d3da` n'a pas encore la réécriture de `users_select_policy` (ajoutée ensuite, `cf119f51`), sans laquelle le temps réel des billets et des notifications prend plusieurs secondes de retard. `findstr` doit afficher au moins une ligne ; sinon, arrêtez-vous. Le `--dry-run` doit lister **un seul** fichier, `20261110000001_lot9ter_rls.sql`. Sinon, arrêtez-vous. Lancez alors le contrôle « 1 » d'avant (`docs/deploiement-projet-neuf.md`, section 3 sexies), puis `npx supabase@2.122.0 db push --linked`, puis le contrôle « 1 » d'après (0 ligne). Revenez dans le dossier du projet (`cd $HOME\Documents\event-village`), lancez `npm run essai:fiche-partenaire` (étape 9) et retirez le second dossier : `git worktree remove ..\event-village-m01`. Les dix autres migrations suivront par les étapes 1 à 10 ci-dessus. N'appliquez jamais la migration à la main dans **SQL Editor**.
+La deuxième ligne remet dans ce dossier la version finale de la migration 1 : celle du commit `bcb1d3da` n'a pas encore la réécriture de `users_select_policy` (ajoutée ensuite, `cf119f51`), sans laquelle le temps réel des billets et des notifications prend plusieurs secondes de retard. `findstr` doit afficher au moins une ligne ; sinon, arrêtez-vous. Le `--dry-run` doit lister **un seul** fichier, `20261110000001_lot9ter_rls.sql`. Sinon, arrêtez-vous. Lancez alors le contrôle « 1 » d'avant (`docs/deploiement-projet-neuf.md`, section 3 sexies), puis `npx supabase@3.4.0 db push --remote`, puis le contrôle « 1 » d'après (0 ligne). Revenez dans le dossier du projet (`cd $HOME\Documents\event-village`), lancez `npm run essai:fiche-partenaire` (étape 9) et retirez le second dossier : `git worktree remove ..\event-village-m01`. Les dix autres migrations suivront par les étapes 1 à 10 ci-dessus. N'appliquez jamais la migration à la main dans **SQL Editor**.
 
 ---
 

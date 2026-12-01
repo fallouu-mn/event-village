@@ -174,7 +174,8 @@ describe('lectures du code', () => {
         assert.match(src, /\.eq\('status', 'PUBLIE'\)/);
         assert.match(src, /\.not\('latitude', 'is', null\)/);
         assert.match(src, /\.not\('longitude', 'is', null\)/);
-        assert.match(src, /unstable_cache\(readMapEntries,[^\n]*tags:\s*\['catalogue-public'\]/);
+        // Lot « Next 16 » (carte B) : unstable_cache sous la garde des invalidations (lib/cache/invalidation-safe-cache.server.ts)
+        assert.match(src, /invalidationSafeCache\(readMapEntries,[^\n]*tags:\s*\['catalogue-public'\]/);
         assert.doesNotMatch(src, /description|phone|email|user_id|partner_id/, 'aucune colonne de contact ni identifiant de partenaire lu');
     });
 

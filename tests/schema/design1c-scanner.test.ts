@@ -40,7 +40,9 @@ describe('design 1c — scanner', () => {
 
     test('budget JavaScript du scanner non relevé', () => {
         const budget = JSON.parse(read('scripts/js-budget.json')) as Record<string, number>;
-        assert.equal(budget['/controller/scanner'], 234911);
+        // Lot « Next 16 » (fusion du 01/12, décision de Fallou) : budget ramené au poids mesuré sous Next 16 + 10 000 octets
+        // (190 702 au run 979) ; jamais relevé (234 911 avant)
+        assert.equal(budget['/controller/scanner'], 200702);
     });
 
     test('paysage : variante « paysage », caméra et commandes côte à côte, caméra limitée à la hauteur de l’écran', () => {

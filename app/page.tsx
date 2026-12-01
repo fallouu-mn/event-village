@@ -110,7 +110,9 @@ export default async function HomePage() {
           Concerts, festivals, soirées et rencontres&nbsp;: choisissez votre place, payez avec Wave ou Orange Money et présentez
           votre billet à l’entrée.
         </p>
-        <Form action="/explore" role="search" className="mt-5 flex max-w-xl gap-2">
+        {/* Lot « Next 16 » : next/form précharge son action à l'affichage ; Next 16 en fait deux requêtes RSC traitées par le
+            cache par segments pendant le chargement (run 977). Préchargée à l'envoi seulement, comme les autres liens. */}
+        <Form action="/explore" prefetch={false} role="search" className="mt-5 flex max-w-xl gap-2">
           <label htmlFor="accueil-recherche" className="sr-only">Rechercher un événement</label>
           <div className="relative min-w-0 flex-1">
             <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -133,9 +135,12 @@ export default async function HomePage() {
         </Form>
         <nav aria-label="Raccourcis" className="mt-4">
           <ul className="flex flex-wrap gap-2">
+            {/* Lot « Next 16 » : comme les pastilles de catégorie (design 1b), préchargées au toucher seulement. Next 16 précharge
+                chaque adresse avec ses paramètres (cache par segments) : 7 requêtes RSC d'Explorer traitées pendant le chargement
+                de l'accueil (run 972 : 52 requêtes contre 43 sous Next 15, TBT 460 ms contre 260, score 88). */}
             {SHORTCUTS.map((s) => (
               <li key={s.href}>
-                <Link href={s.href} className={CHIP}>{s.label}</Link>
+                <Link href={s.href} prefetch={false} className={CHIP}>{s.label}</Link>
               </li>
             ))}
           </ul>
