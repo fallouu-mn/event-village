@@ -507,6 +507,9 @@ for (const theme of THEMES) {
             const target = await ec.path();
             const failures: string[] = [];
             let loads = 0;
+            // Relevé (sans verdict) juste après « load » : élément repère en double dont une copie est dans un segment caché du
+            // flux (révélation groupée de React 19.3, voir e2e/lot13c1.responsive.spec.ts, streamRevealed)
+            const transient: string[] = [];
             for (const role of ec.roles) {
                 const context = role === 'anonyme' ? await openAnonymousContext(browser, testInfo, theme) : await openRoleContext(browser, testInfo, role, theme);
                 try {
@@ -523,6 +526,11 @@ for (const theme of THEMES) {
                             if (first) await p.goto(target, { waitUntil: 'load' });
                             else await p.reload({ waitUntil: 'load' });
                             first = false;
+                            const early = await ec.single.count(p);
+                            if (early > 1) {
+                                const hiddenSegments = await p.evaluate(() => document.querySelectorAll('div[hidden][id^="S:"]').length);
+                                transient.push(`${width} px (${role}) série ${round} : ${early} ${ec.single.label} juste après « load », ${hiddenSegments} segment(s) caché(s) du flux`);
+                            }
                             await waitHydrated(p, ec.ready);
                             loads += 1;
                             const errors = watch.since(mark);
@@ -538,7 +546,7 @@ for (const theme of THEMES) {
                     await context.close();
                 }
             }
-            console.log(`[hydratation] cas précis · ${ec.id} · ${theme} : ${loads} chargements, ${failures.length} en échec`);
+            console.log(`[hydratation] cas précis · ${ec.id} · ${theme} : ${loads} chargements, ${failures.length} en échec, ${transient.length} doublon(s) passager(s) juste après « load »${transient.length ? `\n  ${transient.join('\n  ')}` : ''}`);
             for (const f of failures) console.log(`[hydratation] ÉCHEC ${f}`);
             expect(failures, `erreurs d'hydratation, cas précis ${ec.id} (${theme})`).toEqual([]);
         });
