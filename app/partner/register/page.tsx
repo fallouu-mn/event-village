@@ -118,6 +118,7 @@ export default function PartnerRegisterPage() {
   const [activities, setActivities] = useState<string[]>(['ORGANISATEUR']);
   const [ninea, setNinea] = useState('');
   const [rccm, setRccm] = useState('');
+  const [optionalNotifs, setOptionalNotifs] = useState(false);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
@@ -227,6 +228,7 @@ export default function PartnerRegisterPage() {
       referralCode: normalizeReferralCode(referralCode) || undefined,
       acceptTerms,
       adult,
+      optionalNotifications: optionalNotifs,
     };
 
     // 1. Tout le formulaire, pièces comprises, avant le moindre envoi.
@@ -688,6 +690,12 @@ export default function PartnerRegisterPage() {
             </label>
             {fieldErrors.adult && <p className="text-sm font-medium text-danger-text">{fieldErrors.adult}</p>}
           </fieldset>
+
+          {/* Lot « Légal B » (G16, Q19) : avis facultatifs coupés sans accord ; case jamais cochée d'avance */}
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-foreground">
+            <input type="checkbox" checked={optionalNotifs} onChange={(e) => setOptionalNotifs(e.target.checked)} className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-input accent-primary" data-testid="partenaire-avis-facultatifs" />
+            <span>Recevoir aussi les avis facultatifs : premières ventes, catégories complètes, résumé du matin (modifiable à tout moment dans votre profil).</span>
+          </label>
 
           <p className="text-sm text-muted-foreground">Un code vous est d’abord envoyé par SMS au téléphone professionnel ; le dossier n’est enregistré qu’une fois ce code saisi.</p>
           <Button type="submit" variant="gradient" size="lg" fullWidth isLoading={isSubmitting} leftIcon={<Upload size={18} aria-hidden="true" />}>

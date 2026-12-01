@@ -933,6 +933,7 @@ L'hébergeur n'est pas choisi : la planification est portée par la base, avec *
 | `ev_referral_commissions` | `/api/cron/referral-commissions` | `37 * * * *` | horaire, à la minute 37 | commissions de parrainage arrivées à échéance : EN ATTENTE → DISPONIBLE (le solde les rend déjà disponibles à leur date ; la tâche met le statut affiché à jour) |
 | `ev_tables` | `/api/cron/tables` | `3-59/5 * * * *` | toutes les 5 minutes, à 3, 8, 13… | réservations de table (lot 11a) : acompte non payé à la fin de l'attente de 15 min (table rendue), demande sans réponse de l'établissement (annulée, tout rendu), client absent 30 min après l'heure (table libérée), rappel 3 h avant |
 | `ev_orders` | `/api/cron/orders` | `3-59/5 * * * *` | toutes les 5 minutes, à 3, 8, 13… (avec `ev_tables`) | commandes (lot 12a) : commande non payée à la fin de l'attente de 15 min (produits rendus), commande sans réponse de l'établissement sous 15 min (annulée, tout rendu), client prévenu 2 h avant la clôture d'une commande prête non retirée puis commande close sans remboursement 24 h après l'heure prévue, adresse et téléphone du client masqués 7 jours après la remise |
+| `ev_retention` | `/api/cron/retention` | `47 * * * *` | horaire, à la minute 47 (idempotente : chaque passe n'efface que ce qui a dépassé sa durée) | durées de conservation (lot « Légal B ») : purges de la partie 6 de la politique de confidentialité, idempotentes, compte rendu par purge dans `retention_purge_runs` (nombre de lignes, jamais leur contenu) ; pièces des partenaires remplacées ou d'un partenariat fini depuis 1 an retirées du stockage |
 | `ev_cron_history_purge` | aucune (SQL) | `30 3 * * *` | chaque nuit à 03:30 | purge de `cron.job_run_details` au-delà de 7 jours (la table grossit d'environ 1 900 lignes par jour) |
 
 Les tâches horaires sont décalées (7, 17, 27, 37) pour éviter quatre appels simultanés. Pg_cron compte en UTC, qui est aussi l'heure de Dakar.
@@ -955,11 +956,11 @@ Les scripts sont `supabase/ops/schedule-crons.sql` (planification) et `supabase/
    - `ev_app_url` : origine seule, en HTTPS, sans chemin (le script refuse une autre forme ; HTTP n'est admis que pour un hôte local) ; en général la même valeur que `NEXT_PUBLIC_APP_URL` ;
    - `ev_cron_secret` : exactement la valeur de `CRON_SECRET` de l'hébergeur ;
    - ne pas enregistrer cette requête comme extrait (« snippet ») de l'éditeur ; fermer l'onglet ensuite. La valeur ne doit apparaître dans aucune capture ni aucun message.
-4. **Planification** : ouvrir `supabase/ops/schedule-crons.sql`, coller son contenu entier dans l'éditeur SQL, exécuter. Sans les secrets, il s'arrête avec un message explicite (par exemple « Secret Vault ev_app_url absent ») et ne change rien. Le dernier résultat affiché liste les 11 tâches (10 routes et la purge de l'historique), toutes actives.
+4. **Planification** : ouvrir `supabase/ops/schedule-crons.sql`, coller son contenu entier dans l'éditeur SQL, exécuter. Sans les secrets, il s'arrête avec un message explicite (par exemple « Secret Vault ev_app_url absent ») et ne change rien. Le dernier résultat affiché liste les 12 tâches (11 routes et la purge de l'historique), toutes actives.
 5. **Vérifications** :
 
    ```sql
-   -- 9 lignes ev_..., active = true ; aucune autre tâche ev_
+   -- 12 lignes ev_..., active = true ; aucune autre tâche ev_
    select jobname, schedule, active from cron.job order by jobname;
 
    -- exécutions récentes : status = succeeded signifie que la requête HTTP a été mise en file
@@ -985,11 +986,30 @@ Entre les deux mises à jour, les appels reçoivent 401 et sont simplement refai
 
 **Sécurité** : pg_net garde l'en-tête de chaque requête dans sa file (`net.http_request_queue`) jusqu'à son envoi, quelques secondes. Le schéma `net` ne doit jamais être ajouté aux schémas exposés par l'API (**Settings > API > Exposed schemas** : `public` et `graphql_public` seulement).
 
+### 7.2 bis Garde des purges (lot « Légal B », écart G12)
+
+La production est **refusée** tant que la tâche de purge `ev_retention` n'est pas planifiée : les durées de conservation
+promises par la politique de confidentialité (partie 6) ne seraient pas appliquées. Après la planification (7.2), depuis
+un poste qui a le `.env.local` du projet de production :
+
+```
+npm run verif:conservation
+```
+
+- **Code 0** : « Purges planifiées » (et la date de la dernière purge, si elle a déjà tourné).
+- **Code 1** : « MISE EN LIGNE REFUSÉE : tâche de purge ev_retention non planifiée ». Refaire 7.2, puis relancer.
+- **Code 2** : contrôle impossible (variable absente, fonction absente, réseau) : corriger, puis relancer.
+
+Le contrôle lit `public.retention_schedule_check()` (migration `20270116000004_llegalb_conservation.sql`). Le lendemain de
+l'ouverture, vérifier le compte rendu de la première nuit :
+`select job, rows_affected, ran_at from public.retention_purge_runs order by ran_at desc limit 40;` (des nombres
+seulement). À la fusion avec le lot « Légal A », ce contrôle rejoint `npm run verif:mise-en-ligne`.
+
 ### 7.3 Autres planificateurs (si l'hébergeur en fournit un)
 
 Un seul planificateur à la fois : arrêter pg_cron (`unschedule-crons.sql`) avant d'en activer un autre. Les routes supportent un double appel (réservation des lignes en `FOR UPDATE SKIP LOCKED`, clés d'idempotence), mais la charge serait doublée.
 
-- **Vercel (offre payante)** : fichier `vercel.json` déclarant les 8 routes avec les expressions du tableau 7.1, et la variable `CRON_SECRET` (Vercel l'envoie dans l'en-tête `Authorization`). L'offre gratuite limite les tâches planifiées à une par jour : insuffisant, et un `vercel.json` plus fréquent y fait échouer le déploiement. C'est pourquoi le fichier n'est pas versionné. La purge `ev_cron_history_purge` est alors sans objet.
+- **Vercel (offre payante)** : fichier `vercel.json` déclarant les 11 routes avec les expressions du tableau 7.1, et la variable `CRON_SECRET` (Vercel l'envoie dans l'en-tête `Authorization`). L'offre gratuite limite les tâches planifiées à une par jour : insuffisant, et un `vercel.json` plus fréquent y fait échouer le déploiement. C'est pourquoi le fichier n'est pas versionné. La purge `ev_cron_history_purge` est alors sans objet.
 - **Planificateur externe** (cron d'un serveur, service de tâches planifiées) : requête GET ou POST vers chaque route, aux fréquences du tableau 7.1, avec l'en-tête `Authorization` portant `CRON_SECRET`, stocké dans le coffre de secrets du planificateur (jamais dans une ligne de commande visible ni dans un fichier versionné).
 
 ## 8. Bootstrap du premier SUPERADMIN

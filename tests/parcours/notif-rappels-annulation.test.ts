@@ -48,6 +48,7 @@ import { importModule, newBuyer, service, type Buyer, type CategorySpec } from '
 import { buyConfirmed, newPartner, superadminId, type TestPartner } from './finance-helpers';
 import { authed, ticketRow } from './acces-helpers';
 import { advanceEventTo, eventStatus, shiftEventDates } from './cycle-helpers';
+import { smsVar } from '../../lib/notifications/sms-format';
 import {
     assertNotificationInvariants, createReminderEvent, dakarAt, dakarDay, deleteOutboxRows, dispatchAt, getNotifSetting, insertOutboxRow,
     loadLotModule, markEmailVerified, markPhoneVerified, outboxRows, scheduleAt, setNotifSetting, smsMark, smsTo,
@@ -217,7 +218,9 @@ async function pendingRow(ev: ReminderEvent, userId: string, type: string, famil
 }
 
 function j1Sms(title: string, start: Date): string {
-    return `Event Village : rappel, ${title} demain à ${start.toISOString().slice(11, 16)}, ${LOCATION}. Vos billets : ${APP_URL}/tickets`;
+    // Lot « Légal B » (G16, modification signalée) : titre et lieu raccourcis, moyen d'arrêt du SMS facultatif
+    const loc = smsVar(LOCATION, 15);
+    return `Event Village : rappel, ${smsVar(title, 20)} demain à ${start.toISOString().slice(11, 16)}, ${loc.endsWith('...') ? loc : `${loc}.`} Billets : ${APP_URL}/tickets STOP ${APP_URL}/s`;
 }
 
 function remindersSmsTo(phone: string, since: number): string[] {

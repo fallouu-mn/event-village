@@ -208,6 +208,16 @@ export function PushDeviceCard() {
         </StatusBanner>
       )}
 
+      {state !== 'enabled' && (
+        /* Lot « Légal B » (G18) : ce qui sera envoyé, avant la demande d'autorisation du navigateur (au clic seulement) */
+        <p className="text-sm leading-relaxed text-muted-foreground" data-testid="push-information">
+          Si vous activez, votre navigateur vous demande d’abord l’autorisation. Vous recevrez sur cet appareil les messages
+          d’Event Village : billets, paiements et remboursements, changements d’un événement, sécurité du compte, et les
+          rappels facultatifs que vous avez acceptés. Le message passe par le service de notification de votre navigateur
+          (Google, Apple, Microsoft ou Mozilla) ; vous pouvez l’arrêter ici à tout moment.
+        </p>
+      )}
+
       <div className="flex flex-wrap gap-2">
         {state === 'enabled' && (
           <>

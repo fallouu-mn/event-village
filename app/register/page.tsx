@@ -117,6 +117,7 @@ export default function RegisterPage() {
     const [moreOptions, setMoreOptions] = useState(false);
     const [email, setEmail] = useState('');
     const [referralCode, setReferralCode] = useState('');
+    const [optionalNotifs, setOptionalNotifs] = useState(false);
     // Lot « Légal A » (G2, Q7) : deux cases obligatoires, jamais cochées d'avance
     const [acceptTerms, setAcceptTerms] = useState(false);
     const [adult, setAdult] = useState(false);
@@ -266,6 +267,7 @@ export default function RegisterPage() {
             referralCode: referralCode.trim() || undefined,
             acceptTerms,
             adult,
+            optionalNotifications: optionalNotifs,
         };
         const parsed = RegisterWithCodeSchema.safeParse(payload);
         if (!parsed.success) {
@@ -638,6 +640,12 @@ export default function RegisterPage() {
                                     <span>J’ai 18 ans ou plus.</span>
                                 </label>
                             </fieldset>
+
+                            {/* Lot « Légal B » (G16, Q19) : avis facultatifs coupés sans accord ; case jamais cochée d'avance */}
+                            <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-foreground">
+                                <input type="checkbox" checked={optionalNotifs} onChange={(e) => setOptionalNotifs(e.target.checked)} className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-input accent-primary" data-testid="inscription-avis-facultatifs" />
+                                <span>Recevoir aussi les rappels et nouveautés facultatifs (modifiable à tout moment dans votre profil).</span>
+                            </label>
 
                             <Button
                                 type="submit"

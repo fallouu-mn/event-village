@@ -66,6 +66,8 @@ const EXPECTED_JOBS: ExpectedJob[] = [
     { jobname: 'ev_tables', schedule: '3-59/5 * * * *', path: '/api/cron/tables', timeoutMs: 60_000 },
     // Lot 12a (modification signalée au rapport) : commandes, toutes les 5 minutes
     { jobname: 'ev_orders', schedule: '3-59/5 * * * *', path: '/api/cron/orders', timeoutMs: 60_000 },
+    // Lot « Légal B » (modification signalée au rapport) : durées de conservation, chaque heure à la minute 47
+    { jobname: 'ev_retention', schedule: '47 * * * *', path: '/api/cron/retention', timeoutMs: 120_000 },
     { jobname: 'ev_cron_history_purge', schedule: '30 3 * * *', path: null, timeoutMs: null },
 ];
 

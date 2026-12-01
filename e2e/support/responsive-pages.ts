@@ -491,6 +491,7 @@ export const RESPONSIVE_EXCLUSIONS: Readonly<Record<string, string>> = {
     '/partner/orders/livreurs': 'livreurs de la partenaire : contrôlés et capturés par e2e/lot12c.responsive.spec.ts',
     '/restaurants/[id]/tables': 'tables : redirection vers la fiche de l’établissement (/tables/<id>) ou la recherche (/tables), lot 11b',
     '/t/[code]': 'tables : lien court des SMS, redirection vers la réservation (client ou établissement), lot 11b',
+    '/s': 'lien court « STOP » des SMS facultatifs : redirection vers le réglage des avis du profil, lot « Légal B »',
     // Lot 12d : espace du livreur derrière l'interrupteur des commandes et fiche d'une commande de l'administration,
     // contrôlés (390 et 1 440 px, 0 défaut bloquant) et capturés en clair et en sombre par e2e/lot12d.responsive.spec.ts,
     // avec ses propres données (livraisons à chaque étape, client absent, décision de l'équipe), service ouvert le temps du spec

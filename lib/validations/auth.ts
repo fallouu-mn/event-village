@@ -155,6 +155,8 @@ export const RegisterWithCodeSchema = z.object({
         .optional().or(z.literal('')),
     password: StrongPasswordSchema,
     referralCode: z.string().trim().max(64, 'Code de parrainage invalide').optional(),
+    // Lot « Légal B » (G16, Q19) : case NON cochée d'avance « Recevoir aussi les rappels et nouveautés facultatifs »
+    optionalNotifications: z.boolean().optional(),
     // Lot « Légal A » (G2, Q7) : deux cases obligatoires, jamais cochées d'avance ; version des conditions montrée
     acceptTerms: z.literal(true, { message: 'Acceptez les conditions générales pour créer votre compte.' }),
     adult: z.literal(true, { message: 'Event Village est réservé aux personnes de 18 ans ou plus.' }),
@@ -246,6 +248,8 @@ export const RegisterPartnerFieldsSchema = z.object({
     // Lot 13c-1 : code d'invitation (lien « Inviter un prestataire » ou saisi), facultatif ; vérifié par la route avant
     // tout code SMS et revérifié dans la transaction de l'inscription
     referralCode: z.string().trim().max(64, 'Code d’invitation invalide.').optional(),
+    // Lot « Légal B » (G16, Q19) : avis facultatifs (activité des ventes, résumé du matin) seulement avec cet accord
+    optionalNotifications: z.boolean().optional(),
 
     // Lot « Légal A » (G2, Q7) : deux cases obligatoires (gérant majeur, conditions acceptées), version montrée
     acceptTerms: z.literal(true, { message: 'Acceptez les conditions générales pour créer votre compte.' }),

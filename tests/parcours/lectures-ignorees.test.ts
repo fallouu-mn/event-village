@@ -60,7 +60,8 @@ function sendCampaign(admin: Buyer, title: string, targetAudience: string): Prom
 
 describe('A34 — POST /api/admin/communications', () => {
     for (const [audience, target] of [
-        ['ALL_PARTNERS', table('partners', (s) => s === 'phone')],
+        // Lot « Légal B » (G17, modification signalée) : la lecture des partenaires porte aussi l'accord du compte du gérant
+        ['ALL_PARTNERS', table('partners', (s) => s === 'phone' || s.replace(/\s+/g, '').startsWith('phone,users!'))],
         ['AMBASSADORS', table('users', (s) => s === 'phone')],
         ['ALL_CLIENTS', table('users', (s) => s === 'phone')],
     ] as ReadonlyArray<[string, Target]>) {

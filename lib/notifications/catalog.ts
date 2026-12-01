@@ -171,6 +171,11 @@ export function operatorLabel(value: unknown): string {
 
 const SMS_PREFIX = 'Event Village : ';
 const appLink = (ctx: RenderContext, path: string): string => `${ctx.appUrl.replace(/\/+$/, '')}${path}`;
+/**
+ * Lot « Légal B » (G16) : moyen d'arrêt court de chaque SMS FACULTATIF, lien vers le réglage des avis (/s redirige vers
+ * /profile/notifications). Chaque SMS facultatif reste d'un seul segment GSM-7 au pire cas (tests/schema/llegalb-sms.test.ts).
+ */
+const optionalStop = (ctx: RenderContext): string => ` STOP ${appLink(ctx, '/s')}`;
 
 function money(d: object, key: string): string {
     return formatFcfa(num(d, key));
@@ -1001,7 +1006,7 @@ const CATALOG = {
         // Avis phase 2 (2b, A1) : titulaire d'une table sans billet → « Ma table »
         inAppType: 'EVENT_STATUS', link: (d) => (optText(d, 'booking_id') ? myTablePath(d) : eventPath(d)),
         inApp: (d) => ({ title: 'Événement de nouveau en ligne', content: `${q(text(d, 'title'))} reprend comme prévu. Vos billets restent valables.` }),
-        sms: (d) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 30)} reprend comme prévu. Vos billets restent valables.`,
+        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 30)} reprend comme prévu. Vos billets restent valables.${optionalStop(ctx)}`,
         sample: { ...SAMPLE_EVENT },
     }),
     // Lot 9 bis (11.2 M1, R14) : indispensable, sans sujet, + EMAIL ; variantes report (R32) et adresse retirée (R80).
@@ -1022,7 +1027,7 @@ const CATALOG = {
             title: 'Rappel : c\'est demain',
             content: `${q(text(d, 'title'))} demain à ${formatTime(iso(d, 'start_at'))}, ${text(d, 'location')}, ${text(d, 'city')}. Vos billets sont dans Mes billets.`,
         }),
-        sms: (d, ctx) => `${SMS_PREFIX}rappel, ${smsVar(text(d, 'title'), 30)} demain à ${smsTime(iso(d, 'start_at'))}, ${endWithPeriod(smsVar(text(d, 'location'), 30))} Vos billets : ${appLink(ctx, '/tickets')}`,
+        sms: (d, ctx) => `${SMS_PREFIX}rappel, ${smsVar(text(d, 'title'), 20)} demain à ${smsTime(iso(d, 'start_at'))}, ${endWithPeriod(smsVar(text(d, 'location'), 15))} Billets : ${appLink(ctx, '/tickets')}${optionalStop(ctx)}`,
         sample: { ...SAMPLE_EVENT, sms_policy: 'ALWAYS' },
     }),
     REMINDER_H3: define('REMINDER_H3', {
@@ -1033,7 +1038,7 @@ const CATALOG = {
             // Lot 7 (D33) : le billet reste présentable sans réseau (7.1) ; lien et SMS inchangés.
             content: `${q(text(d, 'title'))} commence à ${formatTime(iso(d, 'start_at'))} (${text(d, 'location')}). Ouvrez votre billet dans l'application avant d'arriver : il restera disponible sans réseau.`,
         }),
-        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 25)} à ${smsTime(iso(d, 'start_at'))}. Ouvrez votre billet avant d'arriver : QR renouvelé toutes les 20 s. ${appLink(ctx, '/tickets')}`,
+        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 15)} à ${smsTime(iso(d, 'start_at'))}. Ouvrez le billet : QR changé toutes les 20 s. ${appLink(ctx, '/tickets')}${optionalStop(ctx)}`,
         sample: { ...SAMPLE_EVENT, sms_policy: 'IF_NO_PUSH' },
     }),
     REFUND_REQUESTED: define('REFUND_REQUESTED', {
@@ -1183,7 +1188,7 @@ const CATALOG = {
         label: 'Premier billet vendu', family: 'OPTIONAL', topic: 'PRO_ACTIVITY', channels: ['IN_APP', 'PUSH', 'SMS', 'EMAIL'], audience: 'PARTNER', suspendedPolicy: 'BLOCK',
         inAppType: 'SALES', link: (d) => partnerEventPath(d, 'ventes'),
         inApp: (d) => ({ title: 'Premier billet vendu', content: `Le premier billet de ${q(text(d, 'title'))} est vendu.` }),
-        sms: (d, ctx) => `${SMS_PREFIX}premier billet vendu pour ${endWithPeriod(smsVar(text(d, 'title'), 30))} Suivez vos ventes : ${appLink(ctx, '/partner/events')}`,
+        sms: (d, ctx) => `${SMS_PREFIX}premier billet vendu pour ${endWithPeriod(smsVar(text(d, 'title'), 25))} Ventes : ${appLink(ctx, '/partner/events')}${optionalStop(ctx)}`,
         sample: { ...SAMPLE_EVENT },
     }),
     NEW_ORDER: define('NEW_ORDER', {
@@ -1210,7 +1215,7 @@ const CATALOG = {
         label: 'Catégorie complète', family: 'OPTIONAL', topic: 'PRO_ACTIVITY', channels: ['IN_APP', 'PUSH', 'SMS', 'EMAIL'], audience: 'PARTNER', suspendedPolicy: 'BLOCK',
         inAppType: 'CATEGORY_SOLD_OUT', link: (d) => partnerEventPath(d, 'ventes'),
         inApp: (d) => ({ title: 'Catégorie complète', content: `La catégorie ${q(text(d, 'category'))} de ${q(text(d, 'title'))} est complète.` }),
-        sms: (d, ctx) => `${SMS_PREFIX}la catégorie ${smsVar(text(d, 'category'), 25)} de ${smsVar(text(d, 'title'), 30)} est complète. ${appLink(ctx, '/partner/events')}`,
+        sms: (d, ctx) => `${SMS_PREFIX}la catégorie ${smsVar(text(d, 'category'), 15)} de ${smsVar(text(d, 'title'), 18)} est complète. ${appLink(ctx, '/partner/events')}${optionalStop(ctx)}`,
         sample: { ...SAMPLE_EVENT, category_id: SAMPLE_ID.category, category: 'Carré VIP' },
     }),
     EVENT_SOLD_OUT: define('EVENT_SOLD_OUT', {
@@ -1224,7 +1229,7 @@ const CATALOG = {
                 content: `Toutes les catégories de ${q(text(d, 'title'))} sont vendues${last ? `, la dernière : ${q(last)}` : ''}.`,
             };
         },
-        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 30)} est complet, toutes les catégories sont vendues. ${appLink(ctx, '/partner/events')}`,
+        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 25)} est complet : tout est vendu. ${appLink(ctx, '/partner/events')}${optionalStop(ctx)}`,
         sample: { ...SAMPLE_EVENT },
     }),
     SHIFT_DISCREPANCY: define('SHIFT_DISCREPANCY', {
@@ -1689,7 +1694,7 @@ const CATALOG = {
             title: 'Votre table vous attend',
             content: `Votre table chez ${venueName(d)} vous attend ${tablePeriod(d)} pour ${guestsText(d)}, gardée jusqu’à ${hm(text(d, 'held_until'))}. Dites-le à l’établissement : « J’arrive » ou « Annuler » depuis votre réservation.`,
         }),
-        sms: (d, ctx) => `${SMS_PREFIX}votre table chez ${smsVar(text(d, 'venue_name'), 18)} à ${text(d, 'time')}, ${count(d, 'guests')} pers., gardée jusqu'à ${hm(text(d, 'held_until'))}. J'arrive ou annuler : ${tableSmsLink(d, ctx)}`,
+        sms: (d, ctx) => `${SMS_PREFIX}table chez ${smsVar(text(d, 'venue_name'), 13)} à ${text(d, 'time')}, gardée jusqu'à ${hm(text(d, 'held_until'))}. Réponse : ${tableSmsLink(d, ctx)}${optionalStop(ctx)}`,
         sample: TABLE_SAMPLE_DATA,
     }),
     TABLE_CLIENT_COMING: define('TABLE_CLIENT_COMING', {
@@ -1751,7 +1756,7 @@ const CATALOG = {
             content: `Il vous reste ${plural(count(d, 'seats_left'), 'place', 'places')} à envoyer pour votre table ${count(d, 'table_number')} à ${q(text(d, 'title'))}, demain à ${formatTime(iso(d, 'start_at'))}. Envoyez-les depuis Mes billets : chaque invité aura son billet.`,
         }),
         // Contre-vérification du lot 11c-b (T4) : l'onglet « Tables » tient dans un segment GSM-7 (154 caractères au pire cas)
-        sms: (d, ctx) => `${SMS_PREFIX}il vous reste ${plural(count(d, 'seats_left'), 'place', 'places')} à envoyer pour la table ${count(d, 'table_number')}, ${smsVar(text(d, 'title'), 30)} demain. ${appLink(ctx, '/tickets?tab=tables')}`,
+        sms: (d, ctx) => `${SMS_PREFIX}${plural(count(d, 'seats_left'), 'place', 'places')} à envoyer, table ${count(d, 'table_number')}, ${smsVar(text(d, 'title'), 15)} demain. ${appLink(ctx, '/tickets?tab=tables')}${optionalStop(ctx)}`,
         sample: { ...SAMPLE_EVENT, booking_id: '6d2f8a14-3c7e-4b9a-8e51-2a4c6e8b1d37', table_number: 12, seats_left: 4 },
     }),
     ADMIN_EVENT_TABLES_CHANGED: define('ADMIN_EVENT_TABLES_CHANGED', {
@@ -1866,7 +1871,7 @@ const CATALOG = {
         }),
         sms: (d, ctx) => {
             const entry = optText(d, 'entry_point');
-            return `${SMS_PREFIX}demain ${smsVar(text(d, 'title'), 30)} à ${smsTime(iso(d, 'start_at'))}, point ${entry ? smsVar(entry, 20) : 'à préciser'}, espèces ${bool(d, 'can_accept_cash') ? 'autorisées' : 'non autorisées'}. Connexion : ${appLink(ctx, '/login')}`;
+            return `${SMS_PREFIX}demain ${smsVar(text(d, 'title'), 20)} à ${smsTime(iso(d, 'start_at'))}, point ${entry ? smsVar(entry, 14) : 'à préciser'}, espèces ${bool(d, 'can_accept_cash') ? 'oui' : 'non'}. ${appLink(ctx, '/login')}${optionalStop(ctx)}`;
         },
         sample: { ...SAMPLE_EVENT, assignment_id: SAMPLE_ID.assignment, entry_point: 'Porte Nord', can_accept_cash: true },
     }),
@@ -3273,9 +3278,9 @@ const CATALOG = {
     SALES_UPDATE_SMS: define('SALES_UPDATE_SMS', {
         label: 'Ventes groupées par SMS', family: 'OPTIONAL', topic: 'PRO_ACTIVITY', channels: ['SMS'], audience: 'PARTNER', suspendedPolicy: 'BLOCK',
         inAppType: null, link: null,
-        sms: (d) => {
+        sms: (d, ctx) => {
             const n = count(d, 'ticket_count');
-            return `${SMS_PREFIX}${smsCount(n)} ${n > 1 ? 'billets vendus' : 'billet vendu'} depuis ${smsTime(iso(d, 'since'))} pour ${smsVar(text(d, 'title'), 30)} : ${smsAmount(num(d, 'total'))}.`;
+            return `${SMS_PREFIX}${smsCount(n)} ${n > 1 ? 'billets vendus' : 'billet vendu'} depuis ${smsTime(iso(d, 'since'))} pour ${smsVar(text(d, 'title'), 30)} : ${smsAmount(num(d, 'total'))}.${optionalStop(ctx)}`;
         },
         sample: { ...SAMPLE_EVENT, payment_id: SAMPLE_ID.payment, ticket_count: 12, total: 60_000, since: '2026-11-14T14:00:00.000Z' },
     }),
@@ -3297,19 +3302,21 @@ const CATALOG = {
             const scope = events === 1 && title ? `pour ${q(title)}` : `sur ${events} événements`;
             return { title: 'Résumé de la veille', content: `Hier (${formatDate(iso(d, 'day'))}), ${scope} : ${parts.join(', ')}.` };
         },
-        sms: (d) => {
+        sms: (d, ctx) => {
             const sold = count(d, 'sold_count');
             const refunds = count(d, 'refund_count');
             const entries = count(d, 'entry_count');
             const events = count(d, 'event_count');
             const title = optText(d, 'title');
+            // Lot « Légal B » (G16) : montant des remboursements retiré du SMS (il reste dans l'avis de la cloche) pour le
+            // moyen d'arrêt, dans un seul SMS au pire cas
             const parts = [
                 sold > 0 ? `${smsCount(sold)} ${sold > 1 ? 'billets vendus' : 'billet vendu'} (${smsAmount(num(d, 'sold_amount'))})` : 'aucun billet vendu',
-                refunds > 0 ? `${smsCount(refunds)} ${refunds > 1 ? 'remboursés' : 'remboursé'} (-${smsAmount(num(d, 'refund_amount'))})` : null,
+                refunds > 0 ? `${smsCount(refunds)} ${refunds > 1 ? 'remboursés' : 'remboursé'}` : null,
                 entries > 0 ? `${smsCount(entries)} ${entries > 1 ? 'entrées' : 'entrée'}` : null,
             ].filter((x): x is string => x !== null);
-            const scope = events === 1 && title ? `pour ${smsVar(title, 25)}` : `sur ${smsCount(events)} événements`;
-            return `${SMS_PREFIX}hier ${scope} : ${parts.join(', ')}.`;
+            const scope = events === 1 && title ? `pour ${smsVar(title, 18)}` : `sur ${smsCount(events)} événements`;
+            return `${SMS_PREFIX}hier ${scope} : ${parts.join(', ')}.${optionalStop(ctx)}`;
         },
         sample: {
             ...SAMPLE_EVENT, day: '2026-11-14', sold_count: 1_234, sold_amount: 6_170_000, refund_count: 12, refund_amount: 60_000, entry_count: 1_180, event_count: 1,
@@ -3336,7 +3343,7 @@ const CATALOG = {
             content: `Merci d'être venu à ${q(text(d, 'title'))}. ${text(d, 'organizer')} et Event Village espèrent vous revoir bientôt.`,
         }),
         // SMS : « être » n'est pas dans l'alphabet GSM-7 (un seul segment exigé) : « merci de votre présence »
-        sms: (d, ctx) => `${SMS_PREFIX}merci de votre présence à ${smsVar(text(d, 'title'), 30)} ! ${appLink(ctx, eventPath(d))}`,
+        sms: (d, ctx) => `${SMS_PREFIX}merci pour ${smsVar(text(d, 'title'), 18)} ! ${appLink(ctx, eventPath(d))}${optionalStop(ctx)}`,
         sample: { ...SAMPLE_EVENT, organizer: 'Sabar Events' },
     }),
     // Point 2 : demandes de remboursement des clients, groupées toutes les 15 minutes, sans nom ni numéro du client.

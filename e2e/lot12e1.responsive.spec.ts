@@ -88,6 +88,9 @@ async function localSql(statements: Array<[string, unknown[]]>): Promise<void> {
     try {
         await c.query('BEGIN');
         await c.query(`SELECT set_config('event_village.order_flow', 'on', true)`);
+        // Lot « Légal B » (G26, modification signalée au rapport) : grand livre en lecture seule ; l'antidatage des écritures
+        // de démonstration (created_at seulement) passe par ce réglage de la transaction
+        await c.query(`SELECT set_config('event_village.ledger_backdate', 'on', true)`);
         for (const [text, params] of statements) await c.query(text, params);
         await c.query('COMMIT');
     } finally {

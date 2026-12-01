@@ -76,11 +76,14 @@ export async function POST(req: NextRequest) {
         const supabase = getServiceRoleClient();
 
         // 2. Ciblage des destinataires réels. Lot 9 (A34) : une panne de lecture n'est pas une liste vide.
+        // Lot « Légal B » (G17, Q19) : seuls les comptes ACTIF qui ont accepté les avis facultatifs (users.optional_consent_at)
+        // sont comptés ; pour les partenaires, l'accord du compte du gérant. L'envoi reste coupé (brouillon seulement).
         const recipients = targetAudience === 'ALL_PARTNERS'
-            ? await supabase.from('partners').select('phone').not('phone', 'is', null)
+            ? await supabase.from('partners').select('phone, users!partners_user_id_fkey!inner(status, optional_consent_at)').not('phone', 'is', null)
+                .eq('users.status', 'ACTIF').not('users.optional_consent_at', 'is', null)
             : targetAudience === 'AMBASSADORS'
-                ? await supabase.from('users').select('phone').eq('referral_status', 'AMBASSADEUR')
-                : await supabase.from('users').select('phone').not('phone', 'is', null);
+                ? await supabase.from('users').select('phone').eq('referral_status', 'AMBASSADEUR').eq('status', 'ACTIF').not('optional_consent_at', 'is', null)
+                : await supabase.from('users').select('phone').not('phone', 'is', null).eq('status', 'ACTIF').not('optional_consent_at', 'is', null);
 
         if (recipients.error) {
             return apiFailure('POST /api/admin/communications, destinataires', recipients.error, { message: 'Destinataires momentanément indisponibles.', code: 'RECIPIENTS_UNAVAILABLE' });
