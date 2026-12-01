@@ -90,7 +90,7 @@ export function SiteFooter() {
                 ))}
             </div>
             <p className="mt-10 border-t border-border pt-6 text-sm text-muted-foreground">
-                © Event Village {year}. Tous droits réservés.
+                Event Village, {year}. Tous droits réservés.
             </p>
         </footer>
     );
