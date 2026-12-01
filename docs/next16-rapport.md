@@ -1,15 +1,336 @@
 # Lot « Dépendances » — montée en Next 16 (et fin de l'erreur d'hydratation n° 418)
 
-Branche `deps/next16`, depuis main `7fd5f0de1`. Non fusionnée. Worktree `event-village-next16` avec son propre `node_modules`
+Branche `deps/next16`, depuis main `7fd5f0de1`, main `7f407a437` fusionné le 01/12. Non fusionnée. Worktree `event-village-next16` avec son propre `node_modules`
 (installé par npm, sans jonction vers `event-village-recette`). Aucune construction locale : la CI construit.
 
-> **ARRÊT (consigne : « si aucune [construction] ne tient [les budgets], arrête-toi et montre les chiffres route par
-> route »).** Next 16.4.6 ajoute environ **29 Ko gzip** de JavaScript à **toutes** les pages, en webpack comme en Turbopack ;
-> aucune des six routes budgétées ne tient. La hausse est entièrement dans Next (nouveau routeur et react-dom canary), pas
-> dans le code de l'application. La mesure mobile suit : Mes billets **89** (seuil 90). Les budgets n'ont pas été relevés.
-> Le reste est au vert : typecheck, lint, 51 suites, CLI Supabase 3.4.0, 0 erreur d'hydratation sur 576 chargements de
-> stress (1 run sur les 3 demandés). Pas de run complet (il serait rouge au poids). Décision attendue : § « Décision à
-> prendre ».
+> **Reprise du 01/12 terminée : run complet 979 entièrement vert.** Next 16.4.6 en webpack, six budgets tenus, mesure ≥ 90 sur les trois pages, 0 erreur d'hydratation sur 4 runs de stress. Pas de fusion. Détail : § « Reprise du 01/12 ». Les sections suivantes (« À lire en premier » à « Reprise ») sont celles de l'arrêt du 28/11, gardées telles quelles ; les chiffres à jour sont dans la section de la reprise.
+
+## Reprise du 01/12 (après le lot « poids 2 »)
+
+**Terminé, non fusionné.** Run complet **979** (`091155816`, id 46629551814) **entièrement vert** :
+- **suites** : 694 sur 694 ;
+- **e2e** : 787 captures et toutes les phases, recette comprise ;
+- **responsive** : 0 défaut ;
+- **budgets** : les six tenus, marges de 42 325 à 44 209 octets ;
+- **mesure mobile** : accueil 91, fiche 91, Mes billets 90 ;
+- **hydratation** : 0 erreur sur 4 runs de stress (969, 972, 977, 979 : 4 392 chargements), cas précis compris.
+
+La reprise a trouvé et corrigé un changement cassant de Next 16 que les suites ne voyaient pas : le lot de codes hors ligne était illisible, aucun billet hors ligne ne s'enregistrait. Elle a aussi traité :
+- l'accueil, que Next 16 faisait passer sous 90 par ses préchargements ;
+- la cause de l'intermittent carte B, une course du cache de Next présente aussi en 15 ;
+- trois contrôles inexacts : code de retrait, invariants de la boîte d'envoi, champ en double de l'inscription pro.
+
+**Point ouvert, signalé** (§ Preuve) : 4 doublons passagers du champ de recherche d'Explorer relevés juste après `load`, toujours seuls une fois la page hydratée, jamais avec une erreur. Deux sont expliqués (copie cachée du flux), la cause des deux autres n'est pas établie.
+
+Les budgets n'ont pas été relevés (proposition en fin de section).
+
+### Ce qui a été fait, dans l'ordre
+
+| Commit | Contenu |
+| --- | --- |
+| 18dd528bb | fusion de main `7f407a437` (lot poids 2 fusionné). Deux conflits, gardés des deux côtés : `verify.yml` (branches `deps/**` et `avis/**`, `poids/**`, `cv/**`) ; `next.config.mjs` (`supabaseStorageIsLoopback` de ce lot, `sharedSource`/`sharedWithLayout` du poids 2). `package.json` et le verrou : inchangés par main. `npx -y npm@10.9.9 install --package-lock-only` : verrou inchangé ; `npm ci --dry-run --ignore-scripts` accepté par npm 10.9.9 et 11.6.2. Worktree `event-village-next16`, son propre `node_modules` (`npm ci` par npm 10.9.9, 552 paquets, aucune jonction) |
+| ccc054467 | complément : test l12a « code de retrait » exact (§ Complément) |
+| 71f033dd9 | complément : carte B, cause trouvée et corrigée (§ Complément) |
+| e304cb016 | groupe de stress « cas précis » ; étape responsive 40 → 50 min |
+| 3f0e5abc5 | captures : titre attendu avant les contrôles ; journal de la vignette hors ligne |
+| 546ad1c24 | `docs/deploiement-projet-neuf.md` § 3 septies : procédure `db push` du CLI 3.4.0 |
+| c3a557a1e | **changement cassant trouvé** : lot hors ligne illisible sous Next 16 (§ Changements cassants trouvés à la reprise) |
+| 47f9b4ed9 | inscription pro avec code : contrôle strict après la fin du flux |
+| 09170072d, 8cac8c37c | accueil : préchargements de Next 16 coupés (tentatives 1 et 2 sur la mesure) |
+| e6745ba9a | invariants de la recette exacts (boîte d'envoi) |
+
+### Changements cassants trouvés à la reprise
+
+Le tableau « Changements cassants de Next 16 et de React 19 » plus bas reste valable. Le run complet en a fait apparaître
+trois de plus, invisibles aux suites (elles appellent les routes sans `next start`) :
+
+| Changement | Effet constaté | Traitement |
+| --- | --- | --- |
+| `next start` retire l'en-tête `Content-Encoding` de toute réponse de route (`FORBIDDEN_HEADERS = ['content-length', 'content-encoding', 'transfer-encoding']`, `next/dist/server/send-response.js`), et sa couche de compression (`compress`, `next/dist/server/lib/router-server.js`) s'applique aux routes API | `GET /api/tickets/[id]/offline-codes` compressait lui-même son lot (lot 8, fix(8.2x), quand `next start` ne compressait pas les routes API) : le lot partait recompressé, sans son en-tête. Navigateur : « réponse illisible (HTTP 200) Unexpected token '', "�…" is not valid JSON ». Terrain n° 10 du run 972 : `content-encoding=gzip encodedBodySize=16452 decodedBodySize=16424` (corps « décodé » encore au format gzip). **Aucun billet hors ligne n'était enregistré** : 4 captures hors ligne, recette acte 4, fumée étape 12, terrain n° 1, 2, 10, 13 et 14 rouges | la route rend du JSON ; la compression gzip est celle de `next start` (`compress: true`). Run 977 : terrain n° 10 vert (gzip, sous 40 000 octets), toutes les captures hors ligne vertes |
+| préchargement par segments : chaque adresse est préchargée **avec ses paramètres** | accueil : 52 requêtes contre 43 sous Next 15 (run 962) ; 9 requêtes RSC d'Explorer (`/explore`, `?quand=aujourdhui`, `weekend`, `semaine`, `?gratuit=1`, chacune en deux temps) traitées pendant le chargement ; Next 15 n'en faisait qu'une (regroupée par chemin) | raccourcis et formulaire de recherche de l'accueil en `prefetch={false}`, comme les pastilles et les « Tout voir » depuis le design 1b (§ Mesure mobile) |
+| React 19.3 : révélation groupée du flux (`$RC` met la frontière à l'état `$~`, `$RV` révèle jusqu'à 300 ms plus tard) et frontière « en attente » mise à jour avant sa révélation rendue par le navigateur sans hydratation ni erreur (`retrySuspenseComponentWithoutHydrating`, `isSuspenseInstancePending` vrai pour `$?` et `$~`) | la copie du serveur reste **cachée** dans `<div hidden id="S:…">` jusqu'à `$RV` : un élément repère compté juste après `load` paraît en double (run 972 : deux `#partenaire-code-invitation`, l'un vide dans la section « 4. Invitation » du rendu serveur ; run 977 : deux champs de recherche sur Explorer, client, sombre, 1 440 px, « 1 segment caché du flux »). Rien de visible ; l'instantané pris après l'échec ne montre qu'un champ ; aucune erreur n° 418 | ce n'est pas un écart de rendu entre le serveur et le navigateur. Test de l'inscription pro : contrôle strict après la fin du flux (plus aucun segment caché). Le déclencheur est l'annonce de la session (contexte de la racine) pendant cette fenêtre : la reprendre fait partie de l'« option A » du poids 2, à refaire après ce lot |
+
+### Preuve : l’erreur n° 418 a disparu (4 runs)
+
+Ligne `ci-hydratation: stress` sur chacun des runs ; les groupes (page tardive, rechargements répétés, flux retardé ;
+visiteur ET connecté ; accueil, Explorer, fiche, tableau de bord, calendrier, commandes) et les scénarios d'horloge tournent
+dans le job responsive.
+
+| Run | Groupes de stress | Morceaux de page retardés | Scénarios (fuseau, minuit, réseau, processeur…) | Cas précis | n° 418 dans le journal |
+| --- | --- | ---: | --- | --- | ---: |
+| 969 (rapide) | 720 chargements, **0 erreur** | 3 324 | 304 chargements, 0 erreur | 74 chargements, 0 erreur | 0 |
+| 972 (complet) | 720 chargements, **0 erreur** | 3 324 | 304 chargements, 0 erreur | 74 chargements, 0 erreur | 0 |
+| 977 (complet) | 720 chargements, **0 erreur** | 3 324 | 304 chargements, 0 erreur | 74 chargements, 0 erreur (1 doublon passager relevé, voir plus haut) | 0 |
+| 979 (complet) | 720 chargements, **0 erreur** | 3 324 | 304 chargements, 0 erreur | 74 chargements, 0 erreur (3 doublons passagers relevés, voir ci-dessous) | 0 |
+
+Avant (main sous Next 15, run 809 de la preuve du lot stabilité) : un n° 418 sur 36 chargements « page tardive » ; et au
+lot poids 2, runs 916 et 918 : un n° 418 chacun (Explorer et accueil, flux retardé).
+
+#### Cas précis de la consigne
+
+Groupe « cas précis » (e2e/hydratation.responsive.spec.ts, `EXACT_CASES`) : conditions des tests d'origine (projet
+responsive, fuseau de Dakar, aucun retard ajouté, largeur posée puis page rechargée), clair et sombre ; erreur
+d'hydratation ou élément repère absent ou en double = échec. Plus le test d'origine lui-même, qui tourne à chaque run.
+
+| Cas | Chargements par run | 969 | 972 | 977 | 979 | Test d'origine |
+| --- | ---: | --- | --- | --- | --- | --- |
+| Explorer, deux champs « Rechercher un événement » (recette acte 4), visiteur et client, 390 et 1 440 px | 24 | 0 | 0 | 0 (1 doublon passager caché, relevé) | 0 (3 doublons passagers relevés) | recette acte 4 : 972 rouge (lot hors ligne, sans rapport), 977 vert, 979 vert |
+| `/partner/register?ref=…`, deux `#partenaire-code-invitation`, clair et sombre | 12 | 0 | 0 | 0 | 0 | lot13c1.responsive:87 : 969 vert, **972 rouge en sombre (copie cachée du flux, voir plus haut)**, 977 vert, 979 vert (clair et sombre) |
+| flèche du menu du compte dans l'en-tête (n° 418 « HTML » du run 912 : fiche, 1 440 px), visiteur et client | 20 | 0 | 0 | 0 | 0 | responsive « fiche » sombre : vert aux 4 runs |
+| `/tables/reservations`, client, 320, 360 et 390 px, services ouverts | 18 | 0 | 0 | 0 | 0 | responsive « tables-reservations » clair : vert aux 4 runs |
+
+Doublons passagers (relevé ajouté au run 977, sans verdict) : le champ « Rechercher un événement » d'Explorer compté deux fois juste après `load`, une seule fois dès que la page est hydratée, sans aucune erreur :
+
+- run 977, client, sombre, 1 440 px : avec 1 segment caché du flux (copie du serveur, mécanisme expliqué ci-dessus) ;
+- run 979, client, sombre, 390 px : avec 1 segment caché ;
+- run 979, visiteur, clair, 390 px, et visiteur, sombre, 1 440 px : **sans** segment caché. Cause non établie ;
+
+4 cas sur 48 chargements d'Explorer relevés. Le test d'origine (recette acte 4, qui remplit le champ juste après le chargement) est vert aux runs 977 et 979. À reprendre avec le lot de l'« option A » (annonce de la session), avec une trace Playwright de ces chargements.
+
+### Poids JavaScript (webpack, Next 16)
+
+Octets gzip du premier chargement (`scripts/js-budget.mjs`, mesure inchangée). Identiques aux runs 969, 972, 977 et
+979 (aucun code du navigateur changé par les correctifs de la reprise, sauf deux `prefetch={false}`).
+
+| Route | Budget | Next 15 (main, run 962) | Next 16 (run 979) | écart Next 16 − Next 15 | marge sous le budget |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `/` | 226 342 | 152 951 | 182 591 | +29 640 | 43 751 |
+| `/events/[id]` | 233 316 | 161 349 | 190 991 | +29 642 | 42 325 |
+| `/tickets` | 250 417 | 176 869 | 206 327 | +29 458 | 44 090 |
+| `/controller/scanner` | 234 911 | 162 082 | 190 702 | +28 620 | 44 209 |
+| `/billet/hors-ligne` | 224 268 | 151 681 | 180 972 | +29 291 | 43 296 |
+| `/explore` | 235 712 | 163 629 | 193 000 | +29 371 | 42 712 |
+
+Avant le lot poids 2, la même montée dépassait les six budgets de 17 827 à 21 194 octets (run 845) ; le lot poids 2 a
+regagné 59 532 à 59 684 octets par route.
+
+### Mesure mobile (seuil 90, médiane de 5 passages, Lighthouse 13.6, même calibration)
+
+| Page | Next 15 (main, run 962) | 969 | 972 (complet) | 977 (complet) | 979 (complet) |
+| --- | --- | --- | --- | --- | --- |
+| Accueil | 94 — TBT 272 ms | faussée | **88** — TBT 460 ms | **89** — TBT 417 ms | **91** — TBT 380 ms |
+| Fiche « ce soir » | 95 — TBT 229 ms | faussée | 92 — TBT 342 ms | 91 — TBT 342 ms | 91 — TBT 357 ms |
+| Mes billets | 96 — TBT 214 ms | faussée | 90 — TBT 414 ms | 94 — TBT 284 ms | 90 — TBT 407 ms |
+
+Run 969 : mesure faussée et refaite deux fois, sans résultat utilisable (« machine trop rapide », indice de puissance 3 250 à
+3 746, ralentissement ×6,5 à ×7,5 hors de la plage habituelle) : aucune note retenue.
+
+Accueil sous 90 : cause cherchée dans le travail du navigateur, rapports Lighthouse de l'accueil 962 (Next 15) et 972/977
+(Next 16) comparés (fil principal, amorçage par script, longues tâches, requêtes) :
+
+```
+                               962 (Next 15)   972 (Next 16)   977 (Next 16, tentative 1)
+requêtes                            43              52              45
+fil principal, « Other »         990 ms         1 293 ms        1 204 ms
+style et mise en page            353 ms           604 ms          355 ms
+plus longue tâche          265 ms (31255)   317 ms (93794)  335 ms (93794)   ← hydratation : routeur et client de Next
+requêtes RSC à l'affichage   1 (/explore)    9 (/explore ×2, ?quand=aujourdhui ×2, weekend ×2, semaine ×2, ?gratuit=1)   2
+```
+
+- Tentative 1 (09170072d) : les 4 raccourcis « Aujourd'hui », « Ce week-end », « Cette semaine », « Gratuit » préchargés à
+  l'affichage (Next 16 précharge chaque jeu de paramètres) → `prefetch={false}`, comme les pastilles et les « Tout voir »
+  (règle du design 1b). Run 977 : 7 requêtes de moins, TBT 460 → 417 ms, accueil 88 → 89.
+- Tentative 2 (8cac8c37c) : les 2 requêtes `/explore` restantes venaient du formulaire de recherche (`next/form` précharge
+  son action) → `prefetch={false}`. Run 979 : plus aucune requête RSC à l'affichage (43 requêtes, autant que sous Next 15), TBT 417 → 380 ms, accueil 89 → **91**.
+- Tentative 3 : non nécessaire. Les trois pages sont au-dessus du seuil, Mes billets juste au seuil (90 au run 979 ; 94 au 977).
+
+Le reste de l'écart est dans l'exécution de Next et de React, pas dans le code de l'application. Dans le profil processeur
+du job perf (scripts/e2e/perf-profil.mjs), le temps JavaScript de l'accueil n'est pas plus haut sous Next 16 (869 contre
+867). Ce qui grossit est la tâche d'hydratation : évaluation des modules, décodage du flux RSC, puis rendu (module 55448 et
+`appBootstrap` de 93794, ordonnanceur `A`). Next 16 hydrate pourtant dans une transition (`startTransition(() =>
+hydrateRoot(…))`, next/dist/client/app-index.js:289).
+
+### Captures comparées
+
+Comparaison pixel par pixel (écart de canal > 32, `compare-captures.py` du scratchpad) des 24 captures de référence du run
+834 et des mêmes captures du run complet 979 ; témoin : main sous Next 15 (run 962, après le poids 2).
+
+| Capture | 834 → 979 (écart %) | 962 → 979 (écart %) | taille |
+| --- | ---: | ---: | --- |
+| accueil__mobile__clair | 0.060 | 0.000 | 780x1688 (identique) |
+| accueil__mobile__sombre | 0.060 | 0.000 | 780x1688 (identique) |
+| accueil__ordinateur__clair | 0.095 | 0.001 | 1440x900 (identique) |
+| accueil__ordinateur__sombre | 0.095 | 0.001 | 1440x900 (identique) |
+| admin-accueil-a-faire__mobile__clair | 1.270 | 0.485 | 780x1688 (identique) |
+| admin-accueil-a-faire__mobile__sombre | 1.268 | 0.488 | 780x1688 (identique) |
+| admin-accueil-a-faire__ordinateur__clair | 0.017 | 0.004 | 1440x900 (identique) |
+| admin-accueil-a-faire__ordinateur__sombre | 0.017 | 0.004 | 1440x900 (identique) |
+| explorer-concerts__mobile__clair | 0.000 | 0.000 | 780x1688 (identique) |
+| explorer-concerts__mobile__sombre | 0.000 | 0.000 | 780x1688 (identique) |
+| explorer-concerts__ordinateur__clair | 0.167 | 0.039 | 1440x900 (identique) |
+| explorer-concerts__ordinateur__sombre | 0.167 | 0.039 | 1440x900 (identique) |
+| fiche-en-cours__mobile__clair | 0.207 | 0.062 | 780x1688 (identique) |
+| fiche-en-cours__mobile__sombre | 0.207 | 0.062 | 780x1688 (identique) |
+| fiche-en-cours__ordinateur__clair | 0.318 | 0.067 | 1440x900 (identique) |
+| fiche-en-cours__ordinateur__sombre | 0.318 | 0.067 | 1440x900 (identique) |
+| mes-billets__mobile__clair | 0.011 | 0.000 | 780x1688 (identique) |
+| mes-billets__mobile__sombre | 0.011 | 0.000 | 780x1688 (identique) |
+| mes-billets__ordinateur__clair | 0.158 | 0.195 | 1440x900 (identique) |
+| mes-billets__ordinateur__sombre | 0.164 | 0.095 | 1440x900 (identique) |
+| partenaire-tableau-de-bord__mobile__clair | 0.122 | 0.000 | 780x1688 (identique) |
+| partenaire-tableau-de-bord__mobile__sombre | 0.115 | 0.000 | 780x1688 (identique) |
+| partenaire-tableau-de-bord__ordinateur__clair | 0.265 | 0.000 | 1440x900 (identique) |
+| partenaire-tableau-de-bord__ordinateur__sombre | 0.261 | 0.000 | 1440x900 (identique) |
+
+Écart de fond entre deux runs de main sous Next 15 (834 → 962) : 0 à 1,31 %, uniquement dans des données (montants et
+mois du tableau de bord de l'administration, heures et dates des billets, compteurs). Run 979 : les 24 captures ont la même taille que les références ; les écarts vont de 0 à 1,27 % face à 834 et de 0 à 0,49 % face à 962, dans les mêmes zones de données. Contrôlé à l'œil sur les plus forts (administration en mobile : montants du mois ; Mes billets en ordinateur : heures et dates ; fiche en cours : heures). **Aucune différence de mise en page.** Images côte à côte dans le scratchpad (`diff-834-979`, `diff-962-979`).
+
+### Capture « pilotage — aperçu » (axe document-title)
+
+Next sert les métadonnées en flux à un navigateur ordinaire (`serveStreamingMetadata`) : le `<title>` peut arriver après le
+contenu, et axe le cherchait avant lui. `e2e/captures.spec.ts` attend désormais un titre non vide (30 s au plus, attente
+sur condition, aucun délai fixe) avant les contrôles et note l'attente quand elle dépasse 200 ms ; un titre qui n'arrive
+jamais reste un échec nommé. Résultat : capture verte aux runs 972, 977 et 979 (mobile et ordinateur, clair et
+sombre : 12 captures de pilotage par run) ; aucune note d'attente de plus de 200 ms (le titre était déjà là à la fin des actions : 0 note aux runs 977 et 979).
+
+### Capture « billet en vignette hors ligne » (runs 930 et 953 du poids 2)
+
+Journal ajouté (lignes `[vignette]` d'e2e.log) : réponses de `GET /api/tickets` (disponibilité hors ligne de chaque billet),
+réponses de `/offline-codes` (statut, code de refus), issue de chaque téléchargement demandé (`ev:offline-download` annoncé
+par `components/tickets/OfflineTicketsSync.tsx`, sans rien écrire en console) et messages `[hors-ligne]`. Ce qu'il montre :
+
+- run 972 : chaque téléchargement finit en `server` (« réponse illisible (HTTP 200) ») : c'est le changement cassant de
+  Next 16 ci-dessus, pas la cause des runs 930 et 953 (Next 15, réponse lisible) ;
+- runs 977 et 979 : lot enregistré (lot enregistré 843 à 1 635 ms après le chargement, chaque téléchargement en « saved », réponses 200 lisibles).
+
+Cause des rouges 930 et 953 (Next 15) : non reproduite depuis. Le journal reste en place et dira, la prochaine fois, s'il
+s'agit d'un refus de la route, d'un téléchargement jamais demandé ou d'un lot écrit puis effacé.
+
+### Complément (run 962 de main)
+
+**l12a, « le code n'est jamais rendu par la route »** : l'ancien contrôle cherchait les 4 chiffres dans tout
+`JSON.stringify(body)`, et un code tiré au hasard (2026, 1459…) se trouve aussi dans une date ou un identifiant de la
+réponse. `tests/helpers/code-fuite.ts` (`codeLeaks`) compte comme fuite :
+- la valeur exacte d'un champ texte ;
+- un nombre rangé sous un nom de code ;
+- un mot entier isolé d'un texte (découpé aux espaces, ponctuation de bord retirée) ;
+- une clé d'objet.
+
+Les trois contrôles du suivi, du livreur et de la partenaire l'emploient. Le suivi vérifie aussi, à chaque run, que la même
+réponse avec le code rendu est vue comme une fuite. Preuve : `tests/schema/code-fuite.test.ts`, faux rouges d'avant écartés
+(2026, 1459, 4214, 8459, 6000, 1000, 1764, 5299, tous présents dans le JSON), fuite vue sous 10 formes pour les 10 000 codes.
+
+**Carte B, « arrêt de vente d'une catégorie »** : 52 journaux responsive relus, 50 passages entre 22 et 482 ms et 2 échecs
+au-delà de 65 s (runs 918 et 962), rien entre les deux. Run 917 vert et 918 rouge sur le même code : la cause ne tient pas à
+la construction. Cause, lue dans Next (même logique en 15 et en 16) :
+- une entrée de `unstable_cache` est datée à son **écriture** dans le cache (`lastModified: Date.now()`, file-system-cache.js) ;
+- `revalidateTag` ne périme que les entrées écrites **avant** lui (`expiredAt > lastModified`, tags-manifest.external.js) ;
+- une relecture du catalogue commencée par une autre page avant l'arrêt de vente, puis écrite dans le cache après
+  l'invalidation, passe donc pour fraîche 60 s, plus le temps de la relecture suivante.
+
+Le début du job responsive, où de nombreuses pages se rendent ensemble, est le moment propice : les deux échecs étaient le
+1er et le 2e test du job.
+
+Correctif, `lib/cache/invalidation-safe-cache.server.ts` :
+- un compteur par étiquette avance juste avant `revalidateTag`, donc après l'écriture ;
+- la valeur mise en cache porte les compteurs lus avant la base ;
+- une valeur plus ancienne que la dernière invalidation n'est jamais servie : une entrée aux compteurs du moment est lue à la
+  place ;
+- il s'applique au catalogue (Explorer, accueil ; clé v3) et à la carte (clé v2).
+
+`tests/schema/next16-cache-invalidation.test.ts` rejoue la course avec la règle de Next : sans la garde, l'ancien prix est
+servi ; avec elle, le prix retiré, et une seule lecture de plus. Délais e2e après correctif : 46 ms (969), 60 ms (972),
+59 ms (977), 119 ms (979).
+
+La même course existe pour les caches `fiche-publique` et `accueil`, et pour les lieux (`lieux-publics`). Aucun test ne
+les a vus échouer ; ils ne sont pas changés dans ce lot (lot à part proposé, même garde).
+
+**n° 418 sur /tables/reservations** : voir le tableau des cas précis : 0 sur 4 runs.
+
+### Recette, invariant de la boîte d'envoi (run 977, aussi au run 975 d'une autre branche, Next 15)
+
+La recette vide la boîte d'envoi par la vraie route jusqu'à un passage à vide, puis lance le script des invariants (tsx,
+quelques secondes). Ce script comptait **toute** ligne due à son départ : une échéance tombée entre-temps (rappel planifié,
+nouvel essai) était prise pour un oubli de la vraie route. Désormais :
+- `drainOutbox` note l'heure de départ du dernier passage à vide (`EV_OUTBOX_DRAINED_AT`) ;
+- le script compte comme faute toute ligne `PENDING` déjà due à cette heure, et toute ligne restée `SENDING` ;
+- il imprime chaque ligne due (`[INVARIANT-ENVOI]` : oubliée, ou devenue due après le passage), puis l'envoyeur les envoie
+  comme avant.
+
+Run 979 : six contrôles d'invariants, 0 ligne due trouvée à chaque fois (« dues trouvées : 0, dont 0 déjà dues au dernier passage ») ; recette verte.
+
+### Procédure `db push` (CLI 3.4.0)
+
+Écrite dans `docs/deploiement-projet-neuf.md`, § 3 septies (plus aucun retrait de `[inbucket]` : `config.toml` est écrit
+pour le CLI 3.4.0). `config.toml` est toujours aligné après la fusion de main : `config validate` du CLI 3.4.0, en local,
+répond `{"valid":true,"complete":true,…,"errors":[],"warnings":[],"message":"supabase\\config.toml is valid"}` ; options
+vérifiées dans l'aide du CLI 3.4.0 (`db push --help` : « Local by default. Pass --remote for the linked project »).
+
+```
+env -u SUPABASE_ACCESS_TOKEN npx -y supabase@3.4.0 config validate
+env -u SUPABASE_ACCESS_TOKEN npx -y supabase@3.4.0 link --project-ref <ref-du-projet>
+env -u SUPABASE_ACCESS_TOKEN npx -y supabase@3.4.0 migration list --remote
+env -u SUPABASE_ACCESS_TOKEN npx -y supabase@3.4.0 db push --remote --dry-run
+env -u SUPABASE_ACCESS_TOKEN npx -y supabase@3.4.0 db push --remote
+env -u SUPABASE_ACCESS_TOKEN npx -y supabase@3.4.0 migration list --remote
+```
+
+### Proposition de budgets (non appliquée, à décider)
+
+Nouveau budget = poids sous Next 16 (run 979) + 10 000 octets, par route :
+
+| Route | Budget actuel | Poids Next 16 (979) | Budget proposé | variation |
+| --- | ---: | ---: | ---: | ---: |
+| `/` | 226 342 | 182 591 | **192 591** | −33 751 |
+| `/events/[id]` | 233 316 | 190 991 | **200 991** | −32 325 |
+| `/tickets` | 250 417 | 206 327 | **216 327** | −34 090 |
+| `/controller/scanner` | 234 911 | 190 702 | **200 702** | −34 209 |
+| `/billet/hors-ligne` | 224 268 | 180 972 | **190 972** | −33 296 |
+| `/explore` | 235 712 | 193 000 | **203 000** | −32 712 |
+
+Effet : le filet de chaque route passe d'environ 43 Ko à 10 Ko au-dessus du poids actuel, au lieu des 42 à 44 Ko laissés
+par le lot poids 2. `scripts/js-budget.mjs` n'est pas touché.
+
+### Idées de fluidité de Next 16, classées par valeur (rien d'activé)
+
+1. **Transitions de vue (`<ViewTransition>` de React, sans réglage dans l'App Router depuis Next 16.3**, guide
+   `node_modules/next/dist/docs/01-app/02-guides/view-transitions.md`). Valeur haute pour un petit coût : la vignette d'un
+   billet ou d'une carte d'événement qui s'agrandit en fiche (élément partagé), la révélation du squelette `loading.tsx` en
+   contenu, un glissement avant/arrière entre onglets de Mes billets. Aucune bibliothèque, aucun octet de plus que React lui-même ;
+   à respecter : mouvement réduit (déjà géré par `app/globals.css`), et la révélation groupée de React (`$RV`) qui anime
+   déjà les frontières de flux.
+2. **Préchargement à l'intention généralisé** (déjà la règle de l'accueil depuis le design 1b) : sous Next 16, chaque
+   `<Link>` visible précharge son adresse avec ses paramètres (§ Mesure). Passer les écrans à listes de liens filtrés
+   (Explorer, pilotage, administration) à `IntentLink` épargne du travail au chargement sur téléphone.
+3. **`<Activity>` (garder l'état d'une page quittée : défilement, onglet, filtres)** — valeur réelle pour Explorer → fiche →
+   retour, Mes billets → billet → retour. Mais Next ne l'emploie pour les pages que **sous `cacheComponents: true`** (guide
+   `preserving-ui-state.md`) : changement de modèle de cache (rendu partiel), à faire avec le point 5. Pour un panneau à
+   l'intérieur d'une page (onglets du pilotage), `<Activity mode="hidden">` marche seul et peut venir avant.
+4. **`useEffectEvent`** (stable en React 19.2) : retirer les fonctions des dépendances d'effets (abonnements temps réel,
+   minuteries de Mes billets) sans désactiver `exhaustive-deps` ; moins de réabonnements, gain modeste mais sûr.
+5. **Rendu partiel (`cacheComponents`)** : coquille statique servie tout de suite et trous dynamiques en flux ; remplacerait
+   les `unstable_cache` étiquetés (et la garde ajoutée ici) par `'use cache'` et `cacheTag`. Valeur haute, coût haut : toutes
+   les pages, tous les caches, et les tests qui les lisent.
+6. **React Compiler** : mémoïsation automatique ; les 283 constats ESLint coupés par ce lot sont le travail préalable.
+   Valeur incertaine sur ces écrans (rendus déjà légers), coût élevé ; à mesurer sur Mes billets d'abord.
+
+### Tests et CI modifiés à la reprise (signalés)
+
+| Fichier | Changement | Raison |
+| --- | --- | --- |
+| `tests/parcours/l12a-commandes.test.ts` | `JSON.stringify(body).includes(code)` → `codeLeaks(body, code)` (×3) ; vérification que la même réponse avec le code est vue | faux rouge du run 962 ; contrôle exact, preuve par `tests/schema/code-fuite.test.ts` (nouveau) |
+| `tests/schema/design1b-cache-invalidation`, `design1b-catalogue`, `carte-b-donnees`, `tests/audit/cvcb-2-gardes` | `unstable_cache(readCatalogEvents|readMapEntries, …)` → `invalidationSafeCache(…)` ; carte `v1` → `v2` | même cache, même étiquette, sous la garde ; clé changée avec la forme des entrées |
+| `tests/schema/stabilite-hydratation.test.ts` | 3 → 4 groupes de stress attendus, `EXACT_CASES` exigé | groupe « cas précis » ajouté ; aucun retiré |
+| `tests/parcours/hors-ligne-codes.test.ts` 13 et 15 | plus de corps compressé par la route : Next retire `Content-Encoding` et compresse lui-même (lu dans next/dist), `compress: true` exigé ; lot de 48 h compressé comme par le serveur, sous 40 000 octets | changement cassant de Next 16 ; la mesure réelle reste e2e terrain n° 10 |
+| `tests/schema/design1b-chargement.test.ts` | renforcé : chaque `<Link>` et `<Form>` de l'accueil en `prefetch={false}` | rouge sur l'ancien accueil |
+| `e2e/lot13c1.responsive.spec.ts` | attend la fin du flux (plus aucun `div[hidden][id^="S:"]`) avant le contrôle strict | copie cachée du flux (React 19.3), rien de visible |
+| `e2e/captures.spec.ts` | attend un titre non vide avant les contrôles ; crochet `beforeLoad` des écrans | métadonnées en flux ; journal de la vignette |
+| `e2e/support/parcours.ts`, `scripts/e2e/invariants-run.ts` | heure du dernier passage à vide transmise ; seules les lignes déjà dues à cette heure (ou SENDING) sont une faute | invariant exact |
+| `e2e/hydratation.responsive.spec.ts` | groupe « cas précis » (stress seulement) | consigne, point 2 |
+| `.github/workflows/verify.yml` | étape responsive 40 → 50 min | groupes de stress : 1 701 à 2 159 s ; coupée à 2 408 s au run 845 |
+
+Aucun `suppressHydrationWarning` ajouté (`tests/schema/stabilite-hydratation` le vérifie), aucun test retiré ni sauté,
+aucun délai fixe ajouté, aucun budget ni seuil relevé.
+
+### Runs de la reprise
+
+| Run | Commit | Contenu | Résultat |
+| --- | --- | --- | --- |
+| 969 | 3f0e5abc5 | rapide (29 suites) + perf + responsive + stress | suites 29/29, responsive 0 défaut (295), stress 0 erreur, cas précis 0 ; budgets tenus ; mesure **faussée** (machine trop rapide, 3 tentatives) |
+| 972 | fca3cfb48 | complet + stress | 694/694 ; responsive 0 défaut ; stress 0 ; **rouges** : lot hors ligne illisible (changement cassant), inscription pro (copie cachée du flux), accueil 88 |
+| 977 | e0e237772 | complet + stress | 694/694 ; captures, fumée, terrain, responsive verts ; stress 0 ; **rouges** : recette acte 6 (invariant de la boîte d'envoi), accueil 89 |
+| 979 | 091155816 | complet + stress | **entièrement vert** : 694/694 ; e2e vert (787 captures, emails, fumée, terrain, pwa, déconnexion, perf, recette) ; responsive 0 défaut (295) ; stress 0 ; budgets tenus ; mesure 91 / 91 / 90 |
+
 
 ## À lire en premier
 
