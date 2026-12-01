@@ -594,4 +594,6 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     // Lot 13c-1 : invitations du portefeuille (deux boutons, simulateur, filleuls) et code d'invitation de l'inscription pro
     'components/referral/ReferralInvite.tsx',
     'components/referral/InviteCodeField.tsx',
+    // Lot Accueil A : pied de page commun (repris du lot « Légal A », qui l'inscrit aussi : à la fusion, garder une seule ligne)
+    'components/layout/SiteFooter.tsx',
 ];
