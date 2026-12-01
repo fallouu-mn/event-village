@@ -32,6 +32,8 @@ interface PaymentRow {
   status_label: string;
   target_label: string;
   event_title: string | null;
+  /** Lot « Légal A » (G5) : reçu disponible (paiement en ligne abouti). */
+  has_receipt?: boolean;
 }
 
 interface PaymentsResponse {
@@ -132,6 +134,12 @@ export default function PaymentsPage() {
                   </span>
                   <ChevronRight size={18} className="flex-shrink-0 text-muted-foreground group-hover:text-primary-text" aria-hidden="true" />
                 </Link>
+                {item.has_receipt && (
+                  <a href={`/recu/${item.id}`} className="mt-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-semibold text-primary-text underline underline-offset-4">
+                    <ReceiptText size={16} aria-hidden="true" />
+                    Reçu
+                  </a>
+                )}
               </li>
             ))}
           </ul>

@@ -89,6 +89,7 @@ export async function signUpAttacker(label: string, metadata: Record<string, unk
     const password = `Sec#${randomBytes(8).toString('hex')}A1`;
     const reg = await postPublic('../../app/api/auth/register/route', '/api/auth/register', {
         phone, code, firstName: 'Visiteur', lastName: `Attaquant${label.replace(/[^a-z]/gi, '').slice(0, 10) || 'X'}`, password,
+        acceptTerms: true, adult: true, // lot « Légal A » : cases obligatoires de l'inscription (modification signalée)
     }, ip);
     if (reg.status !== 200) throw new Error(`inscription (${label}) : HTTP ${reg.status} ${JSON.stringify(reg.body)}`);
     const email = String(reg.body.email ?? '');

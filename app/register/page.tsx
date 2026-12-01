@@ -117,6 +117,9 @@ export default function RegisterPage() {
     const [moreOptions, setMoreOptions] = useState(false);
     const [email, setEmail] = useState('');
     const [referralCode, setReferralCode] = useState('');
+    // Lot « Légal A » (G2, Q7) : deux cases obligatoires, jamais cochées d'avance
+    const [acceptTerms, setAcceptTerms] = useState(false);
+    const [adult, setAdult] = useState(false);
     const [resendIn, setResendIn] = useState(0);
     const [redirectTo, setRedirectTo] = useState<string | null>(null);
 
@@ -261,6 +264,8 @@ export default function RegisterPage() {
             password,
             email: email.trim() || undefined,
             referralCode: referralCode.trim() || undefined,
+            acceptTerms,
+            adult,
         };
         const parsed = RegisterWithCodeSchema.safeParse(payload);
         if (!parsed.success) {
@@ -616,13 +621,31 @@ export default function RegisterPage() {
                                 )}
                             </div>
 
+                            {/* Lot « Légal A » (G2, Q7) : conditions acceptées et 18 ans ou plus, gardés avec la version et la date */}
+                            <fieldset className="space-y-2">
+                                <legend className="sr-only">Conditions de l’inscription</legend>
+                                <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-foreground">
+                                    <input type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-input accent-primary" data-testid="inscription-conditions" />
+                                    <span>
+                                        J’accepte les{' '}
+                                        <a href="/conditions" target="_blank" rel="noopener" className="font-semibold text-primary-text underline underline-offset-4">conditions générales</a>
+                                        {' '}et j’ai lu la{' '}
+                                        <a href="/confidentialite" target="_blank" rel="noopener" className="font-semibold text-primary-text underline underline-offset-4">politique de confidentialité</a>.
+                                    </span>
+                                </label>
+                                <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-foreground">
+                                    <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-input accent-primary" data-testid="inscription-majeur" />
+                                    <span>J’ai 18 ans ou plus.</span>
+                                </label>
+                            </fieldset>
+
                             <Button
                                 type="submit"
                                 variant="primary"
                                 size="lg"
                                 fullWidth
                                 isLoading={isLoading}
-                                disabled={otpCode.length !== 6}
+                                disabled={otpCode.length !== 6 || !acceptTerms || !adult}
                                 leftIcon={<UserPlus size={18} />}
                             >
                                 Créer mon compte

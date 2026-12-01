@@ -173,6 +173,8 @@ export interface TicketCardProps {
   eventNotice?: string | null;
   refundDelayed?: boolean;
   postponementRefund?: { amount: number; until: string; toOriginalBuyer: boolean } | null;
+  /** Lot « Légal A » (G5) : paiement de ce billet, quand il est au compte (lien « Reçu »). */
+  receiptPaymentId?: string | null;
   /** Design 1b (point 8) : couleur de la catégorie au contrôle (scan_color), début et fin retenue (ISO), heure du
    *  téléphone à la minute (une seule minuterie pour toute la page). */
   categoryColor?: string | null;
@@ -239,6 +241,7 @@ const TicketCardView: React.FC<TicketCardProps> = ({
   eventNotice = null,
   refundDelayed = false,
   postponementRefund = null,
+  receiptPaymentId = null,
   categoryColor = null,
   tableInvitedBy = null,
   tableBookingId = null,
@@ -688,13 +691,18 @@ const TicketCardView: React.FC<TicketCardProps> = ({
             )}
           </dl>
 
+          {receiptPaymentId && (
+            <a href={`/recu/${receiptPaymentId}`} className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm font-semibold text-primary-text underline underline-offset-4">
+              Reçu
+            </a>
+          )}
           {refundDelayed && (
             <p role="status" className={cn('rounded-xl border p-3 text-sm font-medium', TONE_SOFT.warning)}>{REFUND_DELAYED_LABEL}</p>
           )}
           {postponementRefund && isActive && !isTransferLocked && (
             <div className={cn('space-y-2 rounded-xl border p-3 text-sm', TONE_SOFT.info)}>
               <p className="font-medium tabular-nums">
-                L’événement a été reporté de plus de 24 h : remboursement total possible ({formatFcfa(postponementRefund.amount)}, frais de service compris) jusqu’au {formatDateTime(postponementRefund.until)}.
+                L’événement a été reporté de plus de 24 h ou déplacé dans une autre ville : remboursement total possible ({formatFcfa(postponementRefund.amount)}, frais de service compris) jusqu’au {formatDateTime(postponementRefund.until)}.
               </p>
               <Button type="button" variant="secondary" size="sm" onClick={() => setIsRefundOpen(true)} leftIcon={<RotateCcw size={16} aria-hidden="true" />}>
                 Me faire rembourser

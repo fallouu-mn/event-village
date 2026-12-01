@@ -19,6 +19,7 @@
  * fermé. L'abonnement n'est pas concerné. Rouge jusqu'à fix(7.0a) (clés features.* absentes).
  */
 import '../helpers/env';
+import { LEGAL_OK } from '../helpers/legal';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -123,7 +124,7 @@ const TARGET_FLAG: Record<Target, FeatureFlag | null> = { ORDER: 'orders', HALL_
 
 async function pay(payer: Buyer, targetType: Target, targetId: string): Promise<PaymentRow> {
     const create = () => createPaymentRoute(jsonRequest('/api/payments/create', 'POST', payer.accessToken, {
-        targetType, targetId, operator: 'WAVE', payerPhone: payer.phone9,
+        targetType, targetId, operator: 'WAVE', payerPhone: payer.phone9, legal: LEGAL_OK, /* lot « Légal A » : conditions acceptées, pas de rétractation */
         // Lot 10a (modification signalée au rapport) : une salle se paie par une part (acompte, solde ou totalité)
         ...(targetType === 'HALL_RESERVATION' ? { part: 'INTEGRAL' } : {}),
     }));

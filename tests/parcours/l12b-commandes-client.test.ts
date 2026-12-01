@@ -20,6 +20,7 @@
  *     d'un autre compte.
  */
 import '../helpers/env';
+import { LEGAL_OK } from '../helpers/legal';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -459,7 +460,7 @@ describe('E. Paiement de la commande', () => {
         const pay = async (k: string | null) => {
             const { POST } = await import('../../app/api/payments/create/route');
             return reply(await POST(req('/api/payments/create', 'POST', client.accessToken,
-                { targetType: 'ORDER', targetId: id, operator: 'WAVE', payerPhone: client.phone9, expectedAmount: 4_200 }, k ? { 'idempotency-key': k } : {})));
+                { legal: LEGAL_OK, targetType: 'ORDER', targetId: id, operator: 'WAVE', payerPhone: client.phone9, expectedAmount: 4_200 }, k ? { 'idempotency-key': k } : {})));
         };
         const [first, second] = await Promise.all([pay(key), pay(key)]);
         assert.ok([first.status, second.status].every((s) => s === 200 || s === 201), `${first.text} | ${second.text}`);
@@ -484,7 +485,7 @@ describe('E. Paiement de la commande', () => {
         const pay = async (orderId: string) => {
             const { POST } = await import('../../app/api/payments/create/route');
             return reply(await POST(req('/api/payments/create', 'POST', client.accessToken,
-                { targetType: 'ORDER', targetId: orderId, operator: 'WAVE', payerPhone: client.phone9, expectedAmount: 1_050 }, { 'idempotency-key': key })));
+                { legal: LEGAL_OK, targetType: 'ORDER', targetId: orderId, operator: 'WAVE', payerPhone: client.phone9, expectedAmount: 1_050 }, { 'idempotency-key': key })));
         };
         const a = await pay(first);
         assert.equal(a.status, 201, a.text);

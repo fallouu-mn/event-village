@@ -10,7 +10,7 @@
  *  - Annulation seulement si `canCancel` : aperçu d'abord (GET …/cancel : montant rendu calculé en base), puis
  *    confirmation qui montre ce montant AVANT de confirmer, puis POST …/cancel, message de la route et rafraîchissement.
  */
-import React, { useState, useTransition } from 'react';
+import React, { useEffect, useState, useTransition } from 'react';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -26,6 +26,7 @@ import { errorMessage, fetchJson, sendJson } from '@/components/partner/fetch-js
 import { eventImageSrc } from '@/lib/events/event-image';
 import { dakarDate, dakarTime, fcfaText, periodText } from '@/lib/halls/views';
 import type { ClientReservationDetail } from '@/lib/halls/queries';
+import { dakarDeadline } from '@/lib/legal/payment-terms';
 import { badgeVariantOf, capitalize, unitsText } from './format';
 
 const PaymentModal = dynamic(
@@ -78,6 +79,31 @@ export function ReservationDetailView({ reservation: r }: { reservation: ClientR
     const [preview, setPreview] = useState<CancelPreview | null>(null);
     const [previewLoading, setPreviewLoading] = useState(false);
     const [cancelling, setCancelling] = useState(false);
+    // Lot « Légal A » (Q8) : droit de rétractation de 7 jours ouvrables (échéance et montant servis par la base)
+    const [retract, setRetract] = useState<{ open: boolean; until: string | null; refund: number } | null>(null);
+    const [retractAsk, setRetractAsk] = useState(false);
+    const [retracting, setRetracting] = useState(false);
+    useEffect(() => {
+        if (!r.canCancel) return undefined;
+        let alive = true;
+        fetchJson<{ open: boolean; until: string | null; refund: number }>(`/api/halls/reservations/${r.id}/retract`)
+            .then((w) => { if (alive) setRetract(w); })
+            .catch((err: unknown) => console.error('[salle] délai de rétractation illisible :', err instanceof Error ? err.message : String(err)));
+        return () => { alive = false; };
+    }, [r.id, r.canCancel]);
+    const confirmRetract = async () => {
+        setRetracting(true);
+        try {
+            const body = await sendJson<{ message?: string }>(`/api/halls/reservations/${r.id}/retract`, 'POST');
+            setRetractAsk(false);
+            toast.success(typeof body.message === 'string' && body.message ? body.message : 'Rétractation enregistrée.');
+            startRefresh(() => router.refresh());
+        } catch (err) {
+            toast.error(errorMessage(err, 'Rétractation impossible pour le moment. Réessayez.'));
+        } finally {
+            setRetracting(false);
+        }
+    };
 
     const period = capitalize(periodText({ start_date: r.startDate, end_date: r.endDate, start_time: r.startTime, end_time: r.endTime }));
     const place = [r.hallAddress, r.hallCity].filter(Boolean).join(', ');
@@ -216,11 +242,19 @@ export function ReservationDetailView({ reservation: r }: { reservation: ClientR
                             );
                         })}
                         {parts.length > 0 && <p className="text-sm text-muted-foreground">Paiement par Wave ou Orange Money.</p>}
+                        {retract?.open && retract.until && (
+                            <div className="space-y-2 rounded-xl border border-border bg-primary-soft p-3 text-sm" data-testid="hall-retract">
+                                <p className="font-semibold text-foreground-strong">Droit de rétractation</p>
+                                <p className="text-foreground">{`Jusqu’au ${dakarDeadline(retract.until)}, vous pouvez annuler et être remboursé en entier (${fcfaText(retract.refund)}, frais compris).`}</p>
+                                <Button variant="secondary" fullWidth onClick={() => setRetractAsk(true)}>Me rétracter</Button>
+                            </div>
+                        )}
                         {r.canCancel && (
                             <Button variant="ghost" fullWidth onClick={openCancel} isLoading={previewLoading} className="text-danger-text">
                                 Annuler la réservation
                             </Button>
                         )}
+                        <Link href="/profile/payments" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-text underline underline-offset-4">Mes paiements et reçus</Link>
                     </aside>
                 )}
             </div>
@@ -236,6 +270,22 @@ export function ReservationDetailView({ reservation: r }: { reservation: ClientR
                     amountFormatted={fcfaText(amountOf(payPart) ?? 0)}
                 />
             )}
+
+            <ConfirmDialog
+                isOpen={retractAsk}
+                onClose={() => { if (!retracting) setRetractAsk(false); }}
+                onConfirm={confirmRetract}
+                title="Exercer votre droit de rétractation ?"
+                variant="danger"
+                confirmLabel="Me rétracter"
+                cancelLabel="Garder ma réservation"
+                isLoading={retracting}
+                maxWidth="md"
+            >
+                <p className="text-base leading-relaxed text-foreground-strong">
+                    {retract ? `La réservation est annulée et vous êtes remboursé de ${fcfaText(retract.refund)}, frais compris, sur le compte qui a payé, au plus tard sous 15 jours.` : ''}
+                </p>
+            </ConfirmDialog>
 
             <ConfirmDialog
                 isOpen={preview !== null}

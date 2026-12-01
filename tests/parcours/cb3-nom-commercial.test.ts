@@ -91,7 +91,7 @@ describe('A — nom montré au public : nom commercial, sinon « Partenaire Even
 
 describe('B — nom commercial obligatoire (inscription et profil)', () => {
     const valid = {
-        companyName: 'Traiteur Royal Dakar SARL', commercialName: 'Royal Buffet', description: 'Service traiteur pour les tests du lot.',
+        companyName: 'Traiteur Royal Dakar SARL', commercialName: 'Royal Buffet', acceptTerms: true, adult: true /* lot « Légal A » : cases obligatoires */, description: 'Service traiteur pour les tests du lot.',
         address: 'Almadies Zone 4', city: 'Dakar', activities: ['TRAITEUR'], firstName: 'Aminata', lastName: 'Diallo', phone: '77 456 78 90',
         email: 'aminata@exemple.sn', password: TEST_PASSWORD, confirmPassword: TEST_PASSWORD,
         idCardUploadToken: 'jeton-de-depot-fictif-piece-identite-0001', businessDocUploadToken: 'jeton-de-depot-fictif-document-entreprise-0001',

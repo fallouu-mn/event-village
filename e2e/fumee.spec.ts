@@ -81,7 +81,7 @@ import { PageGuard } from './support/network';
 import { posterHtml, POSTER_SIZE } from './support/poster';
 import type { SimulatedClock } from './support/clock';
 import {
-    actionWithConfirm, brief, buyThroughUi, cardOf, dakarDayFrom, dakarParts, escapeRe, fakeServices, fakeSmsTo, identifySms, inQuietHours, kpi,
+    acceptPaymentTerms, actionWithConfirm, brief, buyThroughUi, cardOf, dakarDayFrom, dakarParts, escapeRe, fakeServices, fakeSmsTo, identifySms, inQuietHours, kpi,
     notifSettingInt, OFFLINE_CACHE, openBell, payloadFromLot, readStoredLots, renderData, smsSince, type StoredLot,
 } from './support/parcours';
 import {
@@ -235,6 +235,7 @@ test('fumée : créer, soumettre, valider, publier, acheter, scanner, piloter', 
             await wave.dispatchEvent('click');
             await expect(wave).toBeChecked();
             await dialog.getByLabel(/numéro/i).fill(fumeePayerPhone());
+            await acceptPaymentTerms(dialog); // lot « Légal A »
             await dialog.getByRole('button', { name: /payer|confirmer|continuer/i }).last().click();
             await client.waitForURL(/\/paiement\/[0-9a-f-]{36}/);
             const succeeded = client.waitForResponse(async (r) => {

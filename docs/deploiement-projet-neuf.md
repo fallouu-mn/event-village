@@ -17,7 +17,13 @@
 
 ## 2. Créer le projet
 
-1. Créer un nouveau projet Supabase dans l'organisation, région la plus proche de Dakar, mot de passe de base généré et conservé dans le gestionnaire de secrets.
+1. Créer un nouveau projet Supabase dans l'organisation, **dans une région de l'Union européenne** (lot « Légal A », décision
+   Q3 du 29/11/2026 : la CDP considère l'Union européenne comme offrant une protection suffisante, et la politique de
+   confidentialité l'annonce ; **Irlande, `eu-west-1`**, conseillée : la plus proche de Dakar parmi les régions
+   européennes de Supabase), mot de passe de base généré et conservé dans le gestionnaire de secrets. Écrire ensuite la
+   région dans le réglage « Région de la base de données » (Administration, « Informations légales »), par exemple
+   « Irlande » : la politique de confidentialité et les mentions légales l'affichent. **Ne jamais choisir une région hors
+   de l'Union européenne** : le texte publié deviendrait faux et le transfert ne serait plus couvert.
 2. Dans **Authentication > Providers** :
    - email : activé ; « Confirm email » : **activé** ;
    - inscription publique : **coupée** (lot 9 quater, A2 : AUD-01, AUD-03, G-36). Dans **Authentication > Sign In / Providers**, section « User Signups », décocher **« Allow new users to sign up »**, puis enregistrer. C'est le pendant de `[auth] enable_signup = false` de `supabase/config.toml`. Tous les comptes de l'application sont créés par les routes serveur avec la clé service (inscription client et partenaire, invitation de contrôleur, création par un admin, amorçage du SUPERADMIN), que ce réglage ne bloque pas. Ne pas couper le fournisseur « Email » lui-même : il sert à la connexion par mot de passe ;
@@ -1014,9 +1020,46 @@ Le rôle SUPERADMIN n'est **plus** attribué par l'inscription (l'ancien trigger
 - Lot 9 ter : contrôles après migration de 3 sexies ; `select count(*) from platform_settings;` donne 42 ; la page **Réglages de la plateforme** montre les deux réglages « Alerte de refus à une porte » (4 quinquies). Sur un événement d'essai à faible enjeu : une zone « Entrée générale » et une zone « Carré VIP » de type « Contrôle de zone », un contrôleur à chaque porte ; un billet VIP validé à l'entrée puis « Accès autorisé » au carré, un billet SIMPLE orienté au carré (« Accès refusé : billet SIMPLE »), un second passage refusé (« Déjà utilisé à …, … ») ; une invitation nommée validée par « Liste des invités » ; l'onglet **Entrées** du pilotage montre ces passages par zone, porte, catégorie et origine. Un achat réel par Wave puis par Orange Money ramène le client sur la page de suivi du paiement (6.2).
 - Surveillance : journaux de l'hébergeur, **Logs > API** de Supabase et page **Notifications** de l'administration (SMS à l'issue incertaine, échecs) pendant les premiers jours.
 
+## 9 bis. Garde de mise en ligne (lot « Légal A »)
+
+La production est **refusée** tant que les textes légaux ne peuvent pas être publiés tels quels. Avant d'ouvrir le site au
+public, et après toute modification des informations légales, exécuter depuis un poste qui a le `.env.local` du projet
+de production :
+
+```
+npm run verif:mise-en-ligne
+```
+
+- **Code 0** : « Mise en ligne permise ». Seulement alors, ouvrir le site.
+- **Code 1** : « MISE EN LIGNE REFUSÉE » et la liste de ce qui manque. **Ne pas ouvrir le site.** Le super-administrateur
+  complète, dans Administration > **Informations légales** :
+  - (a) l'identité de l'exploitant, exigée par la loi n° 2008-08 (art. 5 et 10) : **nom ou raison sociale**, **adresse du
+    siège**, **email**, **téléphone**, **RCCM ou NINEA** (au moins l'un des deux, selon le statut) ;
+  - (b) la case **« Textes validés par le juriste »**, à cocher seulement quand le juriste a relu les passages de
+    `docs/legal/changements-apres-relecture.md` (et toute version publiée ensuite).
+- **Code 2** : contrôle impossible (variable absente, fonction absente, réseau) : corriger, puis relancer.
+
+Le **numéro de récépissé de la CDP est facultatif** (le client a son autorisation ; aucun texte n'impose de l'afficher) :
+affiché dans la politique et les mentions légales s'il est renseigné, **jamais bloquant**. Les autres champs (forme,
+capital, greffe, représentant légal, directeur de la publication, hébergeur, son adresse, son téléphone et son pays,
+région de la base) ne bloquent pas, mais un champ vide s'affiche « [à compléter] » sur les pages légales : les remplir
+avant l'ouverture (l'hébergeur, son adresse et son téléphone sont exigés par la loi n° 2008-08, art. 5-1, sur la page des
+mentions légales).
+
+Le contrôle lit `public.legal_launch_check()` (migration `20270115000001_llegala_informations.sql`). Le lot « Légal B » y
+ajoute le contrôle des tâches de purge planifiées. Le même contrôle s'affiche en tête de la page « Informations légales ».
+
+**Hébergeur de l'application et région de la base** (écart G30) : dès qu'ils sont choisis, les écrire ici et dans les
+réglages « Hébergeur de l'application », « Adresse de l'hébergeur », « Téléphone de l'hébergeur », « Pays de
+l'hébergeur » et « Région de la base de données ». Région de la base : **Union européenne (Irlande conseillée)**, voir
+section 2. Hébergeur de l'application : **à choisir** (section 10) ; s'il héberge hors du Sénégal et de l'Union
+européenne, le signaler à la CDP avant l'ouverture (nouveau transfert) et faire relire la partie 5 de la politique.
+
 ## 10. Points ouverts d'exploitation
 
-- Hébergeur de l'application à choisir ; la planification par la base (section 7) ne dépend pas de ce choix.
+- Hébergeur de l'application à choisir ; la planification par la base (section 7) ne dépend pas de ce choix. Une fois
+  choisi : nom, adresse, téléphone et pays dans « Informations légales » (section 9 bis), et signalement à la CDP s'il
+  héberge hors du Sénégal et de l'Union européenne.
 - Budget des SMS optionnels et `SMS_GLOBAL_DAILY_CAP` à fixer avec le client avant l'ouverture des ventes (5.5).
 - SMS à l'issue incertaine (délai MTarget dépassé) : jamais renvoyés automatiquement ; leur vérification se fait auprès de MTarget, par l'opérateur (procédure à convenir avec le fournisseur).
 - Email : compte Resend du client et domaine d'envoi vérifié à configurer ; d'ici là, le canal email reste désactivé. Depuis le lot 9 bis, tout message indispensable adressé à un compte part aussi par email quand l'adresse est vérifiée : suivre le volume face à la limite de l'offre Resend.

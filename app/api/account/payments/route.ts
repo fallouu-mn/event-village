@@ -103,6 +103,8 @@ async function handle(req: NextRequest): Promise<NextResponse> {
                 status_label: paymentStatusLabel(row.status, { refundDelayed: delayed.has(row.id) }),
                 target_label: paymentTargetLabel(row.target),
                 event_title: row.event_title,
+                // Lot « Légal A » (G5) : reçu disponible pour un paiement en ligne abouti
+                has_receipt: row.is_platform_payment && ['SUCCESS', 'PARTIAL', 'REFUND_PENDING', 'REFUNDED'].includes(String(row.status)),
             })),
             page,
             page_size: PAGE_SIZE,

@@ -17,6 +17,7 @@
  * lot 8 n'est pas livré et nomme chaque objet absent.
  */
 import '../helpers/env';
+import { LEGAL_OK } from '../helpers/legal';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -59,7 +60,7 @@ interface NotificationRow {
 /** Abonnement payé par la route, confirmé par le webhook (même schéma que finance-cibles.test.ts:136-160). */
 async function paySubscription(): Promise<PaymentRow> {
     const res = await createPaymentRoute(jsonRequest('/api/payments/create', 'POST', subscriber.accessToken, {
-        targetType: 'SUBSCRIPTION', targetId: planId, operator: 'WAVE', payerPhone: subscriber.phone9,
+        targetType: 'SUBSCRIPTION', targetId: planId, operator: 'WAVE', payerPhone: subscriber.phone9, legal: LEGAL_OK, /* lot « Légal A » : conditions acceptées, pas de rétractation */
     }));
     const body = (await res.json()) as Record<string, unknown>;
     assert.equal(res.status, 201, `paiement de l'abonnement : HTTP ${res.status} ${JSON.stringify(body)}`);

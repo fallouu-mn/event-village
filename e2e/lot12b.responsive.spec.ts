@@ -29,7 +29,7 @@ import type { Browser, BrowserContext, Page, TestInfo } from '@playwright/test';
 import { test, expect, projectContextOptions, type ThemeKey } from './support/fixtures';
 import { E2E_OUTPUT_DIR, readDemoIds } from './support/demo-ids';
 import { partnerPosterOf, rpcOk, serviceClient, userIdByEmail } from './support/service';
-import { fakeServices } from './support/parcours';
+import { acceptPaymentTerms, fakeServices } from './support/parcours';
 import { runResponsiveChecks } from './support/responsive-checks';
 import { openOrdersService, releaseOrdersService } from './support/orders-service';
 import { requireStorageState } from './support/accounts';
@@ -267,6 +267,7 @@ for (const theme of THEMES) {
                     await scope.getByRole('radio', { name: 'À emporter' }).click();
                     await scope.getByRole('radio', { name: 'Tout de suite' }).click();
                     await scope.getByRole('radio', { name: 'Tout payer' }).click();
+                    await acceptPaymentTerms(scope); // lot « Légal A »
                     const order = scope.getByRole('button', { name: 'Commander', exact: true });
                     await expect(order).toBeEnabled({ timeout: 20_000 });
                     // Prix changé par la partenaire entre l'affichage et la commande (idée 8) : rien de créé, ancien et nouveau
@@ -305,6 +306,7 @@ for (const theme of THEMES) {
                     // 8. Paiement Wave : faux SamirPay et vrai webhook
                     // Opérateur mémorisé dès le 2ᵉ parcours (« Numéro Wave du payeur ») : la carte de l'opérateur est visée exactement
                     await page.getByTestId('paiement-commande').locator('label', { hasText: /^Wave$/ }).click();
+                    await acceptPaymentTerms(page.getByTestId('paiement-commande')); // lot « Légal A »
                     const [payRes] = await Promise.all([
                         page.waitForResponse((r) => r.url().endsWith('/api/payments/create') && r.request().method() === 'POST', { timeout: 30_000 }),
                         page.getByRole('button', { name: /^Payer .* avec Wave$/ }).click(),
