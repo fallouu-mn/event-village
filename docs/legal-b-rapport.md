@@ -180,3 +180,69 @@ Mesure mobile (médiane de 5 passages) : accueil 96, fiche 96, Mes billets 98.
    que la tâche n'est pas planifiée (section 7.2 du document de déploiement), puis « Purges planifiées ».
 7. Le lendemain : `select job, rows_affected, ran_at from public.retention_purge_runs order by ran_at desc limit 40;`
    (des nombres seulement).
+
+## Fusion du 01/12
+
+Décision de Fallou : runs 975 et 987 acceptés, sans contre-vérification. « Légal A » fusionné dans `main` (a9a399408, run
+993 entièrement vert après relance du job « tests 1/4 », run de `main` 995 vert). `main` fusionné dans `legal/donnees`
+(d8e1f980a) : conflits d'ajouts seulement, les deux lots gardés (inscription client et partenaire : cases obligatoires de A
+puis case des avis facultatifs de B ; registres ; fichiers migrés du design ; aide `registerSubmit` ; numéros de ligne de
+`docs/recette-billetterie.md` recalculés). Manifeste : cinq migrations `20270116000001` à `20270116000005`. Aucune fonction
+redéfinie à la fois par A et par B. Run rapide 997 vert (20 suites, responsive 0 défaut). Run complet : sur ce commit.
+
+Revue avant fusion. Anonymisation : copies du profil du journal réduites à l'identifiant et au statut (lignes `users` et
+« Anonymisation »), autres lignes du journal déjà masquées (deux derniers chiffres du numéro) ; les tables de « Légal A »
+ne gardent aucune donnée du profil (acceptations : compte, version, cases ; signalements : compte et texte saisi). Grand
+livre : suppression refusée, modification refusée sauf la date de disponibilité. Limite : un `TRUNCATE` (connexion directe
+en propriétaire de la base, jamais par l'API) n'est pas arrêté par ce déclencheur de ligne.
+
+### Migrations à appliquer sur dev, dans l'ordre
+
+Dernière application connue sur event-village-dev : `20261201000007` (25/11). Vérifier d'abord avec `migration list --remote`
+(CLI 3.4.0, `docs/deploiement-projet-neuf.md` § 3 septies) celles déjà appliquées depuis ; `db push --remote` les prend dans
+cet ordre.
+
+1. `20261210000001_cb3_lieux_publics.sql`
+2. `20261215000001_l11cc_lectures_tables.sql`
+3. `20261215000002_l11cc_cv_correctifs.sql`
+4. `20261224000001_l12c_verification.sql`
+5. `20261224000002_l12c_zones_supplements.sql`
+6. `20261224000003_l12c_devis.sql`
+7. `20261224000004_l12c_journee.sql`
+8. `20261224000005_l12c_cv_correctifs.sql`
+9. `20261226000001_l12b_code_visible.sql`
+10. `20261226000002_l12b_carte_des_plats.sql`
+11. `20261226000003_l12b_garde_prix.sql`
+12. `20261228000001_l12d_schema.sql`
+13. `20261228000002_l12d_livreur.sql`
+14. `20261228000003_l12d_absence_signalement.sql`
+15. `20261228000004_l12d_administration.sql`
+16. `20261228000005_l12d_fermetures_pause.sql`
+17. `20261228000006_l12d_avis.sql`
+18. `20261228000007_l12d_cv_correctifs.sql`
+19. `20261230000001_avis_titulaires_table.sql`
+20. `20261230000002_avis_nouveaux_simples.sql`
+21. `20261230000003_avis_canaux.sql`
+22. `20261230000004_avis_admins.sql`
+23. `20261230000005_avis_parrainage_paiement.sql`
+24. `20261230000006_avis_mots.sql`
+25. `20261230000007_avis_cv_anonymisation.sql`
+26. `20270105000001_l12e1_statistiques.sql`
+27. `20270105000002_l12e1cv_correctifs.sql`
+28. `20270110000001_l13c1_codes.sql`
+29. `20270110000002_l13c1_inscription.sql`
+30. `20270110000003_l13c1_commissions.sql`
+31. `20270110000004_l13c1_comptes_lies.sql`
+32. `20270115000001_llegala_informations.sql`
+33. `20270115000002_llegala_textes.sql`
+34. `20270115000003_llegala_acceptations.sql`
+35. `20270115000004_llegala_remboursements.sql`
+36. `20270115000005_llegala_signalements.sql`
+37. `20270115000006_llegala_recus.sql`
+38. `20270116000001_llegalb_journal.sql`
+39. `20270116000002_llegalb_avis.sql`
+40. `20270116000003_llegalb_anonymisation.sql`
+41. `20270116000004_llegalb_conservation.sql`
+42. `20270116000005_llegalb_grand_livre.sql`
+
+Lots « Légal A » et « Légal B » : les onze dernières (n° 32 à 42).
