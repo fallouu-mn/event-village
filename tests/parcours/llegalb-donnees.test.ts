@@ -210,7 +210,11 @@ describe('D5. Durées de conservation (G11-G15)', () => {
         const { payment } = await buyConfirmed(b, ev, [['Standard', 1]]);
         const out = await inRolledBackTransaction(async (db) => {
             const q = async <T extends Row>(sql: string, p: unknown[] = []) => (await db.query<T>(sql, p)).rows;
-            const run = async (offset: string) => (await q<{ r: Row }>(`SELECT public.retention_purge(now() + $1::interval) AS r`, [offset]))[0].r;
+            // Base partagée du run complet : jamais d'attente sans fin sur un verrou (run 968 : suite arrêtée à 600 s, voisines
+            // bloquées) ; l'étape des paiements est faite plus bas sur le seul paiement de l'essai
+            await db.query(`SET LOCAL lock_timeout = '15s'`);
+            await db.query(`SET LOCAL statement_timeout = '120s'`);
+            const run = async (offset: string) => (await q<{ r: Row }>(`SELECT public.retention_purge(now() + $1::interval, false) AS r`, [offset]))[0].r;
             const notif = (await q<{ id: string }>(`INSERT INTO public.notifications (user_id, type, title, content) VALUES ($1, 'TEST', 'Titre', 'Contenu') RETURNING id`, [b.userId]))[0].id;
             const otp = await q(`SELECT 1 FROM public.otp_codes LIMIT 0`); void otp;
             const audit = (await q<{ id: string }>(`INSERT INTO public.audit_logs (action, object_type, object_id, ip_address, metadata) VALUES ('TEST_ACTION', 'events', $1, '10.1.2.3', '{"ip":"10.1.2.3"}') RETURNING id`, [randomUUID()]))[0].id;
@@ -224,6 +228,7 @@ describe('D5. Durées de conservation (G11-G15)', () => {
                 moneyIp: await (async () => { const rows = await q<{ ip: string | null }>('SELECT ip_address::text AS ip FROM public.audit_logs WHERE id = $1', [moneyAudit]); return rows.length ? rows[0].ip : 'absente'; })() };
             const again = await run('13 months');
             const phoneBefore = (await q<{ p: string | null }>('SELECT payer_phone AS p FROM public.payments WHERE id = $1', [payment.id]))[0].p;
+            await q(`SELECT public.retention_money_anonymize(now() + interval '10 years 6 months', 2000, ARRAY[$1::uuid])`, [payment.id]);
             await run('10 years 6 months');
             const phoneAfter = (await q<{ p: string | null }>('SELECT payer_phone AS p FROM public.payments WHERE id = $1', [payment.id]))[0].p;
             const paymentAudit = (await q('SELECT 1 FROM public.audit_logs WHERE object_type = $1 AND object_id = $2', ['payments', payment.id])).length;

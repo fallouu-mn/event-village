@@ -594,4 +594,7 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     // Lot 13c-1 : invitations du portefeuille (deux boutons, simulateur, filleuls) et code d'invitation de l'inscription pro
     'components/referral/ReferralInvite.tsx',
     'components/referral/InviteCodeField.tsx',
+    // Lot « Légal B » : lien court « STOP » des SMS facultatifs, carte « Avis facultatifs » du profil
+    'app/s/page.tsx',
+    'components/notifications/OptionalConsentCard.tsx',
 ];

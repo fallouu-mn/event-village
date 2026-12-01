@@ -1021,7 +1021,7 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['TABLE_PAYMENT_REFUNDED', {}, [],
                 `Event Village : paiement de 21 000 F CFA pour Le Grand Bleu non utilisé, remboursé sur Orange Money. ${U}/t/k7m2p9x`],
             ['TABLE_REMINDER', {}, [],
-                `Event Village : table chez Le Grand Bleu à 20:00, gardée jusqu'à 20 h 30. Répondre : ${U}/t/k7m2p9x STOP ${U}/s`],
+                `Event Village : table chez Le Grand Bleu à 20:00, gardée jusqu'à 20 h 30. Réponse : ${U}/t/k7m2p9x STOP ${U}/s`],
             ['TABLE_CLIENT_COMING', {}, [],
                 `Event Village : le client de 4 pers. à 20:00, table 12, confirme sa venue chez Le Grand Bleu. ${U}/t/k7m2p9x`],
             ['TABLE_REFUND_PAID', {}, [],
@@ -1034,9 +1034,9 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['EVENT_TABLE_SOLD', { table_count: 3, seat_count: 18 }, [],
                 `Event Village : 3 tables vendues pour Gala de la Teranga (18 places). ${U}/partner/events`],
             ['EVENT_TABLE_SEATS_REMINDER', {}, [],
-                `Event Village : 4 places à envoyer, table 12, Gala de la Teranga demain. ${U}/tickets?tab=tables STOP ${U}/s`], // CV 11c-b (T4) : onglet « Tables » (modification signalée)
+                `Event Village : 4 places à envoyer, table 12, Gala de la T... demain. ${U}/tickets?tab=tables STOP ${U}/s`], // CV 11c-b (T4) : onglet « Tables » (modification signalée)
             ['EVENT_TABLE_SEATS_REMINDER', { seats_left: 1 }, [],
-                `Event Village : 1 place à envoyer, table 12, Gala de la Teranga demain. ${U}/tickets?tab=tables STOP ${U}/s`],
+                `Event Village : 1 place à envoyer, table 12, Gala de la T... demain. ${U}/tickets?tab=tables STOP ${U}/s`],
             ['ADMIN_EVENT_TABLES_CHANGED', {}, [],
                 `Event Village : tables modifiées après validation pour Gala de la Teranga. Vérifiez la fiche : ${U}/admin/events`],
             ['VENUE_VALIDATION_DECIDED', {}, [],

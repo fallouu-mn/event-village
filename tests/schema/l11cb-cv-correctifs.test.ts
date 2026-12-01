@@ -125,7 +125,8 @@ describe('T4 — SMS du rappel des places', () => {
         }, { appUrl: 'https://app.eventvillage.sn' });
         const m = smsSegments(sms);
         console.log(`[L11CB-CV] T4. rappel au pire cas : ${m.encoding} ${m.length} caractères, ${m.segments} segment(s) — ${sms}`);
-        assert.ok(sms.endsWith('https://app.eventvillage.sn/tickets?tab=tables'), sms);
+        // Lot « Légal B » (G16, modification signalée) : SMS facultatif, moyen d'arrêt après le lien de l'onglet « Tables »
+        assert.ok(sms.endsWith('https://app.eventvillage.sn/tickets?tab=tables STOP https://app.eventvillage.sn/s'), sms);
         assert.equal(m.encoding, 'GSM7');
         assert.ok(m.length <= 155, `${m.length} caractères`);
         assert.equal(m.segments, 1);

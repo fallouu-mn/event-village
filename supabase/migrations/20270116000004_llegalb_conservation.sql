@@ -65,7 +65,10 @@ GRANT EXECUTE ON FUNCTION public.audit_is_money(text, text) TO service_role;
 
 -- Paiements de plus de 10 ans (après l'événement, la réservation ou la commande) : numéro du payeur et du bénéficiaire
 -- effacés ; les lignes du journal de ces objets, écrites par les déclencheurs d'audit avec la ligne entière, effacées.
-CREATE OR REPLACE FUNCTION public.retention_money_anonymize(p_now timestamptz DEFAULT now())
+-- Par lots (p_limit par sorte d'objet et par passage, les plus anciens d'abord : la tâche horaire rattrape le reste) ;
+-- p_payment_ids limite à ces paiements (essais, reprise ciblée).
+DROP FUNCTION IF EXISTS public.retention_money_anonymize(timestamptz);
+CREATE OR REPLACE FUNCTION public.retention_money_anonymize(p_now timestamptz DEFAULT now(), p_limit integer DEFAULT 2000, p_payment_ids uuid[] DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 VOLATILE
@@ -78,39 +81,49 @@ DECLARE
     v_cash uuid[];
     v_wd uuid[];
     v_audit integer;
+    v_n integer;
 BEGIN
-    SELECT COALESCE(array_agg(p.id), ARRAY[]::uuid[]) INTO v_pay
-      FROM public.payments p
-     WHERE p.payer_phone IS NOT NULL AND p.created_at < v_limit
-       AND (p.event_id IS NULL OR COALESCE(public.event_start_at(p.event_id), p.created_at) < v_limit);
+    SELECT COALESCE(array_agg(x.id), ARRAY[]::uuid[]) INTO v_pay
+      FROM (SELECT p.id FROM public.payments p
+             WHERE p.payer_phone IS NOT NULL AND p.created_at < v_limit
+               AND (p_payment_ids IS NULL OR p.id = ANY (p_payment_ids))
+               AND (p.event_id IS NULL OR COALESCE(public.event_start_at(p.event_id), p.created_at) < v_limit)
+             ORDER BY p.created_at LIMIT GREATEST(COALESCE(p_limit, 2000), 1)) x;
     UPDATE public.payments SET payer_phone = NULL WHERE id = ANY (v_pay);
 
-    SELECT COALESCE(array_agg(c.id), ARRAY[]::uuid[]) INTO v_cash
-      FROM public.cashouts c
-     WHERE c.created_at < v_limit
-       AND (c.phone_number IS NOT NULL OR c.first_name IS NOT NULL OR c.last_name IS NOT NULL)
-       AND (c.payment_id IS NULL OR NOT EXISTS (SELECT 1 FROM public.payments p WHERE p.id = c.payment_id AND p.created_at >= v_limit));
+    SELECT COALESCE(array_agg(x.id), ARRAY[]::uuid[]) INTO v_cash
+      FROM (SELECT c.id FROM public.cashouts c
+             WHERE c.created_at < v_limit
+               AND (c.phone_number IS NOT NULL OR c.first_name IS NOT NULL OR c.last_name IS NOT NULL)
+               AND (p_payment_ids IS NULL OR c.payment_id = ANY (p_payment_ids))
+               AND (c.payment_id IS NULL OR NOT EXISTS (SELECT 1 FROM public.payments p WHERE p.id = c.payment_id AND p.created_at >= v_limit))
+             ORDER BY c.created_at LIMIT GREATEST(COALESCE(p_limit, 2000), 1)) x;
     UPDATE public.cashouts SET phone_number = NULL, first_name = NULL, last_name = NULL WHERE id = ANY (v_cash);
 
-    SELECT COALESCE(array_agg(w.id), ARRAY[]::uuid[]) INTO v_wd
-      FROM public.withdrawals w
-     WHERE w.created_at < v_limit AND w.phone_number IS NOT NULL;
+    SELECT COALESCE(array_agg(x.id), ARRAY[]::uuid[]) INTO v_wd
+      FROM (SELECT w.id FROM public.withdrawals w
+             WHERE w.created_at < v_limit AND w.phone_number IS NOT NULL AND p_payment_ids IS NULL
+             ORDER BY w.created_at LIMIT GREATEST(COALESCE(p_limit, 2000), 1)) x;
     UPDATE public.withdrawals SET phone_number = NULL WHERE id = ANY (v_wd);
 
-    DELETE FROM public.audit_logs a
-     WHERE (a.object_type = 'payments' AND a.object_id = ANY (v_pay))
-        OR (a.object_type = 'cashouts' AND a.object_id = ANY (v_cash))
-        OR (a.object_type = 'withdrawals' AND a.object_id = ANY (v_wd));
-    GET DIAGNOSTICS v_audit = ROW_COUNT;
+    -- Trois effacements séparés : chacun suit l'index (object_type, object_id) du journal
+    DELETE FROM public.audit_logs a WHERE a.object_type = 'payments' AND a.object_id = ANY (v_pay);
+    GET DIAGNOSTICS v_n = ROW_COUNT; v_audit := v_n;
+    DELETE FROM public.audit_logs a WHERE a.object_type = 'cashouts' AND a.object_id = ANY (v_cash);
+    GET DIAGNOSTICS v_n = ROW_COUNT; v_audit := v_audit + v_n;
+    DELETE FROM public.audit_logs a WHERE a.object_type = 'withdrawals' AND a.object_id = ANY (v_wd);
+    GET DIAGNOSTICS v_n = ROW_COUNT; v_audit := v_audit + v_n;
     RETURN jsonb_build_object('payments', cardinality(v_pay), 'cashouts', cardinality(v_cash), 'withdrawals', cardinality(v_wd),
                               'audit_logs', v_audit);
 END;
 $$;
-REVOKE ALL ON FUNCTION public.retention_money_anonymize(timestamptz) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.retention_money_anonymize(timestamptz) TO service_role;
+REVOKE ALL ON FUNCTION public.retention_money_anonymize(timestamptz, integer, uuid[]) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.retention_money_anonymize(timestamptz, integer, uuid[]) TO service_role;
 
--- Toutes les purges en base. p_now : horloge des tests (défaut now()). Compte rendu par purge, sans contenu.
-CREATE OR REPLACE FUNCTION public.retention_purge(p_now timestamptz DEFAULT now())
+-- Toutes les purges en base. p_now : horloge des tests (défaut now()) ; p_money : étape des paiements de plus de 10 ans
+-- (défaut oui ; non pour un essai qui ne doit pas toucher les paiements des autres). Compte rendu par purge, sans contenu.
+DROP FUNCTION IF EXISTS public.retention_purge(timestamptz);
+CREATE OR REPLACE FUNCTION public.retention_purge(p_now timestamptz DEFAULT now(), p_money boolean DEFAULT true)
 RETURNS jsonb
 LANGUAGE plpgsql
 VOLATILE
@@ -182,7 +195,8 @@ BEGIN
      WHERE special_requests IS NOT NULL AND reservation_date < (v_now - interval '3 months')::date;
     GET DIAGNOSTICS v_n = ROW_COUNT; v_out := v_out || jsonb_build_object('table_reservations', v_n);
 
-    v_money := public.retention_money_anonymize(v_now);
+    v_money := CASE WHEN COALESCE(p_money, true) THEN public.retention_money_anonymize(v_now)
+                    ELSE jsonb_build_object('payments', 0, 'cashouts', 0, 'withdrawals', 0, 'audit_logs', 0) END;
     v_out := v_out || jsonb_build_object('money_payments', (v_money->>'payments')::int, 'money_cashouts', (v_money->>'cashouts')::int,
                                          'money_withdrawals', (v_money->>'withdrawals')::int, 'money_audit_logs', (v_money->>'audit_logs')::int);
 
@@ -191,8 +205,8 @@ BEGIN
     RETURN jsonb_build_object('ok', true, 'run_id', v_run, 'counts', v_out);
 END;
 $$;
-REVOKE ALL ON FUNCTION public.retention_purge(timestamptz) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.retention_purge(timestamptz) TO service_role;
+REVOKE ALL ON FUNCTION public.retention_purge(timestamptz, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.retention_purge(timestamptz, boolean) TO service_role;
 
 -- Pièces des partenaires à retirer : remplacées (une plus récente du même type est rattachée), ou partenariat fini depuis
 -- 1 an (dossier refusé, ou compte du gérant anonymisé). Fichiers retirés par l'application, puis lignes par _done.

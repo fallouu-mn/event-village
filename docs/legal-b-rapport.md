@@ -15,6 +15,7 @@ session, laissée à un petit lot après la fusion du poids 2), ne toucher à au
 |---|---|---|---|
 | B-F1 | **Deuxième fuite G8, absente de l'audit initial.** Le déclencheur `trg_audit_users` (`0002_functions.sql:393`, AFTER UPDATE OF role, status, referral_status) recopie la ligne entière du compte (numéro, email, nom, ville, photo) dans `audit_logs` à chaque changement de statut. L'anonymisation passe le compte en SUPPRIME **après** le nettoyage du journal (`audit_logs_pseudonymize`) : l'ancien profil restait en clair dans une ligne `UPDATE` du compte, en plus de la ligne `ANONYMIZE_USER`. | Élevée (confidentialité) | `account_anonymize_personal` réduit ces lignes à la fin de l'anonymisation ; la migration `20270116000001_llegalb_journal.sql` corrige les lignes déjà écrites |
 | B-F2 | Chaque modification d'un paiement, d'un remboursement ou d'un retrait recopie la ligne entière (numéro du payeur compris) dans le journal (`audit_log_changes`, `0002_functions.sql:388-391`). | Moyenne | Ces lignes suivent la durée de l'argent (10 ans) et sont effacées avec le numéro du paiement (`retention_money_anonymize`) |
+| B-F3 | Défaut du lot trouvé par le run complet 968 : la suite `llegalb-donnees` lançait la purge à « +10 ans » sur toute la base partagée (numéro de tous les paiements effacé d'un coup, transaction longue) ; elle a été arrêtée à 600 s et ses verrous ont fait échouer quatre suites voisines (« service SMS indisponible »). | Moyenne (essai ; en production, première purge lourde) | `retention_money_anonymize` travaille par lots (2 000 par sorte d'objet et par passage, les plus anciens d'abord), peut se limiter à des paiements ; `retention_purge(p_now, p_money)` ; le test borne ses attentes de verrou et ne touche que son paiement |
 
 ### Décisions appliquées
 
@@ -72,6 +73,10 @@ Décision qui les justifie : Q19 (avis facultatifs coupés sans accord) et G16 (
 | `tests/schema/planification-crons.test.ts`, `tests/schema/essai-cron-local.test.ts` | tâche `ev_retention` ajoutée à la liste attendue |
 | `e2e/lot12e1.responsive.spec.ts` | antidatage des écritures de démonstration par le réglage de session `event_village.ledger_backdate` |
 | `e2e/support/responsive-pages.ts` | `/s` (lien court, redirection) exclu du contrôle responsive, avec sa raison |
+| `tests/parcours/lectures-ignorees.test.ts` | panne simulée de la lecture des partenaires : la sélection porte aussi l'accord du compte du gérant (G17) |
+| `tests/schema/l11cb-cv-correctifs.test.ts` | rappel des places d'une table : le SMS finit par le moyen d'arrêt après le lien de l'onglet « Tables » |
+| `tests/helpers/design-files.ts` | `app/s/page.tsx` et `OptionalConsentCard.tsx` soumis aux règles du système de design |
+| `docs/recette-billetterie.md` | 8 numéros de ligne recalés (lignes des tests décalées) |
 
 Nouvelles suites : `tests/schema/llegalb-statique.test.ts` (sans base : 12 SMS au pire cas, cases, carte du profil,
 « Communications », phrase avant la demande du navigateur, anonymisation, tâche et garde, grand livre),

@@ -1667,7 +1667,7 @@ const CATALOG = {
             title: 'Votre table vous attend',
             content: `Votre table chez ${venueName(d)} vous attend ${tablePeriod(d)} pour ${guestsText(d)}, gardée jusqu’à ${hm(text(d, 'held_until'))}. Dites-le à l’établissement : « J’arrive » ou « Annuler » depuis votre réservation.`,
         }),
-        sms: (d, ctx) => `${SMS_PREFIX}table chez ${smsVar(text(d, 'venue_name'), 14)} à ${text(d, 'time')}, gardée jusqu'à ${hm(text(d, 'held_until'))}. Répondre : ${tableSmsLink(d, ctx)}${optionalStop(ctx)}`,
+        sms: (d, ctx) => `${SMS_PREFIX}table chez ${smsVar(text(d, 'venue_name'), 13)} à ${text(d, 'time')}, gardée jusqu'à ${hm(text(d, 'held_until'))}. Réponse : ${tableSmsLink(d, ctx)}${optionalStop(ctx)}`,
         sample: TABLE_SAMPLE_DATA,
     }),
     TABLE_CLIENT_COMING: define('TABLE_CLIENT_COMING', {
@@ -1729,7 +1729,7 @@ const CATALOG = {
             content: `Il vous reste ${plural(count(d, 'seats_left'), 'place', 'places')} à envoyer pour votre table ${count(d, 'table_number')} à ${q(text(d, 'title'))}, demain à ${formatTime(iso(d, 'start_at'))}. Envoyez-les depuis Mes billets : chaque invité aura son billet.`,
         }),
         // Contre-vérification du lot 11c-b (T4) : l'onglet « Tables » tient dans un segment GSM-7 (154 caractères au pire cas)
-        sms: (d, ctx) => `${SMS_PREFIX}${plural(count(d, 'seats_left'), 'place', 'places')} à envoyer, table ${count(d, 'table_number')}, ${smsVar(text(d, 'title'), 18)} demain. ${appLink(ctx, '/tickets?tab=tables')}${optionalStop(ctx)}`,
+        sms: (d, ctx) => `${SMS_PREFIX}${plural(count(d, 'seats_left'), 'place', 'places')} à envoyer, table ${count(d, 'table_number')}, ${smsVar(text(d, 'title'), 15)} demain. ${appLink(ctx, '/tickets?tab=tables')}${optionalStop(ctx)}`,
         sample: { ...SAMPLE_EVENT, booking_id: '6d2f8a14-3c7e-4b9a-8e51-2a4c6e8b1d37', table_number: 12, seats_left: 4 },
     }),
     ADMIN_EVENT_TABLES_CHANGED: define('ADMIN_EVENT_TABLES_CHANGED', {
