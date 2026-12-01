@@ -567,6 +567,47 @@ Puis exécuter `03-verification.sql` : tout `OK`. Après la migration 1, `npm ru
 
 **Déployer l'application du lot 9 ter juste après les migrations 2 à 11, dans la même fenêtre de maintenance, en dehors de tout contrôle d'entrée.** Elle appelle des fonctions et lit des colonnes qui n'existent qu'après ces migrations (zones, liste des invités, tableau de bord, badges de stock). Dans le même déploiement : la variable facultative `GUEST_LIST_SEARCH_PER_SCANNER_HOUR` (5.3 sexies), rien d'autre à poser ni à retirer. Un événement sans zone se comporte comme avant : aucune partenaire n'a de réglage à faire.
 
+## 3 septies. Procédure `db push` avec le CLI Supabase 3.4.0 (depuis le lot « Next 16 »)
+
+Valable pour tout lot qui apporte des migrations, une fois ce lot fusionné dans main. Elle remplace les commandes
+`npx supabase@2.122.0 … --linked` des sections précédentes. **Plus aucune retouche de `supabase/config.toml`** : avant ce
+lot, le CLI 3.x refusait le fichier (section `[inbucket]` retirée du CLI, erreur `removed_key`) et il fallait la retirer
+le temps du `db push`, puis la remettre. Le fichier est désormais écrit pour le CLI 3.4.0 (`[local_smtp]`,
+`[auth.email] enabled`, `[auth.sms] enabled`) et ne se touche plus.
+
+Depuis un dossier placé sur main à jour (`git status` sans changement). Dans un worktree, recopier d'abord
+`supabase/.temp` depuis le dossier principal (il porte le lien vers le projet). Sur ce poste, la variable utilisateur
+`SUPABASE_ACCESS_TOKEN` désigne un autre compte : chaque commande commence par `env -u SUPABASE_ACCESS_TOKEN` (Git Bash).
+
+```bash
+# 1. Le fichier de configuration est accepté tel quel par le CLI 3.4.0 (lecture locale, aucun réseau)
+env -u SUPABASE_ACCESS_TOKEN npx -y supabase@3.4.0 config validate
+#    attendu : "valid":true, "errors":[], "warnings":[], "message":"supabase/config.toml is valid" — sinon, s'arrêter
+
+# 2. Lien vers le projet (une seule fois par dossier ; déjà fait si supabase/.temp a été recopié)
+env -u SUPABASE_ACCESS_TOKEN npx -y supabase@3.4.0 link --project-ref <ref-du-projet>
+
+# 3. Migrations déjà appliquées sur le projet, puis liste de ce qui serait appliqué
+env -u SUPABASE_ACCESS_TOKEN npx -y supabase@3.4.0 migration list --remote
+env -u SUPABASE_ACCESS_TOKEN npx -y supabase@3.4.0 db push --remote --dry-run
+#    attendu : exactement les fichiers du lot cités dans son rapport, dans l'ordre des noms ; sinon, s'arrêter
+
+# 4. Appliquer, puis relire l'historique
+env -u SUPABASE_ACCESS_TOKEN npx -y supabase@3.4.0 db push --remote
+env -u SUPABASE_ACCESS_TOKEN npx -y supabase@3.4.0 migration list --remote
+```
+
+Puis les contrôles du rapport du lot, et `supabase/hotfix/2026-10-31-lot1a/03-verification.sql` dans l'éditeur SQL :
+toutes les lignes `OK`.
+
+Trois pièges du CLI 3.x :
+
+- **sans `--remote`, `db push` et `migration list` visent la base LOCALE** (« Local by default », aide du CLI 3.4.0) :
+  le `--dry-run` sans `--remote` ne dit rien du projet hébergé ;
+- `--linked` marche encore mais est déprécié (avertissement, retiré en v4) : employer `--remote` ;
+- `--yes` n'est lu que sur la ligne de commande (ou `SUPABASE_YES` exporté dans le shell), jamais depuis un fichier
+  `.env` : sans lui, `db push --remote` demande une confirmation, à donner après avoir relu la liste du point 3.
+
 ## 4. Données de référence (sans données de test)
 
 - `supabase/seed.sql` n'est **pas** joué par `db push`. Les données de référence nécessaires au fonctionnement sont créées par les migrations :
