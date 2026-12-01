@@ -103,7 +103,7 @@ function errorText(body: Record<string, unknown>, fallback: string): string {
 }
 
 export default function PartnerRegisterPage() {
-  const { isAuthenticated, signOut, sessionState } = useAuth();
+  const { isAuthenticated, signOut } = useAuth();
   // Design 1c : « Organisation d’événements » d'abord, les activités d'un service fermé en fin de liste
   const activityChoices = orderedPartnerActivities(PartnerActivityTypes, useFeatureFlags());
 
@@ -142,8 +142,6 @@ export default function PartnerRegisterPage() {
   const [isResending, setIsResending] = useState(false);
   const [countdown, setCountdown] = useState(0);
   const [isSuccess, setIsSuccess] = useState(false);
-  // Lot « poids 2 » (option A) : session pas encore connue → ni le formulaire du visiteur ni l'encart « déjà connecté »
-  const sessionUnknown = sessionState === 'unknown' && !isSuccess && !otpPhone;
   /** Corps de l'appel 1 (formulaire et jetons des pièces), renvoyé tel quel avec le code à l'appel 2 (R53). */
   const pendingBody = useRef<Record<string, unknown> | null>(null);
   /** Résultat de l'appel 2 : session ouverte côté serveur, lien de vérification de l'email. */
@@ -425,18 +423,13 @@ export default function PartnerRegisterPage() {
         description="Publiez vos événements et vendez vos billets en ligne, avec des reversements par SamirPay. Votre dossier est vérifié par notre équipe avant l’ouverture de votre espace."
       />
 
-      {!sessionUnknown && !isSuccess && !(isAuthenticated && !otpPhone) && (
+      {!isSuccess && !(isAuthenticated && !otpPhone) && (
         <p className="text-sm font-semibold text-muted-foreground" aria-live="polite">
           {otpPhone ? 'Étape 2 sur 2 : le code reçu par SMS' : 'Étape 1 sur 2 : votre dossier'}
         </p>
       )}
 
-      {sessionUnknown ? (
-        <div className="min-h-[28rem] rounded-xl border border-border bg-card p-4 sm:p-6" aria-busy="true">
-          <span className="sr-only">Chargement…</span>
-          <div className="h-5 w-48 rounded-lg bg-muted motion-safe:animate-pulse" aria-hidden="true" />
-        </div>
-      ) : isAuthenticated && !otpPhone && !isSuccess ? (
+      {isAuthenticated && !otpPhone && !isSuccess ? (
         <section aria-labelledby="partenaire-connecte" className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6">
           <h2 id="partenaire-connecte" className="text-lg font-semibold text-foreground-strong">Vous êtes déjà connecté</h2>
           <p className="text-base leading-relaxed text-muted-foreground">

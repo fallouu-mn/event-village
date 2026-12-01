@@ -132,7 +132,7 @@ function navLinkClass(active: boolean, variant: NavVariant = 'side'): string {
 
 export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const pathname = usePathname();
-  const { user, profile, isAuthenticated, isLoading, signOut, hasPermission, sessionState } = useAuth();
+  const { user, profile, isAuthenticated, isLoading, signOut, hasPermission } = useAuth();
   const featureFlags = useFeatureFlags();
   const visibleItems = (items: NavItem[]): NavItem[] => items.filter((item) => isFeatureVisible(item, featureFlags));
   const [mounted, setMounted] = useState(false);
@@ -142,10 +142,6 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   }, []);
 
   const isUserLoggedIn = mounted && (isAuthenticated || !!user);
-  // Lot « poids 2 » (option A) : trois états. Session pas encore connue (premier rendu, identique au serveur, puis jusqu'à
-  // l'annonce faite juste après l'hydratation) : place réservée neutre, ni compte ni « Se connecter » ; état connu : fondu
-  // court (ev-session-in, 180 ms, coupé si « réduire les animations »).
-  const sessionKnown = mounted && sessionState !== 'unknown';
   const roles = mounted ? (profile?.roles || []) : [];
   // Lot 1B.1 : rôles uniquement depuis le profil servi par /api/auth/me (user_roles),
   // ni user_metadata ni numéro de téléphone « magique ».
@@ -442,7 +438,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
         pathname={pathname}
         header={<span className="text-[1.375rem] font-extrabold leading-none tracking-[-0.012em] text-primary-foreground-large">Event Village</span>}
         footer={isUserLoggedIn ? (
-          <div className="ev-session-in flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
             <Link href="/profile" onClick={closeMobileMenu} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {avatar}
               <span className="min-w-0 leading-tight">
@@ -455,16 +451,11 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
               <LogOut size={18} />
             </IconButton>
           </div>
-        ) : sessionKnown ? (
-          <div className="ev-session-in flex items-center gap-2">
+        ) : (
+          <div className="flex items-center gap-2">
             <LinkButton href="/login" prefetch={false} variant="secondary" onClick={closeMobileMenu} fullWidth leftIcon={<LogIn size={16} />}>
               Se connecter
             </LinkButton>
-            <ThemeToggle />
-          </div>
-        ) : (
-          <div className="flex items-center gap-2">
-            <span className="h-11 flex-1 rounded-xl bg-card/40" aria-hidden="true" />
             <ThemeToggle />
           </div>
         )}
@@ -481,7 +472,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
             pathname={pathname}
             header={<Logo variant="full" />}
             footer={isUserLoggedIn ? (
-              <div className="ev-session-in flex w-full min-w-0 items-center justify-between gap-1">
+              <div className="flex w-full min-w-0 items-center justify-between gap-1">
                 <Link href="/profile" className="group flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <span className="ev-side-icon flex-shrink-0">{avatar}</span>
                   <span className="ev-side-label min-w-0 leading-tight">
@@ -496,16 +487,11 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                   <ThemeToggle />
                 </div>
               </div>
-            ) : sessionKnown ? (
-              <div className="ev-session-in ev-side-hide flex w-full items-center justify-between gap-2">
+            ) : (
+              <div className="ev-side-hide flex w-full items-center justify-between gap-2">
                 <LinkButton href="/login" prefetch={false} variant="outline" size="sm" leftIcon={<LogIn size={16} />}>
                   Se connecter
                 </LinkButton>
-                <ThemeToggle />
-              </div>
-            ) : (
-              <div className="ev-side-hide flex w-full items-center justify-between gap-2">
-                <span className="h-9 flex-1 rounded-xl bg-muted" aria-hidden="true" />
                 <ThemeToggle />
               </div>
             )}
@@ -566,21 +552,19 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                 // ne figuraient pas dans « Mon profil (…) » (axe label-content-name-mismatch). Cible de 44 px.
                 <Link
                   href="/profile"
-                  className="ev-session-in flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+                  className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
                 >
                   {avatar}
                   <span className="sr-only">{`Mon profil (${displayName})`}</span>
                 </Link>
-              ) : sessionKnown ? (
+              ) : (
                 <Link
                   href="/login"
                   aria-label="Se connecter"
-                  className="ev-session-in flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-primary-soft text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+                  className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-primary-soft text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
                 >
                   <LogIn size={18} aria-hidden="true" />
                 </Link>
-              ) : (
-                <span className="h-11 w-11 flex-shrink-0 rounded-full bg-muted lg:hidden" aria-hidden="true" />
               )}
 
               {/* Design 1e (point 3) : menu du compte de l'ordinateur, qui glisse */}

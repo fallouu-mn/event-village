@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { useSessionGate } from '@/hooks/useSessionGate';
 import { ChevronDown, LogIn, LogOut, UserRound, type LucideIcon } from 'lucide-react';
 import Link from '@/components/ui/IntentLink';
 import { cn } from '@/components/ui/cn';
@@ -43,9 +42,6 @@ export function AccountMenu({
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  // Lot « poids 2 » (option A) : session pas encore connue → le geste attend la réponse (« en cours »), puis agit selon
-  // elle ; jamais traité en visiteur avant (hooks/useSessionGate.ts)
-  const openGate = useSessionGate(() => setOpen((v) => !v));
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
@@ -85,8 +81,7 @@ export function AccountMenu({
         aria-expanded={open}
         aria-controls={present ? panelId : undefined}
         data-ev-account=""
-        onClick={() => openGate.run()}
-        {...openGate.waitProps}
+        onClick={() => setOpen((v) => !v)}
         className={cn(
           'flex min-h-11 items-center rounded-full border border-border bg-background text-sm font-semibold text-foreground-strong transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           compact ? 'h-11 w-11 justify-center' : 'gap-2 py-0.5 pl-0.5 pr-3',

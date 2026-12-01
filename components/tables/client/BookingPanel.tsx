@@ -24,7 +24,6 @@ import { Textarea } from '@/components/ui/Field';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { useSessionGate } from '@/hooks/useSessionGate';
 import { ApiError, errorMessage, fetchJson } from '@/components/partner/fetch-json';
 import type { FloorPlanTable, FloorPlanZone } from '@/components/tables/plan/FloorPlan';
 import { loadFloorPlan } from '@/components/tables/plan/load';
@@ -276,9 +275,6 @@ export function BookingPanel({ venue, today }: { venue: BookingVenue; today: str
             setSubmitting(false);
         }
     };
-    // Lot « poids 2 » (option A) : session pas encore connue → le geste attend la réponse (« en cours »), puis agit selon
-    // elle ; jamais traité en visiteur avant (hooks/useSessionGate.ts)
-    const reserveGate = useSessionGate(reserve);
 
     if (created) {
         return <BookingConfirmation created={created} detail={detail} manual={manual} responseMinutes={venue.rules.responseMinutes} />;
@@ -446,7 +442,7 @@ export function BookingPanel({ venue, today }: { venue: BookingVenue; today: str
             )}
 
             <div className="space-y-2">
-                <Button variant="gradient" size="lg" fullWidth disabled={!canReserve} isLoading={submitting} onClick={() => reserveGate.run()} {...reserveGate.waitProps}>
+                <Button variant="gradient" size="lg" fullWidth disabled={!canReserve} isLoading={submitting} onClick={reserve}>
                     {cta}
                 </Button>
                 {!time && <p className="text-sm text-muted-foreground">Choisissez une heure pour réserver.</p>}

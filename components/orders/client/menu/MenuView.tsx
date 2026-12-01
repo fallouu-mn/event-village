@@ -8,7 +8,6 @@ import { Modal } from '@/components/ui/Modal';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { useSessionGate } from '@/hooks/useSessionGate';
 import { PhoneVerifyDialog } from '@/components/tickets/PhoneVerifyDialog';
 import { formatFcfa } from '@/lib/format';
 import { dropSavedCart, loadSavedCart, storeSavedCart } from '@/lib/orders/device-store';
@@ -257,9 +256,6 @@ export function MenuView({ menu, reorderId }: { menu: VenueMenu; reorderId: stri
         }
         setSubmitError(refusalText(data?.code, data?.error));
     }, [busy, quote, body, isAuthenticated, router, loginHref, attempt, venueId, reload]);
-    // Lot « poids 2 » (option A) : session pas encore connue → le geste attend la réponse (« en cours »), puis agit selon
-    // elle ; jamais traité en visiteur avant (hooks/useSessionGate.ts)
-    const submitGate = useSessionGate(submit);
     const submitRef = useRef(submit);
     useEffect(() => {
         submitRef.current = submit;
@@ -289,7 +285,7 @@ export function MenuView({ menu, reorderId }: { menu: VenueMenu; reorderId: stri
             onCheckout={(patch) => setCheckout((c) => ({ ...c, ...patch }))}
             onTime={onTime}
             onRetryQuote={reload}
-            onSubmit={() => submitGate.run()}
+            onSubmit={() => { void submit(); }}
             onBrowse={() => setSheet(false)}
         />
     );

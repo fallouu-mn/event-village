@@ -6,7 +6,6 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { useToast } from '@/components/ui/Toast';
 import { lightVibration } from '@/lib/ui/haptics';
 import { FAV_ATTR, takePendingFavorite } from './fav-pending';
-import { markSessionWait, useSessionGate } from '@/hooks/useSessionGate';
 
 /** Durée du rebond du cœur (classe ev-fav-pop, app/globals.css). */
 const POP_MS = 260;
@@ -38,10 +37,6 @@ export function CardFavorites() {
   toastRef.current = toast;
   userId.current = user?.id ?? null;
   const toggleRef = useRef<((button: HTMLElement) => void) | null>(null);
-  // Lot « poids 2 » (option A) : session pas encore connue → le cœur attend la réponse (« en cours »), puis agit selon elle
-  const favGate = useSessionGate((button: HTMLElement) => toggleRef.current?.(button), (on, button) => markSessionWait(button, on));
-  const favGateRef = useRef(favGate.run);
-  favGateRef.current = favGate.run;
 
   // Favoris du compte reportés sur les cœurs de la page
   useEffect(() => {
@@ -95,7 +90,7 @@ export function CardFavorites() {
       if (!button) return;
       e.preventDefault();
       e.stopPropagation();
-      favGateRef.current(button);
+      toggle(button);
     };
     const toggle = (button: HTMLElement): void => {
       const id = button.getAttribute(FAV_ATTR);

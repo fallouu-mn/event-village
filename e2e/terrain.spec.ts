@@ -32,8 +32,8 @@
  *  hors ligne, [HORS-LIGNE-TRANSFERE] (8.2 x) ; 11. scan repris sans ligne en base (8.2 e) ; 12. écart de caisse sans stub
  *  (8.2 f). Vague F (T26) : expectResumed est dans support/parcours.ts, partagé avec la recette, sans changement.
  */
-import type { Browser, BrowserContext, Locator, Page, Response as PwResponse, Route, TestInfo } from '@playwright/test';
-import { test, expect, openAnonymousContext, openRoleContext } from './support/fixtures';
+import type { Browser, BrowserContext, Locator, Page, Request as PwRequest, Response as PwResponse, Route, TestInfo } from '@playwright/test';
+import { test, expect, openRoleContext } from './support/fixtures';
 import type { RoleKey } from './support/accounts';
 import { CDP_NO_THROTTLING, cdpNetworkConditions, NET_3G } from './support/devices';
 import { PageGuard } from './support/network';
@@ -1149,96 +1149,15 @@ test('14. réseau coupé : jeton échu puis cookie supprimé → billet gardé ;
     }
 });
 
-// ── 15-16. Lot « poids 2 », option A : gestes touchés quand la session n'est pas encore connue ──────────────────────
+// ── 17. Lot « poids 2 », cause du rouge de la fumée (étape 5, runs 930, 940, 946, 947) : code dynamique jamais abandonné ──
 
 /**
- * Moment libre retardé de 1,5 s (la session lue dans le cookie est annoncée au premier moment libre, après la lecture du
- * document) : la fenêtre « session pas encore connue » est assez longue pour la toucher à coup sûr, et plus courte que
- * l'attente maximale des gestes (3 s, hooks/useSessionGate.ts).
- */
-async function slowIdle(context: BrowserContext): Promise<void> {
-    await context.addInitScript(() => {
-        (window as unknown as { requestIdleCallback: (cb: () => void) => number }).requestIdleCallback = (cb) => window.setTimeout(cb, 1_500);
-    });
-}
-
-/** Page hydratée, session pas encore connue (repère posé par AuthProvider après le montage). */
-async function arriveUnknown(page: Page, path: string): Promise<void> {
-    await page.goto(path, { waitUntil: 'commit' });
-    await page.waitForSelector('html[data-ev-session="unknown"]', { state: 'attached', timeout: 20_000 });
-}
-
-for (const who of ['connecté', 'visiteur'] as const) {
-    test(`15. cloche touchée juste après l’arrivée, ${who} : « en cours », puis ${who === 'connecté' ? 'panneau des notifications' : 'connexion'}`, async ({ browser }, testInfo) => {
-        test.setTimeout(2 * 60_000);
-        const context = who === 'connecté'
-            ? await openRoleContext(browser, testInfo, 'fumee-client', 'clair', { serviceWorkers: 'block' })
-            : await openAnonymousContext(browser, testInfo, 'clair', { serviceWorkers: 'block' });
-        try {
-            await slowIdle(context);
-            const page = await context.newPage();
-            await arriveUnknown(page, '/explore');
-            const bell = page.getByRole('button', { name: /^notifications/i }).filter({ visible: true }).first();
-            await bell.click();
-            const busy = await bell.getAttribute('aria-busy');
-            const state = await page.locator('html').getAttribute('data-ev-session');
-            console.log(`[e2e][terrain] 15 ${who} : au toucher, session « ${state} », bouton aria-busy=${busy}`);
-            expect(state, 'toucher fait pendant « session pas encore connue »').toBe('unknown');
-            expect(busy, 'cloche « en cours » pendant l’attente de la session').toBe('true');
-            if (who === 'connecté') {
-                await expect(page.getByRole('dialog', { name: /^notifications$/i }), 'panneau ouvert après la réponse').toBeVisible({ timeout: 10_000 });
-                expect(new URL(page.url()).pathname).toBe('/explore');
-            } else {
-                await page.waitForURL((u) => u.pathname === '/login', { timeout: 10_000 });
-            }
-        } finally {
-            await context.close();
-        }
-    });
-}
-
-for (const who of ['connecté', 'visiteur'] as const) {
-    test(`16. favori touché juste après l’arrivée, ${who} : ${who === 'connecté' ? 'enregistré' : 'connexion'}`, async ({ browser }, testInfo) => {
-        test.setTimeout(2 * 60_000);
-        const context = who === 'connecté'
-            ? await openRoleContext(browser, testInfo, 'fumee-client', 'clair', { serviceWorkers: 'block' })
-            : await openAnonymousContext(browser, testInfo, 'clair', { serviceWorkers: 'block' });
-        try {
-            await slowIdle(context);
-            const page = await context.newPage();
-            await arriveUnknown(page, '/explore');
-            const heart = page.locator('[data-ev-fav]').filter({ visible: true }).first();
-            await expect(heart, 'cœur d’une carte d’Explorer').toBeVisible({ timeout: 20_000 });
-            const before = await heart.getAttribute('aria-pressed');
-            await heart.click();
-            const state = await page.locator('html').getAttribute('data-ev-session');
-            console.log(`[e2e][terrain] 16 ${who} : au toucher, session « ${state} », cœur aria-pressed=${before}`);
-            expect(state, 'toucher fait pendant « session pas encore connue »').toBe('unknown');
-            if (who === 'connecté') {
-                const want = before === 'true' ? 'false' : 'true';
-                await expect(heart, 'favori enregistré après la réponse').toHaveAttribute('aria-pressed', want, { timeout: 10_000 });
-                expect(new URL(page.url()).pathname).toBe('/explore');
-                // Remise en l'état (base partagée par les phases suivantes)
-                await heart.click();
-                await expect(heart).toHaveAttribute('aria-pressed', before ?? 'false', { timeout: 10_000 });
-            } else {
-                await page.waitForURL((u) => u.pathname === '/login', { timeout: 10_000 });
-            }
-        } finally {
-            await context.close();
-        }
-    });
-}
-
-
-// ── 17. Lot « poids 2 », cause des rouges du run 930 (fumée, étape 5) : code dynamique jamais abandonné ───────────────
-
-/**
- * La liste de Mes billets arrive avec la page, avant l'annonce de la session (faite après l'affichage) : la première carte
- * demande son code dynamique tout de suite, avec le seul cookie. Avant la correction, l'annonce relançait le cycle de la
- * carte (dépendances jeton et compte) : la demande déjà partie était abandonnée, sa réponse jamais lue — Playwright
- * attendait ce corps sans fin (fumée, étape 5 : 20 min) et une demande de plus partait. La première réponse est retenue
- * 3,5 s pour que l’annonce (moment libre retardé de 1,5 s) arrive à coup sûr pendant la demande.
+ * La liste de Mes billets arrive avec la page, avant l'annonce de la session : la première carte demande son code
+ * dynamique tout de suite, avec le seul cookie. Avant la correction, l'annonce relançait le cycle de la carte (dépendances
+ * jeton et compte) : la demande déjà partie était abandonnée, sa réponse jamais lue — Playwright attendait ce corps sans
+ * fin (fumée, étape 5 : 20 min) — et une seconde demande partait (run 952, sans la correction : deux demandes, sans puis
+ * avec jeton). La première réponse est retenue 3,5 s : la session arrive à coup sûr pendant la demande (repère : première
+ * lecture du profil avec le jeton, /api/auth/me, faite par AuthProvider dès que la session est connue).
  */
 test('17. Mes billets, session annoncée pendant la demande du code dynamique : une seule demande, réponse lue jusqu’au bout', async ({ browser }, testInfo) => {
     test.setTimeout(3 * 60_000);
@@ -1247,7 +1166,6 @@ test('17. Mes billets, session annoncée pendant la demande du code dynamique : 
     try {
         ev = prepareTerrainEvent('poids 2 code dynamique', 'client', 1);
         const client = await s.open('fumee-client');
-        await slowIdle(client.context);
         const LIVE = /\/api\/tickets\/[^/?]+\/live-code/;
         let held = false;
         await client.context.route(LIVE, async (route) => {
@@ -1257,25 +1175,29 @@ test('17. Mes billets, session annoncée pendant la demande du code dynamique : 
             }
             await route.continue();
         });
-        const sent: Array<{ at: number; bearer: boolean; path: string }> = [];
-        const responses: Array<{ at: number; path: string; r: PwResponse }> = [];
-        client.page.on('request', (r) => { if (LIVE.test(r.url())) sent.push({ at: Date.now(), bearer: Boolean(r.headers().authorization), path: new URL(r.url()).pathname }); });
-        client.page.on('response', (r) => { if (LIVE.test(r.url())) responses.push({ at: Date.now(), path: new URL(r.url()).pathname, r }); });
+        const sent: Array<{ at: number; bearer: boolean; path: string; request: PwRequest }> = [];
+        const responses: Array<{ at: number; r: PwResponse }> = [];
+        const marks: { sessionKnownAt: number | null } = { sessionKnownAt: null };
+        client.page.on('request', (r) => {
+            if (marks.sessionKnownAt === null && new URL(r.url()).pathname === '/api/auth/me' && r.headers().authorization) marks.sessionKnownAt = Date.now();
+            if (LIVE.test(r.url())) sent.push({ at: Date.now(), bearer: Boolean(r.headers().authorization), path: new URL(r.url()).pathname, request: r });
+        });
+        client.page.on('response', (r) => { if (LIVE.test(r.url())) responses.push({ at: Date.now(), r }); });
 
-        await arriveUnknown(client.page, '/tickets');
-        await client.page.waitForSelector('html[data-ev-session="connected"]', { state: 'attached', timeout: 20_000 });
-        const connectedAt = Date.now();
+        await client.page.goto('/tickets');
         await expect(client.page.getByRole('img', { name: /QR d.entrée dynamique/i }).first(), 'QR du premier billet').toBeVisible({ timeout: 20_000 });
-        await expect.poll(() => responses.length, { message: 'première réponse du code dynamique reçue', timeout: 10_000 }).toBeGreaterThan(0);
         // Première carte : celle de la demande retenue (les autres cartes démarrent plus tard, chacune son billet)
         const first = sent[0];
-        const firstResponseAt = responses.find((x) => x.path === first.path)?.at ?? Date.now();
+        await expect.poll(() => responses.some((x) => x.r.request() === first.request), { message: 'réponse de la demande retenue reçue', timeout: 10_000 }).toBe(true);
+        const { sessionKnownAt } = marks;
+        const firstResponseAt = responses.find((x) => x.r.request() === first.request)?.at ?? Date.now();
         const sameTicket = sent.filter((x) => x.path === first.path);
-        console.log(`[e2e][terrain] 17 : ${first.path} : ${sameTicket.length} demande(s) ; partie(s) avant l'annonce : ${sameTicket.filter((x) => x.at < connectedAt).length} ; jeton : ${sameTicket.map((x) => (x.bearer ? 'oui' : 'non')).join(', ')} ; annonce ${connectedAt - first.at} ms après la première, réponse ${firstResponseAt - first.at} ms après`);
+        console.log(`[e2e][terrain] 17 : ${first.path} : ${sameTicket.length} demande(s) ; jeton : ${sameTicket.map((x) => (x.bearer ? 'oui' : 'non')).join(', ')} ; session connue ${sessionKnownAt === null ? 'jamais' : `${sessionKnownAt - first.at} ms`} après la première demande, réponse retenue ${firstResponseAt - first.at} ms après`);
 
-        expect(first.at, 'première demande partie avant l’annonce de la session (situation des rouges)').toBeLessThan(connectedAt);
-        expect(connectedAt, 'annonce arrivée pendant la première demande').toBeLessThan(firstResponseAt);
-        expect(sameTicket.filter((x) => x.at <= firstResponseAt).length, 'aucune seconde demande pendant la première : l’annonce ne relance pas le cycle').toBe(1);
+        expect(first.bearer, 'première demande partie avant que la session soit connue (situation du rouge)').toBe(false);
+        expect(sessionKnownAt, 'session connue pendant la demande retenue').not.toBeNull();
+        expect(sessionKnownAt ?? Number.POSITIVE_INFINITY, 'session connue pendant la demande retenue').toBeLessThan(firstResponseAt);
+        expect(sameTicket.filter((x) => x.at <= firstResponseAt).length, 'aucune seconde demande pendant la première : l’arrivée de la session ne relance pas le cycle').toBe(1);
         for (const { r } of responses) {
             const read = await Promise.race([
                 r.body().then(() => 'lue'),

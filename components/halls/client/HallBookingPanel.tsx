@@ -31,7 +31,6 @@ import { Select, TextInput } from '@/components/ui/Field';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { Switch } from '@/components/ui/Switch';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { useSessionGate } from '@/hooks/useSessionGate';
 import { ApiError, errorMessage, fetchJson } from '@/components/partner/fetch-json';
 import { dakarDate, dakarTime, fcfaText, longDate, periodText } from '@/lib/halls/views';
 import type { HallQuoteView } from '@/lib/halls/queries';
@@ -207,9 +206,6 @@ export function HallBookingPanel({ hall, today }: { hall: { id: string; name: st
             setSubmitting(false);
         }
     };
-    // Lot « poids 2 » (option A) : session pas encore connue → le geste attend la réponse (« en cours »), puis agit selon
-    // elle ; jamais traité en visiteur avant (hooks/useSessionGate.ts)
-    const reserveGate = useSessionGate(reserve);
 
     if (created) {
         return (
@@ -397,7 +393,7 @@ export function HallBookingPanel({ hall, today }: { hall: { id: string; name: st
             )}
 
             <div className="space-y-2">
-                <Button variant="gradient" size="lg" fullWidth disabled={!canReserve} isLoading={submitting} onClick={() => reserveGate.run()} {...reserveGate.waitProps}>
+                <Button variant="gradient" size="lg" fullWidth disabled={!canReserve} isLoading={submitting} onClick={reserve}>
                     {part === 'INTEGRAL' ? 'Réserver et payer' : 'Réserver et payer l’acompte'}
                 </Button>
                 {q && !accepted && <p className="text-sm text-muted-foreground">Cochez « J’ai lu les conditions d’annulation » pour continuer.</p>}
