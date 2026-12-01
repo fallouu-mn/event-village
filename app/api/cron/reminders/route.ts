@@ -34,6 +34,19 @@ async function remindTableSeats(): Promise<number> {
     return Number(reply.created ?? 0);
 }
 
+/**
+ * Lot 13a-1 : rappels de fin d'essai et de fin d'offre (subscription_daily : J-7, J-3 et fin, une fois chacun, à partir de
+ * 9 h ; avis SUBSCRIPTION_*), et plan de la fiche tenu à jour quand une période payée d'avance commence. Sans nouvelle
+ * tâche planifiée.
+ */
+async function remindSubscriptions(): Promise<number> {
+    const { data, error } = await getServiceRoleClient().rpc('subscription_daily', { p: {} });
+    if (error) throw new Error(`subscription_daily : ${error.code ?? ''} ${error.message}`);
+    const reply = data as { ok?: boolean; created?: number } | null;
+    if (!reply || reply.ok !== true) throw new Error(`subscription_daily : réponse inattendue ${JSON.stringify(data)}`);
+    return Number(reply.created ?? 0);
+}
+
 async function run(req: NextRequest) {
     const refused = refuseUnlessCron(req);
     if (refused) return refused;
@@ -41,7 +54,8 @@ async function run(req: NextRequest) {
         const report = await scheduleReminders();
         const invitationsExpired = await expireControllerInvitations();
         const tableSeatReminders = await remindTableSeats();
-        return NextResponse.json({ ok: true, created: report.created, events: report.events, invitations_expired: invitationsExpired, table_seat_reminders: tableSeatReminders });
+        const subscriptionReminders = await remindSubscriptions();
+        return NextResponse.json({ ok: true, created: report.created, events: report.events, invitations_expired: invitationsExpired, table_seat_reminders: tableSeatReminders, subscription_reminders: subscriptionReminders });
     } catch (err) {
         console.error('[cron reminders] planification des rappels impossible :', err instanceof Error ? err.message : String(err));
         return NextResponse.json({ error: 'Planification des rappels momentanément impossible.', code: 'REMINDERS_FAILED' }, { status: 500 });

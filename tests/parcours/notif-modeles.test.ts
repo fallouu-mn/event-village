@@ -1154,6 +1154,15 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
                 `Event Village : paiement non abouti pour votre réservation de table. Rien n'a été débité. Réessayez : ${U}/tables/reservations`],
             ['PAYMENT_NOT_COMPLETED', {target: 'SUBSCRIPTION'}, NO_EVENT_KEYS,
                 `Event Village : paiement non abouti pour votre abonnement. Rien n'a été débité. Réessayez : ${U}/partner/subscription`],
+            // Lot 13a-1 (ajout signalé au rapport) : rappels de fin d'essai et de fin d'offre
+            ['SUBSCRIPTION_TRIAL_ENDING', {}, [],
+                `Event Village : votre essai gratuit se termine le 31 déc. Choisissez une offre pour continuer : ${U}/partner/subscription`],
+            ['SUBSCRIPTION_TRIAL_ENDED', {}, [],
+                `Event Village : votre essai gratuit est terminé. Vos ventes en cours continuent. Choisissez une offre : ${U}/partner/subscription`],
+            ['SUBSCRIPTION_EXPIRING', {}, [],
+                `Event Village : votre offre Business se termine le 31 déc. Renouvelez-la pour continuer : ${U}/partner/subscription`],
+            ['SUBSCRIPTION_EXPIRED', {}, [],
+                `Event Village : votre offre Business est terminée. Vos ventes en cours continuent. Renouvelez-la : ${U}/partner/subscription`],
             ['ACCOUNT_ANONYMIZATION_NOTICE', {}, [],
                 `Event Village : votre compte est supprimé par l'équipe, vos informations personnelles sont effacées. Une question : ${U}/aide`],
             // 2d : SMS regroupés des administrateurs (B8, B9)
@@ -1681,6 +1690,11 @@ function avisPhase2Expected(): ExpectedType[] {
         ess('ACCOUNT_ANONYMIZATION_NOTICE', [S, M], 'ANY', 'A', null, ['/aide'], null),
         // Lot 13c-1 (migration 20270110000002, ajout signalé au rapport) : dossier d'une prestataire invitée validé (petite étape)
         ess('REFERRAL_PROVIDER_VALIDATED', [I, P], 'CLIENT', 'B', 'REFERRAL', ['/wallet'], 'Prestataire invité validé'),
+        // Lot 13a-1 (migration 20270125000004, ajout signalé au rapport) : rappels de fin d'essai et d'offre (étapes importantes)
+        ess('SUBSCRIPTION_TRIAL_ENDING', [I, S, M, P], 'PARTNER', 'B', 'SUBSCRIPTION', ['/partner/subscription'], 'Votre essai se termine bientôt'),
+        ess('SUBSCRIPTION_TRIAL_ENDED', [I, S, M, P], 'PARTNER', 'B', 'SUBSCRIPTION', ['/partner/subscription'], 'Votre essai est terminé'),
+        ess('SUBSCRIPTION_EXPIRING', [I, S, M, P], 'PARTNER', 'B', 'SUBSCRIPTION', ['/partner/subscription'], 'Votre offre se termine bientôt'),
+        ess('SUBSCRIPTION_EXPIRED', [I, S, M, P], 'PARTNER', 'B', 'SUBSCRIPTION', ['/partner/subscription'], 'Votre offre est terminée'),
     ];
 }
 
