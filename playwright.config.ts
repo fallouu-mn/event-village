@@ -88,6 +88,8 @@ export default defineConfig({
         { name: 'dev-page', testMatch: /dev-page\.spec\.ts$/, use: { ...FR_CONTEXT, launchOptions: LAUNCH }, fullyParallel: false },
         { name: 'recette', testMatch: /recette\.spec\.ts$/, use: { ...DESKTOP, ...FR_CONTEXT, launchOptions: LAUNCH }, fullyParallel: false },
         // Design 1c (point 1) : contrôle responsive, fenêtre redimensionnée par le test (320 à 1 440 px, paysage du scanner)
+        // Contre-vérification du lot « poids 2 » (branche poids/cv-rouges seulement) : job perf, phase cvpoids2
+        { name: 'cvpoids2', testMatch: /cv-poids2\.spec\.ts$/, use: { ...DESKTOP, ...FR_CONTEXT, launchOptions: LAUNCH }, fullyParallel: false },
         { name: 'responsive', testMatch: /responsive\.spec\.ts$/, use: { ...DESKTOP, ...FR_CONTEXT, launchOptions: CAPTURE_LAUNCH } },
     ],
 });

@@ -21,7 +21,7 @@ import { TextInput } from '@/components/ui/Field';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
 import { OtpInput } from '@/components/auth/OtpInput';
-import { getBrowserClient } from '@/lib/supabase/client';
+import { loadBrowserClient } from '@/lib/supabase/browser';
 import { INVALID_SN_PHONE_MESSAGE, normalizePhoneNumber } from '@/lib/validations/auth';
 import { formatDelayWords, retryAfterOf } from '@/lib/format-delay';
 
@@ -341,7 +341,7 @@ export default function ForgotPasswordPage() {
                 setCountdown(0);
                 return;
             }
-            const supabase = getBrowserClient();
+            const supabase = await loadBrowserClient(); // lot « poids 2 » : client chargé au geste
             const { data: verified, error: sessionError } = await supabase.auth.verifyOtp({
                 token_hash: data.token_hash,
                 type: 'magiclink',
@@ -407,7 +407,7 @@ export default function ForgotPasswordPage() {
                 </div>
                 <PageHeader
                     eyebrow={step !== 'email-sent'
-                        ? <span className="text-sm font-semibold text-fg-muted">Étape {step === 1 ? 1 : 2} sur 2</span>
+                        ? <span className="text-sm font-semibold text-muted-foreground">Étape {step === 1 ? 1 : 2} sur 2</span>
                         : undefined}
                     title="Mot de passe oublié"
                     description={stepLabels[step]}
@@ -415,7 +415,7 @@ export default function ForgotPasswordPage() {
                 />
 
                 {/* Carte principale */}
-                <div className="space-y-6 rounded-3xl border border-border bg-surface p-5 shadow-sm sm:p-8">
+                <div className="space-y-6 rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-8">
                     {/* Progression (décorative : l'étape est écrite au-dessus du titre) */}
                     {step !== 'email-sent' && (
                         <div aria-hidden="true" className="flex items-center justify-center gap-2">
@@ -427,10 +427,10 @@ export default function ForgotPasswordPage() {
                                             className={cn(
                                                 'flex h-8 w-8 items-center justify-center rounded-full border-2 text-sm font-bold transition-colors duration-200',
                                                 stepNum === s
-                                                    ? 'border-brand bg-brand text-on-brand'
+                                                    ? 'border-primary bg-primary text-primary-foreground'
                                                     : stepNum > s
                                                         ? 'border-success bg-success text-on-tone'
-                                                        : 'border-border bg-surface text-fg-muted',
+                                                        : 'border-border bg-card text-muted-foreground',
                                             )}
                                         >
                                             {stepNum > s ? <Check size={16} strokeWidth={3} /> : s}
@@ -527,8 +527,8 @@ export default function ForgotPasswordPage() {
                     {/* ===================================================== */}
                     {step === 2 && (
                         <form onSubmit={handleVerifyOtp} className="space-y-5">
-                            <p id="recuperation-otp-aide" className="text-center text-sm font-semibold text-fg">
-                                Code demandé pour le <span className="whitespace-nowrap tabular-nums text-brand-fg">{normalizePhoneNumber(identifier.trim())}</span>
+                            <p id="recuperation-otp-aide" className="text-center text-sm font-semibold text-foreground-strong">
+                                Code demandé pour le <span className="whitespace-nowrap tabular-nums text-primary-text">{normalizePhoneNumber(identifier.trim())}</span>
                             </p>
 
                             <OtpInput
@@ -566,7 +566,7 @@ export default function ForgotPasswordPage() {
                                     type="button"
                                     variant="ghost"
                                     size="sm"
-                                    className="text-brand-fg"
+                                    className="text-primary-text"
                                     onClick={() => handleSendOtp()}
                                     disabled={isLockedOut || countdown > 0 || isLoading}
                                     leftIcon={<RotateCcw size={16} />}
@@ -587,7 +587,7 @@ export default function ForgotPasswordPage() {
                                 Ouvrez-le pour choisir un nouveau mot de passe.
                             </StatusBanner>
 
-                            <div className="space-y-2 rounded-2xl border border-info-border bg-info-bg p-4 text-info-fg">
+                            <div className="space-y-2 rounded-2xl border border-info-border bg-info-soft p-4 text-info-text">
                                 <h2 className="text-sm font-semibold">Que faire ensuite ?</h2>
                                 <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed">
                                     <li>Ouvrez l&apos;email reçu de <strong>no-reply@eventvillage.sn</strong>.</li>

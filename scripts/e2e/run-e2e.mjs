@@ -102,6 +102,11 @@ const phases = [
 ];
 /** Phases du job e2e (sans EV_E2E_PHASES) : toutes sauf « responsive », qui a son propre job. */
 const PAR_DEFAUT = phases.map(([p]) => p).filter((p) => p !== 'responsive');
+/**
+ * Contre-vérification du lot « poids 2 » : phase « cvpoids2 », jamais par défaut, lancée seulement par EV_E2E_PHASES (job
+ * perf du mode rapide). Hors de la liste `phases` : la règle des phases par défaut ci-dessus reste celle du design 1c.
+ */
+phases.push(['cvpoids2', ['--project=cvpoids2', '--workers=1']]);
 const voulues = (process.env.EV_E2E_PHASES ?? '').split(',').map((p) => p.trim()).filter(Boolean);
 const inconnues = voulues.filter((p) => !phases.some(([q]) => q === p));
 if (inconnues.length > 0) fail(TAG, `EV_E2E_PHASES : phase(s) inconnue(s) ${inconnues.join(', ')} (connues : ${phases.map(([p]) => p).join(', ')}).`);

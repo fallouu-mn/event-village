@@ -32,7 +32,7 @@
  *  hors ligne, [HORS-LIGNE-TRANSFERE] (8.2 x) ; 11. scan repris sans ligne en base (8.2 e) ; 12. écart de caisse sans stub
  *  (8.2 f). Vague F (T26) : expectResumed est dans support/parcours.ts, partagé avec la recette, sans changement.
  */
-import type { Browser, BrowserContext, Locator, Page, Route, TestInfo } from '@playwright/test';
+import type { Browser, BrowserContext, Locator, Page, Request as PwRequest, Response as PwResponse, Route, TestInfo } from '@playwright/test';
 import { test, expect, openRoleContext } from './support/fixtures';
 import type { RoleKey } from './support/accounts';
 import { CDP_NO_THROTTLING, cdpNetworkConditions, NET_3G } from './support/devices';
@@ -1001,6 +1001,209 @@ test('12. clôture de caisse avec écart, sans réponse imposée : refus 400, é
         const closedRes = await closed;
         expect(closedRes.status(), `clôture sans écart : ${(await closedRes.text()).slice(0, 300)}`).toBe(200);
         await expect(page.getByRole('dialog', { name: /^caisse clôturée$/i })).toBeVisible();
+    } finally {
+        await s.close();
+        restoreTerrainSetting(ev);
+    }
+});
+
+/**
+ * Lot « poids 2 » (run 874) : billet ouvert dans le carrousel de Mes billets sans course avec l'accrochage du défilement.
+ * Le carrousel déplie lui-même le billet qui devient la position courante : faire défiler la vignette jusqu'à l'écran
+ * (ce que fait le clic) peut la remplacer par la carte pendant le clic. Ici : place du billet ramenée à l'écran, puis
+ * vignette touchée seulement si elle est encore là ; on attend ensuite la carte et son état « available ».
+ */
+async function openWalletTicketOffline(page: Page, ticketId: string, ticketNumber: string): Promise<void> {
+    const slot = page.locator(`[data-wallet-key="${ticketId}"]`);
+    await expect(slot, `place du billet ${ticketNumber} dans le carrousel`).toHaveCount(1, { timeout: 45_000 });
+    await slot.scrollIntoViewIfNeeded();
+    const thumb = slot.locator('[data-ev-ticket-thumb]').getByRole('button');
+    await expect.poll(async () => (await thumb.count()) === 0 || (await thumb.isVisible()), { timeout: 5_000 }).toBe(true);
+    if (await thumb.count() > 0) await thumb.click();
+    const card = ticketCard(page, ticketNumber);
+    await expect(card, `carte du billet ${ticketNumber} dans Mes billets`).toBeVisible({ timeout: 45_000 });
+    await expect(card.locator('[data-ev-offline-state]'), `indicateur hors ligne de la carte ${ticketNumber} : « available » attendu`)
+        .toHaveAttribute('data-ev-offline-state', 'available', { timeout: 45_000 });
+}
+
+// ── 13. Lot « poids 2 » : page hors ligne sans réseau, client Supabase chargé plus tard ─────────────────────────────
+
+test('13. réseau coupé : billet affiché, aucun script en échec, client Supabase jamais demandé hors ligne, chargé au retour du réseau', async ({ browser }, testInfo) => {
+    test.setTimeout(4 * 60_000);
+    const s = new Session(browser, testInfo);
+    let ev: TerrainEvent | null = null;
+    try {
+        ev = prepareTerrainEvent('poids 2 hors ligne', 'client', 1);
+        const ticket = ev.tickets[0];
+        const client = await s.open('fumee-client', { serviceWorkers: 'allow' });
+        await client.page.goto('/tickets');
+        await openWalletTicketOffline(client.page, ticket.id, ticket.number);
+
+        // Le client Supabase (morceau « ev-supabase ») n'est pas dans le premier chargement : la page servie ne le cite pas
+        // (les morceaux chargés plus tard sont ajoutés par webpack après coup, d'où la lecture du HTML servi)
+        const html = await client.page.evaluate(async () => (await fetch('/tickets', { cache: 'no-store' })).text());
+        expect(html.includes('/_next/static/chunks/'), 'HTML de Mes billets lu').toBe(true);
+        expect(/ev-supabase/.test(html), 'client Supabase absent du premier chargement de Mes billets').toBe(false);
+
+        const scripts: string[] = [];
+        const failed: string[] = [];
+        client.page.on('request', (r) => { if (r.resourceType() === 'script') scripts.push(r.url()); });
+        client.page.on('requestfailed', (r) => { if (r.resourceType() === 'script') failed.push(`${r.url()} : ${r.failure()?.errorText ?? '?'}`); });
+
+        await client.context.setOffline(true);
+        client.guard.freeze(); // passage hors ligne volontaire
+        const res = await client.page.goto(`${OFFLINE_PATH}?id=${ticket.id}`);
+        expect(res?.fromServiceWorker(), `${OFFLINE_PATH} hors ligne : réponse servie par le service worker`).toBe(true);
+        const qr = client.page.locator('[data-ev-qr-payload]');
+        await expect(qr, 'QR du billet affiché sans réseau').toBeVisible({ timeout: 20_000 });
+        // Temps laissé aux chargements différés (moment libre, repli de 3 s de warmWhenIdle) : rien ne doit être demandé
+        await client.page.waitForTimeout(8_000);
+        await expect(qr, 'QR toujours affiché après les chargements différés').toBeVisible();
+        console.log(`[e2e][terrain] 13. hors ligne : ${scripts.length} script(s) demandé(s), ${failed.length} en échec\n${scripts.join('\n')}`);
+        expect(failed, 'aucun script en échec sans réseau (tout ce que la page demande est dans le cache)').toEqual([]);
+        expect(scripts.filter((u) => /\/ev-supabase\./.test(u)), 'client Supabase jamais demandé sans réseau').toEqual([]);
+
+        // Retour du réseau : le client de la session est chargé (renouvellement du jeton, autres onglets)
+        const loaded = client.page.waitForRequest((r) => /\/ev-supabase\.[0-9a-f]{8}\.js$/.test(r.url()), { timeout: 30_000 });
+        await client.context.setOffline(false);
+        const req = await loaded;
+        console.log(`[e2e][terrain] 13. retour du réseau : ${req.url()}`);
+        await expect(qr, 'QR toujours affiché au retour du réseau').toBeVisible();
+    } finally {
+        await s.close();
+        restoreTerrainSetting(ev);
+    }
+});
+
+// ── 14. Lot « poids 2 », correctifs après contre-vérification (T1, T3) : billets hors ligne sans session ni réseau ─────
+
+/** Cookie de session du client (entier ou morceaux .0, .1…), recollé et décodé (base64url de @supabase/ssr). */
+async function sessionCookie(context: BrowserContext): Promise<{ name: string; parts: string[]; session: Record<string, unknown> }> {
+    const all = (await context.cookies()).filter((c) => /^sb-.+-auth-token(?:\.\d+)?$/.test(c.name) && c.value);
+    expect(all.length, 'cookie de session du client présent').toBeGreaterThan(0);
+    const base = all[0].name.replace(/\.\d+$/, '');
+    const whole = all.find((c) => c.name === base);
+    const chunks = all.filter((c) => c.name !== base).sort((x, y) => Number(x.name.split('.').pop()) - Number(y.name.split('.').pop()));
+    const raw = decodeURIComponent(whole ? whole.value : chunks.map((c) => c.value).join(''));
+    expect(raw.startsWith('base64-'), 'cookie encodé par @supabase/ssr (base64-)').toBe(true);
+    const session = JSON.parse(Buffer.from(raw.slice('base64-'.length), 'base64url').toString('utf8')) as Record<string, unknown>;
+    return { name: base, parts: all.map((c) => c.name), session };
+}
+
+test('14. réseau coupé : jeton échu puis cookie supprimé → billet gardé ; session close par le serveur → billet effacé', async ({ browser }, testInfo) => {
+    test.setTimeout(4 * 60_000);
+    const s = new Session(browser, testInfo);
+    let ev: TerrainEvent | null = null;
+    try {
+        ev = prepareTerrainEvent('poids 2 billets gardés', 'client', 1);
+        const ticket = ev.tickets[0];
+        const client = await s.open('fumee-client', { serviceWorkers: 'allow' });
+        await client.page.goto('/tickets');
+        await openWalletTicketOffline(client.page, ticket.id, ticket.number);
+        const origin = new URL(client.page.url()).origin;
+        const failed: string[] = [];
+        client.page.on('requestfailed', (r) => { if (r.resourceType() === 'script') failed.push(`${r.url()} : ${r.failure()?.errorText ?? '?'}`); });
+        const qr = client.page.locator('[data-ev-qr-payload]');
+        const missing = client.page.getByText(/n’est pas enregistré sur ce téléphone/);
+        const offlineUrl = `${OFFLINE_PATH}?id=${ticket.id}`;
+
+        // 1. Jeton échu (cookie encore là, expires_at dépassé), sans réseau : T1 « aucune session » sans purge
+        const { name, parts, session } = await sessionCookie(client.context);
+        const expired = { ...session, expires_at: Math.floor(Date.now() / 1000) - 3_600 };
+        await client.context.clearCookies({ name: new RegExp(`^${name.replace(/[-.]/g, '\\$&')}(?:\\.\\d+)?$`) });
+        await client.context.addCookies([{ name, value: `base64-${Buffer.from(JSON.stringify(expired), 'utf8').toString('base64url')}`, url: origin }]);
+        await client.context.setOffline(true);
+        client.guard.freeze(); // passage hors ligne volontaire
+        const res = await client.page.goto(offlineUrl);
+        expect(res?.fromServiceWorker(), 'page hors ligne servie par le service worker').toBe(true);
+        await expect(qr, '1. jeton échu, sans réseau : billet affiché').toBeVisible({ timeout: 20_000 });
+        await client.page.waitForTimeout(6_000); // AuthProvider : « aucune session » annoncé, aucune purge
+        await client.page.reload();
+        await expect(qr, '1. jeton échu, sans réseau : billet toujours là après un nouveau chargement').toBeVisible({ timeout: 20_000 });
+        console.log(`[e2e][terrain] 14.1 jeton échu (cookie ${parts.join(', ')} → ${name}, expires_at dépassé), sans réseau : billet gardé`);
+
+        // 2. Cookie supprimé (navigateur : cookie expiré ou effacé), sans réseau, sans signal du serveur : billet gardé
+        await client.context.clearCookies({ name: /^sb-.+-auth-token(?:\.\d+)?$/ });
+        await client.page.reload();
+        await expect(qr, '2. cookie supprimé : billet affiché').toBeVisible({ timeout: 20_000 });
+        await client.page.waitForTimeout(6_000); // AuthProvider : INITIAL_SESSION sans session, sessionEnded() vrai
+        await client.page.reload();
+        await expect(qr, '2. cookie supprimé, sans réseau : billet toujours là (décision T3)').toBeVisible({ timeout: 20_000 });
+        console.log('[e2e][terrain] 14.2 cookie de session supprimé, sans réseau, sans signal : billet gardé');
+
+        // 3. (b) Session close par le serveur : signal du middleware (ev-session-close=1) : billet effacé
+        await client.context.addCookies([{ name: 'ev-session-close', value: '1', url: origin }]);
+        await client.page.reload();
+        await expect.poll(async () => {
+            await client.page.waitForTimeout(1_500);
+            await client.page.reload();
+            return (await missing.count()) > 0 && (await qr.count()) === 0;
+        }, { message: '3. session close par le serveur : le billet n’est plus sur le téléphone', timeout: 30_000 }).toBe(true);
+        const signal = (await client.context.cookies()).some((c) => c.name === 'ev-session-close' && c.value);
+        console.log(`[e2e][terrain] 14.3 signal du serveur : billet effacé ; signal consommé : ${!signal}`);
+        expect(signal, 'signal du middleware consommé par la page').toBe(false);
+        expect(failed, 'aucun script en échec sans réseau').toEqual([]);
+    } finally {
+        await s.close();
+        restoreTerrainSetting(ev);
+    }
+});
+
+// ── 17. Lot « poids 2 », cause du rouge de la fumée (étape 5, runs 930, 940, 946, 947) : code dynamique jamais abandonné ──
+
+/**
+ * La liste de Mes billets arrive avec la page, avant l'annonce de la session : la première carte demande son code
+ * dynamique tout de suite, avec le seul cookie. Avant la correction, l'annonce relançait le cycle de la carte (dépendances
+ * jeton et compte) : la demande déjà partie était abandonnée, sa réponse jamais lue — Playwright attendait ce corps sans
+ * fin (fumée, étape 5 : 20 min) — et une seconde demande partait (run 952, sans la correction : deux demandes, sans puis
+ * avec jeton). La première réponse est retenue 3,5 s. Avec l'annonce dès l'effet, la session est souvent connue avant que
+ * la carte ne demande son code (run 955) : le test ne dépend donc pas de cet ordre (relevé dans le journal) ; il garde
+ * l'invariant — jamais deux demandes du même code en même temps, chaque réponse lue jusqu'au bout —, rouge sur l'ancien
+ * code dès que la session arrive pendant la demande (annonce après l'affichage, run 952).
+ */
+test('17. Mes billets, première demande du code dynamique retenue : une seule demande à la fois, réponse lue jusqu’au bout', async ({ browser }, testInfo) => {
+    test.setTimeout(3 * 60_000);
+    const s = new Session(browser, testInfo);
+    let ev: TerrainEvent | null = null;
+    try {
+        ev = prepareTerrainEvent('poids 2 code dynamique', 'client', 1);
+        const client = await s.open('fumee-client');
+        const LIVE = /\/api\/tickets\/[^/?]+\/live-code/;
+        let held = false;
+        await client.context.route(LIVE, async (route) => {
+            if (!held) {
+                held = true;
+                await new Promise((r) => setTimeout(r, 3_500));
+            }
+            await route.continue();
+        });
+        const sent: Array<{ at: number; bearer: boolean; path: string; request: PwRequest }> = [];
+        const responses: Array<{ at: number; r: PwResponse }> = [];
+        const marks: { sessionKnownAt: number | null } = { sessionKnownAt: null };
+        client.page.on('request', (r) => {
+            if (marks.sessionKnownAt === null && new URL(r.url()).pathname === '/api/auth/me' && r.headers().authorization) marks.sessionKnownAt = Date.now();
+            if (LIVE.test(r.url())) sent.push({ at: Date.now(), bearer: Boolean(r.headers().authorization), path: new URL(r.url()).pathname, request: r });
+        });
+        client.page.on('response', (r) => { if (LIVE.test(r.url())) responses.push({ at: Date.now(), r }); });
+
+        await client.page.goto('/tickets');
+        await expect(client.page.getByRole('img', { name: /QR d.entrée dynamique/i }).first(), 'QR du premier billet').toBeVisible({ timeout: 20_000 });
+        // Première carte : celle de la demande retenue (les autres cartes démarrent plus tard, chacune son billet)
+        const first = sent[0];
+        await expect.poll(() => responses.some((x) => x.r.request() === first.request), { message: 'réponse de la demande retenue reçue', timeout: 10_000 }).toBe(true);
+        const { sessionKnownAt } = marks;
+        const firstResponseAt = responses.find((x) => x.r.request() === first.request)?.at ?? Date.now();
+        const sameTicket = sent.filter((x) => x.path === first.path);
+        console.log(`[e2e][terrain] 17 : ${first.path} : ${sameTicket.length} demande(s) ; jeton : ${sameTicket.map((x) => (x.bearer ? 'oui' : 'non')).join(', ')} ; session connue ${sessionKnownAt === null ? 'jamais' : `${sessionKnownAt - first.at} ms`} après la première demande, réponse retenue ${firstResponseAt - first.at} ms après`);
+
+        expect(sameTicket.filter((x) => x.at <= firstResponseAt).length, 'aucune seconde demande pendant la première : l’arrivée de la session ne relance pas le cycle').toBe(1);
+        for (const { r } of responses) {
+            const read = await Promise.race([
+                r.body().then(() => 'lue'),
+                new Promise<string>((res) => setTimeout(() => res('jamais finie'), 5_000)),
+            ]);
+            expect(read, `réponse ${new URL(r.url()).pathname} lue jusqu’au bout (aucune demande abandonnée)`).toBe('lue');
+        }
     } finally {
         await s.close();
         restoreTerrainSetting(ev);

@@ -26,6 +26,8 @@ on:
       - 'carte-*/**'
       # Lot « Avis » (avis/phase2) : runs rapides pendant le travail, un run complet à la fin
       - 'avis/**'
+      # Lot « poids 2 » (poids/lot2) : runs rapides et de mesure pendant le travail, un run complet à la fin
+      - 'poids/**'
       # Contre-vérifications (cv/lot13-0…) : leurs runs rapides et complets se lancent d'eux-mêmes (lot 13-0 bis, décision du 29/11)
       - 'cv/**'
       # Lots « Légal A » et « Légal B » (pages légales, acceptations, reçus ; données personnelles) : runs exigés par leur consigne
@@ -866,6 +868,21 @@ jobs:
           . /tmp/etape.sh connexion
           set -o pipefail
           npm run e2e 2>&1 | tee /tmp/e2e.log
+
+      # Contre-vérification du lot « poids 2 » (branche poids/cv-rouges seulement, jamais fusionnée) : fuite de code serveur
+      # dans les morceaux du navigateur (scripts/cv-poids2-morceaux.mjs), puis parcours réels (e2e/cv-poids2.spec.ts)
+      - name: "CV poids 2 : morceaux du navigateur et parcours réels (phase cvpoids2)"
+        id: cv-poids2
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.e2e-start.outcome == 'success' }}
+        timeout-minutes: 25
+        env:
+          EV_E2E_PHASES: cvpoids2
+        run: |
+          set -o pipefail
+          code=0
+          node scripts/cv-poids2-morceaux.mjs 2>&1 | tee -a /tmp/e2e.log || code=1
+          npm run e2e 2>&1 | tee -a /tmp/e2e.log || code=1
+          exit $code
 
       - name: "Perf : performance mobile mesurée (mode rapide, ligne ci-perf ; mêmes seuils)"
         id: perf-mobile-rapide
