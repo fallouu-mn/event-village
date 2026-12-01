@@ -190,7 +190,7 @@ describe('T7 — pied de page et pages publiques', () => {
         assert.ok(root.indexOf('<SiteFooter />') > root.indexOf('</AuthProvider>'), 'pied de page après les fournisseurs (hors composant client)');
         assert.doesNotMatch(read('components/layout/AppLayout.tsx'), /siteFooter/);
         assert.match(read('components/layout/AppLayout.tsx'), /data-ev-shell=\{isProShell \? 'pro' : 'public'\}/);
-        assert.match(read('app/globals.css'), /body:has\(\[data-ev-shell='pro'\]\) \[data-site-footer\]/);
+        assert.match(read('app/globals.css'), /body:not\(:has\(\[data-ev-shell='public'\]\)\) \[data-site-footer\]/);
         assert.doesNotMatch(read('app/page.tsx'), /Liens du pied de page/);
     });
     test('pages légales servies sans session ; signalement réservé aux comptes', () => {

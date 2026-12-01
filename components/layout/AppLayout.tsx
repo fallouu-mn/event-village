@@ -130,8 +130,8 @@ function navLinkClass(active: boolean, variant: NavVariant = 'side'): string {
   );
 }
 
-// Lot « Légal A » (G1) : le pied de page commun est rendu par app/layout.tsx hors de ce composant ; data-ev-shell (pro,
-// public, bare) le masque par CSS dans les espaces professionnels et sur les pages nues
+// Lot « Légal A » (G1) : le pied de page commun est rendu par app/layout.tsx hors de ce composant ; il ne s'affiche que
+// sous l'enveloppe publique (data-ev-shell="public", règle de app/globals.css) : ni espaces pros ni pages nues
 export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const pathname = usePathname();
   const { user, profile, isAuthenticated, isLoading, signOut, hasPermission } = useAuth();
@@ -357,8 +357,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   // Les routes /controller/* ont leur propre layout — ne pas injecter AppLayout. Le billet hors ligne
   // (/billet/hors-ligne, D26) est rendu nu : page statique servie sans réseau, sans en-tête ni navigation.
   if (isControllerRoute || BARE_ROUTES.has(pathname)) {
-    // Lot « Légal A » : repère des pages nues (contrôle, billet hors ligne) — le pied de page commun y est masqué par CSS
-    return <><span data-ev-shell="bare" hidden />{children}</>;
+    return <>{children}</>;
   }
 
   // Design 1e (point 2) : barre du bas du client avec « Notifications » (point du nouveau) ; « Commandes » reste dans le
@@ -468,7 +467,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
       </PushMenu></Suspense>}
 
       {/* 2. La page (recule quand le menu s'ouvre) */}
-      <div ref={pageRef} data-ev-shell={isProShell ? 'pro' : 'public'} className="ev-push-page relative z-10 flex min-h-screen flex-col bg-background text-foreground-strong lg:flex-row">
+      <div ref={pageRef} className="ev-push-page relative z-10 flex min-h-screen flex-col bg-background text-foreground-strong lg:flex-row" data-ev-shell={isProShell ? 'pro' : 'public'}>
         {/* 2a. Barre latérale repliable des espaces organisatrice et administration (≥ 1024 px) */}
         {isProShell && <Suspense fallback={<div className="ev-side-spacer hidden flex-shrink-0 lg:block" aria-hidden="true" />}>
           <ProSidebar
