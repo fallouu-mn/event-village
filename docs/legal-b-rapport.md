@@ -5,7 +5,7 @@ aucune migration appliquée.** Consigne du 29/11/2026 ; précisions du 29/11 : f
 session, laissée à un petit lot après la fusion du poids 2), ne toucher à aucun fichier de `lib/auth/`, `lib/supabase/` ni à
 `AuthProvider`, sur les pages d'inscription n'ajouter que la case.
 
-**État :** run rapide 949 rouge (5 suites du lot, corrigées), run rapide 950 vert. Run complet : après la fusion du poids 2 dans `main` (consigne du 29/11).
+**État :** `main` f77d925b5 (poids 2) fusionné (feea3107c). Runs rapides 949 (rouge : 5 suites du lot, corrigées), 950 vert, 965 après la fusion : vert, responsive 0 défaut. Run complet : sur ce commit.
 
 ## À lire en premier
 
