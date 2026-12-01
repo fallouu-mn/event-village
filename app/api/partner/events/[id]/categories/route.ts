@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireActiveSession, serverIsPartner } from '@/lib/auth/session';
 import { EventService, EventServiceError } from '@/lib/events/event.service';
+import { subscriptionRefusal } from '@/lib/api/public-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,6 +37,9 @@ export async function POST(
         return NextResponse.json({ success: true, category }, { status: 201 });
     } catch (error: unknown) {
         if (error instanceof EventServiceError) return NextResponse.json({ success: false, ...error.toBody() }, { status: error.status });
+        // Lot 13a-1 : offre arrivée à son terme ou limite de l'offre (refus de la base) : texte de la base, 403
+        const subscription = subscriptionRefusal(error);
+        if (subscription) return NextResponse.json({ success: false, error: subscription.message, code: subscription.code }, { status: 403 });
         console.error('[API partner categories POST]', error instanceof Error ? error.message : String(error));
         return NextResponse.json({ success: false, error: 'Ajout de la catégorie impossible pour le moment.', code: 'CATEGORY_CREATE_FAILED' }, { status: 500 });
     }

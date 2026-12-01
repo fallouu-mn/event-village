@@ -13,6 +13,7 @@
  */
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { invalidatePublicEvent } from '@/lib/events/public-cache.server';
+import { subscriptionRefusal } from '@/lib/api/public-error';
 
 export const EVENT_STATUS_VALUES = ['BROUILLON', 'EN_ATTENTE', 'VALIDE', 'PUBLIE', 'SUSPENDU', 'TERMINE', 'ANNULE'] as const;
 export type LifecycleEventStatus = (typeof EVENT_STATUS_VALUES)[number];
@@ -119,6 +120,9 @@ export class EventLifecycleService {
         // Appel unique (pas de nouvel essai) : un second appel après un commit serait refusé à tort.
         const { data, error } = await getServiceRoleClient().rpc('event_transition', { p });
         if (error) {
+            // Lot 13a-1 : offre arrivée à son terme ou limite de l'offre (déclencheur de 20270125000003_l13a1_blocage.sql)
+            const subscription = subscriptionRefusal(error);
+            if (subscription) throw new EventLifecycleError(403, subscription.code, subscription.message);
             console.error(`[EventLifecycleService] event_transition ${input.eventId} → ${input.to} : ${error.code} ${error.message}`);
             throw new Error('Changement de statut impossible pour le moment.');
         }

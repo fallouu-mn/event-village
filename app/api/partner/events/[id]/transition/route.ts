@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireActiveSession } from '@/lib/auth/session';
 import { partnerTransitionFicheRefusal } from '@/lib/auth/partner-fiche-guard';
 import { EventLifecycleError, EventLifecycleService, isEventStatus } from '@/lib/events/event-lifecycle.service';
+import { subscriptionRefusal } from '@/lib/api/public-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,6 +61,9 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
         return NextResponse.json({ success: true, event: { id: result.event_id, status: result.to }, from: result.from, to: result.to });
     } catch (err) {
         if (err instanceof EventLifecycleError) return NextResponse.json(err.toBody(), { status: err.status });
+        // Lot 13a-1 : offre arrivée à son terme ou limite de l'offre (refus de la base) : texte de la base, 403
+        const subscription = subscriptionRefusal(err);
+        if (subscription) return NextResponse.json({ error: subscription.message, code: subscription.code }, { status: 403 });
         console.error('[POST /api/partner/events/[id]/transition]', err instanceof Error ? err.message : String(err));
         return NextResponse.json({ error: 'Changement de statut impossible pour le moment.', code: 'TRANSITION_FAILED' }, { status: 500 });
     }

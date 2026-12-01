@@ -12,6 +12,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireActiveSession } from '@/lib/auth/session';
 import { getServiceRoleClient } from '@/lib/supabase/server';
+import { subscriptionRefusal } from '@/lib/api/public-error';
 
 export const PILOTAGE_TABS = ['overview', 'sales', 'entries', 'team', 'cash', 'closing'] as const;
 export type PilotageTab = (typeof PILOTAGE_TABS)[number];
@@ -112,6 +113,9 @@ export async function callLot5Rpc(rpc: string, p: Record<string, unknown>, failu
 /** Réponse d'erreur d'une route (refus métier ou panne), jamais d'erreur Postgres brute. */
 export function errorResponse(err: unknown, route: string, failure: string, failureCode: string): NextResponse {
     if (err instanceof PilotageError) return NextResponse.json(err.toBody(), { status: err.status });
+    // Lot 13a-1 : offre arrivée à son terme ou limite de l'offre (refus de la base) : texte de la base, 403
+    const subscription = subscriptionRefusal(err);
+    if (subscription) return NextResponse.json({ error: subscription.message, code: subscription.code }, { status: 403 });
     console.error(`[${route}]`, err instanceof Error ? err.message : String(err));
     return NextResponse.json({ error: failure, code: failureCode }, { status: 500 });
 }
