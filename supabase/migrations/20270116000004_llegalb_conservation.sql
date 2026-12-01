@@ -47,6 +47,11 @@ REVOKE ALL ON TABLE public.retention_purge_runs FROM PUBLIC, anon, authenticated
 REVOKE ALL ON SEQUENCE public.retention_purge_runs_id_seq FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.retention_purge_runs TO service_role;
 
+-- Effacer une ligne de la cloche vide notification_outbox.notification_id (ON DELETE SET NULL) : sans cet index, chaque
+-- effacement parcourait toute la file d'envoi (run complet 968 puis 976 : purge de plus de 120 s sur la base pleine)
+CREATE INDEX IF NOT EXISTS notification_outbox_notification_idx ON public.notification_outbox (notification_id)
+    WHERE notification_id IS NOT NULL;
+
 -- Ligne du journal qui touche l'argent (gardée 10 ans) : objet d'une table d'argent, ou action d'argent
 CREATE OR REPLACE FUNCTION public.audit_is_money(p_object_type text, p_action text)
 RETURNS boolean
