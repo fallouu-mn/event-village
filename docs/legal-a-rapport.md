@@ -245,3 +245,9 @@ Sur l'environnement de recette, une fois les migrations appliquées :
 4. Dire si l'accusé de réception d'un signalement et la file de l'équipe suffisent pour la loi n° 2008-08, art. 3-5, ou
    s'il faut aussi publier une adresse email dédiée dans les mentions légales.
 5. Les points de la partie A de `docs/legal/a-verifier.md` encore ouverts.
+
+## Fusion du 01/12
+
+Décision de Fallou : runs 975 et 987 acceptés, sans contre-vérification. `main` 5e256f771 (lot Next 16) fusionné dans
+`legal/integration` sans conflit (e1fca6588) ; manifeste : six migrations `20270115000001` à `20270115000006`. Run rapide
+992 vert (15 suites, responsive 0 défaut). Run complet : sur ce commit.
