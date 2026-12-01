@@ -220,11 +220,17 @@ describe('D5. Durées de conservation (G11-G15)', () => {
             const audit = (await q<{ id: string }>(`INSERT INTO public.audit_logs (action, object_type, object_id, ip_address, metadata) VALUES ('TEST_ACTION', 'events', $1, '10.1.2.3', '{"ip":"10.1.2.3"}') RETURNING id`, [randomUUID()]))[0].id;
             const moneyAudit = (await q<{ id: string }>(`INSERT INTO public.audit_logs (action, object_type, object_id, ip_address) VALUES ('PAYMENT_TEST', 'refunds', $1, '10.1.2.3') RETURNING id`, [randomUUID()]))[0].id;
             const exists = async (table: string, id: string) => (await q(`SELECT 1 FROM public.${table} WHERE id = $1`, [id])).length === 1;
+            // Journal des exports, en ajout seul : une suppression directe reste refusée (EV422) ; seule la purge l'efface
+            const exportId = (await q<{ id: string }>(`INSERT INTO public.participant_exports (event_id, actor_id, include_contacts, row_count) VALUES ($1, $2, false, 1) RETURNING id`, [ev.eventId, b.userId]))[0].id;
+            await db.query('SAVEPOINT exp');
+            let directDelete = 'ok';
+            try { await db.query('DELETE FROM public.participant_exports WHERE id = $1', [exportId]); } catch (e) { directDelete = (e as { code?: string }).code ?? '?'; }
+            await db.query('ROLLBACK TO SAVEPOINT exp');
 
             const r11 = await run('11 months');
-            const s11 = { notif: await exists('notifications', notif), audit: await exists('audit_logs', audit) };
+            const s11 = { notif: await exists('notifications', notif), audit: await exists('audit_logs', audit), export: await exists('participant_exports', exportId) };
             const r13 = await run('13 months');
-            const s13 = { notif: await exists('notifications', notif), audit: await exists('audit_logs', audit), money: await exists('audit_logs', moneyAudit),
+            const s13 = { notif: await exists('notifications', notif), audit: await exists('audit_logs', audit), export: await exists('participant_exports', exportId), money: await exists('audit_logs', moneyAudit),
                 moneyIp: await (async () => { const rows = await q<{ ip: string | null }>('SELECT ip_address::text AS ip FROM public.audit_logs WHERE id = $1', [moneyAudit]); return rows.length ? rows[0].ip : 'absente'; })() };
             const again = await run('13 months');
             const phoneBefore = (await q<{ p: string | null }>('SELECT payer_phone AS p FROM public.payments WHERE id = $1', [payment.id]))[0].p;
@@ -235,10 +241,11 @@ describe('D5. Durées de conservation (G11-G15)', () => {
             const money10 = await exists('audit_logs', moneyAudit);
             const report = await q<{ job: string; rows_affected: number }>('SELECT job, rows_affected FROM public.retention_purge_runs WHERE run_id = $1::uuid', [String((r13 as Row).run_id)]);
             const cols = (await q<{ column_name: string }>(`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'retention_purge_runs' ORDER BY ordinal_position`)).map((c) => c.column_name);
-            return { r11, s11, s13, again, phoneBefore, phoneAfter, paymentAudit, money10, report, cols };
+            return { r11, s11, s13, again, phoneBefore, phoneAfter, paymentAudit, money10, report, cols, directDelete };
         });
-        assert.deepEqual(out.s11, { notif: true, audit: true }, '11 mois : rien d’effacé');
-        assert.deepEqual([out.s13.notif, out.s13.audit, out.s13.money, out.s13.moneyIp], [false, false, true, null], '13 mois : cloche et journal effacés ; ligne d’argent gardée sans IP');
+        assert.equal(out.directDelete, 'EV422', 'journal des exports : suppression directe refusée');
+        assert.deepEqual(out.s11, { notif: true, audit: true, export: true }, '11 mois : rien d’effacé');
+        assert.deepEqual([out.s13.notif, out.s13.audit, out.s13.export, out.s13.money, out.s13.moneyIp], [false, false, false, true, null], '13 mois : cloche, journal et export effacés ; ligne d’argent gardée sans IP');
         const againCounts = (out.again as Row).counts as Record<string, number>;
         assert.ok(Object.values(againCounts).every((n) => n === 0), `relancée : rien de plus ${JSON.stringify(againCounts)}`);
         assert.ok(out.phoneBefore, 'numéro du payeur présent avant 10 ans');

@@ -16,6 +16,7 @@ session, laissée à un petit lot après la fusion du poids 2), ne toucher à au
 | B-F1 | **Deuxième fuite G8, absente de l'audit initial.** Le déclencheur `trg_audit_users` (`0002_functions.sql:393`, AFTER UPDATE OF role, status, referral_status) recopie la ligne entière du compte (numéro, email, nom, ville, photo) dans `audit_logs` à chaque changement de statut. L'anonymisation passe le compte en SUPPRIME **après** le nettoyage du journal (`audit_logs_pseudonymize`) : l'ancien profil restait en clair dans une ligne `UPDATE` du compte, en plus de la ligne `ANONYMIZE_USER`. | Élevée (confidentialité) | `account_anonymize_personal` réduit ces lignes à la fin de l'anonymisation ; la migration `20270116000001_llegalb_journal.sql` corrige les lignes déjà écrites |
 | B-F2 | Chaque modification d'un paiement, d'un remboursement ou d'un retrait recopie la ligne entière (numéro du payeur compris) dans le journal (`audit_log_changes`, `0002_functions.sql:388-391`). | Moyenne | Ces lignes suivent la durée de l'argent (10 ans) et sont effacées avec le numéro du paiement (`retention_money_anonymize`) |
 | B-F3 | Défaut du lot trouvé par le run complet 968 : la suite `llegalb-donnees` lançait la purge à « +10 ans » sur toute la base partagée (numéro de tous les paiements effacé d'un coup, transaction longue) ; elle a été arrêtée à 600 s et ses verrous ont fait échouer quatre suites voisines (« service SMS indisponible »). | Moyenne (essai ; en production, première purge lourde) | `retention_money_anonymize` travaille par lots (2 000 par sorte d'objet et par passage, les plus anciens d'abord), peut se limiter à des paiements ; `retention_purge(p_now, p_money)` ; le test borne ses attentes de verrou et ne touche que son paiement |
+| B-F4 | Défaut du lot trouvé par le run complet 982 : le journal des exports de participants est en « ajout seul » (déclencheur, EV422). La purge de 12 mois y échouait, et avec elle **toute** la purge de l'heure (une seule transaction) : en production, plus aucune durée ne se serait appliquée dès le premier export ancien. | Élevée (G11 inopérant) | Recopie **par ajout** de `participant_exports_append_only` : suppression permise sous le réglage de transaction `event_village.retention`, posé par `retention_purge` autour de ce seul effacement (l'API REST ne peut pas le poser) ; suppression directe toujours refusée (test) |
 
 ### Décisions appliquées
 
@@ -45,6 +46,9 @@ session, laissée à un petit lot après la fusion du poids 2), ne toucher à au
   (`20270116000002_llegalb_avis.sql`), recopiée de sa dernière définition `20261103000002_lot6_outbox.sql:389-398` : la ligne
   `WHERE np.user_id = p_user AND np.topic = p_topic AND np.channel = p_channel), TRUE)` devient `…, FALSE)`. Décision Q19 :
   sans réglage enregistré, un sujet facultatif est coupé. Fonction ordinaire (lecture seule), pas une fonction d'argent.
+- **Recopie par ajout, sans entrée** : `public.participant_exports_append_only` (`20270116000004_llegalb_conservation.sql`),
+  recopiée de `20261102000005_lot5_pilotage.sql:60-72` ; chaque ligne gardée dans le même ordre, trois lignes ajoutées
+  (suppression par la purge de conservation). Ni fonction d'argent ni table d'argent.
 - **Écritures d'argent** (`tests/helpers/ecritures-argent.ts`) : trois entrées, toutes dans `public.retention_money_anonymize`
   (`20270116000004_llegalb_conservation.sql`) : `payments` (numéro du payeur effacé), `cashouts` (numéro, prénom et nom du
   bénéficiaire effacés), `withdrawals` (numéro effacé), 10 ans après l'événement, la réservation ou la commande ; aucun

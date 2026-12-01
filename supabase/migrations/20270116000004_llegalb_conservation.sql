@@ -47,6 +47,27 @@ REVOKE ALL ON TABLE public.retention_purge_runs FROM PUBLIC, anon, authenticated
 REVOKE ALL ON SEQUENCE public.retention_purge_runs_id_seq FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.retention_purge_runs TO service_role;
 
+-- Journal des exports de participants, en ajout seul : recopie PAR AJOUT de public.participant_exports_append_only
+-- (dernière définition : 20261102000005_lot5_pilotage.sql:60-72, chaque ligne gardée dans le même ordre). La purge de
+-- conservation (et elle seule : réglage de transaction posé par retention_purge, que l'API REST ne peut pas poser) peut
+-- supprimer les lignes de plus de 12 mois (run complet 982 : EV422, la purge entière échouait dès le premier export ancien).
+CREATE OR REPLACE FUNCTION public.participant_exports_append_only()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF TG_OP = 'DELETE' AND NOT EXISTS (SELECT 1 FROM public.events e WHERE e.id = OLD.event_id) THEN
+        RETURN OLD;
+    END IF;
+    IF TG_OP = 'DELETE' AND COALESCE(current_setting('event_village.retention', true), '') = 'on' THEN
+        RETURN OLD;
+    END IF;
+    RAISE EXCEPTION 'Le journal des exports de participants est en ajout seul' USING ERRCODE = 'EV422';
+END;
+$$;
+
 -- Effacer une ligne de la cloche vide notification_outbox.notification_id (ON DELETE SET NULL) : sans cet index, chaque
 -- effacement parcourait toute la file d'envoi (run complet 968 puis 976 : purge de plus de 120 s sur la base pleine)
 CREATE INDEX IF NOT EXISTS notification_outbox_notification_idx ON public.notification_outbox (notification_id)
@@ -181,8 +202,10 @@ BEGIN
     DELETE FROM public.ticket_offline_downloads d
      WHERE COALESCE(public.event_start_at(d.event_id), d.downloaded_at) < v_now - interval '12 months';
     GET DIAGNOSTICS v_n = ROW_COUNT; v_out := v_out || jsonb_build_object('ticket_offline_downloads', v_n);
+    PERFORM set_config('event_village.retention', 'on', true);
     DELETE FROM public.participant_exports WHERE created_at < v_now - interval '12 months';
     GET DIAGNOSTICS v_n = ROW_COUNT; v_out := v_out || jsonb_build_object('participant_exports', v_n);
+    PERFORM set_config('event_village.retention', '', true);
     UPDATE public.ticket_transfers tt SET to_phone_or_email = '[effacé]'
      WHERE tt.to_phone_or_email <> '[effacé]'
        AND COALESCE((SELECT public.event_start_at(t.event_id) FROM public.tickets t WHERE t.id = tt.ticket_id), tt.created_at)
