@@ -256,6 +256,15 @@ const TicketCardView: React.FC<TicketCardProps> = ({
   const { session, user } = useAuth();
   const accessToken = session?.access_token;
   const userId = user?.id ?? null;
+  // Lot « poids 2 », cause des rouges du run 930 (fumée, étape 5) : la liste de Mes billets arrive avec la page, avant
+  // l'annonce de la session (faite après l'affichage). Le cycle du code dynamique dépendait du jeton et du compte :
+  // l'annonce le relançait et abandonnait la demande déjà partie (réponse jamais lue, demande et quota perdus). Jeton et
+  // compte sont désormais lus au moment de chaque demande : l'arrivée ou le renouvellement de la session ne relance plus
+  // le cycle, la demande suivante part simplement avec le jeton courant (le cookie de session suffit à la première).
+  const accessTokenRef = useRef(accessToken);
+  accessTokenRef.current = accessToken;
+  const userIdRef = useRef(userId);
+  userIdRef.current = userId;
   const isActive = status === 'VALIDE';
   const meta = TICKET_STATUS_META[status];
   // R25, R66 : code d'entrée montré seulement si le serveur accepterait le scan (suspendu, annulé, fenêtre fermée : non)
@@ -358,9 +367,10 @@ const TicketCardView: React.FC<TicketCardProps> = ({
     const loadLiveCode = async () => {
       try {
         const t0 = Date.now();
+        const token = accessTokenRef.current;
         const res = await fetch(`/api/tickets/${id}/live-code`, {
           cache: 'no-store',
-          headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
         if (cancelled) return;
         if (res.ok) {
@@ -404,7 +414,8 @@ const TicketCardView: React.FC<TicketCardProps> = ({
     /** Lot 7 (contrat 5.2) : écart d'horloge remesuré à chaque code reçu ; lot local réécrit s'il a changé. */
     const resyncOfflineClock = (serverTime: unknown, t0: number, t1: number) => {
       const lot = offlineLotRef.current;
-      if (!lot || !userId || typeof serverTime !== 'string') return;
+      const owner = userIdRef.current;
+      if (!lot || !owner || typeof serverTime !== 'string') return;
       let offsetMs: number;
       try {
         offsetMs = offsetFromFetch(serverTime, t0, t1);
@@ -413,7 +424,7 @@ const TicketCardView: React.FC<TicketCardProps> = ({
         return;
       }
       if (Math.abs(offsetMs - Number(lot.offsetMs)) < CLOCK_RESYNC_THRESHOLD_MS && t1 >= Number(lot.downloadedAtDevice)) return;
-      updateLotClock(userId, id, offsetMs, t1, Date.parse(serverTime))
+      updateLotClock(owner, id, offsetMs, t1, Date.parse(serverTime))
         .then(() => refreshOfflineRef.current())
         .catch((err: unknown) => {
           console.warn('[TicketCard] écart d’horloge non enregistré :', err instanceof Error ? err.message : String(err));
@@ -425,7 +436,7 @@ const TicketCardView: React.FC<TicketCardProps> = ({
       cancelled = true;
       if (refreshTimer) clearTimeout(refreshTimer);
     };
-  }, [id, showCode, isTransferLocked, accessToken, userId, started]);
+  }, [id, showCode, isTransferLocked, started]);
 
   // Horloge de la carte : renouvelée aux seuls instants qui changent son contenu (code périmé, pas suivant du lot local),
   // plus chaque seconde (design 1b, run 406 : toute la carte se redessinait chaque seconde). Le compte à rebours affiché

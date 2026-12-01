@@ -24,6 +24,7 @@
  * clearOfflineStore ne lève pas (elle accompagne la déconnexion, qui doit avoir lieu) : elle rend false.
  */
 import type { OfflineLot } from './offline-clock';
+import { sessionClosedBySignal } from '@/lib/auth/session-signal';
 
 const DB_NAME = 'event-village-offline';
 const DB_VERSION = 1;
@@ -183,9 +184,17 @@ export async function purgeExpiredLots(deviceNow: number = Date.now()): Promise<
  * l'échec, pour que la déconnexion qui l'accompagne ait lieu.
  * `onlyIfPresent` (cvf2b 6.5, chargement d'une page sans session) : la base n'est ni ouverte ni créée quand le
  * navigateur la dit absente (indexedDB.databases) ; navigateur sans cette fonction : effacement comme sans l'option.
+ *
+ * Décision du 29/11 (CV poids 2, T3) : sur ce chemin (`onlyIfPresent`, seul appel : AuthProvider, page chargée sans
+ * session), les billets ne sont effacés que si la session a été close par le SERVEUR (signal du middleware, lu par
+ * sessionEnded() juste avant : session révoquée, « Déconnecter tous mes appareils » depuis un autre appareil). Une
+ * session simplement échue ou un cookie effacé par le navigateur (Safari : 7 jours) les garde : c'est le but même du
+ * billet sans réseau. Les autres effacements restent entiers : « Se déconnecter » et « Déconnecter tous mes appareils »
+ * sur cet appareil (AuthProvider.signOut), SIGNED_OUT, autre compte (clearOfflineStoreOfOtherAccount).
  */
 export async function clearOfflineStore(onlyIfPresent = false): Promise<boolean> {
     try {
+        if (onlyIfPresent && !sessionClosedBySignal()) return true;
         if (onlyIfPresent && typeof indexedDB !== 'undefined' && typeof indexedDB.databases === 'function'
             && !(await indexedDB.databases()).some((d) => d.name === DB_NAME)) return true;
         await withTx([LOTS, META], 'readwrite', 'effacement du stockage hors ligne', async (tx) => {
@@ -197,6 +206,28 @@ export async function clearOfflineStore(onlyIfPresent = false): Promise<boolean>
         return true;
     } catch (err) {
         console.warn(`[hors-ligne] effacement du stockage hors ligne impossible : ${describeError(err)}`);
+        return false;
+    }
+}
+
+/**
+ * Décision du 29/11 (CV poids 2, T3, cas c) : un AUTRE compte connecté sur l'appareil efface les billets hors ligne du
+ * compte précédent, même quand celui-ci n'est plus en mémoire (page rechargée, session de l'ancien compte finie sans
+ * annonce) et quel que soit le rôle du nouveau compte (la synchronisation des billets, qui réattribue aussi le stockage,
+ * ne tourne que pour un client). Rien n'est ouvert ni créé si la base n'existe pas. Ne lève jamais.
+ */
+export async function clearOfflineStoreOfOtherAccount(userId: string): Promise<boolean> {
+    try {
+        if (typeof indexedDB !== 'undefined' && typeof indexedDB.databases === 'function'
+            && !(await indexedDB.databases()).some((d) => d.name === DB_NAME)) return true;
+        const current = await withTx([META], 'readonly', 'lecture du compte des billets enregistrés', async (tx) => {
+            const row = await req(tx.objectStore(META).get(CURRENT_USER_KEY) as IDBRequest<MetaRecord | undefined>);
+            return row && typeof row.value === 'string' && row.value ? row.value : null;
+        });
+        if (!current || current === userId) return true;
+        return await clearOfflineStore();
+    } catch (err) {
+        console.warn(`[hors-ligne] compte des billets enregistrés illisible : ${describeError(err)}`);
         return false;
     }
 }
