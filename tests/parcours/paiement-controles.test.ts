@@ -7,6 +7,7 @@
  * ou Orange Money obligatoire, carte bancaire refusée tant qu'elle n'est pas intégrée.
  */
 import '../helpers/env';
+import { LEGAL_OK } from '../helpers/legal';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -122,7 +123,7 @@ describe('Contrôles avant débit', () => {
         const res = await createPaymentRoute(new NextRequest(`${BASE_URL}/api/payments/create`, {
             method: 'POST',
             headers: { 'content-type': 'application/json', authorization: `Bearer ${b.accessToken}`, 'idempotency-key': randomUUID() },
-            body: JSON.stringify({ targetType: 'TICKET', targetId: ev.categories.Standard.id, quantity: 11, operator: 'WAVE', payerPhone: b.phone9, customerPhone: b.phoneE164 }),
+            body: JSON.stringify({ legal: LEGAL_OK, targetType: 'TICKET', targetId: ev.categories.Standard.id, quantity: 11, operator: 'WAVE', payerPhone: b.phone9, customerPhone: b.phoneE164 }),
         }));
         assert.equal(res.status, 400, `HTTP ${res.status} ${JSON.stringify(await res.json())}`);
         assert.equal((await paymentsOf(b.userId)).length, 0);

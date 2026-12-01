@@ -101,7 +101,8 @@ describe('2. E-34 — menu et barre du bas selon les droits ; « Mes droits »',
 
     test('ADMIN events.read et events.write : Événements, Catalogues et services, Mes droits, rien d’autre', async () => {
         const nav = await navFor(['events.read', 'events.write']);
-        assert.deepEqual(hrefs(nav), ['/admin/events', '/admin/services', '/admin/mes-droits']);
+        // Lot « Légal A » (modification signalée au rapport) : « Signalements » (/admin/signalements) avec events.write
+        assert.deepEqual(hrefs(nav), ['/admin/events', '/admin/services', '/admin/signalements', '/admin/mes-droits']);
         assert.deepEqual(nav.mobile.map((i) => i.href), ['/admin/dashboard', '/admin/events']);
     });
 
@@ -114,13 +115,15 @@ describe('2. E-34 — menu et barre du bas selon les droits ; « Mes droits »',
             [['refunds.manage'], ['/admin/orders', '/admin/finance']],
             [['communications.manage'], ['/admin/communications']],
             [['notifications.read'], ['/admin/notifications']],
-            [['settings.read'], ['/admin/finance-settings']],
+            // Lot « Légal A » (modification signalée au rapport) : « Informations légales » avec settings.read
+            [['settings.read'], ['/admin/finance-settings', '/admin/informations-legales']],
             [['access.operate'], ['/scan']],
             // Lot 12c (modification signalée au rapport) : « Produits à vérifier » (/admin/products) avec partners.validate
             [['statistics.read', 'partners.read'], []],
-            [['partners.validate'], ['/admin/products']],
+            // Lot « Légal A » (modification signalée au rapport) : « Signalements » avec partners.validate (plats) et halls.validate
+            [['partners.validate'], ['/admin/products', '/admin/signalements']],
             // Lot 10b (point 4) : file de validation des salles (test modifié, signalé)
-            [['halls.validate'], ['/admin/halls']],
+            [['halls.validate'], ['/admin/halls', '/admin/signalements']],
         ];
         for (const [perms, expected] of cases) {
             const got = hrefs(await navFor(perms)).filter((h) => h !== '/admin/mes-droits');
@@ -135,8 +138,9 @@ describe('2. E-34 — menu et barre du bas selon les droits ; « Mes droits »',
         // Lot 10b (point 4) : « Salles à valider » (/admin/halls) après « Catalogues et services » (test modifié, signalé)
         // Lot 12c : « Produits à vérifier » (/admin/products) après « Salles à valider » (test modifié, signalé)
         // Lot 12d (modification signalée au rapport) : « Commandes » (/admin/orders) après « Produits à vérifier »
-        assert.deepEqual(hrefs(nav), ['/admin/events', '/admin/users', '/admin/services', '/admin/halls', '/admin/products', '/admin/orders', '/admin/finance', '/admin/referral',
-            '/admin/communications', '/admin/a-la-une', '/admin/finance-settings', '/admin/audit', '/admin/notifications', '/scan', '/admin/securite']);
+        // Lot « Légal A » (modification signalée au rapport) : « Signalements » après « Commandes », « Informations légales » après « Réglages »
+        assert.deepEqual(hrefs(nav), ['/admin/events', '/admin/users', '/admin/services', '/admin/halls', '/admin/products', '/admin/orders', '/admin/signalements', '/admin/finance', '/admin/referral',
+            '/admin/communications', '/admin/a-la-une', '/admin/finance-settings', '/admin/informations-legales', '/admin/audit', '/admin/notifications', '/scan', '/admin/securite']);
         assert.deepEqual(nav.mobile.map((i) => i.href), ['/admin/dashboard', '/admin/events', '/admin/users', '/admin/finance', '/admin/audit']);
         assert.ok(!JSON.stringify(nav).includes('/admin/pricing'), '« Tarification » encore au menu');
     });

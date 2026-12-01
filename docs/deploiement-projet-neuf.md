@@ -17,13 +17,19 @@
 
 ## 2. Créer le projet
 
-1. Créer un nouveau projet Supabase dans l'organisation, région la plus proche de Dakar, mot de passe de base généré et conservé dans le gestionnaire de secrets.
+1. Créer un nouveau projet Supabase dans l'organisation, **dans une région de l'Union européenne** (lot « Légal A », décision
+   Q3 du 29/11/2026 : la CDP considère l'Union européenne comme offrant une protection suffisante, et la politique de
+   confidentialité l'annonce ; **Irlande, `eu-west-1`**, conseillée : la plus proche de Dakar parmi les régions
+   européennes de Supabase), mot de passe de base généré et conservé dans le gestionnaire de secrets. Écrire ensuite la
+   région dans le réglage « Région de la base de données » (Administration, « Informations légales »), par exemple
+   « Irlande » : la politique de confidentialité et les mentions légales l'affichent. **Ne jamais choisir une région hors
+   de l'Union européenne** : le texte publié deviendrait faux et le transfert ne serait plus couvert.
 2. Dans **Authentication > Providers** :
    - email : activé ; « Confirm email » : **activé** ;
    - inscription publique : **coupée** (lot 9 quater, A2 : AUD-01, AUD-03, G-36). Dans **Authentication > Sign In / Providers**, section « User Signups », décocher **« Allow new users to sign up »**, puis enregistrer. C'est le pendant de `[auth] enable_signup = false` de `supabase/config.toml`. Tous les comptes de l'application sont créés par les routes serveur avec la clé service (inscription client et partenaire, invitation de contrôleur, création par un admin, amorçage du SUPERADMIN), que ce réglage ne bloque pas. Ne pas couper le fournisseur « Email » lui-même : il sert à la connexion par mot de passe ;
      vérification, depuis un poste quelconque, avec la seule clé publique (`anon`) : `curl -s -X POST "https://<ref>.supabase.co/auth/v1/signup" -H "apikey: <clé anon>" -H "Content-Type: application/json" -d '{"email":"essai-inscription@exemple.invalid","password":"Essai#2026x"}'` doit répondre une erreur `signup_disabled` (« Signups not allowed for this instance »), et aucune ligne ne doit apparaître dans **Authentication > Users** ;
    - fournisseur email, **« Secure password change »** : **activé** (lot 9 quater, A3 : AUD-02, G-04 ; pendant de `[auth.email] secure_password_change = true`). Vérification : la case reste cochée après rechargement de la page. Ce réglage n'exige le mot de passe actuel que pour une session de plus de 24 heures ; la vraie barrière est en base (trigger `auth_users_guard_writes`, migration `20261111000001`), qui refuse tout changement de mot de passe sans permis à usage unique délivré par une route de l'application ;
-   - téléphone : **désactivé**, comme en local et en CI (`[auth.sms] enable_signup = false`). Les comptes sont créés par les routes serveur (`auth.admin.createUser`, téléphone et email déjà confirmés) et les codes SMS partent par MTarget depuis l'application ; Supabase n'envoie aucun SMS, le hook SMS (6 bis) n'est donc à configurer que si le fournisseur téléphone est un jour activé.
+   - téléphone : **désactivé**, comme en local et en CI (`[auth.sms] enabled = false`). Les comptes sont créés par les routes serveur (`auth.admin.createUser`, téléphone et email déjà confirmés) et les codes SMS partent par MTarget depuis l'application ; Supabase n'envoie aucun SMS, le hook SMS (6 bis) n'est donc à configurer que si le fournisseur téléphone est un jour activé.
    - **longueur minimale du mot de passe : 10** (lot 9 quinquies, A7 : AUTH-11 ; pendant de `minimum_password_length = 10` de `supabase/config.toml`), sans exigence de composition (« Password requirements » : aucune). Dans **Authentication > Sign In / Providers**, fournisseur Email, champ « Minimum password length ». La règle complète (64 caractères au plus, mots de passe courants refusés) est appliquée par l'application ;
    - **SMTP de Supabase : inutile** (lot 9 quinquies, B2 : AUTH-08, T5). Supabase Auth n'envoie plus aucun email : le lien « Mot de passe oublié » part de l'application par Resend (`POST /api/auth/forgot-password`, même expéditeur que les autres emails), comme le lien de vérification d'adresse. La base refuse à GoTrue tout code ou lien email qui ne vient pas d'une route de l'application (trigger `auth_users_guard_writes`, migration `20261112000010`). Ne rien configurer dans **Authentication > Emails > SMTP Settings**.
 3. Dans **Authentication > Rate limits** : conserver les valeurs par défaut de Supabase (la valeur relevée de `supabase/config.toml` ne concerne que l'instance locale de test).
@@ -144,9 +150,9 @@ Aucune ne crée de table, de réglage ni de tâche planifiée, aucune n'ajoute d
 1. Depuis le poste de l'opérateur. Remplacez `VOTRE_REFERENCE` par la référence du projet, sans rien ajouter autour : ni chevrons, ni guillemets. Sous PowerShell, `<` et `>` sont des opérateurs, et la commande échouerait.
 
    ```powershell
-   npx supabase@2.122.0 link --project-ref VOTRE_REFERENCE
-   npx supabase@2.122.0 migration list --linked
-   npx supabase@2.122.0 db push --linked --dry-run
+   npx supabase@3.4.0 link --project-ref VOTRE_REFERENCE
+   npx supabase@3.4.0 migration list --remote
+   npx supabase@3.4.0 db push --remote --dry-run
    ```
 
    `migration list` : `20261106000006` présent des deux côtés, les cinq `20261108…` en local seulement. `--dry-run` : exactement les 5 fichiers `20261108000001` à `…05`, dans cet ordre.
@@ -174,7 +180,7 @@ Aucune ne crée de table, de réglage ni de tâche planifiée, aucune n'ajoute d
 **Appliquer :**
 
 ```powershell
-npx supabase@2.122.0 db push --linked
+npx supabase@3.4.0 db push --remote
 ```
 
 **Contrôles après, dans l'éditeur SQL, une requête à la fois :**
@@ -237,9 +243,9 @@ Toutes sont rejouables, sans `BEGIN` ni `COMMIT` de transaction. Chaque fonction
 1. Depuis le poste de l'opérateur, comme en 3 quater :
 
    ```powershell
-   npx supabase@2.122.0 link --project-ref VOTRE_REFERENCE
-   npx supabase@2.122.0 migration list --linked
-   npx supabase@2.122.0 db push --linked --dry-run
+   npx supabase@3.4.0 link --project-ref VOTRE_REFERENCE
+   npx supabase@3.4.0 migration list --remote
+   npx supabase@3.4.0 db push --remote --dry-run
    ```
 
    `migration list` : `20261108000005` présent des deux côtés, les douze `20261109…` en local seulement. `--dry-run` : exactement les 12 fichiers `20261109000001` à `…12`, dans cet ordre.
@@ -278,7 +284,7 @@ Toutes sont rejouables, sans `BEGIN` ni `COMMIT` de transaction. Chaque fonction
 **Appliquer :**
 
 ```powershell
-npx supabase@2.122.0 db push --linked
+npx supabase@3.4.0 db push --remote
 ```
 
 Recopier les lignes `NOTICE` qui commencent par `lot 9 bis` : nombre de commissions repoussées à la fin de l'événement, lignes déjà retirées laissées telles quelles, catégories dont la vente dépasse la nouvelle fin.
@@ -329,16 +335,16 @@ Cas d'un projet où les migrations jusqu'au lot 9 bis compris (`20261109000001` 
 
 Toutes sont rejouables, sans `BEGIN` ni `COMMIT` de transaction. Aucune ne lève de `NOTICE` de comptage à recopier ; les avis « … does not exist, skipping » des suppressions conditionnelles sont normaux. Chaque fonction créée ou recréée est `SECURITY DEFINER`, réservée au service_role. Les quatre tables nouvelles (`partner_controllers`, `event_zones`, `zone_categories`, `event_gates`) ont la sécurité par ligne activée, sans politique : seul le serveur les lit. Aucune tâche planifiée n'est ajoutée (section 7 inchangée, 9 tâches).
 
-**Migration 1 seule, en avance (facultatif, sur décision du chef de projet).** Elle ne dépend d'aucune autre et ne casse pas l'application du lot 9 bis, dont le navigateur n'écrit dans aucune table. Pour l'appliquer seule, depuis un dossier de travail placé sur le commit `bcb1d3da` (`fix(9t.1)`), où elle est la seule migration `20261110…` : `git worktree add ..\event-village-m01 bcb1d3da`, puis, dans ce dossier, `git checkout 6796ecf0 -- supabase/migrations/20261110000001_lot9ter_rls.sql` (version finale de la migration 1 : celle de `bcb1d3da` n'a pas encore la réécriture de `users_select_policy` ajoutée par `cf119f51`, sans laquelle le temps réel prend plusieurs secondes de retard ; le fichier doit contenir `users_select_policy`), puis les commandes `link`, `migration list`, `db push --linked --dry-run` (exactement **1** fichier, `20261110000001_lot9ter_rls.sql`) et `db push --linked` ci-dessous ; contrôles « 1 » avant et après ; enfin `git worktree remove ..\event-village-m01`. Les dix autres suivent plus tard, par la procédure complète (le `--dry-run` en liste alors 10). Ne jamais l'appliquer à la main dans l'éditeur SQL, ni utiliser `supabase migration repair`.
+**Migration 1 seule, en avance (facultatif, sur décision du chef de projet).** Elle ne dépend d'aucune autre et ne casse pas l'application du lot 9 bis, dont le navigateur n'écrit dans aucune table. Pour l'appliquer seule, depuis un dossier de travail placé sur le commit `bcb1d3da` (`fix(9t.1)`), où elle est la seule migration `20261110…` : `git worktree add ..\event-village-m01 bcb1d3da`, puis, dans ce dossier, `git checkout 6796ecf0 -- supabase/migrations/20261110000001_lot9ter_rls.sql` (version finale de la migration 1 : celle de `bcb1d3da` n'a pas encore la réécriture de `users_select_policy` ajoutée par `cf119f51`, sans laquelle le temps réel prend plusieurs secondes de retard ; le fichier doit contenir `users_select_policy`), puis les commandes `link`, `migration list`, `db push --remote --dry-run` (exactement **1** fichier, `20261110000001_lot9ter_rls.sql`) et `db push --remote` ci-dessous ; contrôles « 1 » avant et après ; enfin `git worktree remove ..\event-village-m01`. Les dix autres suivent plus tard, par la procédure complète (le `--dry-run` en liste alors 10). Ne jamais l'appliquer à la main dans l'éditeur SQL, ni utiliser `supabase migration repair`.
 
 **Contrôles avant d'appliquer :**
 
 1. Depuis le poste de l'opérateur, comme en 3 quater :
 
    ```powershell
-   npx supabase@2.122.0 link --project-ref VOTRE_REFERENCE
-   npx supabase@2.122.0 migration list --linked
-   npx supabase@2.122.0 db push --linked --dry-run
+   npx supabase@3.4.0 link --project-ref VOTRE_REFERENCE
+   npx supabase@3.4.0 migration list --remote
+   npx supabase@3.4.0 db push --remote --dry-run
    ```
 
    `migration list` : `20261109000012` présent des deux côtés, les onze `20261110…` en local seulement (dix si la migration 1 a été appliquée en avance). `--dry-run` : exactement les fichiers `20261110000001` à `…11` restants, dans cet ordre.
@@ -442,7 +448,7 @@ Toutes sont rejouables, sans `BEGIN` ni `COMMIT` de transaction. Aucune ne lève
 **Appliquer** (les migrations 7 à 11 dans le même `db push`, d'un seul tenant) :
 
 ```powershell
-npx supabase@2.122.0 db push --linked
+npx supabase@3.4.0 db push --remote
 ```
 
 **Contrôles après, dans l'éditeur SQL, une requête à la fois :**
@@ -566,6 +572,47 @@ select count(*) from public.platform_settings;
 Puis exécuter `03-verification.sql` : tout `OK`. Après la migration 1, `npm run essai:fiche-partenaire` n'a de sens que sur un projet d'essai qui a les comptes de `seed:dev` (`docs/essai-local.md`, section 3) : jamais sur la production.
 
 **Déployer l'application du lot 9 ter juste après les migrations 2 à 11, dans la même fenêtre de maintenance, en dehors de tout contrôle d'entrée.** Elle appelle des fonctions et lit des colonnes qui n'existent qu'après ces migrations (zones, liste des invités, tableau de bord, badges de stock). Dans le même déploiement : la variable facultative `GUEST_LIST_SEARCH_PER_SCANNER_HOUR` (5.3 sexies), rien d'autre à poser ni à retirer. Un événement sans zone se comporte comme avant : aucune partenaire n'a de réglage à faire.
+
+## 3 septies. Procédure `db push` avec le CLI Supabase 3.4.0 (depuis le lot « Next 16 »)
+
+Valable pour tout lot qui apporte des migrations, une fois ce lot fusionné dans main. Elle remplace les commandes
+`npx supabase@2.122.0 … --linked` des sections précédentes. **Plus aucune retouche de `supabase/config.toml`** : avant ce
+lot, le CLI 3.x refusait le fichier (section `[inbucket]` retirée du CLI, erreur `removed_key`) et il fallait la retirer
+le temps du `db push`, puis la remettre. Le fichier est désormais écrit pour le CLI 3.4.0 (`[local_smtp]`,
+`[auth.email] enabled`, `[auth.sms] enabled`) et ne se touche plus.
+
+Depuis un dossier placé sur main à jour (`git status` sans changement). Dans un worktree, recopier d'abord
+`supabase/.temp` depuis le dossier principal (il porte le lien vers le projet). Sur ce poste, la variable utilisateur
+`SUPABASE_ACCESS_TOKEN` désigne un autre compte : chaque commande commence par `env -u SUPABASE_ACCESS_TOKEN` (Git Bash).
+
+```bash
+# 1. Le fichier de configuration est accepté tel quel par le CLI 3.4.0 (lecture locale, aucun réseau)
+env -u SUPABASE_ACCESS_TOKEN npx -y supabase@3.4.0 config validate
+#    attendu : "valid":true, "errors":[], "warnings":[], "message":"supabase/config.toml is valid" — sinon, s'arrêter
+
+# 2. Lien vers le projet (une seule fois par dossier ; déjà fait si supabase/.temp a été recopié)
+env -u SUPABASE_ACCESS_TOKEN npx -y supabase@3.4.0 link --project-ref <ref-du-projet>
+
+# 3. Migrations déjà appliquées sur le projet, puis liste de ce qui serait appliqué
+env -u SUPABASE_ACCESS_TOKEN npx -y supabase@3.4.0 migration list --remote
+env -u SUPABASE_ACCESS_TOKEN npx -y supabase@3.4.0 db push --remote --dry-run
+#    attendu : exactement les fichiers du lot cités dans son rapport, dans l'ordre des noms ; sinon, s'arrêter
+
+# 4. Appliquer, puis relire l'historique
+env -u SUPABASE_ACCESS_TOKEN npx -y supabase@3.4.0 db push --remote
+env -u SUPABASE_ACCESS_TOKEN npx -y supabase@3.4.0 migration list --remote
+```
+
+Puis les contrôles du rapport du lot, et `supabase/hotfix/2026-10-31-lot1a/03-verification.sql` dans l'éditeur SQL :
+toutes les lignes `OK`.
+
+Trois pièges du CLI 3.x :
+
+- **sans `--remote`, `db push` et `migration list` visent la base LOCALE** (« Local by default », aide du CLI 3.4.0) :
+  le `--dry-run` sans `--remote` ne dit rien du projet hébergé ;
+- `--linked` marche encore mais est déprécié (avertissement, retiré en v4) : employer `--remote` ;
+- `--yes` n'est lu que sur la ligne de commande (ou `SUPABASE_YES` exporté dans le shell), jamais depuis un fichier
+  `.env` : sans lui, `db push --remote` demande une confirmation, à donner après avoir relu la liste du point 3.
 
 ## 4. Données de référence (sans données de test)
 
@@ -993,9 +1040,46 @@ Le rôle SUPERADMIN n'est **plus** attribué par l'inscription (l'ancien trigger
 - Lot 9 ter : contrôles après migration de 3 sexies ; `select count(*) from platform_settings;` donne 42 ; la page **Réglages de la plateforme** montre les deux réglages « Alerte de refus à une porte » (4 quinquies). Sur un événement d'essai à faible enjeu : une zone « Entrée générale » et une zone « Carré VIP » de type « Contrôle de zone », un contrôleur à chaque porte ; un billet VIP validé à l'entrée puis « Accès autorisé » au carré, un billet SIMPLE orienté au carré (« Accès refusé : billet SIMPLE »), un second passage refusé (« Déjà utilisé à …, … ») ; une invitation nommée validée par « Liste des invités » ; l'onglet **Entrées** du pilotage montre ces passages par zone, porte, catégorie et origine. Un achat réel par Wave puis par Orange Money ramène le client sur la page de suivi du paiement (6.2).
 - Surveillance : journaux de l'hébergeur, **Logs > API** de Supabase et page **Notifications** de l'administration (SMS à l'issue incertaine, échecs) pendant les premiers jours.
 
+## 9 bis. Garde de mise en ligne (lot « Légal A »)
+
+La production est **refusée** tant que les textes légaux ne peuvent pas être publiés tels quels. Avant d'ouvrir le site au
+public, et après toute modification des informations légales, exécuter depuis un poste qui a le `.env.local` du projet
+de production :
+
+```
+npm run verif:mise-en-ligne
+```
+
+- **Code 0** : « Mise en ligne permise ». Seulement alors, ouvrir le site.
+- **Code 1** : « MISE EN LIGNE REFUSÉE » et la liste de ce qui manque. **Ne pas ouvrir le site.** Le super-administrateur
+  complète, dans Administration > **Informations légales** :
+  - (a) l'identité de l'exploitant, exigée par la loi n° 2008-08 (art. 5 et 10) : **nom ou raison sociale**, **adresse du
+    siège**, **email**, **téléphone**, **RCCM ou NINEA** (au moins l'un des deux, selon le statut) ;
+  - (b) la case **« Textes validés par le juriste »**, à cocher seulement quand le juriste a relu les passages de
+    `docs/legal/changements-apres-relecture.md` (et toute version publiée ensuite).
+- **Code 2** : contrôle impossible (variable absente, fonction absente, réseau) : corriger, puis relancer.
+
+Le **numéro de récépissé de la CDP est facultatif** (le client a son autorisation ; aucun texte n'impose de l'afficher) :
+affiché dans la politique et les mentions légales s'il est renseigné, **jamais bloquant**. Les autres champs (forme,
+capital, greffe, représentant légal, directeur de la publication, hébergeur, son adresse, son téléphone et son pays,
+région de la base) ne bloquent pas, mais un champ vide s'affiche « [à compléter] » sur les pages légales : les remplir
+avant l'ouverture (l'hébergeur, son adresse et son téléphone sont exigés par la loi n° 2008-08, art. 5-1, sur la page des
+mentions légales).
+
+Le contrôle lit `public.legal_launch_check()` (migration `20270115000001_llegala_informations.sql`). Le lot « Légal B » y
+ajoute le contrôle des tâches de purge planifiées. Le même contrôle s'affiche en tête de la page « Informations légales ».
+
+**Hébergeur de l'application et région de la base** (écart G30) : dès qu'ils sont choisis, les écrire ici et dans les
+réglages « Hébergeur de l'application », « Adresse de l'hébergeur », « Téléphone de l'hébergeur », « Pays de
+l'hébergeur » et « Région de la base de données ». Région de la base : **Union européenne (Irlande conseillée)**, voir
+section 2. Hébergeur de l'application : **à choisir** (section 10) ; s'il héberge hors du Sénégal et de l'Union
+européenne, le signaler à la CDP avant l'ouverture (nouveau transfert) et faire relire la partie 5 de la politique.
+
 ## 10. Points ouverts d'exploitation
 
-- Hébergeur de l'application à choisir ; la planification par la base (section 7) ne dépend pas de ce choix.
+- Hébergeur de l'application à choisir ; la planification par la base (section 7) ne dépend pas de ce choix. Une fois
+  choisi : nom, adresse, téléphone et pays dans « Informations légales » (section 9 bis), et signalement à la CDP s'il
+  héberge hors du Sénégal et de l'Union européenne.
 - Budget des SMS optionnels et `SMS_GLOBAL_DAILY_CAP` à fixer avec le client avant l'ouverture des ventes (5.5).
 - SMS à l'issue incertaine (délai MTarget dépassé) : jamais renvoyés automatiquement ; leur vérification se fait auprès de MTarget, par l'opérateur (procédure à convenir avec le fournisseur).
 - Email : compte Resend du client et domaine d'envoi vérifié à configurer ; d'ici là, le canal email reste désactivé. Depuis le lot 9 bis, tout message indispensable adressé à un compte part aussi par email quand l'adresse est vérifiée : suivre le volume face à la limite de l'offre Resend.

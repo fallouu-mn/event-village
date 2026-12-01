@@ -1,4 +1,4 @@
-import { Activity, Award, BellRing, Building2, Calendar, DollarSign, FileText, KeyRound, LayoutDashboard, Megaphone, QrCode, Settings2, ShieldCheck, ShoppingBag, Sparkles, Users } from 'lucide-react';
+import { Activity, Award, BellRing, Building2, Calendar, DollarSign, FileText, Flag, KeyRound, LayoutDashboard, Megaphone, QrCode, Scale, Settings2, ShieldCheck, ShoppingBag, Sparkles, Users } from 'lucide-react';
 import type { NavItem } from './AppLayout';
 
 export interface AdminNav {
@@ -21,6 +21,8 @@ export interface AdminNav {
 export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin: boolean): AdminNav {
   const finance = can('payments.read') || can('refunds.manage');
   const referral = can('users.read') || can('referrals.manage');
+  // Lot « Légal A » (G28) : signalements de contenus, pour les administrateurs qui modèrent une sorte de fiche
+  const moderation = can('events.write') || can('halls.validate') || can('partners.validate');
   const isAdminOnly = !isSuperAdmin;
 
   const adminNavGroups: Array<{ label: string; items: NavItem[] }> = [
@@ -36,6 +38,7 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
         ...(can('partners.validate') ? [{ name: 'Produits à vérifier', href: '/admin/products', icon: ShieldCheck }] : []),
         // Lot 12d : commandes (liste, fiche, annulation, absence du client, signalements) : payments.read ou refunds.manage
         ...(finance ? [{ name: 'Commandes', href: '/admin/orders', icon: ShoppingBag }] : []),
+        ...(moderation ? [{ name: 'Signalements', href: '/admin/signalements', icon: Flag }] : []),
       ],
     },
     {
@@ -54,6 +57,8 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
       label: 'Système',
       items: [
         ...(can('settings.read') ? [{ name: 'Réglages', href: '/admin/finance-settings', icon: Settings2 }] : []),
+        // Lot « Légal A » : informations légales et textes légaux (écriture : super-administrateur)
+        ...(can('settings.read') ? [{ name: 'Informations légales', href: '/admin/informations-legales', icon: Scale }] : []),
         ...(isSuperAdmin ? [{ name: 'Journal d’audit', href: '/admin/audit', icon: FileText }] : []),
         ...(can('notifications.read') ? [{ name: 'Notifications', href: '/admin/notifications', icon: BellRing }] : []),
         ...(can('access.operate') ? [{ name: 'Scanner', href: '/scan', icon: QrCode }] : []),
@@ -70,11 +75,13 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
   if (can('halls.validate')) proItems.push({ name: 'Salles à valider', href: '/admin/halls', icon: Building2 });
   if (can('partners.validate')) proItems.push({ name: 'Produits à vérifier', href: '/admin/products', icon: ShieldCheck });
   if (finance) proItems.push({ name: 'Commandes', href: '/admin/orders', icon: ShoppingBag });
+  if (moderation) proItems.push({ name: 'Signalements', href: '/admin/signalements', icon: Flag });
   if (finance) proItems.push({ name: 'Finance', href: '/admin/finance', icon: DollarSign });
   if (referral) proItems.push({ name: 'Parrainage et ambassadeurs', href: '/admin/referral', icon: Award });
   if (can('communications.manage')) proItems.push({ name: 'Campagnes', href: '/admin/communications', icon: Megaphone });
   if (isSuperAdmin) proItems.push({ name: 'À la une de l’accueil', href: '/admin/a-la-une', icon: Sparkles });
   if (can('settings.read')) proItems.push({ name: 'Réglages de la plateforme', href: '/admin/finance-settings', icon: Settings2 });
+  if (can('settings.read')) proItems.push({ name: 'Informations légales', href: '/admin/informations-legales', icon: Scale });
   if (isSuperAdmin) proItems.push({ name: 'Journal d’audit', href: '/admin/audit', icon: Activity });
   if (can('notifications.read')) proItems.push({ name: 'Notifications', href: '/admin/notifications', icon: BellRing });
   if (can('access.operate')) proItems.push({ name: 'Scanner de contrôle', href: '/scan', icon: QrCode });

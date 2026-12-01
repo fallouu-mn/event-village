@@ -51,7 +51,9 @@ export type SuspendedPolicy = 'BLOCK' | 'ALLOW';
 export type AdminPermission =
     | 'events.read' | 'partners.read' | 'refunds.manage' | 'payments.read' | 'notifications.read'
     /** Lot 11a : établissement à valider ; lot 10b : salles et établissements (halls.validate). */
-    | 'partners.validate' | 'halls.validate';
+    | 'partners.validate' | 'halls.validate'
+    /** Lot « Légal A » (G28) : contenus signalés (registre : events.write ; envoi selon la sorte de fiche). */
+    | 'events.write';
 
 /** Types journalisés seulement (OTP et invitation d'un contrôleur) : le code n'est jamais stocké. */
 export type SyncType = 'OTP_LOGIN' | 'OTP_REGISTER' | 'OTP_PASSWORD_RESET' | 'OTP_WITHDRAWAL' | 'OTP_PHONE_CHANGE' | 'OTP_AUTH_HOOK' | 'CONTROLLER_INVITE'
@@ -269,6 +271,10 @@ export interface TemplateData {
     /** Lot 8 (8.2 a, L32) : second paiement réussi d'un même panier. */
     ADMIN_DUPLICATE_PAYMENT: { payment_id: string; duplicate_of: string; amount: number; duplicate_rank?: number; withheld?: number };
     ADMIN_CASHOUT_UNCERTAIN: { cashout_id: string; amount: number };
+    // Lot « Légal A » : remboursement non versé à 10 jours (Q9), contenu signalé et accusé de réception (G28)
+    ADMIN_REFUND_OVERDUE: { refund_id: string; payment_id: string | null; amount: number; decided_at: string; days: number };
+    ADMIN_CONTENT_REPORTED: { report_id: string; target_type: string; target_id: string; title: string; reason: string };
+    CONTENT_REPORT_RECEIVED: { report_id: string; target_type: string; title: string };
     ADMIN_WITHDRAWAL_REJECTED: { cashout_id: string; amount: number; not_paid?: boolean };
     ADMIN_FINANCE_DEBT: { debt_id: string; amount: number; debt: number; account_kind: AccountKind | string; entry_type?: string };
     ADMIN_NOTIFICATION_FAILED: { outbox_id: string; failed_type: string; channel: Channel | string; reason?: string; attempts?: number };

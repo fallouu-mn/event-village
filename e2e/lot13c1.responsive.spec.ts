@@ -57,6 +57,18 @@ async function seed(): Promise<Seeded> {
     return { code: String(sponsor.referral_code), sponsorLabel: last ? `${first} ${last.charAt(0).toUpperCase()}.` : first };
 }
 
+/**
+ * Lot « Next 16 » (run 972 : deux #partenaire-code-invitation, sombre) : la page est servie en flux sous app/partner/loading.tsx.
+ * React 19.3 retarde la révélation du segment arrivé (`$RC` → état `$~`, `$RV` groupé jusqu'à 300 ms) ; si l'annonce de la
+ * session arrive dans cette fenêtre, la page est rendue par le navigateur (frontière « en attente » mise à jour :
+ * retrySuspenseComponentWithoutHydrating, sans erreur) et la copie du serveur, CACHÉE dans le segment (`<div hidden
+ * id="S:…">`, section « 4. Invitation » vide), reste dans le DOM jusqu'à `$RV`. Rien de visible pour l'utilisatrice ; le
+ * contrôle strict attend donc la fin du flux (plus aucun segment caché), puis compte les champs comme avant.
+ */
+async function streamRevealed(page: Page): Promise<void> {
+    await page.waitForFunction(() => document.readyState !== 'loading' && !document.querySelector('div[hidden][id^="S:"]'), null, { timeout: 30_000 });
+}
+
 async function settle(page: Page): Promise<void> {
     await page.evaluate(() => document.fonts.ready.then(() => true));
     await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => undefined);
@@ -120,6 +132,7 @@ for (const theme of THEMES) {
         for (const w of WIDTHS) {
             await rp.setViewportSize({ width: w.width, height: w.height });
             await rp.goto(`/partner/register?ref=${encodeURIComponent(d.code)}`);
+            await streamRevealed(rp);
             await expect(rp.locator('#partenaire-code-invitation')).toHaveValue(d.code, { timeout: 30_000 });
             await expect(rp.locator('[data-invitee-par]')).toHaveText(`Invitée par ${d.sponsorLabel}`, { timeout: 15_000 });
             await settle(rp);

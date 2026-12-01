@@ -11,6 +11,7 @@
  *    achat (puis webhook du faux SamirPay), « Ma table », porte, remboursement au report.
  */
 import '../helpers/env';
+import { LEGAL_OK } from '../helpers/legal';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { routeContext } from './helpers';
@@ -222,7 +223,7 @@ export interface TableCheckout extends Reply { payment: PaymentRow | null }
 
 /** Achat par la route (session du client, en-tête Idempotency-Key neuf) ; le paiement créé est relu en base. */
 export async function tableCheckout(buyer: Buyer, eventId: string, typeId: string, opts: { tableId?: string | null; key?: string; extra?: Row } = {}): Promise<TableCheckout> {
-    const body: Row = { typeId, operator: 'WAVE', payerPhone: buyer.phone9, ...(opts.tableId ? { tableId: opts.tableId } : {}), ...(opts.extra ?? {}) };
+    const body: Row = { legal: LEGAL_OK, typeId, operator: 'WAVE', payerPhone: buyer.phone9, ...(opts.tableId ? { tableId: opts.tableId } : {}), ...(opts.extra ?? {}) }; /* lot « Légal A » : conditions acceptées, pas de rétractation */
     const res = await reply(await checkoutPost(
         jsonRequest(`/api/events/${eventId}/tables/checkout`, 'POST', buyer.accessToken, body, { 'idempotency-key': opts.key ?? randomUUID() }),
         routeContext({ id: eventId }),

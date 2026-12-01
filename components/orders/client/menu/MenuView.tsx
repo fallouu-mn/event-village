@@ -19,6 +19,7 @@ import {
     useOrderQuote, type CartLine, type Checkout, type OrderQuote,
 } from '@/lib/orders/cart-client';
 import { CartPanel, type CartStep } from './CartPanel';
+import type { PaymentLegalState } from '@/components/legal/PaymentTerms';
 import { CategoryTabs, type MenuSection } from './CategoryTabs';
 import { DailyBanner } from './DailyBanner';
 import { NoSpiceToggle, PauseBanner } from './DishFacts';
@@ -206,15 +207,17 @@ export function MenuView({ menu, reorderId }: { menu: VenueMenu; reorderId: stri
         setCheckout((c) => ({ ...c, scheduledFor: chip === 'asap' ? null : value }));
     }, []);
 
+    const [legal, setLegal] = useState<PaymentLegalState>({ ready: false, legal: null });
     const submit = useCallback(async () => {
-        if (busy || quote.status !== 'ready' || !body) return;
+        if (busy || quote.status !== 'ready' || !body || !legal.ready) return;
         if (!isAuthenticated) {
             router.push(loginHref);
             return;
         }
         // Total et montant à payer AFFICHÉS, renvoyés tels quels : la base refuse s'ils ne correspondent plus
         const shown = quote.quote;
-        const payload = { ...body, expectedTotal: shown.total, expectedToPay: shown.toPayNow };
+        // Lot « Légal A » (G2) : conditions acceptées (une fois par version), gardées avec la commande
+        const payload = { ...body, expectedTotal: shown.total, expectedToPay: shown.toPayNow, legal: legal.legal };
         const key = attempt.keyFor(JSON.stringify(payload));
         setBusy(true);
         setSubmitError(null);
@@ -255,7 +258,7 @@ export function MenuView({ menu, reorderId }: { menu: VenueMenu; reorderId: stri
             return;
         }
         setSubmitError(refusalText(data?.code, data?.error));
-    }, [busy, quote, body, isAuthenticated, router, loginHref, attempt, venueId, reload]);
+    }, [busy, quote, body, isAuthenticated, router, loginHref, attempt, venueId, reload, legal]);
     const submitRef = useRef(submit);
     useEffect(() => {
         submitRef.current = submit;
@@ -286,6 +289,9 @@ export function MenuView({ menu, reorderId }: { menu: VenueMenu; reorderId: stri
             onTime={onTime}
             onRetryQuote={reload}
             onSubmit={() => { void submit(); }}
+            venueId={venueId}
+            legalReady={legal.ready}
+            onLegal={setLegal}
             onBrowse={() => setSheet(false)}
         />
     );

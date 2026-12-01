@@ -392,6 +392,11 @@ const EXPECTED: ExpectedType[] = [...lot9bisExpected(), ...lot9terExpected(), ..
     sync('OTP_PASSWORD_RESET'),
     sync('OTP_WITHDRAWAL'),
     sync('OTP_PHONE_CHANGE'), // lot 9, tâche 9.2
+    // Lot « Légal A » (ajouts signalés au rapport) : remboursement non versé à 10 jours (Q9), signalement d'un contenu et
+    // accusé de réception (G28)
+    ess('ADMIN_REFUND_OVERDUE', [I, P, M], 'ADMIN', 'B', 'CASHOUT_ALERT', ['/admin/finance#remboursements-a-verser'], 'Remboursement en retard', 'refunds.manage'),
+    ess('ADMIN_CONTENT_REPORTED', [I, P, M], 'ADMIN', 'B', 'ADMIN_REVIEW', ['/admin/signalements'], 'Contenu signalé', 'events.write'),
+    ess('CONTENT_REPORT_RECEIVED', [I, M], 'CLIENT', 'A', 'ALERT', ['/aide#signaler'], 'Signalement reçu'),
     sync('OTP_AUTH_HOOK'),
     sync('CONTROLLER_INVITE'),
 ];
@@ -1526,7 +1531,8 @@ const LOT9BIS_IN_APP_PATTERNS: Record<string, RegExp[]> = {
     ],
     PAYMENT_REFUND_STARTED: [
         fixedText('Votre paiement de {montant} pour « {titre} » a été reçu, mais aucun billet n\'a pu être émis. Il vous est remboursé sur votre compte {opérateur} : vous serez prévenu du versement.'),
-        fixedText('Un second paiement de {montant} pour « {titre} » a été encaissé pour le même panier. Il vous est remboursé sur votre compte {opérateur} ; vos billets restent valables.'),
+        // Lot « Légal A » (G7, modification signalée au rapport) : la retenue des frais au 3e doublon est annoncée dès le premier
+        fixedText('Un second paiement de {montant} pour « {titre} » a été encaissé pour le même panier. Il vous est remboursé sur votre compte {opérateur} ; vos billets restent valables. À partir du troisième paiement en double en 30 jours, les frais de l\'opérateur de paiement sont retenus.'),
     ],
     ADMIN_PARTNER_RESUBMITTED: [fixedText('{société} a complété son dossier refusé : il attend un nouvel examen.')],
     EVENT_CLOSED_HOLDER: [fixedText('« {titre} » est clos par l\'équipe Event Village après sa suspension. Il n\'est pas annulé : aucun remboursement automatique.')],

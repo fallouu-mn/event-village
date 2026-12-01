@@ -14,6 +14,7 @@
  * Fin de suite : assertLot9terInvariants.
  */
 import '../helpers/env';
+import { LEGAL_OK } from '../helpers/legal';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -92,7 +93,7 @@ async function ticketCheckout(label: string, created: string[]): Promise<string>
 async function subscriptionPayment(label: string, created: string[]): Promise<string> {
     const partner = await newPartner(`retour-${label}`);
     const res = await createPaymentRoute(jsonRequest('/api/payments/create', 'POST', partner.accessToken, {
-        targetType: 'SUBSCRIPTION', targetId: planId, operator: 'WAVE', payerPhone: partner.phone9,
+        targetType: 'SUBSCRIPTION', targetId: planId, operator: 'WAVE', payerPhone: partner.phone9, legal: LEGAL_OK, /* lot « Légal A » : conditions acceptées, pas de rétractation */
     }));
     const body = (await res.json()) as Row;
     if (typeof body.payment_id === 'string') created.push(body.payment_id);

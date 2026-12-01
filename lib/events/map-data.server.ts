@@ -1,4 +1,4 @@
-import { unstable_cache } from 'next/cache';
+import { invalidationSafeCache } from '@/lib/cache/invalidation-safe-cache.server';
 import { PUBLIC_REVALIDATE_SECONDS } from '@/lib/events/catalog-cache.server';
 import { readHomeFeaturedPlacements, HOME_FEATURED_MAX } from '@/lib/events/featured.server';
 import { toMapEntry, type MapEntry, type MapRow } from '@/lib/events/map-data';
@@ -61,7 +61,9 @@ export async function readMapEntries(): Promise<MapEntry[]> {
     return out;
 }
 
-const cachedRead = unstable_cache(readMapEntries, ['carte-publique', 'v1'], { revalidate: PUBLIC_REVALIDATE_SECONDS, tags: ['catalogue-public'] });
+// Lot « Next 16 » (carte B, runs 918 et 962) : jamais une lecture antérieure à la dernière invalidation (forme des entrées
+// changée : clé v2)
+const cachedRead = invalidationSafeCache(readMapEntries, ['carte-publique', 'v2'], { revalidate: PUBLIC_REVALIDATE_SECONDS, tags: ['catalogue-public'] });
 
 /** Entrées de la carte sous cache (60 s, étiquette `catalogue-public`). */
 export async function cachedMapEntries(): Promise<MapEntry[]> {

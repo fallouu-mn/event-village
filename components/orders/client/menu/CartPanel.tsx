@@ -14,6 +14,7 @@ import { COMMENT_MAX, INCOMPLETE_CODES, type CartLine, type Checkout, type Price
 import { etaLabel } from '@/lib/orders/client-view';
 import { EmptyCart } from './EmptyCart';
 import { TimePicker, chipClass, type TimeChip } from './TimePicker';
+import { PaymentTerms, type PaymentLegalState } from '@/components/legal/PaymentTerms';
 
 export type CartStep = 'cart' | 'checkout';
 
@@ -118,6 +119,10 @@ export interface CartPanelProps {
     onTime: (chip: TimeChip, value: string | null) => void;
     onRetryQuote: () => void;
     onSubmit: () => void;
+    /** Lot « Légal A » (G4, G21) : établissement de la commande, état de l'encadré d'avant commande. */
+    venueId: string;
+    legalReady: boolean;
+    onLegal: (state: PaymentLegalState) => void;
     onBrowse?: () => void;
 }
 
@@ -134,7 +139,7 @@ export function CartPanel(props: CartPanelProps) {
     const payments: Array<{ value: OrderPaymentChoice; label: string }> = [{ value: 'INTEGRAL', label: 'Tout payer' }];
     if (!hasDaily && menu.ordering.depositPercent !== null) payments.push({ value: 'ACOMPTE', label: `Acompte de ${menu.ordering.depositPercent} %` });
     if (!hasDaily && menu.ordering.payOnHandover) payments.push({ value: 'DIFFERE', label: 'À la remise' });
-    const canOrder = signedIn && quote.status === 'ready' && !props.busy;
+    const canOrder = signedIn && quote.status === 'ready' && !props.busy && props.legalReady;
 
     return (
         <div className="space-y-5">
@@ -323,6 +328,11 @@ export function CartPanel(props: CartPanelProps) {
                 </StatusBanner>
             )}
 
+            {/* Lot « Légal A » (G4, G21) : pas de rétractation (repas), annulation, retrait non récupéré, frais d'un reste payé
+                plus tard ; conditions acceptées une fois par version */}
+            {step === 'checkout' && signedIn && (
+                <PaymentTerms service="ORDER" venue={props.venueId} paysLater={checkout.payment !== 'INTEGRAL'} onChange={props.onLegal} />
+            )}
             {step === 'cart' ? (
                 <Button variant="primary" size="lg" fullWidth onClick={() => props.onStep('checkout')} disabled={!checkout.mode}>
                     Finaliser

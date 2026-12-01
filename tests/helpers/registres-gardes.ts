@@ -43,6 +43,12 @@ const R_13C1 = 'docs/lot13c1-rapport.md';
 const L12E1_STATS = '20270105000001_l12e1_statistiques.sql';
 const R_12E1 = 'docs/lot12e1-rapport.md';
 const L13C1_CODES = '20270110000001_l13c1_codes.sql';
+const LLA_INFOS = '20270115000001_llegala_informations.sql';
+const LLA_TEXTES = '20270115000002_llegala_textes.sql';
+const LLA_ACCEPT = '20270115000003_llegala_acceptations.sql';
+const LLA_REMB = '20270115000004_llegala_remboursements.sql';
+const LLA_SIGN = '20270115000005_llegala_signalements.sql';
+const R_LLA = 'docs/legal-a-rapport.md';
 const LLB_CONSERVATION = '20270116000004_llegalb_conservation.sql';
 const LLB_GRAND_LIVRE = '20270116000005_llegalb_grand_livre.sql';
 const R_LLB = 'docs/legal-b-rapport.md';
@@ -73,6 +79,56 @@ export const TABLES_CLASSEES: readonly TableClassee[] = [
         argent: false,
         raison: 'anciens codes de parrainage gardés comme alias (code, compte, date) : aucun montant, RLS active, fermée à anon et authenticated',
         rapport: R_13C1,
+    },
+    // ── Lot « Légal A » ──
+    {
+        fichier: LLA_INFOS,
+        table: 'public.legal_settings',
+        argent: false,
+        raison: 'informations légales de l’exploitant (texte, oui ou non, taux de TVA affiché sur le reçu) : aucun montant encaissé ni calculé, RLS active, fermée à anon et authenticated',
+        rapport: R_LLA,
+    },
+    {
+        fichier: LLA_INFOS,
+        table: 'public.legal_settings_history',
+        argent: false,
+        raison: 'historique des informations légales (clé, ancienne et nouvelle valeur, auteur, date) : aucun montant, RLS active, fermée à anon et authenticated',
+        rapport: R_LLA,
+    },
+    {
+        fichier: LLA_TEXTES,
+        table: 'public.legal_documents',
+        argent: false,
+        raison: 'versions publiées des textes légaux (texte figé, numéro, date) : aucun montant, RLS active, fermée à anon et authenticated',
+        rapport: R_LLA,
+    },
+    {
+        fichier: LLA_ACCEPT,
+        table: 'public.legal_acceptances',
+        argent: false,
+        raison: 'acceptations des conditions (compte, version, canal, cases, paiement rattaché en lecture) : aucun montant, RLS active, fermée à anon et authenticated',
+        rapport: R_LLA,
+    },
+    {
+        fichier: LLA_REMB,
+        table: 'public.event_city_changes',
+        argent: false,
+        raison: 'journal des changements de ville d’un événement (ancienne et nouvelle ville, date) : aucun montant, RLS active, fermée à anon et authenticated',
+        rapport: R_LLA,
+    },
+    {
+        fichier: LLA_REMB,
+        table: 'public.refund_overdue_alerts',
+        argent: false,
+        raison: 'alertes déjà envoyées pour un remboursement en retard (remboursement, date, nombre de destinataires) : aucun montant, RLS active, fermée à anon et authenticated',
+        rapport: R_LLA,
+    },
+    {
+        fichier: LLA_SIGN,
+        table: 'public.content_reports',
+        argent: false,
+        raison: 'signalements de contenus (fiche, motif, détail, suite donnée) : aucun montant, RLS active, fermée à anon et authenticated',
+        rapport: R_LLA,
     },
     // ── Lot « Légal B » ──
     {
@@ -196,6 +252,14 @@ export const DDL_ARGENT: readonly DdlDeclare[] = [
 ];
 
 export const APPELS_ECRIVAINS: readonly AppelDeclare[] = [
+    // ── Lot « Légal A » : rétractation des salles (décision Q8), remboursement par la fonction existante, sans la recopier ──
+    {
+        fichier: LLA_REMB,
+        fonction: 'public.hall_reservation_retract',
+        ecrivain: 'public.hall_cancel_apply',
+        raison: 'rétractation de 7 jours ouvrables : annulation par le client remboursée à 100 % par la fonction existante, mêmes verrou et contrôles que l’annulation',
+        rapport: R_LLA,
+    },
     // ── Lot « Légal B » : la purge du jour appelle l'effacement des données personnelles des paiements de plus de 10 ans ──
     {
         fichier: LLB_CONSERVATION,

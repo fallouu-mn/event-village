@@ -12,6 +12,7 @@ import { RetryError } from '@/components/halls/client/RetryError';
 import { countText } from '@/components/halls/client/format';
 import { publicHall, type PublicHall } from '@/lib/halls/queries';
 import { fcfaText } from '@/lib/halls/views';
+import { reportHref } from '@/lib/legal/reports';
 
 /**
  * Lot 10b (point 2) : fiche publique d'une salle (publicHall de lib/halls/queries, même lecture que GET /api/halls/[id]).
@@ -197,6 +198,11 @@ export default async function HallPage({ params }: { params: Promise<{ id: strin
                             <HallCalendar hallId={hall.id} today={today} hourly={hourly} />
                         </div>
                     </Section>
+                    {/* Lot « Légal A » (G28) : signaler la fiche (lien simple, rendu par le serveur) */}
+                    <p className="text-sm text-muted-foreground">
+                        Un problème avec cette fiche ?{' '}
+                        <a href={reportHref('HALL', hall.id)} className="font-semibold text-primary-text underline underline-offset-4">Signaler</a>
+                    </p>
                 </article>
 
                 <aside

@@ -9,6 +9,7 @@
  *  - Sans identifiants MTarget, la configuration serveur est refusée.
  */
 import '../helpers/env';
+import { LEGAL_OK } from '../helpers/legal';
 import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
@@ -75,7 +76,7 @@ describe('Email optionnel, SMS obligatoire', () => {
         const partnerPhone = randomSenegalPhone('78');
         // Lot 9 bis (T38, R53) : deux appels de la même route, code lu dans le faux SMS du numéro.
         const regPartner = await registerPartnerTwoStep({
-            companyName: 'Sans Email SARL', commercialName: 'Enseigne de test' /* carte B3 : nom commercial obligatoire */, description: 'Partenaire fictif, canal email désactivé.', address: '1 rue Sans Email',
+            companyName: 'Sans Email SARL', commercialName: 'Enseigne de test' /* carte B3 : nom commercial obligatoire */, acceptTerms: true, adult: true /* lot « Légal A » : cases obligatoires */, description: 'Partenaire fictif, canal email désactivé.', address: '1 rue Sans Email',
             city: 'Dakar', activities: ['ORGANISATEUR'], firstName: 'Pape', lastName: 'Sansemail', phone: partnerPhone,
             email: randomEmail('partenaire-sans-email'), password: STRONG_PASSWORD, confirmPassword: STRONG_PASSWORD,
             ...(await uploadRegistrationDocuments()),
@@ -90,7 +91,7 @@ describe('Email optionnel, SMS obligatoire', () => {
         await markEmailVerified(client.userId);
         const buyerPhone = randomSenegalPhone('76');
         const res = await checkout(jsonRequest('/api/checkout', {
-            eventId, items: [{ categoryId, quantity: 1 }], operator: 'WAVE', payerPhone: buyerPhone.slice(4),
+            eventId, items: [{ categoryId, quantity: 1 }], operator: 'WAVE', payerPhone: buyerPhone.slice(4), legal: LEGAL_OK, /* lot « Légal A » : conditions acceptées, pas de rétractation */
         }, { ...bearer(client.accessToken), 'idempotency-key': randomUUID() }));
         const body = await res.json();
         assert.equal(res.status, 200, `checkout : HTTP ${res.status} ${JSON.stringify(body)}`);

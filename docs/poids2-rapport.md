@@ -1,10 +1,30 @@
 # Lot « poids 2 » — faire de la place pour Next 16 (et mettre Mes billets à l'abri)
 
 Branche `poids/lot2`, partie de `main` à `e916d008c` (lot « avis » phase 2 déjà fusionné). Worktree `event-village-poids2`,
-`node_modules` en jonction vers `event-village-recette`. **Non fusionnée.** Aucune migration, aucune dépendance ajoutée,
+`node_modules` en jonction vers `event-village-recette` (jonction et worktree retirés après la fusion). Aucune migration, aucune dépendance ajoutée,
 montée ni retirée (`package.json` et `package-lock.json` inchangés). Aucune construction locale : la CI construit.
 
-> **État (01/12) : ARRÊT avant la fusion, non fusionné.** Recherche de la cause des rouges du run 930 en deux tentatives
+> **Fusionné dans main (`f77d925b5`), run complet de main 962.** Fusion `--no-ff` de `poids/lot2` à `664ae2c19` (run
+> complet 958 de la branche), décision de Fallou du 01/12 : le rouge du test responsive du 13c-1 « inscription pro avec
+> code » (`e2e/lot13c1.responsive.spec.ts:87`, champ `#partenaire-code-invitation` en double, page identique à `main`,
+> déjà rouge sur `main` au run 928) est accepté comme famille de l'erreur d'hydratation de Next 15. Aucune migration :
+> rien à ajouter au manifeste. Branches `poids/*` gardées.
+>
+> **Run complet de main 962** (`f77d925b5`) : 691/692 suites (4 lots), typecheck, lint, budgets (/ 152 951, fiche
+> 161 349, Mes billets 176 869, scanner 162 082, hors ligne 151 681, Explorer 163 629 octets), mesure mobile
+> **94 / 95 / 96** (tentative 1, valide), e2e vert (fumée, terrain dont le n° 17, PWA, déconnexion, recette) sauf les
+> rouges ci-dessous, **acceptés par Fallou le 01/12, sans relance ; le lot Next 16 les reprend** :
+> - capture `pilotage-apercu` (mobile clair) : rouge permis, connu ;
+> - `tests/parcours/l12a-commandes.test.ts`, « suivi en étapes » : « le code n'est jamais rendu par la route » — le code
+>   de retrait (4 chiffres, tiré au hasard) est cherché dans toute la réponse JSON de `/api/orders/<id>`, qui contient
+>   des dates et des identifiants : coïncidence probable ; le lot ne touche ni `app/api`, ni `lib/orders`, ni ce test ;
+> - responsive, carte B « arrêt de vente d'une catégorie : l'Explorer suit en moins de 5 s » : prix toujours affiché
+>   après 65 s, rouge intermittent connu de la carte B ;
+> - responsive, `tables-reservations` (client, clair, 360 px) : erreur React n° 418 sur `/tables/reservations` — même
+>   famille que celle d'Explorer, sur une autre page ; elle sortait plus souvent sur `poids/lot2` que sur les autres
+>   branches (§ 14), le lot peut y contribuer.
+>
+> **État avant la fusion (01/12) : ARRÊT avant la fusion.** Recherche de la cause des rouges du run 930 en deux tentatives
 > (§ 14.4) : cause trouvée et corrigée pour la fumée (code dynamique abandonné à l'arrivée de la session), non trouvée
 > pour la capture du billet en vignette → **repli sur l'option B** (annonce dès l'effet, code du run 911). Run complet
 > **958** : tout vert sauf la capture « pilotage » (permise) et le test responsive du 13c-1 « inscription pro avec code »

@@ -58,6 +58,7 @@ export function TicketsFocusView({ tickets, title, description, serverNow }: { t
               eventNotice={ticket.eventNotice ?? null}
               refundDelayed={ticket.refundDelayed === true}
               postponementRefund={ticket.postponementRefund ?? null}
+              receiptPaymentId={ticket.receiptPaymentId ?? null}
               categoryColor={ticket.categoryColor ?? null}
               startsAt={ticket.startsAt ?? null}
               endsAt={ticket.endsAt ?? null}

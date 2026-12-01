@@ -22,6 +22,8 @@ import { RESERVED_EMAIL_MESSAGE } from '@/lib/validations/auth';
 import { emailVerificationState, sendEmailVerification, type EmailVerificationState } from '@/lib/email/verification';
 import { normalizeReferralCode } from '@/lib/referrals/invite';
 import { REFERRAL_CODE_RATE_LIMITED, reserveReferralCodeCheck, resolveReferralCode } from '@/lib/referrals/resolve';
+import { recordSignupAcceptance } from '@/lib/legal/acceptance.server';
+import { currentConditionsVersion } from '@/lib/legal/legal.server';
 
 export const dynamic = 'force-dynamic';
 
@@ -89,6 +91,20 @@ export async function POST(req: NextRequest) {
         }
 
         const data = parseResult.data;
+        // Lot « Légal A » (G2) : la version montrée doit être celle en vigueur (avant tout effet)
+        let currentVersion: string;
+        try {
+            currentVersion = await currentConditionsVersion();
+        } catch (err) {
+            console.error('[API /api/partner/register] version des conditions illisible :', err instanceof Error ? err.message : String(err));
+            return NextResponse.json({ error: 'Inscription momentanément indisponible. Réessayez dans un instant.', code: 'LEGAL_UNAVAILABLE' }, { status: 503 });
+        }
+        if (data.conditionsVersion && data.conditionsVersion !== currentVersion) {
+            return NextResponse.json(
+                { error: 'Les conditions générales viennent de changer : relisez-les puis acceptez la nouvelle version.', code: 'VERSION_OUTDATED', field: 'acceptTerms', current_version: currentVersion },
+                { status: 409 },
+            );
+        }
         // Lot 9 quinquies (A7 : AUTH-11) : liste des mots de passe courants, au serveur seulement (avant tout effet)
         const passwordRefusal = serverPasswordRuleMessage(data.password);
         if (passwordRefusal) {
@@ -295,6 +311,15 @@ export async function POST(req: NextRequest) {
         if (data.optionalNotifications === true) {
             const { error: consentErr } = await supabase.rpc('notif_optional_consent_set', { p_user: userId, p_accept: true });
             if (consentErr) console.error(`[API /api/partner/register] accord des avis facultatifs du compte ${userId} non enregistré :`, consentErr.message);
+        }
+
+        // Lot « Légal A » (G2, Q7) : conditions acceptées et gérant majeur, gardés avec la version et la date (fiche déjà
+        // enregistrée : un échec est journalisé, et l'acceptation sera redemandée au premier paiement)
+        try {
+            const accepted = await recordSignupAcceptance({ userId, channel: 'INSCRIPTION_PARTENAIRE', version: data.conditionsVersion ?? currentVersion, adult: true });
+            if (!accepted.ok) console.error(`[API /api/partner/register] acceptation du compte ${userId} refusée :`, accepted.code, accepted.message);
+        } catch (err) {
+            console.error(`[API /api/partner/register] acceptation du compte ${userId} non enregistrée :`, err instanceof Error ? err.message : String(err));
         }
 
         // 3 bis. Lot 9 bis (R87) : l'adresse saisie attend son lien dans users.email_pending, écrite par

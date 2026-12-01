@@ -42,6 +42,7 @@
  * processus), sinon une bascule ne serait pas visible par le cas suivant.
  */
 import '../helpers/env';
+import { LEGAL_OK } from '../helpers/legal';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -474,7 +475,7 @@ describe('Interrupteurs — 3. fermés : 404 propre, ordre session puis interrup
         assert.equal(planErr, null, `plan : ${planErr?.message}`);
 
         const create = (who: Buyer, body: Row) => callRoute('../../app/api/payments/create/route', 'POST', '/api/payments/create', {
-            token: who.accessToken, body: { operator: 'WAVE', payerPhone: who.phone9, ...body }, headers: { 'idempotency-key': randomUUID() },
+            token: who.accessToken, body: { legal: LEGAL_OK, operator: 'WAVE', payerPhone: who.phone9, ...body }, headers: { 'idempotency-key': randomUUID() },
         });
         const targetPayments = async (): Promise<string[]> => {
             const { data, error } = await service.from('payments').select('id, payment_target').eq('client_id', payer.userId)
@@ -512,7 +513,7 @@ describe('Interrupteurs — 4. ouverts : comportement actuel ; middleware', () =
     test('réservation de salle par un compte actif : créée au nom de la session ; GET /api/orders et route partenaire 200', async () => {
         await withFeatureFlags(ALL_OPEN, async () => {
             const before0 = await rowsOf('hall_reservations', client.userId);
-            const r = await callRoute('../../app/api/halls/reserve/route', 'POST', '/api/halls/reserve', { token: client.accessToken, body: { hallId, startDate: futureDate(), durationDays: 1 } });
+            const r = await callRoute('../../app/api/halls/reserve/route', 'POST', '/api/halls/reserve', { token: client.accessToken, body: { hallId, startDate: futureDate(), durationDays: 1, cancellationTermsRead: true } });
             assert.ok(r.status >= 200 && r.status < 300, `réservation ouverte : ${show(r)}`);
             assert.equal((await rowsOf('hall_reservations', client.userId)).length, before0.length + 1, 'une réservation de plus pour le compte de la session');
             const orders = await callRoute('../../app/api/orders/route', 'GET', '/api/orders', { token: client.accessToken });

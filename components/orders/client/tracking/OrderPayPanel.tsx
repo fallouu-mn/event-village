@@ -18,6 +18,7 @@ import {
     readJsonBody, readPaymentError, savePaymentHandoff, toSafeExternalUrl, useIdempotencyKey, type PaymentRequestError,
 } from '@/lib/payments/payment-client';
 import { SAMIRPAY_OPERATORS, type SamirPayOperatorName } from '@/lib/samirpay/types';
+import { PaymentTerms, type PaymentLegalState } from '@/components/legal/PaymentTerms';
 
 /**
  * Lot 12b — paiement d'une commande depuis son suivi : la première part (commande en attente de paiement, compte à
@@ -131,12 +132,13 @@ export function OrderPayPanel({ orderId, part, amount, onPriceChanged, onClose }
         return () => { cancelled = true; };
     }, [profile?.phone]);
 
+    const [legalState, setLegalState] = useState<PaymentLegalState>({ ready: false, legal: null });
     const payerPhone = normalizePayerPhone(phone);
     const phoneError = rejected ?? (touched ? (phone.trim() === '' ? 'Le numéro du payeur est obligatoire.' : !payerPhone ? 'Numéro invalide : mobile sénégalais de 9 chiffres commençant par 70, 75, 76, 77 ou 78.' : null) : null);
     const label = operator ? operatorLabel(operator) : null;
 
     const submit = async () => {
-        if (busy) return;
+        if (busy || !legalState.ready) return;
         setTouched(true);
         if (!operator) { setOperatorMissing(true); return; }
         if (!payerPhone || rejected) { phoneRef.current?.focus(); return; }
@@ -146,6 +148,8 @@ export function OrderPayPanel({ orderId, part, amount, onPriceChanged, onClose }
             // INTEGRAL ; la route paie la première part quand ce n'est pas le solde). Montant affiché envoyé pour comparaison
             // seulement (première part) : le serveur refuse s'il ne correspond plus
             ...(part === 'SOLDE' ? { part: 'SOLDE' } : { expectedAmount: amount }),
+            // Lot « Légal A » (G2) : conditions acceptées (une fois par version), enregistrées avant le paiement
+            legal: legalState.legal,
         };
         const key = attempt.keyFor(JSON.stringify(body));
         setBusy(true);
@@ -283,12 +287,15 @@ export function OrderPayPanel({ orderId, part, amount, onPriceChanged, onClose }
                     : <p id={`${uid}-tel-aide`} className="mt-1.5 text-sm text-muted-foreground">La demande de paiement arrive sur ce numéro.</p>}
             </div>
 
+            {/* Lot « Légal A » (G4, G21) : encadré court avant le paiement */}
+            <PaymentTerms service="ORDER" id={orderId} onChange={setLegalState} />
+
             <div className="flex flex-col gap-2 sm:flex-row-reverse">
                 <Button
                     variant="gradient"
                     fullWidth
                     onClick={() => void submit()}
-                    disabled={busy}
+                    disabled={busy || !legalState.ready}
                     leftIcon={busy ? <Loader2 size={18} className="animate-spin" /> : undefined}
                 >
                     <span className="tabular-nums">{cta}</span>

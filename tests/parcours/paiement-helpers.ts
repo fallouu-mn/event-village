@@ -10,6 +10,7 @@
  *  - Les billets sont comptés par événement : chaque suite crée ses propres événements.
  */
 import '../helpers/env';
+import { withLegal } from '../helpers/legal';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
@@ -287,7 +288,9 @@ export async function checkout(buyer: Buyer, body: Record<string, unknown>, opts
     const key = opts.idempotencyKey === undefined ? randomUUID() : opts.idempotencyKey;
     if (key) headers['idempotency-key'] = key;
     const before = new Set(initCalls().map((c) => c.orderId));
-    const res = await checkoutRoute(new NextRequest(`${BASE_URL}/api/checkout`, { method: 'POST', headers, body: JSON.stringify(body) }));
+    // Lot « Légal A » (G2, Q8 ; modification signalée au rapport) : conditions acceptées et accord exprès, sauf si le corps
+    // donne lui-même `legal` (refus voulu par le test)
+    const res = await checkoutRoute(new NextRequest(`${BASE_URL}/api/checkout`, { method: 'POST', headers, body: JSON.stringify(withLegal(body)) }));
     const json = (await res.json()) as Record<string, unknown>;
     let payment: PaymentRow | null = null;
     if (typeof json.payment_id === 'string') payment = await paymentById(json.payment_id);

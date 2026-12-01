@@ -261,6 +261,10 @@ export const OUTBOX_TYPE_LABELS: Readonly<Record<string, string>> = {
     REFERRAL_SIGNUP: 'Nouveau filleul',
     // Lot 13c-1
     REFERRAL_PROVIDER_VALIDATED: 'Prestataire invité validé',
+    // Lot « Légal A » : remboursement en retard, contenu signalé, accusé de réception
+    ADMIN_REFUND_OVERDUE: 'Remboursement non versé depuis 10 jours',
+    ADMIN_CONTENT_REPORTED: 'Contenu signalé',
+    CONTENT_REPORT_RECEIVED: 'Signalement reçu',
     REFERRAL_EARNED: 'Commissions de parrainage de la veille',
     REFERRAL_AVAILABLE: 'Commissions de parrainage disponibles',
     PAYMENT_NOT_COMPLETED: 'Paiement non abouti',

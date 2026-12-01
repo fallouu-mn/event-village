@@ -24,6 +24,8 @@ on:
       - 'stabilite/**'
       # Lots de la carte (carte-b/explorer…) : runs rapides pendant le travail, run complet à la fin
       - 'carte-*/**'
+      # Lots de dépendances (deps/next16…) : runs rapides pendant la montée, run complet à la fin
+      - 'deps/**'
       # Lot « Avis » (avis/phase2) : runs rapides pendant le travail, un run complet à la fin
       - 'avis/**'
       # Lot « poids 2 » (poids/lot2) : runs rapides et de mesure pendant le travail, un run complet à la fin
@@ -193,7 +195,7 @@ jobs:
         name: Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: 2.122.0
+          version: 3.4.0
 
       - &supabase-start
         name: Démarrer Supabase local (services nécessaires aux tests uniquement)
@@ -731,7 +733,10 @@ jobs:
       - name: "Responsive : toutes les pages de 320 à 1 440 px (EV_E2E_PHASES=connexion,responsive)"
         id: responsive
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.e2e-start.outcome == 'success' }}
-        timeout-minutes: 40
+        # Lot « Next 16 » : 50 min (40 avant) ; avec les groupes de stress (ligne ci-hydratation) l'étape a pris 1 718 à 2 159 s
+        # (runs 915 à 929) et a été coupée à 2 408 s au run 845 ; installation et build ≈ 5 min, captures sombres 35 min au
+        # plus : 90 min, la limite du job
+        timeout-minutes: 50
         env:
           EV_E2E_PHASES: connexion,responsive
           EV_HYDRATATION_STRESS: ${{ needs.mode.outputs.hydratation }}

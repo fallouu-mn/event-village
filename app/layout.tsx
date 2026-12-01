@@ -4,6 +4,7 @@ import './globals.css';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { AuthProvider } from '@/components/providers/AuthProvider';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { SiteFooter } from '@/components/layout/SiteFooter';
 import { ToastProvider } from '@/components/ui/Toast';
 import { ServiceWorkerRegister } from '@/components/pwa/ServiceWorkerRegister';
 import { THEME_BOOT_SCRIPT } from '@/lib/theme';
@@ -102,6 +103,12 @@ export default function RootLayout({
             </ToastProvider>
           </ThemeProvider>
         </AuthProvider>
+        {/* Lot « Légal A » (G1) : pied de page commun rendu par le serveur HORS de tout composant client (passé à AppLayout,
+            il rendait fréquente l'erreur d'hydratation n° 418 de Next 15.5 sur toutes les pages : runs 937 et 945, 0 sans
+            lui au run 951) ; affiché sous l'enveloppe publique seulement (data-ev-shell, globals.css) */}
+        <div data-site-footer className="mx-auto w-full max-w-7xl px-4 pb-28 sm:px-6 lg:px-8 lg:pb-8">
+          <SiteFooter />
+        </div>
       </body>
     </html>
   );

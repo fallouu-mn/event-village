@@ -10,6 +10,8 @@ import { getServerEnv } from '@/lib/env';
 import { reserveQuota } from '@/lib/security/quota';
 import { quotaRefusalResponse } from '@/lib/security/quota-http';
 import { REFERRAL_CODE_RATE_LIMITED, reserveReferralCodeCheck, resolveReferralCode } from '@/lib/referrals/resolve';
+import { recordSignupAcceptance } from '@/lib/legal/acceptance.server';
+import { currentConditionsVersion } from '@/lib/legal/legal.server';
 import { getClientIp } from '@/lib/security/client-ip';
 
 export const dynamic = 'force-dynamic';
@@ -100,7 +102,7 @@ export async function POST(req: NextRequest) {
             { status: 400 },
         );
     }
-    const { firstName, lastName, phone: rawPhone, email, password, referralCode, optionalNotifications } = parsed.data;
+    const { firstName, lastName, phone: rawPhone, email, password, referralCode, optionalNotifications, conditionsVersion } = parsed.data;
     // Lot 9 quinquies (A7 : AUTH-11) : liste des mots de passe courants, au serveur seulement (avant tout effet)
     const passwordRefusal = serverPasswordRuleMessage(password);
     if (passwordRefusal) {
@@ -109,6 +111,21 @@ export async function POST(req: NextRequest) {
     const phone = toSenegaleseE164(rawPhone);
     if (!phone) {
         return NextResponse.json({ error: 'Numéro de téléphone sénégalais invalide.', code: 'INVALID_PHONE' }, { status: 400 });
+    }
+
+    // Lot « Légal A » (G2) : la version montrée doit être celle en vigueur (avant tout effet : aucun code consommé)
+    let currentVersion: string;
+    try {
+        currentVersion = await currentConditionsVersion();
+    } catch (err) {
+        console.error('[API /api/auth/register] version des conditions illisible :', err instanceof Error ? err.message : String(err));
+        return NextResponse.json({ error: 'Inscription momentanément indisponible. Réessayez dans un instant.', code: 'LEGAL_UNAVAILABLE' }, { status: 503 });
+    }
+    if (conditionsVersion && conditionsVersion !== currentVersion) {
+        return NextResponse.json(
+            { error: 'Les conditions générales viennent de changer : relisez-les puis acceptez la nouvelle version.', code: 'VERSION_OUTDATED', field: 'acceptTerms', current_version: currentVersion },
+            { status: 409 },
+        );
     }
 
     // 2. Code
@@ -212,6 +229,25 @@ export async function POST(req: NextRequest) {
         if (profileError) {
             // Compte d'authentification sans profil utilisable : retiré pour que le numéro puisse se réinscrire.
             console.error(`[API /api/auth/register] profil du compte ${userId} non enregistré :`, profileError.message);
+            const { error: deleteErr } = await supabase.auth.admin.deleteUser(userId);
+            if (deleteErr) console.error(`[API /api/auth/register] retrait du compte incomplet ${userId} impossible :`, deleteErr.message);
+            return NextResponse.json(
+                { error: 'Création du compte impossible pour le moment. Demandez un nouveau code et réessayez.', code: 'ACCOUNT_CREATE_FAILED' },
+                { status: 500 },
+            );
+        }
+
+        // Lot « Légal A » (G2, Q7) : conditions acceptées et 18 ans confirmés, gardés avec la version et la date. Sans cette
+        // preuve, le compte n'est pas créé (même retrait que pour un profil incomplet).
+        let accepted = false;
+        try {
+            const reply = await recordSignupAcceptance({ userId, channel: 'INSCRIPTION', version: conditionsVersion ?? currentVersion, adult: true });
+            accepted = reply.ok;
+            if (!reply.ok) console.error(`[API /api/auth/register] acceptation du compte ${userId} refusée :`, reply.code, reply.message);
+        } catch (err) {
+            console.error(`[API /api/auth/register] acceptation du compte ${userId} non enregistrée :`, err instanceof Error ? err.message : String(err));
+        }
+        if (!accepted) {
             const { error: deleteErr } = await supabase.auth.admin.deleteUser(userId);
             if (deleteErr) console.error(`[API /api/auth/register] retrait du compte incomplet ${userId} impossible :`, deleteErr.message);
             return NextResponse.json(

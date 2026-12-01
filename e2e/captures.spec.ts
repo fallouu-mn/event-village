@@ -288,6 +288,7 @@ function defineCapture(screen: Screen, theme: { key: ThemeKey }, role: CaptureRo
                 guard.freeze();
                 await context.setOffline(true);
             }
+            if (screen.beforeLoad) await screen.beforeLoad({ page, context });
             const response = await page.goto(record.url, { waitUntil: 'load' });
             record.status = response ? response.status() : null;
             if (screen.expectStatus !== undefined) {
@@ -315,6 +316,14 @@ function defineCapture(screen: Screen, theme: { key: ThemeKey }, role: CaptureRo
             // de l'écran (barre d'achat sur page défilée…).
             // Finition 5 (point 1) : la page capturée est-elle vraiment dans le thème demandé ? (classe dark et fond lus sur la
             // page ; bloquant : depuis le design 1a, les captures « sombre » des comptes connectés sortaient en clair)
+            // Lot « Next 16 » (capture « pilotage — aperçu », axe document-title, intermittente depuis le run 810) : Next sert les
+            // métadonnées en flux à un navigateur ordinaire (`serveStreamingMetadata`, next/dist/server/app-render/app-render.js) ;
+            // le <title> peut arriver après le contenu, et axe le cherchait avant lui. Les contrôles attendent donc le vrai
+            // titre du document (non vide), sans délai fixe ; un titre qui n'arrive jamais reste un échec, nommé.
+            const titleWait = Date.now();
+            await expect(page, `titre du document de ${file}`).toHaveTitle(/\S/, { timeout: 30_000 });
+            const titleMs = Date.now() - titleWait;
+            if (titleMs >= 200) record.notes.push(`titre du document arrivé ${titleMs} ms après la fin des actions (métadonnées en flux)`);
             record.themeLu = await readTheme(page);
             const themeIssue = themeProblem(record.themeLu, theme.key);
             if (themeIssue) record.blocking.push(themeIssue);

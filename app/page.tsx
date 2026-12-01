@@ -30,7 +30,7 @@ import { formatPercent } from '@/lib/format';
  * Ordre : accroche et recherche ; « En ce moment » (seulement s'il y en a) ; « À la une » (choix du Superadmin, sinon
  * les plus vendus des 7 derniers jours, sinon les prochains événements) ; Cette semaine ; Gratuits ; Par catégorie ;
  * Près de chez vous ; comment ça marche ; parrainage (taux lus dans referral_config, bloc absent sans ligne active) ;
- * organisateurs (le seul grand bouton en dégradé de la page) ; pied de page.
+ * organisateurs (le seul grand bouton en dégradé de la page) ; pied de page commun (components/layout/SiteFooter.tsx, lot « Légal A »).
  * Aucun chiffre ni promesse inventés (docs/design/stitch/charte-faciloop.md) : les nombres affichés sont des comptes du
  * catalogue ou des réglages lus en base.
  */
@@ -84,7 +84,6 @@ async function readHome(): Promise<HomeData | null> {
 
 export default async function HomePage() {
   const data = await readHome();
-  const year = new Date().getUTCFullYear();
   const live = data?.sections.liveCandidates ?? [];
   const liveAtRender = data?.sections.liveAtRender ?? [];
   // Image principale du premier écran : la première carte en cours si la rangée est rendue, sinon la première de « À la une ».
@@ -111,7 +110,9 @@ export default async function HomePage() {
           Concerts, festivals, soirées et rencontres&nbsp;: choisissez votre place, payez avec Wave ou Orange Money et présentez
           votre billet à l’entrée.
         </p>
-        <Form action="/explore" role="search" className="mt-5 flex max-w-xl gap-2">
+        {/* Lot « Next 16 » : next/form précharge son action à l'affichage ; Next 16 en fait deux requêtes RSC traitées par le
+            cache par segments pendant le chargement (run 977). Préchargée à l'envoi seulement, comme les autres liens. */}
+        <Form action="/explore" prefetch={false} role="search" className="mt-5 flex max-w-xl gap-2">
           <label htmlFor="accueil-recherche" className="sr-only">Rechercher un événement</label>
           <div className="relative min-w-0 flex-1">
             <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -134,9 +135,12 @@ export default async function HomePage() {
         </Form>
         <nav aria-label="Raccourcis" className="mt-4">
           <ul className="flex flex-wrap gap-2">
+            {/* Lot « Next 16 » : comme les pastilles de catégorie (design 1b), préchargées au toucher seulement. Next 16 précharge
+                chaque adresse avec ses paramètres (cache par segments) : 7 requêtes RSC d'Explorer traitées pendant le chargement
+                de l'accueil (run 972 : 52 requêtes contre 43 sous Next 15, TBT 460 ms contre 260, score 88). */}
             {SHORTCUTS.map((s) => (
               <li key={s.href}>
-                <Link href={s.href} className={CHIP}>{s.label}</Link>
+                <Link href={s.href} prefetch={false} className={CHIP}>{s.label}</Link>
               </li>
             ))}
           </ul>
@@ -345,36 +349,6 @@ export default async function HomePage() {
         )}
       </section>
 
-      {/* 11. Pied de page */}
-      <footer className="border-t border-border pt-8">
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-          <div className="max-w-sm">
-            <p className="text-base font-bold text-foreground-strong">Event Village</p>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              {data?.hallsEnabled ? 'Billetterie, salles et événements au Sénégal.' : 'Billetterie et événements au Sénégal.'}
-            </p>
-          </div>
-          <nav aria-label="Liens du pied de page">
-            <ul className="flex flex-wrap gap-x-2 gap-y-1">
-              {[
-                { label: 'Explorer', href: '/explore' },
-                { label: 'Mes billets', href: '/tickets' },
-                ...(data?.hallsEnabled ? [{ label: 'Salles', href: '/halls' }] : []),
-                { label: 'Devenir partenaire', href: '/partner/register' },
-              ].map((link) => (
-                <li key={link.href}>
-                  <LinkButton href={link.href} variant="ghost" size="sm">
-                    {link.label}
-                  </LinkButton>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </div>
-        <p className="mt-6 text-sm text-muted-foreground">
-          Event Village, {year}. Tous droits réservés.
-        </p>
-      </footer>
     </div>
   );
 }

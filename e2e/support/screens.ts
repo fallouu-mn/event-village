@@ -131,6 +131,8 @@ export interface Screen {
     /** Faux s'il ne dépend pas du seed de démonstration (accueil, catalogue). */
     needsIds: boolean;
     path: (ids: DemoIds | null) => string;
+    /** Lot « Next 16 » : préparation avant le chargement de la page (écouteurs d'un journal de diagnostic). */
+    beforeLoad?: (c: { page: Page; context: BrowserContext }) => Promise<void>;
     /** Attente spécifique avant la capture (contenu attendu). */
     ready?: (c: ScreenContext) => Promise<void>;
     /** Interaction avant la capture (onglet, modale, passage hors ligne). */
@@ -1059,6 +1061,58 @@ const FAKE_TABLE_RESERVATION_ID = '00000000-0000-4000-8000-0000000011b0';
 const CONFIRMATION_DAY = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
 const CONFIRMATION_RESPONSE_DUE = new Date(Date.now() + 3 * 3_600_000).toISOString();
 
+/**
+ * Lot « Next 16 » — journal de la capture « billet en vignette hors ligne » (rouge aux runs complets 930 et 953 : lot jamais
+ * enregistré en 60 s, cause non trouvée) : réponses de GET /api/tickets (disponibilité hors ligne de chaque billet),
+ * réponses de /api/tickets/[id]/offline-codes (statut, code de refus), issues de chaque téléchargement demandé (annonce
+ * `ev:offline-download` de components/tickets/OfflineTicketsSync.tsx : saved, fresh, not_yet, refused, rate_limited,
+ * network, signed_out, storage, server ; `unavailable` si le serveur dit le billet hors fenêtre) et messages
+ * « [hors-ligne] » de la console. Imprimé au journal de l'e2e, lignes « [vignette] ».
+ */
+interface OfflineJournalLine { at: number; what: string }
+const offlineJournals = new WeakMap<Page, { t0: number; lines: OfflineJournalLine[] }>();
+
+async function startOfflineJournal(page: Page, context: BrowserContext): Promise<void> {
+    const journal = { t0: Date.now(), lines: [] as OfflineJournalLine[] };
+    offlineJournals.set(page, journal);
+    const add = (what: string) => journal.lines.push({ at: Date.now() - journal.t0, what });
+    await context.addInitScript(() => {
+        const w = window as unknown as { __evOfflineDownloads?: unknown[] };
+        w.__evOfflineDownloads = [];
+        window.addEventListener('ev:offline-download', (e) => {
+            w.__evOfflineDownloads?.push({ at: Math.round(performance.now()), ...(e as CustomEvent).detail });
+        });
+    });
+    page.on('response', (res) => {
+        const url = new URL(res.url());
+        if (/^\/api\/tickets\/[^/]+\/offline-codes$/.test(url.pathname)) {
+            const ticket = url.pathname.split('/')[3];
+            void res.json().then(
+                (b: { code?: unknown; count?: unknown }) => add(`offline-codes ${ticket} → HTTP ${res.status()}${res.ok() ? ` (${String(b.count)} codes)` : ` ${String(b.code ?? '')}`}`),
+                () => add(`offline-codes ${ticket} → HTTP ${res.status()} (corps illisible)`),
+            );
+        } else if (url.pathname === '/api/tickets' && res.request().method() === 'GET') {
+            void res.json().then(
+                (b: { tickets?: Array<{ id: string; status?: string; offline?: { available?: boolean; reason?: string } | null }> }) => add(
+                    `GET /api/tickets → HTTP ${res.status()} : ${(b.tickets ?? []).map((t) => `${t.id.slice(0, 8)} ${t.status ?? '?'} hors ligne=${t.offline ? (t.offline.available ? 'oui' : `non (${t.offline.reason ?? '?'})`) : 'inconnu'}`).join(' ; ')}`),
+                () => add(`GET /api/tickets → HTTP ${res.status()} (corps illisible)`),
+            );
+        }
+    });
+    page.on('console', (m) => { if (m.text().startsWith('[hors-ligne]')) add(`console ${m.type()} : ${m.text()}`); });
+}
+
+async function printOfflineJournal(page: Page, ticketId: string, verdict: string): Promise<void> {
+    const journal = offlineJournals.get(page);
+    const downloads = await page.evaluate(() => (window as unknown as { __evOfflineDownloads?: unknown[] }).__evOfflineDownloads ?? null).catch((err: unknown) => `illisible (${err instanceof Error ? err.message.split('\n')[0] : String(err)})`);
+    const lines = [
+        `[vignette] ${verdict} · billet ${ticketId} · ${journal ? `${Date.now() - journal.t0} ms depuis le chargement` : 'journal absent'}`,
+        ...(journal?.lines ?? []).map((l) => `[vignette]   +${l.at} ms ${l.what}`),
+        `[vignette]   issues des téléchargements (ev:offline-download, ms depuis l'ouverture de la page) : ${JSON.stringify(downloads)}`,
+    ];
+    console.log(lines.join('\n'));
+}
+
 function tabScreen(id: string, titre: string, tab: RegExp): Screen {
     return {
         id, titre, role: 'organisateur', needsIds: true, path: pilotage('ceSoir'),
@@ -1985,12 +2039,20 @@ export const SCREENS: readonly Screen[] = [
     {
         id: 'billet-vignette-hors-ligne', titre: 'Mes billets — billet en vignette ouvert sans réseau (lot enregistré sur le téléphone)', role: 'client', needsIds: true,
         path: () => '/tickets?tab=a-venir', serviceWorkers: 'allow', views: MOBILE_VIEWS,
+        // Lot « Next 16 » (rouge aux runs 930 et 953, cause non trouvée) : journal des téléchargements de ce billet
+        beforeLoad: async ({ page, context }) => startOfflineJournal(page, context),
         ready: async (c) => {
             const id = ids(c.ids).tickets.clientVeille;
-            await expect(c.page.locator('[data-ev-ticket-thumb]').first(), 'au moins un billet en vignette').toBeVisible({ timeout: 45_000 });
-            await expect.poll(async () => (await readStoredLots(c.page, id)).reduce((n, l) => n + Number(l.count), 0), {
-                message: `lot hors ligne du billet en vignette ${id} enregistré (codes)`, timeout: 60_000,
-            }).toBeGreaterThan(0);
+            try {
+                await expect(c.page.locator('[data-ev-ticket-thumb]').first(), 'au moins un billet en vignette').toBeVisible({ timeout: 45_000 });
+                await expect.poll(async () => (await readStoredLots(c.page, id)).reduce((n, l) => n + Number(l.count), 0), {
+                    message: `lot hors ligne du billet en vignette ${id} enregistré (codes)`, timeout: 60_000,
+                }).toBeGreaterThan(0);
+            } catch (err) {
+                await printOfflineJournal(c.page, id, 'ÉCHEC');
+                throw err;
+            }
+            await printOfflineJournal(c.page, id, 'lot enregistré');
         },
         actions: async (c) => {
             const id = ids(c.ids).tickets.clientVeille;

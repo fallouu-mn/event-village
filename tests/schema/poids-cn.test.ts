@@ -161,9 +161,10 @@ describe('lot poids — table calculée au build, jamais dans le dépôt', () =>
     });
 
     test('npm run dev (next dev, webpack) : la vraie configuration branche le chargeur, navigateur et serveur ; table calculée', async () => {
-        // package.json : « dev » lance next dev sans Turbopack (Turbopack ignorerait la fonction webpack de next.config.mjs)
+        // package.json : « dev » lance next dev sans Turbopack (Turbopack ignorerait la fonction webpack de next.config.mjs).
+        // Lot « Next 16 » : Turbopack devient le défaut de next dev ; webpack se demande par --webpack (même intention).
         const pkg = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
-        assert.equal(pkg.scripts.dev, 'next dev');
+        assert.equal(pkg.scripts.dev, 'next dev --webpack');
         assert.doesNotMatch(Object.values(pkg.scripts).join('\n'), /--turbo/);
         const { PHASE_DEVELOPMENT_SERVER } = createRequire(path.join(ROOT, 'package.json'))('next/constants') as { PHASE_DEVELOPMENT_SERVER: string };
         const mod = await import(pathToFileURL(path.join(ROOT, 'next.config.mjs')).href) as { default: (phase: string) => { webpack: (c: unknown, o: unknown) => { module: { rules: Array<{ test: RegExp; enforce?: string; use: Array<{ loader: string }> }> } } } };

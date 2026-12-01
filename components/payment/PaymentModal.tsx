@@ -55,6 +55,8 @@ import {
 } from '@/lib/payments/payment-client';
 import { SAMIRPAY_OPERATORS, type SamirPayOperatorName } from '@/lib/samirpay/types';
 import { OperatorLogo } from './OperatorLogo';
+import { PaymentTerms, type PaymentLegalState } from '@/components/legal/PaymentTerms';
+import type { PaymentService } from '@/lib/legal/payment-terms';
 
 // Aides réexportées (écrans de retrait, administration, suivi du paiement) : même comportement qu'avant le
 // lot 7, sauf formatFcfa, désormais celui de lib/format (« F CFA », D60).
@@ -273,6 +275,13 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
   const [failure, setFailure] = useState<PaymentRequestError | null>(null);
   const [redirect, setRedirect] = useState<RedirectState | null>(null);
   const [retryAt, setRetryAt] = useState<number | null>(null);
+  // Lot « Légal A » (G2, G4) : encadré d'avant paiement et acceptations (conditions une fois par version, absence de
+  // rétractation pour un billet) ; `legal` part dans le corps du paiement, le serveur l'enregistre avant d'encaisser
+  const [legalState, setLegalState] = useState<PaymentLegalState>({ ready: false, legal: null });
+  const legalService: PaymentService = props.checkoutItems !== undefined ? 'TICKET'
+    : props.targetType === 'HALL_RESERVATION' || props.targetType === 'TABLE_RESERVATION' || props.targetType === 'ORDER' || props.targetType === 'SUBSCRIPTION'
+      ? props.targetType : 'TICKET';
+  const legalId = props.checkoutItems !== undefined ? props.eventId : props.targetType === 'TICKET' || props.targetType === 'SUBSCRIPTION' ? null : props.targetId;
   const [now, setNow] = useState(() => Date.now());
 
   const submittingRef = useRef(false);
@@ -366,6 +375,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
   };
 
   const handleSubmit = async () => {
+    if (!legalState.ready) return;
     if (submittingRef.current || retryRemaining > 0 || awaitingQuote) return;
     setPhoneTouched(true);
     if (!operator) {
@@ -387,6 +397,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
               items: props.checkoutItems.map(({ categoryId, quantity }) => ({ categoryId, quantity })),
               operator,
               payerPhone,
+              legal: legalState.legal,
             },
           }
         : {
@@ -398,6 +409,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
               payerPhone,
               ...(props.quantity !== undefined ? { quantity: props.quantity } : {}),
               ...(props.part !== undefined ? { part: props.part } : {}),
+              legal: legalState.legal,
             },
           };
     const idempotencyKey = attempt.keyFor(JSON.stringify(request));
@@ -817,7 +829,10 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
             )}
           </ul>
 
-          <Button type="submit" variant="primary" fullWidth size="lg" isLoading={isSubmitting} disabled={retryRemaining > 0 || awaitingQuote}>
+          {/* Lot « Légal A » (G4) : encadré court et cases d'acceptation, juste avant le bouton */}
+          <PaymentTerms service={legalService} id={legalId} onChange={setLegalState} />
+
+          <Button type="submit" variant="primary" fullWidth size="lg" isLoading={isSubmitting} disabled={retryRemaining > 0 || awaitingQuote || !legalState.ready}>
             {ctaLabel}
           </Button>
 

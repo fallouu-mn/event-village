@@ -63,7 +63,9 @@ describe('stabilité — hydratation', () => {
         assert.match(spec, /LATE_PAGE_CHUNK/);
         // Groupes de stress (défaut de React n° 418, décision du 28/11 : lot Next 16 à part) : sur demande, jamais retirés
         assert.match(spec, /const STRESS = process\.env\.EV_HYDRATATION_STRESS === '1';/);
-        assert.equal((spec.match(/test\.skip\(!STRESS, /g) ?? []).length, 3, 'page tardive, rechargements répétés, flux retardé');
+        // Lot « Next 16 » : quatrième groupe, les cas précis des n° 418 vus sous Next 15.5 (aucun groupe retiré)
+        assert.equal((spec.match(/test\.skip\(!STRESS, /g) ?? []).length, 4, 'page tardive, rechargements répétés, flux retardé, cas précis');
+        assert.match(spec, /const EXACT_CASES: ExactCase\[\] = \[/, 'cas précis');
         assert.match(spec, /const TAIL_SCRIPT = /, 'flux retardé');
         const ci = read('.github/workflows/verify.yml');
         assert.match(ci, /grep -qE '\^ci-hydratation:\[\[:space:\]\]\*stress\[\[:space:\]\]\*\$'/);

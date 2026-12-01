@@ -25,13 +25,18 @@
  * 12. ticket_secret_versions et ticket_offline_downloads : RLS activée, aucune politique, aucun privilège
  *     pour anon et authenticated ; lecture et écriture refusées par REST avec la clé anon (anonyme et porteur).
  *
- * Lot 8, tâche 8.2 x (contrat 3.7, section 12.3, T18) : compression gzip dans la route (next start 14.2.35 ne compresse
- * aucune route API). Le test 7 garde son seuil : il mesure un gzip calculé par le test, pas le réseau.
- * 13. avec Accept-Encoding: gzip : corps gzip, Content-Encoding, Vary, no-store, type JSON ; décompressé, il est
- *     exactement le JSON de la route ;
- * 14. sans gzip accepté : JSON brut, aucun Content-Encoding (témoin, vert aujourd'hui, garde-fou de la non-régression) ;
- * 15. lot de 48 h : corps réellement servi sous 40 000 octets, plus petit que le JSON, [HORS-LIGNE-TRANSFERE].
- * Rouges jusqu'à fix(8.2x) : 13 et 15, la route ne lit pas Accept-Encoding et sert 52 Ko de JSON.
+ * Lot 8, tâche 8.2 x (contrat 3.7, section 12.3, T18) : lot compressé en gzip. Le test 7 garde son seuil : il mesure un
+ * gzip calculé par le test, pas le réseau.
+ * Lot « Next 16 » (modification signalée au rapport) : Next 16 retire l'en-tête Content-Encoding de toute réponse de route
+ * (FORBIDDEN_HEADERS de next/dist/server/send-response.js) et compresse lui-même les routes API (`compress`,
+ * router-server.js) : le lot compressé par la route repartait recompressé, illisible (run 972). La route rend donc du JSON
+ * et la compression est celle du serveur ; la mesure réelle (Content-Encoding gzip, moins de 40 000 octets transférés) est
+ * celle de e2e/terrain.spec.ts n° 10.
+ * 13. avec Accept-Encoding: gzip : JSON (jamais un corps déjà compressé), identique à la réponse sans gzip ; la couche de
+ *     Next retire bien Content-Encoding et la compression du serveur reste active (next.config.mjs) ;
+ * 14. sans gzip accepté : JSON brut, aucun Content-Encoding (témoin) ;
+ * 15. lot de 48 h : compressé comme le fait le serveur (gzip de zlib, réglages par défaut), sous 40 000 octets et plus petit
+ *     que le JSON, [HORS-LIGNE-TRANSFERE].
  *
  * Rouge aujourd'hui : la route n'existe pas (downloadOfflineCodes échoue « route des codes hors ligne
  * absente ») ; ticket_offline_grant, ticket_offline_downloads, ticket_secret_versions (M4) n'existent pas ;
@@ -44,7 +49,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomInt } from 'node:crypto';
-import { gunzipSync } from 'node:zlib';
+import { gzipSync } from 'node:zlib';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { inspect } from '../helpers/db';
 import { advanceEventTo } from './cycle-helpers';
@@ -554,14 +559,14 @@ describe('8.2 x Compression du lot hors ligne dans la route (contrat 3.7)', () =
         return { status: res.status, headers, raw: Buffer.from(await res.arrayBuffer()) };
     }
 
-    function assertCompressed(r: RawDownload, label: string): string {
+    /** Lot « Next 16 » : JSON servi tel quel par la route, jamais déjà compressé (Next 16 retirerait Content-Encoding). */
+    function assertPlainJson(r: RawDownload, label: string): string {
         assert.equal(r.status, 200, `${label} : HTTP ${r.status}`);
-        assert.equal(r.headers['content-encoding'], 'gzip', `${label} : Content-Encoding: gzip attendu (contrat 3.7, fix(8.2x)), en-têtes reçus ${JSON.stringify(r.headers)}`);
-        assert.match(r.headers.vary ?? '', /accept-encoding/i, `${label} : Vary: Accept-Encoding attendu (reçu ${r.headers.vary})`);
+        assert.equal(r.headers['content-encoding'], undefined, `${label} : aucun Content-Encoding posé par la route (reçu ${r.headers['content-encoding']})`);
         assert.match(r.headers['cache-control'] ?? '', /no-store/, `${label} : no-store conservé (reçu ${r.headers['cache-control']})`);
         assert.match(r.headers['content-type'] ?? '', /application\/json/, `${label} : réponse JSON (reçu ${r.headers['content-type']})`);
-        assert.deepEqual([r.raw[0], r.raw[1]], [0x1f, 0x8b], `${label} : le corps servi est au format gzip`);
-        return gunzipSync(r.raw).toString('utf8');
+        assert.notDeepEqual([r.raw[0], r.raw[1]], [0x1f, 0x8b], `${label} : le corps n'est pas déjà au format gzip`);
+        return r.raw.toString('utf8');
     }
 
     /** Champs qui ne dépendent pas du pas de 20 s ni de l'heure d'envoi. */
@@ -570,13 +575,19 @@ describe('8.2 x Compression du lot hors ligne dans la route (contrat 3.7)', () =
         return { ticket_id, secret_version, prefix, step_seconds, digits, scan_opens_at, scan_closes_at, complete, ticket };
     }
 
-    test('13. Accept-Encoding: gzip → corps gzip, Vary, no-store ; décompressé, c’est le JSON de la route', async () => {
+    test('13. Accept-Encoding: gzip → JSON de la route, jamais déjà compressé ; compression laissée au serveur (Next 16)', async () => {
+        // La couche de Next 16 retire Content-Encoding des réponses de route : un corps compressé par la route serait illisible
+        const nextFile = (rel: string) => fs.readFileSync(path.join(process.cwd(), 'node_modules/next/dist/server', rel), 'utf8');
+        assert.match(nextFile('send-response.js'), /FORBIDDEN_HEADERS = \[[^\]]*'content-encoding'/, 'Next retire Content-Encoding des réponses de route');
+        // …et compresse lui-même toute réponse compressible, sauf si `compress: false`
+        assert.match(nextFile('lib/router-server.js'), /compress\) !== false\) \{\s*compress = /, 'couche de compression de next start');
+        assert.match(fs.readFileSync(path.join(process.cwd(), 'next.config.mjs'), 'utf8'), /^\s*compress: true,\r?$/m, 'compression du serveur active (next.config.mjs)');
         const off = await createOfflineEvent('gzip');
         const ticketId = off.ticketId!;
         const plain = await rawDownload(off.holder!, ticketId, null);
         assert.equal(plain.status, 200, `téléchargement sans compression : HTTP ${plain.status}`);
         const packed = await rawDownload(off.holder!, ticketId, 'gzip, deflate, br, zstd');
-        const text = assertCompressed(packed, 'navigateur');
+        const text = assertPlainJson(packed, 'navigateur');
         const lot = JSON.parse(text) as OfflineLot;
         assert.equal(text, JSON.stringify(lot), 'le corps décompressé est du JSON compact, sans enveloppe');
         const plainLot = JSON.parse(plain.raw.toString('utf8')) as OfflineLot;
@@ -602,17 +613,19 @@ describe('8.2 x Compression du lot hors ligne dans la route (contrat 3.7)', () =
         }
     });
 
-    test('15. lot de 48 h : corps réellement servi sous 40 000 octets, plus petit que le JSON', async () => {
+    test('15. lot de 48 h : compressé comme par le serveur, sous 40 000 octets, plus petit que le JSON', async () => {
         await withPlatformSettings({ 'access.scan_window_before_hours': 48, 'access.scan_window_after_hours': 48 }, async () => {
             const off = await createOfflineEvent('gzip-3-jours', { startsInHours: 2, durationHours: 72 });
             const r = await rawDownload(off.holder!, off.ticketId!, 'gzip');
-            const text = assertCompressed(r, 'lot de 48 h');
+            const text = assertPlainJson(r, 'lot de 48 h');
             const lot = JSON.parse(text) as OfflineLot;
             const decoded = Buffer.byteLength(text, 'utf8');
-            console.log(`[HORS-LIGNE-TRANSFERE] 3 jours, before = after = 48 h : ${lot.count} codes, ${decoded} octets de JSON, ${r.raw.length} octets servis`);
+            // Même compression que la couche du serveur (compression → zlib.createGzip, réglages par défaut)
+            const served = gzipSync(r.raw).length;
+            console.log(`[HORS-LIGNE-TRANSFERE] 3 jours, before = after = 48 h : ${lot.count} codes, ${decoded} octets de JSON, ${served} octets en gzip du serveur`);
             assert.equal(lot.count, 8640, 'lot glissant de 48 h : 8 640 codes (D31)');
-            assert.ok(r.raw.length < 40_000, `corps servi sous 40 000 octets : ${r.raw.length}`);
-            assert.ok(r.raw.length < decoded, `corps servi (${r.raw.length}) plus petit que le JSON (${decoded})`);
+            assert.ok(served < 40_000, `corps compressé sous 40 000 octets : ${served}`);
+            assert.ok(served < decoded, `corps compressé (${served}) plus petit que le JSON (${decoded})`);
         });
     });
 });

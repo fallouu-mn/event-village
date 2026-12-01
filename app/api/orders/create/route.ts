@@ -4,6 +4,7 @@ import { apiFailure } from '@/lib/api/public-error';
 import { requireActiveSession, requireVerifiedPhone } from '@/lib/auth/session';
 import { guardFeature } from '@/lib/features/flags';
 import { fcfa, invalidBody, orderInput, orderRefusal, orderStateLabel, readJson } from '@/lib/orders/booking';
+import { requirePaymentAcceptance } from '@/lib/legal/acceptance.server';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,6 +48,13 @@ export async function POST(req: NextRequest) {
         const key = req.headers.get('idempotency-key');
         if (key !== null && !IDEMPOTENCY_KEY.test(key.trim())) {
             return NextResponse.json({ success: false, error: 'Demande illisible : rechargez la page et réessayez.', code: 'INVALID_IDEMPOTENCY_KEY' }, { status: 400 });
+        }
+        // Lot « Légal A » (G2) : l'écran envoie les conditions acceptées (champ `legal`) ; elles sont enregistrées AVANT la
+        // commande (une commande payée à la remise n'a pas d'autre moment). Sans le champ (ancien écran), la commande suit
+        // son cours : l'acceptation est alors demandée au paiement en ligne (POST /api/payments/create).
+        if (body.legal !== undefined) {
+            const acceptance = await requirePaymentAcceptance({ userId: session.user.id, body, target: 'ORDER', targetId: null });
+            if (!acceptance.ok) return acceptance.response;
         }
         const p = {
             ...orderInput(session.user.id, body),
