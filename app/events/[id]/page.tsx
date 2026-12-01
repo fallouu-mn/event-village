@@ -36,6 +36,7 @@ import { eventImageSrc, isProjectStorageImage } from '@/lib/events/event-image';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { SpecialPage } from '@/components/ui/SpecialPage';
 import { UNAVAILABLE_EVENT_MESSAGE, UNAVAILABLE_EVENT_TITLE } from '@/lib/events/unavailable-event';
+import { reportHref } from '@/lib/legal/reports';
 
 /**
  * Page publique d'un événement — design 1b (points 1, 6, 10, 11).
@@ -397,6 +398,11 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
               </div>
             </section>
           )}
+          {/* Lot « Légal A » (G28) : signaler la fiche (lien simple, rendu par le serveur) */}
+          <p className="text-sm text-muted-foreground">
+            Un problème avec cette fiche ?{' '}
+            <a href={reportHref('EVENT', event.id)} className="font-semibold text-primary-text underline underline-offset-4">Signaler</a>
+          </p>
         </article>
 
         {/* Billetterie : îlot du navigateur (panier, devis, achat, temps réel), rendu d'abord avec la fiche publique */}

@@ -9,6 +9,7 @@ import { startHallPayment } from '@/lib/halls/hall-payment.service';
 import { startTablePayment } from '@/lib/tables/table-payment.service';
 import { startOrderPayment } from '@/lib/orders/order-payment.service';
 import { guardFeature, type Feature } from '@/lib/features/flags';
+import { linkAcceptanceToPayment, requirePaymentAcceptance, type AcceptanceTarget } from '@/lib/legal/acceptance.server';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,6 +26,8 @@ const SERVICE_FEATURE: Record<CreatePaymentInput['targetType'], Feature | null> 
  * POST /api/payments/create — paiement d'une cible : commande, réservation de salle ou de table,
  * abonnement ; un billet (targetId = catégorie) passe par le checkout et ses contrôles partagés
  * (en-tête Idempotency-Key obligatoire). Le montant n'est jamais fourni par le client.
+ * Lot « Légal A » (G2, Q8) : corps `legal` { conditionsVersion, noWithdrawal } — conditions acceptées (une fois par version),
+ * et pour un billet l'accord exprès sur l'absence de rétractation — enregistré AVANT le paiement (409 ou 400 sinon).
  */
 export async function POST(req: NextRequest) {
     const session = await requireActiveSession(req);
@@ -61,18 +64,26 @@ export async function POST(req: NextRequest) {
             const { data: cat, error } = await getServiceRoleClient().from('ticket_categories').select('id, event_id').eq('id', input.targetId).maybeSingle();
             if (error) throw new Error(`lecture de la catégorie : ${error.message}`);
             if (!cat) return NextResponse.json({ success: false, error: 'Catégorie de billet introuvable.', code: 'CATEGORY_NOT_FOUND' }, { status: 400 });
+            const ticketAcceptance = await requirePaymentAcceptance({ userId: session.user.id, body, target: 'TICKET', targetId: cat.event_id });
+            if (!ticketAcceptance.ok) return ticketAcceptance.response;
             const outcome = await startTicketCheckout({
                 userId: session.user.id,
                 body: { eventId: cat.event_id, items: [{ categoryId: cat.id, quantity: input.quantity ?? 1 }], operator: input.operator, payerPhone: input.payerPhone },
                 idempotencyKey: req.headers.get('idempotency-key'),
             });
+            await linkAcceptanceToPayment(ticketAcceptance.acceptanceId, session.user.id, outcome.body);
             return NextResponse.json(outcome.body, { status: outcome.status });
         }
+        const acceptance = await requirePaymentAcceptance({
+            userId: session.user.id, body, target: input.targetType as AcceptanceTarget, targetId: input.targetId,
+        });
+        if (!acceptance.ok) return acceptance.response;
         // Lot 10a (S4) : réservation de salle, paiement créé en base (hall_payment_create), montant relu sur la réservation
         if (input.targetType === 'HALL_RESERVATION') {
             const outcome = await startHallPayment({
                 userId: session.user.id, reservationId: input.targetId, part: input.part, operator: input.operator, payerPhone: input.payerPhone,
             });
+            await linkAcceptanceToPayment(acceptance.acceptanceId, session.user.id, outcome.body);
             return NextResponse.json(outcome.body, { status: outcome.status });
         }
         // Lot 11a (T3) : acompte d'une réservation de table, paiement créé en base (table_payment_create), montant relu
@@ -81,6 +92,7 @@ export async function POST(req: NextRequest) {
             const outcome = await startTablePayment({
                 userId: session.user.id, reservationId: input.targetId, operator: input.operator, payerPhone: input.payerPhone,
             });
+            await linkAcceptanceToPayment(acceptance.acceptanceId, session.user.id, outcome.body);
             return NextResponse.json(outcome.body, { status: outcome.status });
         }
         // Lot 12a : commande, paiement créé en base (order_payment_create), montant relu sur la commande (part payée au
@@ -92,9 +104,11 @@ export async function POST(req: NextRequest) {
                 operator: input.operator, payerPhone: input.payerPhone,
                 idempotencyKey: req.headers.get('idempotency-key'), expectedAmount: input.expectedAmount ?? null,
             });
+            await linkAcceptanceToPayment(acceptance.acceptanceId, session.user.id, outcome.body);
             return NextResponse.json(outcome.body, { status: outcome.status });
         }
         const result = await paymentService.createPayment(session.user.id, input);
+        await linkAcceptanceToPayment(acceptance.acceptanceId, session.user.id, result);
         return NextResponse.json({ success: true, ...result }, { status: 201 });
     } catch (err) {
         if (err instanceof PaymentInputError) {

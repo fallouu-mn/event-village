@@ -13,6 +13,7 @@
  * Fin de suite : assertLot9bisInvariants.
  */
 import '../helpers/env';
+import { LEGAL_OK } from '../helpers/legal';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -47,7 +48,7 @@ interface Reply { status: number; body: Row }
 
 async function createSubscriptionPayment(partner: TestPartner): Promise<Reply> {
     const res = await createPaymentRoute(jsonRequest('/api/payments/create', 'POST', partner.accessToken, {
-        targetType: 'SUBSCRIPTION', targetId: planId, operator: 'WAVE', payerPhone: partner.phone9,
+        targetType: 'SUBSCRIPTION', targetId: planId, operator: 'WAVE', payerPhone: partner.phone9, legal: LEGAL_OK, /* lot « Légal A » : conditions acceptées, pas de rétractation */
     }));
     return { status: res.status, body: (await res.json()) as Row };
 }

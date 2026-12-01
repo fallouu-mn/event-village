@@ -93,6 +93,11 @@ async function run(req: NextRequest) {
         const { data: flagged, error: fErr } = await rpcWithRetry<number>('cashouts_flag_delayed', {});
         if (fErr) throw new Error(`versements en retard : ${fErr.message}`);
         summary.cashouts_delayed_flagged = Number(flagged ?? 0);
+        // Lot « Légal A » (Q9) : remboursement non versé 10 jours après sa décision (délai promis : 15 jours) → alerte aux
+        // administrateurs qui ont le droit des remboursements (cloche et notification), une fois par remboursement
+        const { data: overdue, error: overdueErr } = await rpcWithRetry<number>('refund_overdue_alert', {});
+        if (overdueErr) throw new Error(`remboursements en retard (10 jours) : ${overdueErr.message}`);
+        summary.refunds_overdue_alerted = Number(overdue ?? 0);
         return NextResponse.json({ ok: true, ...summary });
     } catch (err) {
         console.error('[cron payments-reconcile] erreur :', err instanceof Error ? err.message : String(err));

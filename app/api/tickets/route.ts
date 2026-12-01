@@ -168,6 +168,14 @@ export async function GET(req: NextRequest) {
         const delayedTickets = new Set<string>();
         const delayedPayments = new Set<string>();
         const paymentIds = Array.from(new Set((tickets || []).map((t: any) => t.payment_id).filter((id: unknown): id is string => typeof id === 'string')));
+        // Lot « Légal A » (G5) : paiements du compte (lien « Reçu » du billet ; jamais le reçu d'un autre acheteur)
+        const ownPayments = new Set<string>();
+        if (paymentIds.length > 0) {
+            const { data: own, error: ownErr } = await supabase.from('payments').select('id').in('id', paymentIds).eq('client_id', effectiveUserId)
+                .eq('is_platform_payment', true).in('status', ['SUCCESS', 'PARTIAL', 'REFUND_PENDING', 'REFUNDED']);
+            if (ownErr) throw new Error(`paiements des billets : ${ownErr.message}`);
+            for (const p of own ?? []) ownPayments.add(String(p.id));
+        }
         if (paymentIds.length > 0) {
             const { data: refunds, error: refundsErr } = await supabase
                 .from('cashouts')
@@ -256,6 +264,7 @@ export async function GET(req: NextRequest) {
                 eventNotice: cardState.notice ?? null,
                 refundDelayed: delayedTickets.has(t.id) || (typeof t.payment_id === 'string' && delayedPayments.has(t.payment_id)),
                 postponementRefund: offerMap.get(t.id) ?? null,
+                receiptPaymentId: typeof t.payment_id === 'string' && ownPayments.has(t.payment_id) ? t.payment_id : null,
             };
         });
 

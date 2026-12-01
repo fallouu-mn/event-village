@@ -300,4 +300,11 @@ export const MANIFESTE_MIGRATIONS: Readonly<Record<string, string>> = {
     '20270110000002_l13c1_inscription.sql': '39a6a30d805630ea23ebd8fba5afc39fe4898767e1db94b1ab7df54b439da453',
     '20270110000003_l13c1_commissions.sql': '135bb4631b7eb6c93bf40707f25e10511f08b71863663568ab1e7f5bc747567b',
     '20270110000004_l13c1_comptes_lies.sql': '078f699030b92655b2b4516bee61c7bad85c2d70ef65db61ffa0d244be2060a8',
+    // Lot « Légal A » (fusion du 01/12/2026)
+    '20270115000001_llegala_informations.sql': '510bd97b5fd250dd213280ec85666c9abbb3b71b8e6de36a6eda79ab55e413e0',
+    '20270115000002_llegala_textes.sql': 'e866a44a33fe6c54be6d5aa1b65d9a99f5b8bb5005986be90131d481fbab227d',
+    '20270115000003_llegala_acceptations.sql': '2ce5b1a99597d5b5791d08433452a2b8cd09deb2ac7509e0df84390510782686',
+    '20270115000004_llegala_remboursements.sql': 'd75e3d145423a4e339631bbfe0d68d267d92233dec221a6b269ef340442318d7',
+    '20270115000005_llegala_signalements.sql': '0838b5f5e437b55a574f72f70e72cdd18ba36cf8a68395ac19a7edae6c41858b',
+    '20270115000006_llegala_recus.sql': '59705bf222fc13b5318b27e20e60c67c3c3f68e6ec2eedaf350e5cb53015be85',
 };

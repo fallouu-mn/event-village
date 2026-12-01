@@ -25,7 +25,7 @@ import { request as pwRequest, type Browser, type BrowserContext, type Page, typ
 import { test, expect, projectContextOptions, type ThemeKey } from './support/fixtures';
 import { E2E_OUTPUT_DIR, readDemoIds } from './support/demo-ids';
 import { createClientAccount, createPublishedEvent, partnerPosterOf, rpcOk, serviceClient, userIdByEmail, type ControllerAccount } from './support/service';
-import { fakeServices } from './support/parcours';
+import { acceptPaymentTerms, fakeServices } from './support/parcours';
 import { runResponsiveChecks } from './support/responsive-checks';
 import { openTablesService, releaseTablesService } from './support/tables-service';
 import { TEST_PASSWORD } from './support/accounts';
@@ -113,7 +113,7 @@ async function buyTable(eventId: string, buyer: ControllerAccount, typeId: strin
         expect(log.status(), `connexion de l’acheteuse : ${await log.text()}`).toBe(200);
         const res = await api.post(`/api/events/${eventId}/tables/checkout`, {
             headers: { 'Idempotency-Key': `l11cb-${randomUUID()}` },
-            data: { typeId, tableId, operator: 'WAVE', payerPhone: buyer.local },
+            data: { typeId, tableId, operator: 'WAVE', payerPhone: buyer.local, legal: { conditionsVersion: '1.0', noWithdrawal: true } }, // lot « Légal A »
         });
         const body = await res.json() as Record<string, unknown>;
         expect(res.status(), `achat de la table : ${JSON.stringify(body)}`).toBe(200);
@@ -272,6 +272,7 @@ for (const theme of THEMES) {
                 // 3. Paiement puis « Table gardée »
                 await reserve.click();
                 await dialog.locator('label', { hasText: 'Wave' }).click();
+                await acceptPaymentTerms(dialog); // lot « Légal A »
                 const pay = dialog.getByRole('button', { name: /^Payer .* avec Wave$/ });
                 await expect(pay).toBeEnabled();
                 await pay.click();

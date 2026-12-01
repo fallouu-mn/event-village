@@ -594,6 +594,25 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     // Lot 13c-1 : invitations du portefeuille (deux boutons, simulateur, filleuls) et code d'invitation de l'inscription pro
     'components/referral/ReferralInvite.tsx',
     'components/referral/InviteCodeField.tsx',
-    // Lot Accueil A : pied de page commun (repris du lot « Légal A », qui l'inscrit aussi : à la fusion, garder une seule ligne)
+    // Lot « Légal A » : pages légales, versions, reçu, signalement, administration (informations légales, signalements),
+    // pied de page commun, encadré avant paiement
+    'app/admin/informations-legales/page.tsx',
+    'app/admin/signalements/page.tsx',
+    'app/conditions/page.tsx',
+    'app/conditions/versions/[version]/page.tsx',
+    'app/conditions/versions/page.tsx',
+    'app/confidentialite/page.tsx',
+    'app/confidentialite/versions/[version]/page.tsx',
+    'app/confidentialite/versions/page.tsx',
+    'app/mentions-legales/page.tsx',
+    'app/mentions-legales/versions/[version]/page.tsx',
+    'app/mentions-legales/versions/page.tsx',
+    'app/recu/[id]/page.tsx',
+    'app/signaler/page.tsx',
     'components/layout/SiteFooter.tsx',
+    'components/legal/LegalBody.tsx',
+    'components/legal/LegalDocumentView.tsx',
+    'components/legal/LegalTools.tsx',
+    'components/legal/PaymentTerms.tsx',
+    'components/legal/legal-pages.tsx',
 ];

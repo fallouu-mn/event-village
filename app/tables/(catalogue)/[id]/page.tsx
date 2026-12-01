@@ -13,6 +13,7 @@ import { capitalize, closureText, durationText, hoursRangeText, minutesText } fr
 import { publicVenue, type PublicVenue } from '@/lib/tables/queries';
 import { venueTakesOrders } from '@/lib/orders/menu.server';
 import { WEEKDAYS, dakarToday, fcfaText } from '@/lib/tables/views';
+import { reportHref } from '@/lib/legal/reports';
 
 /**
  * Lot 11b (écrans du client) : fiche publique d'un établissement (publicVenue de lib/tables/queries, même lecture que
@@ -262,6 +263,11 @@ export default async function VenuePage({ params }: { params: Promise<{ id: stri
                             )}
                         </ul>
                     </Section>
+                    {/* Lot « Légal A » (G28) : signaler la fiche (lien simple, rendu par le serveur) */}
+                    <p className="text-sm text-muted-foreground">
+                        Un problème avec cette fiche ?{' '}
+                        <a href={reportHref('VENUE', venue.id)} className="font-semibold text-primary-text underline underline-offset-4">Signaler</a>
+                    </p>
                 </article>
 
                 <aside

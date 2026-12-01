@@ -345,6 +345,10 @@ const EXPECTED_REGISTRY: RegistryRow[] = [
     ess('ACCOUNT_ANONYMIZATION_NOTICE', [S, M], 'ANY', 'A'),
     // Lot 13c-1 (migration 20270110000002) : dossier d'une prestataire invitée validé (ajout signalé)
     ess('REFERRAL_PROVIDER_VALIDATED', [I, P], 'CLIENT', 'B'),
+    // Lot « Légal A » (migrations 20270115000004 et 20270115000005) : remboursement en retard, signalement (ajout signalé)
+    ess('ADMIN_REFUND_OVERDUE', [I, P, M], 'ADMIN', 'B', 'refunds.manage'),
+    ess('ADMIN_CONTENT_REPORTED', [I, P, M], 'ADMIN', 'B', 'events.write'),
+    ess('CONTENT_REPORT_RECEIVED', [I, M], 'CLIENT', 'A'),
     sync('OTP_ADMIN_PHONE'),
     sync('ORDER_HANDOVER_CODE'), // lot 12a (ajout signalé)
 ];

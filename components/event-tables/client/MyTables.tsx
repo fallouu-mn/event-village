@@ -390,7 +390,7 @@ export function MyTables({ focusId, ticketInfo, refreshKey, onChanged }: {
                                     {active && table.refund.open && table.refund.amount !== null && (
                                         <StatusBanner
                                             tone="info"
-                                            title="La soirée a été reportée de plus de 24 h"
+                                            title="La soirée a été reportée de plus de 24 h ou déplacée dans une autre ville"
                                             action={(
                                                 <Button variant="secondary" size="sm" leftIcon={<Undo2 size={16} />} onClick={() => setRefundOf(table)}>
                                                     Me faire rembourser la table

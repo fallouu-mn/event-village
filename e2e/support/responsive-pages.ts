@@ -303,6 +303,25 @@ const PUBLIQUES: Array<Omit<ResponsivePage, 'groupe'>> = [
     P({ id: 'mot-de-passe-oublie', titre: 'Mot de passe oublié', role: 'anonyme', path: () => '/forgot-password' }),
     P({ id: 'inscription-partenaire', titre: 'Inscription de l’organisatrice', role: 'anonyme', path: () => '/partner/register' }),
     P({ id: 'aide', titre: 'Aide', role: 'anonyme', path: () => '/aide' }),
+    // Lot « Légal A » : pages légales publiques (pied de page commun compris), versions, signalement, reçu, encadré avant paiement
+    P({ id: 'conditions', titre: 'Conditions générales', role: 'anonyme', path: () => '/conditions' }),
+    P({ id: 'confidentialite', titre: 'Politique de confidentialité', role: 'anonyme', path: () => '/confidentialite' }),
+    P({ id: 'mentions-legales', titre: 'Mentions légales', role: 'anonyme', path: () => '/mentions-legales' }),
+    P({ id: 'conditions-versions', titre: 'Conditions générales — versions publiées', role: 'anonyme', path: () => '/conditions/versions' }),
+    P({ id: 'conditions-version', titre: 'Conditions générales — version 1.0', role: 'anonyme', path: () => '/conditions/versions/1.0' }),
+    P({ id: 'signaler', titre: 'Signaler un contenu', role: 'client', needsIds: true, path: (i) => `/signaler?type=EVENT&id=${ids(i).events.publie.id}` }),
+    P({ id: 'recu', titre: 'Reçu d’un paiement', role: 'client', needsIds: true, path: (i) => `/recu/${ids(i).payments.success}` }),
+    P({
+        id: 'paiement-encadre', titre: 'Paiement de billets — encadré avant paiement (pas de rétractation, cases)', role: 'client', needsIds: true,
+        path: (i) => `/events/${ids(i).events.ceSoir.id}`,
+        ready: async (page) => { await expect(page.getByRole('button', { name: /^ajouter un billet standard/i }).first()).toBeVisible({ timeout: 30_000 }); },
+        actions: async (page) => {
+            await page.getByRole('button', { name: /^ajouter un billet standard/i }).first().click();
+            await page.getByRole('button', { name: /^acheter \d+ billets? \(/i }).click();
+            const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog'));
+            await expect(dialog.getByTestId('payment-terms')).toBeVisible({ timeout: 30_000 });
+        },
+    }),
     P({ id: 'hors-ligne', titre: 'Page hors ligne', role: 'anonyme', path: () => '/hors-ligne' }),
     P({ id: 'mes-billets', titre: 'Mes billets', role: 'client', path: () => '/tickets?tab=a-venir' }),
     P({ id: 'billet-hors-ligne', titre: 'Billet hors ligne', role: 'client', needsIds: true, path: (i) => `/billet/hors-ligne?id=${encodeURIComponent(ids(i).tickets.clientVeille)}`, ready: async (page) => { await expect(page.locator('main').first()).toBeVisible(); } }),
@@ -389,6 +408,9 @@ const ADMINISTRATION: Array<Omit<ResponsivePage, 'groupe'>> = [
     P({ id: 'adm-parrainage', titre: 'Parrainage', role: 'fumee-superadmin', path: () => '/admin/referral' }),
     P({ id: 'adm-finance', titre: 'Finances', role: 'fumee-superadmin', path: () => '/admin/finance' }),
     P({ id: 'adm-reglages', titre: 'Réglages de la plateforme', role: 'fumee-superadmin', path: () => '/admin/finance-settings' }),
+    // Lot « Légal A » : informations légales (garde de mise en ligne) et signalements
+    P({ id: 'adm-informations-legales', titre: 'Informations légales', role: 'fumee-superadmin', path: () => '/admin/informations-legales' }),
+    P({ id: 'adm-signalements', titre: 'Signalements', role: 'fumee-superadmin', path: () => '/admin/signalements' }),
     P({ id: 'adm-notifications', titre: 'Supervision des notifications', role: 'fumee-superadmin', path: () => '/admin/notifications' }),
     P({ id: 'adm-notification', titre: 'Détail d’une notification', role: 'fumee-superadmin', needsIds: true, path: (i) => `/admin/notifications/${ids(i).notifications.failedId}` }),
     P({ id: 'adm-communications', titre: 'Communications', role: 'fumee-superadmin', path: () => '/admin/communications' }),
@@ -443,6 +465,13 @@ export const RESPONSIVE_EXCLUSIONS: Readonly<Record<string, string>> = {
     '/verify-email': 'lien de vérification à usage unique (jeton)',
     '/reset-password': 'lien de réinitialisation à usage unique (jeton)',
     '/vitrine-design': 'vitrine interne des composants (design 1a), hors parcours',
+    // Lot « Légal A » : mêmes composants que les pages contrôlées /conditions/versions et /conditions/versions/[version]
+    // (components/legal/legal-pages.tsx, un seul gabarit pour les trois textes)
+    '/conditions/versions/[version]': 'version archivée : contrôlée par l’entrée « conditions-version » à l’adresse /conditions/versions/1.0 (un numéro de version, pas un identifiant)',
+    '/confidentialite/versions': 'liste des versions : même gabarit que /conditions/versions (components/legal/legal-pages.tsx), contrôlé là',
+    '/confidentialite/versions/[version]': 'version archivée : même gabarit que /conditions/versions/[version] (components/legal/legal-pages.tsx), contrôlé là',
+    '/mentions-legales/versions': 'liste des versions : même gabarit que /conditions/versions (components/legal/legal-pages.tsx), contrôlé là',
+    '/mentions-legales/versions/[version]': 'version archivée : même gabarit que /conditions/versions/[version] (components/legal/legal-pages.tsx), contrôlé là',
     '/partner/halls/reservations': 'salles : redirection vers « Mes salles » (les réservations se consultent dans le calendrier de chaque salle)',
     // Lot 12b : écrans du client derrière l'interrupteur des commandes, contrôlés (390 et 1 440 px, 0 défaut bloquant) et
     // capturés en clair et en sombre par e2e/lot12b.responsive.spec.ts, avec ses propres données (établissement, carte,

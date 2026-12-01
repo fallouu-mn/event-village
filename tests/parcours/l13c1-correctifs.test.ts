@@ -139,7 +139,7 @@ describe('T1 au calcul : journal pour l’administration, aucun avis au parrain'
 describe('T1 à l’inscription pro : relation refusée, inscription sans parrain', () => {
     async function formOf(label: string, phone: string, referralCode: string): Promise<Record<string, unknown>> {
         return {
-            companyName: `TEST L13c1cor ${label} ${randomBytes(3).toString('hex')}`, commercialName: 'Enseigne liée',
+            companyName: `TEST L13c1cor ${label} ${randomBytes(3).toString('hex')}`, commercialName: 'Enseigne liée', acceptTerms: true, adult: true /* lot « Légal A » : cases obligatoires */,
             description: 'Prestataire fictive de la suite l13c1-correctifs.', address: '3 rue du Correctif', city: 'Dakar',
             activities: ['ORGANISATEUR'], firstName: 'Khady', lastName: 'Liée', phone,
             email: randomEmail(`l13c1cor-${label}`), password: STRONG_PASSWORD, confirmPassword: STRONG_PASSWORD,
