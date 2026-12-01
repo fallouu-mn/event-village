@@ -1,4 +1,5 @@
 import { revalidatePath, revalidateTag } from 'next/cache';
+import { noteTagInvalidated } from '@/lib/cache/invalidation-safe-cache.server';
 
 /**
  * Design 1b (décision 2 de l'utilisateur) — invalidation immédiate des pages publiques en cache (60 s) quand un événement
@@ -22,7 +23,17 @@ export interface Revalidators {
     path: (path: string) => void;
 }
 
-const NEXT_REVALIDATORS: Revalidators = { tag: (t) => revalidateTag(t), path: (p) => revalidatePath(p) };
+// Lot « Next 16 » : revalidateTag exige un second argument ; { expire: 0 } = le comportement de l'appel à un argument de
+// Next 15 (rien de périmé n'est servi, la requête suivante recalcule), et non 'max' (contenu périmé servi pendant le calcul).
+// Complément (carte B) : le compteur de l'étiquette avance juste avant, pour qu'une relecture commencée avant l'écriture et
+// mise en cache après l'invalidation ne soit jamais servie (lib/cache/invalidation-safe-cache.server.ts).
+const NEXT_REVALIDATORS: Revalidators = {
+    tag: (t) => {
+        noteTagInvalidated(t);
+        revalidateTag(t, { expire: 0 });
+    },
+    path: (p) => revalidatePath(p),
+};
 
 /** Rend la liste de ce qui a été invalidé (`tag:…`, `path:…`). */
 export function invalidatePublicEvent(eventId: string | null, why: string, r: Revalidators = NEXT_REVALIDATORS): string[] {

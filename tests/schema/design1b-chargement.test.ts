@@ -30,6 +30,10 @@ describe('design 1b — travail au chargement de l’accueil et de Mes billets',
         const cards = read('components/events/CardLink.tsx');
         for (const ev of ['pointerover', 'touchstart', 'focusin']) assert.match(cards, new RegExp(`addEventListener\\('${ev}', onIntent`));
         assert.match(read('app/_accueil/sections.tsx'), /href=\{href\}\n\s*prefetch=\{false\}/);
+        // Lot « Next 16 » : chaque lien next/link de l'accueil (raccourcis compris : Next 16 précharge chaque jeu de paramètres)
+        const homeLinks = [...read('app/page.tsx').matchAll(/<(?:Link|Form)\b[^>]*>/g)].map((m) => m[0]);
+        assert.ok(homeLinks.length >= 3, `liens de l'accueil trouvés : ${homeLinks.length}`);
+        for (const l of homeLinks) assert.match(l, /prefetch=\{false\}/, `lien de l'accueil préchargé à l'affichage : ${l.replace(/\s+/g, ' ')}`);
     });
 
     test('accueil : « Près de chez vous » et temps réel après l’affichage', () => {

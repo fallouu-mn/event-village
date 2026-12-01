@@ -322,7 +322,8 @@ describe('accueil et Explorer : rendu serveur, cache, rien de personnel', () => 
             assert.doesNotMatch(s, /next\/headers|cookies\(|headers\(\)|useAuth|getSession|requireActiveSession|profile/, `${f} : rien de personnel dans une page en cache`);
         }
         assert.match(code('app/_accueil/data.server.ts'), /unstable_cache/);
-        assert.match(code('lib/events/catalog-cache.server.ts'), /unstable_cache\([^)]*revalidate: PUBLIC_REVALIDATE_SECONDS/);
+        // Lot « Next 16 » (carte B) : unstable_cache sous la garde des invalidations (lib/cache/invalidation-safe-cache.server.ts)
+        assert.match(code('lib/events/catalog-cache.server.ts'), /invalidationSafeCache\([^)]*revalidate: PUBLIC_REVALIDATE_SECONDS/);
     });
 
     test('accueil : la ville et le temps réel sont des îlots client', () => {

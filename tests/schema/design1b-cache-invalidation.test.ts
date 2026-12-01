@@ -47,7 +47,8 @@ describe('design 1b — invalidation des pages publiques', () => {
 
     test('chaque cache public porte son étiquette', () => {
         assert.match(read('lib/events/event-detail.server.ts'), /tags:\s*\['fiche-publique'\]/);
-        assert.match(read('lib/events/catalog-cache.server.ts'), /unstable_cache\(readCatalogEvents,[^\n]*tags:\s*\['catalogue-public'\]/);
+        // Lot « Next 16 » (carte B) : unstable_cache sous la garde des invalidations (lib/cache/invalidation-safe-cache.server.ts)
+        assert.match(read('lib/events/catalog-cache.server.ts'), /invalidationSafeCache\(readCatalogEvents,[^\n]*tags:\s*\['catalogue-public'\]/);
         const home = read('app/_accueil/data.server.ts');
         assert.match(home, /const cachedFeatured = unstable_cache\([^\n]*tags:\s*\['accueil'\]/);
         assert.match(home, /const cachedPopular = unstable_cache\([^\n]*tags:\s*\['accueil'\]/);

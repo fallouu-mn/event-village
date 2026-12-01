@@ -59,6 +59,25 @@ export type OfflineDownloadOutcome =
   | { kind: 'storage' }
   | { kind: 'server' };
 
+/**
+ * Lot « Next 16 » (capture « billet en vignette hors ligne », rouge aux runs 930 et 953 sans cause trouvée) : chaque issue
+ * d'un téléchargement demandé (`ensureOfflineLot`) est annoncée à la fenêtre, sans rien écrire en console : la capture la
+ * relève (e2e/support/screens.ts) pour dire ce qui s'est passé quand le lot manque. Aucune donnée du lot dans l'annonce.
+ */
+export const OFFLINE_DOWNLOAD_OUTCOME = 'ev:offline-download';
+
+export interface OfflineDownloadReport {
+  ticketId: string;
+  /** `download` : issue de downloadIfNeeded ; `unavailable` : billet hors fenêtre selon le serveur, rien demandé. */
+  step: 'download' | 'unavailable';
+  outcome: OfflineDownloadOutcome;
+}
+
+function reportOfflineDownload(report: OfflineDownloadReport): void {
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+  window.dispatchEvent(new CustomEvent<OfflineDownloadReport>(OFFLINE_DOWNLOAD_OUTCOME, { detail: report }));
+}
+
 export function notifyOfflineChange(): void {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new Event(OFFLINE_LOTS_CHANGED));
@@ -196,11 +215,19 @@ async function downloadIfNeeded(userId: string, ticketId: string, offline: Offli
  * billet, même appelé par la synchronisation et par la carte).
  */
 export function ensureOfflineLot(userId: string, ticketId: string, offline: OfflineAvailability | null | undefined): Promise<OfflineDownloadOutcome> {
-  if (!offline || offline.available !== true || !UUID.test(ticketId)) return Promise.resolve({ kind: 'fresh' });
+  if (!offline || offline.available !== true || !UUID.test(ticketId)) {
+    reportOfflineDownload({ ticketId, step: 'unavailable', outcome: { kind: 'fresh' } });
+    return Promise.resolve({ kind: 'fresh' });
+  }
   const key = `${userId}:${ticketId}`;
   const running = inFlight.get(key);
   if (running) return running;
-  const p = downloadIfNeeded(userId, ticketId, offline).finally(() => inFlight.delete(key));
+  const p = downloadIfNeeded(userId, ticketId, offline)
+    .then((outcome) => {
+      reportOfflineDownload({ ticketId, step: 'download', outcome });
+      return outcome;
+    })
+    .finally(() => inFlight.delete(key));
   inFlight.set(key, p);
   return p;
 }

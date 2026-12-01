@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { PHASE_DEVELOPMENT_SERVER } from 'next/constants.js';
 import { PoidsModulesPlugin } from './scripts/poids-modules.mjs';
+import { AppBuildManifestPlugin } from './scripts/app-build-manifest.mjs';
 
 /**
  * Lot 5 (tâches 5.3 et 5.6) — hôte des images optimisées par next/image : le stockage public du projet
@@ -30,6 +31,21 @@ function supabaseStoragePatterns() {
     port: url.port,
     pathname: '/storage/v1/object/public/**',
   }];
+}
+
+/**
+ * Lot « Next 16 » — Next 16 refuse par défaut d'optimiser une image dont l'hôte est une adresse locale ou privée
+ * (images.dangerouslyAllowLocalIP, faux par défaut : protection contre la falsification de requêtes côté serveur). Le
+ * stockage Supabase LOCAL (développement, CI : http://127.0.0.1:54321) en est une : sans cette exception, les affiches
+ * d'une construction locale répondraient 400. L'exception ne vaut que si NEXT_PUBLIC_SUPABASE_URL est elle-même sur la
+ * boucle locale ; avec le projet hébergé (production), elle est fausse et la protection de Next s'applique.
+ */
+function supabaseStorageIsLoopback() {
+  try {
+    return ['localhost', '127.0.0.1', '[::1]', '::1'].includes(new URL((process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').trim()).hostname);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -194,6 +210,11 @@ const nextConfig = {
         }
       }
     }
+    // Lot « Next 16 » : Next 16 n'écrit plus .next/app-build-manifest.json, que lisent scripts/js-budget.mjs et
+    // scripts/poids-rapport.mjs ; ce greffon le recrée avec le calcul exact de Next 15 (scripts/app-build-manifest.mjs).
+    if (!isServer && !dev) {
+      config.plugins.push(new AppBuildManifestPlugin());
+    }
     if (process.env.EV_ANALYSE_POIDS === '1' && !isServer && !dev) {
       config.plugins.push(new PoidsModulesPlugin(path.resolve(process.cwd(), '.verify/poids-modules.tsv')));
     }
@@ -208,6 +229,7 @@ const nextConfig = {
       { protocol: 'https', hostname: 'plus.unsplash.com' },
     ],
     formats: ['image/avif', 'image/webp'],
+    dangerouslyAllowLocalIP: supabaseStorageIsLoopback(),
   },
   async headers() {
     return [

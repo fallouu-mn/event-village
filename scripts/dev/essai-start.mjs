@@ -69,7 +69,8 @@ async function main() {
     loadLocalEnv({ cwd });
     const fakeOrigin = `http://127.0.0.1:${portOf(process.env, 'EV_DEV_FAKE_PORT', 4010)}`;
     const env = childEnv(fakeOrigin);
-    if (argv[0] === '--build') return runNext(['build'], env);
+    // Lot « Next 16 » : construction webpack, comme npm run build (Turbopack, défaut de Next 16, ignorerait next.config.mjs → webpack)
+    if (argv[0] === '--build') return runNext(['build', '--webpack'], env);
 
     await assertFakeServiceUp(fakeOrigin);
     if (!fs.existsSync(path.join(cwd, '.next', 'BUILD_ID'))) {

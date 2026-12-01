@@ -42,6 +42,7 @@ import {
     dailySpecialWindowClosed, refundsOfOrder, releaseUnpaid, setPlatformSetting, setPortions, shiftOrder, startOrderPay, superadminId, tick, toReady, userClient, type Buyer, type Row,
     type TestPartner,
 } from './l12a-helpers';
+import { codeLeaks } from '../helpers/code-fuite';
 
 let restore: () => Promise<void>;
 let partner: TestPartner;
@@ -479,14 +480,18 @@ describe('B. Payer et suivre la commande', () => {
         const number = String(o.order_number);
         assert.ok((await smsOfOrder(client, id)).includes(`Event Village : votre commande ${number} est en route. Donnez le code ${code} au livreur à son arrivée, pas avant.`),
             'SMS du code au client, texte qui dit quoi faire');
-        assert.equal(JSON.stringify(go.body).includes(code), false, 'le code n’est pas rendu au livreur');
+        // Lot « Next 16 » (run 962 de main) : contrôle exact (tests/helpers/code-fuite.ts) — valeur d'un champ ou mot isolé ;
+        // les 4 chiffres pris dans une date ou un identifiant de la réponse ne sont plus une fuite
+        assert.deepEqual(codeLeaks(go.body, code), [], 'le code n’est pas rendu au livreur');
         assert.deepEqual(await outboxOf(partner.userId, id), [...allChannels('ORDER_HANDED_OVER_PRO'), ...allChannels('ORDER_NEW')].sort());
         const view = await reply(await clientOrderGet(req(`/api/orders/${id}`, 'GET', client.accessToken), ctx(id)));
         assert.equal(view.status, 200);
         const timeline = (view.body.order as Row).timeline as Row[];
         assert.deepEqual(timeline.map((s) => [s.label, Boolean(s.at)]),
             [['Reçue', true], ['Acceptée', true], ['En préparation', true], ['Prête', true], ['En route', true], ['Livrée', true]]);
-        assert.equal(JSON.stringify(view.body).includes(code), false, 'le code n’est jamais rendu par la route');
+        assert.deepEqual(codeLeaks(view.body, code), [], 'le code n’est jamais rendu par la route');
+        // Le même contrôle sait échouer : la même réponse, avec le code rendu comme une route fautive le ferait
+        assert.deepEqual(codeLeaks({ ...view.body, order: { ...(view.body.order as Row), code } }, code), ['$.order.code'], 'contrôle qui voit une fuite');
     });
 
     test('code de retrait : SMS immédiat au client ; jamais en clair en base (empreinte), ni dans la boîte d’envoi, ni dans une réponse ; envoi journalisé sans le code', async () => {
@@ -498,7 +503,7 @@ describe('B. Payer et suivre la commande', () => {
         assert.equal(ready.status, 200, JSON.stringify(ready.body));
         const code = await codeOf(client, id);
         const o = await order(id);
-        assert.equal(JSON.stringify(ready.body).includes(code), false, 'le code n’est pas rendu à la partenaire');
+        assert.deepEqual(codeLeaks(ready.body, code), [], 'le code n’est pas rendu à la partenaire');
         assert.deepEqual(Object.keys(ready.body.order as Row).filter((k) => /code|phone/i.test(k)), [], 'ni code ni numéro dans la réponse');
         assert.match(String(o.code_hash), /^[0-9a-f]{64}$/);
         assert.equal(JSON.stringify(o).includes(`"${code}"`), false, 'le code n’est pas dans la ligne de la commande');

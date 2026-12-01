@@ -209,7 +209,8 @@ describe('G2 — route publique : lecture seule, aucun paramètre vers la base',
         }
         const route = read('app/api/events/carte/route.ts');
         assert.match(route, /selectMapEvents\(await cachedMapEntries\(\), parsed\.query, new Date\(\)\)/, 'filtres appliqués en mémoire, après la lecture');
-        assert.match(read('lib/events/map-data.server.ts'), /unstable_cache\(readMapEntries, \['carte-publique', 'v1'\]/, 'cache sans argument (aucune clé de cache par requête)');
+        // Lot « Next 16 » (carte B) : même cache sous la garde des invalidations, clé v2 (forme des entrées changée)
+        assert.match(read('lib/events/map-data.server.ts'), /invalidationSafeCache\(readMapEntries, \['carte-publique', 'v2'\]/, 'cache sans argument (aucune clé de cache par requête)');
     });
 });
 

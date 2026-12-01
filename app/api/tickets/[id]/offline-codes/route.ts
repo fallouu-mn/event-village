@@ -1,23 +1,8 @@
-import { promisify } from 'node:util';
-import { gzip } from 'node:zlib';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireActiveSession } from '@/lib/auth/session';
 import { issueOfflineCodes } from '@/lib/tickets/offline-codes.service';
 
 export const dynamic = 'force-dynamic';
-
-const gzipAsync = promisify(gzip);
-
-/** Vrai si le client accepte gzip ; `gzip;q=0` est un refus explicite (RFC 9110), un poids illisible aussi. */
-function acceptsGzip(header: string | null): boolean {
-    if (!header) return false;
-    return header.split(',').some((entry) => {
-        const [coding, ...params] = entry.split(';').map((part) => part.trim().toLowerCase());
-        if (coding !== 'gzip') return false;
-        const weight = params.find((param) => param.startsWith('q='));
-        return weight === undefined || Number(weight.slice(2)) > 0;
-    });
-}
 
 /**
  * GET /api/tickets/[id]/offline-codes — lot de codes hors ligne du billet (lot 7, tâche 7.1, contrat 3.1).
@@ -26,11 +11,14 @@ function acceptsGzip(header: string | null): boolean {
  * Réponse compacte (codes concaténés, jamais le secret), `Cache-Control: no-store`. La route ne lit aucun
  * paramètre de requête ni aucun en-tête d'heure : la décision et l'heure viennent du serveur.
  *
- * Lot 8 (8.2 x, contrat 3.7, L72) : `next start` ne compresse aucune route API (Content-Type posé en tableau,
- * refusé par compressible()), le lot de 48 h partait donc à 52 Ko. La route compresse elle-même le lot accordé
- * quand le client accepte gzip ; Content-Encoding déjà posé, la couche de Next ne recompresse pas. Les refus,
- * courts, restent en JSON brut. Le corps ne reflète aucune entrée de l'appelant : seul le porteur reçoit un 200,
- * et l'identifiant du billet y est celui de la base (BREACH sans objet).
+ * Lot « Next 16 » (contrat 3.7 du lot 8 gardé autrement) : la route rend du JSON, jamais un corps déjà compressé.
+ * Sous Next 15, `next start` ne compressait aucune route API et la route compressait elle-même son lot (fix(8.2x)).
+ * Next 16 retire désormais l'en-tête Content-Encoding de toute réponse de route (FORBIDDEN_HEADERS de
+ * next/dist/server/send-response.js) et sa propre couche de compression (`compress`, next/dist/server/lib/router-server.js)
+ * s'applique aux routes API : le lot compressé par la route repartait recompressé, sans son en-tête, illisible par le
+ * navigateur (« réponse illisible (HTTP 200) », run 972 : aucun billet hors ligne enregistré). La compression gzip du lot
+ * est donc celle du serveur (next.config.mjs, `compress: true`), mesurée de bout en bout par e2e/terrain.spec.ts n° 10
+ * (Content-Encoding gzip, moins de 40 000 octets transférés).
  */
 export async function GET(req: NextRequest, context: { params: Promise<{ id: string }> }) {
     const session = await requireActiveSession(req);
@@ -40,18 +28,5 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
     }
     const { id } = await context.params;
     const result = await issueOfflineCodes({ ticketId: String(id ?? ''), userId: session.user.id });
-    const headers = { ...result.headers, 'Cache-Control': 'no-store' };
-    if (result.status !== 200 || !acceptsGzip(req.headers.get('accept-encoding'))) {
-        return NextResponse.json(result.body, { status: result.status, headers });
-    }
-    try {
-        const packed = await gzipAsync(JSON.stringify(result.body));
-        return new NextResponse(new Uint8Array(packed), {
-            status: 200,
-            headers: { ...headers, 'Content-Type': 'application/json', 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' },
-        });
-    } catch (err) {
-        console.error(`[offline-codes] compression du lot du billet ${String(id ?? '')} : ${err instanceof Error ? err.message : String(err)}`);
-        return NextResponse.json({ error: 'Erreur serveur.', code: 'SERVER_ERROR' }, { status: 500, headers });
-    }
+    return NextResponse.json(result.body, { status: result.status, headers: { ...result.headers, 'Cache-Control': 'no-store' } });
 }

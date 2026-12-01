@@ -31,6 +31,7 @@ import { cdpNetworkConditions, MOBILE, NET_4G } from './support/devices';
 import { formatProbe, installHydrationProbe, readProbe, watchHydration } from './support/hydration';
 import { createPublishedEvent, partnerPosterOf, serviceClient, userIdByEmail } from './support/service';
 import { FIXTURE_USERS } from '../tests/helpers/fixture-data';
+import { keepHomeOutOfServicesWindow } from './support/services-switch';
 
 /** Fuseau du navigateur : celui du serveur (UTC) décalé de 9 h ; la date change pour un événement du soir. */
 const BROWSER_TZ = 'Asia/Tokyo';
@@ -439,5 +440,115 @@ for (const theme of THEMES) {
                 expect(failures, `erreurs d'hydratation (${theme}, ${vp.id} px, ${pc.id})`).toEqual([]);
             });
         }
+    }
+}
+
+/**
+ * Lot « Next 16 » — cas précis de la consigne : erreurs n° 418 vues sous Next 15.5, attendues à zéro sous Next 16 sur
+ * trois runs (sinon c'est un vrai écart entre le serveur et le navigateur, à corriger) :
+ *  - Explorer : deux champs « Rechercher un événement » (recette, acte 4 : runs 874 et 911), visiteur et client connecté ;
+ *  - /partner/register?ref=… : deux champs #partenaire-code-invitation (e2e/lot13c1.responsive.spec.ts:87, clair et sombre,
+ *    runs 955 et 958) ;
+ *  - flèche du menu du compte dans l'en-tête (n° 418 « HTML » du run 912 : fiche, sombre, 1 440 px), visiteur et client ;
+ *  - /tables/reservations (client, clair, 360 px : run 962), services ouverts.
+ * Conditions des tests d'origine : projet responsive, fuseau de Dakar, aucun retard ajouté, largeur posée puis page
+ * rechargée, comme e2e/responsive.spec.ts ; chaque série de largeurs refaite plusieurs fois, clair et sombre. Toute erreur
+ * d'hydratation, et tout élément repère absent ou en double, fait échouer le test. Seulement avec EV_HYDRATATION_STRESS=1.
+ */
+interface ExactCase {
+    id: string;
+    roles: ReadonlyArray<'anonyme' | 'client'>;
+    path: () => Promise<string>;
+    ready: string;
+    widths: readonly number[];
+    rounds: number;
+    services?: true;
+    /** Élément repère qui doit être présent une seule fois (le double est le symptôme vu par l'utilisateur). */
+    single: { label: string; count: (p: Page) => Promise<number> };
+}
+
+let referralCode: Promise<string> | null = null;
+function demoClientReferralCode(): Promise<string> {
+    referralCode ??= (async () => {
+        const { data, error } = await serviceClient().from('users').select('referral_code').eq('id', readDemoIds().accounts.client.userId).single();
+        if (error || !data?.referral_code) throw new Error(`[hydratation] code de parrainage du client de démonstration : ${error?.message ?? 'absent'}`);
+        return String(data.referral_code);
+    })();
+    return referralCode;
+}
+
+const EXACT_CASES: ExactCase[] = [
+    {
+        id: 'explorer-recherche', roles: ['anonyme', 'client'], path: async () => '/explore', ready: '#resultats-titre', widths: [390, 1440], rounds: 3,
+        single: { label: 'champ « Rechercher un événement »', count: (p) => p.getByLabel(/^Rechercher un événement$/).count() },
+    },
+    {
+        id: 'inscription-pro-code', roles: ['anonyme'], path: async () => `/partner/register?ref=${encodeURIComponent(await demoClientReferralCode())}`,
+        ready: '#partenaire-code-invitation', widths: [390, 1440], rounds: 3,
+        single: { label: 'champ #partenaire-code-invitation', count: (p) => p.locator('#partenaire-code-invitation').count() },
+    },
+    {
+        id: 'fiche-menu-compte', roles: ['anonyme', 'client'], path: async () => `/events/${readDemoIds().events.ceSoir.id}`, ready: '#billetterie',
+        widths: [1440], rounds: 5,
+        single: { label: 'en-tête', count: (p) => p.locator('header.sticky').count() },
+    },
+    {
+        id: 'tables-reservations', roles: ['client'], path: async () => '/tables/reservations', ready: 'h1', widths: [320, 360, 390], rounds: 3, services: true,
+        single: { label: 'titre « Mes réservations »', count: (p) => p.getByRole('heading', { level: 1, name: /^mes réservations$/i }).count() },
+    },
+];
+
+for (const theme of THEMES) {
+    for (const ec of EXACT_CASES) {
+        test(`hydratation · ${theme} · cas précis · ${ec.id} (${ec.roles.join(', ')} ; ${ec.widths.join(', ')} px ; ${ec.rounds} séries)`, async ({ browser, servicesLock }, testInfo) => {
+            test.skip(!STRESS, 'groupe de stress (cas précis des n° 418 de Next 15.5, lot Next 16) : ligne « ci-hydratation: stress » du commit');
+            test.setTimeout(600_000);
+            await servicesLock.enter(ec.services ? 'services' : 'autres');
+            const target = await ec.path();
+            const failures: string[] = [];
+            let loads = 0;
+            // Relevé (sans verdict) juste après « load » : élément repère en double dont une copie est dans un segment caché du
+            // flux (révélation groupée de React 19.3, voir e2e/lot13c1.responsive.spec.ts, streamRevealed)
+            const transient: string[] = [];
+            for (const role of ec.roles) {
+                const context = role === 'anonyme' ? await openAnonymousContext(browser, testInfo, theme) : await openRoleContext(browser, testInfo, role, theme);
+                try {
+                    await installHydrationProbe(context);
+                    const p = await context.newPage();
+                    // Comme e2e/responsive.spec.ts pour une page des services : préchargements de l'accueil tenus hors de la fenêtre
+                    if (ec.services) await keepHomeOutOfServicesWindow(p);
+                    const watch = watchHydration(p);
+                    let first = true;
+                    for (let round = 1; round <= ec.rounds; round += 1) {
+                        for (const width of ec.widths) {
+                            await p.setViewportSize({ width, height: width < 768 ? 800 : 900 });
+                            const mark = watch.mark();
+                            if (first) await p.goto(target, { waitUntil: 'load' });
+                            else await p.reload({ waitUntil: 'load' });
+                            first = false;
+                            const early = await ec.single.count(p);
+                            if (early > 1) {
+                                const hiddenSegments = await p.evaluate(() => document.querySelectorAll('div[hidden][id^="S:"]').length);
+                                transient.push(`${width} px (${role}) série ${round} : ${early} ${ec.single.label} juste après « load », ${hiddenSegments} segment(s) caché(s) du flux`);
+                            }
+                            await waitHydrated(p, ec.ready);
+                            loads += 1;
+                            const errors = watch.since(mark);
+                            const n = await ec.single.count(p);
+                            const extra = n === 1 ? [] : [`${n} ${ec.single.label} (1 attendu)`];
+                            if (errors.length > 0 || extra.length > 0) {
+                                const report = formatProbe(await readProbe(p));
+                                failures.push(`${theme} · ${width} px · ${ec.id} (${role}) · série ${round}/${ec.rounds} :\n  ${[...errors, ...extra].join('\n  ')}${report ? `\n${report}` : ''}`);
+                            }
+                        }
+                    }
+                } finally {
+                    await context.close();
+                }
+            }
+            console.log(`[hydratation] cas précis · ${ec.id} · ${theme} : ${loads} chargements, ${failures.length} en échec, ${transient.length} doublon(s) passager(s) juste après « load »${transient.length ? `\n  ${transient.join('\n  ')}` : ''}`);
+            for (const f of failures) console.log(`[hydratation] ÉCHEC ${f}`);
+            expect(failures, `erreurs d'hydratation, cas précis ${ec.id} (${theme})`).toEqual([]);
+        });
     }
 }
