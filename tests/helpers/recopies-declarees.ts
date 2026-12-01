@@ -167,4 +167,13 @@ export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
         raison: 'argent : relation N1 ou N2 de l’acheteur absente → on sort du bloc « acheteur » (côté vendeur ensuite) au lieu de sortir de la fonction ; le côté acheteur ne calcule toujours rien dans ces cas (les deux RETURN; devenus EXIT acheteur; du rapport : la garde n’en voit qu’un hors de l’ordre, l’autre est apparié au RETURN; d’un contrôle ajouté)',
         rapport: R_13C1,
     },
+    // ── Lot « Légal B » (avis facultatifs coupés sans accord, décision Q19 du 29/11) ──
+    {
+        fichier: '20270116000002_llegalb_avis.sql',
+        fonction: 'public.notif_preference_enabled',
+        ligneOrigine: 'WHERE np.user_id = p_user AND np.topic = p_topic AND np.channel = p_channel), TRUE)',
+        nouvelleLigne: 'WHERE np.user_id = p_user AND np.topic = p_topic AND np.channel = p_channel), FALSE)',
+        raison: 'sans réglage enregistré, un sujet facultatif est coupé (accord exigé : case de l’inscription ou réglage du profil) ; les réglages enregistrés des comptes existants sont gardés',
+        rapport: 'docs/legal-b-rapport.md',
+    },
 ];

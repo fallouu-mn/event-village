@@ -615,4 +615,7 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'components/legal/LegalTools.tsx',
     'components/legal/PaymentTerms.tsx',
     'components/legal/legal-pages.tsx',
+    // Lot « Légal B » : lien court « STOP » des SMS facultatifs, carte « Avis facultatifs » du profil
+    'app/s/page.tsx',
+    'components/notifications/OptionalConsentCard.tsx',
 ];

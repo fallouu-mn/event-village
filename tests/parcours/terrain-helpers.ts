@@ -421,6 +421,16 @@ export async function massHolders(n: number, opts: MassHoldersOptions): Promise<
             assert.equal(tickets.rowCount, n, `massHolders : ${tickets.rowCount} billet(s) émis sur ${n}`);
             const ticketByUser = new Map(tickets.rows.map((r) => [r.user_id, r.id]));
             const ticketIds = userIds.map((u) => ticketByUser.get(u)!);
+            // Lot « Légal B » (G16, Q19 ; aide modifiée, signalée au rapport) : avis facultatifs coupés sans accord ; les
+            // porteurs de masse les ont acceptés (tous sujets, tous canaux), avant les coupures demandées par la suite
+            await db.query(
+                `INSERT INTO public.notification_preferences (user_id, topic, channel, enabled)
+                 SELECT u.id, t.topic, c.channel, true
+                   FROM unnest($1::uuid[]) AS u(id)
+                  CROSS JOIN unnest(ARRAY['REMINDERS', 'EVENT_UPDATES', 'AFTER_EVENT', 'PRO_ACTIVITY', 'SALES_SUMMARY']) AS t(topic)
+                  CROSS JOIN unnest(ARRAY['IN_APP', 'SMS', 'EMAIL', 'PUSH']) AS c(channel)
+                 ON CONFLICT (user_id, topic, channel) DO NOTHING`, [userIds]);
+            await db.query(`UPDATE public.users SET optional_consent_at = now() WHERE id = ANY($1::uuid[])`, [userIds]);
             if (channels.length > 0) {
                 await db.query(
                     `INSERT INTO public.notification_preferences (user_id, topic, channel, enabled)
@@ -501,7 +511,7 @@ export async function registerStart(phone: string, headers: Record<string, strin
 
 /** POST /api/auth/register `{ phone, code, firstName, lastName, password, email?, referralCode? }` (contrat 3.6). */
 export async function registerSubmit(body: Record<string, unknown>, headers: Record<string, string> = {}): Promise<RouteResult> {
-    return postRoute('../../app/api/auth/register/route', 'route d\'inscription', '/api/auth/register', { acceptTerms: true, adult: true, ...body }, headers); // lot « Légal A » : cases obligatoires de l'écran (modification signalée)
+    return postRoute('../../app/api/auth/register/route', 'route d\'inscription', '/api/auth/register', { acceptTerms: true, adult: true, optionalNotifications: true, ...body }, headers); // lots « Légal A » et « Légal B » : cases obligatoires de l'écran et case des avis facultatifs cochée (modifications signalées)
 }
 
 /** Dernier code à 6 chiffres reçu par `phone` parmi les SMS d'indice ≥ `since` (faux MTarget). */

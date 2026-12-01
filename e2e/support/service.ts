@@ -300,6 +300,9 @@ export async function createControllerAccount(label: string): Promise<Controller
         referral_status: 'STANDARD', phone_verified_at: now, updated_at: now,
     }, { onConflict: 'id' });
     if (profileErr) throw new Error(`[e2e] profil du contrôleur ${label} : ${profileErr.message}`);
+    // Lot « Légal B » (G16, Q19 ; modification signalée) : avis facultatifs acceptés (rappel du contrôleur)
+    const { error: consentErr } = await admin.rpc('notif_optional_consent_set', { p_user: userId, p_accept: true });
+    if (consentErr) throw new Error(`[e2e] accord des avis facultatifs du contrôleur ${label} : ${consentErr.message}`);
     const { error: rolesErr } = await admin.from('user_roles').upsert(
         ['CLIENT', 'CONTROLEUR'].map((role) => ({ user_id: userId, role })), { onConflict: 'user_id,role' });
     if (rolesErr) throw new Error(`[e2e] rôles du contrôleur ${label} : ${rolesErr.message}`);
@@ -331,6 +334,9 @@ export async function createClientAccount(label: string): Promise<ControllerAcco
         referral_status: 'STANDARD', phone_verified_at: now, updated_at: now,
     }, { onConflict: 'id' });
     if (profileErr) throw new Error(`[e2e] profil du client ${label} : ${profileErr.message}`);
+    // Lot « Légal B » (G16, Q19 ; modification signalée) : avis facultatifs acceptés, comme une inscription case cochée
+    const { error: consentErr } = await admin.rpc('notif_optional_consent_set', { p_user: userId, p_accept: true });
+    if (consentErr) throw new Error(`[e2e] accord des avis facultatifs du client ${label} : ${consentErr.message}`);
     const { error: rolesErr } = await admin.from('user_roles').upsert([{ user_id: userId, role: 'CLIENT' }], { onConflict: 'user_id,role' });
     if (rolesErr) throw new Error(`[e2e] rôle du client ${label} : ${rolesErr.message}`);
     return { userId, email, phone, local, firstName, lastName };

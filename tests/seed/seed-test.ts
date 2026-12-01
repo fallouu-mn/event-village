@@ -141,6 +141,10 @@ async function ensureUser(key: FixtureUserKey): Promise<string> {
         { onConflict: 'id' }
     );
     if (profileErr) fail(`users.upsert(${key})`, profileErr);
+    // Lot « Légal B » (G16, Q19 ; modification signalée au rapport) : avis facultatifs coupés sans accord ; les comptes des
+    // fixtures les ont acceptés (case de l'inscription cochée), comme avant le lot
+    const { error: consentErr } = await supabase.rpc('notif_optional_consent_set', { p_user: userId, p_accept: true });
+    if (consentErr) fail(`notif_optional_consent_set(${key})`, consentErr);
 
     const { error: rolesErr } = await supabase
         .from('user_roles')

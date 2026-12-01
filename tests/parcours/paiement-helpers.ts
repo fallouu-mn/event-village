@@ -52,7 +52,7 @@ export interface Buyer {
  * `phoneVerified: false` rend le compte d'avant le lot (numéro non prouvé : destinataire d'une invitation ou d'un
  * transfert en attente, AR15). Modification signalée au rapport.
  */
-export async function newBuyer(label: string, opts: { firstName?: string; lastName?: string; phoneVerified?: boolean } = {}): Promise<Buyer> {
+export async function newBuyer(label: string, opts: { firstName?: string; lastName?: string; phoneVerified?: boolean; optionalNotifications?: boolean } = {}): Promise<Buyer> {
     const email = randomEmail(`pay-${label}`);
     const phoneE164 = randomSenegalPhone('77');
     const firstName = opts.firstName ?? 'Awa';
@@ -68,6 +68,13 @@ export async function newBuyer(label: string, opts: { firstName?: string; lastNa
         .update({ phone: phoneE164, first_name: firstName, last_name: lastName, status: 'ACTIF', phone_verified_at: opts.phoneVerified === false ? null : new Date().toISOString() })
         .eq('id', userId);
     assert.equal(upErr, null, `profil de l'acheteur : ${upErr?.message}`);
+    // Lot « Légal B » (G16, Q19 ; aide modifiée, signalée au rapport) : les avis facultatifs sont coupés sans accord ; les
+    // comptes des suites les ont acceptés (case de l'inscription cochée), sauf `optionalNotifications: false` (défaut testé)
+    if (opts.optionalNotifications !== false) {
+        const { data: consent, error: consentErr } = await service.rpc('notif_optional_consent_set', { p_user: userId, p_accept: true });
+        assert.equal(consentErr, null, `accord des avis facultatifs : ${consentErr?.message}`);
+        assert.equal((consent as { ok?: boolean } | null)?.ok, true, `accord des avis facultatifs : ${JSON.stringify(consent)}`);
+    }
     const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: s, error: signErr } = await anon.auth.signInWithPassword({ email: await gotrueEmail(email), password: STRONG_PASSWORD });
     assert.equal(signErr, null, `connexion de l'acheteur : ${signErr?.message}`);

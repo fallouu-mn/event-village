@@ -93,7 +93,7 @@ describe('7.0 d Commande de 4 billets : exactement 1 SMS d’achat et 1 SMS J-1 
         const messages = smsTo(buyer.phoneE164, mark).map((m) => m.message);
         assert.equal(messages.length, 2, `SMS reçus par l'acheteur : exactement 2 (${JSON.stringify(messages)})`);
         assert.match(messages[0], /^Event Village : achat confirmé, 4 billets /, `1er SMS : confirmation de la commande de 4 billets (${messages[0]})`);
-        assert.equal(messages[1], `Event Village : rappel, ${title} demain à 20:00, Salle Sorano. Vos billets : ${(process.env.NEXT_PUBLIC_APP_URL ?? '').replace(/\/+$/, '')}/tickets`,
+        assert.equal(messages[1], `Event Village : rappel, ${title} demain à 20:00, Salle Sorano. Billets : ${(process.env.NEXT_PUBLIC_APP_URL ?? '').replace(/\/+$/, '')}/tickets STOP ${(process.env.NEXT_PUBLIC_APP_URL ?? '').replace(/\/+$/, '')}/s`, // lot « Légal B » (G16, modification signalée)
             `2e SMS : rappel J-1, texte exact (${messages[1]})`);
         assert.equal(messages.filter((m) => /achat confirmé/.test(m)).length, 1, 'un seul SMS d’achat');
         assert.equal(messages.filter((m) => /^Event Village : rappel, /.test(m)).length, 1, 'un seul SMS J-1');

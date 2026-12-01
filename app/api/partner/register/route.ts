@@ -307,6 +307,12 @@ export async function POST(req: NextRequest) {
 
         const partnerId = outcome.partner_id;
 
+        // Lot « Légal B » (G16, Q19) : avis facultatifs coupés sans accord ; la case cochée les active (au mieux)
+        if (data.optionalNotifications === true) {
+            const { error: consentErr } = await supabase.rpc('notif_optional_consent_set', { p_user: userId, p_accept: true });
+            if (consentErr) console.error(`[API /api/partner/register] accord des avis facultatifs du compte ${userId} non enregistré :`, consentErr.message);
+        }
+
         // Lot « Légal A » (G2, Q7) : conditions acceptées et gérant majeur, gardés avec la version et la date (fiche déjà
         // enregistrée : un échec est journalisé, et l'acceptation sera redemandée au premier paiement)
         try {

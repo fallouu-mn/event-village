@@ -45,4 +45,26 @@ export const ECRITURES_ARGENT: readonly EcritureArgent[] = [
         raison: 'recopie du remboursement (20261106000004_lot8_commissions.sql:123-192) : annulation (UPDATE), remplacement au prorata et régularisation (INSERT) des commissions des deux côtés, dans l’ordre de priorité, le côté recopié sur chaque nouvelle ligne ; grand livre par fin_ledger_credit et fin_ledger_debit',
         rapport: 'docs/lot13c1-rapport.md',
     },
+    // ── Lot « Légal B » (durées de conservation : données personnelles des paiements de plus de 10 ans) ──
+    {
+        fichier: '20270116000004_llegalb_conservation.sql',
+        fonction: 'public.retention_money_anonymize',
+        table: 'payments',
+        raison: 'numéro du payeur effacé (payer_phone mis à NULL) 10 ans après l’événement, la réservation ou la commande ; aucun montant ni statut touché',
+        rapport: 'docs/legal-b-rapport.md',
+    },
+    {
+        fichier: '20270116000004_llegalb_conservation.sql',
+        fonction: 'public.retention_money_anonymize',
+        table: 'cashouts',
+        raison: 'numéro, prénom et nom du bénéficiaire d’un versement effacés après 10 ans ; aucun montant ni statut touché',
+        rapport: 'docs/legal-b-rapport.md',
+    },
+    {
+        fichier: '20270116000004_llegalb_conservation.sql',
+        fonction: 'public.retention_money_anonymize',
+        table: 'withdrawals',
+        raison: 'numéro du retrait effacé après 10 ans ; aucun montant ni statut touché',
+        rapport: 'docs/legal-b-rapport.md',
+    },
 ];

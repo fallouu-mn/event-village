@@ -392,7 +392,7 @@ describe('6.6 Partenaire — ventes (J1.4, J1.5, J1.1, J2.1)', () => {
         assert.deepEqual([Number(bells[0].template_data.ticket_count), Number(bells[0].template_data.order_count)], [3, 2], 'cloche groupée : 3 billets, 2 commandes');
         const mark = smsMark(p.phoneE164);
         const sent = await deliver(rows);
-        assertSms(sent, p.phoneE164, mark, `Event Village : premier billet vendu pour ${ev.title}. Suivez vos ventes : ${APP_URL}/partner/events`);
+        assertSms(sent, p.phoneE164, mark, `Event Village : premier billet vendu pour ${ev.title}. Ventes : ${APP_URL}/partner/events STOP ${APP_URL}/s`); // lot « Légal B » (G16, modification signalée) : moyen d’arrêt des SMS facultatifs
         await assertInApp(sent, { userId: p.userId, title: 'Premier billet vendu', contains: [ev.title], actionUrl: `/partner/events/${ev.eventId}?tab=ventes` });
         const orders = await deliver(bells, new Date());
         await assertInApp(orders, {
@@ -443,7 +443,7 @@ describe('6.6 Partenaire — ventes (J1.4, J1.5, J1.1, J2.1)', () => {
         assert.deepEqual(await outboxRows({ type: 'EVENT_SOLD_OUT', eventId: ev.eventId }), [], 'une catégorie reste en vente : événement pas encore complet');
         const mark = smsMark(p.phoneE164);
         const sent = await deliver(first);
-        assertSms(sent, p.phoneE164, mark, `Event Village : la catégorie Petite de ${ev.title} est complète. ${APP_URL}/partner/events`);
+        assertSms(sent, p.phoneE164, mark, `Event Village : la catégorie Petite de ${ev.title} est complète. ${APP_URL}/partner/events STOP ${APP_URL}/s`);
         await assertInApp(sent, { userId: p.userId, title: 'Catégorie complète', contains: ['Petite', ev.title], actionUrl: `/partner/events/${ev.eventId}?tab=ventes` });
 
         const { error: upErr } = await service.from('ticket_categories').update({ total_quantity: 3 }).eq('id', petite);
@@ -460,7 +460,7 @@ describe('6.6 Partenaire — ventes (J1.4, J1.5, J1.1, J2.1)', () => {
         assert.equal(full[0].template_data.category, 'Unique', 'la dernière catégorie est nommée');
         const mark2 = smsMark(p.phoneE164);
         const sentFull = await deliver(full);
-        assertSms(sentFull, p.phoneE164, mark2, `Event Village : ${ev.title} est complet, toutes les catégories sont vendues. ${APP_URL}/partner/events`);
+        assertSms(sentFull, p.phoneE164, mark2, `Event Village : ${ev.title} est complet : tout est vendu. ${APP_URL}/partner/events STOP ${APP_URL}/s`);
         await assertInApp(sentFull, { userId: p.userId, title: 'Événement complet', contains: [ev.title], actionUrl: `/partner/events/${ev.eventId}?tab=ventes` });
     });
 

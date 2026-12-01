@@ -10,6 +10,7 @@ import { Switch } from '@/components/ui/Switch';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/components/ui/cn';
 import { PushDeviceCard } from '@/components/notifications/PushDeviceCard';
+import { OptionalConsentCard } from '@/components/notifications/OptionalConsentCard';
 import { useAuth } from '@/components/providers/AuthProvider';
 
 /**
@@ -262,6 +263,9 @@ export default function NotificationPreferencesPage() {
         description="Choisissez comment Event Village vous prévient. Les messages indispensables partent toujours."
         back={{ href: '/profile', label: 'Mon profil' }}
       />
+
+      {/* Lot « Légal B » (G16, Q19) : accord pour les avis facultatifs, en tête ; le changer relit les réglages */}
+      <OptionalConsentCard onChanged={() => void load()} />
 
       <PushDeviceCard />
 

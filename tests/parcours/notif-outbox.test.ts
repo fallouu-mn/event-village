@@ -1000,7 +1000,8 @@ describe('6.1 Fonctions SQL communes (contrat D)', () => {
             'comptes bloqués (et seulement eux)');
     });
 
-    test('notif_preference_enabled : activée sans ligne, sinon la valeur enregistrée', async () => {
+    // Lot « Légal B » (décision Q19, modification signalée au rapport) : coupée sans ligne (accord exigé)
+    test('notif_preference_enabled : coupée sans ligne, sinon la valeur enregistrée', async () => {
         const fx = await loadFixtures();
         const user = fx.users.CLIENT.id;
         const r = await inRolledBackTransaction(async (db) => {
@@ -1017,7 +1018,7 @@ describe('6.1 Fonctions SQL communes (contrat D)', () => {
             const reactivee = await read('REMINDERS', 'SMS');
             return { sansLigne, desactivee, autreCanal, autreSujet, reactivee };
         });
-        assert.deepEqual(r, { sansLigne: true, desactivee: false, autreCanal: true, autreSujet: true, reactivee: true }, 'préférences lues');
+        assert.deepEqual(r, { sansLigne: false, desactivee: false, autreCanal: false, autreSujet: false, reactivee: true }, 'préférences lues');
     });
 
     test('notif_admin_recipients : SUPERADMIN actif, ADMIN avec la permission ; users.role ignoré, comptes non actifs exclus', async () => {
@@ -1142,8 +1143,10 @@ describe('6.1 notif_enqueue : mise en file dans la transaction de l’appelant (
         const r = await inRolledBackTransaction(async (db) => {
             await prepare(db, 'notif_enqueue SKIPPED', ['users']);
             await db.query('DELETE FROM public.notification_preferences WHERE user_id = $1', [buyer.userId]); await db.query('UPDATE public.users SET email_verified_at = now() WHERE id = $1', [buyer.userId]); // lot 9 bis (R87, B96) : EMAIL PENDING pour une adresse vérifiée
+            // Lot « Légal B » (Q19, modification signalée) : sans ligne, un sujet facultatif est coupé ; accord posé (tous activés)
+            await db.query('SELECT public.notif_optional_consent_set($1, true)', [buyer.userId]);
             const nSkip = await enqueue(db, { type: 'REMINDER_J1', key: k.skip, user_id: buyer.userId, data: reminderData, skip: { SMS: 'SMS_POLICY_NEVER' }, now: now.toISOString() });
-            await db.query(`INSERT INTO public.notification_preferences (user_id, topic, channel, enabled) VALUES ($1, 'REMINDERS', 'PUSH', false)`, [buyer.userId]);
+            await db.query(`INSERT INTO public.notification_preferences (user_id, topic, channel, enabled) VALUES ($1, 'REMINDERS', 'PUSH', false) ON CONFLICT (user_id, topic, channel) DO UPDATE SET enabled = false`, [buyer.userId]);
             const nPref = await enqueue(db, { type: 'REMINDER_H3', key: k.pref, user_id: buyer.userId, data: { ...reminderData, sms_policy: 'IF_NO_PUSH' }, now: now.toISOString() });
             return { nSkip, skip: await groupRows(db, k.skip), nPref, pref: await groupRows(db, k.pref) };
         });

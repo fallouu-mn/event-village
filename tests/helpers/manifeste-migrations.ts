@@ -307,4 +307,10 @@ export const MANIFESTE_MIGRATIONS: Readonly<Record<string, string>> = {
     '20270115000004_llegala_remboursements.sql': 'd75e3d145423a4e339631bbfe0d68d267d92233dec221a6b269ef340442318d7',
     '20270115000005_llegala_signalements.sql': '0838b5f5e437b55a574f72f70e72cdd18ba36cf8a68395ac19a7edae6c41858b',
     '20270115000006_llegala_recus.sql': '59705bf222fc13b5318b27e20e60c67c3c3f68e6ec2eedaf350e5cb53015be85',
+    // Lot « Légal B » (fusion du 01/12/2026)
+    '20270116000001_llegalb_journal.sql': 'f68e9ea673749b044bb679798d996e17c9a410a7bb5f553a3666d90db2d27a48',
+    '20270116000002_llegalb_avis.sql': '2b17d29f3652478c5b925b7db718d4454245a4eb012273a578f7a477ec227dda',
+    '20270116000003_llegalb_anonymisation.sql': '8ef074e780301f7be624fb4fe2c9050bde027f5db5587b4bc5cad34e792c999d',
+    '20270116000004_llegalb_conservation.sql': 'acf58cae9eb6988d5c60eaac7bbe6c90d046a46038ef8d08f8cb030a3e8b9b05',
+    '20270116000005_llegalb_grand_livre.sql': '87129301ba6a94457be685d19282a41632b3a114612f769b384d31dffebfd74e',
 };
