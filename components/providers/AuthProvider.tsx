@@ -1,15 +1,17 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
-import { User, Session } from '@supabase/supabase-js';
-import { getBrowserClient } from '@/lib/supabase/client';
+import type { User, Session } from '@supabase/supabase-js';
+import { peekBrowserClient } from '@/lib/supabase/browser';
+import { authState } from '@/lib/auth/auth-state';
 import { usePathname, useRouter } from 'next/navigation';
-import { clearOfflineStore } from '@/lib/tickets/offline-store';
+import { clearOfflineStore, clearOfflineStoreOfOtherAccount } from '@/lib/tickets/offline-store';
 import { clearAllScanMemory } from '@/lib/scan/scan-memory';
 import { clearAllDrafts } from '@/lib/events/draft-purge';
 import { clearPaymentHandoffs } from '@/lib/payments/payment-handoff-purge';
 import { clearDevicePrefs } from '@/lib/device/device-prefs-purge';
 import { dropLocalSession, revokeSoon, unsubscribePush } from '@/lib/auth/sign-out-here';
+import { announceSignedOut } from '@/lib/auth/sign-out-here';
 import { sessionEnded } from '@/lib/auth/session-signal';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { warmWhenIdle } from '@/lib/ui/warm-when-idle';
@@ -193,10 +195,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
     }, [user, session, fetchUserProfile]);
 
+    /**
+     * Lot « poids 2 » : événements de la session relayés par lib/auth/auth-state.ts. Au chargement, d'après le cookie de
+     * session (sans le client Supabase, chargé après l'affichage) ; ensuite, ceux du client lui-même, dans l'ordre. Même
+     * écouteur, mêmes branches qu'avant.
+     */
     useEffect(() => {
-        const supabase = getBrowserClient();
-
-        const { data: { subscription } } = supabase.auth.onAuthStateChange(
+        const { data: { subscription } } = authState.onAuthStateChange(
             async (event: string, newSession: any) => {
                 const nextUserId: string | null = newSession?.user?.id ?? null;
                 const previousUserId = lastUserIdRef.current;
@@ -286,6 +291,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }, [user, profile, session, fetchUserProfile]);
 
     /**
+     * Décision du 29/11 (CV poids 2, T3, cas c) : un AUTRE compte connecté sur cet appareil efface les billets hors ligne
+     * du compte précédent, même quand celui-ci n'est plus en mémoire (page rechargée : lastUserIdRef vaut null) et quel
+     * que soit le rôle du nouveau compte. Hors de l'écouteur de la session (inchangé) : effet sur le compte connecté.
+     */
+    const connectedId = user?.id ?? null;
+    useEffect(() => {
+        if (connectedId) void clearOfflineStoreOfOtherAccount(connectedId);
+    }, [connectedId]);
+
+    /**
      * Sécurité (déconnexion sans réseau) : la session est fermée sur ce téléphone TOUT DE SUITE, avec ou sans réseau, avant
      * tout appel réseau. Avant : auth.signOut, sans réseau et avec un jeton d'accès échu, gardait la session (cookies), et le
      * compte revenait au retour du réseau. Dans l'ordre, sans jamais lever :
@@ -312,12 +327,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setPartner(null);
         setAdminPermissions([]);
         setSession(null);
-        const auth = getBrowserClient().auth;
-        await dropLocalSession(auth);
+        // Lot « poids 2 » : client déjà chargé → session effacée par auth-js (SIGNED_OUT ici et dans les autres onglets) ;
+        // pas encore chargé → cookies effacés tout de suite (filet de dropLocalSession), et SIGNED_OUT annoncé aux autres
+        // onglets par le canal d'auth-js. Rien n'est téléchargé : la déconnexion marche sans réseau.
+        const loaded = peekBrowserClient();
+        await dropLocalSession(loaded?.auth ?? null);
+        if (!loaded) announceSignedOut();
         void unsubscribePush();
         revokeSoon(held, () => {
             router.replace('/login?message=deconnecte');
-            void dropLocalSession(auth); // sans l'attendre : il prévient tous les abonnés (temps réel), l'écran n'en dépend pas
+            // sans l'attendre : il prévient tous les abonnés (temps réel), l'écran n'en dépend pas
+            void dropLocalSession(peekBrowserClient()?.auth ?? null);
         });
     };
 

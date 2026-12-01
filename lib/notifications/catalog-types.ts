@@ -118,8 +118,9 @@ export interface TemplateData {
      * réclamée ou transfert révoqué).
      */
     EVENT_CANCELLED: EventData & { public_notice?: string | null; refund_mode: 'AUTO' | 'ORGANIZER' | 'NONE' | 'TRANSFERRED'; recipient_kind?: 'PHONE' | string };
-    EVENT_SUSPENDED_HOLDER: EventData;
-    EVENT_REACTIVATED_HOLDER: EventData;
+    /** Avis phase 2 (2b, A1) : `booking_id` = table active du titulaire qui n'a plus de billet (lien « Ma table »). */
+    EVENT_SUSPENDED_HOLDER: EventData & { booking_id?: string };
+    EVENT_REACTIVATED_HOLDER: EventData & { booking_id?: string };
     /**
      * Lot 9 bis (11.2 M1) : `refund_open` = report de plus de 24 h qui ouvre le remboursement (R32) ; `address_cleared` =
      * adresse retirée (R80, `new_address` absent dans ce cas).
@@ -127,6 +128,8 @@ export interface TemplateData {
     EVENT_CHANGED: EventData & {
         changed_fields: string[]; new_start_at?: string; new_end_at?: string; new_location?: string; new_address?: string; new_city?: string; old_title?: string;
         refund_open?: boolean; address_cleared?: boolean;
+        /** Avis phase 2 (2b, A1) : table active du titulaire qui n'a plus de billet (lien « Ma table »). */
+        booking_id?: string;
     };
     REMINDER_J1: EventData & { sms_policy?: string };
     REMINDER_H3: EventData & { sms_policy?: string };
@@ -298,7 +301,7 @@ export interface TemplateData {
     };
     PAYMENT_REFUND_STARTED: OptionalEventData & { payment_id: string; amount: number; operator?: OperatorCode | string | null; duplicate_of?: string | null; withheld?: number | null; refund_amount?: number | null };
     ADMIN_PARTNER_RESUBMITTED: { partner_id: string; company: string };
-    EVENT_CLOSED_HOLDER: EventData;
+    EVENT_CLOSED_HOLDER: EventData & { booking_id?: string };
     EVENT_CLOSED_BY_ADMIN: EventData & { reason: string };
     SHIFT_OPEN_AT_END: EventData & { open_shifts: number };
     TRANSFER_REVOKED: EventData & { transfer_id?: string; ticket_id?: string };
@@ -343,7 +346,7 @@ export interface TemplateData {
      * complétés, `event_count` = événements soumis, `company` = société de l'unique candidature nouvelle (absente dès qu'il y
      * a plus d'un élément), `refs` = références déjà comptées.
      */
-    ADMIN_REVIEW_SMS: { partner_count: number; event_count: number; venue_count?: number; company?: string | null; refs?: string[] };
+    ADMIN_REVIEW_SMS: { partner_count: number; event_count: number; venue_count?: number; company?: string | null; refs?: string[]; product_count?: number };
     /** Lot 9 quinquies (A1 : AUTH-01) : 10e échec de mot de passe sur le compte, une fois par jour (`day` de Dakar). */
     ACCOUNT_LOGIN_FAILURES: { day?: string };
     /** Lot 9 quinquies (C2 : AUTH-09) : nouvelle adresse email vérifiée sur le compte (aucune donnée : jamais l'adresse dans un SMS). */
@@ -373,6 +376,32 @@ export interface TemplateData {
     ENTRY_THANKS: EventData & { organizer: string };
     /** Demandes de remboursement des clients, groupées (15 min), sans nom ni numéro. */
     PARTNER_REFUND_REQUESTS: EventData & { ticket_count: number; amount: number; since: string };
+
+    // ── Lot « Avis », phase 2 (2c, migration 20261230000002) ──
+    /** A2 : retrait demandé ; `method` = MOBILE_MONEY | BANK (virement : sans opérateur ni versement rattaché). */
+    WITHDRAWAL_REQUESTED: { withdrawal_id: string; cashout_id?: string; amount: number; operator?: OperatorCode | string | null; account_kind?: AccountKind | string; method?: 'MOBILE_MONEY' | 'BANK' | string };
+    /** A5 : dossier complété envoyé (accusé à la partenaire). */
+    PARTNER_RESUBMITTED_ACK: { partner_id: string; company?: string | null };
+    /** A8 : écart de caisse validé ; by = PARTNER (l'organisatrice) | ADMIN. */
+    SHIFT_DISCREPANCY_VALIDATED: EventData & { shift_id: string; by?: 'PARTNER' | 'ADMIN' | string };
+    /** A9 : porte (gate_name, null = toutes) ou droit d'encaisser changés ; changes ⊂ [GATE, CASH]. */
+    CONTROLLER_POST_CHANGED: EventData & { assignment_id: string; gate_name?: string | null; can_accept_cash: boolean; changes: Array<'GATE' | 'CASH' | string> };
+    /** A10 : bienvenue après l'inscription, aucune donnée. */
+    ACCOUNT_WELCOME: Record<string, never>;
+    // ── Lot « Avis », phase 2 (2d, migration 20261230000004) ──
+    /** B9 : SMS regroupé « argent à vérifier » (compteurs par nature, refs = alertes déjà comptées). */
+    ADMIN_MONEY_SMS: { resume_count?: number; uncertain_count?: number; duplicate_count?: number; debt_count?: number; refs?: string[] };
+    // ── Lot « Avis », phase 2 (2f, 2g, D8 ; migration 20261230000005) ──
+    /** Lot 13c-1 : kind PROVIDER pour une prestataire inscrite avec le lien « Inviter un prestataire » ; sinon aucune donnée. */
+    REFERRAL_SIGNUP: { kind?: 'PROVIDER' };
+    /** Lot 13c-1 : dossier d'une prestataire invitée validé, aucune donnée (jamais son nom). */
+    REFERRAL_PROVIDER_VALIDATED: Record<string, never>;
+    /** D2 : commissions gagnées la veille (day), count, amount, days = délai avant disponibilité. */
+    REFERRAL_EARNED: { day: string; count: number; amount: number; days: number };
+    REFERRAL_AVAILABLE: { day: string; amount: number };
+    /** D1 : target = TICKET | ORDER | HALL_RESERVATION | TABLE_RESERVATION | SUBSCRIPTION ; données de l'objet payé. */
+    PAYMENT_NOT_COMPLETED: Partial<EventData> & { payment_id: string; target: string; amount: number; order_id?: string; order_number?: string; reservation_id?: string };
+    ACCOUNT_ANONYMIZATION_NOTICE: Record<string, never>;
 }
 
 export type NotificationType = keyof TemplateData;

@@ -23,13 +23,36 @@ export const SESSION_CLOSED_COOKIE = 'ev-session-close';
 /** Cookie de session @supabase/ssr (`sb-<projet>-auth-token`, découpé en `.0`, `.1`…). */
 export const SESSION_COOKIE = /^sb-.+-auth-token(?:\.\d+)?$/;
 
+/** Lot « poids 2 », CV (T3) : la dernière fin de session vue par sessionEnded() venait-elle du signal du middleware ? */
+let closedBySignal = false;
+
+/** Signal du middleware présent (session close côté serveur), sans le consommer. Faux hors du navigateur. */
+export function sessionCloseSignalled(): boolean {
+    try {
+        return /(?:^|;\s*)ev-session-close=1(?:;|$)/.test(document.cookie);
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Vrai quand la dernière fin de session vue par sessionEnded() venait du signal du middleware (session révoquée côté
+ * serveur, « Déconnecter tous mes appareils » depuis un autre appareil) ; faux quand elle tenait seulement à l'absence de
+ * cookie (cookie expiré ou effacé par le navigateur, visiteur). Décision du 29/11 (CV poids 2, T3) : les billets hors ligne
+ * ne sont effacés que dans le premier cas (lib/tickets/offline-store.ts, clearOfflineStore(true)).
+ */
+export function sessionClosedBySignal(): boolean {
+    return closedBySignal;
+}
+
 /**
  * Vrai quand ce navigateur n'a plus de session : signal du middleware (consommé ici), ou aucun cookie de session non
  * vide. Faux hors du navigateur. Ne lève jamais.
  */
 export function sessionEnded(): boolean {
     try {
-        const signalled = /(?:^|;\s*)ev-session-close=1(?:;|$)/.test(document.cookie);
+        const signalled = sessionCloseSignalled();
+        closedBySignal = signalled;
         if (signalled) document.cookie = `${SESSION_CLOSED_COOKIE}=; path=/; max-age=0`;
         // Cookie de session non vide (même règle que SESSION_COOKIE, valeur en plus)
         return signalled || !/(?:^|;\s*)sb-[^=;]+-auth-token(?:\.\d+)?=[^;]/.test(document.cookie);

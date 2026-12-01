@@ -164,7 +164,7 @@ export type RegisterWithCodeInput = z.infer<typeof RegisterWithCodeSchema>;
  */
 export const VerifyOtpSchema = z.object({
     phone: SenegalesePhoneSchema,
-    token: z.string().length(6, 'Le code OTP doit comporter exactement 6 chiffres'),
+    token: z.string().length(6, 'Le code reçu par SMS comporte 6 chiffres.'),
     type: z.enum(['sms', 'signup', 'recovery', 'magiclink']).default('sms'),
 });
 
@@ -238,6 +238,10 @@ export const RegisterPartnerFieldsSchema = z.object({
     // Identifiants légaux optionnels
     ninea: z.string().optional(),
     rccm: z.string().optional(),
+
+    // Lot 13c-1 : code d'invitation (lien « Inviter un prestataire » ou saisi), facultatif ; vérifié par la route avant
+    // tout code SMS et revérifié dans la transaction de l'inscription
+    referralCode: z.string().trim().max(64, 'Code d’invitation invalide.').optional(),
 
     // Documents Professionnels Obligatoires (Bucket Privé Sécurisé).
     // Lot 1C.2 : jetons de dépôt remis par /api/partner/documents/upload (plus de chemin libre).

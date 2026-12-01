@@ -409,6 +409,9 @@ const ADMINISTRATION: Array<Omit<ResponsivePage, 'groupe'>> = [
     // Lot 12d : commandes de l'administration (app/admin/orders ne dépend pas de l'interrupteur ; fiche, décision d'absence et
     // file « À décider » remplie : contrôlées et capturées par e2e/lot12d.responsive.spec.ts)
     P({ id: 'adm-commandes', titre: 'Commandes', role: 'fumee-superadmin', path: () => '/admin/orders', ready: (p) => titled(p, /^commandes$/i) }),
+    // Lot 12e-1 : statistiques des commandes de la plateforme (pas d'interrupteur ; données remplies, onglets et thèmes :
+    // contrôlés et capturés aussi par e2e/lot12e1.responsive.spec.ts)
+    P({ id: 'adm-commandes-stats', titre: 'Statistiques des commandes', role: 'fumee-superadmin', path: () => '/admin/orders/stats', ready: (p) => titled(p, /^statistiques des commandes$/i) }),
 ];
 
 const SCANNER: Array<Omit<ResponsivePage, 'groupe'>> = [
@@ -467,6 +470,9 @@ export const RESPONSIVE_EXCLUSIONS: Readonly<Record<string, string>> = {
     '/courier/invitations/[id]': 'invitation à livrer : contrôlée et capturée par e2e/lot12d.responsive.spec.ts',
     '/courier/invitations': 'invitations à livrer du compte (lien du SMS du lot avis) : une seule en attente, redirection vers elle (e2e/lot12d.responsive.spec.ts) ; aucune ou plusieurs : message ou liste, même gabarit',
     '/admin/orders/[id]': 'fiche d’une commande de l’administration (frise, paiements, décision après une absence) : contrôlée et capturée par e2e/lot12d.responsive.spec.ts',
+    // Lot 12e-1 : statistiques de la partenaire derrière l'interrupteur des commandes, contrôlées (390 et 1 440 px, 0 défaut
+    // bloquant) et capturées en clair et en sombre, avec ses propres données (commandes étalées sur 30 jours, plats, livreur)
+    '/partner/orders/stats': 'statistiques des commandes de la partenaire (vue d’ensemble, plats, heures de pointe, livreurs) : contrôlées et capturées par e2e/lot12e1.responsive.spec.ts',
 };
 
 /** Contexte : caméra simulée posée avant le chargement (scanner démarré). */

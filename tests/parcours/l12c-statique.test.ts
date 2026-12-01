@@ -73,7 +73,7 @@ describe('l12c — contrôles sans base', () => {
         for (const name of RECOPIED) {
             const defs = definitions('public', name);
             const mainDef = defs.filter((d) => d.file < FIRST_12C).at(-1);
-            const lotDefs = defs.filter((d) => d.file >= FIRST_12C);
+            const lotDefs = defs.filter((d) => d.file >= FIRST_12C && d.file < '20261226'); // lot 13-0 : borne haute de lotFiles (12c : 20261224000001 à 005)
             assert.ok(mainDef, `${name} : aucune définition avant le lot`);
             assert.equal(lotDefs.length, 1, `${name} : une seule recopie dans le lot (${lotDefs.map((d) => d.file).join(', ')})`);
             const expected = name === 'order_quote_compute' ? '20261130000004_l12a_devis_commande.sql' : '20261130000002_l12a_catalogue.sql';
@@ -177,10 +177,23 @@ describe('l12c — contrôles sans base', () => {
             expected[m[1]] = { channels: m[2].replace(/'/g, '').split(',').map((s) => s.trim()), audience: m[3], policy: m[4], perm: m[5] === 'NULL' ? null : m[5].replace(/'/g, ''), night: m[6] };
         }
         assert.deepEqual(Object.keys(expected).sort(), ['ADMIN_PRODUCT_REVIEW', 'PRODUCT_REVIEW_DECIDED']);
+        // Lot « Avis », phase 2 (modification signalée au rapport) : ADMIN_PRODUCT_REVIEW reçoit la notification du téléphone (B8, migration
+        // 20261230000004_avis_admins.sql) : canaux du 12c + PUSH
+        expected.ADMIN_PRODUCT_REVIEW.channels = [...expected.ADMIN_PRODUCT_REVIEW.channels, 'PUSH'];
         for (const [type, e] of Object.entries(expected)) {
             const tpl = (NOTIFICATION_CATALOG as unknown as Record<string, { channels: readonly string[]; audience: string; suspendedPolicy: string; adminPermission: string | null; nightPolicy: string }>)[type];
             assert.ok(tpl, `${type} absent du catalogue`);
             assert.deepEqual([[...tpl.channels].sort(), tpl.audience, tpl.suspendedPolicy, tpl.adminPermission, tpl.nightPolicy], [[...e.channels].sort(), e.audience, e.policy, e.perm, e.night], type);
         }
     });
+});
+
+// ── Lot 13-0 bis (M3, M4 ; T6b de docs/audit-lot13-0.md), ajouté en fin de fichier (aucune ligne existante déplacée) ──
+// La fenêtre de ce test finit avant 20261231 (GARDES_DEPUIS) : une migration antidatée dans cette zone, ou une migration
+// fusionnée réécrite, changerait ce qu'il lit sans qu'aucune garde générale la juge. Le nom reprend le motif de
+// tests/audit/lot13-0-bornes.test.ts et tests/audit/cv13-0-trous.test.ts pour être lancé avec les recopies du lot.
+test('S1 — 5 recopies : migrations figées avant 20261231 (manifeste, lot 13-0 bis)', async () => {
+    const { MIGRATIONS_DIR, figeesAvantGardes, lectureDossier } = await import('../helpers/manifeste');
+    assert.deepEqual(figeesAvantGardes(lectureDossier(MIGRATIONS_DIR)), [],
+        'migration antidatée ou réécrite avant 20261231 : la dernière définition lue par ce test borné n’est plus sûre');
 });

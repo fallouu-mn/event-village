@@ -62,6 +62,9 @@ export async function GET(request: NextRequest) {
             return {
                 grossRevenue: bucket.sales,
                 refunded: bucket.refunded,
+                // Lot 12e-1 (T1b, décision du 29/11) : reprise partie en créance, à reprendre sur les prochaines ventes (servie
+                // par la base, finance_partner_summary) ; netRevenue la déduit, comme les statistiques des commandes
+                toTakeBack: summary.debtByTarget[key] ?? 0,
                 netRevenue: summary.byTarget[key] ?? 0,
             };
         };
@@ -72,6 +75,7 @@ export async function GET(request: NextRequest) {
                 grossRevenue: summary.onlineSales,
                 netRevenue: summary.organizerNet,
                 refunded: summary.refunded,
+                toTakeBack: summary.refundedDebt,
                 availableRevenue: summary.available,
                 pendingRevenue: summary.pending,
                 nextAvailableAt: balance.next_available_at,

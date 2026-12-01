@@ -48,6 +48,31 @@ function supabaseStorageIsLoopback() {
   }
 }
 
+/**
+ * Lot « poids 2 » — module de l'application (ou de lucide-react, clsx) présent à la fois dans l'entrée du layout racine
+ * (code commun à toutes les pages) et dans une autre entrée (page, gabarit) : il a sa place dans ui-base, chargé par toutes
+ * les pages, plutôt qu'une copie par morceau de page. Lecture seule du graphe des morceaux (aucune entrée modifiée).
+ */
+export function sharedSource(resource) {
+  const p = String(resource ?? '').replace(/\\/g, '/');
+  if (p.includes('/node_modules/')) return /\/node_modules\/(?:lucide-react|clsx)\//.test(p);
+  return /\/(?:components|hooks|lib|app)\/.+\.(?:tsx?|jsx?|mjs)$/.test(p);
+}
+export function sharedWithLayout(module, chunkGraph) {
+  const resource = typeof module.nameForCondition === 'function' ? module.nameForCondition() : null;
+  if (!resource || !sharedSource(resource)) return false;
+  let inLayout = false;
+  let elsewhere = false;
+  for (const chunk of chunkGraph.getModuleChunksIterable(module)) {
+    for (const group of chunk.groupsIterable) {
+      if (!group.isInitial()) continue;
+      if (group.name === 'app/layout') inLayout = true;
+      else elsewhere = true;
+    }
+  }
+  return inLayout && elsewhere;
+}
+
 /** @type {import('next').NextConfig} */
 // Lot 9 quater (F4 : AUD-11) : politique visée, observée en mode rapport seulement (rien n'est bloqué)
 const SUPABASE_ORIGIN = (() => {
@@ -156,6 +181,19 @@ const nextConfig = {
           chunks: 'all',
           enforce: true,
           priority: 45,
+        },
+        // Lot « poids 2 » (modules en double) : Next construit le layout et chaque page comme des entrées séparées, et webpack
+        // ne met en commun un groupe de modules qu'au-dessus de 20 000 octets. Les petits modules de l'application importés à
+        // la fois par le layout (code commun) et par une page (Toast, IconButton, LinkButton, warm-when-idle…) étaient donc
+        // recopiés dans le morceau de la page : 1 900 à 3 400 octets gzip téléchargés deux fois par route (run 853). Ils vont
+        // désormais dans ui-base, déjà chargé par toutes les pages : rien de plus au premier chargement d'aucune route.
+        // Seuls le code de l'application, lucide-react et clsx sont concernés (React et Next gardent leurs morceaux).
+        evCommun: {
+          name: 'ui-base',
+          chunks: 'all',
+          enforce: true,
+          priority: 44,
+          test: (module, { chunkGraph }) => sharedWithLayout(module, chunkGraph),
         },
       };
     }

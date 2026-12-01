@@ -63,7 +63,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { Calendar, Camera, Keyboard, Loader2, LogOut, Settings2, Users } from 'lucide-react';
-import { getBrowserClient } from '@/lib/supabase/client';
+import { afterDisplay, loadBrowserClient, peekBrowserClient, type BrowserClient } from '@/lib/supabase/browser';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/EmptyState';
@@ -581,15 +581,38 @@ export default function ControllerScannerPage() {
         else setActiveShift(null);
         resumePendingRef.current('montage');
         import('@/components/scan/ManualEntryForm').catch((err: unknown) => console.warn('[scanner] saisie manuelle non préchargée :', err instanceof Error ? err.message : String(err)));
-        const supabase = getBrowserClient();
-        const channel = supabase
-            .channel(`scanner-tickets-live-${eventId}`)
-            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tickets', filter: `event_id=eq.${eventId}` },
-                (payload: { new: Record<string, unknown> }) => {
-                    if ((payload.new as { status?: string })?.status === 'UTILISE') scheduleStats(STATS_AFTER_REALTIME_MS);
-                })
-            .subscribe();
-        return () => { void supabase.removeChannel(channel); };
+        // Lot « poids 2 » : client Supabase hors du premier chargement (lib/supabase/browser.ts) ; déjà chargé : abonnement
+        // tout de suite, sinon après l'affichage de l'écran de contrôle. Les chiffres viennent de fetchStats ci-dessus.
+        let disposed = false;
+        let live: { supabase: BrowserClient; channel: ReturnType<BrowserClient['channel']> } | null = null;
+        const subscribe = (supabase: BrowserClient) => {
+            if (disposed || live) return;
+            const channel = supabase
+                .channel(`scanner-tickets-live-${eventId}`)
+                .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tickets', filter: `event_id=eq.${eventId}` },
+                    (payload: { new: Record<string, unknown> }) => {
+                        if ((payload.new as { status?: string })?.status === 'UTILISE') scheduleStats(STATS_AFTER_REALTIME_MS);
+                    })
+                .subscribe();
+            live = { supabase, channel };
+        };
+        const load = () => {
+            loadBrowserClient().then(subscribe).catch((err: unknown) => {
+                // Sans temps réel, les chiffres restent relus après chaque scan et au retour au premier plan
+                console.warn('[scanner] temps réel non chargé :', err instanceof Error ? err.message : String(err));
+            });
+        };
+        const loaded = peekBrowserClient();
+        const cancelLoad = loaded ? null : afterDisplay(load);
+        if (loaded) subscribe(loaded);
+        const retry = () => { if (!live) load(); };
+        window.addEventListener('online', retry);
+        return () => {
+            disposed = true;
+            cancelLoad?.();
+            window.removeEventListener('online', retry);
+            if (live) void live.supabase.removeChannel(live.channel);
+        };
     }, [started, eventId, selected?.can_accept_cash, selected?.open_shift, fetchStats, fetchActiveShift, scheduleStats]);
 
     // ── Minuterie (R16) : affectations relues à l'heure d'ouverture ou de fermeture du contrôle dite par le serveur ──

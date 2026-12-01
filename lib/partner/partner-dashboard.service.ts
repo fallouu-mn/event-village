@@ -3,6 +3,7 @@ import { accountBalance } from '@/lib/finance/ledger';
 import { formatFcfa } from '@/lib/format';
 import { dakarInstant } from '@/lib/validations/event';
 import { eventStatusLabel } from '@/lib/events/event-status';
+import { ticketStatusLabel } from '@/lib/tickets/ticket-status';
 import { pdfAmount, pdfText } from '@/lib/pdf/pdf-text';
 import { supportEmail } from '@/lib/support';
 import type { PilotageClosing, PilotageSales } from '@/components/partner/pilotage/types';
@@ -26,9 +27,12 @@ import type { PilotageClosing, PilotageSales } from '@/components/partner/pilota
 export interface PartnerKPIs {
     /** Ventes en ligne, prix faciaux (Σ écritures VENTE du grand livre, toutes activités). */
     grossRevenue: number;
-    /** Net organisateur = ventes en ligne − remboursements (grand livre). */
+    /** Net organisateur = ventes en ligne − remboursements (grand livre) − remboursements à reprendre (créances). */
     netRevenue: number;
     refundedAmount: number;
+    /** Lot 12e-1, correctifs après contre-vérification (T1b) : part des remboursements devenue créance, à reprendre sur les
+     *  prochaines ventes (déjà déduite de netRevenue ; 0 sans créance). */
+    toTakeBack: number;
     availableRevenue: number;
     pendingRevenue: number;
     nextAvailableAt: string | null;
@@ -225,6 +229,11 @@ export interface PartnerFinanceSummary {
     buyerServiceFees: number;
     cashSales: number;
     cashTickets: number;
+    /** Lot 12e-1 (T1b) : reprises de remboursements parties en créance, à reprendre sur les prochaines ventes (déduites
+     *  de organizerNet et de byTarget ; refunded reste le grand livre). */
+    refundedDebt: number;
+    /** Lot 12e-1 (T1b) : les mêmes créances par activité (servies par la base). */
+    debtByTarget: Record<string, number>;
 }
 
 export interface LedgerBucket {
@@ -313,6 +322,8 @@ export function toPartnerSummary(res: { data: unknown; error: { message: string 
     const s = res.data as Record<string, unknown>;
     const byTarget: Record<string, number> = {};
     for (const [k, v] of Object.entries((s.by_target ?? {}) as Record<string, unknown>)) byTarget[k] = Number(v);
+    const debtByTarget: Record<string, number> = {};
+    for (const [k, v] of Object.entries((s.debt_by_target ?? {}) as Record<string, unknown>)) debtByTarget[k] = Number(v);
     return {
         organizerNet: Number(s.organizer_net),
         onlineSales: Number(s.online_sales),
@@ -323,6 +334,8 @@ export function toPartnerSummary(res: { data: unknown; error: { message: string 
         buyerServiceFees: Number(s.buyer_service_fees),
         cashSales: Number(s.cash_sales),
         cashTickets: Number(s.cash_tickets),
+        refundedDebt: Number(s.refunded_debt ?? 0),
+        debtByTarget,
     };
 }
 
@@ -749,6 +762,7 @@ export class PartnerDashboardService {
                 grossRevenue: summary.onlineSales,
                 netRevenue: summary.organizerNet,
                 refundedAmount: summary.refunded,
+                toTakeBack: summary.refundedDebt,
                 availableRevenue: summary.available,
                 pendingRevenue: summary.pending,
                 nextAvailableAt: balance.next_available_at,
@@ -1194,20 +1208,21 @@ export class PartnerDashboardService {
                 const flag = t.payment_id ? flags.get(t.payment_id) : undefined;
                 const online = flag?.platform === true;
                 const price = Number(t.price) || 0;
-                const channel = online ? 'EN_LIGNE' : price > 0 ? 'ESPECES' : 'INVITATION';
+                // Lot « Avis », phase 2 (2h, M2) : libellés lisibles, jamais les codes (EN_LIGNE, VALIDE…) ni l'identifiant technique
+                const channel = online ? 'En ligne' : price > 0 ? 'Espèces' : 'Invitation';
                 return [
                     t.created_at ? new Date(t.created_at).toISOString().split('T')[0] : '',
                     String(eventList.find((e) => e.id === t.event_id)?.title ?? 'Événement'),
                     flag?.reference ?? '',
                     channel,
-                    t.ticket_number || t.id,
+                    t.ticket_number || '—',
                     categories.find((c) => c.id === t.category_id)?.name ?? 'Standard',
                     1,
                     price,
                     online ? Number(t.service_fee ?? 0) : 0,
                     online && REFUNDED_TICKET.has(t.status) ? price : 0,
                     online && SOLD.has(t.status) ? price : 0,
-                    t.status,
+                    ticketStatusLabel(t.status),
                 ];
             });
 
@@ -1221,6 +1236,8 @@ export class PartnerDashboardService {
         rows.push(blank);
         rows.push(totalLine('SYNTHÈSE DU GRAND LIVRE : ventes en ligne (prix faciaux)', summary.onlineSales));
         rows.push(totalLine('Remboursements (part organisateur)', -summary.refunded));
+        // Lot 12e-1 (T1b) : une reprise devenue créance est déduite du net ; la ligne la montre pour que le compte tombe juste
+        if (summary.refundedDebt > 0) rows.push(totalLine('Remboursements à reprendre sur les prochaines ventes (part organisateur)', -summary.refundedDebt));
         rows.push(totalLine('NET ORGANISATEUR (ventes en ligne)', summary.organizerNet));
         rows.push(totalLine('Frais de service payés par l’acheteur (informatif, non déduits)', summary.buyerServiceFees));
         rows.push(totalLine(`Ventes en espèces hors plateforme (${summary.cashTickets} billet(s), informatif)`, summary.cashSales));

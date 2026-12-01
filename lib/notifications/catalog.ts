@@ -429,6 +429,58 @@ const withdrawalPath = (d: object): string => {
     const space = optText(d, 'account_kind') === 'PARRAINAGE' ? '/wallet' : '/partner/finance';
     return optText(d, 'cashout_id') ? `${space}/retraits/${ident(d, 'cashout_id')}` : space;
 };
+/** Avis phase 2 (A2) : destination d'un retrait demandé, jamais le code (virement : le compte bancaire). */
+const withdrawalTarget = (d: object): string => (optText(d, 'method') === 'BANK' ? 'votre compte bancaire' : operatorLabel(field(d, 'operator')));
+const withdrawalTargetSms = (d: object): string => (optText(d, 'method') === 'BANK' ? 'votre banque' : operatorLabel(field(d, 'operator')));
+/**
+ * Avis phase 2 (2h, C1 ; décision D3 du 27/11) : prénom et initiale du nom (« Fatou S. ») d'une personne nommée dans un avis
+ * envoyé à une autre (contrôleur nommé à l'organisatrice) ; un seul mot : gardé tel quel. Le nom complet ne reste qu'entre
+ * administrateurs (exception justifiée : équipe interne, alerte de sécurité).
+ */
+export function personShortName(full: string): string {
+    const words = full.trim().split(/\s+/).filter(Boolean);
+    if (words.length < 2) return words[0] ?? full.trim();
+    const last = words[words.length - 1];
+    return `${words[0]} ${last.charAt(0).toUpperCase()}.`;
+}
+/** Avis phase 2 (D1) : où réessayer un paiement non abouti (événement, commande, réservation, abonnement). */
+/**
+ * Lien du paiement non abouti, le même pour la cloche, la notification et le SMS (contre-vérification du lot « Avis »,
+ * phase 2, observation 4) : la page de l'événement pour des billets (le SMS ne nomme alors pas l'événement, pour que le lien
+ * tienne dans un segment) ; sinon la liste où se trouve l'achat (un identifiant de commande ne tiendrait pas dans le SMS).
+ */
+function paymentRetryPath(d: object): string {
+    switch (optText(d, 'target')) {
+        case 'TICKET': return optText(d, 'event_id') ? `/events/${ident(d, 'event_id')}` : '/explore';
+        case 'ORDER': return '/orders';
+        case 'HALL_RESERVATION': return '/halls/reservations';
+        case 'TABLE_RESERVATION': return '/tables/reservations';
+        case 'SUBSCRIPTION': return '/partner/subscription';
+        default: return '/';
+    }
+}
+function paymentNotCompletedText(d: object): string {
+    switch (optText(d, 'target')) {
+        case 'TICKET': return `Le paiement pour ${q(text(d, 'title'))} n'a pas abouti. Rien n'a été débité et les places ne sont plus réservées. Vous pouvez réessayer.`;
+        case 'ORDER': {
+            const number = optText(d, 'order_number');
+            return `Le paiement ${number ? `de la commande ${number}` : 'de votre commande'} n'a pas abouti. Rien n'a été débité. Vous pouvez réessayer.`;
+        }
+        case 'HALL_RESERVATION': return 'Le paiement de votre réservation de salle n\'a pas abouti. Rien n\'a été débité. Vous pouvez réessayer.';
+        case 'TABLE_RESERVATION': return 'Le paiement de votre réservation de table n\'a pas abouti. Rien n\'a été débité. Vous pouvez réessayer.';
+        case 'SUBSCRIPTION': return 'Le paiement de votre abonnement n\'a pas abouti. Rien n\'a été débité. Vous pouvez réessayer.';
+        default: return 'Votre paiement n\'a pas abouti. Rien n\'a été débité. Vous pouvez réessayer.';
+    }
+}
+function paymentNotCompletedSms(d: object): string {
+    switch (optText(d, 'target')) {
+        case 'ORDER': return optText(d, 'order_number') ? `pour la commande ${smsVar(text(d, 'order_number'), 20)}` : 'pour votre commande';
+        case 'HALL_RESERVATION': return 'pour votre réservation de salle';
+        case 'TABLE_RESERVATION': return 'pour votre réservation de table';
+        case 'SUBSCRIPTION': return 'pour votre abonnement';
+        default: return 'de votre paiement';
+    }
+}
 /** Finition 5 : les billets du compte pour un événement (achat, invitation, rappel, annulation, remboursement) ; sans
  * événement dans les données (ligne ancienne), l'historique : un lien ne fait jamais échouer l'envoi d'un avis. */
 const eventTicketsPath = (d: object): string => (optText(d, 'event_id') ? `/tickets/${ident(d, 'event_id')}` : '/tickets?tab=historique');
@@ -835,8 +887,10 @@ const CATALOG = {
     // billet (le transfert le renouvelle) et date dans l'in-app ; sans numéro (ligne d'avant la migration), texte du
     // lot 6. Aucun montant ni prix.
     TRANSFER_RECEIVED: define('TRANSFER_RECEIVED', {
-        label: 'Billet reçu', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', inAppType: 'TICKET_TRANSFER',
+        // Avis phase 2 (2a, B1) : + SMS (étape importante ; part la nuit)
+        label: 'Billet reçu', channels: ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', inAppType: 'TICKET_TRANSFER',
         link: ticketPath,
+        sms: (d, ctx) => `${SMS_PREFIX}le billet ${smsVar(text(d, 'title'), 30)} est dans vos billets, avec un nouveau numéro. ${appLink(ctx, '/tickets')}`,
         inApp: (d) => {
             const number = optText(d, 'ticket_number');
             return {
@@ -906,15 +960,19 @@ const CATALOG = {
         sample: { ...SAMPLE_EVENT, public_notice: 'Intempéries annoncées sur Dakar.', refund_mode: 'AUTO' },
     }),
     EVENT_SUSPENDED_HOLDER: define('EVENT_SUSPENDED_HOLDER', {
-        label: 'Suspension d’un événement (porteurs)', family: 'OPTIONAL', topic: 'EVENT_UPDATES', channels: ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], audience: 'CLIENT', suspendedPolicy: 'BLOCK',
-        inAppType: 'EVENT_STATUS', link: eventTicketsPath, // carte B3 (25/11) : « Mes billets », la fiche suspendue est neutre
+        // Avis phase 2 (2a, B13 ; décision D5 du 27/11) : indispensable, plus de préférence ; reporté la nuit sauf événement à
+        // moins de 12 h (notif_event_soon)
+        label: 'Suspension d’un événement (porteurs)', channels: ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', night: 'DEFER',
+        // Avis phase 2 (2b, A1) : titulaire d'une table sans billet → « Ma table » (myTablePath retombe sur « Mes billets » sinon)
+        inAppType: 'EVENT_STATUS', link: myTablePath, // carte B3 (25/11) : « Mes billets », la fiche suspendue est neutre
         inApp: (d) => ({ title: 'Événement suspendu', content: `${q(text(d, 'title'))} est suspendu pour le moment. Vos billets restent valables, vous serez prévenu de la suite.` }),
         sms: (d) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 30)} est suspendu pour le moment. Vos billets restent valables, vous serez prévenu de la suite.`,
         sample: { ...SAMPLE_EVENT },
     }),
     EVENT_REACTIVATED_HOLDER: define('EVENT_REACTIVATED_HOLDER', {
         label: 'Reprise d’un événement (porteurs)', family: 'OPTIONAL', topic: 'EVENT_UPDATES', channels: ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], audience: 'CLIENT', suspendedPolicy: 'BLOCK',
-        inAppType: 'EVENT_STATUS', link: eventPath,
+        // Avis phase 2 (2b, A1) : titulaire d'une table sans billet → « Ma table »
+        inAppType: 'EVENT_STATUS', link: (d) => (optText(d, 'booking_id') ? myTablePath(d) : eventPath(d)),
         inApp: (d) => ({ title: 'Événement de nouveau en ligne', content: `${q(text(d, 'title'))} reprend comme prévu. Vos billets restent valables.` }),
         sms: (d) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 30)} reprend comme prévu. Vos billets restent valables.`,
         sample: { ...SAMPLE_EVENT },
@@ -924,7 +982,8 @@ const CATALOG = {
         label: 'Changement d’un événement', channels: ['IN_APP', 'PUSH', 'SMS', 'EMAIL'], audience: 'CLIENT', suspendedPolicy: 'BLOCK',
         // Contre-vérification du lot 11c-b (T2) : report qui ouvre le remboursement → les billets du compte pour cet
         // événement (/tickets/<événement>, où sont « Me faire rembourser » et, pour le titulaire d'une table, « Ma table »)
-        inAppType: 'EVENT_CHANGE', link: (d) => (refundOpen(d) ? eventTicketsPath(d) : eventPath(d)),
+        // Avis phase 2 (2b, A1) : titulaire d'une table sans billet (booking_id) → « Ma table »
+        inAppType: 'EVENT_CHANGE', link: (d) => (optText(d, 'booking_id') ? myTablePath(d) : refundOpen(d) ? eventTicketsPath(d) : eventPath(d)),
         inApp: eventChangedInApp,
         sms: eventChangedSms,
         sample: { ...SAMPLE_EVENT, changed_fields: ['start_date', 'start_time'], new_start_at: '2026-11-21T21:00:00.000Z' },
@@ -1008,7 +1067,8 @@ const CATALOG = {
     // Lot 9 (9.2, L30) : SMS à l'ancien numéro, sans lien ni compte. Lot 9 bis (11.2 M22, G.49) : + EMAIL au compte
     // (seconde mise en file par account_phone_finalize), fond « Numéro de téléphone modifié », bouton vers le profil.
     PHONE_CHANGED: define('PHONE_CHANGED', {
-        label: 'Numéro de téléphone modifié', channels: ['SMS', 'EMAIL'], audience: 'ANY', suspendedPolicy: 'ALLOW', inAppType: null,
+        // Avis phase 2 (2a, B2) : + cloche et notification au compte (troisième mise en file d'account_phone_finalize)
+        label: 'Numéro de téléphone modifié', channels: ['SMS', 'EMAIL', 'IN_APP', 'PUSH'], audience: 'ANY', suspendedPolicy: 'ALLOW', inAppType: 'SECURITY',
         link: () => '/profile',
         inApp: () => ({
             title: 'Numéro de téléphone modifié',
@@ -1100,7 +1160,9 @@ const CATALOG = {
         sample: { ...SAMPLE_EVENT },
     }),
     NEW_ORDER: define('NEW_ORDER', {
-        label: 'Nouvelle commande', family: 'OPTIONAL', topic: 'PRO_ACTIVITY', channels: ['IN_APP'], audience: 'PARTNER', suspendedPolicy: 'BLOCK',
+        // Avis phase 2 (2a, B14) : + notification du téléphone, même regroupement de 15 minutes, toujours désactivable ; sans email
+        // (exception à G.50 : un email toutes les 15 minutes serait de trop)
+        label: 'Nouvelle commande', family: 'OPTIONAL', topic: 'PRO_ACTIVITY', channels: ['IN_APP', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'BLOCK',
         inAppType: 'SALES', link: (d) => partnerEventPath(d, 'ventes'),
         // Finition 4 (point 2) : cloche groupée toutes les 15 minutes (order_count commandes depuis since) ; pas de push : un type
         // facultatif qui a le push doit avoir l'email (G.50), un email toutes les 15 minutes serait de trop
@@ -1146,10 +1208,10 @@ const CATALOG = {
             return {
                 title: 'Écart de caisse',
                 // Design 1c : l'écart en mots, « Il manque … » ou « … de trop »
-                content: `La caisse de ${text(d, 'controller_name')} pour ${q(text(d, 'title'))} est fermée. ${cashGapText(num(d, 'difference'), formatFcfa)}${justification ? ` Justification : ${sentence(justification)}` : ''}`,
+                content: `La caisse de ${personShortName(text(d, 'controller_name'))} pour ${q(text(d, 'title'))} est fermée. ${cashGapText(num(d, 'difference'), formatFcfa)}${justification ? ` Justification : ${sentence(justification)}` : ''}`,
             };
         },
-        sms: (d, ctx) => `${SMS_PREFIX}caisse de ${smsVar(text(d, 'controller_name'), 20)} fermée (${smsVar(text(d, 'title'), 25)}). ${cashGapText(num(d, 'difference'), smsAmount)} ${appLink(ctx, '/partner/events')}`,
+        sms: (d, ctx) => `${SMS_PREFIX}caisse de ${smsVar(personShortName(text(d, 'controller_name')), 20)} fermée (${smsVar(text(d, 'title'), 25)}). ${cashGapText(num(d, 'difference'), smsAmount)} ${appLink(ctx, '/partner/events')}`,
         sample: { ...SAMPLE_EVENT, shift_id: SAMPLE_ID.shift, controller_name: 'Fatou Sow', difference: -2_500, declared: 47_500, justification: 'Erreur de monnaie rendue.' },
     }),
     WITHDRAWAL_PAID: define('WITHDRAWAL_PAID', {
@@ -1257,9 +1319,14 @@ const CATALOG = {
         sample: { partner_id: SAMPLE_ID.partner, plan_id: 'pro', plan: 'Pro', days: 30 },
     }),
     PAYMENT_SUCCESS: define('PAYMENT_SUCCESS', {
-        label: 'Paiement confirmé', channels: ['IN_APP', 'EMAIL', 'PUSH'], audience: 'CLIENT', suspendedPolicy: 'ALLOW', inAppType: 'PAYMENT_SUCCESS',
+        // Avis phase 2 (2a, B5) : + SMS (abonnement : un seul SMS, celui du paiement, pas celui de SUBSCRIPTION_ACTIVATED ;
+        // « confirmé » plutôt que « reçu » : le « ç » est hors GSM-7 et ferait passer le SMS en deux segments)
+        label: 'Paiement confirmé', channels: ['IN_APP', 'EMAIL', 'PUSH', 'SMS'], audience: 'CLIENT', suspendedPolicy: 'ALLOW', inAppType: 'PAYMENT_SUCCESS',
         link: (d) => (field(d, 'payment_target') === 'SUBSCRIPTION' ? '/partner/subscription' : '/orders'),
         inApp: (d) => ({ title: 'Paiement confirmé', content: `Votre paiement de ${money(d, 'amount')} a été validé.` }),
+        sms: (d, ctx) => (field(d, 'payment_target') === 'SUBSCRIPTION'
+            ? `${SMS_PREFIX}paiement de ${smsAmount(num(d, 'amount'))} confirmé pour votre abonnement. Merci. ${appLink(ctx, '/partner/subscription')}`
+            : `${SMS_PREFIX}paiement de ${smsAmount(num(d, 'amount'))} confirmé. Merci. ${appLink(ctx, '/orders')}`),
         sample: { payment_id: SAMPLE_ID.payment, amount: 15_000 },
     }),
     // Lot 10a : parcours de réservation d'une salle (avis mis en file par hall_reserve, hall_payment_confirm,
@@ -2057,8 +2124,10 @@ const CATALOG = {
         sample: { ...ORDER_SAMPLE_DATA, recipient_role: 'COURIER' },
     }),
     ORDER_COURIER_INVITED: define('ORDER_COURIER_INVITED', {
-        label: 'Invitation à livrer', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', night: 'DEFER', inAppType: 'ORDER',
+        // Avis phase 2 (2a, B6) : + SMS (reporté la nuit) ; lien court de la liste des invitations (l'identifiant ne tient pas)
+        label: 'Invitation à livrer', channels: ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', night: 'DEFER', inAppType: 'ORDER',
         link: (d) => `/courier/invitations/${ident(d, 'invitation_id')}`,
+        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(optText(d, 'partner_name') ?? 'un établissement', 40)} vous invite à livrer ses commandes. Répondez : ${appLink(ctx, '/courier/invitations')}`,
         inApp: (d) => {
             const name = optText(d, 'partner_name');
             return {
@@ -2295,7 +2364,7 @@ const CATALOG = {
     // Lot 12c : produit « à vérifier » (un mot de la liste dans son nom, sa description ou un supplément) : administrateurs
     // qui ont partners.validate, cloche et email ; décision envoyée à la partenaire (cloche, notification du téléphone, email)
     ADMIN_PRODUCT_REVIEW: define('ADMIN_PRODUCT_REVIEW', {
-        label: 'Produit à vérifier', channels: ['IN_APP', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', night: 'DEFER', adminPermission: 'partners.validate', inAppType: 'ADMIN_REVIEW',
+        label: 'Produit à vérifier', channels: ['IN_APP', 'EMAIL', 'PUSH'] /* avis phase 2 (2d) : + notification */, audience: 'ADMIN', suspendedPolicy: 'BLOCK', night: 'DEFER', adminPermission: 'partners.validate', inAppType: 'ADMIN_REVIEW',
         link: (d) => `/admin/products?produit=${ident(d, 'product_id')}`,
         inApp: (d) => {
             const words = Array.isArray(field(d, 'words')) ? (field(d, 'words') as unknown[]).filter((w): w is string => typeof w === 'string') : [];
@@ -2363,7 +2432,7 @@ const CATALOG = {
     // Contre-vérification du lot 12c (T3) : revue groupée des produits déjà enregistrés (liste des mots changée, catégorie
     // renommée, mise à jour) : un seul avis aux administrateurs partners.validate
     ADMIN_PRODUCTS_REVIEW_BATCH: define('ADMIN_PRODUCTS_REVIEW_BATCH', {
-        label: 'Produits déjà en vente à vérifier', channels: ['IN_APP', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', night: 'DEFER', adminPermission: 'partners.validate', inAppType: 'ADMIN_REVIEW',
+        label: 'Produits déjà en vente à vérifier', channels: ['IN_APP', 'EMAIL', 'PUSH'] /* avis phase 2 (2d) : + notification */, audience: 'ADMIN', suspendedPolicy: 'BLOCK', night: 'DEFER', adminPermission: 'partners.validate', inAppType: 'ADMIN_REVIEW',
         link: () => '/admin/products',
         inApp: (d) => {
             const n = count(d, 'count');
@@ -2472,7 +2541,7 @@ const CATALOG = {
         sample: { cashout_id: SAMPLE_ID.cashout, amount: 25_000 },
     }),
     ADMIN_WITHDRAWAL_REJECTED: define('ADMIN_WITHDRAWAL_REJECTED', {
-        label: 'Retrait refusé par l’opérateur', channels: ['IN_APP', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'refunds.manage', inAppType: 'CASHOUT_ALERT',
+        label: 'Retrait refusé par l’opérateur', channels: ['IN_APP', 'EMAIL', 'PUSH'] /* avis phase 2 (2d) : + notification, reportée la nuit (contre-vérification, observation 5) */, audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'refunds.manage', inAppType: 'CASHOUT_ALERT', night: 'DEFER',
         link: () => '/admin/finance#du-aux-partenaires',
         // Finition 4 (point 5, E-33) : variante « constaté non versé » (not_paid), jamais « refusé par l'opérateur »
         inApp: (d) => (field(d, 'not_paid') === true
@@ -2481,7 +2550,7 @@ const CATALOG = {
         sample: { cashout_id: SAMPLE_ID.cashout, amount: 25_000 },
     }),
     ADMIN_FINANCE_DEBT: define('ADMIN_FINANCE_DEBT', {
-        label: 'Créance sur un compte', channels: ['IN_APP', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'payments.read', inAppType: 'FINANCE_ALERT',
+        label: 'Créance sur un compte', channels: ['IN_APP', 'EMAIL', 'PUSH'] /* avis phase 2 (2d) : + notification, reportée la nuit (contre-vérification, observation 5) */, audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'payments.read', inAppType: 'FINANCE_ALERT', night: 'DEFER',
         link: () => '/admin/finance#creances',
         inApp: (d) => {
             const kind = optText(d, 'account_kind');
@@ -2494,7 +2563,8 @@ const CATALOG = {
         sample: { debt_id: SAMPLE_ID.debt, amount: 5_000, debt: 3_000, account_kind: 'ORGANISATEUR', entry_type: 'REFUND_DEBIT' },
     }),
     ADMIN_NOTIFICATION_FAILED: define('ADMIN_NOTIFICATION_FAILED', {
-        label: 'Envoi en échec', channels: ['IN_APP', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'notifications.read', inAppType: 'NOTIFICATION_ALERT',
+        label: 'Envoi en échec', channels: ['IN_APP', 'EMAIL', 'PUSH'], night: 'DEFER', // avis phase 2 (2a, B11) : + notification, reportée la nuit
+        audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'notifications.read', inAppType: 'NOTIFICATION_ALERT',
         link: (d) => `/admin/notifications/${ident(d, 'outbox_id')}`,
         inApp: (d) => {
             const attempts = optNum(d, 'attempts');
@@ -2507,7 +2577,8 @@ const CATALOG = {
     }),
     // Lot 9 bis (11.2 M6, R31) : réémis par notification_daily_checks, compte les SMS indispensables du jour.
     ADMIN_SMS_DAILY_THRESHOLD: define('ADMIN_SMS_DAILY_THRESHOLD', {
-        label: 'Volume de SMS indispensables élevé', channels: ['IN_APP', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'notifications.read', inAppType: 'SMS_DAILY_THRESHOLD',
+        label: 'Volume de SMS indispensables élevé', channels: ['IN_APP', 'EMAIL', 'PUSH'], night: 'DEFER', // avis phase 2 (2a, B11) : + notification, reportée la nuit
+        audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'notifications.read', inAppType: 'SMS_DAILY_THRESHOLD',
         link: () => '/admin/notifications',
         inApp: (d) => ({
             title: 'Volume de SMS indispensables élevé',
@@ -2518,7 +2589,7 @@ const CATALOG = {
         sample: { day: '2026-11-02', count: 2_150, threshold: 2_000 },
     }),
     ADMIN_SMS_CAP_GLOBAL: define('ADMIN_SMS_CAP_GLOBAL', {
-        label: 'Plafond de SMS atteint', channels: ['IN_APP', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'notifications.read', inAppType: 'SMS_DAILY_CAP_REACHED',
+        label: 'Plafond de SMS atteint', channels: ['IN_APP', 'EMAIL', 'PUSH'] /* avis phase 2 (2d) : + notification, reportée la nuit (contre-vérification, observation 5) */, audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'notifications.read', inAppType: 'SMS_DAILY_CAP_REACHED', night: 'DEFER',
         link: () => '/admin/notifications',
         inApp: (d) => ({
             title: 'Plafond de SMS atteint : codes bloqués',
@@ -2528,7 +2599,7 @@ const CATALOG = {
         sample: { day: '2026-11-02', cap: 1_000 },
     }),
     ADMIN_SMS_CAP_NON_OTP: define('ADMIN_SMS_CAP_NON_OTP', {
-        label: 'Quota de SMS hors codes atteint', channels: ['IN_APP', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'notifications.read', inAppType: 'SMS_NON_OTP_SHARE_REACHED',
+        label: 'Quota de SMS hors codes atteint', channels: ['IN_APP', 'EMAIL', 'PUSH'] /* avis phase 2 (2d) : + notification, reportée la nuit (contre-vérification, observation 5) */, audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'notifications.read', inAppType: 'SMS_NON_OTP_SHARE_REACHED', night: 'DEFER',
         link: () => '/admin/notifications',
         inApp: (d) => ({
             title: 'Quota de SMS hors codes atteint',
@@ -2538,7 +2609,7 @@ const CATALOG = {
     }),
     // Lot 9 quater (A8 : AUD-05) : part quotidienne des codes vers un numéro sans compte (inscriptions) atteinte.
     ADMIN_SMS_CAP_NEW_NUMBERS: define('ADMIN_SMS_CAP_NEW_NUMBERS', {
-        label: 'Codes d’inscription : part du jour atteinte', channels: ['IN_APP', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'notifications.read', inAppType: 'SMS_DAILY_CAP_REACHED',
+        label: 'Codes d’inscription : part du jour atteinte', channels: ['IN_APP', 'EMAIL', 'PUSH'] /* avis phase 2 (2d) : + notification, reportée la nuit (contre-vérification, observation 5) */, audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'notifications.read', inAppType: 'SMS_DAILY_CAP_REACHED', night: 'DEFER',
         link: () => '/admin/notifications',
         inApp: (d) => ({
             title: 'Codes d’inscription : part du jour atteinte',
@@ -2549,7 +2620,8 @@ const CATALOG = {
     // Lot 7 (7.0 a, D15) : alerte à 80 % du budget des SMS optionnels (notif.sms_optional_daily_cap), une fois par
     // jour de Dakar, mise en file par notification_daily_checks.
     ADMIN_SMS_OPTIONAL_80: define('ADMIN_SMS_OPTIONAL_80', {
-        label: 'SMS optionnels à 80 % du plafond', channels: ['IN_APP', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'notifications.read', inAppType: 'SMS_DAILY_THRESHOLD',
+        label: 'SMS optionnels à 80 % du plafond', channels: ['IN_APP', 'EMAIL', 'PUSH'], night: 'DEFER', // avis phase 2 (2a, B11) : + notification, reportée la nuit
+        audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'notifications.read', inAppType: 'SMS_DAILY_THRESHOLD',
         link: () => '/admin/notifications',
         inApp: (d) => ({
             title: 'SMS optionnels : 80 % du plafond',
@@ -2560,7 +2632,8 @@ const CATALOG = {
     // Lot 7 (7.0 a, D16) : prévision de la veille, mise en file par notification_reminders_schedule quand les rappels
     // SMS prévus pour le lendemain dépassent le budget optionnel restant de ce jour.
     ADMIN_SMS_FORECAST: define('ADMIN_SMS_FORECAST', {
-        label: 'Rappels de demain au-delà du budget SMS', channels: ['IN_APP', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'notifications.read', inAppType: 'SMS_DAILY_THRESHOLD',
+        label: 'Rappels de demain au-delà du budget SMS', channels: ['IN_APP', 'EMAIL', 'PUSH'], night: 'DEFER', // avis phase 2 (2a, B11) : + notification, reportée la nuit
+        audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'notifications.read', inAppType: 'SMS_DAILY_THRESHOLD',
         link: () => '/admin/notifications',
         inApp: (d) => ({
             title: 'Budget SMS de demain insuffisant',
@@ -2662,7 +2735,7 @@ const CATALOG = {
     // N6 (R3, X10) : porteurs d'un événement suspendu puis clos par l'administration, sans motif.
     EVENT_CLOSED_HOLDER: define('EVENT_CLOSED_HOLDER', {
         label: 'Clôture d’un événement suspendu (porteurs)', channels: ['IN_APP', 'SMS', 'EMAIL', 'PUSH'], audience: 'CLIENT', suspendedPolicy: 'ALLOW', inAppType: 'EVENT_STATUS',
-        link: eventTicketsPath,
+        link: myTablePath, // avis phase 2 (2b, A1) : « Ma table » pour le titulaire d'une table sans billet, sinon « Mes billets »
         inApp: (d) => ({
             title: 'Événement clos',
             content: `${q(text(d, 'title'))} est clos par l'équipe Event Village après sa suspension. Il n'est pas annulé : aucun remboursement automatique.`,
@@ -2764,10 +2837,10 @@ const CATALOG = {
         label: 'Invitation de contrôleur acceptée', channels: ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], audience: 'PARTNER', suspendedPolicy: 'BLOCK', inAppType: 'CONTROLLER',
         night: 'DEFER',
         link: () => '/partner/team',
-        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(text(d, 'controller_name'), 18)} a accepté de scanner les billets à vos entrées. Choisissez sa porte : ${appLink(ctx, '/partner/team')}`,
+        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(personShortName(text(d, 'controller_name')), 18)} a accepté de scanner les billets à vos entrées. Choisissez sa porte : ${appLink(ctx, '/partner/team')}`,
         inApp: (d) => ({
             title: 'Invitation acceptée',
-            content: `${text(d, 'controller_name')} a accepté votre invitation à contrôler l'entrée de ${invitedEventsClause(d)}. Choisissez sa porte et les espèces dans votre équipe.`,
+            content: `${personShortName(text(d, 'controller_name'))} a accepté votre invitation à contrôler l'entrée de ${invitedEventsClause(d)}. Choisissez sa porte et les espèces dans votre équipe.`,
         }),
         sample: { ...SAMPLE_TEAM_NOTICE, controller_name: 'Aminata Fall' },
     }),
@@ -2799,10 +2872,10 @@ const CATALOG = {
         label: 'Contrôleur devenu administrateur', channels: ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], audience: 'PARTNER', suspendedPolicy: 'BLOCK', inAppType: 'CONTROLLER',
         night: 'DEFER',
         link: () => '/partner/team',
-        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(text(d, 'controller_name'), 18)} ne fait plus partie de votre équipe d'entrée. Invitez une autre personne : ${appLink(ctx, '/partner/team')}`,
+        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(personShortName(text(d, 'controller_name')), 18)} ne fait plus partie de votre équipe d'entrée. Invitez une autre personne : ${appLink(ctx, '/partner/team')}`,
         inApp: (d) => ({
             title: 'Contrôleur retiré de votre équipe',
-            content: `${text(d, 'controller_name')} ne fait plus partie de votre équipe : son compte est devenu un compte d'administration Event Village. Invitez une autre personne pour vos entrées.`,
+            content: `${personShortName(text(d, 'controller_name'))} ne fait plus partie de votre équipe : son compte est devenu un compte d'administration Event Village. Invitez une autre personne pour vos entrées.`,
         }),
         sample: { controller_name: 'Aminata Fall' },
     }),
@@ -2825,7 +2898,8 @@ const CATALOG = {
     }),
     // N14 (R15) : admins events.read, annulation par l'organisateur, motif interne.
     ADMIN_EVENT_CANCELLED: define('ADMIN_EVENT_CANCELLED', {
-        label: 'Événement annulé par l’organisateur', channels: ['IN_APP', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'events.read', inAppType: 'EVENT_STATUS',
+        label: 'Événement annulé par l’organisateur', channels: ['IN_APP', 'EMAIL', 'PUSH'], night: 'DEFER', // avis phase 2 (2a, B11) : + notification, reportée la nuit
+        audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'events.read', inAppType: 'EVENT_STATUS',
         link: (d) => `/admin/events/${ident(d, 'event_id')}`,
         inApp: (d) => {
             const company = optText(d, 'company');
@@ -2925,7 +2999,8 @@ const CATALOG = {
     // N21 (R18) : titre, affiche, lieu, date changés ou catégorie ajoutée après validation ; events.read.
     // Lot 9 ter (M1, 9t.10) : prix ou canaux de vente d'une catégorie changés (parties PRICE et CHANNELS).
     ADMIN_EVENT_CHANGED: define('ADMIN_EVENT_CHANGED', {
-        label: 'Événement modifié après validation', channels: ['IN_APP', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'events.read', inAppType: 'ADMIN_REVIEW',
+        label: 'Événement modifié après validation', channels: ['IN_APP', 'EMAIL', 'PUSH'], night: 'DEFER', // avis phase 2 (2a, B11) : + notification, reportée la nuit
+        audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'events.read', inAppType: 'ADMIN_REVIEW',
         link: (d) => `/admin/events/${ident(d, 'event_id')}`,
         inApp: (d) => {
             const company = optText(d, 'company');
@@ -2986,7 +3061,8 @@ const CATALOG = {
     }),
     // N2 (9t.10, R95) : publication par l'organisatrice d'un événement validé ; events.read.
     ADMIN_EVENT_PUBLISHED: define('ADMIN_EVENT_PUBLISHED', {
-        label: 'Événement publié par l’organisateur', channels: ['IN_APP', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'events.read', inAppType: 'ADMIN_REVIEW',
+        label: 'Événement publié par l’organisateur', channels: ['IN_APP', 'EMAIL', 'PUSH'], night: 'DEFER', // avis phase 2 (2a, B11) : + notification, reportée la nuit
+        audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'events.read', inAppType: 'ADMIN_REVIEW',
         link: (d) => `/admin/events/${ident(d, 'event_id')}`,
         inApp: (d) => {
             const company = optText(d, 'company');
@@ -2999,7 +3075,8 @@ const CATALOG = {
     }),
     // N3 (9t.10, R95) : soumission retirée de la validation par l'organisatrice ; events.read.
     ADMIN_EVENT_WITHDRAWN: define('ADMIN_EVENT_WITHDRAWN', {
-        label: 'Soumission retirée par l’organisateur', channels: ['IN_APP', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'events.read', inAppType: 'ADMIN_REVIEW',
+        label: 'Soumission retirée par l’organisateur', channels: ['IN_APP', 'EMAIL', 'PUSH'], night: 'DEFER', // avis phase 2 (2a, B11) : + notification, reportée la nuit
+        audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'events.read', inAppType: 'ADMIN_REVIEW',
         link: (d) => `/admin/events/${ident(d, 'event_id')}`,
         inApp: (d) => {
             const company = optText(d, 'company');
@@ -3033,11 +3110,21 @@ const CATALOG = {
         sms: (d, ctx) => adminReviewSms(d, ctx),
         sample: { partner_count: 1, event_count: 0, company: 'Association culturelle Sabar Events Dakar Plateau' },
     }),
+    // Lot « Avis », phase 2 (2d, B9 ; migration 20261230000004) : un SMS regroupé par heure et par administrateur pour l'argent
+    // à vérifier, compté depuis les alertes de la cloche (déclencheur sur la boîte d'envoi) ; reporté la nuit.
+    ADMIN_MONEY_SMS: define('ADMIN_MONEY_SMS', {
+        label: 'SMS aux administrateurs : argent à vérifier', channels: ['SMS'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', inAppType: null,
+        night: 'DEFER',
+        link: () => '/admin/finance',
+        sms: (d, ctx) => adminMoneySms(d, ctx),
+        sample: { resume_count: 2, uncertain_count: 1, duplicate_count: 1, debt_count: 1 },
+    }),
     // Lot 9 quinquies (A1 : AUTH-01) : 10e échec de mot de passe en 15 minutes, une fois par jour. SMS de la consigne
     // ramené à 160 septets avec l'URL de 27 caractères : « plusieurs connexions ont échoué » (au lieu de « plusieurs
     // essais de connexion ont échoué », 169 septets, deux segments).
     ACCOUNT_LOGIN_FAILURES: define('ACCOUNT_LOGIN_FAILURES', {
-        label: 'Essais de connexion échoués', channels: ['SMS', 'EMAIL'], audience: 'ANY', suspendedPolicy: 'BLOCK', inAppType: null,
+        // Avis phase 2 (2a, B4) : + cloche et notification
+        label: 'Essais de connexion échoués', channels: ['SMS', 'EMAIL', 'IN_APP', 'PUSH'], audience: 'ANY', suspendedPolicy: 'BLOCK', inAppType: 'SECURITY',
         link: () => '/forgot-password',
         inApp: () => ({
             title: 'Essais de connexion échoués',
@@ -3049,7 +3136,8 @@ const CATALOG = {
     // Lot 9 quinquies (C2 : AUTH-09) : SMS indispensable au numéro du compte (texte du chef de projet) et email de
     // confirmation à l'adresse désormais vérifiée ; l'adresse n'est jamais écrite dans le SMS.
     EMAIL_ADDED: define('EMAIL_ADDED', {
-        label: 'Adresse email ajoutée au compte', channels: ['SMS', 'EMAIL'], audience: 'ANY', suspendedPolicy: 'BLOCK', inAppType: null,
+        // Avis phase 2 (2a, B3) : + cloche et notification
+        label: 'Adresse email ajoutée au compte', channels: ['SMS', 'EMAIL', 'IN_APP', 'PUSH'], audience: 'ANY', suspendedPolicy: 'BLOCK', inAppType: 'SECURITY',
         link: () => '/aide',
         inApp: () => ({
             title: 'Adresse email ajoutée',
@@ -3074,7 +3162,8 @@ const CATALOG = {
     // Finition 3d (point 3) : un compte devient SUPERADMIN ; alerte (SMS et cloche) à chaque SUPERADMIN actif, l'auteur
     // compris. Pire cas : deux noms tronqués à 25 caractères, 152 septets, un segment GSM-7.
     SUPERADMIN_PROMOTED: define('SUPERADMIN_PROMOTED', {
-        label: 'Nouveau super-administrateur (alerte)', channels: ['IN_APP', 'SMS', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'ALLOW', inAppType: 'SECURITY',
+        label: 'Nouveau super-administrateur (alerte)', channels: ['IN_APP', 'SMS', 'EMAIL', 'PUSH'], // avis phase 2 (2a, B12) : + notification
+        audience: 'ADMIN', suspendedPolicy: 'ALLOW', inAppType: 'SECURITY',
         link: () => '/admin/users',
         inApp: (d) => ({
             title: 'Nouveau super-administrateur',
@@ -3086,7 +3175,8 @@ const CATALOG = {
     }),
     // Finition 3d (point 2c) : un code de secours a servi (SMS à l'ancien numéro, écrit dans la ligne d'envoi ; email).
     ADMIN_BACKUP_CODE_USED: define('ADMIN_BACKUP_CODE_USED', {
-        label: 'Code de secours utilisé (alerte)', channels: ['SMS', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'ALLOW', inAppType: null,
+        // Avis phase 2 (2a, B12) : + cloche et notification au compte (sécurité : part la nuit)
+        label: 'Code de secours utilisé (alerte)', channels: ['SMS', 'EMAIL', 'IN_APP', 'PUSH'], audience: 'ADMIN', suspendedPolicy: 'ALLOW', inAppType: 'SECURITY',
         link: () => '/admin/securite',
         inApp: (d) => ({
             title: 'Code de secours utilisé',
@@ -3115,7 +3205,8 @@ const CATALOG = {
     }),
     // Finition 3d (points 2a et 2c) : SMS au NOUVEAU numéro et cloche au compte
     ADMIN_PHONE_CONFIRMED: define('ADMIN_PHONE_CONFIRMED', {
-        label: 'Numéro d’un administrateur confirmé (nouveau numéro)', channels: ['IN_APP', 'SMS', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'ALLOW', inAppType: 'SECURITY',
+        label: 'Numéro d’un administrateur confirmé (nouveau numéro)', channels: ['IN_APP', 'SMS', 'EMAIL', 'PUSH'], // avis phase 2 (2a, B12) : + notification
+        audience: 'ADMIN', suspendedPolicy: 'ALLOW', inAppType: 'SECURITY',
         link: () => '/profile',
         inApp: (d) => ({
             title: 'Numéro de téléphone changé',
@@ -3221,12 +3312,134 @@ const CATALOG = {
         },
         sample: { ...SAMPLE_EVENT, ticket_count: 3, amount: 15_000, since: '2026-11-14T14:05:00.000Z' },
     }),
+
+    // ── Lot « Avis », phase 2 (2c) : avis nouveaux simples (migration 20261230000002) ──
+    // A2 : accusé d'une demande de retrait (sécurité : part la nuit ; SMS dû à 2 minutes, annulé si le retrait est déjà versé).
+    WITHDRAWAL_REQUESTED: define('WITHDRAWAL_REQUESTED', {
+        label: 'Demande de retrait enregistrée', channels: ['IN_APP', 'SMS', 'EMAIL', 'PUSH'], audience: 'ANY', suspendedPolicy: 'ALLOW', inAppType: 'WITHDRAWAL_REQUESTED',
+        link: withdrawalPath,
+        inApp: (d) => ({
+            title: 'Demande de retrait enregistrée',
+            content: `Votre demande de retrait de ${money(d, 'amount')} vers ${withdrawalTarget(d)} est enregistrée. Vous serez prévenu dès qu'elle sera versée. Si ce n'est pas vous, ouvrez la page Aide tout de suite.`,
+        }),
+        sms: (d, ctx) => `${SMS_PREFIX}demande de retrait de ${smsAmount(num(d, 'amount'))} vers ${withdrawalTargetSms(d)} enregistrée. Pas vous ? Ouvrez l'aide : ${appLink(ctx, '/aide')}`,
+        sample: { ...SAMPLE_MONEY, withdrawal_id: SAMPLE_ID.transfer, method: 'MOBILE_MONEY' },
+    }),
+    // A5 : dossier complété après un refus, accusé à la partenaire (petite étape : cloche et notification).
+    PARTNER_RESUBMITTED_ACK: define('PARTNER_RESUBMITTED_ACK', {
+        label: 'Dossier complété envoyé', channels: ['IN_APP', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'BLOCK', inAppType: 'KYC', night: 'DEFER',
+        link: () => '/partner/dashboard',
+        inApp: () => ({ title: 'Dossier envoyé', content: 'Votre dossier complété est envoyé à l\'équipe Event Village. Vous recevrez la réponse ici et par SMS.' }),
+        sample: { partner_id: SAMPLE_ID.partner, company: 'Sabar Events' },
+    }),
+    // A8 : écart de caisse validé, avis au contrôleur (petite étape).
+    SHIFT_DISCREPANCY_VALIDATED: define('SHIFT_DISCREPANCY_VALIDATED', {
+        label: 'Caisse validée', channels: ['IN_APP', 'PUSH'], audience: 'CONTROLLER', suspendedPolicy: 'BLOCK', inAppType: 'CONTROLLER', night: 'DEFER',
+        link: () => '/controller/scanner',
+        inApp: (d) => ({
+            title: 'Caisse validée',
+            content: `${optText(d, 'by') === 'ADMIN' ? 'L\'équipe Event Village' : 'L\'organisateur'} a validé votre caisse de ${q(text(d, 'title'))}.`,
+        }),
+        sample: { ...SAMPLE_EVENT, shift_id: SAMPLE_ID.shift, by: 'PARTNER' },
+    }),
+    // A9 : porte ou droit d'encaisser changé après l'affectation (petite étape, urgente à moins de 12 h du début).
+    CONTROLLER_POST_CHANGED: define('CONTROLLER_POST_CHANGED', {
+        label: 'Poste du contrôleur modifié', channels: ['IN_APP', 'PUSH'], audience: 'CONTROLLER', suspendedPolicy: 'BLOCK', inAppType: 'CONTROLLER', night: 'DEFER',
+        link: () => '/controller/scanner',
+        inApp: (d) => {
+            const changes = strings(d, 'changes');
+            const parts: string[] = [];
+            if (changes.includes('GATE')) {
+                const gate = optText(d, 'gate_name');
+                parts.push(gate ? `votre porte est maintenant ${q(gate)}` : 'vous pouvez contrôler à toutes les portes');
+            }
+            if (changes.includes('CASH')) parts.push(bool(d, 'can_accept_cash') ? 'vous pouvez maintenant encaisser en espèces' : 'vous ne pouvez plus encaisser en espèces');
+            if (parts.length === 0) throw new TemplateDataError('changes', 'ne contient ni GATE ni CASH');
+            return { title: 'Votre poste a changé', content: `Pour ${q(text(d, 'title'))} : ${parts.join(' ; ')}.` };
+        },
+        sample: { ...SAMPLE_EVENT, assignment_id: SAMPLE_ID.assignment, gate_name: 'Porte Nord', can_accept_cash: true, changes: ['GATE', 'CASH'] },
+    }),
+    // A10 : bienvenue après l'inscription (mise en file par la route d'inscription seulement ; petite étape).
+    ACCOUNT_WELCOME: define('ACCOUNT_WELCOME', {
+        label: 'Bienvenue après l’inscription', channels: ['IN_APP', 'PUSH'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', inAppType: 'WELCOME', night: 'DEFER',
+        link: () => '/',
+        inApp: () => ({ title: 'Bienvenue sur Event Village', content: 'Votre compte est prêt. Retrouvez vos billets, réservations et commandes ici.' }),
+        sample: {},
+    }),
+
+    // ── Lot « Avis », phase 2 (2f, 2g, D8 ; migration 20261230000005) ──
+    // D2 : filleul inscrit (petite étape, jamais le nom ni le numéro du filleul).
+    // Lot 13c-1 : variante d'une prestataire inscrite avec le lien « Inviter un prestataire » (kind PROVIDER, migration
+    // 20270110000002) ; texte du client du 28/11, jamais le nom de la prestataire.
+    REFERRAL_SIGNUP: define('REFERRAL_SIGNUP', {
+        label: 'Nouveau filleul', channels: ['IN_APP', 'PUSH'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', inAppType: 'REFERRAL', night: 'DEFER',
+        link: () => '/wallet',
+        inApp: (d) => (optText(d, 'kind') === 'PROVIDER'
+            ? { title: 'Nouveau filleul prestataire', content: 'Un prestataire s\'est inscrit avec votre lien. Vous gagnerez une commission sur ses ventes dès la validation de son dossier.' }
+            : { title: 'Nouveau filleul', content: 'Une personne s\'est inscrite avec votre code de parrainage. Vous gagnerez une commission sur ses achats.' }),
+        sample: {},
+    }),
+    // Lot 13c-1 : dossier d'une prestataire invitée validé (petite étape : cloche et notification ; jamais son nom).
+    REFERRAL_PROVIDER_VALIDATED: define('REFERRAL_PROVIDER_VALIDATED', {
+        label: 'Prestataire invité validé', channels: ['IN_APP', 'PUSH'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', inAppType: 'REFERRAL', night: 'DEFER',
+        link: () => '/wallet',
+        inApp: () => ({ title: 'Prestataire invité validé', content: 'Le dossier du prestataire que vous avez invité est validé. Vous gagnez désormais une commission sur ses ventes en ligne.' }),
+        sample: {},
+    }),
+    // D2 : commissions gagnées la veille, regroupées une fois par jour à 9 h (petite étape).
+    REFERRAL_EARNED: define('REFERRAL_EARNED', {
+        label: 'Commissions de parrainage de la veille', channels: ['IN_APP', 'PUSH'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', inAppType: 'REFERRAL', night: 'DEFER',
+        link: () => '/wallet',
+        inApp: (d) => {
+            const n = count(d, 'count');
+            const days = count(d, 'days');
+            return {
+                title: 'Commissions de la veille',
+                content: n > 1
+                    ? `Hier, vous avez gagné ${n} commissions, ${money(d, 'amount')} en tout. Elles seront disponibles dans ${plural(days, 'jour', 'jours')}.`
+                    : `Hier, vous avez gagné une commission de ${money(d, 'amount')}. Elle sera disponible dans ${plural(days, 'jour', 'jours')}.`,
+            };
+        },
+        sample: { day: '2026-11-13', count: 3, amount: 4_500, days: 7 },
+    }),
+    // D2 : commissions devenues disponibles (étape importante, regroupées par jour, parties à 9 h).
+    REFERRAL_AVAILABLE: define('REFERRAL_AVAILABLE', {
+        label: 'Commissions de parrainage disponibles', channels: ['IN_APP', 'SMS', 'EMAIL', 'PUSH'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', inAppType: 'REFERRAL', night: 'DEFER',
+        link: () => '/wallet',
+        inApp: (d) => ({ title: 'Commissions disponibles', content: `${money(d, 'amount')} de commissions de parrainage peuvent maintenant être retirés.` }),
+        sms: (d, ctx) => `${SMS_PREFIX}${smsAmount(num(d, 'amount'))} de commissions de parrainage sont disponibles. Retirez-les : ${appLink(ctx, '/wallet')}`,
+        sample: { day: '2026-11-14', amount: 4_500 },
+    }),
+    // D1 : paiement non abouti (échoué ou expiré), une fois par panier, jamais si un autre paiement du panier a réussi ;
+    // SMS, notification et cloche, sans email (décision du 27/11).
+    PAYMENT_NOT_COMPLETED: define('PAYMENT_NOT_COMPLETED', {
+        label: 'Paiement non abouti', channels: ['IN_APP', 'SMS', 'PUSH'], audience: 'ANY', suspendedPolicy: 'BLOCK', inAppType: 'PAYMENT', night: 'DEFER',
+        link: paymentRetryPath,
+        inApp: (d) => ({ title: 'Paiement non abouti', content: paymentNotCompletedText(d) }),
+        // Lot 9 bis (R74) : une valeur tronquée finit par « ... », jamais « .... »
+        sms: (d, ctx) => (optText(d, 'target') === 'TICKET'
+            ? `${SMS_PREFIX}paiement non abouti, rien n'a été débité. Réessayez : ${appLink(ctx, paymentRetryPath(d))}`
+            : `${SMS_PREFIX}${endWithPeriod(`paiement non abouti ${paymentNotCompletedSms(d)}`)} Rien n'a été débité. Réessayez : ${appLink(ctx, paymentRetryPath(d))}`),
+        sample: { ...SAMPLE_EVENT, payment_id: SAMPLE_ID.payment, target: 'TICKET', amount: 15_000 },
+    }),
+    // D8 : juste avant l'anonymisation d'un compte par l'équipe (SMS et email, envoyés tout de suite ; aucune cloche : le compte
+    // est effacé).
+    ACCOUNT_ANONYMIZATION_NOTICE: define('ACCOUNT_ANONYMIZATION_NOTICE', {
+        label: 'Compte supprimé par l’équipe (avis avant l’effacement)', channels: ['SMS', 'EMAIL'], audience: 'ANY', suspendedPolicy: 'ALLOW', inAppType: null,
+        link: () => '/aide',
+        inApp: () => ({
+            title: 'Votre compte est supprimé',
+            content: 'L\'équipe Event Village supprime votre compte : votre nom, votre numéro et votre adresse vont être effacés. Les paiements passés restent dans les registres comptables, sans votre nom. Pour toute question, ouvrez la page Aide.',
+        }),
+        sms: (_d, ctx) => `${SMS_PREFIX}votre compte est supprimé par l'équipe, vos informations personnelles sont effacées. Une question : ${appLink(ctx, '/aide')}`,
+        sample: {},
+    }),
     OTP_LOGIN: defineSync('OTP_LOGIN', 'Code de connexion'),
     OTP_REGISTER: defineSync('OTP_REGISTER', 'Code d’inscription'),
     OTP_PASSWORD_RESET: defineSync('OTP_PASSWORD_RESET', 'Code de réinitialisation du mot de passe'),
     OTP_WITHDRAWAL: defineSync('OTP_WITHDRAWAL', 'Code de confirmation d’un retrait'),
     OTP_PHONE_CHANGE: defineSync('OTP_PHONE_CHANGE', 'Code de changement de numéro'),
-    OTP_AUTH_HOOK: defineSync('OTP_AUTH_HOOK', 'Code de connexion (Supabase)'),
+    OTP_AUTH_HOOK: defineSync('OTP_AUTH_HOOK', 'Code de connexion (envoyé à la connexion)'),
     CONTROLLER_INVITE: defineSync('CONTROLLER_INVITE', 'Invitation d’un contrôleur'),
     // Lot 9 quinquies (A2, A3)
     ACCOUNT_ACTIVATION: defineSync('ACCOUNT_ACTIVATION', 'Lien d’activation d’un compte créé par un administrateur'),
@@ -3252,9 +3465,11 @@ export function adminReviewSms(d: object, ctx: RenderContext): string {
     // salles validées modifiées, à revoir
     const halls = optNum(d, 'hall_count') ?? 0;
     const changed = optNum(d, 'hall_changed_count') ?? 0;
+    // Avis phase 2 (2d, B8) : produits « à vérifier » (absent des SMS mis en file avant le lot : 0)
+    const products = optNum(d, 'product_count') ?? 0;
     const company = optText(d, 'company');
     const link = appLink(ctx, '/admin/dashboard');
-    if (partners === 1 && events === 0 && venues === 0 && halls === 0 && changed === 0 && company) {
+    if (partners === 1 && events === 0 && venues === 0 && halls === 0 && changed === 0 && products === 0 && company) {
         return `${SMS_PREFIX}nouvelle demande de partenaire "${smsVar(company, 40)}". Vérifiez son dossier : ${link}`;
     }
     const parts: string[] = [];
@@ -3262,13 +3477,37 @@ export function adminReviewSms(d: object, ctx: RenderContext): string {
     if (events > 0) parts.push(`${events} événement(s)`);
     if (venues > 0) parts.push(`${venues} établissement(s)`);
     if (halls > 0) parts.push(`${halls} salle(s)`);
+    if (products > 0) parts.push(`${products} produit(s)`);
     if (parts.length === 0 && changed > 0) return `${SMS_PREFIX}${changed} salle(s) validée(s) modifiée(s) à vérifier : ${link}`;
     if (changed > 0) parts.push(`${changed} salle(s) modifiée(s)`);
-    if (parts.length === 0) throw new TemplateDataError('partner_count', 'event_count, venue_count, hall_count et hall_changed_count à zéro : rien à valider');
-    const detailed = `${SMS_PREFIX}${parts.join(' et ')} attendent votre validation : ${link}`;
+    if (parts.length === 0) throw new TemplateDataError('partner_count', 'event_count, venue_count, hall_count, hall_changed_count et product_count à zéro : rien à valider');
+    // Contre-vérification du lot « Avis », phase 2 (observation 3) : « A, B et C », jamais deux « et »
+    const listed = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} et ${parts[parts.length - 1]}` : parts[0];
+    const detailed = `${SMS_PREFIX}${listed} attendent votre validation : ${link}`;
     // Lot 10b : quatre rubriques peuvent dépasser un segment ; alors le total seul
     if (smsSegments(detailed).segments <= 1) return detailed;
-    return `${SMS_PREFIX}${partners + events + venues + halls + changed} demandes attendent votre validation : ${link}`;
+    return `${SMS_PREFIX}${partners + events + venues + halls + changed + products} demandes attendent votre validation : ${link}`;
+}
+
+/**
+ * Lot « Avis », phase 2 (2d, B9) : SMS regroupé « argent à vérifier » des administrateurs (un par heure au plus), parties à zéro
+ * retirées ; si les quatre parties ne tiennent pas en un SMS, le total seul.
+ */
+export function adminMoneySms(d: object, ctx: RenderContext): string {
+    const resume = optNum(d, 'resume_count') ?? 0;
+    const uncertain = optNum(d, 'uncertain_count') ?? 0;
+    const duplicate = optNum(d, 'duplicate_count') ?? 0;
+    const debt = optNum(d, 'debt_count') ?? 0;
+    const parts: string[] = [];
+    if (resume > 0) parts.push(plural(resume, 'versement à reprendre', 'versements à reprendre'));
+    if (uncertain > 0) parts.push(plural(uncertain, 'incertain', 'incertains'));
+    if (duplicate > 0) parts.push(plural(duplicate, 'double paiement', 'doubles paiements'));
+    if (debt > 0) parts.push(plural(debt, 'créance', 'créances'));
+    if (parts.length === 0) throw new TemplateDataError('resume_count', 'uncertain_count, duplicate_count et debt_count à zéro : rien à vérifier');
+    const link = appLink(ctx, '/admin/finance');
+    const detailed = `${SMS_PREFIX}argent à vérifier : ${parts.join(', ')}. ${link}`;
+    if (smsSegments(detailed).segments <= 1) return detailed;
+    return `${SMS_PREFIX}argent à vérifier : ${resume + uncertain + duplicate + debt} éléments. ${link}`;
 }
 
 /** Lot 11a : nom de l'établissement entre guillemets, sinon « votre établissement ». */
@@ -3510,7 +3749,7 @@ export function catalogTypeLabel(type: unknown): string {
 }
 
 export const CHANNEL_LABELS: Readonly<Record<Channel, string>> = {
-    IN_APP: 'Application', SMS: 'SMS', EMAIL: 'Email', PUSH: 'Notifications push',
+    IN_APP: 'Application', SMS: 'SMS', EMAIL: 'Email', PUSH: 'Notifications du téléphone',
 };
 
 /** Libellé d'un canal ; un canal inconnu donne « Canal inconnu », jamais la valeur brute. */
@@ -3523,7 +3762,7 @@ function channelPhrase(channel: unknown): string {
         case 'IN_APP': return 'dans l\'application';
         case 'SMS': return 'par SMS';
         case 'EMAIL': return 'par email';
-        case 'PUSH': return 'par notification push';
+        case 'PUSH': return 'par notification du téléphone';
         default: return 'sur un canal inconnu';
     }
 }

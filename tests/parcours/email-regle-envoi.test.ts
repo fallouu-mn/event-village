@@ -69,13 +69,21 @@ const CATALOG_TYPES = Object.keys(CATALOG).sort();
  * PRODUCT_REVIEW_DECIDED, et ADMIN_ORDER_REFUND_BLOCKED, SMS qui double ADMIN_REFUND_TO_RETRY et ADMIN_CASHOUT_UNCERTAIN,
  * qui ont déjà leur email.
  */
+// Lot « Avis », phase 2 (ajout signalé au rapport) : petites étapes de la règle du 27/11, cloche et notification du téléphone
+// seulement (dossier complété envoyé, caisse validée, poste changé, bienvenue)
 // Lot 12d (ajout signalé au rapport) : petites étapes des commandes en cloche et notification du téléphone seulement
 // (décision du client du 26-27/11 : « cloche et notification pour les petites étapes »). Correctifs après
 // contre-vérification (modification signalée) : ORDER_ABSENCE_DECIDED_PRO retiré (T4 : il a l'email) ; ORDER_COURIER_AT_DOOR
 // ajouté (« Je suis devant chez vous » : cloche, notification et SMS tout de suite, un email arriverait trop tard)
 const G49_EXCLUDED = new Set(['PUSH_TEST', 'COUNTER_RECEIPT', 'ADMIN_REVIEW_SMS', 'PRODUCT_DECISION_SMS', 'ADMIN_ORDER_REFUND_BLOCKED',
+    'PARTNER_RESUBMITTED_ACK', 'SHIFT_DISCREPANCY_VALIDATED', 'CONTROLLER_POST_CHANGED', 'ACCOUNT_WELCOME',
+    // 2d : SMS regroupé des administrateurs, comme ADMIN_REVIEW_SMS (chaque alerte a déjà son email)
+    'ADMIN_MONEY_SMS',
+    // 2f : petites étapes du parrainage (décision D2) ; 2g : paiement non abouti sans email (décision D1)
+    'REFERRAL_SIGNUP', 'REFERRAL_EARNED', 'PAYMENT_NOT_COMPLETED',
+    // Lot 12d
     'ORDER_COURIER_ANSWERED', 'ORDER_COURIER_REMOVED', 'ORDER_COURIER_RETURN', 'ORDER_CLIENT_ABSENT_PRO',
-    'ORDER_ISSUE_PRO', 'ORDER_ISSUE_CLOSED', 'ORDER_CLOSURE_ORDERS', 'ORDER_PAUSE_ENDED', 'ORDER_COURIER_AT_DOOR']);
+    'ORDER_ISSUE_PRO', 'ORDER_ISSUE_CLOSED', 'ORDER_CLOSURE_ORDERS', 'ORDER_PAUSE_ENDED', 'ORDER_COURIER_AT_DOOR', 'REFERRAL_PROVIDER_VALIDATED']); // lot 13c-1 : dernier type ajouté, petite étape (ajout signalé)
 const CATEGORIES: CategorySpec[] = [{ name: 'Standard', price: 3_000, total: 40, maxPerOrder: 10 }];
 const TRANSFER_ROUTE = '../../app/api/tickets/[id]/transfer/route';
 const TRANSFER_CANCEL_ROUTE = '../../app/api/tickets/transfers/[id]/cancel/route';
@@ -247,6 +255,11 @@ describe('9b.49 G.49 — une ligne EMAIL réellement créée pour un compte vér
 const PREFERENCES_ROUTE = '../../app/api/notifications/preferences/route';
 /** Optionnels qui ont le push et reçoivent EMAIL (contrat 5.50, 11.2 « + EMAIL seul », décision D-E2). */
 const OPTIONAL_WITH_EMAIL = ['EVENT_SUSPENDED_HOLDER', 'EVENT_REACTIVATED_HOLDER', 'REMINDER_H3', 'CONTROLLER_REMINDER'];
+/**
+ * Lot « Avis », phase 2 (B14, exception signalée au rapport) : ventes groupées de l'organisatrice (NEW_ORDER), notification du
+ * téléphone toutes les 15 minutes au plus, sans email (un email toutes les 15 minutes serait de trop ; finition 4, point 2).
+ */
+const G50_EXCLUDED = new Set(['NEW_ORDER']);
 
 /** Préférence posée par la route, comme l'écran (200 exigé). */
 async function setPreference(user: Buyer, topic: string, channel: string, enabled: boolean): Promise<void> {
@@ -290,14 +303,14 @@ function screenSource(rel: string, why: string): string {
 
 describe('9b.50 G.50 — préférences : l’email se règle comme le push, les indispensables ne se coupent pas (G53-9)', () => {
     test('catalogue (sans base) : tout type optionnel qui a le push déclare EMAIL, dont les quatre types de la consigne', () => {
-        const withoutEmail = CATALOG_TYPES.filter((t) => CATALOG[t].family === 'OPTIONAL' && CATALOG[t].channels.includes('PUSH') && !CATALOG[t].channels.includes('EMAIL'));
+        const withoutEmail = CATALOG_TYPES.filter((t) => CATALOG[t].family === 'OPTIONAL' && CATALOG[t].channels.includes('PUSH') && !CATALOG[t].channels.includes('EMAIL') && !G50_EXCLUDED.has(t));
         assert.deepEqual(withoutEmail, [], 'optionnels avec push sans EMAIL (G.50 : « comme le push »)');
         assert.deepEqual(OPTIONAL_WITH_EMAIL.filter((t) => !CATALOG[t]?.channels.includes('EMAIL')), [], 'EVENT_*_HOLDER, REMINDER_H3, CONTROLLER_REMINDER sans EMAIL');
     });
 
     test('registre : tout type optionnel qui a le push déclare EMAIL', async () => {
         const rows = await registry();
-        const withoutEmail = rows.filter((r) => r.family === 'OPTIONAL' && r.channels.includes('PUSH') && !r.channels.includes('EMAIL')).map((r) => r.type);
+        const withoutEmail = rows.filter((r) => r.family === 'OPTIONAL' && r.channels.includes('PUSH') && !r.channels.includes('EMAIL') && !G50_EXCLUDED.has(r.type)).map((r) => r.type);
         assert.deepEqual(withoutEmail, [], 'optionnels avec push sans EMAIL dans le registre (M03)');
     });
 
@@ -309,13 +322,19 @@ describe('9b.50 G.50 — préférences : l’email se règle comme le push, les 
         assert.deepEqual(state(rows.SMS), ['PENDING', null], 'le SMS du rappel n’est pas touché');
     });
 
-    test('EVENT_SUSPENDED_HOLDER : EVENT_UPDATES/EMAIL coupé → EMAIL SKIPPED PREFERENCE_DISABLED ; préférence ouverte → EMAIL en attente', async () => {
+    // Lot « Avis », phase 2 (B13, décision D5 du 27/11 ; modification signalée au rapport) : la suspension devient indispensable ;
+    // le sujet EVENT_UPDATES ne règle plus que la reprise. Avant : EVENT_SUSPENDED_HOLDER coupé par EVENT_UPDATES/EMAIL. Après :
+    // même contrôle sur EVENT_REACTIVATED_HOLDER (toujours facultatif), et la suspension part malgré la préférence coupée.
+    test('EVENT_REACTIVATED_HOLDER : EVENT_UPDATES/EMAIL coupé → EMAIL SKIPPED PREFERENCE_DISABLED ; préférence ouverte → EMAIL en attente ; EVENT_SUSPENDED_HOLDER indispensable', async () => {
         const off = await verifiedAccount('pref-off');
         await setPreference(off, 'EVENT_UPDATES', 'EMAIL', false);
-        assert.deepEqual(state((await enqueueRolledBack('EVENT_SUSPENDED_HOLDER', off.userId)).EMAIL), ['SKIPPED', 'PREFERENCE_DISABLED'],
+        assert.deepEqual(state((await enqueueRolledBack('EVENT_REACTIVATED_HOLDER', off.userId)).EMAIL), ['SKIPPED', 'PREFERENCE_DISABLED'],
             'préférence coupée : ligne EMAIL SKIPPED (aujourd’hui aucune ligne EMAIL, type sans EMAIL)');
+        const suspended = (await enqueueRolledBack('EVENT_SUSPENDED_HOLDER', off.userId)).EMAIL;
+        assert.deepEqual(state(suspended), ['PENDING', null], 'suspension : indispensable, la préférence coupée ne l’arrête plus');
+        assert.equal(suspended?.family, 'ESSENTIAL', 'famille ESSENTIAL copiée du registre');
         const on = await verifiedAccount('pref-on');
-        assert.deepEqual(state((await enqueueRolledBack('EVENT_SUSPENDED_HOLDER', on.userId)).EMAIL), ['PENDING', null], 'préférence ouverte : email en attente');
+        assert.deepEqual(state((await enqueueRolledBack('EVENT_REACTIVATED_HOLDER', on.userId)).EMAIL), ['PENDING', null], 'préférence ouverte : email en attente');
     });
 
     test('indispensables : emails optionnels coupés, PURCHASE_CONFIRMED et EVENT_CHANGED partent quand même par email', async () => {

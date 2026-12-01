@@ -21,7 +21,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { BellRing, Bike, ClipboardList, LogOut, MonitorSmartphone, Volume2, VolumeX, WifiOff } from 'lucide-react';
+import { BarChart3, BellRing, Bike, ClipboardList, LogOut, MonitorSmartphone, Volume2, VolumeX, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { IconButton } from '@/components/ui/IconButton';
@@ -349,6 +349,8 @@ export function OrdersBoard() {
                         </IconButton>
                         <Button variant="secondary" leftIcon={<MonitorSmartphone size={18} aria-hidden="true" />} onClick={enterCounter}>Mode comptoir</Button>
                         <LinkButton href="/partner/orders/livreurs" variant="secondary" leftIcon={<Bike size={18} />}>Livreurs</LinkButton>
+                        {/* Lot 12e-1 : statistiques des commandes */}
+                        <LinkButton href="/partner/orders/stats" variant="secondary" leftIcon={<BarChart3 size={18} />}>Statistiques</LinkButton>
                     </>
                 }
             />

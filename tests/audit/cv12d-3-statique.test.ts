@@ -104,7 +104,7 @@ describe('S1-S2. Contournements et recopies', () => {
         const all = readdirSync(MIG).filter((f) => f.endsWith('.sql')).sort();
         for (const [name, source, replaced] of cases) {
             const defs = all.filter((f) => readFileSync(join(MIG, f), 'utf8').includes(`CREATE OR REPLACE FUNCTION ${name}(`));
-            const before = defs.filter((f) => !f.includes('_l12d_'));
+            const before = defs.filter((f) => f < lot[0]); // lot 13-0 : définitions d'avant le premier fichier du 12d seulement (12d : 20261228000001 à 007)
             assert.equal(before[before.length - 1], source, `${name} : dernière définition avant le lot`);
             const inLot = defs.filter((f) => f.includes('_l12d_'));
             assert.equal(inLot.length, 1, `${name} : une seule recopie (${inLot.join(', ')})`);
@@ -114,4 +114,14 @@ describe('S1-S2. Contournements et recopies', () => {
             assert.equal(lost.length, replaced, `${name} : lignes perdues ${JSON.stringify(lost)}`);
         }
     });
+});
+
+// ── Lot 13-0 bis (M3, M4 ; T6b de docs/audit-lot13-0.md), ajouté en fin de fichier (aucune ligne existante déplacée) ──
+// La fenêtre de ce test finit avant 20261231 (GARDES_DEPUIS) : une migration antidatée dans cette zone, ou une migration
+// fusionnée réécrite, changerait ce qu'il lit sans qu'aucune garde générale la juge. Le nom reprend le motif de
+// tests/audit/lot13-0-bornes.test.ts et tests/audit/cv13-0-trous.test.ts pour être lancé avec les recopies du lot.
+test('S2. six recopies : migrations figées avant 20261231 (manifeste, lot 13-0 bis)', async () => {
+    const { MIGRATIONS_DIR, figeesAvantGardes, lectureDossier } = await import('../helpers/manifeste');
+    assert.deepEqual(figeesAvantGardes(lectureDossier(MIGRATIONS_DIR)), [],
+        'migration antidatée ou réécrite avant 20261231 : la dernière définition lue par ce test borné n’est plus sûre');
 });

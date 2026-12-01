@@ -8,9 +8,12 @@
  * rafraîchir (jusqu'à 25 s d'essais), échoue et rend une erreur SANS effacer la session (GoTrueClient, _signOut). Les
  * cookies restaient ; au retour du réseau, le middleware rouvrait le compte pour la personne suivante.
  *
- * Module chargé par chaque page (components/providers/AuthProvider.tsx) : sans autre dépendance que le client Supabase.
+ * Module chargé par chaque page (components/providers/AuthProvider.tsx). Lot « poids 2 » : sans aucune dépendance (adresse
+ * et clé publique lues dans lib/supabase/env.ts) ; le client Supabase, chargé plus tard, est passé par l'appelant quand il
+ * existe déjà.
  */
-import { SUPABASE_ANON_KEY, SUPABASE_URL } from '@/lib/supabase/client';
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from '@/lib/supabase/env';
+import { sessionStorageKey } from '@/lib/auth/cookie-session';
 
 /** Jetons gardés en mémoire pour la révocation côté serveur. */
 export interface HeldTokens {
@@ -24,11 +27,12 @@ export interface HeldTokens {
  * Efface la session de ce navigateur sans réseau, et ne lève jamais : _removeSession d'auth-js (méthode interne, comportement
  * verrouillé par tests/parcours/securite-deconnexion.test.ts avec la vraie bibliothèque) efface tous les morceaux du cookie
  * de session et émet SIGNED_OUT dans cet onglet (purges d'AuthProvider, temps réel remis sur la clé anonyme) et dans les
- * autres ; filet : tout cookie « sb-…-auth-token… » restant est effacé.
+ * autres ; filet : tout cookie « sb-…-auth-token… » restant est effacé. Lot « poids 2 » : `auth` vaut null quand le client
+ * n'est pas encore chargé ; seul le filet agit alors (cookies effacés tout de suite).
  */
 export async function dropLocalSession(auth: unknown): Promise<void> {
     try {
-        await (auth as { _removeSession?: () => Promise<void> })._removeSession?.();
+        await (auth as { _removeSession?: () => Promise<void> } | null)?._removeSession?.();
     } catch {
         // un abonné a levé : le stockage est déjà vidé (filet ci-dessous pour tout autre cas)
     }
@@ -36,6 +40,24 @@ export async function dropLocalSession(auth: unknown): Promise<void> {
     for (const c of document.cookie.split(';')) {
         const name = c.split('=')[0].trim();
         if (/^sb-.+-auth-token/.test(name)) document.cookie = `${name}=; path=/; max-age=0`;
+    }
+}
+
+/**
+ * Lot « poids 2 » — client Supabase pas encore chargé dans cet onglet : SIGNED_OUT annoncé aux autres onglets par le canal
+ * d'auth-js (BroadcastChannel nommé comme la clé de stockage, même message que GoTrueClient._notifyAllSubscribers :
+ * { event, session }), comme le faisait _removeSession. Les onglets dont le client est chargé le reçoivent par auth-js ;
+ * les autres, par lib/auth/auth-state.ts. Ne lève jamais.
+ */
+export function announceSignedOut(): void {
+    try {
+        const key = sessionStorageKey();
+        if (!key || typeof BroadcastChannel === 'undefined') return;
+        const channel = new BroadcastChannel(key);
+        channel.postMessage({ event: 'SIGNED_OUT', session: null });
+        channel.close();
+    } catch (err) {
+        console.warn('[sign-out-here] autres onglets non prévenus :', err instanceof Error ? err.message : String(err));
     }
 }
 
