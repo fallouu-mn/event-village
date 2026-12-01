@@ -80,14 +80,15 @@ export function ProductSheet({ product, facts, onClose, onAdd }: {
             <div className="space-y-5">
                 <ProductVisual image={product.image} name={product.name} productId={product.id} sizes="(min-width: 640px) 32rem, 100vw" className="aspect-[16/9] w-full rounded-2xl" /> {/* lot « Légal A » : 16/9 (était 16/10), la fiche tient sans défiler avec le lien « Signaler » */}
                 <div className="space-y-2">
-                    <p className="text-2xl font-extrabold tabular-nums text-foreground-strong">{formatFcfa(product.price)}</p>
+                    {/* Lot « Légal A » (G28) : « Signaler ce plat » (44 px) sur la ligne du prix, sans hauteur en plus */}
+                    <div className="flex flex-wrap items-center justify-between gap-x-3">
+                        <p className="text-2xl font-extrabold tabular-nums text-foreground-strong">{formatFcfa(product.price)}</p>
+                        <a href={reportHref('PRODUCT', product.id)} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-text underline underline-offset-4">Signaler ce plat</a>
+                    </div>
                     {product.daily && <p className="text-sm font-semibold text-primary-text">{`Plat du jour · ${portionsText(product)}`}</p>}
                     {product.description && <p className="whitespace-pre-line text-base leading-relaxed text-foreground">{product.description}</p>}
-                    {/* Lot « Légal A » (G20, G28) : rien de renseigné → « Allergènes non indiqués » ; lien « Signaler ce plat » (44 px) */}
-                    <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-                        {!hasFacts && <span className="text-foreground-strong">Allergènes non indiqués : demandez au restaurant.</span>}
-                        <a href={reportHref('PRODUCT', product.id)} className="inline-flex min-h-11 items-center font-semibold text-primary-text underline underline-offset-4">Signaler ce plat</a>
-                    </p>
+                    {/* Lot « Légal A » (G20) : rien de renseigné → « Allergènes non indiqués » (jamais rien) */}
+                    {!hasFacts && <p className="text-sm text-foreground-strong">Allergènes non indiqués : demandez au restaurant.</p>}
                 </div>
                 {/* Lot 12d : allergènes et piment, servis par la carte (rien de renseigné : ligne plus haut) */}
                 {hasFacts && <DishFacts allergens={facts?.allergens} spiceLevel={facts?.spiceLevel} />}
