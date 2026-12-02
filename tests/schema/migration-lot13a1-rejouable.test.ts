@@ -85,7 +85,7 @@ describe('Lot 13a-1 — migrations', () => {
             assert.deepEqual(ps[0], { anon: false, read: true, ins: false, upd: false, del: false, rls: true, rules: 'SELECT' });
 
             const { rows: plans } = await c.query<{ code: string; price: string; price_quarterly: string }>(
-                `SELECT code, price::text, price_quarterly::text FROM public.subscription_plans WHERE code IN ('STARTER', 'BUSINESS', 'PREMIUM') ORDER BY price`);
+                `SELECT code, price, price_quarterly FROM public.subscription_plans WHERE code IN ('STARTER', 'BUSINESS', 'PREMIUM') ORDER BY price`);
             assert.deepEqual(plans.map((r) => [r.code, Number(r.price), Number(r.price_quarterly)]),
                 [['STARTER', 2500, 7500], ['BUSINESS', 5000, 15000], ['PREMIUM', 10000, 30000]], 'offres du cahier (§26)');
 
