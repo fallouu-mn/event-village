@@ -129,8 +129,8 @@ export default function PartnerSubscriptionPage() {
             ) : loading || !state ? (
                 <div className="space-y-3" role="status" aria-busy="true">
                     <span className="sr-only">Chargement de l’abonnement…</span>
-                    <Skeleton className="h-40 rounded-2xl" />
-                    <Skeleton className="h-72 rounded-2xl" />
+                    <Skeleton className="h-40 rounded-xl" />
+                    <Skeleton className="h-72 rounded-xl" />
                 </div>
             ) : (
                 <>
@@ -155,7 +155,7 @@ export default function PartnerSubscriptionPage() {
                     )}
 
                     {/* État de l'abonnement */}
-                    <section aria-labelledby="etat-titre" className="space-y-4 rounded-2xl border border-border bg-card p-6 shadow-sm">
+                    <section aria-labelledby="etat-titre" className="space-y-4 rounded-xl border border-border bg-card p-6 shadow-sm">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h2 id="etat-titre" className="text-lg font-bold text-foreground-strong">
@@ -261,9 +261,9 @@ export default function PartnerSubscriptionPage() {
                     <section aria-labelledby="paiements-titre" className="space-y-3">
                         <h2 id="paiements-titre" className="text-lg font-bold text-foreground-strong">Paiements et reçus</h2>
                         {(data?.payments ?? []).length === 0 ? (
-                            <p className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">Aucun paiement pour le moment.</p>
+                            <p className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">Aucun paiement pour le moment.</p>
                         ) : (
-                            <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
+                            <ul className="divide-y divide-border rounded-xl border border-border bg-card">
                                 {(data?.payments ?? []).map((p) => (
                                     <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
                                         <div className="min-w-0 space-y-0.5">

@@ -70,7 +70,7 @@ BEGIN
     FOR r IN
         SELECT pa.id, pa.user_id, pa.trial_started_at, pa.trial_ends_at
           FROM public.partners pa
-         WHERE pa.status::text = 'VALIDE' AND pa.trial_started_at IS NOT NULL
+         WHERE pa.status::text = 'VALIDE'
            AND (cardinality(v_only) = 0 OR pa.id = ANY (v_only))
            AND (pa.trial_ends_at BETWEEN v_now - interval '3 days' AND v_now + interval '8 days'
                 OR EXISTS (SELECT 1 FROM public.partner_subscriptions s
@@ -259,7 +259,7 @@ BEGIN
                    'plan_name', (SELECT s.plan_name FROM public.partner_subscriptions s WHERE s.partner_id = pa.id ORDER BY s.ends_at DESC LIMIT 1),
                    'is_founder', pa.is_founder, 'trial_days', pa.trial_days) AS z
           FROM public.partners pa
-         WHERE pa.status::text = 'VALIDE' AND pa.trial_started_at IS NOT NULL
+         WHERE pa.status::text = 'VALIDE'
            AND GREATEST(pa.trial_ends_at, (SELECT max(COALESCE(s.replaced_at, s.ends_at)) FROM public.partner_subscriptions s WHERE s.partner_id = pa.id))
                BETWEEN now() - interval '30 days' AND now() + interval '14 days'
          LIMIT 200) q;

@@ -56,7 +56,7 @@ export default async function OffersPage() {
                 <h2 id="offres-rassurance" className="text-center text-xl font-bold text-foreground-strong">Bon à savoir</h2>
                 <ul className="grid gap-4 sm:grid-cols-3">
                     {REASSURANCE.map(({ icon: Icon, title, text }) => (
-                        <li key={title} className="flex gap-3 rounded-2xl border border-border bg-card p-5">
+                        <li key={title} className="flex gap-3 rounded-xl border border-border bg-card p-5">
                             <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-text" aria-hidden="true">
                                 <Icon size={20} />
                             </span>
@@ -69,7 +69,7 @@ export default async function OffersPage() {
                 </ul>
             </section>
 
-            <section aria-labelledby="offres-depart" className="mx-auto flex max-w-2xl flex-col items-center gap-4 rounded-2xl bg-primary-soft p-8 text-center">
+            <section aria-labelledby="offres-depart" className="mx-auto flex max-w-2xl flex-col items-center gap-4 rounded-xl bg-primary-soft p-8 text-center">
                 <h2 id="offres-depart" className="text-xl font-bold text-foreground-strong">Prêt à vous lancer ?</h2>
                 <p className="text-sm text-muted-foreground">Créez votre compte professionnel : votre essai gratuit démarre dès sa validation.</p>
                 <div className="flex flex-wrap justify-center gap-3">

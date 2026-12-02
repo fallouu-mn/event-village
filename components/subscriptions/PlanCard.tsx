@@ -44,7 +44,7 @@ export function PlanCard({ plan, period, tag, current = false, children, heading
         <article
             aria-labelledby={`offre-${plan.id}`}
             className={cn(
-                'relative flex h-full flex-col gap-5 rounded-2xl border bg-card p-6 shadow-sm transition-shadow duration-200',
+                'relative flex h-full flex-col gap-5 rounded-xl border bg-card p-6 shadow-sm transition-shadow duration-200',
                 highlighted ? 'border-2 border-primary-text shadow-md' : 'border-border',
             )}
         >

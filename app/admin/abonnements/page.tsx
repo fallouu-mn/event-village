@@ -137,8 +137,8 @@ export default function AdminSubscriptionsPage() {
             ) : loading && !data ? (
                 <div className="space-y-3" role="status" aria-busy="true">
                     <span className="sr-only">Chargement des abonnements…</span>
-                    <Skeleton className="h-48 rounded-2xl" />
-                    <Skeleton className="h-40 rounded-2xl" />
+                    <Skeleton className="h-48 rounded-xl" />
+                    <Skeleton className="h-40 rounded-xl" />
                 </div>
             ) : data ? (
                 <>
@@ -150,7 +150,7 @@ export default function AdminSubscriptionsPage() {
                         ) : (
                             <ul className="grid gap-4 md:grid-cols-3">
                                 {data.plans.map((p) => (
-                                    <li key={p.id} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
+                                    <li key={p.id} className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <h3 className="text-base font-bold text-foreground-strong">{p.name}</h3>
                                             {p.is_recommended && <Badge variant="brand" size="sm">Conseillée</Badge>}
@@ -178,7 +178,7 @@ export default function AdminSubscriptionsPage() {
                     </section>
 
                     {/* Essai par défaut */}
-                    <section aria-labelledby="adm-essai" className="space-y-3 rounded-2xl border border-border bg-card p-5">
+                    <section aria-labelledby="adm-essai" className="space-y-3 rounded-xl border border-border bg-card p-5">
                         <h2 id="adm-essai" className="text-lg font-bold text-foreground-strong">Essai gratuit</h2>
                         <form
                             className="grid gap-4 sm:grid-cols-[12rem_1fr_auto] sm:items-end"
@@ -196,7 +196,7 @@ export default function AdminSubscriptionsPage() {
                     </section>
 
                     {/* Fiche précise */}
-                    <section aria-labelledby="adm-fiche" className="space-y-4 rounded-2xl border border-border bg-card p-5">
+                    <section aria-labelledby="adm-fiche" className="space-y-4 rounded-xl border border-border bg-card p-5">
                         <h2 id="adm-fiche" className="text-lg font-bold text-foreground-strong">Pour une fiche précise</h2>
                         <form onSubmit={search} className="flex flex-wrap items-end gap-3">
                             <TextInput label="Nom de la fiche" value={query} onChange={(e) => setQuery(e.target.value)} fieldClassName="min-w-0 flex-1" />
@@ -261,9 +261,9 @@ export default function AdminSubscriptionsPage() {
                     <section aria-labelledby="adm-expirent" className="space-y-3">
                         <h2 id="adm-expirent" className="text-lg font-bold text-foreground-strong">Fins proches et récentes</h2>
                         {data.expiring.length === 0 ? (
-                            <p className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">Aucun essai ni aucune offre ne se termine dans les 14 prochains jours.</p>
+                            <p className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">Aucun essai ni aucune offre ne se termine dans les 14 prochains jours.</p>
                         ) : (
-                            <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
+                            <ul className="divide-y divide-border rounded-xl border border-border bg-card">
                                 {data.expiring.map((x) => (
                                     <li key={x.partner_id} className="flex flex-wrap items-center justify-between gap-3 p-4">
                                         <div className="min-w-0">
@@ -284,7 +284,7 @@ export default function AdminSubscriptionsPage() {
                     {/* Historique */}
                     <section aria-labelledby="adm-historique" className="grid gap-4 md:grid-cols-2">
                         <h2 id="adm-historique" className="sr-only">Historique</h2>
-                        <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
+                        <div className="space-y-3 rounded-xl border border-border bg-card p-5">
                             <h3 className="flex items-center gap-2 text-base font-bold text-foreground-strong"><History size={18} aria-hidden="true" /> Modifications des offres</h3>
                             {data.changes.length === 0 ? <p className="text-sm text-muted-foreground">Aucune modification pour le moment.</p> : (
                                 <ul className="space-y-2">
@@ -297,7 +297,7 @@ export default function AdminSubscriptionsPage() {
                                 </ul>
                             )}
                         </div>
-                        <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
+                        <div className="space-y-3 rounded-xl border border-border bg-card p-5">
                             <h3 className="flex items-center gap-2 text-base font-bold text-foreground-strong"><Gift size={18} aria-hidden="true" /> Périodes offertes</h3>
                             {data.offered.length === 0 ? <p className="text-sm text-muted-foreground">Aucune période offerte pour le moment.</p> : (
                                 <ul className="space-y-2">
