@@ -43,6 +43,8 @@ export const NOTIFICATION_TYPE_META: Readonly<Record<string, NotificationTypeMet
     WITHDRAWAL_PAID: { label: 'Retrait versé', category: 'payment' },
     WITHDRAWAL_REJECTED: { label: 'Retrait refusé', category: 'payment' },
     SUBSCRIPTION_ACTIVATED: { label: 'Abonnement activé', category: 'payment' },
+    // Lot 13a-1 : rappels de fin d'essai et de fin d'offre
+    SUBSCRIPTION: { label: 'Abonnement', category: 'payment' },
     // Réservations et commandes
     RESERVATION: { label: 'Réservation', category: 'order' },
     HALL_RESERVATION: { label: 'Réservation de salle', category: 'order' },

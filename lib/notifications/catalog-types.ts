@@ -169,6 +169,11 @@ export interface TemplateData {
     PARTNER_REACTIVATED: { partner_id: string; company?: string };
     TRIAL_STARTED: { partner_id: string; days: number };
     SUBSCRIPTION_ACTIVATED: { partner_id: string; plan_id?: string; plan: string; days: number };
+    // Lot 13a-1 : rappels de fin d'essai et de fin d'offre (subscription_daily : J-7, J-3, fin) ; ends_at = fin de la couverture
+    SUBSCRIPTION_TRIAL_ENDING: { ends_at: string; days: number };
+    SUBSCRIPTION_TRIAL_ENDED: { ends_at: string; days?: number };
+    SUBSCRIPTION_EXPIRING: { ends_at: string; days: number; plan: string };
+    SUBSCRIPTION_EXPIRED: { ends_at: string; days?: number; plan: string };
     PAYMENT_SUCCESS: { payment_id: string; amount: number; payment_target?: string };
     // Lot 10a : données de hall_notif_data (réservation de salle), plus les champs propres à chaque avis
     HALL_RESERVATION_REQUESTED: HallReservationData;

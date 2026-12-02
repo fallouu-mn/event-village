@@ -90,6 +90,8 @@ const PUBLIC_EXACT_ROUTES = [
     '/activation',
     // Lot 9 quinquies (B1 : AUTH-06) : page publique d'aide et de contact du support
     '/aide',
+    // Lot 13a-1 : page publique des offres pour les professionnels
+    '/offres',
     // Lot « Légal A » : pages légales publiques (texte en vigueur ; versions : préfixes plus bas)
     '/conditions',
     '/confidentialite',

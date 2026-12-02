@@ -1,15 +1,18 @@
 'use client';
 
 /**
- * Abonnement du partenaire (lot 7, tâche 7.4, D65).
- *  - Tout vient de GET /api/partner/subscription (useServerData) : offre actuelle, essai (début, fin, jours
- *    restants, durée, `trial_percent_used` entier calculé à l'horloge du serveur) et offres publiées, avec leur
- *    période traduite et leurs caractéristiques libellées par le serveur. Aucune caractéristique n'est
- *    inventée ici, aucune durée ni aucun pourcentage n'est recalculé.
+ * Mon abonnement (lot 7, tâche 7.4, D65 ; refonte lot 13a-1).
+ *  - Tout vient de GET /api/partner/subscription (useServerData) : état (essai, offre active, à renouveler), période en
+ *    cours et suivante, offres visibles avec le montant EXACT de chaque choix (mois, trimestre, passage immédiat au
+ *    prorata), relu en base ; historique des paiements avec leur reçu. Aucun montant, aucune durée ni aucun pourcentage
+ *    n'est calculé ici (`trial_percent_used` et les jours restants viennent du serveur).
+ *  - Paiement : PaymentModal (Wave ou Orange Money), montant affiché comparé en base ; retour sur /paiement/<id>.
+ *  - Ton doux à l'expiration : les ventes en cours continuent, le bouton de renouvellement est dans le message.
  *  - États : chargement (squelettes), erreur (ErrorState avec « Réessayer »), aucune offre publiée.
  */
-import React from 'react';
-import { CheckCircle2, Clock, Crown, Info, Mail, RefreshCw, ShieldCheck, Star } from 'lucide-react';
+import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
+import { ArrowUpRight, CalendarClock, Crown, Mail, ReceiptText, RefreshCw, Sparkles } from 'lucide-react';
 import { useServerData } from '@/components/partner/useServerData';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -18,88 +21,116 @@ import { LinkButton } from '@/components/ui/LinkButton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBanner } from '@/components/ui/StatusBanner';
-import { cn } from '@/components/ui/cn';
+import { PlanCard, PlanPeriodToggle, type PlanPeriod } from '@/components/subscriptions/PlanCard';
 import { formatDate, formatFcfa, formatInteger } from '@/lib/format';
 
-interface PlanFeature {
-    key: string;
-    label: string;
+const PaymentModal = dynamic(() => import('@/components/payment/PaymentModal').then((m) => m.PaymentModal), { ssr: false });
+
+interface Quote {
+    ok: boolean;
+    amount: number | null;
+    message: string | null;
+    startsAt: string | null;
+    endsAt: string | null;
+    remainingDays: number | null;
 }
 
-interface SubscriptionPlan {
+interface Offer {
     id: string;
     code: string;
     name: string;
     description: string | null;
-    price: number;
-    billing_period: string;
-    /** Période traduite par le serveur (« par mois »). */
-    billing_period_label: string;
-    feature_items: PlanFeature[];
-}
-
-interface SubscriptionData {
-    currentPlan: SubscriptionPlan | null;
-    status: string;
-    isFounder: boolean;
-    trialStartedAt: string | null;
-    trialEndsAt: string | null;
-    trialDuration: number | null;
-    daysRemaining: number | null;
-    trialActive: boolean;
-    trial_percent_used: number | null;
+    priceMonthly: number;
+    priceQuarterly: number | null;
+    quarterlySaving: number;
+    benefits: string[];
+    limits: string[];
+    recommended: boolean;
+    isCurrent: boolean;
+    monthly: Quote;
+    quarterly: Quote;
+    change: Quote;
 }
 
 interface SubscriptionResponse {
-    subscription: SubscriptionData;
-    plans: SubscriptionPlan[];
+    state: {
+        code: string;
+        label: string;
+        tone: 'success' | 'info' | 'warning' | 'neutral';
+        blocked: boolean;
+        coveredUntil: string | null;
+        daysLeft: number | null;
+        trialEndsAt: string | null;
+        trialActive: boolean;
+        current: { planId: string | null; planName: string; periodLabel: string; kindLabel: string; endsAt: string | null; amountPaid: number } | null;
+        next: { planName: string; periodLabel: string; startsAt: string | null; endsAt: string | null } | null;
+        limits: string[];
+    };
+    offers: Offer[];
+    payments: Array<{ id: string; amount: number; statusLabel: string; paid: boolean; date: string | null; planName: string | null; periodLabel: string | null; receiptUrl: string | null }>;
+    subscription: { isFounder: boolean; trial_percent_used: number | null; trialDuration: number | null };
     trial_percent_used?: number | null;
     /** Lot 9 bis (R70, B88) : adresse de support lue côté serveur (SUPPORT_EMAIL), jamais écrite dans l'écran. */
     support_email?: string;
 }
 
-/** Lien « Contacter le support » vers l'adresse servie par la route, objet prérempli. */
-function supportMailto(email: string): string {
-    return `mailto:${email}?subject=${encodeURIComponent('Changer d’offre')}`;
+interface PayChoice {
+    offer: Offer;
+    period: PlanPeriod;
+    mode: 'SUITE' | 'CHANGEMENT';
+    amount: number;
+    title: string;
 }
 
-function priceLabel(plan: SubscriptionPlan): string {
-    return plan.price > 0 ? `${formatFcfa(plan.price)} ${plan.billing_period_label}` : 'Gratuit';
+function supportMailto(email: string): string {
+    return `mailto:${email}?subject=${encodeURIComponent('Mon abonnement Event Village')}`;
+}
+
+function daysText(n: number): string {
+    return `${formatInteger(n)} jour${n > 1 ? 's' : ''}`;
 }
 
 export default function PartnerSubscriptionPage() {
     const { data, error, loading, refreshing, reload } = useServerData<SubscriptionResponse>('/api/partner/subscription');
-    const sub = data?.subscription ?? null;
-    const plans = data?.plans ?? [];
-    const percent = sub?.trial_percent_used ?? data?.trial_percent_used ?? null;
+    const [period, setPeriod] = useState<PlanPeriod>('MONTHLY');
+    const [pay, setPay] = useState<PayChoice | null>(null);
+    const state = data?.state ?? null;
+    const offers = data?.offers ?? [];
+    const percent = data?.subscription?.trial_percent_used ?? data?.trial_percent_used ?? null;
     const supportEmail = typeof data?.support_email === 'string' && data.support_email.includes('@') ? data.support_email : null;
 
+    // Renouvellement en un geste : l'offre en cours, sinon l'offre conseillée, à la même durée affichée
+    const renewOffer = offers.find((o) => o.isCurrent) ?? offers.find((o) => o.recommended) ?? null;
+    const renewQuote = renewOffer ? (period === 'QUARTERLY' ? renewOffer.quarterly : renewOffer.monthly) : null;
+
+    const choose = (offer: Offer, mode: 'SUITE' | 'CHANGEMENT') => {
+        const q = mode === 'CHANGEMENT' ? offer.change : period === 'QUARTERLY' ? offer.quarterly : offer.monthly;
+        if (!q.ok || q.amount === null) return;
+        setPay({
+            offer, period, mode, amount: q.amount,
+            title: mode === 'CHANGEMENT' ? `Passer à l’offre ${offer.name}` : `Offre ${offer.name} — ${period === 'QUARTERLY' ? '3 mois' : '1 mois'}`,
+        });
+    };
+
     return (
-        <div className="mx-auto max-w-4xl space-y-8 py-6 pb-24">
+        <div className="mx-auto max-w-5xl space-y-8 py-6 pb-24">
             <PageHeader
-                title="Abonnement"
-                description="Votre offre actuelle et votre période d’essai."
+                title="Mon abonnement"
+                description="Votre offre, sa date de fin, vos paiements et vos reçus."
                 actions={
-                    <Button
-                        variant="secondary"
-                        size="sm"
-                        leftIcon={<RefreshCw size={16} aria-hidden="true" />}
-                        onClick={() => void reload()}
-                        isLoading={refreshing}
-                        disabled={loading}
-                    >
+                    <Button variant="secondary" size="sm" leftIcon={<RefreshCw size={16} aria-hidden="true" />} onClick={() => void reload()} isLoading={refreshing} disabled={loading}>
                         Actualiser
                     </Button>
                 }
             />
 
-            {error && !sub ? (
+            {error && !state ? (
                 <ErrorState title="Abonnement indisponible" description={error} onRetry={() => void reload()} isRetrying={loading || refreshing} />
-            ) : loading || !sub ? (
+            ) : loading || !state ? (
                 <div className="space-y-3" role="status" aria-busy="true">
                     <span className="sr-only">Chargement de l’abonnement…</span>
-                    <Skeleton className="h-36 rounded-xl" />
-                    <Skeleton className="h-48 rounded-xl" />
+                    <Skeleton className="h-40 rounded-xl" />
+                    <Skeleton className="h-72 rounded-xl" />
                 </div>
             ) : (
                 <>
@@ -109,136 +140,170 @@ export default function PartnerSubscriptionPage() {
                         </StatusBanner>
                     )}
 
-                    {/* Essai en cours */}
-                    {sub.trialActive && sub.trialEndsAt && (
-                        <section aria-labelledby="essai-titre" className="space-y-3 rounded-xl border border-success-border bg-success-soft p-5">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <ShieldCheck size={20} className="text-success-text" aria-hidden="true" />
-                                    <h2 id="essai-titre" className="text-base font-bold text-success-text">Période d’essai gratuite en cours</h2>
-                                    {sub.isFounder && (
-                                        <Badge variant="brand" size="sm" icon={<Crown size={12} aria-hidden="true" />}>Fondateur</Badge>
-                                    )}
+                    {/* À renouveler : message doux, bouton dans le message */}
+                    {state.blocked && (
+                        <StatusBanner tone="warning" title="Votre offre est arrivée à son terme" icon={<CalendarClock size={20} />}>
+                            <p>Vos billets vendus, vos réservations et vos retraits continuent normalement. Renouvelez votre offre pour mettre de nouveau en ligne vos événements et vos produits.</p>
+                            {renewOffer && renewQuote?.ok && renewQuote.amount !== null && (
+                                <div className="mt-3">
+                                    <Button variant="primary" size="sm" onClick={() => choose(renewOffer, 'SUITE')}>
+                                        Renouveler : <span className="tabular-nums">{formatFcfa(renewQuote.amount)}</span>
+                                    </Button>
                                 </div>
-                                {sub.daysRemaining !== null && (
-                                    <Badge variant="success" size="md" className="tabular-nums">
-                                        {formatInteger(sub.daysRemaining)} jour{sub.daysRemaining > 1 ? 's' : ''} restant{sub.daysRemaining > 1 ? 's' : ''}
-                                    </Badge>
-                                )}
-                            </div>
-                            <div className="flex flex-wrap justify-between gap-2 text-sm text-foreground">
-                                <span>Début : <time dateTime={sub.trialStartedAt ?? undefined} className="text-sm">{formatDate(sub.trialStartedAt)}</time></span>
-                                <span>Fin : <time dateTime={sub.trialEndsAt} className="text-sm">{formatDate(sub.trialEndsAt)}</time></span>
-                            </div>
-                            {percent !== null && (
-                                <>
-                                    <div
-                                        className="h-2.5 overflow-hidden rounded-full bg-card"
-                                        role="progressbar"
-                                        aria-label="Part de la période d’essai écoulée"
-                                        aria-valuemin={0}
-                                        aria-valuemax={100}
-                                        aria-valuenow={percent}
-                                    >
-                                        <div className="h-full rounded-full bg-success" style={{ width: `${percent}%` }} />
-                                    </div>
-                                    <p className="text-sm font-medium tabular-nums text-success-text">
-                                        {formatInteger(percent)} % de la période écoulée
-                                        {sub.trialDuration !== null && <> · durée totale : {formatInteger(sub.trialDuration)} jours</>}
-                                        {sub.isFounder && ' (offre fondateur)'}
-                                    </p>
-                                </>
                             )}
-                        </section>
-                    )}
-
-                    {/* Essai terminé */}
-                    {sub.trialEndsAt && !sub.trialActive && (
-                        <StatusBanner tone="info" title="Votre essai est terminé." icon={<Clock size={20} />}>
-                            Rien ne change pour vos ventes ; les offres arrivent bientôt.
                         </StatusBanner>
                     )}
 
-                    {/* Essai non démarré */}
-                    {!sub.trialStartedAt && (
-                        <StatusBanner tone="info" title="Période d’essai non démarrée" icon={<Info size={20} />}>
-                            Elle démarre automatiquement à votre première visite du tableau de bord, une fois votre compte validé.
-                        </StatusBanner>
-                    )}
-
-                    {/* Offre actuelle */}
-                    <section aria-labelledby="offre-actuelle" className="space-y-3 rounded-xl border-2 border-primary-text bg-card p-5">
-                        <h2 id="offre-actuelle" className="text-base font-bold text-foreground-strong">Offre actuelle</h2>
-                        {sub.currentPlan ? (
-                            <div className="flex items-center gap-3">
-                                <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-text" aria-hidden="true">
-                                    <Star size={20} />
-                                </span>
-                                <div className="min-w-0">
-                                    <p className="text-lg font-bold text-foreground-strong">{sub.currentPlan.name}</p>
-                                    <p className="text-sm tabular-nums text-muted-foreground">{priceLabel(sub.currentPlan)}</p>
-                                </div>
+                    {/* État de l'abonnement */}
+                    <section aria-labelledby="etat-titre" className="space-y-4 rounded-xl border border-border bg-card p-6 shadow-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <h2 id="etat-titre" className="text-lg font-bold text-foreground-strong">
+                                    {state.current ? `Offre ${state.current.planName}` : state.trialActive ? 'Essai gratuit' : 'Votre abonnement'}
+                                </h2>
+                                <Badge variant={state.tone === 'neutral' ? 'neutral' : state.tone} size="sm">{state.label}</Badge>
+                                {data?.subscription?.isFounder && <Badge variant="brand" size="sm" icon={<Crown size={12} aria-hidden="true" />}>Fondatrice</Badge>}
                             </div>
+                            {state.daysLeft !== null && state.coveredUntil && (
+                                <Badge variant={state.daysLeft <= 7 ? 'warning' : 'success'} size="md" className="tabular-nums">
+                                    {daysText(state.daysLeft)} restant{state.daysLeft > 1 ? 's' : ''}
+                                </Badge>
+                            )}
+                        </div>
+                        {state.coveredUntil ? (
+                            <p className="text-sm text-foreground">
+                                Vous pouvez mettre en ligne vos offres jusqu’au <strong><time dateTime={state.coveredUntil}>{formatDate(state.coveredUntil)}</time></strong>
+                                {state.current && <> · {state.current.kindLabel}, {state.current.periodLabel}</>}.
+                            </p>
                         ) : (
-                            <p className="text-sm text-muted-foreground">Aucune offre attribuée : vous utilisez la plateforme pendant votre période d’essai.</p>
+                            !state.blocked && <p className="text-sm text-muted-foreground">Votre essai gratuit démarre dès la validation de votre compte.</p>
+                        )}
+                        {state.trialActive && percent !== null && (
+                            <div className="space-y-1.5">
+                                <div className="h-2.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Part de l’essai gratuit écoulée" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+                                    <div className="h-full rounded-full bg-success" style={{ width: `${percent}%` }} />
+                                </div>
+                                <p className="text-sm tabular-nums text-muted-foreground">
+                                    {formatInteger(percent)} % de l’essai écoulé{data?.subscription?.trialDuration ? <> · {formatInteger(data.subscription.trialDuration)} jours en tout</> : null}
+                                </p>
+                            </div>
+                        )}
+                        {state.next && state.next.startsAt && (
+                            <p className="flex items-center gap-2 text-sm text-foreground-strong">
+                                <CalendarClock size={16} className="text-info-text" aria-hidden="true" />
+                                Ensuite : offre {state.next.planName} ({state.next.periodLabel}) à partir du <time dateTime={state.next.startsAt}>{formatDate(state.next.startsAt)}</time>.
+                            </p>
+                        )}
+                        {state.limits.length > 0 && (
+                            <ul className="flex flex-wrap gap-2" aria-label="Limites de votre offre">
+                                {state.limits.map((l) => <li key={l}><Badge variant="neutral" size="md">{l}</Badge></li>)}
+                            </ul>
+                        )}
+                        {!state.blocked && (
+                            <div className="flex flex-wrap gap-2 pt-1">
+                                {state.current && renewOffer && renewQuote?.ok && renewQuote.amount !== null && (
+                                    <Button variant="primary" onClick={() => choose(renewOffer, 'SUITE')}>Renouveler : <span className="tabular-nums">{formatFcfa(renewQuote.amount)}</span></Button>
+                                )}
+                                <LinkButton href="#offres" variant="secondary">{state.current ? 'Changer d’offre' : 'Choisir mon offre'}</LinkButton>
+                            </div>
                         )}
                     </section>
 
-                    {/* Offres publiées */}
-                    <section aria-labelledby="offres-titre" className="space-y-3">
-                        <h2 id="offres-titre" className="text-lg font-bold text-foreground-strong">Offres disponibles</h2>
-                        {plans.length === 0 ? (
-                            <EmptyState
-                                title="Aucune offre n’est encore publiée"
-                                description="Les offres d’abonnement Event Village apparaîtront ici dès leur publication."
-                                icon={<Star size={28} />}
-                            />
+                    {/* Offres */}
+                    <section id="offres" aria-labelledby="offres-titre" className="scroll-mt-24 space-y-5">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <h2 id="offres-titre" className="text-lg font-bold text-foreground-strong">Nos offres</h2>
+                            <PlanPeriodToggle value={period} onChange={setPeriod} />
+                        </div>
+                        {offers.length === 0 ? (
+                            <EmptyState title="Aucune offre n’est encore publiée" description="Les offres Event Village apparaîtront ici dès leur publication." icon={<Sparkles size={28} />} />
                         ) : (
-                            <>
-                                <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                                    {plans.map((plan) => {
-                                        const isCurrent = sub.currentPlan?.id === plan.id;
-                                        return (
-                                            <li
-                                                key={plan.id}
-                                                className={cn('flex flex-col gap-4 rounded-xl border-2 bg-card p-5', isCurrent ? 'border-primary-text' : 'border-border')}
-                                                aria-current={isCurrent ? 'true' : undefined}
-                                            >
-                                                <div className="space-y-1">
-                                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                                        <h3 className="text-base font-bold text-foreground-strong">{plan.name}</h3>
-                                                        {isCurrent && <Badge variant="brand" size="sm">Offre actuelle</Badge>}
-                                                    </div>
-                                                    <p className="text-xl font-bold tabular-nums text-primary-text">{priceLabel(plan)}</p>
-                                                    {plan.description && <p className="text-sm leading-relaxed text-muted-foreground">{plan.description}</p>}
-                                                </div>
-                                                {plan.feature_items.length > 0 && (
-                                                    <ul className="space-y-2">
-                                                        {plan.feature_items.map((f) => (
-                                                            <li key={f.key} className="flex items-start gap-2 text-sm text-foreground">
-                                                                <CheckCircle2 size={16} className="mt-0.5 flex-shrink-0 text-success-text" aria-hidden="true" />
-                                                                {f.label}
-                                                            </li>
-                                                        ))}
-                                                    </ul>
+                            <ul className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 motion-safe:scroll-smooth md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 md:pb-0">
+                                {offers.map((offer) => {
+                                    const q = period === 'QUARTERLY' ? offer.quarterly : offer.monthly;
+                                    return (
+                                        <li key={offer.id} className="w-[85%] flex-shrink-0 snap-center md:w-auto">
+                                            <PlanCard plan={offer} period={period} current={offer.isCurrent} tag={offer.isCurrent ? 'Votre offre' : null}>
+                                                {q.ok && q.amount !== null ? (
+                                                    <>
+                                                        <Button variant={offer.recommended || offer.isCurrent ? 'primary' : 'secondary'} fullWidth onClick={() => choose(offer, 'SUITE')}>
+                                                            {offer.isCurrent ? 'Renouveler' : 'Choisir'} : <span className="tabular-nums">{formatFcfa(q.amount)}</span>
+                                                        </Button>
+                                                        {q.startsAt && state.coveredUntil && (
+                                                            <p className="text-center text-sm text-muted-foreground">
+                                                                Commence le <time dateTime={q.startsAt}>{formatDate(q.startsAt)}</time>, à la suite de votre période actuelle.
+                                                            </p>
+                                                        )}
+                                                    </>
+                                                ) : (
+                                                    q.message && <p className="text-center text-sm text-muted-foreground">{q.message}</p>
                                                 )}
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
-                                <div className="flex flex-col items-start gap-3 rounded-xl border border-border bg-muted p-4 sm:flex-row sm:items-center sm:justify-between">
-                                    <p className="text-sm text-muted-foreground">
-                                        Le changement d’offre se fait avec l’équipe Event Village : il n’est pas encore possible en ligne.
-                                    </p>
-                                    {supportEmail && (
-                                        <LinkButton href={supportMailto(supportEmail)} variant="secondary" size="sm" leftIcon={<Mail size={16} aria-hidden="true" />}>
-                                            Contacter le support
-                                        </LinkButton>
-                                    )}
-                                </div>
-                            </>
+                                                {offer.change.ok && offer.change.amount !== null && (
+                                                    <Button variant="outline" fullWidth leftIcon={<ArrowUpRight size={16} aria-hidden="true" />} onClick={() => choose(offer, 'CHANGEMENT')}>
+                                                        Passer à {offer.name} dès maintenant : <span className="tabular-nums">{formatFcfa(offer.change.amount)}</span>
+                                                    </Button>
+                                                )}
+                                                {offer.change.ok && offer.change.remainingDays !== null && (
+                                                    <p className="text-center text-sm text-muted-foreground">Au prorata des {daysText(offer.change.remainingDays)} restants de votre offre.</p>
+                                                )}
+                                            </PlanCard>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
+                        <p className="text-sm text-muted-foreground">
+                            Une offre inférieure prend effet à la fin de votre période en cours. Un paiement ne se rembourse pas, sauf s’il est fait en double.
+                        </p>
+                    </section>
+
+                    {/* Paiements et reçus */}
+                    <section aria-labelledby="paiements-titre" className="space-y-3">
+                        <h2 id="paiements-titre" className="text-lg font-bold text-foreground-strong">Paiements et reçus</h2>
+                        {(data?.payments ?? []).length === 0 ? (
+                            <p className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">Aucun paiement pour le moment.</p>
+                        ) : (
+                            <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+                                {(data?.payments ?? []).map((p) => (
+                                    <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                                        <div className="min-w-0 space-y-0.5">
+                                            <p className="text-sm font-semibold text-foreground-strong">
+                                                {p.planName ? `Offre ${p.planName}` : 'Abonnement'}{p.periodLabel ? ` · ${p.periodLabel}` : ''}
+                                            </p>
+                                            <p className="text-sm text-muted-foreground">
+                                                {p.date && <time dateTime={p.date}>{formatDate(p.date)}</time>} · {p.statusLabel}
+                                            </p>
+                                        </div>
+                                        <div className="flex items-center gap-3">
+                                            <span className="text-base font-bold tabular-nums text-foreground-strong">{formatFcfa(p.amount)}</span>
+                                            {p.receiptUrl && (
+                                                <LinkButton href={p.receiptUrl} variant="ghost" size="sm" leftIcon={<ReceiptText size={16} aria-hidden="true" />}>Reçu</LinkButton>
+                                            )}
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                        {supportEmail && (
+                            <LinkButton href={supportMailto(supportEmail)} variant="ghost" size="sm" leftIcon={<Mail size={16} aria-hidden="true" />}>
+                                Une question ? Écrire au support
+                            </LinkButton>
                         )}
                     </section>
+
+                    {pay && (
+                        <PaymentModal
+                            isOpen
+                            onClose={() => setPay(null)}
+                            title={pay.title}
+                            targetType="SUBSCRIPTION"
+                            targetId={pay.offer.id}
+                            period={pay.period}
+                            mode={pay.mode}
+                            expectedAmount={pay.amount}
+                            amountFormatted={formatFcfa(pay.amount)}
+                        />
+                    )}
                 </>
             )}
         </div>

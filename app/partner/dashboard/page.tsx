@@ -57,6 +57,7 @@ import { formatDate, formatDateTime, formatFcfa, formatInteger, formatTime } fro
 import { ORDER_MODE_LABELS } from '@/lib/orders/partner-ui';
 import type { PartnerActivityItem, PartnerDashboardData, PartnerEventBreakdown } from '@/lib/partner/partner-dashboard.service';
 import Link from 'next/link';
+import { SubscriptionNotice } from '@/components/partner/SubscriptionNotice';
 
 const ClosingReportModal = dynamic(
     () => import('@/components/partner/ClosingReportModal').then((m) => m.ClosingReportModal),
@@ -515,6 +516,9 @@ export default function PartnerDashboardPage() {
                             jusqu’au <time dateTime={trial.ends_at}>{formatDate(trial.ends_at)}</time>.
                         </StatusBanner>
                     )}
+
+                    {/* Lot 13a-1 : fin d'essai ou d'offre proche, offre arrivée à son terme (bouton de renouvellement dans le message) */}
+                    {partner?.status === 'VALIDE' && <SubscriptionNotice />}
 
                     {/* Première utilisation (étapes cochées par le serveur) */}
                     {onboarding?.visible && <FirstEventSteps onboarding={onboarding} />}

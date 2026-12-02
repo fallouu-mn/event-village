@@ -139,7 +139,8 @@ describe('2. E-34 — menu et barre du bas selon les droits ; « Mes droits »',
         // Lot 12c : « Produits à vérifier » (/admin/products) après « Salles à valider » (test modifié, signalé)
         // Lot 12d (modification signalée au rapport) : « Commandes » (/admin/orders) après « Produits à vérifier »
         // Lot « Légal A » (modification signalée au rapport) : « Signalements » après « Commandes », « Informations légales » après « Réglages »
-        assert.deepEqual(hrefs(nav), ['/admin/events', '/admin/users', '/admin/services', '/admin/halls', '/admin/products', '/admin/orders', '/admin/signalements', '/admin/finance', '/admin/referral',
+        // Lot 13a-1 (modification signalée au rapport) : « Abonnements » (/admin/abonnements) après « Finance »
+        assert.deepEqual(hrefs(nav), ['/admin/events', '/admin/users', '/admin/services', '/admin/halls', '/admin/products', '/admin/orders', '/admin/signalements', '/admin/finance', '/admin/abonnements', '/admin/referral',
             '/admin/communications', '/admin/a-la-une', '/admin/finance-settings', '/admin/informations-legales', '/admin/audit', '/admin/notifications', '/scan', '/admin/securite']);
         assert.deepEqual(nav.mobile.map((i) => i.href), ['/admin/dashboard', '/admin/events', '/admin/users', '/admin/finance', '/admin/audit']);
         assert.ok(!JSON.stringify(nav).includes('/admin/pricing'), '« Tarification » encore au menu');

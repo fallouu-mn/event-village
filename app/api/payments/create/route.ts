@@ -107,9 +107,11 @@ export async function POST(req: NextRequest) {
             await linkAcceptanceToPayment(acceptance.acceptanceId, session.user.id, outcome.body);
             return NextResponse.json(outcome.body, { status: outcome.status });
         }
-        const result = await paymentService.createPayment(session.user.id, input);
-        await linkAcceptanceToPayment(acceptance.acceptanceId, session.user.id, result);
-        return NextResponse.json({ success: true, ...result }, { status: 201 });
+        // Lot 13a-1 : abonnement, paiement créé en base (subscription_payment_start), montant relu sur l'offre (période ou
+        // prorata d'un changement d'offre), clé d'idempotence (en-tête Idempotency-Key) et montant affiché comparé
+        const outcome = await paymentService.createPayment(session.user.id, input, req.headers.get('idempotency-key'));
+        await linkAcceptanceToPayment(acceptance.acceptanceId, session.user.id, outcome.body);
+        return NextResponse.json(outcome.body, { status: outcome.status });
     } catch (err) {
         if (err instanceof PaymentInputError) {
             return NextResponse.json({ success: false, error: err.message, code: err.code }, { status: err.httpStatus });

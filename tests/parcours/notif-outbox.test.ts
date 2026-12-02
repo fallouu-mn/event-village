@@ -349,6 +349,11 @@ const EXPECTED_REGISTRY: RegistryRow[] = [
     ess('ADMIN_REFUND_OVERDUE', [I, P, M], 'ADMIN', 'B', 'refunds.manage'),
     ess('ADMIN_CONTENT_REPORTED', [I, P, M], 'ADMIN', 'B', 'events.write'),
     ess('CONTENT_REPORT_RECEIVED', [I, M], 'CLIENT', 'A'),
+    // Lot 13a-1 (migration 20270125000004) : rappels de fin d'essai et d'offre (ajout signalé)
+    ess('SUBSCRIPTION_TRIAL_ENDING', [I, S, M, P], 'PARTNER', 'B'),
+    ess('SUBSCRIPTION_TRIAL_ENDED', [I, S, M, P], 'PARTNER', 'B'),
+    ess('SUBSCRIPTION_EXPIRING', [I, S, M, P], 'PARTNER', 'B'),
+    ess('SUBSCRIPTION_EXPIRED', [I, S, M, P], 'PARTNER', 'B'),
     sync('OTP_ADMIN_PHONE'),
     sync('ORDER_HANDOVER_CODE'), // lot 12a (ajout signalé)
 ];

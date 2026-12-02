@@ -28,6 +28,11 @@ export const CreatePaymentSchema = z.object({
     // Lot 12b : commande, montant AFFICHÉ par l'écran, pour comparaison seulement (le montant payé vient toujours de la
     // base ; s'il diffère, aucun paiement n'est créé et le nouveau montant est rendu)
     expectedAmount: z.number().int().nonnegative().max(100_000_000).optional(),
+    // Lot 13a-1 : abonnement, durée payée (mois ou trimestre) et mode : à la suite de la couverture en cours (SUITE :
+    // souscrire, renouveler, offre inférieure à l'échéance) ou passage immédiat à une offre supérieure au prorata
+    // (CHANGEMENT) ; le montant est toujours relu en base
+    period: z.enum(['MONTHLY', 'QUARTERLY']).optional(),
+    mode: z.enum(['SUITE', 'CHANGEMENT']).optional(),
 });
 
 export type CreatePaymentInput = z.infer<typeof CreatePaymentSchema>;

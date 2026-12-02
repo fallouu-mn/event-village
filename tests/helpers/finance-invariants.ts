@@ -12,7 +12,12 @@
  *      finance_account_balance = crédits − débits du grand livre ; chaque paiement plateforme confirmé
  *      (passé par SUCCESS) d'un partenaire a exactement une écriture VENTE égale à son reversement ;
  *  (f) aucune commission non annulée sur un paiement REFUNDED sans régularisation correspondante
- *      (somme des régularisations = − montant de la commission).
+ *      (somme des régularisations = − montant de la commission) ;
+ *  (g) lot 13a-1 (règle ajoutée, signalée au rapport) : compte ABONNEMENT. Il n'a pas de solde retirable (les retraits
+ *      n'acceptent que ORGANISATEUR et PARRAINAGE ; finance_account_balance le refuse) : la comparaison de (e) avec
+ *      finance_account_balance porte sur ces deux comptes seulement, le reste de (e) sur tous. Chaque période payée
+ *      (partner_subscriptions.payment_id) a exactement une écriture ABONNEMENT égale au montant de son paiement ; chaque
+ *      écriture ABONNEMENT porte un paiement d'abonnement passé par SUCCESS et une période.
  * La sortie brute est imprimée (rapport du lot 3, section 4).
  */
 import assert from 'node:assert/strict';
@@ -101,7 +106,8 @@ UNION ALL
 SELECT 'e', a.owner_id::text || '/' || a.account_kind,
        format('finance_account_balance %s ≠ grand livre (disponible %s, en attente %s)', b.v, a.available, a.total - a.available)
   FROM accounts a CROSS JOIN LATERAL (SELECT public.finance_account_balance(a.owner_id, a.account_kind) AS v) b
- WHERE (b.v->>'available')::numeric <> a.available OR (b.v->>'pending')::numeric <> a.total - a.available
+ WHERE a.account_kind IN ('ORGANISATEUR', 'PARRAINAGE')
+   AND ((b.v->>'available')::numeric <> a.available OR (b.v->>'pending')::numeric <> a.total - a.available)
 UNION ALL
 SELECT 'e', p.id::text, format('écritures VENTE : %s pour %s, reversement %s', coalesce(s.n, 0), coalesce(s.amount, 0), p.partner_payout_amount)
   FROM credited p LEFT JOIN sales s ON s.payment_id = p.id
@@ -117,6 +123,20 @@ SELECT 'f', c.id::text, format('commission %s (%s) sur paiement REFUNDED : régu
   LEFT JOIN regul g ON g.regularizes_id = c.id
  WHERE p.status = 'REFUNDED' AND c.kind = 'COMMISSION' AND c.status <> 'CANCELLED'
    AND coalesce(g.amount, 0) <> -c.amount
+UNION ALL
+SELECT 'g', s.payment_id::text, format('période payée : %s écriture(s) ABONNEMENT pour %s, paiement %s', count(l.id), coalesce(sum(l.amount), 0), max(p.amount))
+  FROM public.partner_subscriptions s
+  JOIN public.payments p ON p.id = s.payment_id
+  LEFT JOIN public.finance_ledger l ON l.payment_id = s.payment_id AND l.entry_type = 'ABONNEMENT'
+ WHERE s.payment_id IS NOT NULL
+ GROUP BY s.payment_id
+HAVING count(l.id) <> 1 OR coalesce(sum(l.amount), 0) <> max(p.amount)
+UNION ALL
+SELECT 'g', l.id::text, 'écriture ABONNEMENT sans paiement d’abonnement confirmé ni période'
+  FROM public.finance_ledger l
+ WHERE l.entry_type = 'ABONNEMENT'
+   AND NOT EXISTS (SELECT 1 FROM public.payments p JOIN public.partner_subscriptions s ON s.payment_id = p.id
+                    WHERE p.id = l.payment_id AND p.payment_target = 'SUBSCRIPTION' AND p.status IN ('SUCCESS', 'PARTIAL', 'REFUNDED'))
 ORDER BY 1, 2`;
 
 interface Violation { regle: string; objet: string; detail: string }

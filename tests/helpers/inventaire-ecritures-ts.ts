@@ -17,8 +17,10 @@ export const INVENTAIRE_ECRITURES_TS: Readonly<Record<string, number>> = {
     'lib/payments/cashin-init.ts': 1,
     'lib/payments/cashout.service.ts': 5,
     'lib/payments/checkout.service.ts': 1,
-    'lib/payments/confirmation.service.ts': 3,
-    'lib/payments/payment.service.ts': 2,
+    // Lot 13a-1 : 3 → 2 (confirmOtherPayment retiré : l'abonnement est confirmé en base, subscription_payment_confirm)
+    'lib/payments/confirmation.service.ts': 2,
+    // Lot 13a-1 : 2 → 1 (l'INSERT du paiement d'abonnement passe en base, subscription_payment_start)
+    'lib/payments/payment.service.ts': 1,
     'lib/payments/webhook.service.ts': 2,
     'lib/tables/table-payment.service.ts': 1,
 };

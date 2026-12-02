@@ -67,4 +67,47 @@ export const ECRITURES_ARGENT: readonly EcritureArgent[] = [
         raison: 'numéro du retrait effacé après 10 ans ; aucun montant ni statut touché',
         rapport: 'docs/legal-b-rapport.md',
     },
+    // ── Lot 13a-1 (abonnements des professionnels, offres modifiables) ──
+    {
+        fichier: '20270125000001_l13a1_offres.sql',
+        fonction: 'private.subscription_plans_initial',
+        table: 'subscription_plans',
+        raison: 'les trois offres du cahier (Starter, Business, Premium : prix mensuel et trimestriel, avantages, limites) créées si absentes, ON CONFLICT DO NOTHING : une offre modifiée par le super-administrateur n’est jamais écrasée',
+        rapport: 'docs/lot13a1-rapport.md',
+    },
+    {
+        fichier: '20270125000002_l13a1_abonnements.sql',
+        fonction: 'public.subscription_payment_start',
+        table: 'payments',
+        raison: 'paiement d’abonnement PENDING créé en base au montant relu sur l’offre (période ou prorata d’un changement d’offre), frais par finance_compute, clé d’idempotence de l’écran, un seul paiement en attente par fiche (même chemin que les commandes du lot 12a)',
+        rapport: 'docs/lot13a1-rapport.md',
+    },
+    {
+        fichier: '20270125000002_l13a1_abonnements.sql',
+        fonction: 'public.subscription_payment_confirm',
+        table: 'payments',
+        raison: 'passage en SUCCESS une seule fois sous le verrou de la fiche et du paiement, ou en REFUND_PENDING pour un paiement en double (remboursé par refund_request), comme order_payment_confirm',
+        rapport: 'docs/lot13a1-rapport.md',
+    },
+    {
+        fichier: '20270125000002_l13a1_abonnements.sql',
+        fonction: 'public.subscription_payment_confirm',
+        table: 'partner_subscriptions',
+        raison: 'période d’abonnement créée seulement sur un paiement confirmé (prix et limites figés), et fin anticipée de la période remplacée par un changement d’offre (replaced_at, replaced_by)',
+        rapport: 'docs/lot13a1-rapport.md',
+    },
+    {
+        fichier: '20270125000004_l13a1_rappels_admin.sql',
+        fonction: 'public.admin_subscription_plan_save',
+        table: 'subscription_plans',
+        raison: 'modification d’une offre par le super-administrateur (nom, prix entiers, avantages, limites, ordre, visible, conseillée) avec historique avant/après et motif ; les périodes payées gardent leur prix figé',
+        rapport: 'docs/lot13a1-rapport.md',
+    },
+    {
+        fichier: '20270125000004_l13a1_rappels_admin.sql',
+        fonction: 'public.admin_subscription_grant',
+        table: 'partner_subscriptions',
+        raison: 'période offerte par le super-administrateur (fondatrice ou geste), sans paiement, montant payé nul, durée et motif notés, à la suite de la couverture en cours',
+        rapport: 'docs/lot13a1-rapport.md',
+    },
 ];

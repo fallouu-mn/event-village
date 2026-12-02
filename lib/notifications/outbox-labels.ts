@@ -153,6 +153,11 @@ export const OUTBOX_TYPE_LABELS: Readonly<Record<string, string>> = {
     PARTNER_REACTIVATED: 'Compte partenaire réactivé',
     TRIAL_STARTED: "Période d'essai activée",
     SUBSCRIPTION_ACTIVATED: 'Abonnement activé',
+    // Lot 13a-1
+    SUBSCRIPTION_TRIAL_ENDING: 'Fin de l’essai gratuit proche',
+    SUBSCRIPTION_TRIAL_ENDED: 'Essai gratuit terminé',
+    SUBSCRIPTION_EXPIRING: 'Fin d’offre proche',
+    SUBSCRIPTION_EXPIRED: 'Offre terminée',
     PAYMENT_SUCCESS: 'Paiement confirmé',
     // Finition 4
     SALES_UPDATE_SMS: 'Ventes groupées par SMS',

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireActiveSession, serverIsPartner } from '@/lib/auth/session';
 import { invalidatePublicEvent } from '@/lib/events/public-cache.server';
 import { callTables, isUuid, outcomeOf, TableTypeSchema } from '@/lib/event-tables/event-tables.server';
+import { subscriptionRefusal } from '@/lib/api/public-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +43,9 @@ export async function PATCH(request: NextRequest, ctx: Ctx) {
         if (outcome.status === 200) invalidatePublicEvent(g.eventId, 'type de table modifié');
         return NextResponse.json(outcome.body, { status: outcome.status });
     } catch (err) {
+        // Lot 13a-1 : offre arrivée à son terme ou limite de l'offre (refus de la base) : texte de la base, 403
+        const subscription = subscriptionRefusal(err);
+        if (subscription) return NextResponse.json({ success: false, error: subscription.message, code: subscription.code }, { status: 403 });
         console.error('[API partner table types PATCH]', err instanceof Error ? err.message : String(err));
         return NextResponse.json({ success: false, error: 'Modification du type de table impossible pour le moment.', code: 'TABLE_TYPE_SAVE_FAILED' }, { status: 500 });
     }

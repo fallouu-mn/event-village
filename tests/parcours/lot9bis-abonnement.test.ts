@@ -103,7 +103,12 @@ describe('R8 — abonnement : le paiement n’écrit jamais le statut du dossier
 
         const after1 = await partnerRow(partner.partnerId);
         assert.equal(after1.subscription_plan_id, planId, 'plan appliqué (D13)');
-        assert.ok(after1.trial_ends_at, 'échéance de l’abonnement posée');
+        // Lot 13a-1 (modification signalée au rapport) : l'échéance d'un abonnement payé n'est plus écrite dans
+        // partners.trial_ends_at (qui effaçait les jours d'essai restants) mais dans sa période (partner_subscriptions)
+        const { data: periods, error: perErr } = await service.from('partner_subscriptions').select('ends_at, payment_id').eq('partner_id', partner.partnerId);
+        assert.equal(perErr, null, `période d'abonnement : ${perErr?.message}`);
+        assert.deepEqual((periods ?? []).map((r) => r.payment_id), [pending.id], 'une période, liée au paiement confirmé');
+        assert.ok(periods![0].ends_at, 'échéance de l’abonnement posée');
         assert.equal(after1.status, 'REJETE', `R8 : le paiement de l'abonnement a remis le dossier refusé VALIDE : ${JSON.stringify(after1)}`);
         assert.equal(after1.is_verified, false, 'dossier toujours non vérifié');
         assert.equal(after1.rejection_reason, 'Dossier refusé pendant le paiement de l’abonnement (test du lot 9 bis)', 'motif du refus gardé');

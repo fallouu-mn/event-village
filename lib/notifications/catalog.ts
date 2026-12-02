@@ -1350,6 +1350,48 @@ const CATALOG = {
         inApp: (d) => ({ title: 'Abonnement activé', content: `Votre pack ${q(text(d, 'plan'))} est activé pour ${count(d, 'days')} jours.` }),
         sample: { partner_id: SAMPLE_ID.partner, plan_id: 'pro', plan: 'Pro', days: 30 },
     }),
+    // Lot 13a-1 : rappels avant la fin (J-7, J-3) et à la fin de l'essai ou de l'offre. Étapes importantes (quatre canaux),
+    // indispensables, reportées la nuit ; ton doux : les ventes en cours continuent, un lien vers « Mon abonnement ».
+    SUBSCRIPTION_TRIAL_ENDING: define('SUBSCRIPTION_TRIAL_ENDING', {
+        label: 'Fin de l’essai gratuit proche', channels: ['IN_APP', 'SMS', 'EMAIL', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'BLOCK', inAppType: 'SUBSCRIPTION', night: 'DEFER',
+        link: () => '/partner/subscription',
+        inApp: (d) => ({
+            title: 'Votre essai se termine bientôt',
+            content: `Votre essai gratuit se termine le ${formatDate(iso(d, 'ends_at'))}, dans ${plural(count(d, 'days'), 'jour', 'jours')}. Choisissez votre offre pour continuer à mettre en ligne vos événements et vos produits.`,
+        }),
+        sms: (d, ctx) => `${SMS_PREFIX}votre essai gratuit se termine le ${dot(smsDay(iso(d, 'ends_at')))} Choisissez une offre pour continuer : ${appLink(ctx, '/partner/subscription')}`,
+        sample: { ends_at: '2026-12-31T20:00:00Z', days: 7 },
+    }),
+    SUBSCRIPTION_TRIAL_ENDED: define('SUBSCRIPTION_TRIAL_ENDED', {
+        label: 'Essai gratuit terminé', channels: ['IN_APP', 'SMS', 'EMAIL', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'BLOCK', inAppType: 'SUBSCRIPTION', night: 'DEFER',
+        link: () => '/partner/subscription',
+        inApp: () => ({
+            title: 'Votre essai est terminé',
+            content: 'Votre essai gratuit est terminé. Vos ventes en cours continuent normalement ; choisissez votre offre pour mettre en ligne de nouveaux événements et produits.',
+        }),
+        sms: (_d, ctx) => `${SMS_PREFIX}votre essai gratuit est terminé. Vos ventes en cours continuent. Choisissez une offre : ${appLink(ctx, '/partner/subscription')}`,
+        sample: { ends_at: '2026-12-31T20:00:00Z', days: 0 },
+    }),
+    SUBSCRIPTION_EXPIRING: define('SUBSCRIPTION_EXPIRING', {
+        label: 'Fin d’offre proche', channels: ['IN_APP', 'SMS', 'EMAIL', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'BLOCK', inAppType: 'SUBSCRIPTION', night: 'DEFER',
+        link: () => '/partner/subscription',
+        inApp: (d) => ({
+            title: 'Votre offre se termine bientôt',
+            content: `Votre offre ${q(text(d, 'plan'))} se termine le ${formatDate(iso(d, 'ends_at'))}, dans ${plural(count(d, 'days'), 'jour', 'jours')}. Renouvelez-la pour garder vos avantages sans interruption.`,
+        }),
+        sms: (d, ctx) => `${SMS_PREFIX}votre offre ${smsVar(text(d, 'plan'), 20)} se termine le ${dot(smsDay(iso(d, 'ends_at')))} Renouvelez-la pour continuer : ${appLink(ctx, '/partner/subscription')}`,
+        sample: { ends_at: '2026-12-31T20:00:00Z', days: 3, plan: 'Business' },
+    }),
+    SUBSCRIPTION_EXPIRED: define('SUBSCRIPTION_EXPIRED', {
+        label: 'Offre terminée', channels: ['IN_APP', 'SMS', 'EMAIL', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'BLOCK', inAppType: 'SUBSCRIPTION', night: 'DEFER',
+        link: () => '/partner/subscription',
+        inApp: (d) => ({
+            title: 'Votre offre est terminée',
+            content: `Votre offre ${q(text(d, 'plan'))} est arrivée à son terme. Vos ventes en cours continuent normalement ; renouvelez-la pour mettre en ligne de nouvelles offres.`,
+        }),
+        sms: (d, ctx) => `${SMS_PREFIX}votre offre ${smsVar(text(d, 'plan'), 20)} est terminée. Vos ventes en cours continuent. Renouvelez-la : ${appLink(ctx, '/partner/subscription')}`,
+        sample: { ends_at: '2026-12-31T20:00:00Z', days: 0, plan: 'Business' },
+    }),
     PAYMENT_SUCCESS: define('PAYMENT_SUCCESS', {
         // Avis phase 2 (2a, B5) : + SMS (abonnement : un seul SMS, celui du paiement, pas celui de SUBSCRIPTION_ACTIVATED ;
         // « confirmé » plutôt que « reçu » : le « ç » est hors GSM-7 et ferait passer le SMS en deux segments)

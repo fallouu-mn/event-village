@@ -112,6 +112,11 @@ interface TargetPaymentProps extends PaymentModalBaseProps {
   quantity?: number;
   /** Lot 10b : part d'une réservation de salle (acompte, solde ou totalité) ; le montant est relu en base. */
   part?: 'ACOMPTE' | 'SOLDE' | 'INTEGRAL';
+  /** Lot 13a-1 : abonnement, durée payée et mode (à la suite, ou passage immédiat au prorata) ; montant relu en base. */
+  period?: 'MONTHLY' | 'QUARTERLY';
+  mode?: 'SUITE' | 'CHANGEMENT';
+  /** Lot 13a-1 : montant affiché, comparé en base (un montant différent : aucun paiement, nouveau montant rendu). */
+  expectedAmount?: number;
   checkoutItems?: undefined;
   eventId?: undefined;
   quote?: undefined;
@@ -127,6 +132,10 @@ interface CheckoutPaymentProps extends PaymentModalBaseProps {
   targetType?: undefined;
   targetId?: undefined;
   quantity?: undefined;
+  part?: undefined;
+  period?: undefined;
+  mode?: undefined;
+  expectedAmount?: undefined;
 }
 
 export type PaymentModalProps = TargetPaymentProps | CheckoutPaymentProps;
@@ -409,6 +418,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
               payerPhone,
               ...(props.quantity !== undefined ? { quantity: props.quantity } : {}),
               ...(props.part !== undefined ? { part: props.part } : {}),
+              ...(props.period !== undefined ? { period: props.period } : {}),
+              ...(props.mode !== undefined ? { mode: props.mode } : {}),
+              ...(props.expectedAmount !== undefined ? { expectedAmount: props.expectedAmount } : {}),
               legal: legalState.legal,
             },
           };

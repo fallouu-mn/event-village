@@ -941,8 +941,12 @@ describe('A21 — port du SCENARIO 15, sans rien de plus', () => {
 describe('lot 13-0 — textes de l’espace pro', () => {
     test('abonnement : fin d’essai sans renvoi au support pour choisir une offre ; page pro sans « présentation publique »', () => {
         const sub = screenFiles(SUBSCRIPTION_PAGE).flatMap(stringsOf);
-        assert.ok(sub.includes('Votre essai est terminé.'), 'titre « Votre essai est terminé. » absent');
-        assert.ok(sub.includes('Rien ne change pour vos ventes ; les offres arrivent bientôt.'), 'texte de fin d’essai absent');
+        // Lot 13a-1 (modification signalée au rapport) : les offres existent ; la phrase d'attente du lot 13-0 (« les offres
+        // arrivent bientôt ») serait fausse. Fin d'essai ou d'offre : message doux, ventes en cours intactes, renouvellement
+        // depuis l'écran (plus jamais par le support).
+        assert.ok(sub.includes('Votre offre est arrivée à son terme'), 'titre de fin d’offre absent');
+        assert.ok(sub.some((s) => s.includes('Vos billets vendus, vos réservations et vos retraits continuent normalement.')), 'ventes en cours non rassurées');
+        assert.deepEqual(sub.filter((s) => /les offres arrivent bientôt/.test(s)), [], 'promesse d’attente devenue fausse');
         assert.deepEqual(sub.filter((s) => /Période d(?:'|’)essai terminée|pour choisir une offre/.test(s)), [], 'ancienne promesse de fin d’essai');
         const pro = stringsOf('app/partner/profile/page.tsx');
         assert.ok(pro.includes('Ce que les clients voient de vous : votre nom et votre logo sur vos événements, salles et établissements.'), 'description de la page pro absente');

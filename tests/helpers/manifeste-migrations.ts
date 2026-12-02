@@ -313,4 +313,11 @@ export const MANIFESTE_MIGRATIONS: Readonly<Record<string, string>> = {
     '20270116000003_llegalb_anonymisation.sql': '8ef074e780301f7be624fb4fe2c9050bde027f5db5587b4bc5cad34e792c999d',
     '20270116000004_llegalb_conservation.sql': 'acf58cae9eb6988d5c60eaac7bbe6c90d046a46038ef8d08f8cb030a3e8b9b05',
     '20270116000005_llegalb_grand_livre.sql': '87129301ba6a94457be685d19282a41632b3a114612f769b384d31dffebfd74e',
+    // Lot 13a-1 « abonnements » et sa contre-vérification (fusion du 02/12/2026)
+    '20270125000001_l13a1_offres.sql': 'c044595fe5de02f9ca6eb1a7890e0af28f9627e759186bb356a39fc57d892da1',
+    '20270125000002_l13a1_abonnements.sql': '241728fe853d9a44ff88463a7cdbd6b9c7c5777a0514a9785e012d39ce6e0099',
+    '20270125000003_l13a1_blocage.sql': '8f8f348d5ea57a14461e5341de7caaaad6308dcf7f141e884a7767f78ba1baba',
+    '20270125000004_l13a1_rappels_admin.sql': 'e7feb8273809d8ff79d51eb25eb3bff04873a405de61c818be705ef65cb00718',
+    '20270126000001_l13a1cv_essais.sql': '3e516b301610f782777f5f508c3ff0f0b50a096ec45e8fd76f4c36c2da17c823',
+    '20270126000002_l13a1cv_recu.sql': '7c69cddb9731f9cac03e1b4323fd7538c8a96ce339f2bf1be71bd8706aa36407',
 };

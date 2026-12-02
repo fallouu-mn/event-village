@@ -18,6 +18,7 @@ import {
     type ProgramLine,
 } from '@/lib/validations/event';
 import { invalidatePublicEvent } from '@/lib/events/public-cache.server';
+import { subscriptionRefusal } from '@/lib/api/public-error';
 
 export type EventStatus = 'BROUILLON' | 'EN_ATTENTE' | 'VALIDE' | 'PUBLIE' | 'SUSPENDU' | 'TERMINE' | 'ANNULE';
 
@@ -192,6 +193,9 @@ async function editionResult<T extends Record<string, unknown>>(fn: string, call
     if (error) {
         const belowMinimum = priceBelowMinimum(error);
         if (belowMinimum) throw belowMinimum;
+        // Lot 13a-1 : offre arrivée à son terme ou limite de l'offre (déclencheurs de 20270125000003_l13a1_blocage.sql)
+        const subscription = subscriptionRefusal(error);
+        if (subscription) throw new EventServiceError(403, subscription.code, subscription.message);
         console.error(`[EventService] ${fn} : ${error.code} ${error.message}`);
         throw new EventServiceError(500, 'EDITION_UNAVAILABLE', UNAVAILABLE_MESSAGE);
     }

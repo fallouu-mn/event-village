@@ -272,7 +272,7 @@ function describeStatus(p: PaymentStatusView, ctx: { expired: boolean; stale: bo
             : n === 1
             ? 'Votre billet est disponible dans Mes billets.'
             : p.targetType === 'SUBSCRIPTION'
-            ? 'Votre paiement est enregistré : votre abonnement est mis à jour.'
+            ? 'Merci pour votre confiance ! Votre offre est enregistrée : vous pouvez continuer à faire vivre vos événements et vos ventes.'
             : 'Votre paiement est enregistré.',
         icon: CheckCircle2,
       };

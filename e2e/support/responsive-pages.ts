@@ -303,6 +303,8 @@ const PUBLIQUES: Array<Omit<ResponsivePage, 'groupe'>> = [
     P({ id: 'mot-de-passe-oublie', titre: 'Mot de passe oublié', role: 'anonyme', path: () => '/forgot-password' }),
     P({ id: 'inscription-partenaire', titre: 'Inscription de l’organisatrice', role: 'anonyme', path: () => '/partner/register' }),
     P({ id: 'aide', titre: 'Aide', role: 'anonyme', path: () => '/aide' }),
+    // Lot 13a-1 : page publique des offres (cartes en défilement horizontal sur téléphone)
+    P({ id: 'offres', titre: 'Offres pour les professionnels', role: 'anonyme', path: () => '/offres' }),
     // Lot « Légal A » : pages légales publiques (pied de page commun compris), versions, signalement, reçu, encadré avant paiement
     P({ id: 'conditions', titre: 'Conditions générales', role: 'anonyme', path: () => '/conditions' }),
     P({ id: 'confidentialite', titre: 'Politique de confidentialité', role: 'anonyme', path: () => '/confidentialite' }),
@@ -417,6 +419,8 @@ const ADMINISTRATION: Array<Omit<ResponsivePage, 'groupe'>> = [
     P({ id: 'adm-services', titre: 'Services', role: 'fumee-superadmin', path: () => '/admin/services' }),
     P({ id: 'adm-securite', titre: 'Sécurité', role: 'fumee-superadmin', path: () => '/admin/securite' }),
     P({ id: 'adm-a-la-une', titre: 'À la une', role: 'fumee-superadmin', path: () => '/admin/a-la-une' }),
+    // Lot 13a-1 : offres et abonnements (super-administrateur)
+    P({ id: 'adm-abonnements', titre: 'Abonnements', role: 'fumee-superadmin', path: () => '/admin/abonnements' }),
     P({ id: 'adm-mes-droits', titre: 'Mes droits', role: 'admin', path: () => '/admin/mes-droits' }),
     // Lot 10b : validation des salles (app/admin/halls ne dépend pas de l'interrupteur)
     P({ id: 'adm-salles', titre: 'Salles à valider', role: 'fumee-superadmin', path: () => '/admin/halls', ready: adminHallsReady }),
