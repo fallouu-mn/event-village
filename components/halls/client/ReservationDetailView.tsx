@@ -9,23 +9,26 @@
  *    solde » → PaymentModal (chargée à la demande, `part` ; le serveur relit le montant sur la réservation).
  *  - Annulation seulement si `canCancel` : aperçu d'abord (GET …/cancel : montant rendu calculé en base), puis
  *    confirmation qui montre ce montant AVANT de confirmer, puis POST …/cancel, message de la route et rafraîchissement.
+ *  - Lot « salles/justificatif » : « Télécharger mon justificatif » (PDF de GET …/pdf, dès qu'un paiement a été reçu) et
+ *    un lien vers le reçu de chaque paiement réussi (acompte, solde ou totalité : `receipts`, lus par le serveur) ;
+ *    numéro de réservation (le même que sur le justificatif).
  */
 import React, { useEffect, useState, useTransition } from 'react';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlarmClock, CalendarDays, MapPin, ShieldCheck, Undo2, Wallet } from 'lucide-react';
+import { AlarmClock, CalendarDays, Download, MapPin, ReceiptText, ShieldCheck, Undo2, Wallet } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { useToast } from '@/components/ui/Toast';
-import { errorMessage, fetchJson, sendJson } from '@/components/partner/fetch-json';
+import { apiErrorOf, errorMessage, fetchJson, sendJson } from '@/components/partner/fetch-json';
 import { eventImageSrc } from '@/lib/events/event-image';
-import { dakarDate, dakarTime, fcfaText, periodText } from '@/lib/halls/views';
-import type { ClientReservationDetail } from '@/lib/halls/queries';
+import { dakarDate, dakarTime, fcfaText, periodText, reservationRef } from '@/lib/halls/views';
+import type { ClientReservationDetail, ReservationReceipt } from '@/lib/halls/queries';
 import { dakarDeadline } from '@/lib/legal/payment-terms';
 import { badgeVariantOf, capitalize, unitsText } from './format';
 
@@ -41,6 +44,20 @@ const PART_LABEL: Record<Part, string> = {
     SOLDE: 'Payer le solde',
     INTEGRAL: 'Payer la totalité',
 };
+
+/** Libellé du lien vers le reçu d'un paiement réussi, selon ce qu'il a payé. */
+function receiptLabel(x: ReservationReceipt): string {
+    if (x.part === 'ACOMPTE') return 'Reçu de l’acompte';
+    if (x.part === 'SOLDE') return 'Reçu du solde';
+    if (x.part === 'INTEGRAL') return 'Reçu du paiement';
+    return `Reçu du paiement du ${dakarDate(x.paidAt)}`;
+}
+
+/** Nom du fichier donné par la route (Content-Disposition), sinon un nom simple. */
+function fileNameOf(res: Response): string {
+    const m = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '');
+    return m?.[1] ?? 'Justificatif-salle.pdf';
+}
 
 interface CancelPreview {
     refundAmount: number;
@@ -83,6 +100,33 @@ export function ReservationDetailView({ reservation: r }: { reservation: ClientR
     const [retract, setRetract] = useState<{ open: boolean; until: string | null; refund: number } | null>(null);
     const [retractAsk, setRetractAsk] = useState(false);
     const [retracting, setRetracting] = useState(false);
+    const [downloading, setDownloading] = useState(false);
+    const downloadVoucher = async () => {
+        setDownloading(true);
+        try {
+            const res = await fetch(`/api/halls/reservations/${r.id}/pdf`, { credentials: 'same-origin' });
+            if (!res.ok) {
+                const err = await apiErrorOf(res);
+                toast.error(errorMessage(err, 'Le justificatif n’a pas pu être préparé. Réessayez dans un instant.'), { onRetry: () => void downloadVoucher() });
+                return;
+            }
+            const blob = await res.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileNameOf(res);
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+            toast.success('Justificatif téléchargé.');
+        } catch (err) {
+            console.error('[salle] téléchargement du justificatif impossible :', err instanceof Error ? err.message : String(err));
+            toast.error('Connexion impossible : le justificatif n’a pas été téléchargé. Vérifiez votre réseau, puis réessayez.', { onRetry: () => void downloadVoucher() });
+        } finally {
+            setDownloading(false);
+        }
+    };
     useEffect(() => {
         if (!r.canCancel) return undefined;
         let alive = true;
@@ -207,6 +251,31 @@ export function ReservationDetailView({ reservation: r }: { reservation: ClientR
                         {r.live && !r.fullPaymentRequired && r.paidAmount === 0 && r.depositAmount < r.totalAmount && (
                             <p className="text-sm text-muted-foreground">{`Acompte pour garder la date : ${fcfaText(r.depositAmount)}.`}</p>
                         )}
+                        {(r.receipts.length > 0 || r.paidAmount > 0) && (
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3" data-testid="hall-documents">
+                                {r.paidAmount > 0 && (
+                                    <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        onClick={() => { void downloadVoucher(); }}
+                                        isLoading={downloading}
+                                        leftIcon={<Download size={16} aria-hidden="true" />}
+                                    >
+                                        Télécharger mon justificatif
+                                    </Button>
+                                )}
+                                {r.receipts.map((x) => (
+                                    <a
+                                        key={x.paymentId}
+                                        href={`/recu/${x.paymentId}`}
+                                        className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary-text underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    >
+                                        <ReceiptText size={16} aria-hidden="true" />
+                                        {receiptLabel(x)}
+                                    </a>
+                                ))}
+                            </div>
+                        )}
                     </Block>
 
                     {r.refunds.length > 0 && (
@@ -227,7 +296,7 @@ export function ReservationDetailView({ reservation: r }: { reservation: ClientR
                         <p className="whitespace-pre-line text-base leading-relaxed text-foreground">{r.cancellation}</p>
                     </Block>
 
-                    <p className="text-sm text-muted-foreground">{`Réservation faite le ${dakarDate(r.createdAt)}.`}</p>
+                    <p className="text-sm text-muted-foreground">{`Réservation n° ${reservationRef(r.id)}, faite le ${dakarDate(r.createdAt)}.`}</p>
                 </div>
 
                 {(parts.length > 0 || r.canCancel) && (
