@@ -13,11 +13,11 @@ const TrialSchema = z.object({
 }).strict();
 
 /**
- * PUT /api/admin/subscriptions/trial — lot 13a-1 : durée de l'essai gratuit, par défaut (partner_id null, 0 à 365 jours)
+ * PATCH /api/admin/subscriptions/trial — lot 13a-1 : durée de l'essai gratuit, par défaut (partner_id null, 0 à 365 jours)
  * ou pour une fiche précise (ex. 90 jours ; null = règle générale). Un essai commencé finit à sa nouvelle date. Motif
  * obligatoire, journal ; mot de passe et code administrateur exigés.
  */
-export async function PUT(req: NextRequest) {
+export async function PATCH(req: NextRequest) {
     const guard = await guardSubscriptionAdmin(req, { write: true });
     if (!guard.ok) return guard.response;
     try {
@@ -25,6 +25,6 @@ export async function PUT(req: NextRequest) {
         const done = await callSubscriptionAdmin('admin_subscription_trial_set', { ...identityOf(guard.identity!), ...body });
         return NextResponse.json({ ok: true, trial_days: done.trial_days ?? null, trial_ends_at: done.trial_ends_at ?? null }, { headers: NO_STORE });
     } catch (err) {
-        return subscriptionAdminFailure('PUT /api/admin/subscriptions/trial', err, { message: 'La durée de l’essai n’a pas pu être enregistrée. Réessayez dans un instant.', code: 'TRIAL_SET_FAILED' });
+        return subscriptionAdminFailure('PATCH /api/admin/subscriptions/trial', err, { message: 'La durée de l’essai n’a pas pu être enregistrée. Réessayez dans un instant.', code: 'TRIAL_SET_FAILED' });
     }
 }

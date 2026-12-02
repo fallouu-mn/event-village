@@ -618,4 +618,12 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     // Lot « Légal B » : lien court « STOP » des SMS facultatifs, carte « Avis facultatifs » du profil
     'app/s/page.tsx',
     'components/notifications/OptionalConsentCard.tsx',
+    // Lot 13a-1 : page publique des offres, « Mon abonnement » (refonte), écran des abonnements du super-administrateur,
+    // carte d'offre partagée, bandeau du tableau de bord
+    'app/offres/page.tsx',
+    'app/offres/OffersView.tsx',
+    'app/admin/abonnements/page.tsx',
+    'app/admin/abonnements/PlanEditDialog.tsx',
+    'components/subscriptions/PlanCard.tsx',
+    'components/partner/SubscriptionNotice.tsx',
 ];

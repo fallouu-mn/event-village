@@ -1,4 +1,4 @@
-import { Activity, Award, BellRing, Building2, Calendar, DollarSign, FileText, Flag, KeyRound, LayoutDashboard, Megaphone, QrCode, Scale, Settings2, ShieldCheck, ShoppingBag, Sparkles, Users } from 'lucide-react';
+import { Activity, Award, BellRing, Building2, Calendar, CreditCard, DollarSign, FileText, Flag, KeyRound, LayoutDashboard, Megaphone, QrCode, Scale, Settings2, ShieldCheck, ShoppingBag, Sparkles, Users } from 'lucide-react';
 import type { NavItem } from './AppLayout';
 
 export interface AdminNav {
@@ -43,7 +43,11 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
     },
     {
       label: 'Finances',
-      items: [...(finance ? [{ name: 'Finance', href: '/admin/finance', icon: DollarSign }] : [])],
+      items: [
+        ...(finance ? [{ name: 'Finance', href: '/admin/finance', icon: DollarSign }] : []),
+        // Lot 13a-1 : offres et abonnements des professionnels (super-administrateur)
+        ...(isSuperAdmin ? [{ name: 'Abonnements', href: '/admin/abonnements', icon: CreditCard }] : []),
+      ],
     },
     {
       label: 'Engagement',
