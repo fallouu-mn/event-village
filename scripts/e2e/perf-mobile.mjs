@@ -364,7 +364,12 @@ function installProbe() {
     window.__evPerfMobile = T;
     try {
         new PerformanceObserver((list) => {
-            for (const e of list.getEntries()) T.shifts.push({ startTime: e.startTime, value: e.value, hadRecentInput: e.hadRecentInput });
+            // Accueil B : éléments qui bougent (balise, id, deux premières classes, déplacement vertical en px), pour nommer la cause
+            const name = (n) => (n && n.nodeType === 1 ? `${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}${typeof n.className === 'string' && n.className.trim() ? `.${n.className.trim().split(/\s+/).slice(0, 2).join('.')}` : ''}` : n ? '#texte' : '?');
+            for (const e of list.getEntries()) {
+                const sources = (e.sources ?? []).slice(0, 3).map((s) => `${name(s.node)} ${Math.round(s.currentRect.y - s.previousRect.y)}px`);
+                T.shifts.push({ startTime: e.startTime, value: e.value, hadRecentInput: e.hadRecentInput, sources });
+            }
         }).observe({ type: 'layout-shift', buffered: true });
         new PerformanceObserver((list) => {
             const entries = list.getEntries();
@@ -377,6 +382,8 @@ function installProbe() {
     } catch (err) {
         T.observer = `indisponible : ${err instanceof Error ? err.message : String(err)}`;
     }
+    // Accueil B : instant où la police du site est prête (un saut juste après = bascule de la police de secours)
+    try { document.fonts.addEventListener('loadingdone', () => { T.fontsAt = T.fontsAt ?? performance.now(); }); } catch { /* information seulement */ }
     let down = null;
     window.addEventListener('pointerdown', (e) => { down = e.timeStamp; }, { capture: true });
     window.addEventListener('click', (e) => {
@@ -471,14 +478,16 @@ async function realLoad(browser, base, def, session) {
         await page.waitForTimeout(3_000);
         const probe = await page.evaluate(() => {
             const T = window.__evPerfMobile;
-            return { shifts: T.shifts, lcp: T.lcp, observer: T.observer, url: window.location.href };
+            return { shifts: T.shifts, lcp: T.lcp, observer: T.observer, url: window.location.href, fontsAt: T.fontsAt ?? null };
         });
         if (def.client) session.state = await context.storageState();
         if (!finalPathMatches(probe.url, def.expectedPath)) {
             return { cls: null, lcp: null, error: `page finale ${new URL(probe.url).pathname} au lieu de ${def.expectedPath}`, fatal: def.client };
         }
         if (probe.observer !== 'ok') return { cls: null, lcp: null, error: `observateurs de performance ${probe.observer}` };
-        return { cls: clsSessionWindows(probe.shifts), lcp: probe.lcp, decalages: probe.shifts.filter((s) => !s.hadRecentInput).length, error: null };
+        const counted = probe.shifts.filter((s) => !s.hadRecentInput);
+        const sources = counted.map((s) => `${Math.round(s.startTime)} ms, ${s.value.toFixed(3)} : ${s.sources.join(', ') || '?'}`).join(' | ');
+        return { cls: clsSessionWindows(probe.shifts), lcp: probe.lcp, decalages: counted.length, sources, fontsAt: probe.fontsAt, error: null };
     } catch (err) {
         return { cls: null, lcp: null, error: errText(err) };
     } finally {
@@ -836,7 +845,7 @@ async function main() {
                 if (out.fatal) r.fatal = `chargement réel : ${out.error} (session perdue ?)`;
                 delete out.fatal;
                 r.reel.push(out);
-                log(`${def.id} chargement réel ${pass}/${PASSAGES} : ${out.error ? `ERREUR ${out.error}` : `CLS ${fmtCls(out.cls)} (${out.decalages} décalage(s)), LCP ${fmtMs(out.lcp)}`}`);
+                log(`${def.id} chargement réel ${pass}/${PASSAGES} : ${out.error ? `ERREUR ${out.error}` : `CLS ${fmtCls(out.cls)} (${out.decalages} décalage(s)${out.sources ? ` : ${out.sources}` : ''}), LCP ${fmtMs(out.lcp)}, police prête ${out.fontsAt === null ? '?' : fmtMs(out.fontsAt)}`}`);
             }
         }
 

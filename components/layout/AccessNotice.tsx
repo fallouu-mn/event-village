@@ -10,8 +10,8 @@ import { accessErrorMessage } from '@/lib/auth/access-errors';
  * Le paramètre n'est jamais affiché : seule la table fermée de lib/auth/access-errors.ts fournit le texte, et une
  * clé inconnue ne rend rien. À monter sous <Suspense fallback={null}> : useSearchParams l'exige au rendu statique.
  */
-export function AccessNotice() {
+export function AccessNotice({ className }: { className?: string }) {
   const message = accessErrorMessage(useSearchParams()?.get('error'));
   if (!message) return null;
-  return <StatusBanner tone="warning" announce="alert" title={message} />;
+  return <StatusBanner tone="warning" announce="alert" title={message} className={className} />;
 }

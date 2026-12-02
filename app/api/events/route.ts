@@ -37,7 +37,7 @@ const PAGE_SIZE_MAX = 50;
  * début, puis à date égale les événements complets après ceux en vente, puis l'heure de début, puis l'identifiant. Un
  * événement complet reste listé jusqu'à sa fin. Lecture partagée : lib/events/catalog-read.server.ts.
  * Design 1b (point 5) : filtres de l'Explorer, même règle que la page (lib/events/catalog-filters.ts) —
- * `quand` (aujourdhui | weekend | semaine), `gratuit=1`, `tri=prix` ; `category` et `city` gardent leur nom (`categorie`
+ * `quand` (aujourdhui | soir | weekend | semaine), `gratuit=1`, `tri=prix` ; `category` et `city` gardent leur nom (`categorie`
  * et `ville` sont aussi lus). `total` = nombre de résultats après filtres. Avec `page` (1 à 30) : seuls les résultats de
  * cette page (`pageSize`, 12 par défaut, 50 au plus), et `page`, `pageSize` dans la réponse ; sans `page` : tous les
  * résultats (écrans existants). Réponse jamais mise en cache (temps réel des écrans).

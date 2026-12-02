@@ -7,7 +7,7 @@ import { parseExploreMode } from '@/lib/events/explore-view';
 
 /**
  * Catalogue public, Explorer (lot 5, tâches 5.3 et 5.13 ; contrats E, O3, O5 ; design 1b, points 1 et 5).
- *  - Page préparée par le serveur : filtres lus dans l'adresse (`?q=&quand=aujourdhui|weekend|semaine&categorie=&gratuit=1
+ *  - Page préparée par le serveur : filtres lus dans l'adresse (`?q=&quand=aujourdhui|soir|weekend|semaine&categorie=&gratuit=1
  *    &ville=&tri=prix&page=`), catalogue lu sous cache de 60 s (lib/events/catalog-cache.server.ts, le même pour tous),
  *    filtré et découpé ici par les fonctions pures de lib/events/catalog-filters.ts (mêmes règles que GET /api/events).
  *    Aucune donnée personnelle : la session n'est pas lue.

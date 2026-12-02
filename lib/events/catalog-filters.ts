@@ -5,9 +5,11 @@ import { foldText } from '@/lib/text/fold';
  * Design 1b (point 5) — filtres du catalogue (Explorer, sections de l'accueil, GET /api/events), en fonctions pures :
  * la même règle sert au serveur (page et route) et à l'écran (mise à jour immédiate pendant que le serveur répond).
  *
- * Adresse de l'Explorer : `?q=&quand=aujourdhui|weekend|semaine&categorie=&gratuit=1&ville=&tri=prix&page=`.
+ * Adresse de l'Explorer : `?q=&quand=aujourdhui|soir|weekend|semaine&categorie=&gratuit=1&ville=&tri=prix&page=`.
  * Fuseau Africa/Dakar = UTC+0 toute l'année : les jours se découpent en UTC.
  *  - « Aujourd'hui » : de minuit à minuit, le jour même ;
+ *  - « Ce soir » (Accueil B) : de 17:00 à 6:00 le lendemain ; avant 6:00 du matin, la soirée commencée la veille ; un
+ *    événement déjà terminé n'en fait plus partie ;
  *  - « Ce week-end » : du vendredi 18:00 au lundi 00:00 (le week-end en cours du vendredi soir au dimanche, sinon le
  *    prochain) ;
  *  - « Cette semaine » : aujourd'hui et les six jours suivants (sept jours glissants, jamais vide le dimanche).
@@ -16,7 +18,7 @@ import { foldText } from '@/lib/text/fold';
  * « Gratuit » : au moins une catégorie gratuite achetable (prix « à partir de » égal à 0).
  */
 
-export const CATALOG_WHEN = ['aujourdhui', 'weekend', 'semaine'] as const;
+export const CATALOG_WHEN = ['aujourdhui', 'soir', 'weekend', 'semaine'] as const;
 export type CatalogWhen = typeof CATALOG_WHEN[number];
 
 export const CATALOG_SORTS = ['date', 'prix'] as const;
@@ -111,6 +113,9 @@ export function hasActiveFilters(f: CatalogFilterState): boolean {
 
 const DAY_MS = 86_400_000;
 
+const EVENING_START_MS = 17 * 3_600_000;
+const EVENING_END_MS = 6 * 3_600_000;
+
 function startOfDayUtc(now: Date): number {
     return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
 }
@@ -120,6 +125,11 @@ export function whenRange(quand: CatalogWhen, now: Date): { from: Date; to: Date
     const today = startOfDayUtc(now);
     if (quand === 'aujourdhui') return { from: new Date(today), to: new Date(today + DAY_MS) };
     if (quand === 'semaine') return { from: new Date(today), to: new Date(today + 7 * DAY_MS) };
+    if (quand === 'soir') {
+        // Soirée de 17:00 à 6:00 ; entre minuit et 6:00, c'est encore la soirée de la veille.
+        const evening = now.getTime() - today < EVENING_END_MS ? today - DAY_MS : today;
+        return { from: new Date(evening + EVENING_START_MS), to: new Date(evening + DAY_MS + EVENING_END_MS) };
+    }
     // Week-end : vendredi 18:00 → lundi 00:00. getUTCDay : 0 dimanche … 6 samedi.
     const day = now.getUTCDay();
     const toFriday = day === 0 ? -2 : day === 6 ? -1 : 5 - day;
@@ -133,6 +143,8 @@ export function matchesWhen(evt: Pick<FilterableEvent, 'startsAt' | 'endsAt'>, q
     const start = Date.parse(evt.startsAt);
     const end = Date.parse(evt.endsAt);
     if (!Number.isFinite(start) || !Number.isFinite(end)) return false;
+    // « Ce soir » : une sortie déjà finie (17:00-19:00 vu à 23:00) n'est plus « ce soir »
+    if (quand === 'soir' && end <= now.getTime()) return false;
     return start < to.getTime() && end > from.getTime();
 }
 

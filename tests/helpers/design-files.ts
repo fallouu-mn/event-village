@@ -313,6 +313,10 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'app/_accueil/HomeNearby.tsx',
     'app/_accueil/LiveNow.tsx',
     'app/_accueil/sections.tsx',
+    // Accueil B : bandeau qui tourne (vues serveur et îlot), portes d'entrée et accès « Ce soir » / « Ce week-end »
+    'app/_accueil/HomeBanner.tsx',
+    'app/_accueil/BannerRotator.tsx',
+    'app/_accueil/HomeDoors.tsx',
     'components/events/CardLink.tsx',
     'components/events/CardLiveBadge.tsx',
     'app/admin/a-la-une/page.tsx',
