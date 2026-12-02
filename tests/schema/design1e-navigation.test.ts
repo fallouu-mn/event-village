@@ -80,11 +80,18 @@ describe('design 1e — barre du bas (< 1024 px)', () => {
     });
     test('point « du nouveau » sur Notifications, lu dans le compteur de la cloche (aucun appel de plus), annoncé', () => {
         const layout = read('components/layout/AppLayout.tsx');
-        assert.match(layout, /\{ name: 'Notifications', short: 'Avis', href: '\/notifications', icon: Bell, dot: isUserLoggedIn && unreadCount > 0 \}/);
+        // Accueil A : libellé court « Avis » devenu « Alertes » (attente modifiée, signalée au rapport docs/accueil-a-rapport.md)
+        assert.match(layout, /\{ name: 'Notifications', short: 'Alertes', href: '\/notifications', icon: Bell, dot: isUserLoggedIn && unreadCount > 0 \}/);
         assert.match(layout, /const unreadCount = useUnreadCount\(\);/);
         assert.match(src, /<span className="sr-only"> \(nouvelles notifications\)<\/span>/);
         assert.match(read('components/notifications/NotificationBell.tsx'), /publishUnread\(isUserLoggedIn \? unreadCount : 0\)/);
         assert.doesNotMatch(read('components/notifications/unread-store.ts'), /fetch\(/);
+    });
+    test('Accueil A : libellés « Alertes » et « Gains » sur une ligne, plus de « Avis » ni de « Porte-feuille »', () => {
+        const layout = read('components/layout/AppLayout.tsx');
+        assert.match(layout, /\{ name: 'Portefeuille', short: 'Gains', href: '\/wallet', icon: Wallet \}/);
+        assert.doesNotMatch(layout, /short: 'Avis'|short: 'Porte/);
+        assert.doesNotMatch(src, /Porte-feuille/);
     });
     test('la barre d’achat de la fiche reste juste au-dessus de la barre flottante', () => {
         assert.match(read('components/event-page/EventTicketing.tsx'), /bottom-\[calc\(3\.5rem\+max\(0\.5rem,env\(safe-area-inset-bottom\)\)\)\]/);

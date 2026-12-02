@@ -638,7 +638,7 @@ part (11.14).
 
 ## 11.18 Scanner de contrôle de l’admin
 
-1. **Qui, où** : ADMIN ou SUPERADMIN ; menu « Système » > « Scanner » (ou « Espaces métier » > « Scanner de contrôle »),
+1. **Qui, où** : ADMIN ou SUPERADMIN ; menu « Système » > « Scanner » (ou « Espaces professionnels » > « Scanner de contrôle »),
    adresse `/scan`, qui redirige vers `/partner/scan` (`app/scan/page.tsx:4`, `AppLayout.tsx:200`, `:239`).
 2. **Ce qu’il saisit** : le choix d’un événement ouvert au contrôle parmi **ses propres** événements de partenaire.
 3. **Ce que fait le système** : la page lit la liste des événements de la fiche partenaire du compte ; pour un admin

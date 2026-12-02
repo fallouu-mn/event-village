@@ -366,9 +366,10 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
     { name: 'Accueil', href: '/', icon: Home },
     { name: 'Explorer', href: '/explore', icon: Compass },
     { name: 'Mes billets', short: 'Billets', href: '/tickets', icon: Ticket },
-    { name: 'Notifications', short: 'Avis', href: '/notifications', icon: Bell, dot: isUserLoggedIn && unreadCount > 0 },
-    // Césure douce : « Porte-feuille » sur deux lignes si la place manque (360 px), jamais « Portefeuil / le »
-    { name: 'Portefeuille', short: 'Porte\u00adfeuille', href: '/wallet', icon: Wallet },
+    // Accueil A (questions Q3 et Q4 de l'état des lieux) : « Avis » se lisait « opinion », « Porte-feuille » tenait sur deux
+    // lignes ; « Alertes » et « Gains » (portefeuille de parrainage) tiennent sur une ligne dès 320 px
+    { name: 'Notifications', short: 'Alertes', href: '/notifications', icon: Bell, dot: isUserLoggedIn && unreadCount > 0 },
+    { name: 'Portefeuille', short: 'Gains', href: '/wallet', icon: Wallet },
   ];
 
   const mobileItems: BottomNavItem[] = canShowRoleNav && isPartnerRoute && isPartner
@@ -412,7 +413,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
       <>
         {renderNavSection('Menu principal', navItems, onNavigate, variant)}
         {serviceItems.length > 0 && renderNavSection('Services et espaces', serviceItems, onNavigate, variant)}
-        {proItems.length > 0 && renderNavSection('Espaces métier', proItems, onNavigate, variant)}
+        {proItems.length > 0 && renderNavSection('Espaces professionnels', proItems, onNavigate, variant)}
       </>
     );
   };
@@ -578,7 +579,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                 subtitle={accountSubtitle}
                 sections={isProShell ? [] : [
                   { label: 'Services et espaces', items: serviceItems },
-                  { label: 'Espaces métier', items: proItems },
+                  { label: 'Espaces professionnels', items: proItems },
                 ]}
                 onSignOut={() => signOut()}
                 themeToggle={<ThemeToggle />}

@@ -28,9 +28,10 @@ const plusJakartaSans = localFont({
 // Lot 7 (7.0 e, D24) : la metadata est la seule source des balises d'icônes et d'application installable
 // (plus aucune balise <link rel="icon">, apple-touch-icon ni mobile-web-app-capable écrite à la main dans <head>).
 export const metadata: Metadata = {
-  title: 'Event Village — Plateforme Événementielle, Ticketing & Réservations',
+  // Accueil A : ni mot anglais, ni promesse invérifiable, ni nom du prestataire de paiement à l'écran
+  title: 'Event Village — Sorties, billets, restaurants et salles au Sénégal',
   description:
-    'Découvrez les meilleurs événements, concerts, festivals, restaurants et salles au Sénégal. Réservation en ligne sécurisée avec SamirPay (Wave / Orange Money).',
+    'Trouvez vos sorties au Sénégal, payez avec Wave ou Orange Money et recevez votre billet dans votre téléphone.',
   manifest: '/manifest.json',
   // Design 1a : image de partage 1200 × 630 du logo « Bras levés » (docs/design/logo/export/og-image-1200x630.png)
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'),
