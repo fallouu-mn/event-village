@@ -46,7 +46,9 @@ annulation). Aucun test retiré ni affaibli.
 
 - Rapide **1015** (c640c69d3) vert : typecheck, lint, 46 suites sur 46 (les deux nouvelles, gardes du lot 13-0, suites
   des salles, de Mes billets, de la carte, des tables et des reçus).
-- Complet : COMPLET_A_COMPLETER
+- Complet **1016** (fdcb67dc7) entièrement vert : qualité, tests 4/4, e2e, responsive. Budgets JS : 6 routes sur 6 « OK »,
+  jamais relevés (`/` 183 566 o, `/tickets` 206 518 o, `/explore` 193 416 o, gzip). Mesure mobile (médianes de 5) :
+  accueil 92, fiche 93, Mes billets 90 ; CLS 0,000. Aucune erreur 418.
 
 ## Trois idées
 
