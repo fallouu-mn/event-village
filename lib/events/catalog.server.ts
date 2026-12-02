@@ -84,11 +84,14 @@ export interface CatalogEventDto {
     dateFormatted: string;
     dayNumber: string;
     monthShort: string;
-    timeFormatted: string;
+    /** Accueil B : heure saisie (« 20:00 »), null quand l'organisateur n'en a pas saisi (jamais d'heure inventée). */
+    timeFormatted: string | null;
+    /** Accueil B : lieu saisi, '' quand il manque (jamais « Dakar, Sénégal » inventé). */
     venue: string;
     category: string | null;
     categoryLabel: string | null;
-    city: string;
+    /** Accueil B : ville saisie, en capitales, null quand elle manque (jamais « DAKAR » inventé). */
+    city: string | null;
     price: number | null;
     priceFormatted: string;
     onSaleSoon: boolean;
@@ -207,6 +210,7 @@ export function formatEventEnd(row: { start_date: string; end_date: string | nul
 export function catalogCities(events: ReadonlyArray<Pick<CatalogEventDto, 'city'>>): string[] {
     const byKey = new Map<string, Map<string, number>>();
     for (const { city } of events) {
+        if (!city) continue; // Accueil B : un événement sans ville ne propose aucune ville
         const key = foldText(city);
         const forms = byKey.get(key) ?? new Map<string, number>();
         forms.set(city, (forms.get(city) ?? 0) + 1);
@@ -224,16 +228,26 @@ function isoOr(d: Date, fallback: string): string {
 
 const MONTHS = ['JAN', 'FÉV', 'MAR', 'AVR', 'MAI', 'JUIN', 'JUIL', 'AOÛT', 'SEP', 'OCT', 'NOV', 'DÉC'];
 
+/** Texte saisi sans les espaces autour, null s'il est vide. */
+function filled(value: string | null | undefined): string | null {
+    const v = typeof value === 'string' ? value.trim() : '';
+    return v ? v : null;
+}
+
 /**
- * Carte du catalogue. Le second paramètre (ancien seuil absolu access.low_stock_threshold) n'est plus lu depuis le design
+ * Carte du catalogue. Accueil B : aucune valeur inventée — sans heure, sans lieu ou sans ville saisis, le champ reste vide
+ * (null ou '') et l'écran n'affiche rien plutôt qu'une fausse information (avant : « 20:00 », « Dakar, Sénégal »,
+ * « DAKAR », mois « SEP » sur une date illisible). Le second paramètre (ancien seuil absolu access.low_stock_threshold) n'est plus lu depuis le design
  * 1b : « Dernières places » est relatif à la jauge (stockOf). Il reste accepté pour les appelants d'autres lots.
  */
 export function formatCatalogEvent(evt: CatalogRow, _ancienSeuil?: number): CatalogEventDto {
     const startDate = new Date(evt.start_date);
-    const monthShort = MONTHS[startDate.getMonth()] || 'SEP';
-    const dayNumber = String(startDate.getDate()).padStart(2, '0');
-    const timeFormatted = evt.start_time ? evt.start_time.substring(0, 5) : '20:00';
-    const dateFormatted = `${dayNumber} ${monthShort} ${startDate.getFullYear()}`;
+    const dateOk = !Number.isNaN(startDate.getTime());
+    const monthShort = dateOk ? MONTHS[startDate.getUTCMonth()] : '';
+    const dayNumber = dateOk ? String(startDate.getUTCDate()).padStart(2, '0') : '';
+    const timeFormatted = filled(evt.start_time)?.substring(0, 5) ?? null;
+    const dateFormatted = dateOk ? `${dayNumber} ${monthShort} ${startDate.getUTCFullYear()}` : '';
+    const city = filled(evt.city);
     const endFormatted = formatEventEnd(evt);
 
     const now = Date.now();
@@ -257,10 +271,10 @@ export function formatCatalogEvent(evt: CatalogRow, _ancienSeuil?: number): Cata
         dayNumber,
         monthShort,
         timeFormatted,
-        venue: evt.location || 'Dakar, Sénégal',
+        venue: filled(evt.location) ?? '',
         category: evt.category || null,
         categoryLabel: getCategoryLabel(evt.category),
-        city: (evt.city || 'DAKAR').toUpperCase(),
+        city: city ? city.toUpperCase() : null,
         price: minPrice,
         priceFormatted: minPrice === null
             ? 'Bientôt en vente'
