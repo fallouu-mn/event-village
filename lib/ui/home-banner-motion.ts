@@ -2,9 +2,9 @@
  * Accueil B — mouvement du bandeau de l'accueil, sans bibliothèque ni React (îlot BannerRotator : quelques centaines
  * d'octets). Le serveur écrit toutes les vues ; ce module ne fait que poser des attributs, le CSS (app/globals.css,
  * « Accueil B ») fait le reste :
- *  - [data-ev-slide] : une vue ; [data-on] = vue affichée, [data-near] = la suivante (affichée sous les autres, son affiche
- *    se charge), [data-prev] = celle qui part (gardée le temps du fondu) ; les autres ne sont pas affichées (leur affiche,
- *    en chargement différé, n'est pas demandée) ;
+ *  - [data-ev-slide] : une vue ; [data-on] = vue visible, [data-near] = la suivante (invisible, son affiche se charge),
+ *    [data-prev] = celle qui part (visible le temps du fondu) ; l'affiche des autres n'est pas affichée (chargement différé :
+ *    elle n'est pas demandée) ;
  *  - [data-ev-dot] : un point (bouton) ; aria-current="true" sur le point de la vue affichée ; son trait [data-ev-bar] se
  *    remplit en 5 s (animation CSS) quand le bandeau tourne ([data-ev-run]) ; la fin de ce trait fait passer à la vue
  *    suivante : le temps est tenu par le navigateur, la pause aussi (animation-play-state) ;

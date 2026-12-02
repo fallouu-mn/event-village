@@ -9,7 +9,7 @@
  *    place des emplacements prioritaires du lot 13b ;
  *  - saut de 0,052 : les îlots de l'accueil ne sont plus dans le conteneur espacé (un <template> de Next y donnait 48 px de
  *    marge à l'accroche jusqu'à l'hydratation) ;
- *  - bandeau : rotation tenue par le trait CSS de 5 s, pauses (toucher, souris, clavier, onglet caché, hors de l'écran,
+ *  - bandeau : vues empilées dans une case de grille, aucun texte coupé (run 1012, contrôle responsive) ; rotation tenue par le trait CSS de 5 s, pauses (toucher, souris, clavier, onglet caché, hors de l'écran,
  *    bouton), « réduire les animations », balayage du doigt, première affiche seule prioritaire.
  */
 import { describe, test } from 'node:test';
@@ -167,7 +167,11 @@ describe('bandeau : rendu et mouvement', () => {
         assert.match(banner, /POSTER_FADE_ATTR/);
         assert.match(banner, /data-on=\{first \? '' : undefined\}/);
         assert.match(banner, /inert=\{!first\}/);
-        assert.match(banner, /h-52 [^"]*sm:h-72 [^"]*lg:h-\[22rem\]/);
+        // Run 1012 : vues empilées dans une case de grille (cadre = la plus haute), aucun texte coupé ni limité en lignes
+        assert.match(banner, /data-ev-track="" className="relative grid /);
+        assert.match(banner, /\[grid-area:1\/1\]/);
+        assert.doesNotMatch(banner, /line-clamp|truncate/);
+        assert.doesNotMatch(banner, /ev-poster-foot[^"]*absolute inset-0/, 'vues hors de la grille');
         assert.match(banner, /prefetch=\{false\}/);
         assert.match(read('app/_accueil/BannerRotator.tsx'), /^'use client';/);
     });
@@ -176,7 +180,8 @@ describe('bandeau : rendu et mouvement', () => {
         assert.match(css, /\[data-ev-run\] \[data-ev-dot\]\[aria-current='true'\] \[data-ev-bar\] \{\n\s*animation: evBannerBar 5s linear 1 both;/);
         assert.match(css, /\[data-ev-hold\] \[data-ev-bar\] \{\n\s*animation-play-state: paused;/);
         assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\n\s*\[data-ev-bar\] \{\n\s*animation: none !important;/);
-        assert.match(css, /\[data-ev-slide\] \{\n\s*display: none;/, 'vues non affichées : affiches non demandées');
+        assert.match(css, /\[data-ev-slide\] \{\n\s*visibility: hidden;/);
+        assert.match(css, /\[data-ev-slide\]:not\(\[data-on\]\):not\(\[data-near\]\):not\(\[data-prev\]\) img \{\n\s*display: none;/, 'affiches lointaines non demandées');
         assert.match(motion, /'animationend'/);
         assert.match(motion, /reduced\.matches \|\| holds\.size > 0\) return;/);
     });
