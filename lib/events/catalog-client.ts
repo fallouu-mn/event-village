@@ -43,7 +43,7 @@ export interface CatalogFilters {
     q?: string;
     city?: string;
     category?: string;
-    quand?: 'aujourdhui' | 'weekend' | 'semaine' | null;
+    quand?: 'aujourdhui' | 'soir' | 'weekend' | 'semaine' | null;
     gratuit?: boolean;
     tri?: 'date' | 'prix';
 }

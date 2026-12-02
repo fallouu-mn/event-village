@@ -152,9 +152,21 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 const WHEN_CHIPS: Array<{ value: CatalogWhen; label: string }> = [
   { value: 'aujourdhui', label: 'Aujourd’hui' },
+  { value: 'soir', label: 'Ce soir' },
   { value: 'weekend', label: 'Ce week-end' },
   { value: 'semaine', label: 'Cette semaine' },
 ];
+
+/**
+ * Accueil B : état vide chaleureux quand seule une date est choisie (accès « Ce soir » et « Ce week-end » de l'accueil) :
+ * on propose la suite logique au lieu d'« Effacer les filtres ».
+ */
+const WHEN_EMPTY: Record<CatalogWhen, { title: string; description: string; actionLabel: string; next: CatalogWhen | null }> = {
+  aujourdhui: { title: 'Rien de prévu aujourd’hui pour l’instant', description: 'De nouvelles sorties sont publiées chaque semaine. Le week-end a peut-être de quoi vous plaire.', actionLabel: 'Voir ce week-end', next: 'weekend' },
+  soir: { title: 'Rien de prévu ce soir pour l’instant', description: 'Les sorties de ce soir apparaîtront ici dès leur publication. Le week-end a peut-être de quoi vous plaire.', actionLabel: 'Voir ce week-end', next: 'weekend' },
+  weekend: { title: 'Rien de prévu ce week-end pour l’instant', description: 'De nouvelles sorties sont publiées chaque semaine. Découvrez tout le programme à venir.', actionLabel: 'Voir toutes les sorties', next: null },
+  semaine: { title: 'Rien de prévu cette semaine pour l’instant', description: 'De nouvelles sorties sont publiées chaque semaine. Découvrez tout le programme à venir.', actionLabel: 'Voir toutes les sorties', next: null },
+};
 
 const SORT_OPTIONS = [
   { value: 'date', label: 'Date la plus proche' },
@@ -311,6 +323,8 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
   );
 
   const serverFiltersActive = hasActiveFilters(filters);
+  // Accueil B : seule une date est choisie (accès « Ce soir » ou « Ce week-end » de l'accueil)
+  const whenEmpty = shown.quand && !shown.q.trim() && !shown.categorie && !shown.gratuit && !shown.ville ? WHEN_EMPTY[shown.quand] : null;
   const filtersActive = hasActiveFilters(shown) || shown.tri !== 'date';
   const waiting = isPending;
 
@@ -526,6 +540,13 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
             <EmptyState illustrated
               title="Aucun événement à venir pour le moment"
               description="Les prochains événements apparaîtront ici dès leur publication, sans recharger la page."
+            />
+          ) : whenEmpty ? (
+            <EmptyState illustrated
+              title={whenEmpty.title}
+              description={whenEmpty.description}
+              actionLabel={whenEmpty.actionLabel}
+              onAction={() => choose({ quand: whenEmpty.next })}
             />
           ) : (
             <EmptyState illustrated
