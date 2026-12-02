@@ -7,6 +7,7 @@ import { getServiceRoleClient } from '@/lib/supabase/server';
 import { requireActiveSession } from '@/lib/auth/session';
 import { partnerPublicName } from '@/lib/partner/public-name';
 import { upcomingOnly } from '@/lib/tickets/periode';
+import { ticketDateTime } from '@/lib/tickets/ticket-display';
 import { holderTablesOf, ticketTablesOf } from '@/lib/event-tables/ticket-tables.server';
 
 export const dynamic = 'force-dynamic';
@@ -213,12 +214,9 @@ export async function GET(req: NextRequest) {
         const formatted = (tickets || []).map((t: any) => {
             const cardState = cardMap.get(t.id);
             if (!cardState) throw new Error(`ticket_card_states : billet ${t.id} absent de la réponse`);
-            const startDate = t.events?.start_date ? new Date(t.events.start_date) : new Date();
-            const months = ['JAN', 'FÉV', 'MAR', 'AVR', 'MAI', 'JUIN', 'JUIL', 'AOÛT', 'SEP', 'OCT', 'NOV', 'DÉC'];
-            const monthShort = months[startDate.getMonth()] || 'SEP';
-            const dayNumber = String(startDate.getDate()).padStart(2, '0');
-            const timeFormatted = t.events?.start_time ? t.events.start_time.substring(0, 5) : '20:00';
-            const dateFormatted = `${dayNumber} ${monthShort} ${startDate.getFullYear()}`;
+            // Lot « salles/justificatif » (rien plutôt que faux) : date, heure, lieu ou catégorie absents → chaîne vide,
+            // que l'écran n'affiche pas (lib/tickets/ticket-display.ts) ; plus de date du jour, de « 20:00 » ni de lieu par défaut.
+            const { dateFormatted, timeFormatted } = ticketDateTime(t.events?.start_date, t.events?.start_time);
             // Lot 5 : à venir tant que l'événement n'est pas fini (fin, ou début + 6 h, lot 9 bis : event_end_at) ; un
             // billet pour ce soir n'est plus classé dans l'historique dès minuit UTC du jour.
             const endsAt = t.events?.start_date ? eventEndAt(t.events) : null;
@@ -245,8 +243,8 @@ export async function GET(req: NextRequest) {
                 startsAt: startsAt && !Number.isNaN(startsAt.getTime()) ? startsAt.toISOString() : null,
                 endsAt: endsAt && !Number.isNaN(endsAt.getTime()) ? endsAt.toISOString() : null,
                 categoryColor: isScanCategoryColor(scanColor) ? scanColor : null,
-                venue: t.events?.location || 'Dakar, Sénégal',
-                seat: tableMap.get(t.id)?.label || t.ticket_categories?.name || 'Catégorie inconnue',
+                venue: t.events?.location || '',
+                seat: tableMap.get(t.id)?.label || t.ticket_categories?.name || '',
                 table: tableMap.get(t.id) ?? null,
                 status: t.status,
                 usedAt: t.checked_in_at,
