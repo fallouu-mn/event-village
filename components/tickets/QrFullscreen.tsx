@@ -86,7 +86,7 @@ export function QrFullscreen({ value, eventTitle, categoryName, ticketNumber, se
       <div className="flex h-full flex-col items-center justify-center gap-5 px-4 py-6 text-center">
         <div className="max-w-md">
           <h2 id="qr-grand-titre" className="text-lg font-bold leading-snug">{eventTitle}</h2>
-          <p className="mt-1 text-base font-semibold">{categoryName}</p>
+          {categoryName && <p className="mt-1 text-base font-semibold">{categoryName}</p>}
         </div>
         <button
           type="button"

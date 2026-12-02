@@ -84,9 +84,11 @@ export function toMapEntry(row: MapRow, highlight: MapHighlight | null, now: num
         },
         f: {
             title: row.title,
-            venue: row.location || 'Dakar, Sénégal',
+            // Lot « salles/justificatif » (rien plutôt que faux) : sans lieu ni ville, rien — plus « Dakar » par défaut,
+            // qui faisait trouver l'événement par la recherche « Dakar » et par le filtre de ville.
+            venue: row.location || '',
             subtitle: partnerPublicName(row.partners),
-            city: (row.city || 'DAKAR').toUpperCase(),
+            city: row.city ? row.city.toUpperCase() : null,
             category: row.category || null,
         },
     };

@@ -64,6 +64,12 @@ export function periodText(r: { start_date: string; end_date: string; start_time
     return r.start_date === r.end_date ? `le ${fmt(r.start_date)}` : `du ${fmt(r.start_date)} au ${fmt(r.end_date)}`;
 }
 
+/** Numéro de réservation lisible : les 8 premiers caractères de l'identifiant, en capitales (« 3F2A-91C0 »). */
+export function reservationRef(id: string): string {
+    const hex = id.replace(/-/g, '').slice(0, 8).toUpperCase();
+    return hex.length === 8 ? `${hex.slice(0, 4)}-${hex.slice(4)}` : hex;
+}
+
 /** Montant en F CFA : « 126 000 F CFA ». */
 export function fcfaText(n: unknown): string {
     const v = Math.round(Number(n));

@@ -13,6 +13,7 @@ import { partnerPublicName } from '@/lib/partner/public-name';
 import { pgIlikeContains } from '@/lib/security/postgrest-filter';
 import { cancellationText, type CancellationTerms } from './booking';
 import { bookingIsLive, bookingView, hallStatusView } from './views';
+import type { HallVoucherSource } from './voucher-pdf';
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -341,10 +342,78 @@ export async function clientReservations(clientId: string): Promise<ReservationV
     return rows.map((r) => reservationView(r, halls.get(String(r.hall_id)), 'client', now));
 }
 
+/** Paiement réussi d'une réservation : il a un reçu (/recu/<paiement>), même règle que payment_receipt en base. */
+export interface ReservationReceipt {
+    paymentId: string;
+    part: 'ACOMPTE' | 'SOLDE' | 'INTEGRAL' | null;
+    paidAt: string;
+}
+
 export interface ClientReservationDetail extends ReservationView {
     canPay: null | { parts: Array<'ACOMPTE' | 'SOLDE' | 'INTEGRAL'>; amounts: Partial<Record<'ACOMPTE' | 'SOLDE' | 'INTEGRAL', number>> };
     canCancel: boolean;
     refunds: Array<{ amount: number; paid: boolean; label: string }>;
+    receipts: ReservationReceipt[];
+}
+
+/** Statuts d'un paiement qui a abouti (reçu disponible) : liste de payment_receipt (20270126000002_l13a1cv_recu.sql). */
+const RECEIPT_STATUSES: ReadonlySet<string> = new Set(['SUCCESS', 'PARTIAL', 'REFUND_PENDING', 'REFUNDED']);
+
+/** Paiements d'une réservation (lecture seule) : reçus des paiements aboutis, remboursements (en cours ou versés). */
+async function reservationMoney(id: string): Promise<{ receipts: ReservationReceipt[]; refunds: ClientReservationDetail['refunds'] }> {
+    const supabase = getServiceRoleClient();
+    const { data: pays, error: payErr } = await supabase.from('payments')
+        .select('id, status, is_platform_payment, metadata, created_at').eq('hall_reservation_id', id).order('created_at');
+    if (payErr) throw new Error(`lecture des paiements : ${payErr.message}`);
+    const rows = (pays ?? []) as Row[];
+    const receipts = rows
+        .filter((p) => p.is_platform_payment === true && RECEIPT_STATUSES.has(String(p.status)))
+        .map((p): ReservationReceipt => {
+            const part = (p.metadata as Row | null)?.part;
+            return {
+                paymentId: String(p.id),
+                part: part === 'ACOMPTE' || part === 'SOLDE' || part === 'INTEGRAL' ? part : null,
+                paidAt: String(p.created_at),
+            };
+        });
+    const payIds = rows.map((p) => String(p.id));
+    let refunds: ClientReservationDetail['refunds'] = [];
+    if (payIds.length > 0) {
+        const { data: outs, error: outErr } = await supabase.from('cashouts').select('amount, status').eq('kind', 'REFUND').in('payment_id', payIds);
+        if (outErr) throw new Error(`lecture des remboursements : ${outErr.message}`);
+        refunds = (outs ?? []).map((c) => ({
+            amount: num(c.amount),
+            paid: c.status === 'CONFIRME',
+            label: c.status === 'CONFIRME' ? 'Versé' : 'En cours de versement',
+        }));
+    }
+    return { receipts, refunds };
+}
+
+/**
+ * Justificatif de réservation (lot « salles/justificatif ») : la réservation, ses remboursements et le nom du client,
+ * pour le client de la réservation ou un administrateur ; null sinon (inconnue ou d'un autre compte : même réponse).
+ */
+export async function hallVoucherSource(viewerId: string, viewerIsAdmin: boolean, id: string): Promise<HallVoucherSource | null> {
+    if (!UUID_RE.test(id)) return null;
+    const supabase = getServiceRoleClient();
+    let query = supabase.from('hall_reservations').select(RESERVATION_COLUMNS).eq('id', id);
+    if (!viewerIsAdmin) query = query.eq('client_id', viewerId);
+    const { data, error } = await query.maybeSingle();
+    if (error) throw new Error(`lecture de la réservation : ${error.message}`);
+    if (!data) return null;
+    const r = data as unknown as Row;
+    const halls = await hallsById([String(r.hall_id)]);
+    const reservation = reservationView(r, halls.get(String(r.hall_id)), 'client', Date.now());
+    const { refunds } = await reservationMoney(id);
+    const { data: client, error: clientErr } = await supabase.from('users').select('first_name, last_name').eq('id', String(r.client_id)).maybeSingle();
+    if (clientErr) throw new Error(`lecture du client : ${clientErr.message}`);
+    return {
+        reservation,
+        refunds: refunds.map((x) => ({ amount: x.amount, paid: x.paid })),
+        clientFirstName: str(client?.first_name),
+        clientLastName: str(client?.last_name),
+    };
 }
 
 /** Réservation du client de la session ; null si elle n'existe pas ou appartient à un autre compte. */
@@ -357,19 +426,7 @@ export async function clientReservation(clientId: string, id: string): Promise<C
     const r = data as unknown as Row;
     const halls = await hallsById([String(r.hall_id)]);
     const view = reservationView(r, halls.get(String(r.hall_id)), 'client', Date.now());
-    const { data: pays, error: payErr } = await supabase.from('payments').select('id').eq('hall_reservation_id', id);
-    if (payErr) throw new Error(`lecture des paiements : ${payErr.message}`);
-    const payIds = (pays ?? []).map((p) => String(p.id));
-    let refunds: ClientReservationDetail['refunds'] = [];
-    if (payIds.length > 0) {
-        const { data: outs, error: outErr } = await supabase.from('cashouts').select('amount, status').eq('kind', 'REFUND').in('payment_id', payIds);
-        if (outErr) throw new Error(`lecture des remboursements : ${outErr.message}`);
-        refunds = (outs ?? []).map((c) => ({
-            amount: num(c.amount),
-            paid: c.status === 'CONFIRME',
-            label: c.status === 'CONFIRME' ? 'Versé' : 'En cours de versement',
-        }));
-    }
+    const { receipts, refunds } = await reservationMoney(id);
     // Paiements possibles : montants relus sur la réservation figée (jamais recalculés ici)
     let canPay: ClientReservationDetail['canPay'] = null;
     const holdOk = view.holdExpiresAt !== null && Date.parse(view.holdExpiresAt) > Date.now();
@@ -380,7 +437,7 @@ export async function clientReservation(clientId: string, id: string): Promise<C
     } else if (view.state === 'ACOMPTE_PAYE' && view.balanceDueAt && Date.parse(view.balanceDueAt) > Date.now()) {
         canPay = { parts: ['SOLDE'], amounts: { SOLDE: view.remainingAmount } };
     }
-    return { ...view, canPay, canCancel: view.live && view.upcoming, refunds };
+    return { ...view, canPay, canCancel: view.live && view.upcoming, refunds, receipts };
 }
 
 /** Montant rendu si le client annule maintenant (hall_cancel_preview). */

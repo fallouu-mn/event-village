@@ -226,7 +226,7 @@ const TicketCardView: React.FC<TicketCardProps> = ({
   dateFormatted,
   timeFormatted,
   venue,
-  seat = 'Fosse générale (placement libre)',
+  seat = '',
   status,
   usedAt,
   isTransferLocked = false,
@@ -617,10 +617,12 @@ const TicketCardView: React.FC<TicketCardProps> = ({
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="break-words text-sm font-semibold">
-                <span className="sr-only">Catégorie : </span>
-                {seat}
-              </p>
+              {seat && (
+                <p className="break-words text-sm font-semibold">
+                  <span className="sr-only">Catégorie : </span>
+                  {seat}
+                </p>
+              )}
               <h2 className="mt-0.5 break-words text-lg font-bold leading-snug">{eventTitle}</h2>
               {eventSubtitle && <p className="mt-0.5 break-words text-sm font-medium">{eventSubtitle}</p>}
               {tableInvitedBy && <p className="mt-1 break-words text-sm font-semibold">Invité par {tableInvitedBy}</p>}
@@ -665,18 +667,25 @@ const TicketCardView: React.FC<TicketCardProps> = ({
         <div className="space-y-4 p-4">
           {/* Informations d'accès */}
           <dl className="grid grid-cols-2 gap-x-3 gap-y-3">
-            <div className="min-w-0">
-              <dt className="text-sm font-medium text-muted-foreground">Date</dt>
-              <dd className="mt-0.5 text-base font-semibold text-foreground-strong">{dateFormatted}</dd>
-            </div>
-            <div className="min-w-0 text-right">
-              <dt className="text-sm font-medium text-muted-foreground">Heure d’accès</dt>
-              <dd className="mt-0.5 text-base font-semibold tabular-nums text-foreground-strong">{timeFormatted}</dd>
-            </div>
-            <div className="col-span-2 min-w-0">
-              <dt className="text-sm font-medium text-muted-foreground">Lieu</dt>
-              <dd className="mt-0.5 break-words text-base font-semibold text-foreground-strong">{venue}</dd>
-            </div>
+            {/* Lot « salles/justificatif » (rien plutôt que faux) : une information absente n'est pas affichée */}
+            {dateFormatted && (
+              <div className="min-w-0">
+                <dt className="text-sm font-medium text-muted-foreground">Date</dt>
+                <dd className="mt-0.5 text-base font-semibold text-foreground-strong">{dateFormatted}</dd>
+              </div>
+            )}
+            {timeFormatted && (
+              <div className="col-start-2 min-w-0 text-right">
+                <dt className="text-sm font-medium text-muted-foreground">Heure d’accès</dt>
+                <dd className="mt-0.5 text-base font-semibold tabular-nums text-foreground-strong">{timeFormatted}</dd>
+              </div>
+            )}
+            {venue && (
+              <div className="col-span-2 min-w-0">
+                <dt className="text-sm font-medium text-muted-foreground">Lieu</dt>
+                <dd className="mt-0.5 break-words text-base font-semibold text-foreground-strong">{venue}</dd>
+              </div>
+            )}
             {priceLabel && (
               <div className="min-w-0">
                 <dt className="text-sm font-medium text-muted-foreground">Prix</dt>
@@ -897,7 +906,7 @@ const TicketCardView: React.FC<TicketCardProps> = ({
 
         {/* Design 1d (point 7) : « Ajouter à mon agenda » (.ics ou Google Agenda), heure de Dakar */}
         {isActive && startsAt && endsAt && (
-          <AddToCalendar eventId={eventId} title={eventTitle} startsAt={startsAt} endsAt={endsAt} location={venue} className="col-span-3" />
+          <AddToCalendar eventId={eventId} title={eventTitle} startsAt={startsAt} endsAt={endsAt} location={venue || null} className="col-span-3" />
         )}
 
         {onOpenExplainer && (

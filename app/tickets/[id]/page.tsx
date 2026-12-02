@@ -4,6 +4,7 @@ import { RetryError } from '@/components/halls/client/RetryError';
 import { TicketsFocusView } from '@/components/tickets/TicketsFocusView';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { UnavailableItem } from '@/components/ui/UnavailableItem';
+import { whenAndWhere } from '@/lib/tickets/ticket-display';
 import { readTicketsFocus } from '../focus-read';
 
 /**
@@ -41,7 +42,7 @@ export default async function MyTicketPage({ params }: { params: Promise<{ id: s
             <TicketsFocusView
                 tickets={read.tickets}
                 title="Mon billet"
-                description={`${t.eventTitle} · ${t.dateFormatted}. Présentez le QR code à l’entrée : il se renouvelle tout seul.`}
+                description={`${[t.eventTitle, t.dateFormatted].filter(Boolean).join(' · ')}. Présentez le QR code à l’entrée : il se renouvelle tout seul.`}
                 serverNow={Date.now()}
             />
         );
@@ -51,7 +52,7 @@ export default async function MyTicketPage({ params }: { params: Promise<{ id: s
         <TicketsFocusView
             tickets={read.tickets}
             title={t.eventTitle}
-            description={`${n > 1 ? `Vos ${n} billets` : 'Votre billet'} · ${t.dateFormatted} à ${t.timeFormatted}, ${t.venue}. Présentez le QR code à l’entrée : il se renouvelle tout seul.`}
+            description={`${[n > 1 ? `Vos ${n} billets` : 'Votre billet', whenAndWhere(t)].filter(Boolean).join(' · ')}. Présentez le QR code à l’entrée : il se renouvelle tout seul.`}
             serverNow={Date.now()}
         />
     );
