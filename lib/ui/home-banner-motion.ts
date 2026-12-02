@@ -1,0 +1,186 @@
+/**
+ * Accueil B — mouvement du bandeau de l'accueil, sans bibliothèque ni React (îlot BannerRotator : quelques centaines
+ * d'octets). Le serveur écrit toutes les vues ; ce module ne fait que poser des attributs, le CSS (app/globals.css,
+ * « Accueil B ») fait le reste :
+ *  - [data-ev-slide] : une vue ; [data-on] = vue affichée, [data-near] = la suivante (affichée sous les autres, son affiche
+ *    se charge), [data-prev] = celle qui part (gardée le temps du fondu) ; les autres ne sont pas affichées (leur affiche,
+ *    en chargement différé, n'est pas demandée) ;
+ *  - [data-ev-dot] : un point (bouton) ; aria-current="true" sur le point de la vue affichée ; son trait [data-ev-bar] se
+ *    remplit en 5 s (animation CSS) quand le bandeau tourne ([data-ev-run]) ; la fin de ce trait fait passer à la vue
+ *    suivante : le temps est tenu par le navigateur, la pause aussi (animation-play-state) ;
+ *  - [data-ev-hold] : en pause (toucher, souris, clavier dedans, onglet caché, bandeau hors de l'écran, bouton) ;
+ *  - [data-ev-still] : « réduire les animations » : aucune rotation, la première vue reste, les points marchent.
+ * Annonce polie du titre seulement quand la personne change elle-même de vue, jamais à chaque rotation automatique.
+ */
+
+const SWIPE_MIN_PX = 40;
+const FADE_MS = 450;
+
+type Reason = 'hover' | 'focus' | 'touch' | 'hidden' | 'offscreen' | 'user';
+
+export function startHomeBanner(root: HTMLElement): () => void {
+    const slides = (): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>('[data-ev-slide]'));
+    const dots = (): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>('[data-ev-dot]'));
+    const pauseButton = root.querySelector<HTMLButtonElement>('[data-ev-pause]');
+    const live = root.querySelector<HTMLElement>('[data-ev-live]');
+    const track = root.querySelector<HTMLElement>('[data-ev-track]');
+    if (slides().length < 2) return () => {};
+
+    const holds = new Set<Reason>();
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const cleanups: Array<() => void> = [];
+    const on = <E extends Event>(el: EventTarget, type: string, fn: (e: E) => void, opts?: AddEventListenerOptions): void => {
+        el.addEventListener(type, fn as EventListener, opts);
+        cleanups.push(() => el.removeEventListener(type, fn as EventListener, opts));
+    };
+    let fadeTimer = 0;
+
+    const current = (): number => Math.max(0, slides().findIndex((s) => s.hasAttribute('data-on')));
+
+    const sync = (): void => {
+        if (holds.size > 0) root.setAttribute('data-ev-hold', '');
+        else root.removeAttribute('data-ev-hold');
+        const still = reduced.matches;
+        root.toggleAttribute('data-ev-still', still);
+        root.toggleAttribute('data-ev-run', !still);
+        if (pauseButton) {
+            const paused = holds.has('user');
+            pauseButton.setAttribute('aria-label', paused ? 'Reprendre le défilement' : 'Mettre en pause le défilement');
+            pauseButton.setAttribute('aria-pressed', paused ? 'true' : 'false');
+        }
+    };
+    const hold = (reason: Reason, value: boolean): void => {
+        if (value) holds.add(reason);
+        else holds.delete(reason);
+        sync();
+    };
+
+    /** Affiche la vue `index` ; `byUser` : annoncée aux lecteurs d'écran. */
+    const go = (index: number, byUser: boolean): void => {
+        const all = slides();
+        const n = all.length;
+        if (n < 2) return;
+        const next = ((index % n) + n) % n;
+        const from = current();
+        if (next === from) return;
+        window.clearTimeout(fadeTimer);
+        all.forEach((s, i) => {
+            s.removeAttribute('data-prev');
+            s.toggleAttribute('data-on', i === next);
+            s.toggleAttribute('data-near', i === (next + 1) % n && i !== next);
+            if (i === from) s.setAttribute('data-prev', '');
+            s.setAttribute('aria-hidden', i === next ? 'false' : 'true');
+            s.inert = i !== next;
+        });
+        fadeTimer = window.setTimeout(() => all[from]?.removeAttribute('data-prev'), FADE_MS);
+        dots().forEach((d, i) => d.setAttribute('aria-current', i === next ? 'true' : 'false'));
+        if (byUser && live) live.textContent = all[next].getAttribute('data-title') ?? '';
+    };
+
+    // Fin du trait de 5 s : vue suivante (jamais en « réduire les animations », jamais en pause)
+    on(root, 'animationend', (e: AnimationEvent) => {
+        const target = e.target as HTMLElement | null;
+        if (!target?.hasAttribute('data-ev-bar') || reduced.matches || holds.size > 0) return;
+        go(current() + 1, false);
+    });
+
+    // Points (délégation : les vues et les points peuvent être réécrits par le serveur à une relecture de la page)
+    on(root, 'click', (e: MouseEvent) => {
+        const dot = (e.target as Element | null)?.closest?.<HTMLElement>('[data-ev-dot]');
+        if (dot) go(dots().indexOf(dot), true);
+    });
+    on(root, 'keydown', (e: KeyboardEvent) => {
+        const target = e.target as HTMLElement | null;
+        if (!target?.hasAttribute('data-ev-dot') || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+        e.preventDefault();
+        const n = slides().length;
+        const next = (current() + (e.key === 'ArrowRight' ? 1 : -1) + n) % n;
+        go(next, true);
+        dots()[next]?.focus();
+    });
+    // Bouton de pause (« Mettre en pause le défilement » / « Reprendre le défilement »)
+    if (pauseButton) on(pauseButton, 'click', () => hold('user', !holds.has('user')));
+
+    // Pauses : souris, clavier, toucher
+    on(root, 'pointerenter', (e: PointerEvent) => { if (e.pointerType === 'mouse') hold('hover', true); });
+    on(root, 'pointerleave', (e: PointerEvent) => { if (e.pointerType === 'mouse') hold('hover', false); });
+    on(root, 'focusin', () => hold('focus', true));
+    on(root, 'focusout', (e: FocusEvent) => { if (!root.contains(e.relatedTarget as Node | null)) hold('focus', false); });
+
+    // Balayage du doigt sur les vues (touch-action: pan-y : le défilement vertical de la page reste au navigateur)
+    let start: { x: number; y: number } | null = null;
+    let swiped = false;
+    if (track) {
+        on(track, 'pointerdown', (e: PointerEvent) => {
+            if (e.pointerType === 'mouse') return;
+            start = { x: e.clientX, y: e.clientY };
+            swiped = false;
+            hold('touch', true);
+        });
+        const end = (e: PointerEvent): void => {
+            if (!start) return;
+            const dx = e.clientX - start.x;
+            const dy = e.clientY - start.y;
+            start = null;
+            hold('touch', false);
+            if (e.type === 'pointerup' && Math.abs(dx) >= SWIPE_MIN_PX && Math.abs(dx) > Math.abs(dy) * 1.5) {
+                swiped = true;
+                go(current() + (dx < 0 ? 1 : -1), true);
+            }
+        };
+        on(track, 'pointerup', end);
+        on(track, 'pointercancel', end);
+        // Un balayage n'ouvre pas l'événement sous le doigt
+        on(track, 'click', (e: MouseEvent) => {
+            if (!swiped) return;
+            swiped = false;
+            e.preventDefault();
+            e.stopPropagation();
+        }, { capture: true });
+    }
+
+    // Onglet caché, bandeau hors de l'écran
+    on(document, 'visibilitychange', () => hold('hidden', document.visibilityState === 'hidden'));
+    hold('hidden', document.visibilityState === 'hidden');
+    if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver(([entry]) => hold('offscreen', !entry.isIntersecting));
+        io.observe(root);
+        cleanups.push(() => io.disconnect());
+    }
+    on(reduced, 'change', () => sync());
+
+    // Relecture de la page (temps réel de l'accueil) : si le serveur réécrit les vues, une seule reste affichée, les points suivent
+    if (track && 'MutationObserver' in window) {
+        const mo = new MutationObserver(() => {
+            const all = slides();
+            const i = current();
+            all.forEach((s, k) => {
+                s.removeAttribute('data-prev');
+                s.toggleAttribute('data-on', k === i);
+                s.toggleAttribute('data-near', all.length > 1 && k === (i + 1) % all.length && k !== i);
+                s.setAttribute('aria-hidden', k === i ? 'false' : 'true');
+                s.inert = k !== i;
+            });
+            dots().forEach((d, k) => d.setAttribute('aria-current', k === i ? 'true' : 'false'));
+        });
+        mo.observe(track, { childList: true });
+        cleanups.push(() => mo.disconnect());
+    }
+
+    // Affiche de la 2e vue demandée une fois la page au repos (les suivantes juste avant leur tour, par data-near)
+    const prepareNext = (): void => {
+        const all = slides();
+        const i = current();
+        all[(i + 1) % all.length]?.setAttribute('data-near', '');
+    };
+    if (document.readyState === 'complete') window.setTimeout(prepareNext, 1_000);
+    else on(window, 'load', () => window.setTimeout(prepareNext, 1_000), { once: true });
+
+    sync();
+    return () => {
+        window.clearTimeout(fadeTimer);
+        cleanups.forEach((fn) => fn());
+        root.removeAttribute('data-ev-run');
+        root.removeAttribute('data-ev-hold');
+    };
+}

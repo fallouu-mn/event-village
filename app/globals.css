@@ -595,6 +595,76 @@ html[data-sidebar='replie'] .ev-side-hide {
   animation: evRise 250ms var(--ease-out) both;
 }
 
+/* Accueil B — bandeau qui tourne (app/_accueil/HomeBanner.tsx, lib/ui/home-banner-motion.ts). Vues superposées dans une
+   hauteur fixe : seule [data-on] est affichée ; [data-near] (la suivante) est posée sous elle pour que son affiche se charge
+   et que le fondu soit prêt ; [data-prev] (celle qui part) reste dessous le temps du fondu. Les autres ne sont pas affichées
+   (leur affiche, en chargement différé, n'est pas demandée). Fondu croisé doux de 450 ms et glissement de 12 px, transform
+   et opacity seulement. Trait de progression du point actif : 5 s, calculé par le compositeur (scaleX) ; sa fin fait passer
+   à la vue suivante. En pause ([data-ev-hold]) : le trait s'arrête, donc la rotation aussi. Mouvement réduit : aucun trait,
+   aucune rotation, bouton de pause masqué ; la première vue reste. */
+[data-ev-slide] {
+  display: none;
+  opacity: 0;
+  transform: translateX(12px);
+  transition: opacity 450ms var(--ease-out), transform 450ms var(--ease-out);
+}
+[data-ev-slide][data-near],
+[data-ev-slide][data-prev] {
+  display: flex;
+}
+[data-ev-slide][data-prev] {
+  opacity: 1;
+  transform: none;
+}
+[data-ev-slide][data-on] {
+  display: flex;
+  z-index: 1;
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  [data-ev-run] [data-ev-slide][data-on] {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+.ev-banner-dot {
+  background-color: rgb(var(--input) / 0.35);
+}
+[data-ev-dot][aria-current='true'] .ev-banner-dot {
+  background-color: rgb(var(--primary) / 0.25);
+}
+[data-ev-bar] {
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+[data-ev-still] [data-ev-dot][aria-current='true'] [data-ev-bar] {
+  transform: scaleX(1);
+}
+@keyframes evBannerBar {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+[data-ev-run] [data-ev-dot][aria-current='true'] [data-ev-bar] {
+  animation: evBannerBar 5s linear 1 both;
+}
+[data-ev-hold] [data-ev-bar] {
+  animation-play-state: paused;
+}
+[data-ev-still] [data-ev-pause],
+[data-ev-pause] [data-ev-icon='play'],
+[data-ev-pause][aria-pressed='true'] [data-ev-icon='pause'] {
+  display: none;
+}
+[data-ev-pause][aria-pressed='true'] [data-ev-icon='play'] {
+  display: block;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-ev-bar] {
+    animation: none !important;
+  }
+}
+
 /* Listes en cascade : enfant n°i retardé de i × 40 ms (8 au plus), arrivée de 250 ms */
 @keyframes evRise {
   from { opacity: 0; transform: translateY(8px); }

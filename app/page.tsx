@@ -2,6 +2,8 @@ import React, { Suspense } from 'react';
 import Form from 'next/form';
 import Link from 'next/link';
 import { ArrowRight, BadgeCheck, Building2, Gift, LifeBuoy, MessageSquareText, Search, Ticket, Undo2 } from 'lucide-react';
+import { HomeBanner } from '@/app/_accueil/HomeBanner';
+import { HomeDoors } from '@/app/_accueil/HomeDoors';
 import { HomeLive } from '@/app/_accueil/HomeLive';
 import { HomeNearby } from '@/app/_accueil/HomeNearby';
 import { LiveNowItem, LiveNowSection } from '@/app/_accueil/LiveNow';
@@ -28,7 +30,8 @@ import { formatPercent } from '@/lib/format';
  * message d'accès refusé (lit l'adresse), « Près de chez vous » (ville du profil ou de l'appareil), temps réel
  * (public_event_state), « En ce moment » et badges « En cours » (calculés sur le téléphone à partir des heures).
  *
- * Ordre : accroche, recherche et portes d'entrée ; bande de confiance (Accueil A) ; « En ce moment » (seulement s'il y en a) ; « À la une » (choix du Superadmin, sinon
+ * Ordre (Accueil B) : bandeau qui tourne (îlot BannerRotator, 5 vues au plus) ; accroche et recherche ; portes d'entrée et
+ * « Ce soir » / « Ce week-end » ; bande de confiance (Accueil A) ; « En ce moment » (seulement s'il y en a) ; « À la une » (choix du Superadmin, sinon
  * les plus vendus des 7 derniers jours, sinon les prochains événements) ; Cette semaine ; Gratuits ; Par catégorie ;
  * Près de chez vous ; comment ça marche ; parrainage (taux lus dans referral_config, bloc absent sans ligne active) ;
  * organisateurs (le seul grand bouton en dégradé de la page) ; pied de page commun (components/layout/SiteFooter.tsx, lot « Légal A »).
@@ -67,13 +70,6 @@ const ORGANIZER_POINTS = [
   'Retirez vos recettes sur Wave ou Orange Money dès qu’elles sont disponibles',
 ] as const;
 
-const SHORTCUTS = [
-  { label: 'Aujourd’hui', href: exploreHref({ quand: 'aujourdhui' }) },
-  { label: 'Ce week-end', href: exploreHref({ quand: 'weekend' }) },
-  { label: 'Cette semaine', href: exploreHref({ quand: 'semaine' }) },
-  { label: 'Gratuit', href: exploreHref({ gratuit: true }) },
-] as const;
-
 const CHIP = 'ev-press inline-flex min-h-11 flex-shrink-0 items-center whitespace-nowrap rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground-strong transition-colors duration-fast hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 const FEATURED_HEAD: Record<HomeData['featured']['source'], { title: string; hint: string }> = {
@@ -103,16 +99,23 @@ async function readHome(): Promise<HomeData | null> {
 
 export default async function HomePage() {
   const data = await readHome();
+  const banner = data?.banner ?? [];
   const live = data?.sections.liveCandidates ?? [];
   const liveAtRender = data?.sections.liveAtRender ?? [];
-  // Image principale du premier écran : la première carte en cours si la rangée est rendue, sinon la première de « À la une ».
-  const firstLiveId = live.find((e) => liveAtRender.includes(e.id))?.id ?? null;
+  // Image principale du premier écran : la première affiche du bandeau ; sans bandeau, la première carte en cours si la
+  // rangée est rendue, sinon la première de « À la une ». Une seule image prioritaire par page.
+  const firstLiveId = banner.length > 0 ? null : live.find((e) => liveAtRender.includes(e.id))?.id ?? null;
+  const featuredPriority = banner.length === 0 && firstLiveId === null;
 
   return (
-    <div className="space-y-12 sm:space-y-16">
-      {/* Accès refusé par le middleware (8.2 j) : rien sans clé connue */}
+    <>
+      {/* Îlots sans rendu visible, HORS du conteneur espacé (Accueil B, cause du saut de mise en page de 0,052 mesuré depuis
+          le design 1b) : AccessNotice lit l'adresse, donc sur cette page statique Next écrit à sa place un <template> (rendu
+          laissé au navigateur). Premier enfant du conteneur « space-y », ce <template> donnait 48 px de marge à l'accroche ;
+          l'hydratation le retirait et toute la page remontait de 48 px (0,93 × 48 / 844 ≈ 0,052). Lighthouse ne le voyait pas :
+          sans ralentissement réel, l'hydratation y précède le premier affichage. Accès refusé (8.2 j) : rien sans clé connue. */}
       <Suspense fallback={null}>
-        <AccessNotice />
+        <AccessNotice className="mb-6" />
         {/* Design 1b (run 376) : un seul îlot pour les transitions des cartes, un seul pour leurs badges « En cours » */}
         <CardTransitions />
         <CardLiveBadges />
@@ -123,10 +126,14 @@ export default async function HomePage() {
         <HomeLive />
       </Suspense>
 
-      {/* 1. Accroche, recherche et portes d'entrée, puis la bande de confiance (un seul bloc : écart resserré entre les deux) */}
+      <div className="space-y-12 sm:space-y-16">
+      {/* 1. Bandeau qui tourne, accroche et recherche, portes d'entrée, « Ce soir » / « Ce week-end », puis la bande de
+          confiance (un seul bloc : écarts resserrés) */}
       <div className="space-y-6 sm:space-y-8">
-        <section aria-labelledby="accueil-titre" className="pt-2 sm:pt-6">
-          <h1 id="accueil-titre" className="max-w-3xl text-balance text-3xl font-extrabold leading-tight tracking-tight text-foreground-strong sm:text-5xl lg:text-[3.5rem] lg:leading-[1.1]">
+        <HomeBanner slides={banner} />
+
+        <section aria-labelledby="accueil-titre" className={cn(banner.length === 0 && 'pt-2 sm:pt-6')}>
+          <h1 id="accueil-titre" className="max-w-3xl text-balance text-2xl font-extrabold leading-tight tracking-tight text-foreground-strong sm:text-4xl lg:text-5xl lg:leading-[1.1]">
             Vos prochaines sorties au Sénégal
           </h1>
           <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
@@ -156,21 +163,16 @@ export default async function HomePage() {
               Rechercher
             </button>
           </Form>
-          {/* Accueil A : portes d'entrée sur une seule ligne au téléphone (défilent au doigt, CSS seul), sur plusieurs dès 640 px ;
-              « Salles de fête » seulement si le service est ouvert (interrupteur lu par le serveur, cache 60 s) */}
-          <nav aria-label="Raccourcis" className="mt-4">
-            <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
-              {/* Lot « Next 16 » : comme les pastilles de catégorie (design 1b), préchargées au toucher seulement. Next 16 précharge
-                  chaque adresse avec ses paramètres (cache par segments) : 7 requêtes RSC d'Explorer traitées pendant le chargement
-                  de l'accueil (run 972 : 52 requêtes contre 43 sous Next 15, TBT 460 ms contre 260, score 88). */}
-              {[...SHORTCUTS, ...(data?.hallsEnabled ? [{ label: 'Salles de fête', href: '/halls' }] : [])].map((s) => (
-                <li key={s.href} className="flex-shrink-0">
-                  <Link href={s.href} prefetch={false} className={CHIP}>{s.label}</Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
         </section>
+
+        {/* Accueil B : portes d'entrée (un service fermé = porte absente) et accès « Ce soir » / « Ce week-end » (Explorer,
+            filtre de date posé). Composant serveur, aucun JavaScript ; interrupteurs lus avec la page (cache 60 s) */}
+        <HomeDoors
+          tablesEnabled={data?.tablesEnabled ?? false}
+          hallsEnabled={data?.hallsEnabled ?? false}
+          tonight={data?.tonight ?? 0}
+          weekend={data?.weekend ?? 0}
+        />
 
         {/* Accueil A : bande de confiance, juste sous l'accroche et les portes d'entrée. Composant serveur, aucun JavaScript ;
             titres seuls au téléphone (deux colonnes), titre et phrase dès 640 px, une ligne de quatre dès 1 024 px */}
@@ -252,7 +254,7 @@ export default async function HomePage() {
                 href="/explore"
                 linkLabel="Tout voir"
               />
-              <FeaturedRow events={data.featured.events} priorityFirst={firstLiveId === null} />
+              <FeaturedRow events={data.featured.events} priorityFirst={featuredPriority} />
             </section>
           ) : (
             <section aria-labelledby="une-titre" className="space-y-4">
@@ -426,6 +428,7 @@ export default async function HomePage() {
         )}
       </section>
 
-    </div>
+      </div>
+    </>
   );
 }

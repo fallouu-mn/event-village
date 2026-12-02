@@ -3,6 +3,8 @@ import { getFeatureFlags } from '@/lib/features/flags';
 import { cachedCatalogEvents, PUBLIC_REVALIDATE_SECONDS } from '@/lib/events/catalog-cache.server';
 import { catalogCities, type CatalogEventDto } from '@/lib/events/catalog.server';
 import { homeSections, type HomeSections } from '@/lib/events/catalog-home';
+import { matchesWhen } from '@/lib/events/catalog-filters';
+import { homeBanner, type BannerSlide } from '@/lib/events/home-banner';
 import { featuredBadgeText } from '@/lib/events/catalog-display';
 import { listHomeFeatured } from '@/lib/events/featured.server';
 import { getPopularEvents } from '@/lib/events/popular.service';
@@ -30,11 +32,18 @@ export interface ReferralOffer {
 
 export interface HomeData {
     renderedAt: number;
+    /** Accueil B : bandeau qui tourne (5 vues au plus, choix automatique ; place prévue pour le lot 13b). */
+    banner: BannerSlide<CatalogEventDto>[];
+    /** Accueil B : nombre de sorties « Ce soir » et « Ce week-end » (même règle qu'Explorer), au moment du rendu. */
+    tonight: number;
+    weekend: number;
     featured: { source: FeaturedSource; events: HomeCard[] };
     sections: HomeSections<CatalogEventDto>;
     cities: string[];
     referral: ReferralOffer | null;
     hallsEnabled: boolean;
+    /** Accueil B : porte « Restaurants » (interrupteur tables), lu dans la même requête que celui des salles. */
+    tablesEnabled: boolean;
 }
 
 const cachedFeatured = unstable_cache(() => listHomeFeatured(HOME_FEATURED_LIMIT), ['accueil-a-la-une', 'v2'], { revalidate: PUBLIC_REVALIDATE_SECONDS, tags: ['accueil'] });
@@ -62,7 +71,11 @@ async function readReferralOffer(): Promise<ReferralOffer | null> {
 }
 
 const cachedReferral = unstable_cache(readReferralOffer, ['accueil-parrainage', 'v1'], { revalidate: PUBLIC_REVALIDATE_SECONDS });
-const cachedHalls = unstable_cache(async () => (await getFeatureFlags()).halls, ['accueil-salles', 'v1'], { revalidate: PUBLIC_REVALIDATE_SECONDS });
+// Accueil B : les deux interrupteurs des portes d'entrée (salles, restaurants) en une seule lecture, gardée 60 s
+const cachedServices = unstable_cache(async () => {
+    const flags = await getFeatureFlags();
+    return { halls: flags.halls, tables: flags.tables };
+}, ['accueil-services', 'v1'], { revalidate: PUBLIC_REVALIDATE_SECONDS });
 
 /** Lecture facultative : une panne n'empêche pas l'accueil, la partie concernée est seulement absente. */
 async function optional<T>(label: string, read: () => Promise<T>, fallback: T): Promise<T> {
@@ -87,11 +100,11 @@ function card(e: CatalogEventDto, highlight: string | null = null): HomeCard {
 export async function loadHomeData(now = new Date()): Promise<HomeData> {
     const t = now.getTime();
     const stillOn = (e: CatalogEventDto): boolean => Date.parse(e.endsAt) > t;
-    const [catalog, featured, referral, hallsEnabled] = await Promise.all([
+    const [catalog, featured, referral, services] = await Promise.all([
         cachedCatalogEvents(t),
         optional('à la une', cachedFeatured, []),
         optional('parrainage', cachedReferral, null),
-        optional('interrupteur des salles', cachedHalls, false),
+        optional('interrupteurs des services', cachedServices, { halls: false, tables: false }),
     ]);
 
     let featuredBlock: HomeData['featured'];
@@ -107,10 +120,14 @@ export async function loadHomeData(now = new Date()): Promise<HomeData> {
 
     return {
         renderedAt: t,
+        banner: homeBanner(catalog, now),
+        tonight: catalog.filter((e) => matchesWhen(e, 'soir', now)).length,
+        weekend: catalog.filter((e) => matchesWhen(e, 'weekend', now)).length,
         featured: featuredBlock,
         sections: homeSections(catalog, now),
         cities: catalogCities(catalog),
         referral,
-        hallsEnabled,
+        hallsEnabled: services.halls,
+        tablesEnabled: services.tables,
     };
 }
