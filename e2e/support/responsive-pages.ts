@@ -378,6 +378,9 @@ const ORGANISATRICE: Array<Omit<ResponsivePage, 'groupe'>> = [
     P({ id: 'org-calendrier', titre: 'Calendrier', role: 'organisateur', path: () => '/partner/calendar' }),
     P({ id: 'org-profil', titre: 'Profil de l’organisatrice', role: 'organisateur', path: () => '/partner/profile' }),
     P({ id: 'org-abonnement', titre: 'Abonnement', role: 'organisateur', path: () => '/partner/subscription' }),
+    // Lot 13b : mise en avant payante (liste des commandes, puis choix de la durée et du jour pour un événement publié)
+    P({ id: 'org-mises-en-avant', titre: 'Mes mises en avant', role: 'organisateur', path: () => '/partner/mise-en-avant' }),
+    P({ id: 'org-mettre-en-avant', titre: 'Mettre un événement en avant', role: 'organisateur', needsIds: true, path: (i) => `/partner/mise-en-avant/${ids(i).events.publie.id}` }),
     P({ id: 'org-scan', titre: 'Scanner de l’organisatrice', role: 'organisateur', path: () => '/partner/scan' }),
     // Lot 11c-c : liste de la porte des tables (« ce soir » n'a pas de table : état vide ; l'état rempli est contrôlé et
     // capturé par e2e/lot11cc.responsive.spec.ts)
@@ -421,6 +424,8 @@ const ADMINISTRATION: Array<Omit<ResponsivePage, 'groupe'>> = [
     P({ id: 'adm-a-la-une', titre: 'À la une', role: 'fumee-superadmin', path: () => '/admin/a-la-une' }),
     // Lot 13a-1 : offres et abonnements (super-administrateur)
     P({ id: 'adm-abonnements', titre: 'Abonnements', role: 'fumee-superadmin', path: () => '/admin/abonnements' }),
+    // Lot 13b : mise en avant (forfaits, emplacements, offrir, prolonger, planning)
+    P({ id: 'adm-mise-en-avant', titre: 'Mise en avant', role: 'fumee-superadmin', path: () => '/admin/mise-en-avant' }),
     P({ id: 'adm-mes-droits', titre: 'Mes droits', role: 'admin', path: () => '/admin/mes-droits' }),
     // Lot 10b : validation des salles (app/admin/halls ne dépend pas de l'interrupteur)
     P({ id: 'adm-salles', titre: 'Salles à valider', role: 'fumee-superadmin', path: () => '/admin/halls', ready: adminHallsReady }),
