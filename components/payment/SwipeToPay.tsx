@@ -16,7 +16,8 @@
  *  - Verrouillée après validation : un second geste est ignoré tant que le paiement n'a pas répondu. Échec : la poignée
  *    revient au début, un message court invite à recommencer.
  *  - Grisée, avec sa raison écrite dessous, tant que le paiement n'est pas possible (opérateur à choisir…).
- *  - « Réduire les animations » : ni ressort ni pulsation, validation et retour immédiats.
+ *  - Pulsation de la flèche à l'arrêt : 3 fois puis immobile. « Réduire les animations » : ni ressort ni pulsation,
+ *    validation et retour immédiats.
  */
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -299,7 +300,7 @@ export function SwipeToPay({
                         )}
                     >
                         <span className="text-base font-bold">Glisser pour payer</span>
-                        {amount !== null && <span className="text-sm font-semibold tabular-nums opacity-80">{formatFcfa(amount)}</span>}
+                        {amount !== null && <span className={cn('text-sm font-semibold tabular-nums', !blocked && 'opacity-80')}>{formatFcfa(amount)}</span>}
                     </span>
                 )}
 
