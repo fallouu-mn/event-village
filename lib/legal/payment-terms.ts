@@ -5,7 +5,7 @@
  * Deux lignes au plus par service, puis le vendeur et le lien « Voir les conditions ».
  */
 
-export type PaymentService = 'TICKET' | 'EVENT_TABLE' | 'HALL_RESERVATION' | 'TABLE_RESERVATION' | 'ORDER' | 'SUBSCRIPTION';
+export type PaymentService = 'TICKET' | 'EVENT_TABLE' | 'HALL_RESERVATION' | 'TABLE_RESERVATION' | 'ORDER' | 'SUBSCRIPTION' | 'PROMOTION';
 
 export interface SellerInfo {
     name: string;
@@ -87,6 +87,13 @@ export function paymentTermsLines(service: PaymentService, ctx: Pick<PaymentCont
         }
         case 'SUBSCRIPTION':
             return { title: 'Sans renouvellement automatique', lines: ['L’offre dure la période payée ; vous payez de nouveau si vous voulez continuer.'] };
+        // Lot 13b (décisions de Fallou) : pas de remboursement une fois la période commencée, ni si l'événement est
+        // annulé ou retiré ; remboursé en entier seulement pour un paiement en double ou une place qui n'était plus libre
+        case 'PROMOTION':
+            return {
+                title: 'Mise en avant',
+                lines: ['Pas de remboursement une fois la période commencée, ni si l’événement est annulé ou retiré.', `Remboursée en entier si vous payez deux fois ou si la place n’était plus libre. ${REFUND_DELAY_TEXT}`],
+            };
         default:
             return { title: 'Conditions', lines: [REFUND_DELAY_TEXT] };
     }
@@ -94,7 +101,7 @@ export function paymentTermsLines(service: PaymentService, ctx: Pick<PaymentCont
 
 /** Ligne du vendeur (Q6) : partenaire au nom et pour le compte duquel la vente est faite ; Event Village pour ses frais. */
 export function sellerLine(service: PaymentService, seller: SellerInfo | null): string {
-    if (service === 'SUBSCRIPTION' || !seller) return 'Vendu par Event Village.';
+    if (service === 'SUBSCRIPTION' || service === 'PROMOTION' || !seller) return 'Vendu par Event Village.';
     const extra = [seller.legalName && seller.legalName !== seller.name ? seller.legalName : null, seller.ninea ? `NINEA ${seller.ninea}` : null]
         .filter(Boolean).join(', ');
     return `Vendu par ${seller.name}${extra ? ` (${extra})` : ''}, Event Village agissant en son nom et pour son compte. Frais de service : Event Village.`;

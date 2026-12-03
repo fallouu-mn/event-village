@@ -34,7 +34,7 @@ export default function ReceiptPage() {
     if (error) return <ErrorState title="Reçu introuvable" description={error} onRetry={() => window.location.reload()} />;
     if (!r) return <div className="mx-auto max-w-2xl space-y-3 py-8"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-72 w-full" /></div>;
 
-    const partner = r.target !== 'SUBSCRIPTION' && r.seller;
+    const partner = r.target !== 'SUBSCRIPTION' && r.target !== 'PROMOTION' && r.seller;
     return (
         <div className="mx-auto w-full max-w-2xl space-y-5 py-4 sm:py-8">
             <style>{PRINT_CSS}</style>

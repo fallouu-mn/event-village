@@ -6,6 +6,7 @@
  * téléphone payeur (9 chiffres) obligatoires et persistés, callBackUrl portant un jeton propre au
  * paiement. Le montant est toujours relu en base ; le calcul des frais est inchangé (lot 3).
  * Lot 13a-1 : l'abonnement est créé en base (subscription_payment_start), comme les commandes (lot 12a/12b).
+ * Lot 13b : la mise en avant d'un événement aussi (promotion_payment_start) ; même envoi à SamirPay (startCashin).
  */
 import crypto from 'node:crypto';
 import { PublicError } from '@/lib/api/public-error';
@@ -31,6 +32,20 @@ const SUBSCRIPTION_REFUSAL_STATUS: Readonly<Record<string, number>> = {
     PAYMENT_PENDING: 409,
     SUBSCRIPTION_PRICE_CHANGED: 409,
     ALREADY_RENEWED: 409,
+    IDEMPOTENCY_KEY_REUSED: 409,
+    PAYER_PENDING_LIMIT: 429,
+};
+
+/** Lot 13b : refus de promotion_payment_start → statut HTTP (texte de la base montré tel quel). */
+const PROMOTION_REFUSAL_STATUS: Readonly<Record<string, number>> = {
+    PARTNER_NOT_VALIDATED: 403,
+    ACCOUNT_NOT_ACTIVE: 403,
+    SUBSCRIPTION_REQUIRED: 403,
+    NOT_OWNER: 403,
+    PAYMENT_PENDING: 409,
+    PROMOTION_PRICE_CHANGED: 409,
+    DAY_FULL: 409,
+    EVENT_ALREADY_PROMOTED: 409,
     IDEMPOTENCY_KEY_REUSED: 409,
     PAYER_PENDING_LIMIT: 429,
 };
@@ -73,12 +88,16 @@ export class PaymentService {
             case 'SUBSCRIPTION':
                 return this.createSubscriptionPayment(userId, input, idempotencyKey ?? null);
 
+            case 'PROMOTION':
+                return this.createPromotionPayment(userId, input, idempotencyKey ?? null);
+
             default:
                 throw new PublicError('Type de cible de paiement non supporté.');
         }
     }
 
-    private async createSubscriptionPayment(userId: string, input: CreatePaymentInput, idempotencyKey: string | null): Promise<PaymentOutcome> {
+    /** Téléphone du payeur, clé d'écran et références du paiement (abonnement, mise en avant). */
+    private prepareStart(input: CreatePaymentInput, idempotencyKey: string | null) {
         const payerPhone = normalizePayerPhone(input.payerPhone);
         if (!payerPhone) {
             throw new PaymentInputError('Numéro du payeur invalide (mobile sénégalais, 9 chiffres).', 'INVALID_PAYER_PHONE');
@@ -87,12 +106,16 @@ export class PaymentService {
         if (key !== null && !/^[A-Za-z0-9._:-]{8,128}$/.test(key)) {
             throw new PaymentInputError('Demande illisible : rechargez la page et réessayez.', 'INVALID_IDEMPOTENCY_KEY');
         }
-        const env = getServerEnv();
-        const supabase = getServiceRoleClient();
         const ms = Date.now();
         const suffix = crypto.randomBytes(4).toString('hex').toUpperCase();
-        const externalOrderId = `ORD-EV-${ms}-${suffix}`;
-        const token = crypto.randomBytes(32).toString('base64url');
+        return {
+            payerPhone, key, externalOrderId: `ORD-EV-${ms}-${suffix}`, transactionId: `TX-EV-${ms}-${suffix}`,
+            token: crypto.randomBytes(32).toString('base64url'),
+        };
+    }
+
+    private async createSubscriptionPayment(userId: string, input: CreatePaymentInput, idempotencyKey: string | null): Promise<PaymentOutcome> {
+        const { payerPhone, key, externalOrderId, transactionId, token } = this.prepareStart(input, idempotencyKey);
 
         // 1. Paiement PENDING créé en base : offre visible, fiche VALIDE, montant relu (période ou prorata). Lot 9 bis
         //    (R8, B25) : le paiement n'écrit jamais le statut du dossier.
@@ -107,32 +130,84 @@ export class PaymentService {
                 client_idempotency_key: key,
                 expected_amount: typeof input.expectedAmount === 'number' ? input.expectedAmount : null,
                 callback_token_hash: hashCallbackToken(token),
-                transaction_id: `TX-EV-${ms}-${suffix}`,
+                transaction_id: transactionId,
                 external_order_id: externalOrderId,
             },
         });
         if (error || !data) throw new Error(`Création du paiement d'abonnement impossible : ${error?.message ?? 'réponse vide'}`);
-        if (data.ok === true && data.duplicate === true) {
-            const { data: existing, error: readErr } = await supabase.from('payments').select('*').eq('id', String(data.payment_id)).maybeSingle();
-            if (readErr || !existing) throw new Error(`Lecture du paiement ${String(data.payment_id)} impossible : ${readErr?.message ?? 'introuvable'}`);
-            return { status: 200, body: { success: true, ...paymentView(existing, { duplicate: true }) } };
-        }
+        if (data.ok === true && data.duplicate === true) return this.duplicateOf(String(data.payment_id));
         if (data.ok !== true) {
             const code = String(data.code ?? 'SUBSCRIPTION_REFUSED');
-            return {
-                status: SUBSCRIPTION_REFUSAL_STATUS[code] ?? 400,
-                body: {
-                    success: false,
-                    error: typeof data.message === 'string' ? data.message : 'Paiement impossible pour le moment.',
-                    code,
-                    ...(data.payment_id ? { payment_id: data.payment_id } : {}),
-                    ...(data.amount !== undefined ? { amount: Number(data.amount) } : {}),
-                },
-            };
+            return refusalOf(data, code, SUBSCRIPTION_REFUSAL_STATUS[code] ?? 400);
         }
         const paymentId = String(data.payment_id);
         const amount = Number(data.amount);
         if (!Number.isInteger(amount) || amount <= 0) throw new Error(`Montant du paiement d'abonnement ${paymentId} invalide : ${String(data.amount)}`);
+        return this.startCashin({
+            paymentId, amount, externalOrderId, token, operator: input.operator, payerPhone,
+            description: `Abonnement ${String(data.plan_name ?? 'Event Village')}`,
+        });
+    }
+
+    /**
+     * Lot 13b : mise en avant d'un événement de la fiche. Paiement et commande EN_ATTENTE créés EN BASE par
+     * promotion_payment_start (forfait visible, prix relu, événement éligible, jours retenus sous verrou, clé d'écran) ;
+     * l'emplacement n'est activé qu'au succès confirmé (promotion_payment_confirm). Un jour complet rend la prochaine
+     * date libre (next_free).
+     */
+    private async createPromotionPayment(userId: string, input: CreatePaymentInput, idempotencyKey: string | null): Promise<PaymentOutcome> {
+        if (!input.planId || !input.startDay) {
+            throw new PaymentInputError('Choisissez une durée et une date de début.', 'INVALID_INPUT');
+        }
+        const { payerPhone, key, externalOrderId, transactionId, token } = this.prepareStart(input, idempotencyKey);
+        const { data, error } = await rpcWithRetry<Record<string, unknown>>('promotion_payment_start', {
+            p: {
+                client_id: userId,
+                event_id: input.targetId,
+                plan_id: input.planId,
+                start_day: input.startDay,
+                operator: input.operator,
+                payer_phone: payerPhone,
+                client_idempotency_key: key,
+                expected_amount: typeof input.expectedAmount === 'number' ? input.expectedAmount : null,
+                callback_token_hash: hashCallbackToken(token),
+                transaction_id: transactionId,
+                external_order_id: externalOrderId,
+            },
+        });
+        if (error || !data) throw new Error(`Création du paiement de mise en avant impossible : ${error?.message ?? 'réponse vide'}`);
+        if (data.ok === true && data.duplicate === true) return this.duplicateOf(String(data.payment_id));
+        if (data.ok !== true) {
+            const code = String(data.code ?? 'PROMOTION_REFUSED');
+            const outcome = refusalOf(data, code, PROMOTION_REFUSAL_STATUS[code] ?? 400);
+            if (typeof data.next_free === 'string') outcome.body.next_free = data.next_free;
+            if (typeof data.day === 'string') outcome.body.day = data.day;
+            return outcome;
+        }
+        const paymentId = String(data.payment_id);
+        const amount = Number(data.amount);
+        if (!Number.isInteger(amount) || amount <= 0) throw new Error(`Montant du paiement de mise en avant ${paymentId} invalide : ${String(data.amount)}`);
+        return this.startCashin({
+            paymentId, amount, externalOrderId, token, operator: input.operator, payerPhone,
+            description: `Mise en avant ${String(data.event_title ?? 'Event Village')}`,
+        });
+    }
+
+    /** Même clé d'écran : le paiement déjà créé est rendu tel quel. */
+    private async duplicateOf(paymentId: string): Promise<PaymentOutcome> {
+        const { data: existing, error: readErr } = await getServiceRoleClient().from('payments').select('*').eq('id', paymentId).maybeSingle();
+        if (readErr || !existing) throw new Error(`Lecture du paiement ${paymentId} impossible : ${readErr?.message ?? 'introuvable'}`);
+        return { status: 200, body: { success: true, ...paymentView(existing, { duplicate: true }) } };
+    }
+
+    /** Envoi à SamirPay d'un paiement créé en base (abonnement, mise en avant). */
+    private async startCashin(a: {
+        paymentId: string; amount: number; externalOrderId: string; token: string;
+        operator: CreatePaymentInput['operator']; payerPhone: string; description: string;
+    }): Promise<PaymentOutcome> {
+        const env = getServerEnv();
+        const supabase = getServiceRoleClient();
+        const { paymentId, amount, externalOrderId, token, payerPhone } = a;
 
         // 2. Cashin direct SamirPay. Lot 9 bis (H4) : une seule relance au même orderId sur un délai dépassé ; 409
         //    porteur de l'identifiant → transaction adoptée, paiement rendu et surveillé, aucun lien pour le client.
@@ -141,9 +216,9 @@ export class PaymentService {
                 amount,
                 orderId: externalOrderId,
                 callBackUrl: `${env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, '')}/api/webhooks/samirpay?t=${token}`,
-                operatorName: input.operator,
+                operatorName: a.operator,
                 telephone: payerPhone,
-                description: `Abonnement ${String(data.plan_name ?? 'Event Village')}`.slice(0, 100),
+                description: a.description.slice(0, 100),
                 // Lot 9 ter (0.4) : retour du client vers /paiement/<id>, en https seulement
                 ...cashinReturnUrls(env.NEXT_PUBLIC_APP_URL, paymentId),
             });
@@ -167,6 +242,20 @@ export class PaymentService {
         // Transaction existante adoptée : aucun lien pour le client, le paiement rendu reste surveillé.
         throw new PaymentInputError('Le service de paiement ne répond pas : réessayez.', 'PAYMENT_PROVIDER_UNCERTAIN', 502);
     }
+}
+
+/** Refus de la base, texte montré tel quel. */
+function refusalOf(data: Record<string, unknown>, code: string, status: number): PaymentOutcome {
+    return {
+        status,
+        body: {
+            success: false,
+            error: typeof data.message === 'string' ? data.message : 'Paiement impossible pour le moment.',
+            code,
+            ...(data.payment_id ? { payment_id: data.payment_id } : {}),
+            ...(data.amount !== undefined ? { amount: Number(data.amount) } : {}),
+        },
+    };
 }
 
 export const paymentService = new PaymentService();

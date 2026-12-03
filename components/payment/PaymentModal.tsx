@@ -118,6 +118,9 @@ interface TargetPaymentProps extends PaymentModalBaseProps {
   mode?: 'SUITE' | 'CHANGEMENT';
   /** Lot 13a-1 : montant affiché, comparé en base (un montant différent : aucun paiement, nouveau montant rendu). */
   expectedAmount?: number;
+  /** Lot 13b : mise en avant (targetId = l'événement), durée choisie et premier jour ; prix et jours relus en base. */
+  planId?: string;
+  startDay?: string;
   checkoutItems?: undefined;
   eventId?: undefined;
   quote?: undefined;
@@ -137,6 +140,8 @@ interface CheckoutPaymentProps extends PaymentModalBaseProps {
   period?: undefined;
   mode?: undefined;
   expectedAmount?: undefined;
+  planId?: undefined;
+  startDay?: undefined;
 }
 
 export type PaymentModalProps = TargetPaymentProps | CheckoutPaymentProps;
@@ -237,6 +242,8 @@ function failureTitle(failure: PaymentRequestError): string {
   if (failure.httpStatus === 429) return 'Trop de tentatives';
   if (failure.code === 'INSUFFICIENT_STOCK') return 'Plus assez de places';
   if (failure.code === 'SALE_CHECK_FAILED') return 'Panier à ajuster';
+  // Lot 13b : mise en avant, jour pris entre-temps (le message donne la prochaine date libre)
+  if (failure.code === 'DAY_FULL' || failure.code === 'EVENT_ALREADY_PROMOTED') return 'Date plus disponible';
   if (failure.code === 'PAYMENT_PROVIDER_REJECTED') return 'Paiement refusé';
   if (failure.code?.startsWith('PAYMENT_PROVIDER_')) return 'Service de paiement indisponible';
   return 'Paiement non lancé';
@@ -254,7 +261,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
   // hors frais de service (calculés par le serveur, détaillés sur la page de suivi), sauf abonnement.
   const quote = props.checkoutItems !== undefined ? props.quote : null;
   const awaitingQuote = props.checkoutItems !== undefined && props.quote === null;
-  const feesComputedLater = props.checkoutItems === undefined && props.targetType !== 'SUBSCRIPTION';
+  const feesComputedLater = props.checkoutItems === undefined && props.targetType !== 'SUBSCRIPTION' && props.targetType !== 'PROMOTION';
   const payableAmount: string | null =
     props.checkoutItems !== undefined
       ? quote
@@ -293,8 +300,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
   const [legalState, setLegalState] = useState<PaymentLegalState>({ ready: false, legal: null });
   const legalService: PaymentService = props.checkoutItems !== undefined ? 'TICKET'
     : props.targetType === 'HALL_RESERVATION' || props.targetType === 'TABLE_RESERVATION' || props.targetType === 'ORDER' || props.targetType === 'SUBSCRIPTION'
+      || props.targetType === 'PROMOTION'
       ? props.targetType : 'TICKET';
-  const legalId = props.checkoutItems !== undefined ? props.eventId : props.targetType === 'TICKET' || props.targetType === 'SUBSCRIPTION' ? null : props.targetId;
+  const legalId = props.checkoutItems !== undefined ? props.eventId : props.targetType === 'TICKET' || props.targetType === 'SUBSCRIPTION' || props.targetType === 'PROMOTION' ? null : props.targetId;
   const [now, setNow] = useState(() => Date.now());
 
   const submittingRef = useRef(false);
@@ -425,6 +433,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
               ...(props.period !== undefined ? { period: props.period } : {}),
               ...(props.mode !== undefined ? { mode: props.mode } : {}),
               ...(props.expectedAmount !== undefined ? { expectedAmount: props.expectedAmount } : {}),
+              ...(props.planId !== undefined ? { planId: props.planId } : {}),
+              ...(props.startDay !== undefined ? { startDay: props.startDay } : {}),
               legal: legalState.legal,
             },
           };

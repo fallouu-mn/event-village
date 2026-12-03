@@ -7,7 +7,7 @@ import type { PaymentContext, PaymentService, SellerInfo } from '@/lib/legal/pay
 export const dynamic = 'force-dynamic';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const SERVICES: readonly PaymentService[] = ['TICKET', 'EVENT_TABLE', 'HALL_RESERVATION', 'TABLE_RESERVATION', 'ORDER', 'SUBSCRIPTION'];
+const SERVICES: readonly PaymentService[] = ['TICKET', 'EVENT_TABLE', 'HALL_RESERVATION', 'TABLE_RESERVATION', 'ORDER', 'SUBSCRIPTION', 'PROMOTION'];
 type Row = Record<string, unknown>;
 
 /**

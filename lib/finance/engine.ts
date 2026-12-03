@@ -5,7 +5,7 @@
  */
 import { rpcWithRetry } from '@/lib/payments/rpc';
 
-export type FinanceTarget = 'TICKET' | 'ORDER' | 'HALL_RESERVATION' | 'TABLE_RESERVATION' | 'SUBSCRIPTION';
+export type FinanceTarget = 'TICKET' | 'ORDER' | 'HALL_RESERVATION' | 'TABLE_RESERVATION' | 'SUBSCRIPTION' | 'PROMOTION';
 export type FinanceOperator = 'WAVE' | 'ORANGE_MONEY';
 
 export interface BreakdownLine {

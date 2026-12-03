@@ -175,6 +175,9 @@ export interface TemplateData {
     SUBSCRIPTION_TRIAL_ENDED: { ends_at: string; days?: number };
     SUBSCRIPTION_EXPIRING: { ends_at: string; days: number; plan: string };
     SUBSCRIPTION_EXPIRED: { ends_at: string; days?: number; plan: string };
+    // Lot 13b : fin d'une mise en avant (promotion_daily : veille du dernier jour, puis fin) ; end_day = dernier jour (AAAA-MM-JJ)
+    PROMOTION_ENDING: { order_id: string; event_id: string; title: string; end_day: string };
+    PROMOTION_ENDED: { order_id: string; event_id: string; title: string; end_day: string };
     // Lot « theme/animation » : rappels des favoris (cloche et notification du téléphone)
     FAVORITE_TOMORROW: EventData;
     FAVORITE_FEW_LEFT: EventData;

@@ -66,7 +66,7 @@ export async function loadPayment(id: string): Promise<PaymentRecord | null> {
  */
 export async function confirmTicketPayment(
     paymentId: string, source: ConfirmSource,
-    rpc: 'payment_confirm' | 'hall_payment_confirm' | 'table_payment_confirm' | 'order_payment_confirm' | 'subscription_payment_confirm' = 'payment_confirm',
+    rpc: 'payment_confirm' | 'hall_payment_confirm' | 'table_payment_confirm' | 'order_payment_confirm' | 'subscription_payment_confirm' | 'promotion_payment_confirm' = 'payment_confirm',
 ): Promise<{ result: string; cashout_id?: string; ticket_ids?: string[] }> {
     // Contre-vérification T4 : places restantes de l'événement lues avant la confirmation d'un billet (une confirmation
     // tardive, réservation déjà rendue, peut épuiser une catégorie)
@@ -164,7 +164,9 @@ export async function reconcilePayment(payment: PaymentRecord, source: ConfirmSo
             : payment.payment_target === 'HALL_RESERVATION' ? 'hall_payment_confirm'
             : payment.payment_target === 'TABLE_RESERVATION' ? 'table_payment_confirm'
             : payment.payment_target === 'ORDER' ? 'order_payment_confirm'
-            : payment.payment_target === 'SUBSCRIPTION' ? 'subscription_payment_confirm' : null;
+            : payment.payment_target === 'SUBSCRIPTION' ? 'subscription_payment_confirm'
+            // Lot 13b : mise en avant activée en base au succès confirmé (jours repris ou paiement remboursé en entier)
+            : payment.payment_target === 'PROMOTION' ? 'promotion_payment_confirm' : null;
         if (!rpc) {
             console.error(`[réconciliation] paiement ${payment.id} payé chez SamirPay, cible inconnue (${payment.payment_target})`);
             return 'NOT_CONFIRMABLE';

@@ -354,6 +354,9 @@ const EXPECTED_REGISTRY: RegistryRow[] = [
     ess('SUBSCRIPTION_TRIAL_ENDED', [I, S, M, P], 'PARTNER', 'B'),
     ess('SUBSCRIPTION_EXPIRING', [I, S, M, P], 'PARTNER', 'B'),
     ess('SUBSCRIPTION_EXPIRED', [I, S, M, P], 'PARTNER', 'B'),
+    // Lot 13b (migration 20270206000003) : fin d'une mise en avant (ajout signalé)
+    ess('PROMOTION_ENDING', [I, S, M, P], 'PARTNER', 'B'),
+    ess('PROMOTION_ENDED', [I, S, M, P], 'PARTNER', 'B'),
     // Lot « theme/animation » (migration 20270205000001) : rappels des favoris, cloche et notification du téléphone (ajout signalé)
     opt('FAVORITE_TOMORROW', 'FAVORITES', [I, P], 'CLIENT'),
     opt('FAVORITE_FEW_LEFT', 'FAVORITES', [I, P], 'CLIENT'),

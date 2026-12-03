@@ -519,7 +519,8 @@ function variants(type: string, base: Data): Data[] {
         dataFrom(base, { partner_count: 0, event_count: 0, product_count: 99 }, ['company']),
         dataFrom(base, { partner_count: 99, event_count: 99, venue_count: 99, hall_count: 99, hall_changed_count: 99, product_count: 99 }, ['company'])];
     // Lot « Avis », phase 2 (2g, ajout signalé) : paiement non abouti, chaque objet payé (titre long pour les billets)
-    if (type === 'PAYMENT_NOT_COMPLETED') return [base, ...['ORDER', 'HALL_RESERVATION', 'TABLE_RESERVATION', 'SUBSCRIPTION', 'AUTRE']
+    // Lot 13b (ajout signalé) : + mise en avant
+    if (type === 'PAYMENT_NOT_COMPLETED') return [base, ...['ORDER', 'HALL_RESERVATION', 'TABLE_RESERVATION', 'SUBSCRIPTION', 'PROMOTION', 'AUTRE']
         .map((target) => dataFrom(base, { target, order_id: EVENT_ID, order_number: 'CMD-261205-A1B2C3D4E5F6' }, NO_EVENT_KEYS))];
     // Lot « Avis », phase 2 (2d, ajout signalé) : argent à vérifier, quatre parties au pire cas, puis une seule
     if (type === 'ADMIN_MONEY_SMS') return [dataFrom(base, { resume_count: 99, uncertain_count: 99, duplicate_count: 99, debt_count: 99 }),
@@ -1163,6 +1164,15 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
                 `Event Village : votre offre Business se termine le 31 déc. Renouvelez-la pour continuer : ${U}/partner/subscription`],
             ['SUBSCRIPTION_EXPIRED', {}, [],
                 `Event Village : votre offre Business est terminée. Vos ventes en cours continuent. Renouvelez-la : ${U}/partner/subscription`],
+            // Lot 13b (ajout signalé au rapport) : fin d'une mise en avant, paiement de mise en avant confirmé ou non abouti
+            ['PROMOTION_ENDING', {}, [],
+                `Event Village : la mise en avant de Gala de la Teranga se termine le 31 déc. Prolongez-la : ${U}/partner/mise-en-avant`],
+            ['PROMOTION_ENDED', {}, [],
+                `Event Village : la mise en avant de Gala de la Teranga est terminée. Remettez-la en avant : ${U}/partner/mise-en-avant`],
+            ['PAYMENT_SUCCESS', {payment_target: 'PROMOTION'}, [],
+                `Event Village : paiement de 15 000 F CFA confirmé pour votre mise en avant. Merci. ${U}/partner/mise-en-avant`],
+            ['PAYMENT_NOT_COMPLETED', {target: 'PROMOTION'}, NO_EVENT_KEYS,
+                `Event Village : paiement non abouti pour votre mise en avant. Rien n'a été débité. Réessayez : ${U}/partner/mise-en-avant`],
             ['ACCOUNT_ANONYMIZATION_NOTICE', {}, [],
                 `Event Village : votre compte est supprimé par l'équipe, vos informations personnelles sont effacées. Une question : ${U}/aide`],
             // 2d : SMS regroupés des administrateurs (B8, B9)
@@ -1695,6 +1705,9 @@ function avisPhase2Expected(): ExpectedType[] {
         ess('SUBSCRIPTION_TRIAL_ENDED', [I, S, M, P], 'PARTNER', 'B', 'SUBSCRIPTION', ['/partner/subscription'], 'Votre essai est terminé'),
         ess('SUBSCRIPTION_EXPIRING', [I, S, M, P], 'PARTNER', 'B', 'SUBSCRIPTION', ['/partner/subscription'], 'Votre offre se termine bientôt'),
         ess('SUBSCRIPTION_EXPIRED', [I, S, M, P], 'PARTNER', 'B', 'SUBSCRIPTION', ['/partner/subscription'], 'Votre offre est terminée'),
+        // Lot 13b (migration 20270206000003, ajout signalé au rapport) : fin d'une mise en avant (étapes importantes)
+        ess('PROMOTION_ENDING', [I, S, M, P], 'PARTNER', 'B', 'PROMOTION', ['/partner/mise-en-avant/:event'], 'Votre mise en avant se termine demain'),
+        ess('PROMOTION_ENDED', [I, S, M, P], 'PARTNER', 'B', 'PROMOTION', ['/partner/mise-en-avant/:event'], 'Votre mise en avant est terminée'),
         // Lot « theme/animation » (migration 20270205000001, ajout signalé au rapport) : rappels des favoris, petite étape (cloche
         // et notification du téléphone), lien vers la fiche
         opt('FAVORITE_TOMORROW', 'FAVORITES', [I, P], 'CLIENT', 'REMINDER', ['/events/:event'], 'C’est demain'),
