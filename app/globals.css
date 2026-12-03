@@ -834,6 +834,73 @@ img[data-ev-fade][data-ev-loaded] {
   }
 }
 
+/* Lot « theme/animation » — bouton « Mode d'affichage » (components/ui/ThemeToggle.tsx). Soleil en mode clair, lune en mode
+   sombre, d'un seul dessin vecteur : un disque d'ombre (masque) glisse devant le soleil et le couvre pendant que les rayons
+   rentrent en tournant ; la partie couverte devient le creux du croissant. L'état ne dépend que de la classe `dark` de
+   <html>, posée avant le premier affichage : icône juste dès le chargement, aucune animation au chargement (une transition
+   ne part que d'un changement). 450 ms, transform et opacity seulement ; léger rebond à l'appui ; « réduire les
+   animations » : changement d'un coup (règle du lot 5 plus bas). */
+.ev-theme-toggle {
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 150ms var(--ease-standard);
+}
+.ev-theme-toggle:hover {
+  background-color: rgb(var(--muted));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ev-theme-toggle:active {
+    transform: scale(0.9);
+  }
+}
+.ev-theme-icon {
+  overflow: visible;
+  color: rgb(var(--primary-text));
+  transition: color 450ms var(--ease-standard);
+}
+.ev-theme-core,
+.ev-theme-shadow,
+.ev-theme-rays {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  transition: transform 450ms cubic-bezier(0.65, 0, 0.35, 1), opacity 300ms var(--ease-standard);
+}
+/* Mode clair : ombre hors du dessin, rayons sortis */
+.ev-theme-shadow {
+  transform: translate(9px, -9px);
+}
+/* Mode sombre : disque agrandi, ombre posée dessus (croissant), rayons rentrés en tournant */
+html.dark .ev-theme-icon {
+  color: rgb(var(--foreground-strong));
+}
+html.dark .ev-theme-core {
+  transform: scale(2);
+}
+html.dark .ev-theme-shadow {
+  transform: none;
+}
+html.dark .ev-theme-rays {
+  transform: rotate(90deg) scale(0.3);
+  opacity: 0;
+}
+/* Nom annoncé : l'action du prochain toucher, selon le mode affiché */
+html.dark .ev-theme-when-light,
+html:not(.dark) .ev-theme-when-dark {
+  display: none;
+}
+/* Changement des couleurs : fondu de toute la page en 250 ms (classe posée par le bouton le temps du changement) ; l'icône
+   touchée a son propre calque, vivant, pour que l'éclipse se voie sans être doublée par l'image de l'ancien état */
+html.ev-theme-switching::view-transition-old(root),
+html.ev-theme-switching::view-transition-new(root) {
+  animation-duration: 250ms;
+  animation-timing-function: var(--ease-standard);
+}
+::view-transition-group(ev-theme-icon),
+::view-transition-new(ev-theme-icon) {
+  animation: none;
+}
+::view-transition-old(ev-theme-icon) {
+  display: none;
+}
+
 /* ==========================================================================
    LOT 5 — MOUVEMENT RÉDUIT (contrat Q, DoD 7)
    ========================================================================== */

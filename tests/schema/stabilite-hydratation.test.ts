@@ -50,7 +50,8 @@ describe('stabilité — hydratation', () => {
     test('aucun nouveau suppressHydrationWarning (seulement ceux d’avant le lot : thème posé avant l’affichage)', () => {
         const out = execFileSync('git', ['grep', '-n', 'suppressHydrationWarning', '--', 'app', 'components', 'lib'], { encoding: 'utf8' });
         const files = out.trim().split('\n').map((l) => l.split(':')[0]).sort();
-        assert.deepEqual(files, ['app/layout.tsx', 'app/layout.tsx', 'components/ui/ThemeToggle.tsx', 'components/ui/ThemeToggle.tsx']);
+        // Lot « theme/animation » (signalé au rapport) : les deux de ThemeToggle retirés, l'icône ne dépend plus que du CSS
+        assert.deepEqual(files, ['app/layout.tsx', 'app/layout.tsx']);
     });
 
     test('reproduction : fuseau, minute, minuit, début, en cours, heure figée, morceaux lents, réseau, processeur, page tardive', () => {
