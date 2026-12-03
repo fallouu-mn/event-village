@@ -149,6 +149,9 @@ describe('3. Composant SwipeToPay', () => {
         assert.doesNotMatch(paint, /\bset[A-Z]\w*\(/);
         assert.match(paint, /style\.transform = `translate3d\(/);
         assert.doesNotMatch(paint, /style\.(?:width|left|marginLeft)/, 'seul transform bouge');
+        // Texte au repos (opacité écrite par paint) et « Paiement en cours… » : deux éléments distincts (run 1020)
+        assert.match(src, /key="en-cours"/);
+        assert.match(src, /key="repos"\s+ref=\{labelRef\}/);
     });
 
     test('défilement vertical libre, capture du pointeur sur la poignée seulement', () => {

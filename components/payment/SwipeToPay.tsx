@@ -283,8 +283,11 @@ export function SwipeToPay({
                     style={{ transform: `translate3d(calc(-100% + ${KNOB_SPAN}), 0, 0)` }}
                 />
 
+                {/* Clés distinctes : sans elles, React réutilise le même <span>, dont le glissement a mis l'opacité à 0 (le
+                    texte « Paiement en cours… » restait invisible, capture du run 1020) */}
                 {locked ? (
                     <span
+                        key="en-cours"
                         aria-hidden="true"
                         className="pointer-events-none absolute inset-0 flex items-center justify-center pl-4 pr-16 text-base font-bold text-primary-foreground"
                     >
@@ -292,6 +295,7 @@ export function SwipeToPay({
                     </span>
                 ) : (
                     <span
+                        key="repos"
                         ref={labelRef}
                         aria-hidden="true"
                         className={cn(
