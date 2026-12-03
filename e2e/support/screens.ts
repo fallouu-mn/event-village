@@ -99,9 +99,12 @@
  */
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
 import type {
     DemoAccountKey, DemoEvent, DemoEventKey, DemoHall, DemoHallKey, DemoIds, DemoTableReservation, DemoTableReservationKey, DemoVenue, DemoVenueKey,
 } from './demo-ids';
+import { CAPTURES_DIR } from './demo-ids';
 import type { FakePushCounters, FakePushMode } from './fake-push';
 import type { CaptureRole } from './fixtures';
 import type { PageGuard } from './network';
@@ -1341,11 +1344,14 @@ export const SCREENS: readonly Screen[] = [
             await expect(page.getByRole('dialog').first()).toBeVisible({ timeout: 15_000 });
         },
     },
-    // Design 1b (point 8) : petite fête après l'achat (retour du paiement réussi : ?fete=1), annoncée par un toast
+    // Design 1b (point 8) : fête après l'achat (?fete=1 : billet gratuit réservé, paiement vu depuis la fiche). Lot « joie/
+    // confettis » (modification signalée) : explosion de joie commune, message « C’est réservé ! » annoncé par sa propre zone
+    // status (plus par un toast) ; minuteries étirées pour que le message tienne pendant les contrôles.
     {
-        id: 'mes-billets-fete', titre: 'Mes billets — après l’achat (« Vos billets sont là. »)', role: 'client', needsIds: true, path: () => '/tickets?tab=a-venir&fete=1',
+        id: 'mes-billets-fete', titre: 'Mes billets — après l’achat (« C’est réservé ! »)', role: 'client', needsIds: true, path: () => '/tickets?tab=a-venir&fete=1',
+        slowTimers: { minDelayMs: 2000, factor: 100 },
         masks: (page) => [page.getByRole('img', { name: /QR/i })],
-        ready: async ({ page }) => { await expect(page.getByText('Vos billets sont là.').first()).toBeVisible({ timeout: 30_000 }); },
+        ready: async ({ page }) => { await expect(page.locator('[data-ev-joie-message]')).toHaveText('C’est réservé !', { timeout: 30_000 }); },
     },
     {
         id: 'mes-billets-recus', titre: 'Mes billets — onglet « Reçus » (transfert entrant à accepter)', role: 'client', needsIds: true,
@@ -2270,6 +2276,35 @@ export const SCREENS: readonly Screen[] = [
         path: (i) => `/paiement/${ids(i).payments.success}`, slowTimers: { minDelayMs: 1000, factor: 100 },
         ready: async ({ page }) => {
             await expect(page.locator('#payment-status-title')).toHaveText(/paiement confirmé/i, { timeout: 30_000 });
+        },
+    },
+    // Lot « joie/confettis » : succès vu sur la page de suivi d'un paiement lancé depuis cet onglet (relais de l'opérateur
+    // posé avant le chargement, comme le fait la fenêtre de paiement) : confettis et « C’est réservé ! ». Une capture de la
+    // gerbe en vol est prise dès son départ (paiement-succes-joie-gerbe__<vue>__<thème>.png), puis la gerbe doit s'éteindre
+    // seule (canvas ramené à 0 × 0). Minuteries d'une seconde et plus étirées (redirection et message tenus pendant les
+    // contrôles). La capture « paiement-succes » (même paiement, sans relais : comme un rechargement) prouve l'absence de fête.
+    {
+        id: 'paiement-succes-joie', titre: 'Paiement — confirmé sous les yeux : explosion de joie (« C’est réservé ! »)', role: 'client', needsIds: true,
+        path: (i) => `/paiement/${ids(i).payments.success}`, slowTimers: { minDelayMs: 1000, factor: 100 },
+        beforeLoad: async ({ context }) => {
+            await context.addInitScript(() => {
+                const m = /^\/paiement\/([0-9a-f-]{36})$/.exec(window.location.pathname);
+                if (m) window.sessionStorage.setItem(`event-village:paiement:${m[1]}`, JSON.stringify({ operator: 'WAVE', opened: true }));
+            });
+        },
+        ready: async ({ page }) => {
+            const burst = page.locator('canvas[data-ev-joie]');
+            await expect(burst).toBeAttached({ timeout: 30_000 });
+            await expect(burst).toHaveAttribute('aria-hidden', 'true');
+            await page.waitForTimeout(180);
+            const vue = (page.viewportSize()?.width ?? 0) < 800 ? 'mobile' : 'ordinateur';
+            const theme = await page.evaluate(() => (document.documentElement.classList.contains('dark') ? 'sombre' : 'clair'));
+            fs.mkdirSync(CAPTURES_DIR, { recursive: true });
+            await page.screenshot({ path: path.join(CAPTURES_DIR, `paiement-succes-joie-gerbe__${vue}__${theme}.png`), caret: 'hide', scale: 'device' });
+            await expect(page.locator('#payment-status-title')).toHaveText(/paiement confirmé/i);
+            await expect(page.locator('[data-ev-joie-message]')).toHaveText('C’est réservé !');
+            // gerbe finie : canvas vidé et ramené à 0 × 0 (mémoire rendue), la page de succès reste
+            await expect.poll(() => burst.evaluate((c) => (c as HTMLCanvasElement).width), { timeout: 10_000 }).toBe(0);
         },
     },
     {
