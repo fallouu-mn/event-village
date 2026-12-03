@@ -21,7 +21,7 @@ import { KpiAmount } from '@/components/partner/pilotage/PilotageBlocks';
 import { ScrollableTabs } from '@/components/ui/ScrollableTabs';
 import { EventCancelDialog } from '@/components/events/EventCancelDialog';
 import { PartnerEventCard, type EventAction, type PartnerEventItem } from '@/components/partner/events-list/PartnerEventCard';
-import type { PromotionPartnerBody } from '@/lib/promotions/promotion-view';
+import type { PromotionPartnerBody } from '@/lib/promotions/mise-en-avant-view';
 import { ApiError, errorMessage, fetchJson, sendJson } from '@/components/partner/fetch-json';
 
 /**

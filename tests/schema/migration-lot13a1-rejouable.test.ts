@@ -45,6 +45,10 @@ describe('Lot 13a-1 — migrations', () => {
         const sqls = FILES.map((f) => fs.readFileSync(path.join(DIR, f), 'utf8'));
         for (const [i, sql] of sqls.entries()) assert.doesNotMatch(sql, /^\s*(BEGIN|COMMIT)\s*;\s*$/im, FILES[i]);
         await inRolledBackTransaction(async (c) => {
+            // Lot 13b (modification signalée au rapport) : les écritures MISE_EN_AVANT d'un lot postérieur (laissées par les
+            // suites qui tournent avant) ne passent pas la contrainte de compte que ce lot repose ; retirées dans la seule
+            // transaction annulée, le rejeu de ce lot reste complet et strict
+            await c.query(`DELETE FROM public.finance_ledger WHERE account_kind = 'MISE_EN_AVANT'`);
             for (const sql of sqls) await c.query(sql);
             for (const sql of sqls) await c.query(sql);
         });

@@ -156,7 +156,7 @@ describe('bandeau : choix automatique', () => {
     test('« Sponsorisé » sur les seules vues payées, ni plus ni moins ; aucun autre mot « payant »', () => {
         const src = code('app/_accueil/HomeBanner.tsx');
         assert.match(src, /sponsored=\{s\.source === 'prioritaire'\}/);
-        assert.match(src, /\{sponsored && <span[^>]*>Sponsorisé<\/span>\}/);
+        assert.match(src, /\{sponsored && <small[^>]*>Sponsorisé<\/small>\}/);
         assert.equal(src.match(/Sponsoris/g)?.length, 1, 'un seul libellé');
         assert.doesNotMatch(src, /payant|payé|publicit|annonce/i);
     });

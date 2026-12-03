@@ -58,7 +58,7 @@ function Slide({ event: e, index, count, sponsored }: { event: CatalogEventDto; 
       </div>
       <div className="flex min-w-0 flex-1 flex-col py-0.5 sm:py-2">
         {/* Lot 13b : vue payée, libellé « Sponsorisé » ni plus ni moins */}
-        {sponsored && <span className="mb-1.5 self-start rounded-full bg-card px-2.5 py-0.5 text-xs font-bold text-foreground-strong">Sponsorisé</span>}
+        {sponsored && <small className="mb-1.5 self-start rounded-full bg-card px-2.5 py-0.5 text-caption font-bold text-foreground-strong">Sponsorisé</small>}
         <p className="text-sm font-semibold">{when}</p>
         <h3 className="mt-1 break-words text-lg font-extrabold leading-snug tracking-tight sm:text-2xl lg:text-4xl lg:leading-tight">
           <Link href={`/events/${e.id}`} prefetch={false} className="rounded-sm after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">

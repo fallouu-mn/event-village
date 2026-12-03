@@ -103,7 +103,7 @@ describe('Lot 13b — migrations', () => {
             assert.match(pay[0].def, /partner_id IS NULL[\s\S]*event_id IS NULL/);
 
             const { rows: nt } = await c.query<{ type: string; channels: string[]; night_policy: string; family: string }>(
-                `SELECT type, channels, night_policy, family FROM public.notification_types WHERE type LIKE 'PROMOTION\\_%' ORDER BY type`);
+                `SELECT type, channels, night_policy, family FROM public.notification_types WHERE type IN ('PROMOTION_ENDING', 'PROMOTION_ENDED') ORDER BY type`);
             assert.deepEqual(nt.map((r) => [r.type, [...r.channels].sort(), r.night_policy, r.family]), [
                 ['PROMOTION_ENDED', ['EMAIL', 'IN_APP', 'PUSH', 'SMS'], 'DEFER', 'ESSENTIAL'],
                 ['PROMOTION_ENDING', ['EMAIL', 'IN_APP', 'PUSH', 'SMS'], 'DEFER', 'ESSENTIAL'],

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireActiveSession, serverIsPartner } from '@/lib/auth/session';
-import { promotionPartnerBody } from '@/lib/promotions/promotion-view';
+import { promotionPartnerBody } from '@/lib/promotions/mise-en-avant-view';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';

@@ -27,7 +27,7 @@ import { formatDate, formatFcfa, formatInteger } from '@/lib/format';
 import {
     DAY_STATE_TEXT, daysLabel, firstPossibleStart, periodDays, startPossible,
     type PromotionDayView, type PromotionPartnerBody, type PromotionPlanView,
-} from '@/lib/promotions/promotion-view';
+} from '@/lib/promotions/mise-en-avant-view';
 
 const PaymentModal = dynamic(() => import('@/components/payment/PaymentModal').then((m) => m.PaymentModal), { ssr: false });
 
@@ -125,10 +125,10 @@ export default function PromoteEventPage() {
                     )}
                 </div>
                 <div className="min-w-0 flex-1">
-                    <span className="inline-block rounded-full bg-muted px-2.5 py-0.5 text-xs font-bold text-foreground-strong">Sponsorisé</span>
-                    <p className="mt-1 text-xs font-semibold text-muted-foreground">{formatDate(ev.day)}</p>
+                    <small className="inline-block rounded-full bg-muted px-2.5 py-0.5 text-caption font-bold text-foreground-strong">Sponsorisé</small>
+                    <p className="mt-1 text-sm font-semibold text-muted-foreground">{formatDate(ev.day)}</p>
                     <p className="mt-0.5 break-words font-extrabold leading-snug text-foreground-strong">{ev.title}</p>
-                    {ev.place && <p className="mt-0.5 break-words text-xs text-muted-foreground">{ev.place}</p>}
+                    {ev.place && <p className="mt-0.5 break-words text-sm text-muted-foreground">{ev.place}</p>}
                 </div>
             </div>
         </div>
@@ -212,7 +212,7 @@ export default function PromoteEventPage() {
                                         >
                                             <span className="text-sm font-bold text-foreground-strong">{p.label}</span>
                                             <span className="text-lg font-extrabold tabular-nums text-foreground-strong sm:text-2xl">{formatFcfa(p.price)}</span>
-                                            <span className="text-xs tabular-nums text-muted-foreground">{formatInteger(Math.round(p.price / p.days))} F par jour</span>
+                                            <small className="text-caption tabular-nums text-muted-foreground">{formatInteger(Math.round(p.price / p.days))} F par jour</small>
                                         </button>
                                     );
                                 })}
@@ -224,14 +224,14 @@ export default function PromoteEventPage() {
                             <h2 id="debut-titre" className="text-lg font-bold text-foreground-strong"><span className="text-muted-foreground">2.</span> À partir de quel jour ?</h2>
                             <p className="text-sm text-muted-foreground">
                                 Touchez le premier jour. Votre événement a lieu le {formatDate(ev.day)} : la mise en avant se termine au plus tard ce jour-là.
-                                {data.maxSlots > 0 && <> {formatInteger(data.maxSlots)} sorties au plus sont mises en avant le même jour.</>}
+                                {data.maxSlots > 0 && <> <span className="tabular-nums">{formatInteger(data.maxSlots)}</span> sorties au plus sont mises en avant le même jour.</>}
                             </p>
                             <div className="space-y-5">
                                 {months(calendar).map((m) => (
                                     <div key={m.key} className="space-y-2">
                                         <h3 className="text-sm font-bold capitalize text-foreground-strong">{m.label}</h3>
                                         <div className="grid grid-cols-7 gap-1.5 sm:gap-2" role="group" aria-label={m.label}>
-                                            {WEEKDAYS.map((w, i) => <span key={i} aria-hidden="true" className="text-center text-xs font-semibold text-muted-foreground">{w}</span>)}
+                                            {WEEKDAYS.map((w, i) => <small key={i} aria-hidden="true" className="text-center text-caption font-semibold text-muted-foreground">{w}</small>)}
                                             {Array.from({ length: m.offset }, (_, i) => <span key={`v${i}`} aria-hidden="true" />)}
                                             {m.days.map((d) => {
                                                 const ok = startOk(d);
@@ -264,7 +264,7 @@ export default function PromoteEventPage() {
                                     </div>
                                 ))}
                             </div>
-                            <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground" aria-label="Légende du calendrier">
+                            <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-muted-foreground" aria-label="Légende du calendrier">
                                 <li className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-primary" aria-hidden="true" /> Votre période</li>
                                 <li className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-muted line-through" aria-hidden="true" /> Jour barré : complet, déjà mis en avant ou après l’événement</li>
                                 <li className="flex items-center gap-1.5"><span className="h-3 w-3 rounded border border-dashed border-border" aria-hidden="true" /> Libre, mais trop peu de jours libres à la suite</li>
@@ -297,7 +297,7 @@ export default function PromoteEventPage() {
                         </dl>
                         <p className="text-3xl font-extrabold tabular-nums text-foreground-strong">{plan ? formatFcfa(plan.price) : '—'}</p>
                         <Button variant="primary" size="lg" fullWidth disabled={!ready} onClick={() => setPaying(true)}>Payer et mettre en avant</Button>
-                        <p className="text-xs text-muted-foreground">Pas de remboursement une fois la période commencée.</p>
+                        <p className="text-sm text-muted-foreground">Pas de remboursement une fois la période commencée.</p>
                     </aside>
                 </div>
             )}
@@ -307,7 +307,7 @@ export default function PromoteEventPage() {
                     <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
                         <div className="min-w-0">
                             <p className="text-xl font-extrabold tabular-nums text-foreground-strong">{plan ? formatFcfa(plan.price) : '—'}</p>
-                            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <p className="flex items-center gap-1 text-sm text-muted-foreground">
                                 <CalendarDays size={14} aria-hidden="true" />
                                 {plan && start && end ? `${plan.label} · du ${shortDay(start)} au ${shortDay(end)}` : 'Choisissez un jour de début'}
                             </p>

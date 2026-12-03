@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
     DAY_STATE_TEXT, daysLabel, firstPossibleStart, periodDays, promotionPartnerBody, startPossible, type PromotionDayView,
-} from '../../lib/promotions/promotion-view';
+} from '../../lib/promotions/mise-en-avant-view';
 
 const read = (p: string): string => readFileSync(p, 'utf8');
 /** Code sans les commentaires (les textes affichés restent). */

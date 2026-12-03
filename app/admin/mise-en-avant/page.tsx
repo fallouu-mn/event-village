@@ -233,7 +233,7 @@ export default function AdminPromotionPage() {
                                                     Du {formatDate(r.start_day)} au {formatDate(r.end_day)}{r.extra_days > 0 ? ` (dont ${r.extra_days} jour(s) ajouté(s))` : ''} · événement le {formatDate(r.event_day)}
                                                 </p>
                                             </div>
-                                            <Badge variant={r.kind === 'OFFERT' ? 'info' : 'success'} size="sm">{r.kind === 'OFFERT' ? 'Offerte' : formatFcfa(r.amount_paid)}</Badge>
+                                            <Badge variant={r.kind === 'OFFERT' ? 'info' : 'success'} size="sm">{r.kind === 'OFFERT' ? 'Offerte' : <span className="tabular-nums">{formatFcfa(r.amount_paid)}</span>}</Badge>
                                         </li>
                                     ))}
                                 </ul>

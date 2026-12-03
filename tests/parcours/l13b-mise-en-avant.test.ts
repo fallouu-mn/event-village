@@ -131,7 +131,7 @@ async function fill(owner: TestPartner, start: string, days: number, count: numb
         await writeLocal(async (c) => {
             const { rows } = await c.query<{ id: string }>(
                 `INSERT INTO public.promotion_orders (partner_id, event_id, plan_code, days, start_day, end_day, kind, status, list_price, amount_paid, reason, activated_at)
-                 VALUES ($1, $2, 'OFFERT', $3, $4::date, $4::date + $3 - 1, 'OFFERT', 'ACTIVE', 0, 0, 'Remplissage de test', now())
+                 VALUES ($1, $2, 'OFFERT', $3::int, $4::date, $4::date + $3::int - 1, 'OFFERT', 'ACTIVE', 0, 0, 'Remplissage de test', now())
                  RETURNING id`, [owner.partnerId, eventId, days, start]);
             fixtureOrders.push(rows[0].id);
             await c.query(
@@ -140,7 +140,7 @@ async function fill(owner: TestPartner, start: string, days: number, count: numb
                         (SELECT min(s) FROM generate_series(1, 10) s
                           WHERE NOT EXISTS (SELECT 1 FROM public.promotion_days d WHERE d.day = g.day::date AND d.slot = s)),
                         $1, $2
-                   FROM generate_series($3::date, $3::date + $4 - 1, interval '1 day') AS g(day)`, [rows[0].id, eventId, start, days]);
+                   FROM generate_series($3::date, $3::date + $4::int - 1, interval '1 day') AS g(day)`, [rows[0].id, eventId, start, days]);
         });
     }
 }

@@ -14,7 +14,7 @@ import { LinkButton } from '@/components/ui/LinkButton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { formatDate, formatFcfa } from '@/lib/format';
-import { daysLabel, type PromotionPartnerBody } from '@/lib/promotions/promotion-view';
+import { daysLabel, type PromotionPartnerBody } from '@/lib/promotions/mise-en-avant-view';
 
 export default function PartnerPromotionsPage() {
     const { data, error, loading, reload } = useServerData<PromotionPartnerBody>('/api/partner/promotions');
