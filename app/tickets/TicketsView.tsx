@@ -228,7 +228,12 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
   // affichés, puis le paramètre est retiré (un rechargement ne la rejoue pas).
   const [celebrate, setCelebrate] = useState(false);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('fete') === '1') setCelebrate(true);
+    if (new URLSearchParams(window.location.search).get('fete') === '1') {
+      setCelebrate(true);
+      // Lot « joie/confettis » : la fête dure près de 3 s ; le paramètre part tout de suite, un rechargement pendant la
+      // fête ne la rejoue pas.
+      dropCelebrationParam();
+    }
   }, []);
   const endCelebration = useCallback(() => {
     setCelebrate(false);
