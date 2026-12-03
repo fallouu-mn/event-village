@@ -195,7 +195,7 @@ export default function PromoteEventPage() {
                         {/* 1. Durée */}
                         <section aria-labelledby="duree-titre" className="space-y-3">
                             <h2 id="duree-titre" className="text-lg font-bold text-foreground-strong"><span className="text-muted-foreground">1.</span> Combien de jours ?</h2>
-                            <div role="radiogroup" aria-labelledby="duree-titre" className="grid grid-cols-3 gap-2 sm:gap-3">
+                            <div role="radiogroup" aria-labelledby="duree-titre" className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-1 xl:grid-cols-3">
                                 {plans.map((p) => {
                                     const on = p.id === planId;
                                     return (
@@ -206,12 +206,14 @@ export default function PromoteEventPage() {
                                             aria-checked={on}
                                             onClick={() => choosePlan(p)}
                                             className={cn(
-                                                'flex min-h-28 flex-col items-center justify-center gap-1 rounded-2xl border-2 bg-card p-3 text-center transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                                                // Une carte par ligne au téléphone et à côté du récapitulatif (lg), trois côte à côte quand la place le permet
+                                                'grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 rounded-2xl border-2 bg-card px-4 py-3 text-left transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                                                'sm:flex sm:min-h-28 sm:flex-col sm:justify-center sm:gap-1 sm:p-3 sm:text-center lg:grid lg:min-h-16 lg:gap-x-3 lg:gap-y-0.5 lg:px-4 lg:py-3 lg:text-left xl:flex xl:min-h-28 xl:gap-1 xl:p-3 xl:text-center',
                                                 on ? 'border-primary bg-primary-soft' : 'border-border hover:border-primary/50',
                                             )}
                                         >
                                             <span className="text-sm font-bold text-foreground-strong">{p.label}</span>
-                                            <span className="text-lg font-extrabold tabular-nums text-foreground-strong sm:text-2xl">{formatFcfa(p.price)}</span>
+                                            <span className="col-start-2 row-span-2 row-start-1 whitespace-nowrap text-xl font-extrabold tabular-nums text-foreground-strong sm:text-2xl lg:text-xl xl:text-2xl">{formatFcfa(p.price)}</span>
                                             <small className="text-caption tabular-nums text-muted-foreground">{formatInteger(Math.round(p.price / p.days))} F par jour</small>
                                         </button>
                                     );
@@ -230,7 +232,7 @@ export default function PromoteEventPage() {
                                 {months(calendar).map((m) => (
                                     <div key={m.key} className="space-y-2">
                                         <h3 className="text-sm font-bold capitalize text-foreground-strong">{m.label}</h3>
-                                        <div className="grid grid-cols-7 gap-1.5 sm:gap-2" role="group" aria-label={m.label}>
+                                        <div className="-mx-3 grid grid-cols-7 gap-0 sm:mx-0 sm:gap-2" role="group" aria-label={m.label}>
                                             {WEEKDAYS.map((w, i) => <small key={i} aria-hidden="true" className="text-center text-caption font-semibold text-muted-foreground">{w}</small>)}
                                             {Array.from({ length: m.offset }, (_, i) => <span key={`v${i}`} aria-hidden="true" />)}
                                             {m.days.map((d) => {
