@@ -20,7 +20,8 @@
  *  - plus aucune bibliothèque d’animation (D77), système de design (tokens, 14 px au moins), montants par formatFcfa (D60).
  */
 
-import React, { useCallback, useEffect, useState, use } from 'react';
+import React, { useCallback, useEffect, useRef, useState, use } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
 import {
@@ -71,6 +72,10 @@ import {
 import { REFUND_DELAYED_LABEL } from '@/lib/payments/payment-labels';
 import { OPERATOR_LABELS } from '@/lib/samirpay/types';
 import { TICKETS_AFTER_PURCHASE } from '@/components/event-page/signals';
+import { joyKindOf, joyMessage, joySeen, markJoySeen, shouldCelebrate, withoutCelebrationParam } from '@/lib/ui/joie';
+
+// Lot « joie/confettis » : l'explosion de joie n'est chargée qu'au succès confirmé, jamais avec la page.
+const JoyBurst = dynamic(() => import('@/components/ui/JoyBurst').then((m) => m.JoyBurst), { ssr: false });
 
 /* ──────────────────────────────── Réglages ──────────────────────────────── */
 
@@ -121,6 +126,8 @@ interface PaymentStatusView {
   successUrl: string;
   /** Reprise après un échec (retry_url) ; null si la cible n'en a pas. */
   retryUrl: string | null;
+  /** Lot 11c-b : table d'événement payée (table_booking_id) ; null sinon. Lot « joie » : message « Votre table est réservée ! ». */
+  tableBookingId: string | null;
 }
 
 type LoadState =
@@ -162,7 +169,10 @@ function internalPath(value: unknown): string | null {
   return path && INTERNAL_PATH.test(path) ? path : null;
 }
 
-/** Billets confirmés : Mes billets, onglet « À venir », avec la petite fête (le lot BILLETS retire le paramètre). */
+/**
+ * Billets confirmés : Mes billets, onglet « À venir » (design 1b). Lot « joie/confettis » : la fête se joue désormais sur
+ * cette page ; le paramètre ?fete=1 est retiré à l'usage (withoutCelebrationParam), Mes billets ne la rejoue pas.
+ */
 function afterPurchase(path: string): string {
   return path === '/tickets' ? TICKETS_AFTER_PURCHASE : path;
 }
@@ -223,6 +233,7 @@ function parseStatusBody(body: unknown): PaymentStatusView | null {
     // Design 1b (point 7) : billets confirmés → Mes billets, onglet « À venir », avec la petite fête du lot BILLETS.
     successUrl: afterPurchase(internalPath(b.success_url) ?? (targetType === 'SUBSCRIPTION' ? '/partner/subscription' : '/tickets')),
     retryUrl: internalPath(b.retry_url),
+    tableBookingId: nonEmptyString(b.table_booking_id),
   };
 }
 
@@ -605,6 +616,11 @@ export default function PaymentStatusPage(props: { params: Promise<{ id: string 
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
   const [redirectIn, setRedirectIn] = useState<number | null>(null);
+  // Lot « joie/confettis » : fête une seule fois, au succès confirmé d'un paiement suivi ici (attente vue, ou lancé depuis
+  // cet onglet) ; jamais au rechargement d'un paiement déjà confirmé (ni attente vue ni relais : effacé), jamais en échec.
+  const sawPendingRef = useRef(false);
+  const startedHereRef = useRef(false);
+  const [joy, setJoy] = useState<string | null>(null);
 
   const isPending = payment?.status === 'PENDING';
   const expiresAt = payment?.expiresAt ?? null;
@@ -612,13 +628,38 @@ export default function PaymentStatusPage(props: { params: Promise<{ id: string 
   const remainingMs = expiresAt !== null ? expiresAt - now : null;
   const expired = remainingMs !== null && remainingMs <= 0;
   const hasTickets = payment?.status === 'SUCCESS' && payment.ticketIds.length > 0;
-  const successUrl = payment?.successUrl ?? '/tickets';
+  // Lot « joie/confettis » : la fête se joue ici, au succès confirmé ; Mes billets ne la rejoue jamais après cette page
+  // (?fete=1 retiré de la destination), ni quand on rouvre plus tard un paiement déjà confirmé.
+  const successUrl = withoutCelebrationParam(payment?.successUrl ?? '/tickets');
 
   // Liens de l'opérateur transmis par la modale (même onglet) et type d'appareil.
   useEffect(() => {
     setIsMobile(isMobileDevice());
-    if (id) setHandoff(readPaymentHandoff(id));
+    if (id) {
+      const found = readPaymentHandoff(id);
+      startedHereRef.current = found !== null;
+      setHandoff(found);
+    }
   }, [id]);
+
+  useEffect(() => {
+    if (!id || !payment) return;
+    if (payment.status === 'PENDING') {
+      sawPendingRef.current = true;
+      return;
+    }
+    const decision = shouldCelebrate({
+      status: payment.status,
+      sawPending: sawPendingRef.current,
+      startedHere: startedHereRef.current,
+      alreadyCelebrated: joySeen(id),
+    });
+    if (!decision) return;
+    markJoySeen(id);
+    setJoy(joyMessage(joyKindOf(payment.targetType, payment.tableBookingId !== null)));
+  }, [id, payment]);
+
+  const endJoy = useCallback(() => setJoy(null), []);
 
   // Paiement terminé : les liens de paiement ne servent plus.
   useEffect(() => {
@@ -1081,6 +1122,9 @@ export default function PaymentStatusPage(props: { params: Promise<{ id: string 
         variant="danger"
         isLoading={isCancelling}
       />
+
+      {/* Pastille sous le titre : le rond vert « confirmé » reste visible (demande de Fallou du 03/12) */}
+      {joy && <JoyBurst message={joy} onDone={endJoy} anchorId="payment-status-title" />}
     </>
   );
 }

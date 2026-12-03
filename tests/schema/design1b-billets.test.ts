@@ -13,7 +13,8 @@
  *     permission est déjà accordée, jamais de fenêtre d'autorisation, plus après « Désactiver » (réglage de l'appareil
  *     sans donnée du compte). Enregistrement pour le seul compte connecté, avec les vraies routes et la base :
  *     tests/parcours/design1b-billets.test.ts.
- *  g. Fête après l'achat : 300 ms de mouvement au plus, rien si « réduire les animations », annonce « Vos billets sont là. ».
+ *  g. Fête après l'achat : mouvement borné (lot « joie/confettis » : 1,5 s), rien si « réduire les animations », annonce
+ *     « C’est réservé ! » (avant ce lot : 300 ms, « Vos billets sont là. »).
  */
 import '../helpers/env';
 import { after, before, beforeEach, describe, test } from 'node:test';
@@ -378,13 +379,22 @@ describe('f. réabonnement automatique de cet appareil aux notifications', () =>
 // ── g. Fête après l'achat ──────────────────────────────────────────────────
 
 describe('g. petite fête après l’achat (?fete=1)', () => {
-    test('300 ms de mouvement, rien si « réduire les animations », annonce, paramètre retiré', () => {
+    // Lot « joie/confettis » (modification signalée au rapport docs/confettis-rapport.md) : la gerbe de 300 ms devient
+    // l'explosion de joie commune (1,5 s, demande de Fallou du 03/12) ; « Vos billets sont là. » devient « C’est réservé ! »,
+    // annoncé par la zone status du composant (plus par un toast). Chaque garantie d'origine reste contrôlée : durée bornée,
+    // rien si « réduire les animations », annonce, calque sans pointeur, paramètre retiré.
+    test('mouvement borné, rien si « réduire les animations », annonce, paramètre retiré', () => {
         const fete = read('components/tickets/PurchaseCelebration.tsx');
-        assert.match(fete, /const MOTION_MS = 300;/);
-        assert.match(fete, /prefers-reduced-motion: reduce/);
-        assert.match(fete, /CELEBRATION_MESSAGE = 'Vos billets sont là\.'/);
-        assert.match(fete, /toastRef\.current\.success\(CELEBRATION_MESSAGE\)/, 'annonce par la zone status des toasts');
-        assert.match(fete, /pointer-events-none fixed/, 'calque sans pointeur, aucun saut de mise en page');
+        assert.match(fete, /export const CELEBRATION_MESSAGE = joyMessage\('billet-gratuit'\);/);
+        assert.match(fete, /<JoyBurst message=\{CELEBRATION_MESSAGE\} onDone=\{onDone\} \/>/);
+        const joie = read('lib/ui/joie.ts');
+        assert.match(joie, /export const JOY_DURATION_MS = 1_500;/);
+        assert.match(joie, /'billet-gratuit': 'C’est réservé !'/);
+        assert.match(joie, /prefers-reduced-motion: reduce/);
+        const burst = read('components/ui/JoyBurst.tsx');
+        assert.match(burst, /\{!reduced && \(\s*<canvas/, 'aucun confetti si « réduire les animations »');
+        assert.match(burst, /role="status"\s+aria-live="polite"/, 'message annoncé par une zone status');
+        assert.match(burst, /pointer-events-none fixed inset-0/, 'calque sans pointeur, aucun saut de mise en page');
         const page = read('app/tickets/TicketsView.tsx');
         assert.match(page, /get\('fete'\) === '1'/);
         assert.match(page, /url\.searchParams\.delete\('fete'\)/);

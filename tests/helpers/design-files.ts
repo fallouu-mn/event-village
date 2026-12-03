@@ -331,6 +331,8 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'components/tickets/TicketWallet.tsx',
     'components/tickets/QrFullscreen.tsx',
     'components/tickets/PurchaseCelebration.tsx',
+    // Lot « joie/confettis » : explosion de joie commune après un paiement réussi
+    'components/ui/JoyBurst.tsx',
     // Lot 10b : écrans des salles (client, salle, administration)
     'app/admin/halls/[id]/loading.tsx',
     'app/admin/halls/[id]/page.tsx',
