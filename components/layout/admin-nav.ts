@@ -47,6 +47,8 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
         ...(finance ? [{ name: 'Finance', href: '/admin/finance', icon: DollarSign }] : []),
         // Lot 13a-1 : offres et abonnements des professionnels (super-administrateur)
         ...(isSuperAdmin ? [{ name: 'Abonnements', href: '/admin/abonnements', icon: CreditCard }] : []),
+        // Lot 13b : mise en avant payante (durées, prix, emplacements, gestes) — super-administrateur
+        ...(isSuperAdmin ? [{ name: 'Mise en avant', href: '/admin/mise-en-avant', icon: Megaphone }] : []),
       ],
     },
     {

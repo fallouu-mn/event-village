@@ -2,12 +2,13 @@
 
 import React from 'react';
 import Image from 'next/image';
-import { Ban, CalendarDays, Gauge, ImageOff, MapPin, Pencil, Send, Trash2, Undo2, Upload } from 'lucide-react';
+import { Ban, CalendarDays, CalendarPlus, Gauge, ImageOff, MapPin, Megaphone, Pencil, Send, Trash2, Undo2, Upload } from 'lucide-react';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { StatusBanner } from '@/components/ui/StatusBanner';
-import { formatDateTime, formatEventDateTime } from '@/lib/format';
+import { formatDate, formatDateTime, formatEventDateTime } from '@/lib/format';
 import { isProjectStorageImage } from '@/lib/events/event-image';
 
 /** Action possible lue dans event_actions (contrat D5) : statut visé, motif exigé, libellé du serveur. */
@@ -59,13 +60,20 @@ export interface PartnerEventCardProps {
     onTransition: (event: PartnerEventItem, action: EventAction) => void;
     onCancel: (event: PartnerEventItem) => void;
     onDelete: (event: PartnerEventItem) => void;
+    /**
+     * Lot 13b : mise en avant en cours ou à venir de l'événement (GET /api/partner/promotions, `running`) ; pastille
+     * « Mis en avant jusqu'au … » avec les jours restants et « Prolonger », sinon « Mettre en avant » (événement publié
+     * à venir). `today` : jour du serveur (AAAA-MM-JJ).
+     */
+    promotion?: { startDay: string; endDay: string; daysLeft: number } | null;
+    today?: string | null;
 }
 
 /**
  * Carte d'un événement de la liste de l'organisateur (tâche 5.11) : statut en libellé humain, motif de
  * refus ou de suspension, actions tirées de event_actions (jamais codées en dur).
  */
-export function PartnerEventCard({ event, pendingTo, onTransition, onCancel, onDelete }: PartnerEventCardProps) {
+export function PartnerEventCard({ event, pendingTo, onTransition, onCancel, onDelete, promotion = null, today = null }: PartnerEventCardProps) {
     const titleId = `evenement-${event.id}-titre`;
     const place = [event.location, event.city].filter(Boolean).join(', ');
     const busy = pendingTo !== null;
@@ -86,6 +94,13 @@ export function PartnerEventCard({ event, pendingTo, onTransition, onCancel, onD
             <div className="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:p-5">
                 <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge domain="event" status={event.status} size="sm" />
+                    {promotion && (
+                        <Badge variant="success" size="sm" icon={<Megaphone size={12} aria-hidden="true" />}>
+                            {today && promotion.startDay > today
+                                ? `Mis en avant à partir du ${formatDate(promotion.startDay)}`
+                                : `Mis en avant jusqu’au ${formatDate(promotion.endDay)} · ${promotion.daysLeft} jour${promotion.daysLeft > 1 ? 's' : ''} restant${promotion.daysLeft > 1 ? 's' : ''}`}
+                        </Badge>
+                    )}
                 </div>
                 <h2 id={titleId} className="break-words text-lg font-bold leading-snug text-foreground-strong">{event.title}</h2>
                 <ul className="flex flex-col gap-1.5 text-sm text-muted-foreground">
@@ -132,6 +147,15 @@ export function PartnerEventCard({ event, pendingTo, onTransition, onCancel, onD
                     {!NOT_PILOTABLE.has(event.status) && (
                         <LinkButton href={`/partner/events/${event.id}`} variant="secondary" size="sm" leftIcon={<Gauge size={18} />}>
                             Piloter
+                        </LinkButton>
+                    )}
+                    {promotion ? (
+                        <LinkButton href={`/partner/mise-en-avant/${event.id}?prolonger=1`} variant="secondary" size="sm" leftIcon={<CalendarPlus size={18} />}>
+                            Prolonger
+                        </LinkButton>
+                    ) : event.status === 'PUBLIE' && today !== null && (event.start_date ?? '') >= today && (
+                        <LinkButton href={`/partner/mise-en-avant/${event.id}`} variant="secondary" size="sm" leftIcon={<Megaphone size={18} />}>
+                            Mettre en avant
                         </LinkButton>
                     )}
                     {event.can_edit && (
