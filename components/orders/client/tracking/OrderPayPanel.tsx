@@ -2,13 +2,15 @@
 
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Clock, Loader2, Timer } from 'lucide-react';
+import { Check, Clock, Timer } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { OperatorLogo } from '@/components/payment/OperatorLogo';
+import { SwipeToPay } from '@/components/payment/SwipeToPay';
+import { swipeBlockReason } from '@/lib/ui/swipe-to-pay';
 import { PhoneVerifyDialog } from '@/components/tickets/PhoneVerifyDialog';
 import { formatFcfa } from '@/lib/format';
 import { normalizePayerPhone } from '@/lib/payments/payer-phone';
@@ -198,12 +200,6 @@ export function OrderPayPanel({ orderId, part, amount, onPriceChanged, onClose }
         router.push(paymentStatusPath(json.status_page_url, paymentId) ?? `/paiement/${encodeURIComponent(paymentId)}`);
     };
 
-    const cta = busy
-        ? `Connexion à ${label ?? 'l’opérateur'}…`
-        : part === 'PREMIER'
-            ? (label ? `Payer ${formatFcfa(amount)} avec ${label}` : `Payer ${formatFcfa(amount)}`)
-            : (label ? `Payer le reste avec ${label}` : 'Continuer vers le paiement');
-
     return (
         <div className="space-y-4" data-testid={part === 'PREMIER' ? 'paiement-commande' : 'paiement-solde'}>
             {part === 'SOLDE' && (
@@ -290,20 +286,19 @@ export function OrderPayPanel({ orderId, part, amount, onPriceChanged, onClose }
             {/* Lot « Légal A » (G4, G21) : encadré court avant le paiement */}
             <PaymentTerms service="ORDER" id={orderId} onChange={setLegalState} />
 
-            <div className="flex flex-col gap-2 sm:flex-row-reverse">
-                <Button
-                    variant="gradient"
-                    fullWidth
-                    onClick={() => void submit()}
-                    disabled={busy || !legalState.ready}
-                    leftIcon={busy ? <Loader2 size={18} className="animate-spin" /> : undefined}
-                >
-                    <span className="tabular-nums">{cta}</span>
-                </Button>
-                {onClose && (
-                    <Button variant="ghost" onClick={onClose} disabled={busy} className="sm:flex-shrink-0">Plus tard</Button>
-                )}
-            </div>
+            {/* Lot « Glisser pour payer » : la barre remplace le bouton « Payer » (même appel, même clé d'idempotence). Solde : le
+                reste hors frais est écrit plus haut, la barre ne montre pas de montant (total exact chez l'opérateur). */}
+            <SwipeToPay
+                amount={part === 'PREMIER' ? amount : null}
+                operatorLabel={label}
+                busy={busy}
+                failed={failure !== null}
+                disabledReason={swipeBlockReason({ operatorChosen: operator !== null, termsReady: legalState.ready })}
+                onConfirm={submit}
+            />
+            {onClose && (
+                <Button variant="ghost" fullWidth onClick={onClose} disabled={busy}>Plus tard</Button>
+            )}
 
             {verifyRetry && (
                 <PhoneVerifyDialog
