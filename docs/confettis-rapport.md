@@ -53,7 +53,7 @@ aucun fichier du lot 13b touché. Pas de fusion sans feu vert de Fallou.
 - `paiement-succes-joie-reduit__mobile__sombre.png` : « réduire les animations » : aucun confetti, le message seul.
 - `paiement-succes__mobile__clair.png` : même paiement rouvert sans l'avoir vu se confirmer (comme un rechargement) : aucune fête.
 - `mes-billets-fete__mobile__clair.png` : Mes billets après une réservation (billet gratuit) : « C’est réservé ! », billets visibles dessous (le rose est le masque des captures sur le QR).
-- Remarque de relecture : pendant 2,6 s, la pastille recouvre le rond vert « confirmé » de la carte (le titre, les étapes et le bouton restent visibles). Acceptable pour moi ; si Fallou préfère, la pastille peut descendre sous le titre.
+- Remarque de relecture : sur ces captures (run 1029), la pastille recouvrait 2,6 s le rond vert « confirmé ». **Décision de Fallou (03/12) : pastille sous le titre.** Fait : sur `/paiement/<id>`, la pastille se pose 12 px sous « Paiement confirmé » (`anchorId`, `joyMessageTop`) ; ailleurs, ou si le titre n'est pas à l'écran, elle reste en haut. Contrôlé par `joie-confettis` (7) et, dans le navigateur, par les captures `paiement-succes-joie` et `paiement-succes-joie-reduit` (pastille sous le bas du titre), qui tourneront au prochain run complet de `main` : le run rapide n'a pas d'e2e.
 
 ## Trois idées
 
