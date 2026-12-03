@@ -6,7 +6,7 @@
  *  - filtre « Ce soir » (lib/events/catalog-filters.ts) : 17:00 → 6:00, heure de Dakar ; la soirée de la veille avant 6:00 ;
  *    une sortie finie n'en est plus ;
  *  - bandeau (lib/events/home-banner.ts) : à venir, avec affiche, billets achetables, les plus proches d'abord, 5 au plus ;
- *    place des emplacements prioritaires du lot 13b ;
+ *    lot 13b (règle de Fallou, tests adaptés et renforcés) : sponsorisées seules s'il y en a, « Sponsorisé » sur elles seules ;
  *  - saut de 0,052 : les îlots de l'accueil ne sont plus dans le conteneur espacé (un <template> de Next y donnait 48 px de
  *    marge à l'accroche jusqu'à l'hydratation) ;
  *  - bandeau : vues empilées dans une case de grille, aucun texte coupé (run 1012, contrôle responsive) ; rotation tenue par le trait CSS de 5 s, pauses (toucher, souris, clavier, onglet caché, hors de l'écran,
@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { catalogCities, formatCatalogEvent, type CatalogEventDto, type CatalogRow } from '../../lib/events/catalog.server';
 import { exploreHref, matchesWhen, parseCatalogParams, whenRange } from '../../lib/events/catalog-filters';
-import { bannerEligible, homeBanner, HOME_BANNER_MAX } from '../../lib/events/home-banner';
+import { bannerEligible, homeBanner, HOME_BANNER_MAX, HOME_BANNER_SPONSORED_MAX, sponsoredEligible, sponsoredOf } from '../../lib/events/home-banner';
 
 const ROOT = process.cwd();
 const read = (rel: string): string => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n');
@@ -124,17 +124,41 @@ describe('bandeau : choix automatique', () => {
         assert.deepEqual(homeBanner([card('x', '2026-12-01T20:00:00Z')], now), []);
     });
 
-    test('place du lot 13b : prioritaires devant, mêmes conditions, sans doublon', () => {
+    // Lot 13b (règle de Fallou, adaptation signalée au rapport) : avant, les prioritaires passaient devant et le reste était
+    // complété par le choix automatique ; désormais, une sponsorisée en cours suffit pour que le bandeau n'affiche qu'elles.
+    test('lot 13b : une sponsorisée en cours → le bandeau n’affiche QUE les sponsorisées, dans leur ordre, sans doublon', () => {
         const a = card('a', '2026-12-03T20:00:00Z');
         const b = card('b', '2026-12-10T20:00:00Z');
+        const c = card('c', '2026-12-12T20:00:00Z');
         const done = card('z', '2026-12-01T20:00:00Z');
-        const slides = homeBanner([a, b], now, [b, done]);
-        assert.deepEqual(slides.map((s) => [s.event.id, s.source]), [['b', 'prioritaire'], ['a', 'auto']]);
+        const one = homeBanner([a, b, c], now, [b, done, b]);
+        assert.deepEqual(one.map((s) => [s.event.id, s.source]), [['b', 'prioritaire']], 'une seule : vue fixe, aucune automatique');
+        const two = homeBanner([a, b, c], now, [c, b]);
+        assert.deepEqual(two.map((s) => [s.event.id, s.source]), [['c', 'prioritaire'], ['b', 'prioritaire']]);
+        // aucune sponsorisée montrable (commencée, complète, rien d'achetable) : le choix automatique revient, inchangé
+        const out = homeBanner([a, b], now, [done, card('s', '2026-12-05T20:00:00Z', { stock: 'SOLD_OUT' }), card('p', '2026-12-05T20:00:00Z', { price: null })]);
+        assert.deepEqual(out.map((s) => [s.event.id, s.source]), [['a', 'auto'], ['b', 'auto']]);
+        // plafond : 10 emplacements au plus (réglage du super-administrateur, 5 par défaut)
+        const many = Array.from({ length: 12 }, (_, i) => card(`m${i}`, `2026-12-${String(10 + i)}T20:00:00Z`));
+        assert.equal(HOME_BANNER_SPONSORED_MAX, 10);
+        assert.equal(homeBanner(many, now, many).length, 10);
     });
 
-    test('rien de « payant » à l’écran avant le lot 13b', () => {
+    test('lot 13b : sponsorisée montrable (à venir, achetable, pas complète ; affiche exigée à l’achat, pas ici)', () => {
+        assert.equal(sponsoredEligible(card('a', '2026-12-03T20:00:00Z', { imageUrl: null }), now), true);
+        assert.equal(sponsoredEligible(card('b', '2026-12-02T09:00:00Z'), now), false, 'déjà commencée');
+        assert.equal(sponsoredEligible(card('c', '2026-12-03T20:00:00Z', { stock: 'SOLD_OUT' }), now), false, 'complète');
+        assert.equal(sponsoredEligible(card('d', '2026-12-03T20:00:00Z', { price: null }), now), false, 'rien d’achetable');
+        const list = [card('x', '2026-12-03T20:00:00Z'), card('y', '2026-12-04T20:00:00Z', { sponsoredRank: 1 }), card('w', '2026-12-05T20:00:00Z', { sponsoredRank: 0 })];
+        assert.deepEqual(sponsoredOf(list).map((e) => e.id), ['w', 'y'], 'rang du jour, les autres écartées');
+    });
+
+    test('« Sponsorisé » sur les seules vues payées, ni plus ni moins ; aucun autre mot « payant »', () => {
         const src = code('app/_accueil/HomeBanner.tsx');
-        assert.doesNotMatch(src, /Sponsoris|payant|prioritaire|\.source/i);
+        assert.match(src, /sponsored=\{s\.source === 'prioritaire'\}/);
+        assert.match(src, /\{sponsored && <span[^>]*>Sponsorisé<\/span>\}/);
+        assert.equal(src.match(/Sponsoris/g)?.length, 1, 'un seul libellé');
+        assert.doesNotMatch(src, /payant|payé|publicit|annonce/i);
     });
 });
 

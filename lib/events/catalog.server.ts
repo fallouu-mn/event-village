@@ -108,6 +108,11 @@ export interface CatalogEventDto {
     endsAt: string;
     /** Design 1b : plus petit prix payant (> 0) des catégories achetables, null s'il n'y en a pas (« Gratuit ou dès … »). */
     paidFrom: number | null;
+    /**
+     * Lot 13b : rang du jour d'une sortie sponsorisée (mise en avant en cours, billets achetables, pas « Complet ») ; absent
+     * sinon. Posé seulement par readCatalogEvents (lib/events/catalog-read.server.ts).
+     */
+    sponsoredRank?: number;
 }
 
 /**

@@ -231,8 +231,9 @@ $$;
 REVOKE ALL ON FUNCTION private.promotion_day_text(date) FROM PUBLIC, anon, authenticated, service_role;
 
 -- Événement éligible ? NULL si oui, sinon le refus (code et message). Fiche VALIDE et couverte (essai ou offre, 13a-1 :
--- une fiche dont l'essai n'a jamais commencé n'est pas bloquée), événement de la fiche, PUBLIE, pas commencé, au moins une
--- catégorie achetable en ligne (active, vendue en ligne, places restantes, vente ouverte et non close).
+-- une fiche dont l'essai n'a jamais commencé n'est pas bloquée), événement de la fiche, PUBLIE, pas commencé, avec une
+-- affiche (le bandeau de l'accueil la montre), au moins une catégorie achetable en ligne (active, vendue en ligne, places
+-- restantes, vente ouverte et non close).
 CREATE OR REPLACE FUNCTION private.promotion_event_refusal(p_partner uuid, p_event uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -252,7 +253,7 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'SUBSCRIPTION_REQUIRED',
             'message', 'Votre offre est arrivée à son terme : renouvelez-la depuis « Mon abonnement » pour mettre vos événements en avant.');
     END IF;
-    SELECT id, partner_id, status::text AS status, start_date INTO ev FROM public.events WHERE id = p_event;
+    SELECT id, partner_id, status::text AS status, start_date, image_url INTO ev FROM public.events WHERE id = p_event;
     IF NOT FOUND OR ev.partner_id IS DISTINCT FROM p_partner THEN
         RETURN jsonb_build_object('ok', false, 'code', 'EVENT_NOT_FOUND', 'message', 'Événement introuvable : rechargez la page.');
     END IF;
@@ -261,6 +262,9 @@ BEGIN
     END IF;
     IF public.event_start_at(p_event) <= now() THEN
         RETURN jsonb_build_object('ok', false, 'code', 'EVENT_STARTED', 'message', 'Votre événement a déjà commencé : il ne peut plus être mis en avant.');
+    END IF;
+    IF NULLIF(btrim(COALESCE(ev.image_url, '')), '') IS NULL THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'POSTER_REQUIRED', 'message', 'Ajoutez une affiche à votre événement : c’est elle qui apparaît en tête de l’accueil.');
     END IF;
     IF NOT EXISTS (
         SELECT 1 FROM public.ticket_categories c

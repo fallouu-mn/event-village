@@ -513,6 +513,7 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
                       stock={evt.stock}
                       startsAt={evt.startsAt}
                       endsAt={evt.endsAt}
+                      highlight={evt.sponsoredRank === undefined ? null : 'Sponsorisé'}
                       priority={i === 0}
                     />
                   </li>

@@ -4,7 +4,7 @@ import { cachedCatalogEvents, PUBLIC_REVALIDATE_SECONDS } from '@/lib/events/cat
 import { catalogCities, type CatalogEventDto } from '@/lib/events/catalog.server';
 import { homeSections, type HomeSections } from '@/lib/events/catalog-home';
 import { matchesWhen } from '@/lib/events/catalog-filters';
-import { homeBanner, type BannerSlide } from '@/lib/events/home-banner';
+import { homeBanner, sponsoredOf, type BannerSlide } from '@/lib/events/home-banner';
 import { featuredBadgeText } from '@/lib/events/catalog-display';
 import { listHomeFeatured } from '@/lib/events/featured.server';
 import { getPopularEvents } from '@/lib/events/popular.service';
@@ -32,7 +32,7 @@ export interface ReferralOffer {
 
 export interface HomeData {
     renderedAt: number;
-    /** Accueil B : bandeau qui tourne (5 vues au plus, choix automatique ; place prévue pour le lot 13b). */
+    /** Accueil B : bandeau qui tourne (5 vues au plus, choix automatique) ; lot 13b : sponsorisées seules s'il y en a. */
     banner: BannerSlide<CatalogEventDto>[];
     /** Accueil B : nombre de sorties « Ce soir » et « Ce week-end » (même règle qu'Explorer), au moment du rendu. */
     tonight: number;
@@ -87,6 +87,9 @@ async function optional<T>(label: string, read: () => Promise<T>, fallback: T): 
     }
 }
 
+/** Lot 13b : libellé des sorties payées, ni plus ni moins (décision de Fallou). */
+const SPONSORED_TEXT = 'Sponsorisé';
+
 function card(e: CatalogEventDto, highlight: string | null = null): HomeCard {
     return { ...e, highlight };
 }
@@ -96,6 +99,8 @@ function card(e: CatalogEventDto, highlight: string | null = null): HomeCard {
  * réussie) ; « À la une », les plus vendus, le parrainage et l'interrupteur des salles sont facultatifs.
  * « À la une » : choix du Superadmin (étiquette « À la une », « Sponsorisé » prévu) ; sinon les plus vendus des 7 derniers
  * jours (sans étiquette) ; sinon les prochains événements.
+ * Lot 13b : les sorties sponsorisées du jour (rang lu avec le catalogue, aucune lecture de plus) passent en tête de la
+ * rangée, avec « Sponsorisé », dans leur rang ; puis la rangée habituelle, sans doublon.
  */
 export async function loadHomeData(now = new Date()): Promise<HomeData> {
     const t = now.getTime();
@@ -118,9 +123,18 @@ export async function loadHomeData(now = new Date()): Promise<HomeData> {
             : { source: 'prochainement', events: catalog.slice(0, HOME_FEATURED_LIMIT).map((e) => card(e)) };
     }
 
+    const sponsored = sponsoredOf(catalog).filter(stillOn);
+    if (sponsored.length > 0) {
+        const ids = new Set(sponsored.map((e) => e.id));
+        featuredBlock = {
+            source: featuredBlock.source,
+            events: [...sponsored.map((e) => card(e, SPONSORED_TEXT)), ...featuredBlock.events.filter((e) => !ids.has(e.id))].slice(0, HOME_FEATURED_LIMIT),
+        };
+    }
+
     return {
         renderedAt: t,
-        banner: homeBanner(catalog, now),
+        banner: homeBanner(catalog, now, sponsored),
         tonight: catalog.filter((e) => matchesWhen(e, 'soir', now)).length,
         weekend: catalog.filter((e) => matchesWhen(e, 'weekend', now)).length,
         featured: featuredBlock,

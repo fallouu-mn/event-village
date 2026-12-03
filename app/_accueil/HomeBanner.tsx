@@ -24,6 +24,7 @@ import { POSTER_FADE_ATTR } from '@/lib/ui/poster-fade';
  * L'affiche reste petite (≈ 40 % de la largeur au téléphone) : le texte d'accroche reste l'élément principal du premier
  * affichage (leçon du design 1b : une grande affiche en tête avait coûté 10 points).
  * Mouvement : îlot BannerRotator (lib/ui/home-banner-motion.ts) ; styles : app/globals.css, « Accueil B ».
+ * Lot 13b : une vue payée porte « Sponsorisé » (sponsorisées seules dans le bandeau s'il y en a ; une seule : vue fixe).
  * Toute la vue est un seul lien (porté par le titre) ; « Voir l'événement » en est l'appel visible (pastille claire : le seul
  * grand bouton en dégradé de l'accueil reste celui des organisateurs, tests/schema/design1b-catalogue.test.ts).
  */
@@ -31,7 +32,7 @@ import { POSTER_FADE_ATTR } from '@/lib/ui/poster-fade';
 const ROOT_ID = 'accueil-bandeau';
 const POSTER_SIZES = '(max-width: 640px) 40vw, (max-width: 1024px) 176px, 224px';
 
-function Slide({ event: e, index, count }: { event: CatalogEventDto; index: number; count: number }) {
+function Slide({ event: e, index, count, sponsored }: { event: CatalogEventDto; index: number; count: number; sponsored: boolean }) {
   const first = index === 0;
   const when = cardWhen(e.startsAt, e.timeFormatted) || e.dateFormatted;
   const place = [cityLabel(e.city), e.venue].filter(Boolean).join(' · ');
@@ -56,6 +57,8 @@ function Slide({ event: e, index, count }: { event: CatalogEventDto; index: numb
         <img {...image} {...(first ? {} : { [POSTER_FADE_ATTR]: '' })} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col py-0.5 sm:py-2">
+        {/* Lot 13b : vue payée, libellé « Sponsorisé » ni plus ni moins */}
+        {sponsored && <span className="mb-1.5 self-start rounded-full bg-card px-2.5 py-0.5 text-xs font-bold text-foreground-strong">Sponsorisé</span>}
         <p className="text-sm font-semibold">{when}</p>
         <h3 className="mt-1 break-words text-lg font-extrabold leading-snug tracking-tight sm:text-2xl lg:text-4xl lg:leading-tight">
           <Link href={`/events/${e.id}`} prefetch={false} className="rounded-sm after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
@@ -92,7 +95,7 @@ export function HomeBanner({ slides }: { slides: BannerSlide<CatalogEventDto>[] 
     <section id={ROOT_ID} data-ev-banner="" aria-roledescription="carrousel" aria-labelledby="bandeau-titre">
       <h2 id="bandeau-titre" className="sr-only">Sorties à ne pas manquer</h2>
       <div data-ev-track="" className="relative grid touch-pan-y overflow-hidden rounded-3xl bg-muted shadow-sm focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background lg:min-h-80">
-        {slides.map((s, i) => <Slide key={s.event.id} event={s.event} index={i} count={count} />)}
+        {slides.map((s, i) => <Slide key={s.event.id} event={s.event} index={i} count={count} sponsored={s.source === 'prioritaire'} />)}
       </div>
       {count > 1 && (
         <>
