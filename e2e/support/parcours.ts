@@ -149,6 +149,19 @@ export async function acceptPaymentTerms(scope: Locator | Page): Promise<void> {
 }
 
 /**
+ * Lot « Glisser pour payer » — paiement par l’équivalent clavier du geste (components/payment/SwipeToPay.tsx) : focus sur
+ * la poignée de la barre, puis Entrée. Avant : la barre est visible, porte le nom attendu (« Payer … avec Wave ») et est
+ * active (opérateur choisi, conditions cochées), comme le bouton « Payer » devait l’être avant son clic.
+ */
+export async function payWithSwipeBar(scope: Locator | Page, name: RegExp = /^Payer\b/): Promise<void> {
+    const handle = scope.getByTestId('glisser-payer').getByRole('button', { name });
+    await expect(handle, 'poignée de « Glisser pour payer »').toBeVisible();
+    await expect(handle, 'barre active (opérateur choisi, conditions cochées)').not.toHaveAttribute('aria-disabled', 'true');
+    await handle.focus();
+    await handle.press('Enter');
+}
+
+/**
  * Lot « Légal A » (G2, Q7) — cases de l’inscription (client : #inscription-*, partenaire : #partenaire-*) : conditions
  * générales acceptées et 18 ans ou plus.
  */
@@ -179,7 +192,7 @@ export async function buyThroughUi(client: Page, eventId: string, category: stri
     await expect(wave).toBeChecked();
     await dialog.getByLabel(/numéro/i).fill(payerPhone);
     await acceptPaymentTerms(dialog); // lot « Légal A »
-    await dialog.getByRole('button', { name: /payer|confirmer|continuer/i }).last().click();
+    await payWithSwipeBar(dialog, /^Payer .* avec Wave$/); // lot « Glisser pour payer » : équivalent clavier du geste
     await client.waitForURL(/\/paiement\/[0-9a-f-]{36}/);
     const succeeded = client.waitForResponse(async (r) => {
         if (!/\/api\/payments\/[^/]+\/status/.test(r.url()) || !r.ok()) return false;

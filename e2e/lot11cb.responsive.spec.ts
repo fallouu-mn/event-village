@@ -25,7 +25,7 @@ import { request as pwRequest, type Browser, type BrowserContext, type Page, typ
 import { test, expect, projectContextOptions, type ThemeKey } from './support/fixtures';
 import { E2E_OUTPUT_DIR, readDemoIds } from './support/demo-ids';
 import { createClientAccount, createPublishedEvent, partnerPosterOf, rpcOk, serviceClient, userIdByEmail, type ControllerAccount } from './support/service';
-import { acceptPaymentTerms, fakeServices } from './support/parcours';
+import { acceptPaymentTerms, fakeServices, payWithSwipeBar } from './support/parcours';
 import { runResponsiveChecks } from './support/responsive-checks';
 import { openTablesService, releaseTablesService } from './support/tables-service';
 import { TEST_PASSWORD } from './support/accounts';
@@ -273,9 +273,7 @@ for (const theme of THEMES) {
                 await reserve.click();
                 await dialog.locator('label', { hasText: 'Wave' }).click();
                 await acceptPaymentTerms(dialog); // lot « Légal A »
-                const pay = dialog.getByRole('button', { name: /^Payer .* avec Wave$/ });
-                await expect(pay).toBeEnabled();
-                await pay.click();
+                await payWithSwipeBar(dialog, /^Payer .* avec Wave$/); // lot « Glisser pour payer » : équivalent clavier du geste
                 await expect(dialog.getByText('Table gardée')).toBeVisible({ timeout: 20_000 });
                 await settle(page);
                 await checkLayout(page, w.width, w.phone, 'compte à rebours');

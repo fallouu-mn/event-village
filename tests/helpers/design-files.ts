@@ -167,6 +167,8 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'components/shifts/ShiftModals.tsx',
     // 7.3 : parcours client (E4)
     'components/payment/PaymentModal.tsx',
+    // Lot « Glisser pour payer » : barre partagée qui remplace le bouton « Payer » de tous les paiements
+    'components/payment/SwipeToPay.tsx',
     'app/paiement/[id]/page.tsx',
     'app/wallet/page.tsx',
     'app/orders/page.tsx',
