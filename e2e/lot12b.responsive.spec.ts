@@ -29,7 +29,7 @@ import type { Browser, BrowserContext, Page, TestInfo } from '@playwright/test';
 import { test, expect, projectContextOptions, type ThemeKey } from './support/fixtures';
 import { E2E_OUTPUT_DIR, readDemoIds } from './support/demo-ids';
 import { partnerPosterOf, rpcOk, serviceClient, userIdByEmail } from './support/service';
-import { acceptPaymentTerms, fakeServices } from './support/parcours';
+import { acceptPaymentTerms, fakeServices, payWithSwipeBar } from './support/parcours';
 import { runResponsiveChecks } from './support/responsive-checks';
 import { openOrdersService, releaseOrdersService } from './support/orders-service';
 import { requireStorageState } from './support/accounts';
@@ -309,7 +309,7 @@ for (const theme of THEMES) {
                     await acceptPaymentTerms(page.getByTestId('paiement-commande')); // lot « Légal A »
                     const [payRes] = await Promise.all([
                         page.waitForResponse((r) => r.url().endsWith('/api/payments/create') && r.request().method() === 'POST', { timeout: 30_000 }),
-                        page.getByRole('button', { name: /^Payer .* avec Wave$/ }).click(),
+                        payWithSwipeBar(page.getByTestId('paiement-commande'), /^Payer .* avec Wave$/), // lot « Glisser pour payer »
                     ]);
                     const payBody = await payRes.json().catch(() => null) as Record<string, unknown> | null;
                     expect([200, 201], `paiement de la commande : HTTP ${payRes.status()} ${JSON.stringify(payBody)}`).toContain(payRes.status());

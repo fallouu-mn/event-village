@@ -82,7 +82,7 @@ import { posterHtml, POSTER_SIZE } from './support/poster';
 import type { SimulatedClock } from './support/clock';
 import {
     acceptPaymentTerms, actionWithConfirm, brief, buyThroughUi, cardOf, dakarDayFrom, dakarParts, escapeRe, fakeServices, fakeSmsTo, identifySms, inQuietHours, kpi,
-    notifSettingInt, OFFLINE_CACHE, openBell, payloadFromLot, readStoredLots, renderData, smsSince, type StoredLot,
+    notifSettingInt, OFFLINE_CACHE, openBell, payloadFromLot, payWithSwipeBar, readStoredLots, renderData, smsSince, type StoredLot,
 } from './support/parcours';
 import {
     clearPasswordConfirmations, createPublishedEvent, eventImageUrl, outboxOfEvent, pendingSmsEventsOf, sendingOfEvent, ticketNumbers, userIdByEmail,
@@ -236,7 +236,7 @@ test('fumée : créer, soumettre, valider, publier, acheter, scanner, piloter', 
             await expect(wave).toBeChecked();
             await dialog.getByLabel(/numéro/i).fill(fumeePayerPhone());
             await acceptPaymentTerms(dialog); // lot « Légal A »
-            await dialog.getByRole('button', { name: /payer|confirmer|continuer/i }).last().click();
+            await payWithSwipeBar(dialog, /^Payer .* avec Wave$/); // lot « Glisser pour payer » : équivalent clavier du geste
             await client.waitForURL(/\/paiement\/[0-9a-f-]{36}/);
             const succeeded = client.waitForResponse(async (r) => {
                 if (!/\/api\/payments\/[^/]+\/status/.test(r.url()) || !r.ok()) return false;
