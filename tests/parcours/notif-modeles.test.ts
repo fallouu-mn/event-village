@@ -519,8 +519,7 @@ function variants(type: string, base: Data): Data[] {
         dataFrom(base, { partner_count: 0, event_count: 0, product_count: 99 }, ['company']),
         dataFrom(base, { partner_count: 99, event_count: 99, venue_count: 99, hall_count: 99, hall_changed_count: 99, product_count: 99 }, ['company'])];
     // Lot « Avis », phase 2 (2g, ajout signalé) : paiement non abouti, chaque objet payé (titre long pour les billets)
-    // Lot 13b (ajout signalé) : + mise en avant
-    if (type === 'PAYMENT_NOT_COMPLETED') return [base, ...['ORDER', 'HALL_RESERVATION', 'TABLE_RESERVATION', 'SUBSCRIPTION', 'PROMOTION', 'AUTRE']
+    if (type === 'PAYMENT_NOT_COMPLETED') return [base, ...['ORDER', 'HALL_RESERVATION', 'TABLE_RESERVATION', 'SUBSCRIPTION', 'PROMOTION', 'AUTRE'] // lot 13b (ajout signalé) : + PROMOTION
         .map((target) => dataFrom(base, { target, order_id: EVENT_ID, order_number: 'CMD-261205-A1B2C3D4E5F6' }, NO_EVENT_KEYS))];
     // Lot « Avis », phase 2 (2d, ajout signalé) : argent à vérifier, quatre parties au pire cas, puis une seule
     if (type === 'ADMIN_MONEY_SMS') return [dataFrom(base, { resume_count: 99, uncertain_count: 99, duplicate_count: 99, debt_count: 99 }),
