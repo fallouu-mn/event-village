@@ -47,6 +47,11 @@ async function shot(page: Page, name: string, width: number, theme: ThemeKey): P
 }
 
 async function checkLayout(page: Page, width: number, label: string): Promise<void> {
+    // Corps de la fenêtre remonté en haut : le contrôle compte comme chevauchement un texte défilé sous l'en-tête de la
+    // fenêtre (run 1019, 320 px, après les cases des conditions) ; la barre, collée en bas, reste en place
+    const body = page.getByRole('dialog').locator('div.overflow-y-auto').first();
+    if ((await body.count()) > 0) await body.evaluate((el) => { el.scrollTop = 0; });
+    await page.evaluate(() => new Promise<void>((r) => { requestAnimationFrame(() => requestAnimationFrame(() => r())); }));
     const r = await runResponsiveChecks(page, { width, phone: width < 768 });
     expect(r.blocking, `${label} : défauts bloquants\n${r.blocking.join('\n')}`).toEqual([]);
 }
