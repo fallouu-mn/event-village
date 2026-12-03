@@ -238,10 +238,14 @@ describe('e. achat et paiement', () => {
         assert.match(src, /OPERATOR_TILE\[op\]/);
         assert.match(src, /text-on-op/);
         const fees = src.indexOf('Frais de service');
-        const submit = src.indexOf('type="submit"');
-        assert.ok(fees > 0 && submit > fees, 'les frais s’affichent avant le bouton de paiement');
+        // Lot « Glisser pour payer » (modification signalée au rapport) : le bouton « Payer » (type="submit") est devenu la
+        // barre <SwipeToPay> ; même exigence, les frais restent écrits avant elle
+        const submit = src.indexOf('<SwipeToPay');
+        assert.ok(fees > 0 && submit > fees, 'les frais s’affichent avant la barre de paiement');
         assert.match(src, /dans Mes billets dès la confirmation/, 'ce que la personne va recevoir');
-        assert.equal((src.match(/type="submit"/g) ?? []).length, 1, 'une seule confirmation');
+        // Une seule confirmation : une seule barre, et plus aucun bouton qui soumet le formulaire (Entrée ne paie plus)
+        assert.equal(src.split('<SwipeToPay').length - 1, 1, 'une seule confirmation');
+        assert.equal((src.match(/type="submit"/g) ?? []).length, 0, 'aucun bouton qui soumet le formulaire de paiement');
     });
 
     test('suivi du paiement : billets confirmés → Mes billets avec la petite fête', () => {

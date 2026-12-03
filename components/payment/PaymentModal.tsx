@@ -23,7 +23,6 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { AlertCircle, Check, CheckCircle2, Clock, Loader2, LogIn, ShieldCheck, Smartphone, Ticket as TicketIcon, X } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
-import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -55,6 +54,8 @@ import {
 } from '@/lib/payments/payment-client';
 import { SAMIRPAY_OPERATORS, type SamirPayOperatorName } from '@/lib/samirpay/types';
 import { OperatorLogo } from './OperatorLogo';
+import { SwipeToPay } from './SwipeToPay';
+import { swipeBlockReason } from '@/lib/ui/swipe-to-pay';
 import { PaymentTerms, type PaymentLegalState } from '@/components/legal/PaymentTerms';
 import type { PaymentService } from '@/lib/legal/payment-terms';
 
@@ -263,6 +264,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
       ? null
       : props.amountFormatted;
   const payableText = payableAmount ? `le paiement de ${payableAmount}` : 'le paiement';
+  // Montant de la barre « Glisser pour payer » : le même que payableAmount, en nombre (null : total connu plus tard)
+  const payableValue: number | null =
+    props.checkoutItems !== undefined ? quote?.totalAmount ?? null : feesComputedLater ? null : props.expectedAmount ?? null;
   const router = useRouter();
   const pathname = usePathname();
   const toast = useToast();
@@ -529,20 +533,6 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
     onClose();
   };
 
-  const ctaLabel = isSubmitting
-    ? `Connexion à ${chosenLabel ?? 'l’opérateur'}…`
-    : retryRemaining > 0
-    ? `Réessayer dans ${formatDelay(retryRemaining)}`
-    : awaitingQuote
-    ? 'Calcul du total…'
-    : payableAmount
-    ? chosenLabel
-      ? `Payer ${payableAmount} avec ${chosenLabel}`
-      : `Payer ${payableAmount}`
-    : chosenLabel
-    ? `Continuer avec ${chosenLabel}`
-    : 'Continuer vers le paiement';
-
   const reservationClock = redirect?.expiresAt ? formatTime(redirect.expiresAt) : null;
 
   return (
@@ -602,8 +592,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
         <form
           noValidate
           onSubmit={(e) => {
+            // Lot « Glisser pour payer » : Entrée dans le champ du numéro ne paie plus ; seul le geste complet (ou son
+            // équivalent clavier sur la poignée) lance le paiement
             e.preventDefault();
-            void handleSubmit();
           }}
           className="space-y-5"
         >
@@ -844,14 +835,26 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
           {/* Lot « Légal A » (G4) : encadré court et cases d'acceptation, juste avant le bouton */}
           <PaymentTerms service={legalService} id={legalId} onChange={setLegalState} />
 
-          <Button type="submit" variant="primary" fullWidth size="lg" isLoading={isSubmitting} disabled={retryRemaining > 0 || awaitingQuote || !legalState.ready}>
-            {ctaLabel}
-          </Button>
-
           <p className="flex items-center justify-center gap-1.5 text-center text-sm text-muted-foreground">
             <ShieldCheck size={16} className="shrink-0 text-success-text" aria-hidden="true" />
             <span>Paiement sécurisé par SamirPay. Votre code secret ne vous sera jamais demandé ici.</span>
           </p>
+
+          {/* Lot « Glisser pour payer » : la barre remplace le bouton « Payer », collée en bas de la fenêtre */}
+          <SwipeToPay
+            sticky
+            amount={payableValue}
+            operatorLabel={chosenLabel}
+            busy={isSubmitting}
+            failed={failure !== null}
+            disabledReason={swipeBlockReason({
+              operatorChosen: operator !== null,
+              termsReady: legalState.ready,
+              waitingTotal: awaitingQuote,
+              retryIn: retryRemaining > 0 ? formatDelay(retryRemaining) : null,
+            })}
+            onConfirm={handleSubmit}
+          />
         </form>
       )}
     </Modal>

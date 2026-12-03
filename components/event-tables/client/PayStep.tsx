@@ -1,14 +1,15 @@
 'use client';
 
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, Check, Clock, Loader2 } from 'lucide-react';
+import { ArrowLeft, Check, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { OperatorLogo } from '@/components/payment/OperatorLogo';
-import { formatFcfa } from '@/lib/format';
+import { SwipeToPay } from '@/components/payment/SwipeToPay';
+import { swipeBlockReason } from '@/lib/ui/swipe-to-pay';
 import { normalizePayerPhone } from '@/lib/payments/payer-phone';
 import { readPaymentPreference, savePaymentPreference } from '@/lib/device/device-prefs';
 import {
@@ -31,8 +32,8 @@ import { PaymentTerms, type PaymentLegalState } from '@/components/legal/Payment
 
 /**
  * Lot 11c-b — paiement d'une table, dans la feuille (téléphone) ou le panneau (ordinateur) : opérateur choisi
- * explicitement, numéro du payeur (prérempli par le dernier paiement de ce téléphone ou le profil), un seul bouton
- * « Payer 157 500 F avec Wave ». Mêmes règles que la fenêtre de paiement des billets : clé d'idempotence gardée tant que
+ * explicitement, numéro du payeur (prérempli par le dernier paiement de ce téléphone ou le profil), une seule barre
+ * « Glisser pour payer » (lot « Glisser pour payer », ex-bouton « Payer 157 500 F avec Wave »). Mêmes règles que la fenêtre de paiement des billets : clé d'idempotence gardée tant que
  * l'issue est incertaine, refus du serveur affichés tels quels, paiement déjà en attente → « Suivre le paiement », numéro
  * du compte non vérifié → vérification par code (parcours existant, ouvert par l'écran parent). Le total affiché est
  * celui du devis du serveur pour l'opérateur choisi.
@@ -193,11 +194,6 @@ export function PayStep({
         });
     };
 
-    const cta = busy
-        ? `Connexion à ${label ?? 'l’opérateur'}…`
-        : totalLoading ? 'Calcul du total…'
-        : total !== null ? (label ? `Payer ${formatFcfa(total)} avec ${label}` : `Payer ${formatFcfa(total)}`) : 'Continuer vers le paiement';
-
     return (
         <div className="space-y-4">
             <Button variant="ghost" size="sm" onClick={onBack} leftIcon={<ArrowLeft size={16} />} disabled={busy}>
@@ -280,9 +276,15 @@ export function PayStep({
 
             {/* Lot « Légal A » (G4) : encadré court et cases d'acceptation, juste avant le bouton */}
             <PaymentTerms service="EVENT_TABLE" id={eventId} onChange={setLegalState} />
-            <Button variant="gradient" fullWidth onClick={() => void submit()} disabled={busy || totalLoading || !legalState.ready} leftIcon={busy ? <Loader2 size={18} className="animate-spin" /> : undefined}>
-                {cta}
-            </Button>
+            {/* Lot « Glisser pour payer » : la barre remplace le bouton « Payer » (même appel, même clé d'idempotence) */}
+            <SwipeToPay
+                amount={total}
+                operatorLabel={label}
+                busy={busy}
+                failed={failure !== null}
+                disabledReason={swipeBlockReason({ operatorChosen: operator !== null, termsReady: legalState.ready, waitingTotal: totalLoading })}
+                onConfirm={submit}
+            />
         </div>
     );
 }
