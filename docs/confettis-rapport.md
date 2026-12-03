@@ -36,8 +36,13 @@ aucun fichier du lot 13b touché. Pas de fusion sans feu vert de Fallou.
 
 ## Runs
 
-- Run rapide **1026** (84dcd2c8b) : **vert** — typecheck, lint et 41 suites (celles qui citent la page de suivi, Mes billets, la liste des fichiers de design, les captures et `verify.yml`).
-- Run complet : _(à compléter)_
+- Run rapide **1026** (84dcd2c8b) : **vert** — typecheck, lint et 40 suites (40 réussies) (celles qui citent la page de suivi, Mes billets, la liste des fichiers de design, les captures et `verify.yml`).
+- Run complet **1027** (90ba869c6) : **rouge**, deux causes, toutes deux du lot :
+  - `tests/audit/cvf2b-6-deconnexion.test.ts` (13b) : la marque « fête déjà jouée » (identifiant d'un paiement du compte, mémoire de l'onglet) n'était pas effacée à la déconnexion. Corrigé : la marque passe sous le préfixe des liens de paiement (`event-village:paiement:joie:<id>`), purgé par `clearPaymentHandoffs` (bouton et SIGNED_OUT) ; inventaire du test complété (`lib/ui/joie.ts`, liée au compte, effacée) — **modification de test signalée** ; test ajouté dans `joie-confettis`.
+  - e2e : les 4 captures `paiement-succes-joie` attendaient le canvas, mais `playwright.config.ts` capture en « réduire les animations » : aucun confetti, comme il se doit. Corrigé : cet écran demande « sans préférence » (`page.emulateMedia`) ; écran jumeau `paiement-succes-joie-reduit` (message seul, canvas absent).
+  - Le reste était vert : 712 suites sur 713, 783 tests e2e, responsive vert ; budgets JS tous OK (`/tickets` 206 795 o pour 216 327, `/events/[id]` 191 363 pour 200 991, `/` 183 833 pour 192 591) ; mesure mobile en cours de tours au moment de l'échec.
+- Run rapide **1028** (d899805c5) : **vert** — typecheck, lint, 9 suites (dont `cvf2b-6-deconnexion`, `joie-confettis`, `securite-deconnexion`).
+- Second run complet (écart à la consigne « un seul run complet », dû au rouge du 1027) : _(à compléter)_
 
 ## Trois idées
 
