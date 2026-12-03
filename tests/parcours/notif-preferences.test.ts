@@ -60,7 +60,11 @@ const TOPIC_LABELS: Record<string, string> = {
     // Finition 4 (décision du client du 19/11, ajout signalé au rapport)
     AFTER_EVENT: "Après l'événement",
     SALES_SUMMARY: 'Résumé du matin',
+    // Lot « theme/animation » (ajout signalé au rapport) : un seul interrupteur
+    FAVORITES: 'Rappels de mes favoris',
 };
+/** Lot « theme/animation » : sujet à un seul interrupteur (canal IN_APP servi seul, les quatre canaux suivent). */
+const SINGLE_SWITCH = { topic: 'FAVORITES', channel: 'IN_APP', label: 'Cloche et notification du téléphone' } as const;
 const ESSENTIALS = [
     'Codes de connexion', "Confirmations d'achat et reçus", 'Billets transférés', 'Annulations', 'Remboursements', 'Sécurité du compte', 'Changements de date ou de lieu', // lot 9 bis (R14, T54)
     "Suspension d'un événement", // lot « Avis », phase 2 (B13, ajout signalé au rapport)
@@ -243,10 +247,15 @@ describe('6.4 Préférences : lecture, défauts et indispensables (H1, H2)', () 
         const client = await newBuyer('pref-lecture', { optionalNotifications: false });
         const r = await getPrefs(client);
         const topics = topicsOf(r, 'GET client');
-        assert.deepEqual(Array.from(topics.keys()).sort(), ['AFTER_EVENT', 'EVENT_UPDATES', 'REMINDERS'], 'sujets d’un client : rappels, changements et (finition 4, signalé) « Après l’événement » ; PRO_ACTIVITY et SALES_SUMMARY réservés aux partenaires');
+        assert.deepEqual(Array.from(topics.keys()).sort(), ['AFTER_EVENT', 'EVENT_UPDATES', 'FAVORITES', 'REMINDERS'], 'sujets d’un client : rappels, changements et (finition 4, signalé) « Après l’événement » ; PRO_ACTIVITY et SALES_SUMMARY réservés aux partenaires');
         for (const t of Array.from(topics.values())) {
             assert.equal(norm(t.label), TOPIC_LABELS[t.topic], `libellé du sujet ${t.topic}`);
             assert.ok(t.description.trim().length > 0, `description du sujet ${t.topic}`);
+            if (t.topic === SINGLE_SWITCH.topic) {
+                // Lot « theme/animation » : un seul interrupteur, coupé sans accord (lot « Légal B »)
+                assert.deepEqual(t.channels, { [SINGLE_SWITCH.channel]: { label: SINGLE_SWITCH.label, enabled: false } }, 'un seul interrupteur, coupé');
+                continue;
+            }
             assert.deepEqual(Object.keys(t.channels).sort(), [...CHANNELS].sort(), `canaux du sujet ${t.topic}`);
             for (const c of CHANNELS) {
                 assert.equal(t.channels[c].label, CHANNEL_LABELS[c], `libellé du canal ${c}`);
@@ -262,7 +271,7 @@ describe('6.4 Préférences : lecture, défauts et indispensables (H1, H2)', () 
     test('partenaire : « Activité de vos ventes » en plus ; RPC notification_preferences_get : is_partner', async () => {
         const p = await newPartner('pref-partenaire');
         const topics = topicsOf(await getPrefs(p), 'GET partenaire');
-        assert.deepEqual(Array.from(topics.keys()).sort(), ['AFTER_EVENT', 'EVENT_UPDATES', 'PRO_ACTIVITY', 'REMINDERS', 'SALES_SUMMARY'], 'sujets d’un partenaire (finition 4, signalé : « Après l’événement » et « Résumé du matin » en plus)');
+        assert.deepEqual(Array.from(topics.keys()).sort(), ['AFTER_EVENT', 'EVENT_UPDATES', 'FAVORITES', 'PRO_ACTIVITY', 'REMINDERS', 'SALES_SUMMARY'], 'sujets d’un partenaire (finition 4, signalé : « Après l’événement » et « Résumé du matin » en plus)');
         assert.equal(topics.get('PRO_ACTIVITY')?.label, TOPIC_LABELS.PRO_ACTIVITY);
 
         const forPartner = await service.rpc('notification_preferences_get', { p: { user_id: p.userId } });
@@ -289,6 +298,10 @@ describe('6.4 Préférences : écriture et refus (H1, H2)', () => {
         let topics = topicsOf(await getPrefs(client), 'GET après désactivation');
         assert.equal(topics.get('REMINDERS')?.channels.SMS.enabled, false, 'REMINDERS/SMS désactivé');
         for (const [topic, t] of Array.from(topics.entries())) {
+            if (topic === SINGLE_SWITCH.topic) {
+                assert.equal(t.channels[SINGLE_SWITCH.channel].enabled, false, `${topic} inchangé (coupé sans accord)`);
+                continue;
+            }
             for (const c of CHANNELS) {
                 if (topic === 'REMINDERS' && c === 'SMS') continue;
                 assert.equal(t.channels[c].enabled, false, `${topic}/${c} inchangé (coupé sans accord, lot « Légal B »)`);
@@ -300,6 +313,20 @@ describe('6.4 Préférences : écriture et refus (H1, H2)', () => {
         topics = topicsOf(await getPrefs(client), 'GET après réactivation');
         assert.equal(topics.get('REMINDERS')?.channels.SMS.enabled, true, 'REMINDERS/SMS réactivé');
         assert.deepEqual(await prefRows(client.userId), [{ topic: 'REMINDERS', channel: 'SMS', enabled: true }], 'la ligne passe à enabled = true');
+    });
+
+    test('lot « theme/animation » : « Rappels de mes favoris », un seul interrupteur → les quatre canaux suivent, rien d’autre ne change', async () => {
+        const client = await newBuyer('pref-favoris', { optionalNotifications: false });
+        await setPref(client, SINGLE_SWITCH.topic, SINGLE_SWITCH.channel, true);
+        let topics = topicsOf(await getPrefs(client), 'GET après activation');
+        assert.deepEqual(topics.get(SINGLE_SWITCH.topic)?.channels, { [SINGLE_SWITCH.channel]: { label: SINGLE_SWITCH.label, enabled: true } });
+        assert.deepEqual(await prefRows(client.userId), [...CHANNELS].sort().map((c) => ({ topic: 'FAVORITES', channel: c, enabled: true })),
+            'quatre lignes FAVORITES activées, aucun autre sujet');
+        await setPref(client, SINGLE_SWITCH.topic, SINGLE_SWITCH.channel, false);
+        topics = topicsOf(await getPrefs(client), 'GET après coupure');
+        assert.equal(topics.get(SINGLE_SWITCH.topic)?.channels[SINGLE_SWITCH.channel].enabled, false);
+        assert.deepEqual(await prefRows(client.userId), [...CHANNELS].sort().map((c) => ({ topic: 'FAVORITES', channel: c, enabled: false })),
+            'quatre lignes FAVORITES coupées');
     });
 
     test('sujet inconnu, canal inconnu, valeur non booléenne, indispensable → 400 INVALID_PREFERENCE, aucune écriture', async () => {

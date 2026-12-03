@@ -1392,6 +1392,26 @@ const CATALOG = {
         sms: (d, ctx) => `${SMS_PREFIX}votre offre ${smsVar(text(d, 'plan'), 20)} est terminée. Vos ventes en cours continuent. Renouvelez-la : ${appLink(ctx, '/partner/subscription')}`,
         sample: { ends_at: '2026-12-31T20:00:00Z', days: 0, plan: 'Business' },
     }),
+    // Lot « theme/animation » : rappels des favoris, deux seulement (petite étape : cloche et notification du téléphone, ni
+    // SMS ni e-mail), au client qui a mis l'événement en favori et n'a pas de billet ; un seul geste : la fiche
+    FAVORITE_TOMORROW: define('FAVORITE_TOMORROW', {
+        label: 'Favori : c’est demain', family: 'OPTIONAL', topic: 'FAVORITES', channels: ['IN_APP', 'PUSH'], audience: 'CLIENT', suspendedPolicy: 'BLOCK',
+        inAppType: 'REMINDER', link: eventPath,
+        inApp: (d) => ({
+            title: 'C’est demain',
+            content: `Demain à ${formatTime(iso(d, 'start_at'))} : ${q(text(d, 'title'))}, ${text(d, 'location')}. Vos billets vous attendent.`,
+        }),
+        sample: { ...SAMPLE_EVENT },
+    }),
+    FAVORITE_FEW_LEFT: define('FAVORITE_FEW_LEFT', {
+        label: 'Favori : peu de places', family: 'OPTIONAL', topic: 'FAVORITES', channels: ['IN_APP', 'PUSH'], audience: 'CLIENT', suspendedPolicy: 'BLOCK',
+        inAppType: 'REMINDER', link: eventPath,
+        inApp: (d) => ({
+            title: 'Il reste peu de places',
+            content: `${q(text(d, 'title'))}, ${formatDateTime(iso(d, 'start_at'))} : il reste peu de places. Vos billets vous attendent.`,
+        }),
+        sample: { ...SAMPLE_EVENT },
+    }),
     PAYMENT_SUCCESS: define('PAYMENT_SUCCESS', {
         // Avis phase 2 (2a, B5) : + SMS (abonnement : un seul SMS, celui du paiement, pas celui de SUBSCRIPTION_ACTIVATED ;
         // « confirmé » plutôt que « reçu » : le « ç » est hors GSM-7 et ferait passer le SMS en deux segments)

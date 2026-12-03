@@ -177,6 +177,14 @@ export const TABLES_CLASSEES: readonly TableClassee[] = [
         raison: 'rappels de fin d’essai ou d’offre déjà envoyés (J-7, J-3, fin) pour ne jamais les envoyer deux fois ; aucun montant',
         rapport: R_13A1,
     },
+    // ── Lot « theme/animation » (rappels des favoris) ──
+    {
+        fichier: '20270205000001_ltheme_rappels_favoris.sql',
+        table: 'public.favorite_reminders',
+        argent: false,
+        raison: 'rappels des favoris déjà préparés (« C’est demain », « Il reste peu de places ») pour ne jamais les envoyer deux fois et plafonner à deux par jour ; aucun montant',
+        rapport: 'docs/theme-animation-rapport.md',
+    },
 ];
 
 export const DDL_ARGENT: readonly DdlDeclare[] = [

@@ -64,7 +64,7 @@ const P: Ch = 'PUSH';
 interface RegistryRow {
     type: string;
     family: 'ESSENTIAL' | 'OPTIONAL';
-    topic: 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | null;
+    topic: 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | 'FAVORITES' | null;
     channels: Ch[];
     audience: 'CLIENT' | 'PARTNER' | 'CONTROLLER' | 'ADMIN' | 'ANY';
     suspended_policy: 'BLOCK' | 'ALLOW';
@@ -76,7 +76,7 @@ type Audience = RegistryRow['audience'];
 const ess = (type: string, channels: Ch[], audience: Audience, sus: 'A' | 'B', perm: string | null = null): RegistryRow => ({
     type, family: 'ESSENTIAL', topic: null, channels, audience, suspended_policy: sus === 'A' ? 'ALLOW' : 'BLOCK', sync_only: false, admin_permission: perm,
 });
-const opt = (type: string, topic: 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT', channels: Ch[], audience: Audience): RegistryRow => ({
+const opt = (type: string, topic: 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | 'FAVORITES', channels: Ch[], audience: Audience): RegistryRow => ({
     type, family: 'OPTIONAL', topic, channels, audience, suspended_policy: 'BLOCK', sync_only: false, admin_permission: null,
 });
 const sync = (type: string): RegistryRow => ({
@@ -354,6 +354,9 @@ const EXPECTED_REGISTRY: RegistryRow[] = [
     ess('SUBSCRIPTION_TRIAL_ENDED', [I, S, M, P], 'PARTNER', 'B'),
     ess('SUBSCRIPTION_EXPIRING', [I, S, M, P], 'PARTNER', 'B'),
     ess('SUBSCRIPTION_EXPIRED', [I, S, M, P], 'PARTNER', 'B'),
+    // Lot « theme/animation » (migration 20270205000001) : rappels des favoris, cloche et notification du téléphone (ajout signalé)
+    opt('FAVORITE_TOMORROW', 'FAVORITES', [I, P], 'CLIENT'),
+    opt('FAVORITE_FEW_LEFT', 'FAVORITES', [I, P], 'CLIENT'),
     sync('OTP_ADMIN_PHONE'),
     sync('ORDER_HANDOVER_CODE'), // lot 12a (ajout signalé)
 ];

@@ -92,7 +92,7 @@ interface Ctx { appUrl: string }
 interface CatalogEntry {
     type: string;
     family: 'ESSENTIAL' | 'OPTIONAL';
-    topic: 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | null;
+    topic: 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | 'FAVORITES' | null;
     channels: readonly Ch[];
     audience: string;
     suspendedPolicy: 'BLOCK' | 'ALLOW';
@@ -176,7 +176,7 @@ const P: Ch = 'PUSH';
 interface ExpectedType {
     type: string;
     family: 'ESSENTIAL' | 'OPTIONAL';
-    topic: 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | null;
+    topic: 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | 'FAVORITES' | null;
     channels: Ch[];
     audience: 'CLIENT' | 'PARTNER' | 'CONTROLLER' | 'ADMIN' | 'ANY';
     suspendedPolicy: 'BLOCK' | 'ALLOW';
@@ -194,7 +194,7 @@ type Aud = ExpectedType['audience'];
 function ess(type: string, channels: Ch[], audience: Aud, sus: 'A' | 'B', inAppType: string | null, links: string[] | null, title: string | RegExp | null, perm: string | null = null): ExpectedType {
     return { type, family: 'ESSENTIAL', topic: null, channels, audience, suspendedPolicy: sus === 'A' ? 'ALLOW' : 'BLOCK', syncOnly: false, adminPermission: perm, inAppType, links, title };
 }
-function opt(type: string, topic: 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT', channels: Ch[], audience: Aud, inAppType: string, links: string[], title: string): ExpectedType {
+function opt(type: string, topic: 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | 'FAVORITES', channels: Ch[], audience: Aud, inAppType: string, links: string[], title: string): ExpectedType {
     return { type, family: 'OPTIONAL', topic, channels, audience, suspendedPolicy: 'BLOCK', syncOnly: false, adminPermission: null, inAppType, links, title };
 }
 function sync(type: string): ExpectedType {
@@ -1695,6 +1695,10 @@ function avisPhase2Expected(): ExpectedType[] {
         ess('SUBSCRIPTION_TRIAL_ENDED', [I, S, M, P], 'PARTNER', 'B', 'SUBSCRIPTION', ['/partner/subscription'], 'Votre essai est terminé'),
         ess('SUBSCRIPTION_EXPIRING', [I, S, M, P], 'PARTNER', 'B', 'SUBSCRIPTION', ['/partner/subscription'], 'Votre offre se termine bientôt'),
         ess('SUBSCRIPTION_EXPIRED', [I, S, M, P], 'PARTNER', 'B', 'SUBSCRIPTION', ['/partner/subscription'], 'Votre offre est terminée'),
+        // Lot « theme/animation » (migration 20270205000001, ajout signalé au rapport) : rappels des favoris, petite étape (cloche
+        // et notification du téléphone), lien vers la fiche
+        opt('FAVORITE_TOMORROW', 'FAVORITES', [I, P], 'CLIENT', 'REMINDER', ['/events/:event'], 'C’est demain'),
+        opt('FAVORITE_FEW_LEFT', 'FAVORITES', [I, P], 'CLIENT', 'REMINDER', ['/events/:event'], 'Il reste peu de places'),
     ];
 }
 

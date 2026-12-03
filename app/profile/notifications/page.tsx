@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BellRing, CalendarClock, HeartHandshake, LogIn, Newspaper, ShieldCheck, TrendingUp } from 'lucide-react';
+import { BellRing, CalendarClock, Heart, HeartHandshake, LogIn, Newspaper, ShieldCheck, TrendingUp } from 'lucide-react';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -54,6 +54,8 @@ const EMAIL_UNVERIFIED_HELP = 'Ajoutez et vérifiez une adresse email dans votre
 
 const TOPIC_ICONS: Record<string, React.ElementType> = {
   REMINDERS: CalendarClock,
+  // Lot « theme/animation » : rappels des favoris (un seul interrupteur, servi par la route)
+  FAVORITES: Heart,
   EVENT_UPDATES: BellRing,
   PRO_ACTIVITY: TrendingUp,
   // Finition 4 : merci du lendemain, résumé du matin
