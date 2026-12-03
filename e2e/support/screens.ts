@@ -1123,6 +1123,15 @@ function tabScreen(id: string, titre: string, tab: RegExp): Screen {
     };
 }
 
+/**
+ * Lot « joie/confettis » : relais de l'opérateur posé avant le chargement de /paiement/<id>, comme le fait la fenêtre de
+ * paiement avant d'ouvrir la page de suivi (paiement lancé depuis cet onglet).
+ */
+function setJoyRelay(): void {
+    const m = /^\/paiement\/([0-9a-f-]{36})$/.exec(window.location.pathname);
+    if (m) window.sessionStorage.setItem(`event-village:paiement:${m[1]}`, JSON.stringify({ operator: 'WAVE', opened: true }));
+}
+
 export const SCREENS: readonly Screen[] = [
     // ── Public ──────────────────────────────────────────────────────────────
     {
@@ -2283,14 +2292,15 @@ export const SCREENS: readonly Screen[] = [
     // gerbe en vol est prise dès son départ (paiement-succes-joie-gerbe__<vue>__<thème>.png), puis la gerbe doit s'éteindre
     // seule (canvas ramené à 0 × 0). Minuteries d'une seconde et plus étirées (redirection et message tenus pendant les
     // contrôles). La capture « paiement-succes » (même paiement, sans relais : comme un rechargement) prouve l'absence de fête.
+    // Les captures tournent avec « réduire les animations » (playwright.config.ts) : cet écran demande « sans préférence »
+    // (run 1027 : canvas absent, comme il se doit en mouvement réduit) ; son jumeau paiement-succes-joie-reduit garde le
+    // réglage et prouve qu'il n'y a alors aucun confetti, seulement le message.
     {
         id: 'paiement-succes-joie', titre: 'Paiement — confirmé sous les yeux : explosion de joie (« C’est réservé ! »)', role: 'client', needsIds: true,
         path: (i) => `/paiement/${ids(i).payments.success}`, slowTimers: { minDelayMs: 1000, factor: 100 },
-        beforeLoad: async ({ context }) => {
-            await context.addInitScript(() => {
-                const m = /^\/paiement\/([0-9a-f-]{36})$/.exec(window.location.pathname);
-                if (m) window.sessionStorage.setItem(`event-village:paiement:${m[1]}`, JSON.stringify({ operator: 'WAVE', opened: true }));
-            });
+        beforeLoad: async ({ page, context }) => {
+            await page.emulateMedia({ reducedMotion: 'no-preference' });
+            await context.addInitScript(setJoyRelay);
         },
         ready: async ({ page }) => {
             const burst = page.locator('canvas[data-ev-joie]');
@@ -2305,6 +2315,15 @@ export const SCREENS: readonly Screen[] = [
             await expect(page.locator('[data-ev-joie-message]')).toHaveText('C’est réservé !');
             // gerbe finie : canvas vidé et ramené à 0 × 0 (mémoire rendue), la page de succès reste
             await expect.poll(() => burst.evaluate((c) => (c as HTMLCanvasElement).width), { timeout: 10_000 }).toBe(0);
+        },
+    },
+    {
+        id: 'paiement-succes-joie-reduit', titre: 'Paiement — confirmé sous les yeux, « réduire les animations » : message seul, aucun confetti', role: 'client', needsIds: true,
+        path: (i) => `/paiement/${ids(i).payments.success}`, slowTimers: { minDelayMs: 1000, factor: 100 },
+        beforeLoad: async ({ context }) => { await context.addInitScript(setJoyRelay); },
+        ready: async ({ page }) => {
+            await expect(page.locator('[data-ev-joie-message]')).toHaveText('C’est réservé !', { timeout: 30_000 });
+            await expect(page.locator('canvas[data-ev-joie]')).toHaveCount(0);
         },
     },
     {
