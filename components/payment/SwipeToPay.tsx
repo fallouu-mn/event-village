@@ -49,7 +49,10 @@ export interface SwipeToPayProps {
     disabledReason?: string | null;
     /** Le dernier essai n'a pas abouti (message affiché par l'écran) : invitation courte à recommencer. */
     failed?: boolean;
-    /** Dans une fenêtre qui défile : barre collée en bas, au-dessus de la zone sûre du téléphone. */
+    /**
+     * Dans une fenêtre qui défile (corps de Modal, marge p-4 / sm:p-6) : barre collée au bord bas, au-dessus de la zone sûre.
+     * Chromium colle un élément `sticky` au bord intérieur de la marge : décalage négatif égal à la marge (run 1018).
+     */
     sticky?: boolean;
     className?: string;
 }
@@ -260,7 +263,7 @@ export function SwipeToPay({
             data-testid="glisser-payer"
             className={cn(
                 sticky &&
-                    'sticky bottom-0 z-10 -mx-4 -mb-4 border-t border-border bg-popover px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6',
+                    'sticky -bottom-4 z-10 -mx-4 -mb-4 border-t border-border bg-popover px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6',
                 className,
             )}
         >
