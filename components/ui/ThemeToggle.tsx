@@ -67,7 +67,7 @@ export const ThemeToggle: React.FC<{ className?: string }> = ({ className }) => 
         <svg className="ev-theme-icon" width="22" height="22" viewBox="0 0 24 24" focusable="false">
           <mask id={maskId}>
             <rect width="24" height="24" fill="white" />
-            <circle className="ev-theme-shadow" cx="17" cy="7" r="8" fill="black" />
+            <circle className="ev-theme-shadow" cx="15.5" cy="8.5" r="8.5" fill="black" />
           </mask>
           <g mask={`url(#${maskId})`}>
             <circle className="ev-theme-core" cx="12" cy="12" r="4.5" fill="currentColor" />

@@ -16,7 +16,7 @@ test.describe.configure({ mode: 'serial' });
 
 const PHONE = { width: 390, height: 844 } as const;
 /** Disque d'ombre en mode clair : hors du dessin (app/globals.css, .ev-theme-shadow) ; en mode sombre : posé sur le soleil. */
-const SHADOW_LIGHT = 'matrix(1, 0, 0, 1, 9, -9)';
+const SHADOW_LIGHT = 'matrix(1, 0, 0, 1, 10, -10)';
 const SHADOW_DARK = ['none', 'matrix(1, 0, 0, 1, 0, 0)'];
 const NAME: Record<ThemeKey, string> = {
     clair: 'Mode d\'affichage : passer en mode sombre',

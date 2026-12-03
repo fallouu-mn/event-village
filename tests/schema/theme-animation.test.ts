@@ -37,7 +37,7 @@ describe('lot « theme/animation » — A. bouton « Mode d’affichage »', () 
         assert.doesNotMatch(html, /aria-pressed|title=/, 'aucun attribut qui dépendrait du mode');
         assert.doesNotMatch(src, /useState|useEffect|mounted|suppressHydrationWarning|resolvedTheme/, 'aucun état lu après le montage');
         // Clair : ombre hors du soleil ; sombre : ombre posée (croissant), disque agrandi, rayons rentrés
-        assert.match(css, /\.ev-theme-shadow \{\s*transform: translate\(9px, -9px\);\s*\}/);
+        assert.match(css, /\.ev-theme-shadow \{\s*transform: translate\(10px, -10px\);\s*\}/);
         assert.match(css, /html\.dark \.ev-theme-shadow \{\s*transform: none;\s*\}/);
         assert.match(css, /html\.dark \.ev-theme-core \{\s*transform: scale\(2\);\s*\}/);
         assert.match(css, /html\.dark \.ev-theme-rays \{\s*transform: rotate\(90deg\) scale\(0\.3\);\s*opacity: 0;\s*\}/);
