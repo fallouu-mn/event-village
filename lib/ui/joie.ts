@@ -77,6 +77,17 @@ export function withoutCelebrationParam(path: string): string {
     return `${pathname}${params.length > 0 ? `?${params.join('&')}` : ''}${hash !== undefined ? `#${hash}` : ''}`;
 }
 
+/**
+ * Place de la pastille (px depuis le haut de l'écran) sous un repère de la page (sur /paiement : le titre « Paiement
+ * confirmé », pour que le rond vert « confirmé » reste visible) : 12 px sous son bas. Repère absent, sorti par le haut, ou
+ * trop bas pour laisser la pastille à l'écran : null (place par défaut, en haut de l'écran).
+ */
+export function joyMessageTop(anchorBottom: number | null, viewportHeight: number): number | null {
+    if (anchorBottom === null || !Number.isFinite(anchorBottom) || anchorBottom < 0) return null;
+    const top = Math.round(anchorBottom + 12);
+    return top + 120 > viewportHeight ? null : top;
+}
+
 export function joySeen(paymentId: string): boolean {
     try {
         return window.sessionStorage.getItem(JOY_SEEN_PREFIX + paymentId) === '1';

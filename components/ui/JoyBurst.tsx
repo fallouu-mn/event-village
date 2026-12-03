@@ -23,6 +23,7 @@ import {
   JOY_EDGE,
   JOY_MESSAGE_MS,
   createJoyPieces,
+  joyMessageTop,
   joyOpacity,
   prefersReducedMotion,
   stepJoyPiece,
@@ -37,13 +38,18 @@ const FILL: Record<JoyColor, string> = Object.fromEntries(
 const EDGE = `rgba(${JOY_EDGE.join(', ')})`;
 const MESSAGE_FADE_MS = 300;
 
-export function JoyBurst({ message, onDone }: { message: string; onDone: () => void }) {
+/**
+ * `anchorId` : repère de la page sous lequel poser la pastille (sur /paiement : le titre, le rond vert « confirmé » au-dessus
+ * reste visible) ; sans repère utilisable, la pastille reste en haut de l'écran.
+ */
+export function JoyBurst({ message, onDone, anchorId }: { message: string; onDone: () => void; anchorId?: string }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
   const [reduced] = useState(prefersReducedMotion);
   const [spoken, setSpoken] = useState('');
   const [shown, setShown] = useState(false);
+  const [top, setTop] = useState<number | null>(null);
 
   useEffect(() => {
     let frame = 0;
@@ -88,6 +94,10 @@ export function JoyBurst({ message, onDone }: { message: string; onDone: () => v
     lightVibration();
     // Zone status d'abord vide, texte ensuite : l'annonce part même quand la zone vient d'apparaître.
     timers.push(window.setTimeout(() => {
+      if (anchorId) {
+        const anchor = document.getElementById(anchorId);
+        setTop(joyMessageTop(anchor ? anchor.getBoundingClientRect().bottom : null, window.innerHeight));
+      }
       setSpoken(message);
       setShown(true);
     }, 60));
@@ -146,7 +156,7 @@ export function JoyBurst({ message, onDone }: { message: string; onDone: () => v
       window.removeEventListener('keydown', stopNow, true);
       document.removeEventListener('visibilitychange', onHidden);
     };
-  }, [message, reduced]);
+  }, [message, reduced, anchorId]);
 
   return (
     <>
@@ -158,7 +168,10 @@ export function JoyBurst({ message, onDone }: { message: string; onDone: () => v
           className="pointer-events-none fixed inset-0 z-[60] h-full w-full"
         />
       )}
-      <div className="pointer-events-none fixed inset-x-0 top-[max(5rem,18vh)] z-[61] flex justify-center px-4">
+      <div
+        className={`pointer-events-none fixed inset-x-0 z-[61] flex justify-center px-4 ${top === null ? 'top-[max(5rem,18vh)]' : ''}`}
+        style={top === null ? undefined : { top }}
+      >
         <p
           role="status"
           aria-live="polite"

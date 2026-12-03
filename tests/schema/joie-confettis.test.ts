@@ -23,6 +23,7 @@ import {
     createJoyPieces,
     joyKindOf,
     joyMessage,
+    joyMessageTop,
     joyOpacity,
     joyPieceCount,
     joySeen,
@@ -138,7 +139,8 @@ describe('1. une seule fois, au succès confirmé', () => {
         assert.match(src, /shouldCelebrate\(\{\s*status: payment\.status,\s*sawPending: sawPendingRef\.current,\s*startedHere: startedHereRef\.current,\s*alreadyCelebrated: joySeen\(id\),\s*\}\)/);
         assert.match(src, /if \(!decision\) return;\s*markJoySeen\(id\);\s*setJoy\(joyMessage\(joyKindOf\(payment\.targetType, payment\.tableBookingId !== null\)\)\);/);
         assert.match(src, /if \(id && payment && payment\.status !== 'PENDING'\) clearPaymentHandoff\(id\);/, 'relais effacé : un rechargement ne le revoit pas');
-        assert.match(src, /\{joy && <JoyBurst message=\{joy\} onDone=\{endJoy\} \/>\}/);
+        assert.match(src, /\{joy && <JoyBurst message=\{joy\} onDone=\{endJoy\} anchorId="payment-status-title" \/>\}/);
+        assert.match(src, /<h1 id="payment-status-title"/, 'repère : le titre « Paiement confirmé »');
         // Mes billets ne rejoue pas la fête après la page de suivi, ni pour un paiement rouvert plus tard
         assert.match(src, /const successUrl = withoutCelebrationParam\(payment\?\.successUrl \?\? '\/tickets'\);/);
     });
@@ -191,7 +193,7 @@ describe('3. jamais d’attente, fin propre', () => {
     test('calque sans pointeur ; un toucher n’importe où arrête tout sans rien empêcher', () => {
         const src = code(BURST);
         assert.match(src, /className="pointer-events-none fixed inset-0 z-\[60\] h-full w-full"/);
-        assert.match(src, /className="pointer-events-none fixed inset-x-0/);
+        assert.match(src, /className=\{`pointer-events-none fixed inset-x-0 z-\[61\]/, 'pastille : calque sans pointeur');
         assert.match(src, /window\.addEventListener\('pointerdown', stopNow, \{ capture: true, passive: true \}\);/);
         assert.doesNotMatch(src, /preventDefault|stopPropagation/);
     });
@@ -269,6 +271,19 @@ describe('5. légèreté', () => {
         const pkg = read('package.json');
         assert.doesNotMatch(pkg, /confetti|lottie|framer-motion|gsap/i);
         for (const f of [BURST, 'lib/ui/joie.ts']) assert.doesNotMatch(code(f), /\binfinite\b|setInterval/, f);
+    });
+});
+
+describe('7. place de la pastille', () => {
+    test('sous le titre (12 px), jamais hors de l’écran ; sans repère utilisable, en haut', () => {
+        assert.equal(joyMessageTop(300, 844), 312);
+        assert.equal(joyMessageTop(300.4, 844), 312);
+        assert.equal(joyMessageTop(null, 844), null);
+        assert.equal(joyMessageTop(-20, 844), null, 'titre sorti par le haut');
+        assert.equal(joyMessageTop(760, 844), null, 'trop bas : la pastille ne tiendrait pas');
+        const src = code(BURST);
+        assert.match(src, /setTop\(joyMessageTop\(anchor \? anchor\.getBoundingClientRect\(\)\.bottom : null, window\.innerHeight\)\)/);
+        assert.match(src, /style=\{top === null \? undefined : \{ top \}\}/);
     });
 });
 

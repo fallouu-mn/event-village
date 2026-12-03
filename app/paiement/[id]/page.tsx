@@ -1123,7 +1123,8 @@ export default function PaymentStatusPage(props: { params: Promise<{ id: string 
         isLoading={isCancelling}
       />
 
-      {joy && <JoyBurst message={joy} onDone={endJoy} />}
+      {/* Pastille sous le titre : le rond vert « confirmé » reste visible (demande de Fallou du 03/12) */}
+      {joy && <JoyBurst message={joy} onDone={endJoy} anchorId="payment-status-title" />}
     </>
   );
 }

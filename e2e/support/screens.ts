@@ -1127,6 +1127,15 @@ function tabScreen(id: string, titre: string, tab: RegExp): Screen {
  * Lot « joie/confettis » : relais de l'opérateur posé avant le chargement de /paiement/<id>, comme le fait la fenêtre de
  * paiement avant d'ouvrir la page de suivi (paiement lancé depuis cet onglet).
  */
+/** Pastille de la fête sous le titre « Paiement confirmé » : le rond vert « confirmé », au-dessus du titre, reste visible. */
+async function expectJoyPillBelowTitle(page: Page): Promise<void> {
+    const pill = await page.locator('[data-ev-joie-message]').boundingBox();
+    const title = await page.locator('#payment-status-title').boundingBox();
+    expect(pill, 'pastille de la fête').not.toBeNull();
+    expect(title, 'titre « Paiement confirmé »').not.toBeNull();
+    expect(pill!.y, `pastille (haut ${pill!.y}) sous le titre (bas ${title!.y + title!.height})`).toBeGreaterThanOrEqual(title!.y + title!.height);
+}
+
 function setJoyRelay(): void {
     const m = /^\/paiement\/([0-9a-f-]{36})$/.exec(window.location.pathname);
     if (m) window.sessionStorage.setItem(`event-village:paiement:${m[1]}`, JSON.stringify({ operator: 'WAVE', opened: true }));
@@ -2313,6 +2322,7 @@ export const SCREENS: readonly Screen[] = [
             await page.screenshot({ path: path.join(CAPTURES_DIR, `paiement-succes-joie-gerbe__${vue}__${theme}.png`), caret: 'hide', scale: 'device' });
             await expect(page.locator('#payment-status-title')).toHaveText(/paiement confirmé/i);
             await expect(page.locator('[data-ev-joie-message]')).toHaveText('C’est réservé !');
+            await expectJoyPillBelowTitle(page);
             // gerbe finie : canvas vidé et ramené à 0 × 0 (mémoire rendue), la page de succès reste
             await expect.poll(() => burst.evaluate((c) => (c as HTMLCanvasElement).width), { timeout: 10_000 }).toBe(0);
         },
@@ -2324,6 +2334,7 @@ export const SCREENS: readonly Screen[] = [
         ready: async ({ page }) => {
             await expect(page.locator('[data-ev-joie-message]')).toHaveText('C’est réservé !', { timeout: 30_000 });
             await expect(page.locator('canvas[data-ev-joie]')).toHaveCount(0);
+            await expectJoyPillBelowTitle(page);
         },
     },
     {
