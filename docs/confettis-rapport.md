@@ -42,7 +42,18 @@ aucun fichier du lot 13b touché. Pas de fusion sans feu vert de Fallou.
   - e2e : les 4 captures `paiement-succes-joie` attendaient le canvas, mais `playwright.config.ts` capture en « réduire les animations » : aucun confetti, comme il se doit. Corrigé : cet écran demande « sans préférence » (`page.emulateMedia`) ; écran jumeau `paiement-succes-joie-reduit` (message seul, canvas absent).
   - Le reste était vert : 712 suites sur 713, 783 tests e2e, responsive vert ; budgets JS tous OK (`/tickets` 206 795 o pour 216 327, `/events/[id]` 191 363 pour 200 991, `/` 183 833 pour 192 591) ; mesure mobile en cours de tours au moment de l'échec.
 - Run rapide **1028** (d899805c5) : **vert** — typecheck, lint, 9 suites (dont `cvf2b-6-deconnexion`, `joie-confettis`, `securite-deconnexion`).
-- Second run complet (écart à la consigne « un seul run complet », dû au rouge du 1027) : _(à compléter)_
+- Run complet **1029** (8c17c3d32) : **vert** (second run complet, écart à la consigne « un seul », dû au rouge du 1027) — 713 suites sur 713, e2e 791 tests verts (dont les 12 captures nouvelles), responsive vert, aucune erreur d'hydratation (418) relevée.
+- **Budgets JS** (1029), aucun relevé : `/` 183 830 o (budget 192 591), `/events/[id]` 191 360 (200 991), `/tickets` 206 792 (216 327), `/controller/scanner` 191 061 (200 702), `/billet/hors-ligne` 181 331 (190 972), `/explore` 193 680 (203 000). L'effet est un morceau à part, hors du premier affichage.
+- **Mesure mobile** (1029, médiane de 5) : accueil **92**, fiche **92**, Mes billets **93** (seuil 90).
+
+## Captures (run 1029, `ci-results/runs/1029-47132035385/captures/`, copies dans `docs/captures-confettis/`)
+
+- `paiement-succes-joie-gerbe__mobile__clair.png`, `…__mobile__sombre.png`, `…__ordinateur__clair.png` : la gerbe en vol, au-dessus de « Paiement confirmé », message « C’est réservé ! ».
+- `paiement-succes-joie__mobile__clair.png` : après la gerbe (canvas vidé), le message seul ; la page reste utilisable.
+- `paiement-succes-joie-reduit__mobile__sombre.png` : « réduire les animations » : aucun confetti, le message seul.
+- `paiement-succes__mobile__clair.png` : même paiement rouvert sans l'avoir vu se confirmer (comme un rechargement) : aucune fête.
+- `mes-billets-fete__mobile__clair.png` : Mes billets après une réservation (billet gratuit) : « C’est réservé ! », billets visibles dessous (le rose est le masque des captures sur le QR).
+- Remarque de relecture : pendant 2,6 s, la pastille recouvre le rond vert « confirmé » de la carte (le titre, les étapes et le bouton restent visibles). Acceptable pour moi ; si Fallou préfère, la pastille peut descendre sous le titre.
 
 ## Trois idées
 
