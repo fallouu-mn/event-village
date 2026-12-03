@@ -28,7 +28,8 @@ import { registerClientFlow } from './terrain-helpers';
 import { GET as consentGet, PUT as consentPut } from '../../app/api/notifications/consent/route';
 
 type Row = Record<string, unknown>;
-const TOPICS = ['REMINDERS', 'EVENT_UPDATES', 'AFTER_EVENT', 'PRO_ACTIVITY', 'SALES_SUMMARY'];
+// Lot « theme/animation » (ajout signalé) : l'accord règle aussi « Rappels de mes favoris »
+const TOPICS = ['REMINDERS', 'EVENT_UPDATES', 'AFTER_EVENT', 'PRO_ACTIVITY', 'SALES_SUMMARY', 'FAVORITES'];
 const CHANNELS = ['IN_APP', 'SMS', 'EMAIL', 'PUSH'];
 
 async function prefEnabled(userId: string, topic: string, channel: string): Promise<boolean> {

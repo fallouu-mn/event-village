@@ -15,6 +15,8 @@ export const dynamic = 'force-dynamic';
  *   Lot 9 bis (R14, B71) : un changement de date ou de lieu est indispensable (registre M03) ; le sujet
  *   EVENT_UPDATES ne règle plus que la suspension et la reprise. Lot « Avis », phase 2 (B13, décision D5 du 27/11) : la
  *   suspension devient indispensable ; EVENT_UPDATES ne règle plus que la reprise.
+ * Lot « theme/animation » : « Rappels de mes favoris » (FAVORITES) n'a qu'un interrupteur : servi avec un seul canal
+ *   (IN_APP, activé si la cloche ou le téléphone l'est) ; un PUT sur ce sujet règle ses quatre canaux ensemble (RPC).
  * PUT { topic, channel, enabled } : un sujet optionnel et un canal ; tout autre sujet (indispensable,
  *   inconnu), canal inconnu ou valeur non booléenne → 400 INVALID_PREFERENCE, sans écriture.
  * Compte ACTIF ou EN_ATTENTE ; suspendu → 403 ; sans session → 401. Écritures par la RPC
@@ -25,7 +27,11 @@ export const dynamic = 'force-dynamic';
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
 // Finition 4 : AFTER_EVENT (merci du lendemain) et SALES_SUMMARY (résumé du matin, partenaires seulement)
-const TOPICS = ['REMINDERS', 'EVENT_UPDATES', 'AFTER_EVENT', 'PRO_ACTIVITY', 'SALES_SUMMARY'] as const;
+// Lot « theme/animation » : FAVORITES (rappels des favoris), un seul interrupteur
+const TOPICS = ['REMINDERS', 'FAVORITES', 'EVENT_UPDATES', 'AFTER_EVENT', 'PRO_ACTIVITY', 'SALES_SUMMARY'] as const;
+/** Sujets à un seul interrupteur : ses quatre canaux suivent ensemble. */
+const SINGLE_SWITCH_TOPICS: readonly Topic[] = ['FAVORITES'];
+const SINGLE_SWITCH_LABEL = 'Cloche et notification du téléphone';
 /** Sujets présentés aux seuls partenaires. */
 const PARTNER_TOPICS: readonly Topic[] = ['PRO_ACTIVITY', 'SALES_SUMMARY'];
 type Topic = (typeof TOPICS)[number];
@@ -36,6 +42,10 @@ const TOPIC_TEXT: Record<Topic, { label: string; description: string }> = {
     REMINDERS: {
         label: 'Rappels avant l’événement',
         description: 'La veille et quelques heures avant le début d’un événement dont vous avez un billet (et, pour un contrôleur, la veille de chaque affectation).',
+    },
+    FAVORITES: {
+        label: 'Rappels de mes favoris',
+        description: 'Deux rappels au plus pour un événement mis en favori, si vous n’avez pas encore de billet : la veille au soir, et quand il reste peu de places. Jamais plus de deux par jour, rien la nuit.',
     },
     // Lot « Avis », phase 2 (B13) : la suspension est toujours envoyée (indispensable) ; ce sujet ne règle plus que la reprise
     EVENT_UPDATES: {
@@ -130,6 +140,16 @@ export async function GET(req: NextRequest) {
         const topic = t.topic as Topic;
         if (PARTNER_TOPICS.includes(topic) && !isPartner) continue;
         const channels = [];
+        if (SINGLE_SWITCH_TOPICS.includes(topic)) {
+            const inApp = t.channels?.IN_APP;
+            const push = t.channels?.PUSH;
+            if (typeof inApp !== 'boolean' || typeof push !== 'boolean') {
+                return unavailable('état de canal illisible', `${topic} = ${JSON.stringify(t.channels)}`);
+            }
+            channels.push({ channel: 'IN_APP' as Channel, label: SINGLE_SWITCH_LABEL, enabled: inApp || push });
+            topics.push({ topic, label: TOPIC_TEXT[topic].label, description: TOPIC_TEXT[topic].description, channels });
+            continue;
+        }
         for (const c of CHANNELS) {
             const enabled = t.channels?.[c];
             if (typeof enabled !== 'boolean') {

@@ -43,7 +43,8 @@ export const CHANNELS: readonly Channel[] = ['IN_APP', 'SMS', 'EMAIL', 'PUSH'];
 
 export type Family = 'ESSENTIAL' | 'OPTIONAL';
 /** Finition 4 : SALES_SUMMARY (résumé du matin des ventes, partenaires), AFTER_EVENT (merci du lendemain). */
-export type Topic = 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT';
+// Lot « theme/animation » : FAVORITES, « Rappels de mes favoris » (un seul interrupteur)
+export type Topic = 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | 'FAVORITES';
 /** Finition 4 : DEFER = non urgent, SMS et push de la nuit reportés à sa fin ; SEND = urgent. */
 export type NightPolicy = 'SEND' | 'DEFER';
 export type Audience = 'CLIENT' | 'PARTNER' | 'CONTROLLER' | 'ADMIN' | 'ANY';
@@ -174,6 +175,9 @@ export interface TemplateData {
     SUBSCRIPTION_TRIAL_ENDED: { ends_at: string; days?: number };
     SUBSCRIPTION_EXPIRING: { ends_at: string; days: number; plan: string };
     SUBSCRIPTION_EXPIRED: { ends_at: string; days?: number; plan: string };
+    // Lot « theme/animation » : rappels des favoris (cloche et notification du téléphone)
+    FAVORITE_TOMORROW: EventData;
+    FAVORITE_FEW_LEFT: EventData;
     PAYMENT_SUCCESS: { payment_id: string; amount: number; payment_target?: string };
     // Lot 10a : données de hall_notif_data (réservation de salle), plus les champs propres à chaque avis
     HALL_RESERVATION_REQUESTED: HallReservationData;

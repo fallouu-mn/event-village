@@ -320,4 +320,6 @@ export const MANIFESTE_MIGRATIONS: Readonly<Record<string, string>> = {
     '20270125000004_l13a1_rappels_admin.sql': 'e7feb8273809d8ff79d51eb25eb3bff04873a405de61c818be705ef65cb00718',
     '20270126000001_l13a1cv_essais.sql': '3e516b301610f782777f5f508c3ff0f0b50a096ec45e8fd76f4c36c2da17c823',
     '20270126000002_l13a1cv_recu.sql': '7c69cddb9731f9cac03e1b4323fd7538c8a96ce339f2bf1be71bd8706aa36407',
+    // Petit lot « theme/animation » (bouton clair / sombre animé, rappels des favoris ; fusion du 03/12/2026)
+    '20270205000001_ltheme_rappels_favoris.sql': 'bf4efc9fe27e7ce2080dcf4e06bc044b85281dce71a32e9161ab052ed096a206',
 };

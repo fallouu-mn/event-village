@@ -176,4 +176,29 @@ export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
         raison: 'sans réglage enregistré, un sujet facultatif est coupé (accord exigé : case de l’inscription ou réglage du profil) ; les réglages enregistrés des comptes existants sont gardés',
         rapport: 'docs/legal-b-rapport.md',
     },
+    // ── Lot « theme/animation » (rappels des favoris : sujet FAVORITES) ──
+    {
+        fichier: '20270205000001_ltheme_rappels_favoris.sql',
+        fonction: 'public.notification_preferences_get',
+        ligneOrigine: "FROM (VALUES ('REMINDERS', 1), ('EVENT_UPDATES', 2), ('AFTER_EVENT', 3), ('PRO_ACTIVITY', 4), ('SALES_SUMMARY', 5)) AS t(topic, ord);",
+        nouvelleLigne: "FROM (VALUES ('REMINDERS', 1), ('FAVORITES', 2), ('EVENT_UPDATES', 3), ('AFTER_EVENT', 4), ('PRO_ACTIVITY', 5), ('SALES_SUMMARY', 6)) AS t(topic, ord);",
+        raison: 'le sujet « Rappels de mes favoris » est lu en deuxième place, après les rappels avant l’événement ; les autres sujets gardent leur ordre',
+        rapport: 'docs/theme-animation-rapport.md',
+    },
+    {
+        fichier: '20270205000001_ltheme_rappels_favoris.sql',
+        fonction: 'public.notification_preference_set',
+        ligneOrigine: "IF v_topic IS NULL OR v_topic NOT IN ('REMINDERS', 'EVENT_UPDATES', 'PRO_ACTIVITY', 'SALES_SUMMARY', 'AFTER_EVENT')",
+        nouvelleLigne: "IF v_topic IS NULL OR v_topic NOT IN ('REMINDERS', 'EVENT_UPDATES', 'PRO_ACTIVITY', 'SALES_SUMMARY', 'AFTER_EVENT', 'FAVORITES')",
+        raison: 'le sujet « Rappels de mes favoris » se règle comme les autres sujets facultatifs (un seul interrupteur : les quatre canaux suivent)',
+        rapport: 'docs/theme-animation-rapport.md',
+    },
+    {
+        fichier: '20270205000001_ltheme_rappels_favoris.sql',
+        fonction: 'public.notif_optional_consent_set',
+        ligneOrigine: "FROM (VALUES ('REMINDERS'), ('EVENT_UPDATES'), ('AFTER_EVENT'), ('PRO_ACTIVITY'), ('SALES_SUMMARY')) AS t(topic)",
+        nouvelleLigne: "FROM (VALUES ('REMINDERS'), ('EVENT_UPDATES'), ('AFTER_EVENT'), ('PRO_ACTIVITY'), ('SALES_SUMMARY'), ('FAVORITES')) AS t(topic)",
+        raison: 'l’accord pour les avis facultatifs active (ou coupe) aussi les rappels des favoris, comme tout sujet facultatif (lot « Légal B »)',
+        rapport: 'docs/theme-animation-rapport.md',
+    },
 ];

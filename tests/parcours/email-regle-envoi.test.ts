@@ -259,7 +259,9 @@ const OPTIONAL_WITH_EMAIL = ['EVENT_SUSPENDED_HOLDER', 'EVENT_REACTIVATED_HOLDER
  * Lot « Avis », phase 2 (B14, exception signalée au rapport) : ventes groupées de l'organisatrice (NEW_ORDER), notification du
  * téléphone toutes les 15 minutes au plus, sans email (un email toutes les 15 minutes serait de trop ; finition 4, point 2).
  */
-const G50_EXCLUDED = new Set(['NEW_ORDER']);
+// Lot « theme/animation » (exception signalée au rapport) : rappels des favoris, petite étape de la règle du 27/11 (cloche et
+// notification du téléphone, ni SMS ni e-mail : consigne du lot)
+const G50_EXCLUDED = new Set(['NEW_ORDER', 'FAVORITE_TOMORROW', 'FAVORITE_FEW_LEFT']);
 
 /** Préférence posée par la route, comme l'écran (200 exigé). */
 async function setPreference(user: Buyer, topic: string, channel: string, enabled: boolean): Promise<void> {
