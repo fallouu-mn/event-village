@@ -8,14 +8,20 @@
  * expiré ou remboursé. Billet gratuit réservé : la fête joue aussi, sur Mes billets (?fete=1, paramètre retiré ensuite).
  */
 
+import { HANDOFF_PREFIX } from '@/lib/payments/payment-handoff-purge';
+
 /** Durée totale des confettis (gerbe, retombée, disparition). */
 export const JOY_DURATION_MS = 1_500;
 /** Le message reste un peu après les confettis, puis s'efface. */
 export const JOY_MESSAGE_MS = 2_600;
 /** Au plus 120 confettis (téléphone Android modeste : 60 images par seconde visées). */
 export const JOY_MAX_PIECES = 120;
-/** Préfixe de la marque « fête déjà jouée » (mémoire de l'onglet, un par paiement). */
-export const JOY_SEEN_PREFIX = 'ev:joie:';
+/**
+ * Préfixe de la marque « fête déjà jouée » (mémoire de l'onglet, un par paiement). Identifiant d'un paiement du compte :
+ * rangé sous le préfixe des liens de paiement, effacé avec eux à la déconnexion (clearPaymentHandoffs, AuthProvider).
+ * Aucune collision avec un lien de paiement (« event-village:paiement:<uuid> »).
+ */
+export const JOY_SEEN_PREFIX = `${HANDOFF_PREFIX}joie:`;
 
 export type JoyKind = 'billets' | 'billet-gratuit' | 'salle' | 'commande' | 'table' | 'abonnement';
 

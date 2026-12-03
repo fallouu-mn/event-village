@@ -632,6 +632,9 @@ describe('13. inventaire des stockages du navigateur', () => {
             // Design 1e (point 3) : barre latérale des espaces pro repliée sur cet appareil, valeur fixe « replie », sans
             // identifiant ni donnée du compte (comme le thème) ; classée ici à la relecture du run 526
             'components/layout/ProSidebar.tsx': { what: 'barre latérale repliée sur cet appareil, valeur fixe sans donnée du compte (localStorage)', compte: false, purge: null },
+            // Lot « joie/confettis » : marque « fête déjà jouée » d'un paiement du compte (sessionStorage
+            // « event-village:paiement:joie: », même préfixe que les liens de paiement), effacée avec eux
+            'lib/ui/joie.ts': { what: 'marque « fête déjà jouée » pour un paiement du compte (sessionStorage « event-village:paiement:joie: »)', compte: true, purge: 'clearPaymentHandoffs' },
         };
         const writers = [...src].filter(([, s]) => /\b(?:localStorage|sessionStorage)\b/.test(s) && /\.setItem\(/.test(s)).map(([f]) => f);
         const unknown = writers.filter((f) => !(f in known));

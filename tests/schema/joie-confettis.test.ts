@@ -148,6 +148,21 @@ describe('1. une seule fois, au succès confirmé', () => {
         assert.match(src, /get\('fete'\) === '1'\) \{\s*setCelebrate\(true\);\s*dropCelebrationParam\(\);\s*\}/);
     });
 
+    test('marque effacée à la déconnexion avec les liens de paiement (même préfixe, purge d’AuthProvider)', async () => {
+        const { HANDOFF_PREFIX, clearPaymentHandoffs } = await import('../../lib/payments/payment-handoff-purge');
+        assert.equal(JOY_SEEN_PREFIX, `${HANDOFF_PREFIX}joie:`);
+        const { store } = fakeWindow();
+        const w = (globalThis as unknown as { window: { sessionStorage: Record<string, unknown> } }).window;
+        Object.defineProperty(w.sessionStorage, 'length', { get: () => store.size });
+        w.sessionStorage.key = (i: number) => [...store.keys()][i] ?? null;
+        markJoySeen('p9');
+        store.set('autre', 'x');
+        assert.equal(joySeen('p9'), true);
+        clearPaymentHandoffs();
+        assert.equal(joySeen('p9'), false);
+        assert.deepEqual([...store.keys()], ['autre']);
+    });
+
     test('destination sans ?fete=1, le reste intact', () => {
         assert.equal(withoutCelebrationParam('/tickets?tab=a-venir&fete=1'), '/tickets?tab=a-venir');
         assert.equal(withoutCelebrationParam('/tickets?fete=1'), '/tickets');
