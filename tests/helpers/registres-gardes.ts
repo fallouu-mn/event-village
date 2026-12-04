@@ -55,6 +55,9 @@ const R_LLB = 'docs/legal-b-rapport.md';
 const L13A1_OFFRES = '20270125000001_l13a1_offres.sql';
 const L13A1_ABONNEMENTS = '20270125000002_l13a1_abonnements.sql';
 const R_13A1 = 'docs/lot13a1-rapport.md';
+const L13B_MISE = '20270206000002_l13b_mise_en_avant.sql';
+const L13B_DIFFUSION = '20270206000003_l13b_diffusion_admin.sql';
+const R_13B = 'docs/lot13b-rapport.md';
 
 export const REDEFINITIONS_ARGENT: readonly RedefinitionArgent[] = [
     // ── Lot 13c-1 (parrainage des prestataires), inscrites par le lot 13-0 bis (décision 4 : même par ajouts seuls) ──
@@ -69,6 +72,21 @@ export const REDEFINITIONS_ARGENT: readonly RedefinitionArgent[] = [
         fonction: 'public.fin_referral_on_refund',
         raison: 'remboursement des commissions des deux côtés dans l’ordre de priorité du calcul, côté recopié sur chaque ligne de remplacement et de régularisation (registre des recopies : cinq lignes)',
         rapport: R_13C1,
+    },
+    // ── Lot 13b (mise en avant payante) ──
+    {
+        fichier: L13B_MISE,
+        fonction: 'public.promotion_payment_start',
+        source: 'public.subscription_payment_start',
+        raison: 'création du paiement de la mise en avant sur le modèle de l’abonnement : clé d’écran, un paiement en attente par fiche, montant affiché comparé, jours retenus sous verrou, ni fiche vendeuse ni reversement',
+        rapport: R_13B,
+    },
+    // ── Contre-vérification du lot 13b (décision de Fallou du 04/12) ──
+    {
+        fichier: '20270207000002_l13bcv_indisponible.sql',
+        fonction: 'public.promotion_payment_confirm',
+        raison: 'ajout seul : paiement reçu quand l’événement n’est plus disponible (annulé, retiré, commencé) remboursé en entier comme une place plus libre, commande jamais activée',
+        rapport: 'docs/audit-13b.md',
     },
 ];
 
@@ -184,6 +202,49 @@ export const TABLES_CLASSEES: readonly TableClassee[] = [
         argent: false,
         raison: 'rappels des favoris déjà préparés (« C’est demain », « Il reste peu de places ») pour ne jamais les envoyer deux fois et plafonner à deux par jour ; aucun montant',
         rapport: 'docs/theme-animation-rapport.md',
+    },
+    // ── Lot 13b (mise en avant payante) ──
+    {
+        fichier: L13B_MISE,
+        table: 'public.promotion_plans',
+        argent: true,
+        raison: 'forfaits de mise en avant (durée et prix en francs entiers) : le prix y est lu pour créer chaque paiement, comme subscription_plans',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        table: 'public.promotion_orders',
+        argent: true,
+        raison: 'commandes de mise en avant : prix figé, montant payé, paiement lié, état (en attente, active, remboursée) ; activées seulement sur un paiement confirmé',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        table: 'public.promotion_settings',
+        argent: false,
+        raison: 'nombre d’emplacements payants simultanés réglé par le super-administrateur ; aucun montant',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        table: 'public.promotion_admin_actions',
+        argent: false,
+        raison: 'journal des décisions du super-administrateur (prix d’un forfait avant et après, emplacements, mise en avant offerte, prolongation) avec motif ; n’écrit aucun solde',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        table: 'public.promotion_days',
+        argent: false,
+        raison: 'occupation des emplacements jour par jour (jour, numéro d’emplacement, commande, événement) pour interdire la sur-réservation ; aucun montant',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        table: 'public.promotion_reminders',
+        argent: false,
+        raison: 'rappels de la veille et de la fin déjà envoyés, pour ne jamais les envoyer deux fois ; aucun montant',
+        rapport: R_13B,
     },
 ];
 
@@ -360,6 +421,112 @@ export const DDL_ARGENT: readonly DdlDeclare[] = [
         raison: 'une partenaire ne lit que les périodes de sa propre fiche (partners.user_id = auth.uid()) ; aucune politique d’écriture',
         rapport: R_13A1,
     },
+    // ── Lot 13b (mise en avant payante) ──
+    {
+        fichier: L13B_MISE,
+        table: 'promotion_plans',
+        extrait: 'ALTER TABLE public.promotion_plans ENABLE ROW LEVEL SECURITY',
+        raison: 'RLS active sur les forfaits dès leur création, sans aucune politique : aucune lecture ni écriture REST',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        table: 'promotion_plans',
+        extrait: 'REVOKE ALL ON TABLE public.promotion_plans FROM PUBLIC, anon, authenticated',
+        raison: 'aucun droit par défaut pour anon et authenticated sur les forfaits de mise en avant',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        table: 'promotion_plans',
+        extrait: 'GRANT SELECT ON TABLE public.promotion_plans TO service_role',
+        raison: 'lecture seule du serveur ; toute écriture passe par les fonctions de la base inscrites au registre',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        table: 'promotion_orders',
+        extrait: 'idx_promotion_orders_partner ON public.promotion_orders',
+        raison: 'index de lecture des commandes d’une fiche par date (écran de l’organisateur) : aucune écriture, aucune unicité',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        table: 'promotion_plans',
+        extrait: 'idx_promotion_plans_name ON public.promotion_plans',
+        raison: 'deux forfaits ne portent pas le même nom (unicité sur le nom seul) : aucune écriture, aucun montant',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        table: 'promotion_orders',
+        extrait: 'idx_promotion_orders_event ON public.promotion_orders',
+        raison: 'index de lecture des commandes d’un événement par jour de fin (pastille, tâche quotidienne) : aucune unicité',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        table: 'promotion_orders',
+        extrait: 'idx_promotion_orders_running ON public.promotion_orders',
+        raison: 'index partiel de lecture des mises en avant actives (rang du catalogue) : aucune écriture, aucune unicité',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        table: 'promotion_orders',
+        extrait: 'ALTER TABLE public.promotion_orders ENABLE ROW LEVEL SECURITY',
+        raison: 'RLS active sur les commandes de mise en avant dès leur création : aucune ligne visible sans politique',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        table: 'promotion_orders',
+        extrait: 'REVOKE ALL ON TABLE public.promotion_orders FROM PUBLIC, anon, authenticated',
+        raison: 'aucun droit par défaut pour anon et authenticated sur les commandes de mise en avant',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        table: 'promotion_orders',
+        extrait: 'GRANT SELECT ON TABLE public.promotion_orders TO authenticated',
+        raison: 'lecture seule pour un compte connecté, bornée par la politique à ses propres commandes ; aucune écriture REST',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        table: 'promotion_orders',
+        extrait: 'GRANT ALL ON TABLE public.promotion_orders TO service_role',
+        raison: 'droits du serveur et des fonctions de la base sur les commandes, comme les autres tables d’argent',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        table: 'promotion_orders',
+        extrait: 'DROP POLICY IF EXISTS promotion_orders_own_read ON public.promotion_orders',
+        raison: 'politique de lecture recréée pour que la migration soit rejouable, même contenu',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        table: 'promotion_orders',
+        extrait: 'CREATE POLICY promotion_orders_own_read ON public.promotion_orders',
+        raison: 'un organisateur ne lit que les commandes de sa propre fiche (partners.user_id = auth.uid()) ; aucune politique d’écriture',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        table: 'finance_ledger',
+        extrait: 'ALTER TABLE public.finance_ledger DROP CONSTRAINT IF EXISTS finance_ledger_account_kind_check',
+        raison: 'compte MISE_EN_AVANT et écriture MISE_EN_AVANT (positive) ajoutés aux contraintes du grand livre, liés l’un à l’autre ; les autres comptes et types inchangés',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        table: 'payments',
+        extrait: 'ALTER TABLE public.payments DROP CONSTRAINT IF EXISTS payments_promotion_l13b',
+        raison: 'un paiement de mise en avant n’a ni fiche vendeuse, ni événement, ni reversement : il n’entre jamais dans les ventes ni dans le crédit de l’organisateur',
+        rapport: R_13B,
+    },
 ];
 
 export const APPELS_ECRIVAINS: readonly AppelDeclare[] = [
@@ -393,6 +560,56 @@ export const APPELS_ECRIVAINS: readonly AppelDeclare[] = [
         ecrivain: 'public.fin_ledger_credit',
         raison: 'écriture ABONNEMENT du montant payé au compte « abonnements » du grand livre, une par paiement (clé ABONNEMENT-paiement)',
         rapport: R_13A1,
+    },
+    // ── Lot 13b (mise en avant payante) ──
+    {
+        fichier: L13B_MISE,
+        fonction: 'public.promotion_payment_start',
+        ecrivain: 'private.promotion_release_stale',
+        raison: 'jours retenus par un paiement qui n’attend plus rendus avant de compter les emplacements libres, sous le verrou de la mise en avant',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        fonction: 'public.promotion_payment_confirm',
+        ecrivain: 'private.promotion_release_stale',
+        raison: 'jours retenus par un paiement trop long rendus avant de reprendre ceux du paiement confirmé, sous le même verrou',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        fonction: 'public.promotion_payment_confirm',
+        ecrivain: 'public.refund_request',
+        raison: 'paiement en double ou reçu quand les jours ne sont plus libres : remboursé en entier par le chemin existant des remboursements',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
+        fonction: 'public.promotion_payment_confirm',
+        ecrivain: 'public.fin_ledger_credit',
+        raison: 'écriture MISE_EN_AVANT du montant payé au compte « mise en avant » du grand livre, une par paiement (clé MISE_EN_AVANT-paiement)',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_DIFFUSION,
+        fonction: 'public.promotion_daily',
+        ecrivain: 'private.promotion_release_stale',
+        raison: 'tâche planifiée : jours retenus par des paiements qui n’aboutissent pas rendus aux autres organisateurs',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_DIFFUSION,
+        fonction: 'public.admin_promotion_grant',
+        ecrivain: 'private.promotion_release_stale',
+        raison: 'jours retenus par un paiement qui n’attend plus rendus avant de compter les emplacements libres pour une mise en avant offerte',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_DIFFUSION,
+        fonction: 'public.admin_promotion_extend',
+        ecrivain: 'private.promotion_release_stale',
+        raison: 'jours retenus par un paiement qui n’attend plus rendus avant de compter les emplacements libres pour une prolongation',
+        rapport: R_13B,
     },
 ];
 

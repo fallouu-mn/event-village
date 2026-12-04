@@ -33,6 +33,7 @@ import { isScanCategoryColor, proposeScanColor, SCAN_CATEGORY_COLORS, ZONE_KIND_
 import { submissionMissing } from '@/lib/events/submission-check';
 import { clearDraft, readDraft, writeDraft, type LocalDraft } from '@/lib/events/local-draft';
 import { EventReview, type ReviewData } from './EventReview';
+import { PromotionHint } from '@/components/partner/PromotionHint';
 import { EntryControlStep } from './EntryControlStep';
 import { EntryControlEditor } from './EntryControlEditor';
 import { MAX_ZONES, type ZoneDraft } from './ZoneListEditor';
@@ -1961,6 +1962,9 @@ export function EventForm(props: EventFormProps) {
                         onFix={(m) => focusField(m.field)}
                     />
                 )}
+
+                {/* Complément 2 du lot 13b : carte facultative « Faites-la connaître » (ne bloque rien) */}
+                {onReview && <PromotionHint eventId={eventId} />}
 
                 {/* Finition 2b (C) : barre d'actions fixe en bas sous 1024 px (téléphone, tablette), à sa place au-delà ; la
                     barre « Navigation rapide » de l'application est masquée tant que celle-ci est affichée (QuickNavHidden) */}

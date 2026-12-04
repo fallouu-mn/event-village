@@ -16,7 +16,7 @@ import { HANDOFF_PREFIX } from '@/lib/payments/payment-handoff-purge';
 
 /* ──────────────────────────────── Types ──────────────────────────────── */
 
-export type PaymentTargetType = 'ORDER' | 'HALL_RESERVATION' | 'TABLE_RESERVATION' | 'TICKET' | 'SUBSCRIPTION';
+export type PaymentTargetType = 'ORDER' | 'HALL_RESERVATION' | 'TABLE_RESERVATION' | 'TICKET' | 'SUBSCRIPTION' | 'PROMOTION';
 
 export interface CheckoutItem {
   categoryId: string;

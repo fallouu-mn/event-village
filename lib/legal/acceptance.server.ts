@@ -12,7 +12,7 @@
 import { NextResponse } from 'next/server';
 import { rpcWithRetry } from '@/lib/payments/rpc';
 
-export type AcceptanceTarget = 'TICKET' | 'EVENT_TABLE' | 'HALL_RESERVATION' | 'TABLE_RESERVATION' | 'ORDER' | 'SUBSCRIPTION';
+export type AcceptanceTarget = 'TICKET' | 'EVENT_TABLE' | 'HALL_RESERVATION' | 'TABLE_RESERVATION' | 'ORDER' | 'SUBSCRIPTION' | 'PROMOTION';
 
 /** Champ `legal` d'un corps de paiement. */
 export interface PaymentLegalInput {

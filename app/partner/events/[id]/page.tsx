@@ -2,7 +2,7 @@
 
 import React, { useCallback, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { Ban, CalendarDays, MapPin, Pencil, Send, Undo2, Upload } from 'lucide-react';
+import { Ban, CalendarDays, MapPin, Megaphone, Pencil, Send, Undo2, Upload } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { LinkButton } from '@/components/ui/LinkButton';
@@ -251,6 +251,12 @@ export default function PartnerEventPilotagePage() {
                                 {action.label}
                             </Button>
                         ))}
+                        {/* Lot 13b : mise en avant payante (l'écran dit si l'événement est éligible : publié, à venir, billets en vente) */}
+                        {ov.status === 'PUBLIE' && !viewerIsAdmin && (
+                            <LinkButton href={`/partner/mise-en-avant/${eventId}`} variant="secondary" leftIcon={<Megaphone size={18} />}>
+                                Mettre en avant
+                            </LinkButton>
+                        )}
                         {ov.can_edit && (
                             <LinkButton href={`/partner/events/${eventId}/edit`} variant="secondary" leftIcon={<Pencil size={18} />}>
                                 Modifier

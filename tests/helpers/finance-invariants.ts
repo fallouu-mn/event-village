@@ -18,6 +18,14 @@
  *      finance_account_balance porte sur ces deux comptes seulement, le reste de (e) sur tous. Chaque période payée
  *      (partner_subscriptions.payment_id) a exactement une écriture ABONNEMENT égale au montant de son paiement ; chaque
  *      écriture ABONNEMENT porte un paiement d'abonnement passé par SUCCESS et une période.
+ *  (h) lot 13b (règle ajoutée, signalée au rapport) : mise en avant. Un paiement PROMOTION suit les règles (d) de
+ *      l'abonnement (aucun reversement, net EV = facial − agrégateur) ; le compte MISE_EN_AVANT n'est jamais retirable
+ *      (hors finance_account_balance, comme ABONNEMENT). Chaque commande payée activée (promotion_orders PAYE, ACTIVE) a
+ *      exactement une écriture MISE_EN_AVANT égale au montant de son paiement ; chaque écriture MISE_EN_AVANT porte un
+ *      paiement PROMOTION passé par SUCCESS et une commande ; aucune écriture ORGANISATEUR sur un paiement PROMOTION.
+ *      Contre-vérification 13b : seule autre écriture permise sur un paiement PROMOTION, la commission du parrain de
+ *      l'organisateur (COMMISSION ou COMMISSION_ANNULEE au compte PARRAINAGE), comme pour l'abonnement ; la clause
+ *      interdisait toute écriture autre que MISE_EN_AVANT (rouge au run rapide 1039 pour une commission légitime).
  * La sortie brute est imprimée (rapport du lot 3, section 4).
  */
 import assert from 'node:assert/strict';
@@ -69,14 +77,14 @@ UNION ALL
 SELECT 'd', p.id::text, CASE WHEN p.commission <> 0
                              THEN format('reversement %s ≠ facial %s − commission %s', p.partner_payout_amount, p.facial_amount, p.commission)
                              ELSE format('reversement %s ≠ facial %s', p.partner_payout_amount, p.facial_amount) END
-  FROM confirmed p WHERE p.facial_amount IS NOT NULL AND p.payment_target <> 'SUBSCRIPTION' AND p.partner_payout_amount <> p.facial_amount - p.commission
+  FROM confirmed p WHERE p.facial_amount IS NOT NULL AND p.payment_target NOT IN ('SUBSCRIPTION', 'PROMOTION') AND p.partner_payout_amount <> p.facial_amount - p.commission
 UNION ALL
 SELECT 'd', p.id::text, CASE WHEN p.commission <> 0
                              THEN format('net EV %s ≠ service %s + commission %s − agrégateur %s', p.net_event_village_revenue, p.service_fee, p.commission, p.aggregator_fee)
                              ELSE format('net EV %s ≠ %s − agrégateur %s', p.net_event_village_revenue,
-                                         CASE WHEN p.payment_target = 'SUBSCRIPTION' THEN p.facial_amount ELSE p.service_fee END, p.aggregator_fee) END
+                                         CASE WHEN p.payment_target IN ('SUBSCRIPTION', 'PROMOTION') THEN p.facial_amount ELSE p.service_fee END, p.aggregator_fee) END
   FROM confirmed p WHERE p.facial_amount IS NOT NULL
-   AND p.net_event_village_revenue <> round((CASE WHEN p.payment_target = 'SUBSCRIPTION' THEN p.facial_amount ELSE p.service_fee END) + p.commission - p.aggregator_fee, 2)
+   AND p.net_event_village_revenue <> round((CASE WHEN p.payment_target IN ('SUBSCRIPTION', 'PROMOTION') THEN p.facial_amount ELSE p.service_fee END) + p.commission - p.aggregator_fee, 2)
 UNION ALL
 -- Lot 10a, correctifs de la contre-vérification (T6) : commission d'une salle cohérente (brut EV, taux figé sur le paiement)
 SELECT 'd', p.id::text, format('salle ou table : brut EV %s ≠ service %s + commission %s, ou commission %s ≠ facial %s × %s %%',
@@ -137,6 +145,25 @@ SELECT 'g', l.id::text, 'écriture ABONNEMENT sans paiement d’abonnement confi
  WHERE l.entry_type = 'ABONNEMENT'
    AND NOT EXISTS (SELECT 1 FROM public.payments p JOIN public.partner_subscriptions s ON s.payment_id = p.id
                     WHERE p.id = l.payment_id AND p.payment_target = 'SUBSCRIPTION' AND p.status IN ('SUCCESS', 'PARTIAL', 'REFUNDED'))
+UNION ALL
+SELECT 'h', o.payment_id::text, format('mise en avant payée : %s écriture(s) MISE_EN_AVANT pour %s, paiement %s', count(l.id), coalesce(sum(l.amount), 0), max(p.amount))
+  FROM public.promotion_orders o
+  JOIN public.payments p ON p.id = o.payment_id
+  LEFT JOIN public.finance_ledger l ON l.payment_id = o.payment_id AND l.entry_type = 'MISE_EN_AVANT'
+ WHERE o.kind = 'PAYE' AND o.status = 'ACTIVE'
+ GROUP BY o.payment_id
+HAVING count(l.id) <> 1 OR coalesce(sum(l.amount), 0) <> max(p.amount)
+UNION ALL
+SELECT 'h', l.id::text, 'écriture MISE_EN_AVANT sans paiement de mise en avant confirmé ni commande'
+  FROM public.finance_ledger l
+ WHERE l.entry_type = 'MISE_EN_AVANT'
+   AND NOT EXISTS (SELECT 1 FROM public.payments p JOIN public.promotion_orders o ON o.payment_id = p.id
+                    WHERE p.id = l.payment_id AND p.payment_target = 'PROMOTION' AND p.status IN ('SUCCESS', 'PARTIAL', 'REFUNDED'))
+UNION ALL
+SELECT 'h', l.id::text, format('écriture %s sur un paiement de mise en avant', l.entry_type)
+  FROM public.finance_ledger l JOIN public.payments p ON p.id = l.payment_id
+ WHERE p.payment_target = 'PROMOTION' AND l.entry_type <> 'MISE_EN_AVANT'
+   AND NOT (l.account_kind = 'PARRAINAGE' AND l.entry_type IN ('COMMISSION', 'COMMISSION_ANNULEE'))
 ORDER BY 1, 2`;
 
 interface Violation { regle: string; objet: string; detail: string }

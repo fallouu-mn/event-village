@@ -9,9 +9,23 @@ import { getServiceRoleClient } from '@/lib/supabase/server';
  * Contrat E du lot 5, inchangé : événements PUBLIE dont la fin retenue (event_end_at) est à venir, un événement en cours
  * reste listé ; ordre du lot 9 ter (date de début, puis à date égale les complets après ceux en vente, puis l'heure de
  * début, puis l'identifiant). Aucune donnée personnelle : la liste est la même pour tous, elle peut être mise en cache.
+ * Lot 13b : rang du jour des sorties sponsorisées lu dans la MÊME requête (champ calculé public.promotion_rank : mises en
+ * avant en cours aujourd'hui, heure de Dakar, tournée qui avance d'un cran chaque minute) ; l'ordre du catalogue ne change
+ * pas, la carte reçoit seulement `sponsoredRank` (billets achetables, pas « Complet »).
  */
 
 type Ordered = { row: CatalogRow; dto: CatalogEventDto };
+type RankedRow = CatalogRow & { sponsored_rank?: number | null };
+
+/** Lot 13b : champ calculé lu avec le catalogue (une seule requête). */
+const CATALOG_READ_SELECT = `${CATALOG_SELECT}, sponsored_rank:promotion_rank`;
+
+function withRank(row: RankedRow): CatalogEventDto {
+    const dto = formatCatalogEvent(row);
+    const rank = row.sponsored_rank;
+    return typeof rank === 'number' && Number.isInteger(rank) && dto.price !== null && dto.stock !== 'SOLD_OUT'
+        ? { ...dto, sponsoredRank: rank } : dto;
+}
 
 function compareText(a: string, b: string): number {
     return a < b ? -1 : a > b ? 1 : 0;
@@ -29,14 +43,14 @@ function catalogOrder(a: Ordered, b: Ordered): number {
 export async function readCatalogEvents(): Promise<CatalogEventDto[]> {
     const { data, error } = await getServiceRoleClient()
         .from('events')
-        .select(CATALOG_SELECT)
+        .select(CATALOG_READ_SELECT)
         .eq('status', 'PUBLIE')
         .order('start_date', { ascending: true });
     if (error) throw new Error(`catalogue public illisible : ${error.code ?? ''} ${error.message}`);
     const now = Date.now();
-    return ((data ?? []) as unknown as CatalogRow[])
+    return ((data ?? []) as unknown as RankedRow[])
         .filter((row) => eventEndAt(row).getTime() > now)
-        .map((row) => ({ row, dto: formatCatalogEvent(row) }))
+        .map((row) => ({ row, dto: withRank(row) }))
         .sort(catalogOrder)
         .map(({ dto }) => dto);
 }

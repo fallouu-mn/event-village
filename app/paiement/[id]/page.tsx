@@ -231,7 +231,7 @@ function parseStatusBody(body: unknown): PaymentStatusView | null {
     payerPhoneMasked: nonEmptyString(b.payer_phone_masked),
     receiptChannels: channels,
     // Design 1b (point 7) : billets confirmés → Mes billets, onglet « À venir », avec la petite fête du lot BILLETS.
-    successUrl: afterPurchase(internalPath(b.success_url) ?? (targetType === 'SUBSCRIPTION' ? '/partner/subscription' : '/tickets')),
+    successUrl: afterPurchase(internalPath(b.success_url) ?? (targetType === 'SUBSCRIPTION' ? '/partner/subscription' : targetType === 'PROMOTION' ? '/partner/mise-en-avant' : '/tickets')),
     retryUrl: internalPath(b.retry_url),
     tableBookingId: nonEmptyString(b.table_booking_id),
   };
@@ -284,6 +284,8 @@ function describeStatus(p: PaymentStatusView, ctx: { expired: boolean; stale: bo
             ? 'Votre billet est disponible dans Mes billets.'
             : p.targetType === 'SUBSCRIPTION'
             ? 'Merci pour votre confiance ! Votre offre est enregistrée : vous pouvez continuer à faire vivre vos événements et vos ventes.'
+            : p.targetType === 'PROMOTION'
+            ? 'Merci ! Votre sortie passera en tête de l’accueil aux dates choisies, avec la mention « Sponsorisé ».'
             : 'Votre paiement est enregistré.',
         icon: CheckCircle2,
       };

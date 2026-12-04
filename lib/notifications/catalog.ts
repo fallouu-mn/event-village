@@ -461,6 +461,8 @@ function paymentRetryPath(d: object): string {
         case 'HALL_RESERVATION': return '/halls/reservations';
         case 'TABLE_RESERVATION': return '/tables/reservations';
         case 'SUBSCRIPTION': return '/partner/subscription';
+        // Lot 13b : mise en avant d'un événement (écran des mises en avant de la fiche)
+        case 'PROMOTION': return '/partner/mise-en-avant';
         default: return '/';
     }
 }
@@ -473,6 +475,7 @@ function paymentNotCompletedText(d: object): string {
         }
         case 'HALL_RESERVATION': return 'Le paiement de votre réservation de salle n\'a pas abouti. Rien n\'a été débité. Vous pouvez réessayer.';
         case 'TABLE_RESERVATION': return 'Le paiement de votre réservation de table n\'a pas abouti. Rien n\'a été débité. Vous pouvez réessayer.';
+        case 'PROMOTION': return 'Le paiement de votre mise en avant n’a pas abouti. Rien n’a été débité et les jours choisis sont libérés. Vous pouvez réessayer.';
         case 'SUBSCRIPTION': return 'Le paiement de votre abonnement n\'a pas abouti. Rien n\'a été débité. Vous pouvez réessayer.';
         default: return 'Votre paiement n\'a pas abouti. Rien n\'a été débité. Vous pouvez réessayer.';
     }
@@ -483,6 +486,7 @@ function paymentNotCompletedSms(d: object): string {
         case 'HALL_RESERVATION': return 'pour votre réservation de salle';
         case 'TABLE_RESERVATION': return 'pour votre réservation de table';
         case 'SUBSCRIPTION': return 'pour votre abonnement';
+        case 'PROMOTION': return 'pour votre mise en avant';
         default: return 'de votre paiement';
     }
 }
@@ -1392,6 +1396,29 @@ const CATALOG = {
         sms: (d, ctx) => `${SMS_PREFIX}votre offre ${smsVar(text(d, 'plan'), 20)} est terminée. Vos ventes en cours continuent. Renouvelez-la : ${appLink(ctx, '/partner/subscription')}`,
         sample: { ends_at: '2026-12-31T20:00:00Z', days: 0, plan: 'Business' },
     }),
+    // Lot 13b : fin d'une mise en avant sur l'accueil (promotion_daily) : la veille du dernier jour, puis à la fin ; à
+    // l'organisateur, sur sa propre sortie ; lien vers l'écran de mise en avant de l'événement (« Prolonger »)
+    PROMOTION_ENDING: define('PROMOTION_ENDING', {
+        label: 'Fin de mise en avant proche', channels: ['IN_APP', 'SMS', 'EMAIL', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'BLOCK', inAppType: 'PROMOTION', night: 'DEFER',
+        link: (d) => `/partner/mise-en-avant/${ident(d, 'event_id')}`,
+        inApp: (d) => ({
+            title: 'Votre mise en avant se termine demain',
+            content: `${q(text(d, 'title'))} reste en tête de l’accueil jusqu’au ${formatDate(iso(d, 'end_day'))} inclus. Prolongez-la pour garder cette place.`,
+        }),
+        // SMS d'un segment : lien court vers la liste des mises en avant (bouton « Prolonger » sur la sortie)
+        sms: (d, ctx) => `${SMS_PREFIX}la mise en avant de ${smsVar(text(d, 'title'), 20)} se termine le ${dot(smsDay(iso(d, 'end_day')))} Prolongez-la : ${appLink(ctx, '/partner/mise-en-avant')}`,
+        sample: { order_id: SAMPLE_ID.payment, event_id: SAMPLE_EVENT.event_id, title: SAMPLE_EVENT.title, end_day: '2026-12-31' },
+    }),
+    PROMOTION_ENDED: define('PROMOTION_ENDED', {
+        label: 'Mise en avant terminée', channels: ['IN_APP', 'SMS', 'EMAIL', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'BLOCK', inAppType: 'PROMOTION', night: 'DEFER',
+        link: (d) => `/partner/mise-en-avant/${ident(d, 'event_id')}`,
+        inApp: (d) => ({
+            title: 'Votre mise en avant est terminée',
+            content: `${q(text(d, 'title'))} n’est plus en tête de l’accueil. Elle reste visible normalement ; vous pouvez la remettre en avant quand vous voulez.`,
+        }),
+        sms: (d, ctx) => `${SMS_PREFIX}la mise en avant de ${smsVar(text(d, 'title'), 20)} est terminée. Remettez-la en avant : ${appLink(ctx, '/partner/mise-en-avant')}`,
+        sample: { order_id: SAMPLE_ID.payment, event_id: SAMPLE_EVENT.event_id, title: SAMPLE_EVENT.title, end_day: '2026-12-31' },
+    }),
     // Lot « theme/animation » : rappels des favoris, deux seulement (petite étape : cloche et notification du téléphone, ni
     // SMS ni e-mail), au client qui a mis l'événement en favori et n'a pas de billet ; un seul geste : la fiche
     FAVORITE_TOMORROW: define('FAVORITE_TOMORROW', {
@@ -1416,10 +1443,14 @@ const CATALOG = {
         // Avis phase 2 (2a, B5) : + SMS (abonnement : un seul SMS, celui du paiement, pas celui de SUBSCRIPTION_ACTIVATED ;
         // « confirmé » plutôt que « reçu » : le « ç » est hors GSM-7 et ferait passer le SMS en deux segments)
         label: 'Paiement confirmé', channels: ['IN_APP', 'EMAIL', 'PUSH', 'SMS'], audience: 'CLIENT', suspendedPolicy: 'ALLOW', inAppType: 'PAYMENT_SUCCESS',
-        link: (d) => (field(d, 'payment_target') === 'SUBSCRIPTION' ? '/partner/subscription' : '/orders'),
+        // Lot 13b : mise en avant payée → écran des mises en avant de la fiche
+        link: (d) => (field(d, 'payment_target') === 'SUBSCRIPTION' ? '/partner/subscription'
+            : field(d, 'payment_target') === 'PROMOTION' ? '/partner/mise-en-avant' : '/orders'),
         inApp: (d) => ({ title: 'Paiement confirmé', content: `Votre paiement de ${money(d, 'amount')} a été validé.` }),
         sms: (d, ctx) => (field(d, 'payment_target') === 'SUBSCRIPTION'
             ? `${SMS_PREFIX}paiement de ${smsAmount(num(d, 'amount'))} confirmé pour votre abonnement. Merci. ${appLink(ctx, '/partner/subscription')}`
+            : field(d, 'payment_target') === 'PROMOTION'
+            ? `${SMS_PREFIX}paiement de ${smsAmount(num(d, 'amount'))} confirmé pour votre mise en avant. Merci. ${appLink(ctx, '/partner/mise-en-avant')}`
             : `${SMS_PREFIX}paiement de ${smsAmount(num(d, 'amount'))} confirmé. Merci. ${appLink(ctx, '/orders')}`),
         sample: { payment_id: SAMPLE_ID.payment, amount: 15_000 },
     }),
@@ -2824,6 +2855,9 @@ const CATALOG = {
                     : optText(d, 'duplicate_of')
                     // Lot « Légal A » (G7) : la retenue des frais au 3e doublon est annoncée dès le premier
                     ? `Un second paiement de ${money(d, 'amount')}${what} a été encaissé pour le même panier. Il vous est remboursé sur votre compte ${op} ; vos billets restent valables. À partir du troisième paiement en double en 30 jours, les frais de l'opérateur de paiement sont retenus.`
+                    // Contre-vérification 13b : paiement sans événement (mise en avant, abonnement) : jamais « billet »
+                    : !title
+                    ? `Votre paiement de ${money(d, 'amount')} a été reçu, mais n'a pas pu être honoré. Il vous est remboursé en entier sur votre compte ${op} : vous serez prévenu du versement.`
                     : `Votre paiement de ${money(d, 'amount')}${what} a été reçu, mais aucun billet n'a pu être émis. Il vous est remboursé sur votre compte ${op} : vous serez prévenu du versement.`,
             };
         },
@@ -2837,7 +2871,9 @@ const CATALOG = {
             if (optText(d, 'duplicate_of')) {
                 return `${SMS_PREFIX}paiement en double de ${amount}${title ? ` ("${smsVar(title, 28)}")` : ''}, remboursé sur votre compte ${op}. Vos billets restent valables.`;
             }
-            return `${SMS_PREFIX}paiement de ${amount}${title ? ` ("${smsVar(title, 30)}")` : ''} sans billet possible : il vous est remboursé sur votre compte ${op}.`;
+            // Contre-vérification 13b : paiement sans événement (mise en avant, abonnement) : jamais « billet »
+            if (!title) return `${SMS_PREFIX}paiement de ${amount} non honoré : il vous est remboursé en entier sur votre compte ${op}.`;
+            return `${SMS_PREFIX}paiement de ${amount} ("${smsVar(title, 30)}") sans billet possible : il vous est remboursé sur votre compte ${op}.`;
         },
         sample: { ...SAMPLE_EVENT, payment_id: SAMPLE_ID.payment, amount: 10_200, operator: 'WAVE', duplicate_of: null },
     }),

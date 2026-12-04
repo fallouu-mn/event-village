@@ -296,6 +296,8 @@ describe('6. messages et lecteurs d’écran', () => {
             ['TABLE_RESERVATION', false, 'table', 'Votre table est réservée !'],
             ['TICKET', true, 'table', 'Votre table est réservée !'],
             ['SUBSCRIPTION', false, 'abonnement', 'Abonnement activé !'],
+            // Lot 13b : mise en avant payée
+            ['PROMOTION', false, 'mise-en-avant', 'Votre sortie est à la une !'],
         ];
         for (const [target, table, kind, text] of kinds) {
             assert.equal(joyKindOf(target, table), kind, `${target} (table : ${table})`);

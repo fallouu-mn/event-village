@@ -634,4 +634,11 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'app/admin/abonnements/PlanEditDialog.tsx',
     'components/subscriptions/PlanCard.tsx',
     'components/partner/SubscriptionNotice.tsx',
+    // Lot 13b : mise en avant (choix de la durée et du jour, « Mes mises en avant », écran du super-administrateur)
+    'app/partner/mise-en-avant/[id]/page.tsx',
+    'app/partner/mise-en-avant/page.tsx',
+    'app/admin/mise-en-avant/page.tsx',
+    // Lot 13b, complément 2 : carte « Faites-la connaître », page des offres coupée
+    'components/partner/PromotionHint.tsx',
+    'app/offres/OffersGate.tsx',
 ];

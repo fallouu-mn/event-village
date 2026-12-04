@@ -39,10 +39,19 @@ function successUrl(target: string): string {
     return '/orders';
 }
 
+/** Lot 13b : écran de mise en avant de l'événement payé (metadata.event_id du paiement), sinon la liste. */
+function promotionUrl(payment: PaymentRecord, done: boolean): string {
+    const meta = (payment as unknown as { metadata?: Record<string, unknown> | null }).metadata ?? null;
+    const eventId = typeof meta?.event_id === 'string' && UUID.test(meta.event_id) ? meta.event_id : null;
+    if (!eventId) return '/partner/mise-en-avant';
+    return done ? `/partner/mise-en-avant/${eventId}?payee=${payment.id}` : `/partner/mise-en-avant/${eventId}`;
+}
+
 /** Lien « Réessayer le paiement » : la page de l'événement préremplit le panier (?reprise=<paiement>). */
 function retryUrl(payment: PaymentRecord): string | null {
     if (payment.payment_target === 'TICKET') return payment.event_id ? `/events/${payment.event_id}?reprise=${payment.id}` : null;
     if (payment.payment_target === 'SUBSCRIPTION') return '/partner/subscription';
+    if (payment.payment_target === 'PROMOTION') return promotionUrl(payment, false);
     return null;
 }
 
@@ -192,7 +201,8 @@ export async function GET(req: NextRequest, context: { params: Promise<{ transac
             // Lot 11c-b : une table payée mène à « Ma table » ; « Réessayer » rouvre l'onglet « Tables » de la fiche
             // Lot 12b : une commande payée (ou à repayer) mène à son suivi
             success_url: table?.bookingId ? `/tickets?tab=tables#table-${table.bookingId}`
-                : payment.payment_target === 'ORDER' && payment.order_id ? `/orders/${payment.order_id}` : successUrl(payment.payment_target),
+                : payment.payment_target === 'ORDER' && payment.order_id ? `/orders/${payment.order_id}`
+                : payment.payment_target === 'PROMOTION' ? promotionUrl(payment, true) : successUrl(payment.payment_target),
             retry_url: table && payment.event_id ? `/events/${payment.event_id}?tables=1`
                 : payment.payment_target === 'ORDER' && payment.order_id ? `/orders/${payment.order_id}` : retryUrl(payment),
             table_booking_id: table?.bookingId ?? null,

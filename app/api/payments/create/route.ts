@@ -20,6 +20,8 @@ const SERVICE_FEATURE: Record<CreatePaymentInput['targetType'], Feature | null> 
     ORDER: 'orders',
     TICKET: null,
     SUBSCRIPTION: null,
+    // Lot 13b : mise en avant d'un événement, hors interrupteur (comme l'abonnement)
+    PROMOTION: null,
 };
 
 /**
@@ -109,6 +111,7 @@ export async function POST(req: NextRequest) {
         }
         // Lot 13a-1 : abonnement, paiement créé en base (subscription_payment_start), montant relu sur l'offre (période ou
         // prorata d'un changement d'offre), clé d'idempotence (en-tête Idempotency-Key) et montant affiché comparé
+        // Lot 13b : mise en avant, même chemin (promotion_payment_start : forfait, jours retenus, prix relu et comparé)
         const outcome = await paymentService.createPayment(session.user.id, input, req.headers.get('idempotency-key'));
         await linkAcceptanceToPayment(acceptance.acceptanceId, session.user.id, outcome.body);
         return NextResponse.json(outcome.body, { status: outcome.status });

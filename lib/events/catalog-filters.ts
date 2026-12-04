@@ -57,6 +57,8 @@ export interface FilterableEvent {
     price: number | null;
     startsAt: string;
     endsAt: string;
+    /** Lot 13b : rang du jour d'une sortie sponsorisée, absent sinon. */
+    sponsoredRank?: number;
 }
 
 type RawParams = Record<string, string | string[] | undefined> | URLSearchParams;
@@ -176,7 +178,9 @@ export function applyCatalogFilters<T extends FilterableEvent>(events: readonly 
         if (f.quand && !matchesWhen(e, f.quand, now)) return false;
         return true;
     });
-    return f.tri === 'prix' ? out.slice().sort(byPrice) : out;
+    // Lot 13b : ordre par défaut (date) : sponsorisées d'abord dans leur rang, les autres dans l'ordre du catalogue (tri
+    // stable) ; un tri choisi par le client (prix) n'est pas touché
+    return out.slice().sort(f.tri === 'prix' ? byPrice : (a, b) => (a.sponsoredRank ?? 99) - (b.sponsoredRank ?? 99));
 }
 
 /** Cartes affichées pour la page demandée (pages 1 à `page`) et suite éventuelle. */

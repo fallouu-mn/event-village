@@ -3,17 +3,24 @@
  * Rendu serveur à chaque visite : offres visibles lues en base dans l'ordre choisi par le super-administrateur
  * (publicPlans) ; aucune session lue. La bascule mois / trimestre est la seule partie côté navigateur
  * (OffersView). Sur téléphone, les cartes défilent à l'horizontale avec un arrêt sur chaque carte.
+ * Complément 2 du lot 13b : réglage « Page publique des offres visible » du super-administrateur. Coupé, le serveur
+ * n'écrit aucune offre dans la page (non indexée) : OffersGate les montre aux seuls organisateurs connectés.
  */
 import type { Metadata } from 'next';
+import { cache } from 'react';
 import { CalendarCheck, RefreshCcw, ShieldCheck } from 'lucide-react';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { publicPlans, type PublicPlan } from '@/lib/subscriptions/subscription-view';
+import { publicOffersVisible } from '@/lib/subscriptions/offers-visibility.server';
+import { OffersGate } from './OffersGate';
 import { OffersView } from './OffersView';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
+const offersVisible = cache(publicOffersVisible);
+
+const METADATA: Metadata = {
     title: 'Offres pour les professionnels — Event Village',
     description: 'Starter, Business ou Premium : vendez vos billets, vos réservations et vos produits sur Event Village. Essai gratuit, sans engagement.',
 };
@@ -24,7 +31,19 @@ const REASSURANCE = [
     { icon: ShieldCheck, title: 'Vos ventes protégées', text: 'À la fin d’une offre, vos billets vendus, réservations et retraits restent honorés.' },
 ];
 
+export async function generateMetadata(): Promise<Metadata> {
+    return (await offersVisible()) ? METADATA : { title: METADATA.title, robots: { index: false, follow: false } };
+}
+
 export default async function OffersPage() {
+    if (!(await offersVisible())) {
+        return (
+            <div className="mx-auto w-full max-w-6xl space-y-8 px-4 pb-24 pt-10 sm:px-6">
+                <h1 className="text-center text-3xl font-extrabold tracking-tight text-foreground-strong sm:text-4xl">Offres pour les professionnels</h1>
+                <OffersGate />
+            </div>
+        );
+    }
     let plans: PublicPlan[] = [];
     let unavailable = false;
     try {

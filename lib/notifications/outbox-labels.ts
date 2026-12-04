@@ -158,6 +158,9 @@ export const OUTBOX_TYPE_LABELS: Readonly<Record<string, string>> = {
     SUBSCRIPTION_TRIAL_ENDED: 'Essai gratuit terminé',
     SUBSCRIPTION_EXPIRING: 'Fin d’offre proche',
     SUBSCRIPTION_EXPIRED: 'Offre terminée',
+    // Lot 13b
+    PROMOTION_ENDING: 'Fin de mise en avant proche',
+    PROMOTION_ENDED: 'Mise en avant terminée',
     // Lot « theme/animation »
     FAVORITE_TOMORROW: 'Favori : c’est demain',
     FAVORITE_FEW_LEFT: 'Favori : peu de places',

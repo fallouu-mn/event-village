@@ -13,6 +13,7 @@ export const CreatePaymentSchema = z.object({
         'TABLE_RESERVATION',
         'TICKET',
         'SUBSCRIPTION',
+        'PROMOTION',
     ], zodTypeErrors({ required: 'Type d’achat manquant. Rechargez la page.', invalid: 'Type de paiement non reconnu.' })),
     targetId: z.string().uuid({
         message: 'Achat introuvable. Rechargez la page.',
@@ -33,6 +34,12 @@ export const CreatePaymentSchema = z.object({
     // (CHANGEMENT) ; le montant est toujours relu en base
     period: z.enum(['MONTHLY', 'QUARTERLY']).optional(),
     mode: z.enum(['SUITE', 'CHANGEMENT']).optional(),
+    // Lot 13b : mise en avant d'un événement (targetId = l'événement), forfait choisi et premier jour (AAAA-MM-JJ) ;
+    // prix, éligibilité et jours libres toujours relus en base
+    planId: z.string().uuid({ message: 'Durée introuvable. Rechargez la page.' }).optional(),
+    startDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'Date de début illisible.' }).optional(),
+    // durée AFFICHÉE du forfait (comparaison seulement : si le super-administrateur l'a changée, aucun paiement n'est créé)
+    expectedDays: z.number().int().min(1).max(30).optional(),
 });
 
 export type CreatePaymentInput = z.infer<typeof CreatePaymentSchema>;

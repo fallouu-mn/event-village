@@ -23,7 +23,7 @@ export const JOY_MAX_PIECES = 120;
  */
 export const JOY_SEEN_PREFIX = `${HANDOFF_PREFIX}joie:`;
 
-export type JoyKind = 'billets' | 'billet-gratuit' | 'salle' | 'commande' | 'table' | 'abonnement';
+export type JoyKind = 'billets' | 'billet-gratuit' | 'salle' | 'commande' | 'table' | 'abonnement' | 'mise-en-avant';
 
 const MESSAGES: Record<JoyKind, string> = {
     billets: 'C’est réservé !',
@@ -32,6 +32,8 @@ const MESSAGES: Record<JoyKind, string> = {
     commande: 'Commande confirmée !',
     table: 'Votre table est réservée !',
     abonnement: 'Abonnement activé !',
+    // Lot 13b : mise en avant d'un événement sur l'accueil
+    'mise-en-avant': 'Votre sortie est à la une !',
 };
 
 export function joyMessage(kind: JoyKind): string {
@@ -44,6 +46,7 @@ export function joyKindOf(targetType: string | null, hasTableBooking: boolean): 
     if (targetType === 'HALL_RESERVATION') return 'salle';
     if (targetType === 'ORDER') return 'commande';
     if (targetType === 'SUBSCRIPTION') return 'abonnement';
+    if (targetType === 'PROMOTION') return 'mise-en-avant';
     return 'billets';
 }
 

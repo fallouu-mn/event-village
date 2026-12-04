@@ -36,7 +36,7 @@ export function buildReceiptPdf(r: Receipt): Buffer {
 
     text(left, 11, pdfText('Vendu par'), true); next(14);
     text(left, 10, pdfText(receiptSellerText(r))); next(13);
-    if (r.target !== 'SUBSCRIPTION' && r.seller) {
+    if (r.target !== 'SUBSCRIPTION' && r.target !== 'PROMOTION' && r.seller) {
         text(left, 9, pdfText('Event Village agit au nom et pour le compte du vendeur. Les frais de service sont vendus par Event Village.')); next(13);
     }
     next(10);
@@ -52,7 +52,7 @@ export function buildReceiptPdf(r: Receipt): Buffer {
         next(14);
     }
     next(6); rule();
-    if (r.target !== 'SUBSCRIPTION') {
+    if (r.target !== 'SUBSCRIPTION' && r.target !== 'PROMOTION') {
         text(left, 10, pdfText('Part du vendeur')); textRight(10, pdfAmount(r.amounts.seller_part)); next(14);
         const rate = r.amounts.service_fee_rate !== null ? ` (${String(r.amounts.service_fee_rate).replace('.', ',')} %)` : '';
         text(left, 10, pdfText(`Frais de service Event Village${rate}`)); textRight(10, pdfAmount(r.amounts.service_fee)); next(16);

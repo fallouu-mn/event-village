@@ -322,4 +322,10 @@ export const MANIFESTE_MIGRATIONS: Readonly<Record<string, string>> = {
     '20270126000002_l13a1cv_recu.sql': '7c69cddb9731f9cac03e1b4323fd7538c8a96ce339f2bf1be71bd8706aa36407',
     // Petit lot « theme/animation » (bouton clair / sombre animé, rappels des favoris ; fusion du 03/12/2026)
     '20270205000001_ltheme_rappels_favoris.sql': 'bf4efc9fe27e7ce2080dcf4e06bc044b85281dce71a32e9161ab052ed096a206',
+    // Lot 13b (mise en avant payante) et sa contre-vérification (fusion du 04/12/2026)
+    '20270206000001_l13b_cible.sql': '59ecd366f393b21114df7c40f24452a13b639ec95510db9b07324185775108e8',
+    '20270206000002_l13b_mise_en_avant.sql': '95c80b457d3bedaf67eb1f7b2eeb2a719b7289ef7a28f1000518a79fcb3b2180',
+    '20270206000003_l13b_diffusion_admin.sql': 'b06fa3510a81f8d73cd6eeddc89adaa999061fd1825aa4ade92d11504ee97291',
+    '20270207000001_l13bcv_recu.sql': '3d109614c3ec17c4b3df27ca86259d06c1c1f7dcabb486d04245dd297efc3406',
+    '20270207000002_l13bcv_indisponible.sql': 'c7b449ff996fd2a503b527a0c65950a9e4603832a87f2f245b693bdc2bf77ec9',
 };

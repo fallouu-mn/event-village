@@ -21,6 +21,7 @@ import { KpiAmount } from '@/components/partner/pilotage/PilotageBlocks';
 import { ScrollableTabs } from '@/components/ui/ScrollableTabs';
 import { EventCancelDialog } from '@/components/events/EventCancelDialog';
 import { PartnerEventCard, type EventAction, type PartnerEventItem } from '@/components/partner/events-list/PartnerEventCard';
+import type { PromotionPartnerBody } from '@/lib/promotions/mise-en-avant-view';
 import { ApiError, errorMessage, fetchJson, sendJson } from '@/components/partner/fetch-json';
 
 /**
@@ -93,6 +94,7 @@ export default function PartnerEventsPage() {
     const [reasonError, setReasonError] = useState<string | undefined>(undefined);
     const [cancelTarget, setCancelTarget] = useState<PartnerEventItem | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<PartnerEventItem | null>(null);
+    const [promotions, setPromotions] = useState<PromotionPartnerBody | null>(null);
     const [deleting, setDeleting] = useState(false);
 
     /** Liste (filtrée) et indicateurs (sur tous les événements), lus ensemble : une seule erreur affichée. */
@@ -105,12 +107,15 @@ export default function PartnerEventsPage() {
         if (search) params.set('search', search);
         const query = params.toString();
         try {
-            const [list, ov] = await Promise.all([
+            const [list, ov, promo] = await Promise.all([
                 fetchJson<{ events?: PartnerEventItem[] }>(query ? `/api/partner/events?${query}` : '/api/partner/events'),
                 fetchJson<Overview>('/api/partner/events/overview'),
+                // Lot 13b : mises en avant en cours (pastille, « Prolonger ») ; facultatif : une panne n'empêche pas la liste
+                fetchJson<PromotionPartnerBody>('/api/partner/promotions').catch(() => null),
             ]);
             if (mine !== seq.current) return;
             setEvents(Array.isArray(list.events) ? list.events : []);
+            setPromotions(promo);
             setOverview(ov);
             setLastLoadedAt(new Date());
             setError(null);
@@ -230,9 +235,12 @@ export default function PartnerEventsPage() {
                 description="Soumettez, publiez et pilotez vos événements. Les indicateurs portent sur tous vos événements."
                 eyebrow={<LiveIndicator status={liveStatus} salesLive={false} updatedTime={lastLoadedAt ? formatTime(lastLoadedAt) : null} />}
                 actions={
-                    <LinkButton href="/partner/events/new" variant="primary" leftIcon={<CalendarPlus size={18} />}>
-                        Créer un événement
-                    </LinkButton>
+                    <>
+                        <LinkButton href="/partner/mise-en-avant" variant="ghost">Mes mises en avant</LinkButton>
+                        <LinkButton href="/partner/events/new" variant="primary" leftIcon={<CalendarPlus size={18} />}>
+                            Créer un événement
+                        </LinkButton>
+                    </>
                 }
                 className="pb-0 sm:pb-0"
             />
@@ -329,6 +337,8 @@ export default function PartnerEventsPage() {
                                                 onTransition={onTransition}
                                                 onCancel={setCancelTarget}
                                                 onDelete={setDeleteTarget}
+                                                promotion={promotions?.running.find((r) => r.eventId === ev.id) ?? null}
+                                                today={promotions?.today ?? null}
                                             />
                                         </li>
                                     ))}

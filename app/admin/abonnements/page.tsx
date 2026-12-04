@@ -25,6 +25,8 @@ import { PlanEditDialog, type AdminPlan, type PlanPayload } from './PlanEditDial
 interface Overview {
     plans: AdminPlan[];
     trial_days: number;
+    /** Complément 2 du lot 13b : « Page publique des offres visible » (/offres). */
+    public_offers_visible: boolean;
     changes: Array<{ id: string; plan_code: string; reason: string | null; created_at: string }>;
     expiring: Array<{ partner_id: string; name: string; covered_until: string | null; ended_at: string | null; plan_name: string | null; is_founder: boolean }>;
     offered: Array<{ id: string; name: string; plan_name: string; starts_at: string; ends_at: string; reason: string }>;
@@ -64,6 +66,9 @@ export default function AdminSubscriptionsPage() {
     // Essai par défaut
     const [trialDays, setTrialDays] = useState('');
     const [trialReason, setTrialReason] = useState('');
+    // Page publique des offres (complément 2 du lot 13b)
+    const [offersVisible, setOffersVisible] = useState(true);
+    const [offersReason, setOffersReason] = useState('');
     // Fiche précise
     const [query, setQuery] = useState('');
     const [found, setFound] = useState<FoundPartner[] | null>(null);
@@ -80,6 +85,7 @@ export default function AdminSubscriptionsPage() {
             const o = await fetchJson<Overview>('/api/admin/subscriptions');
             setData(o);
             setTrialDays(String(o.trial_days));
+            setOffersVisible(o.public_offers_visible !== false);
             setGrantPlan((g) => g || (o.plans.find((p) => p.is_recommended) ?? o.plans[0])?.id || '');
             setLoadError(null);
         } catch (err) {
@@ -193,6 +199,30 @@ export default function AdminSubscriptionsPage() {
                             <Button type="submit" variant="primary" isLoading={saving}>Enregistrer</Button>
                         </form>
                         <p className="text-sm text-muted-foreground">S’applique aux prochains essais. Une fiche fondatrice a 90 jours au moins.</p>
+                    </section>
+
+                    {/* Complément 2 du lot 13b : page publique des offres */}
+                    <section aria-labelledby="adm-offres-publiques" className="space-y-3 rounded-xl border border-border bg-card p-5">
+                        <h2 id="adm-offres-publiques" className="text-lg font-bold text-foreground-strong">Page publique des offres</h2>
+                        <form
+                            className="grid gap-4 sm:grid-cols-[auto_1fr_auto] sm:items-end"
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                void write(offersVisible ? 'Page des offres visible par tous.' : 'Page des offres réservée aux organisateurs connectés.',
+                                    () => sendJson('/api/admin/subscriptions/public-offers', 'PATCH', { visible: offersVisible, reason: offersReason.trim() }))
+                                    .then((ok) => { if (ok) setOffersReason(''); });
+                            }}
+                        >
+                            <Switch label="Page publique des offres visible" checked={offersVisible} onChange={setOffersVisible} />
+                            <TextInput label="Motif" value={offersReason} onChange={(e) => setOffersReason(e.target.value)} required />
+                            <Button type="submit" variant="primary" isLoading={saving}
+                                disabled={data.public_offers_visible === offersVisible}>Enregistrer</Button>
+                        </form>
+                        <p className="text-sm text-muted-foreground">
+                            {data.public_offers_visible
+                                ? 'Actuellement visible par tous sur /offres.'
+                                : 'Actuellement coupée : /offres n’est montrée qu’aux organisateurs connectés et n’est pas indexée.'}
+                        </p>
                     </section>
 
                     {/* Fiche précise */}

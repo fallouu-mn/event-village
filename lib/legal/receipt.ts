@@ -18,7 +18,7 @@ export interface Receipt {
     receipt_number: string;
     order_number: string;
     paid_at: string;
-    target: 'TICKET' | 'HALL_RESERVATION' | 'TABLE_RESERVATION' | 'ORDER' | 'SUBSCRIPTION' | string;
+    target: 'TICKET' | 'HALL_RESERVATION' | 'TABLE_RESERVATION' | 'ORDER' | 'SUBSCRIPTION' | 'PROMOTION' | string;
     status: string;
     operator: string | null;
     payer_phone_end: string | null;
@@ -41,7 +41,7 @@ export function operatorText(op: string | null, end: string | null): string {
 
 /** Ligne du vendeur (Q6). Abonnement : Event Village vend en son nom. */
 export function receiptSellerText(r: Pick<Receipt, 'seller' | 'target'>): string {
-    if (r.target === 'SUBSCRIPTION' || !r.seller) return 'Event Village, en son nom';
+    if (r.target === 'SUBSCRIPTION' || r.target === 'PROMOTION' || !r.seller) return 'Event Village, en son nom';
     const extra = [r.seller.legal_name && r.seller.legal_name !== r.seller.name ? r.seller.legal_name : null, r.seller.ninea ? `NINEA ${r.seller.ninea}` : null]
         .filter(Boolean).join(', ');
     return `${r.seller.name}${extra ? ` (${extra})` : ''}`;

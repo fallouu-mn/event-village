@@ -60,6 +60,19 @@ async function remindFavorites(): Promise<number> {
     return Number(reply.tomorrow ?? 0) + Number(reply.few_left ?? 0);
 }
 
+/**
+ * Lot 13b : mises en avant (promotion_daily) : jours retenus par un paiement qui n'aboutit pas rendus, mise en avant
+ * arrêtée quand l'événement n'est plus disponible (annulé, retiré, terminé ou commencé : retour à l'automatique), rappels
+ * la veille du dernier jour (à partir de 9 h) et à la fin, une fois chacun (avis PROMOTION_*). Sans nouvelle tâche planifiée.
+ */
+async function runPromotions(): Promise<number> {
+    const { data, error } = await getServiceRoleClient().rpc('promotion_daily', { p: {} });
+    if (error) throw new Error(`promotion_daily : ${error.code ?? ''} ${error.message}`);
+    const reply = data as { ok?: boolean; created?: number } | null;
+    if (!reply || reply.ok !== true) throw new Error(`promotion_daily : réponse inattendue ${JSON.stringify(data)}`);
+    return Number(reply.created ?? 0);
+}
+
 async function run(req: NextRequest) {
     const refused = refuseUnlessCron(req);
     if (refused) return refused;
@@ -69,7 +82,8 @@ async function run(req: NextRequest) {
         const tableSeatReminders = await remindTableSeats();
         const subscriptionReminders = await remindSubscriptions();
         const favoriteReminders = await remindFavorites();
-        return NextResponse.json({ ok: true, created: report.created, events: report.events, invitations_expired: invitationsExpired, table_seat_reminders: tableSeatReminders, subscription_reminders: subscriptionReminders, favorite_reminders: favoriteReminders });
+        const promotionReminders = await runPromotions();
+        return NextResponse.json({ ok: true, created: report.created, events: report.events, invitations_expired: invitationsExpired, table_seat_reminders: tableSeatReminders, subscription_reminders: subscriptionReminders, favorite_reminders: favoriteReminders, promotion_reminders: promotionReminders });
     } catch (err) {
         console.error('[cron reminders] planification des rappels impossible :', err instanceof Error ? err.message : String(err));
         return NextResponse.json({ error: 'Planification des rappels momentanément impossible.', code: 'REMINDERS_FAILED' }, { status: 500 });
