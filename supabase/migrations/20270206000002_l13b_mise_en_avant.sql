@@ -12,12 +12,13 @@
 --    du paiement (remboursement intégral par le chemin existant, refund_request) ;
 --  - francs CFA entiers ; compte « mise en avant » du grand livre, jamais crédité à l'organisateur, jamais retirable.
 -- Ce fichier :
---  1. promotion_plans (forfaits : durée, prix, visible), promotion_settings (emplacements payants simultanés),
---     promotion_admin_actions (journal des décisions du super-administrateur : prix, emplacements, offerte, prolongation) ;
+--  1. promotion_plans (forfaits : nom, durée de 1 à 30 jours, prix, visible ; ajoutés, modifiés ou retirés par le
+--     super-administrateur, une commande garde sa durée et son prix), promotion_settings (emplacements payants simultanés),
+--     promotion_admin_actions (journal des décisions du super-administrateur : forfaits, emplacements, offerte, prolongation) ;
 --  2. promotion_orders (une commande par paiement ou par mise en avant offerte : événement, jours, prix figé, état) ;
 --     lecture par l'organisateur de SES commandes seulement (RLS) ; écriture par les fonctions de la base seulement ;
 --  3. promotion_days (occupation : une ligne par jour et par emplacement ; clé (jour, emplacement) et (jour, événement)
---     uniques) : les jours sont retenus dès la création du paiement (60 minutes au plus tant que le paiement attend), puis
+--     uniques) : les jours sont retenus dès la création du paiement (15 minutes au plus tant que le paiement attend), puis
 --     gardés au succès ; le contrôle « jour complet » se fait sous un verrou unique de la mise en avant ;
 --  4. grand livre : compte MISE_EN_AVANT et écriture MISE_EN_AVANT (positive), recopie des contraintes de
 --     20270125000001_l13a1_offres.sql avec la valeur ajoutée ; les retraits n'acceptent que ORGANISATEUR et PARRAINAGE ;
@@ -37,7 +38,8 @@
 CREATE TABLE IF NOT EXISTS public.promotion_plans (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     code text NOT NULL UNIQUE,
-    days integer NOT NULL UNIQUE CHECK (days BETWEEN 1 AND 60),
+    name text NOT NULL CHECK (char_length(btrim(name)) BETWEEN 2 AND 40),
+    days integer NOT NULL CHECK (days BETWEEN 1 AND 30),
     price numeric(12,2) NOT NULL CHECK (price >= 100 AND price = trunc(price)),
     is_active boolean NOT NULL DEFAULT true,
     display_order integer NOT NULL DEFAULT 100,
@@ -45,6 +47,8 @@ CREATE TABLE IF NOT EXISTS public.promotion_plans (
     updated_at timestamptz NOT NULL DEFAULT now(),
     updated_by uuid REFERENCES public.users(id) ON DELETE SET NULL
 );
+-- Deux forfaits ne portent pas le même nom (casse et espaces mis à part) ; deux forfaits peuvent avoir la même durée
+CREATE UNIQUE INDEX IF NOT EXISTS idx_promotion_plans_name ON public.promotion_plans (lower(btrim(name)));
 ALTER TABLE public.promotion_plans ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.promotion_plans FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.promotion_plans TO service_role;
@@ -62,7 +66,7 @@ GRANT SELECT ON TABLE public.promotion_settings TO service_role;
 
 CREATE TABLE IF NOT EXISTS public.promotion_admin_actions (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    kind text NOT NULL CHECK (kind IN ('FORFAIT', 'EMPLACEMENTS', 'OFFERTE', 'PROLONGATION')),
+    kind text NOT NULL CHECK (kind IN ('FORFAIT', 'FORFAIT_AJOUTE', 'FORFAIT_RETIRE', 'EMPLACEMENTS', 'OFFERTE', 'PROLONGATION')),
     actor_id uuid REFERENCES public.users(id) ON DELETE SET NULL,
     order_id uuid,
     before_value jsonb,
@@ -185,8 +189,8 @@ AS $$
 DECLARE
     v_count integer;
 BEGIN
-    INSERT INTO public.promotion_plans (code, days, price, is_active, display_order)
-    VALUES ('J3', 3, 5000, true, 1), ('J7', 7, 10000, true, 2), ('J14', 14, 18000, true, 3)
+    INSERT INTO public.promotion_plans (code, name, days, price, is_active, display_order)
+    VALUES ('J3', '3 jours', 3, 5000, true, 1), ('J7', '7 jours', 7, 10000, true, 2), ('J14', '14 jours', 14, 18000, true, 3)
     ON CONFLICT (code) DO NOTHING;
     GET DIAGNOSTICS v_count = ROW_COUNT;
     RETURN v_count;
@@ -279,7 +283,7 @@ END;
 $$;
 REVOKE ALL ON FUNCTION private.promotion_event_refusal(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 
--- Commandes en attente dont le paiement n'attend plus (échoué, expiré, annulé) ou attend depuis plus de 60 minutes :
+-- Commandes en attente dont le paiement n'attend plus (échoué, expiré, annulé) ou attend depuis plus de 15 minutes :
 -- jours rendus (LIBEREE). Le verrou de la mise en avant doit être tenu par l'appelant. Rend le nombre de commandes.
 CREATE OR REPLACE FUNCTION private.promotion_release_stale()
 RETURNS integer
@@ -294,7 +298,7 @@ BEGIN
     SELECT COALESCE(array_agg(o.id), ARRAY[]::uuid[]) INTO v_ids
       FROM public.promotion_orders o JOIN public.payments y ON y.id = o.payment_id
      WHERE o.status = 'EN_ATTENTE'
-       AND (y.status::text <> 'PENDING' OR y.created_at <= now() - interval '60 minutes');
+       AND (y.status::text <> 'PENDING' OR y.created_at <= now() - interval '15 minutes');
     IF cardinality(v_ids) = 0 THEN
         RETURN 0;
     END IF;
@@ -431,7 +435,7 @@ BEGIN
             'message', format('Votre événement a lieu le %s : choisissez une durée ou un début qui se termine au plus tard ce jour-là.',
                               private.promotion_day_text(ev.start_date)));
     END IF;
-    RETURN jsonb_build_object('ok', true, 'plan_id', pl.id, 'plan_code', pl.code, 'days', pl.days, 'list_price', pl.price,
+    RETURN jsonb_build_object('ok', true, 'plan_id', pl.id, 'plan_code', pl.code, 'plan_name', pl.name, 'days', pl.days, 'list_price', pl.price,
         'amount', pl.price, 'start_day', p_start, 'end_day', v_end, 'event_id', ev.id, 'event_title', ev.title,
         'event_day', ev.start_date);
 END;
@@ -456,6 +460,7 @@ DECLARE
     v_operator text := NULLIF(p->>'operator', '');
     v_key      text := NULLIF(btrim(COALESCE(p->>'client_idempotency_key', '')), '');
     v_expected numeric;
+    v_exp_days integer;
     v_partner  uuid;
     v_existing record;
     v_pending  uuid;
@@ -477,6 +482,9 @@ BEGIN
     END IF;
     IF jsonb_typeof(p->'expected_amount') = 'number' THEN
         v_expected := (p->>'expected_amount')::numeric;
+    END IF;
+    IF jsonb_typeof(p->'expected_days') = 'number' AND (p->>'expected_days') ~ '^\d{1,3}$' THEN
+        v_exp_days := (p->>'expected_days')::integer;
     END IF;
     IF v_key IS NOT NULL AND char_length(v_key) NOT BETWEEN 8 AND 128 THEN
         RETURN jsonb_build_object('ok', false, 'code', 'INVALID_REQUEST_KEY', 'message', 'Demande illisible : rechargez la page et réessayez.');
@@ -515,7 +523,7 @@ BEGIN
     PERFORM 1 FROM public.partners WHERE id = v_partner FOR UPDATE;
     SELECT o.payment_id INTO v_pending FROM public.promotion_orders o JOIN public.payments y ON y.id = o.payment_id
      WHERE o.partner_id = v_partner AND o.status = 'EN_ATTENTE' AND y.status::text = 'PENDING'
-       AND y.created_at > now() - interval '60 minutes'
+       AND y.created_at > now() - interval '15 minutes'
      ORDER BY y.created_at DESC LIMIT 1;
     IF FOUND THEN
         RETURN jsonb_build_object('ok', false, 'code', 'PAYMENT_PENDING', 'payment_id', v_pending,
@@ -527,6 +535,12 @@ BEGIN
         RETURN q;
     END IF;
     v_amount := (q->>'amount')::numeric;
+    -- Durée changée par le super-administrateur entre l'affichage et le paiement : rien n'est créé, la nouvelle durée
+    -- et le nouveau prix sont rendus (la commande garde la durée et le prix vus au paiement)
+    IF v_exp_days IS NOT NULL AND v_exp_days <> (q->>'days')::integer THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'PROMOTION_PLAN_CHANGED', 'days', (q->>'days')::integer, 'amount', v_amount,
+            'message', 'La durée de ce forfait a changé. Vérifiez les dates avant de payer.');
+    END IF;
     IF v_expected IS NOT NULL AND v_expected <> v_amount THEN
         RETURN jsonb_build_object('ok', false, 'code', 'PROMOTION_PRICE_CHANGED', 'amount', v_amount,
             'message', 'Le prix de cette durée a changé. Vérifiez avant de payer.');

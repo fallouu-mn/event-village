@@ -445,6 +445,13 @@ export const DDL_ARGENT: readonly DdlDeclare[] = [
     },
     {
         fichier: L13B_MISE,
+        table: 'promotion_plans',
+        extrait: 'idx_promotion_plans_name ON public.promotion_plans',
+        raison: 'deux forfaits ne portent pas le même nom (unicité sur le nom seul) : aucune écriture, aucun montant',
+        rapport: R_13B,
+    },
+    {
+        fichier: L13B_MISE,
         table: 'promotion_orders',
         extrait: 'idx_promotion_orders_event ON public.promotion_orders',
         raison: 'index de lecture des commandes d’un événement par jour de fin (pastille, tâche quotidienne) : aucune unicité',

@@ -6,15 +6,20 @@ import { guardSubscriptionAdmin, identityOf, NO_STORE, reasonField, subscription
 export const dynamic = 'force-dynamic';
 
 const Schema = z.object({
-    plan_id: z.string().regex(UUID_RE, 'Choisissez une durée.'),
+    // absent : forfait ajouté
+    plan_id: z.string().regex(UUID_RE, 'Forfait introuvable : rechargez la page.').optional(),
+    name: z.string().trim().min(2, 'Le nom du forfait compte de 2 à 40 caractères.').max(40, 'Le nom du forfait compte de 2 à 40 caractères.'),
+    days: z.number({ message: 'Indiquez une durée en jours.' }).int('La durée est un nombre entier de jours, de 1 à 30.')
+        .min(1, 'La durée est un nombre entier de jours, de 1 à 30.').max(30, 'La durée est un nombre entier de jours, de 1 à 30.'),
     price: z.number({ message: 'Indiquez un prix en francs CFA.' }).int('Le prix est un nombre entier de francs CFA.'),
     is_active: z.boolean(),
     reason: reasonField,
 }).strict();
 
 /**
- * POST /api/admin/mise-en-avant/forfait — lot 13b : prix (francs CFA entiers) et visibilité d'une durée ; les commandes
- * déjà passées gardent leur prix figé. Historique avant → après.
+ * POST /api/admin/mise-en-avant/forfait — lot 13b : ajout (sans plan_id) ou changement d'un forfait : nom, durée (1 à
+ * 30 jours), prix (francs CFA entiers) et visibilité ; les commandes déjà passées gardent leur durée et leur prix.
+ * Historique avant → après.
  * Mot de passe et code administrateur exigés, motif obligatoire, geste noté (promotion_admin_actions).
  */
 export async function POST(req: NextRequest) {

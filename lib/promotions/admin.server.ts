@@ -17,10 +17,14 @@ const REFUSAL_STATUS: Readonly<Record<string, number>> = {
     REASON_REQUIRED: 400,
     INVALID_INPUT: 400,
     INVALID_PRICE: 400,
+    INVALID_NAME: 400,
     INVALID_SLOTS: 400,
     INVALID_DAYS: 400,
     INVALID_START: 400,
     PLAN_NOT_FOUND: 404,
+    PLAN_LIMIT: 409,
+    PLAN_NAME_TAKEN: 409,
+    LAST_PLAN: 409,
     EVENT_NOT_FOUND: 404,
     NOT_RUNNING: 409,
     AFTER_EVENT: 409,
@@ -35,7 +39,7 @@ const REFUSAL_STATUS: Readonly<Record<string, number>> = {
     TICKETS_NOT_ON_SALE: 409,
 };
 
-export type PromotionAdminRpc = 'promotion_admin_view' | 'admin_promotion_plan_save' | 'admin_promotion_settings_save'
+export type PromotionAdminRpc = 'promotion_admin_view' | 'admin_promotion_plan_save' | 'admin_promotion_plan_remove' | 'admin_promotion_settings_save'
     | 'admin_promotion_grant' | 'admin_promotion_extend';
 
 export async function callPromotionAdmin(fn: PromotionAdminRpc, p: Record<string, unknown>): Promise<Record<string, unknown>> {

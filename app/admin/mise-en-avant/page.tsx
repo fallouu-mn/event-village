@@ -1,17 +1,19 @@
 'use client';
 
 /**
- * Lot 13b — « Mise en avant » (super-administrateur) : prix et visibilité des durées (historique et motif ; une commande
- * garde son prix figé), nombre d'emplacements payants le même jour, mise en avant offerte (durée et motif notés),
+ * Lot 13b — « Mise en avant » (super-administrateur) : forfaits ajoutés, changés (nom, durée de 1 à 30 jours, prix,
+ * visibilité) ou retirés, avec motif et historique avant → après (une commande garde sa durée et son prix), nombre
+ * d'emplacements payants le même jour, mise en avant offerte (durée et motif notés),
  * prolongation après une panne d'affichage, planning des 30 prochains jours, journal des gestes.
  * Toute écriture demande le mot de passe et le code administrateur (useIdentityConfirm) ; la base revérifie le rôle,
  * l'identité et chaque valeur, et journalise avec le motif (GET/POST /api/admin/mise-en-avant/**).
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { CalendarPlus, Gift, Search } from 'lucide-react';
+import { CalendarPlus, Gift, Plus, Search, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorState } from '@/components/ui/EmptyState';
 import { Select, TextInput, Textarea } from '@/components/ui/Field';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -21,8 +23,10 @@ import { useToast } from '@/components/ui/Toast';
 import { errorMessage, fetchJson, sendJson } from '@/components/partner/fetch-json';
 import { useIdentityConfirm } from '@/components/admin/IdentityConfirm';
 import { formatDate, formatDateTime, formatFcfa } from '@/lib/format';
+import { adminActionDetail, daysLabel } from '@/lib/promotions/mise-en-avant-view';
 
-interface Plan { id: string; code: string; days: number; price: number; is_active: boolean; updated_at: string | null }
+interface Plan { id: string; code: string; name: string; days: number; price: number; is_active: boolean; updated_at: string | null }
+interface PlanInput { name: string; days: number; price: number; is_active: boolean; reason: string }
 interface PlanningItem { order_id: string; event_id: string; event_title: string; organizer: string | null; kind: string; status: string }
 interface Running {
     order_id: string; event_id: string; event_title: string; organizer: string | null; kind: string; start_day: string; end_day: string;
@@ -32,8 +36,12 @@ interface Action { id: string; kind: string; order_id: string | null; before: Re
 interface Overview { today: string; max_slots: number; plans: Plan[]; planning: Array<{ day: string; items: PlanningItem[] }>; running: Running[]; actions: Action[] }
 interface FoundEvent { id: string; title: string; day: string; city: string | null; organizer: string | null }
 
+const MAX_PLANS = 6;
+
 const ACTION_TEXT: Readonly<Record<string, string>> = {
-    FORFAIT: 'Durée modifiée',
+    FORFAIT: 'Forfait modifié',
+    FORFAIT_AJOUTE: 'Forfait ajouté',
+    FORFAIT_RETIRE: 'Forfait retiré',
     EMPLACEMENTS: 'Emplacements modifiés',
     OFFERTE: 'Mise en avant offerte',
     PROLONGATION: 'Prolongation',
@@ -45,29 +53,70 @@ function whole(value: string): number | null {
     return /^\d{1,9}$/.test(v) ? Number(v) : Number.NaN;
 }
 
-function PlanRow({ plan, saving, onSave }: { plan: Plan; saving: boolean; onSave: (price: number | null, active: boolean, reason: string) => Promise<boolean> }) {
-    const [price, setPrice] = useState(String(plan.price));
-    const [active, setActive] = useState(plan.is_active);
+/** Champs d'un forfait (nom, durée, prix, proposé, motif) : changement d'un forfait existant ou ajout d'un nouveau. */
+function PlanForm({ plan, saving, submitLabel, onSave }: {
+    plan: Pick<Plan, 'name' | 'days' | 'price' | 'is_active'> | null;
+    saving: boolean;
+    submitLabel: string;
+    onSave: (input: PlanInput) => Promise<boolean>;
+}) {
+    const [name, setName] = useState(plan?.name ?? '');
+    const [days, setDays] = useState(plan ? String(plan.days) : '');
+    const [price, setPrice] = useState(plan ? String(plan.price) : '');
+    const [active, setActive] = useState(plan?.is_active ?? true);
     const [reason, setReason] = useState('');
+    return (
+        <form
+            className="space-y-3"
+            onSubmit={(e) => {
+                e.preventDefault();
+                void onSave({ name: name.trim(), days: whole(days) ?? Number.NaN, price: whole(price) ?? Number.NaN, is_active: active, reason: reason.trim() })
+                    .then((ok) => { if (ok) { setReason(''); if (!plan) { setName(''); setDays(''); setPrice(''); } } });
+            }}
+        >
+            <TextInput label="Nom" hint="Vu par les organisateurs, par exemple « Week-end »." value={name} maxLength={40} onChange={(e) => setName(e.target.value)} required />
+            <div className="grid grid-cols-2 gap-3">
+                <TextInput label="Durée (jours, 1 à 30)" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} required />
+                <TextInput label="Prix (F CFA)" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} required />
+            </div>
+            <Switch label="Proposé aux organisateurs" checked={active} onChange={setActive} />
+            <TextInput label="Motif" value={reason} onChange={(e) => setReason(e.target.value)} required />
+            <Button type="submit" variant={plan ? 'secondary' : 'primary'} size="sm" isLoading={saving} leftIcon={plan ? undefined : <Plus size={16} aria-hidden="true" />}>{submitLabel}</Button>
+        </form>
+    );
+}
+
+function PlanRow({ plan, saving, onSave, onRemove }: {
+    plan: Plan;
+    saving: boolean;
+    onSave: (input: PlanInput) => Promise<boolean>;
+    onRemove: (reason: string) => Promise<boolean>;
+}) {
+    const [removing, setRemoving] = useState(false);
+    const [removeReason, setRemoveReason] = useState('');
     return (
         <li className="space-y-3 rounded-xl border border-border bg-card p-5">
             <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-bold text-foreground-strong">{plan.days} jours</h3>
-                <Badge variant={plan.is_active ? 'success' : 'neutral'} size="sm">{plan.is_active ? 'Visible' : 'Masquée'}</Badge>
+                <h3 className="break-words text-base font-bold text-foreground-strong">{plan.name}</h3>
+                <Badge variant={plan.is_active ? 'success' : 'neutral'} size="sm">{plan.is_active ? 'Proposé' : 'Masqué'}</Badge>
             </div>
             <p className="text-2xl font-extrabold tabular-nums text-foreground-strong">{formatFcfa(plan.price)}</p>
-            <form
-                className="space-y-3"
-                onSubmit={(e) => {
-                    e.preventDefault();
-                    void onSave(whole(price), active, reason.trim()).then((ok) => { if (ok) setReason(''); });
-                }}
+            <p className="text-sm text-muted-foreground">{daysLabel(plan.days)}</p>
+            <PlanForm plan={plan} saving={saving} submitLabel="Enregistrer" onSave={onSave} />
+            <Button variant="ghost" size="sm" leftIcon={<Trash2 size={16} aria-hidden="true" />} onClick={() => setRemoving(true)}>Retirer ce forfait</Button>
+            <ConfirmDialog
+                isOpen={removing}
+                onClose={() => { if (!saving) { setRemoving(false); setRemoveReason(''); } }}
+                onConfirm={() => void onRemove(removeReason.trim()).then((ok) => { if (ok) { setRemoving(false); setRemoveReason(''); } })}
+                title={`Retirer « ${plan.name} » ?`}
+                message="Il ne sera plus proposé. Les mises en avant déjà payées gardent leur durée et leur prix."
+                confirmLabel="Retirer"
+                variant="danger"
+                isLoading={saving}
+                confirmDisabled={removeReason.trim().length < 3}
             >
-                <TextInput label="Nouveau prix (F CFA)" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} required />
-                <Switch label="Proposée aux organisateurs" checked={active} onChange={setActive} />
-                <TextInput label="Motif" value={reason} onChange={(e) => setReason(e.target.value)} required />
-                <Button type="submit" variant="secondary" size="sm" isLoading={saving}>Enregistrer</Button>
-            </form>
+                <Textarea label="Motif" hint="Noté au journal (3 caractères au moins)." value={removeReason} onChange={(e) => setRemoveReason(e.target.value)} rows={2} required />
+            </ConfirmDialog>
         </li>
     );
 }
@@ -138,7 +187,7 @@ export default function AdminPromotionPage() {
 
     return (
         <div className="mx-auto max-w-6xl space-y-8 py-6 pb-24">
-            <PageHeader title="Mise en avant" description="Durées et prix, emplacements payants, mises en avant offertes ou prolongées, et planning." />
+            <PageHeader title="Mise en avant" description="Forfaits, emplacements payants, mises en avant offertes ou prolongées, et planning." />
             {identityDialog}
 
             {loadError && !data ? (
@@ -148,18 +197,28 @@ export default function AdminPromotionPage() {
             ) : data ? (
                 <>
                     <section aria-labelledby="adm-durees" className="space-y-3">
-                        <h2 id="adm-durees" className="text-lg font-bold text-foreground-strong">Durées et prix</h2>
-                        <ul className="grid gap-4 md:grid-cols-3">
+                        <h2 id="adm-durees" className="text-lg font-bold text-foreground-strong">Forfaits</h2>
+                        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                             {data.plans.map((p) => (
                                 <PlanRow
-                                    key={`${p.id}-${p.price}-${String(p.is_active)}`}
+                                    key={`${p.id}-${p.name}-${p.days}-${p.price}-${String(p.is_active)}`}
                                     plan={p}
                                     saving={saving}
-                                    onSave={(price, active, reason) => write('Durée enregistrée.', () => sendJson('/api/admin/mise-en-avant/forfait', 'POST', { plan_id: p.id, price: price ?? Number.NaN, is_active: active, reason }))}
+                                    onSave={(input) => write('Forfait enregistré.', () => sendJson('/api/admin/mise-en-avant/forfait', 'POST', { plan_id: p.id, ...input }))}
+                                    onRemove={(reason) => write('Forfait retiré.', () => sendJson('/api/admin/mise-en-avant/forfait/retirer', 'POST', { plan_id: p.id, reason }))}
                                 />
                             ))}
+                            {data.plans.length < MAX_PLANS && (
+                                <li className="space-y-3 rounded-xl border border-dashed border-border bg-card p-5">
+                                    <h3 className="text-base font-bold text-foreground-strong">Ajouter un forfait</h3>
+                                    <PlanForm plan={null} saving={saving} submitLabel="Ajouter" onSave={(input) => write('Forfait ajouté.', () => sendJson('/api/admin/mise-en-avant/forfait', 'POST', input))} />
+                                </li>
+                            )}
                         </ul>
-                        <p className="text-sm text-muted-foreground">Un changement de prix ne touche jamais une mise en avant déjà payée : son prix est figé.</p>
+                        <p className="text-sm text-muted-foreground">
+                            Six forfaits au plus, au moins un proposé. Un changement de nom, de durée ou de prix ne touche jamais une mise en
+                            avant déjà payée : sa durée et son prix sont figés.
+                        </p>
                     </section>
 
                     <section aria-labelledby="adm-places" className="space-y-3 rounded-xl border border-border bg-card p-5">
@@ -283,7 +342,8 @@ export default function AdminPromotionPage() {
                                 {data.actions.map((a) => (
                                     <li key={a.id} className="p-3 text-sm">
                                         <p className="font-semibold text-foreground-strong">{ACTION_TEXT[a.kind] ?? a.kind} · {formatDateTime(a.created_at)}</p>
-                                        <p className="text-muted-foreground">{a.reason}</p>
+                                        {adminActionDetail(a.kind, a.before, a.after, formatDate) && <p className="break-words text-foreground">{adminActionDetail(a.kind, a.before, a.after, formatDate)}</p>}
+                                        <p className="text-muted-foreground">Motif : {a.reason}</p>
                                     </li>
                                 ))}
                             </ul>

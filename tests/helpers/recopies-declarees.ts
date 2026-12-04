@@ -302,8 +302,8 @@ export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
         fichier: '20270206000002_l13b_mise_en_avant.sql',
         fonction: 'public.promotion_payment_start',
         ligneOrigine: 'AND created_at > now() - interval \'60 minutes\'',
-        nouvelleLigne: 'AND y.created_at > now() - interval \'60 minutes\'',
-        raison: 'même chemin de paiement que l’abonnement, appliqué à la mise en avant d’un événement (forfait, jours, commande)',
+        nouvelleLigne: 'AND y.created_at > now() - interval \'15 minutes\'',
+        raison: 'même chemin de paiement que l’abonnement, appliqué à la mise en avant d’un événement (forfait, jours, commande) ; jours retenus 15 minutes au plus pendant un paiement (complément de Fallou)',
         rapport: 'docs/lot13b-rapport.md',
     },
     {

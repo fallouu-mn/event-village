@@ -13,10 +13,13 @@
 --  4. public.promotion_partner_view(p) : tout l'écran de l'organisateur en une lecture (forfaits, calendrier d'un
 --     événement, commandes, mises en avant en cours) ;
 --  5. super-administrateur (rôle SUPERADMIN vérifié en base ; écriture : mot de passe et code administrateur revérifiés,
---     motif obligatoire, journal) : vue d'ensemble et planning, forfait (prix, visible), emplacements simultanés, mise en
+--     motif obligatoire, journal) : vue d'ensemble et planning, forfaits (ajout, nom, durée, prix, visible, retrait), emplacements simultanés, mise en
 --     avant offerte, prolongation (panne d'affichage) ;
 --  6. payment_receipt : recopie de 20270126000002_l13a1cv_recu.sql:12-150, AJOUTS SEULS : libellé d'une mise en avant
 --     (événement et jours), vendue par Event Village (aucune part vendeur), base de TVA = montant payé.
+--  7. complément 2 : réglage « Page publique des offres visible » (subscription_settings.public_offers_visible, vrai par
+--     défaut) et public.admin_offers_visibility_set(p) (SUPERADMIN, mot de passe et code administrateur revérifiés,
+--     motif, journal) ; coupé, /offres n'est montrée qu'aux organisateurs connectés.
 -- Sans BEGIN ni COMMIT, rejouable.
 -- ============================================================================
 
@@ -144,7 +147,7 @@ GRANT EXECUTE ON FUNCTION public.promotion_daily(jsonb) TO service_role;
 
 -- ── 4. Écran de l'organisateur ──────────────────────────────────────────────
 -- Jours occupés valides (sans le verrou : lecture) : commandes actives non arrêtées, et paiements qui attendent depuis
--- moins de 60 minutes
+-- moins de 15 minutes
 CREATE OR REPLACE FUNCTION private.promotion_day_counts(p_from date, p_to date)
 RETURNS TABLE (day date, taken integer)
 LANGUAGE sql
@@ -158,7 +161,7 @@ AS $$
       LEFT JOIN public.payments y ON y.id = o.payment_id
      WHERE d.day BETWEEN p_from AND p_to
        AND (o.status = 'ACTIVE'
-            OR (o.status = 'EN_ATTENTE' AND y.status::text = 'PENDING' AND y.created_at > now() - interval '60 minutes'))
+            OR (o.status = 'EN_ATTENTE' AND y.status::text = 'PENDING' AND y.created_at > now() - interval '15 minutes'))
      GROUP BY d.day;
 $$;
 REVOKE ALL ON FUNCTION private.promotion_day_counts(date, date) FROM PUBLIC, anon, authenticated, service_role;
@@ -191,7 +194,7 @@ BEGIN
     IF NOT FOUND THEN
         RETURN jsonb_build_object('ok', false, 'code', 'PARTNER_NOT_FOUND', 'message', 'Profil organisateur introuvable.');
     END IF;
-    SELECT COALESCE(jsonb_agg(jsonb_build_object('id', pl.id, 'code', pl.code, 'days', pl.days, 'price', pl.price)
+    SELECT COALESCE(jsonb_agg(jsonb_build_object('id', pl.id, 'code', pl.code, 'name', pl.name, 'days', pl.days, 'price', pl.price)
                               ORDER BY pl.display_order, pl.days), '[]'::jsonb)
       INTO v_plans FROM public.promotion_plans pl WHERE pl.is_active;
 
@@ -233,7 +236,7 @@ BEGIN
                                           LEFT JOIN public.payments y ON y.id = o.payment_id
                                           WHERE d.day = g.day::date AND d.event_id = v_event
                                             AND (o.status = 'ACTIVE' OR (o.status = 'EN_ATTENTE' AND y.status::text = 'PENDING'
-                                                 AND y.created_at > now() - interval '60 minutes'))) THEN 'DEJA'
+                                                 AND y.created_at > now() - interval '15 minutes'))) THEN 'DEJA'
                             WHEN COALESCE(c.taken, 0) >= v_max THEN 'COMPLET'
                             ELSE 'LIBRE' END) ORDER BY g.day)
               INTO v_cal
@@ -290,7 +293,7 @@ DECLARE
     v_actions jsonb;
 BEGIN
     IF v_refusal IS NOT NULL THEN RETURN v_refusal; END IF;
-    SELECT COALESCE(jsonb_agg(jsonb_build_object('id', pl.id, 'code', pl.code, 'days', pl.days, 'price', pl.price,
+    SELECT COALESCE(jsonb_agg(jsonb_build_object('id', pl.id, 'code', pl.code, 'name', pl.name, 'days', pl.days, 'price', pl.price,
                                                  'is_active', pl.is_active, 'updated_at', pl.updated_at)
                               ORDER BY pl.display_order, pl.days), '[]'::jsonb)
       INTO v_plans FROM public.promotion_plans pl;
@@ -327,7 +330,10 @@ $$;
 REVOKE ALL ON FUNCTION public.promotion_admin_view(jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.promotion_admin_view(jsonb) TO service_role;
 
--- Forfait : prix (entier, 100 à 10 000 000) et visible ; la durée ne change pas ; les commandes gardent leur prix figé
+-- Forfait : ajout (sans plan_id) ou changement (plan_id) du nom (2 à 40 caractères, unique), de la durée (1 à 30 jours),
+-- du prix (entier, 100 à 10 000 000) et de la visibilité ; 6 forfaits au plus, au moins un visible. Les commandes gardent
+-- la durée et le prix vus au paiement (copiés dans promotion_orders) ; motif et avant / après au journal.
+-- p : { actor_id, session_id, device_id, plan_id (facultatif), name, days, price, is_active, reason }
 CREATE OR REPLACE FUNCTION public.admin_promotion_plan_save(p jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -339,16 +345,26 @@ DECLARE
     v_refusal jsonb := private.promotion_admin_refusal(p, true);
     v_actor   uuid := public.try_uuid(p->>'actor_id');
     v_reason  text := private.subscription_reason(p->'reason');
+    v_plan_id uuid := public.try_uuid(p->>'plan_id');
+    v_name    text := btrim(regexp_replace(COALESCE(p->>'name', ''), '\s+', ' ', 'g'));
     old       record;
+    v_days    integer;
     v_price   numeric;
+    v_active  boolean;
+    v_id      uuid;
+    v_code    text;
+    v_before  jsonb;
+    v_after   jsonb;
 BEGIN
     IF v_refusal IS NOT NULL THEN RETURN v_refusal; END IF;
     IF v_reason IS NULL THEN
         RETURN jsonb_build_object('ok', false, 'code', 'REASON_REQUIRED', 'message', 'Indiquez le motif du changement (3 à 500 caractères).');
     END IF;
-    SELECT * INTO old FROM public.promotion_plans WHERE id = public.try_uuid(p->>'plan_id') FOR UPDATE;
-    IF NOT FOUND THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'PLAN_NOT_FOUND', 'message', 'Forfait introuvable : rechargez la page.');
+    IF char_length(v_name) NOT BETWEEN 2 AND 40 THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'INVALID_NAME', 'message', 'Le nom du forfait compte de 2 à 40 caractères.');
+    END IF;
+    IF jsonb_typeof(p->'days') <> 'number' OR (p->>'days') !~ '^\d{1,2}$' OR (p->>'days')::integer NOT BETWEEN 1 AND 30 THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'INVALID_DAYS', 'message', 'La durée est un nombre entier de jours, de 1 à 30.');
     END IF;
     IF jsonb_typeof(p->'price') <> 'number' OR (p->>'price')::numeric <> trunc((p->>'price')::numeric)
        OR (p->>'price')::numeric NOT BETWEEN 100 AND 10000000 THEN
@@ -357,21 +373,97 @@ BEGIN
     IF jsonb_typeof(p->'is_active') <> 'boolean' THEN
         RETURN jsonb_build_object('ok', false, 'code', 'INVALID_INPUT', 'message', 'Demande incomplète : rechargez la page.');
     END IF;
+    v_days := (p->>'days')::integer;
     v_price := (p->>'price')::numeric;
-    UPDATE public.promotion_plans SET price = v_price, is_active = (p->>'is_active')::boolean, updated_at = now(), updated_by = v_actor
+    v_active := (p->>'is_active')::boolean;
+
+    -- Verrou des forfaits : ajouts, changements et retraits l'un après l'autre (plafond, dernier visible, nom unique)
+    PERFORM pg_advisory_xact_lock(hashtextextended('promotion_plans', 0));
+    IF v_plan_id IS NOT NULL THEN
+        SELECT * INTO old FROM public.promotion_plans WHERE id = v_plan_id FOR UPDATE;
+        IF NOT FOUND THEN
+            RETURN jsonb_build_object('ok', false, 'code', 'PLAN_NOT_FOUND', 'message', 'Forfait introuvable : rechargez la page.');
+        END IF;
+    ELSIF p ? 'plan_id' AND p->>'plan_id' IS NOT NULL THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'PLAN_NOT_FOUND', 'message', 'Forfait introuvable : rechargez la page.');
+    ELSIF (SELECT count(*) FROM public.promotion_plans) >= 6 THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'PLAN_LIMIT', 'message', 'Six forfaits au plus : retirez-en un avant d’en ajouter un autre.');
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.promotion_plans WHERE lower(btrim(name)) = lower(v_name) AND id IS DISTINCT FROM v_plan_id) THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'PLAN_NAME_TAKEN', 'message', 'Un autre forfait porte déjà ce nom.');
+    END IF;
+    IF NOT v_active AND NOT EXISTS (SELECT 1 FROM public.promotion_plans WHERE is_active AND id IS DISTINCT FROM v_plan_id) THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'LAST_PLAN', 'message', 'Gardez au moins un forfait proposé aux organisateurs.');
+    END IF;
+
+    v_after := jsonb_build_object('name', v_name, 'days', v_days, 'price', v_price, 'is_active', v_active);
+    IF v_plan_id IS NULL THEN
+        v_id := gen_random_uuid();
+        v_code := 'F' || upper(substr(replace(v_id::text, '-', ''), 1, 8));
+        INSERT INTO public.promotion_plans (id, code, name, days, price, is_active, display_order, updated_by)
+        VALUES (v_id, v_code, v_name, v_days, v_price, v_active,
+                COALESCE((SELECT max(display_order) FROM public.promotion_plans), 0) + 1, v_actor);
+        INSERT INTO public.promotion_admin_actions (kind, actor_id, before_value, after_value, reason)
+        VALUES ('FORFAIT_AJOUTE', v_actor, NULL, v_after || jsonb_build_object('code', v_code), v_reason);
+        INSERT INTO public.audit_logs (user_id, user_role, action, object_type, object_id, new_value, metadata)
+        VALUES (v_actor, 'SUPERADMIN', 'PROMOTION_PLAN_CREATED', 'promotion_plans', v_id, v_after, jsonb_build_object('reason', v_reason));
+        RETURN jsonb_build_object('ok', true, 'plan_id', v_id, 'created', true);
+    END IF;
+
+    v_before := jsonb_build_object('name', old.name, 'days', old.days, 'price', old.price, 'is_active', old.is_active);
+    UPDATE public.promotion_plans SET name = v_name, days = v_days, price = v_price, is_active = v_active,
+                                      updated_at = now(), updated_by = v_actor
      WHERE id = old.id;
     INSERT INTO public.promotion_admin_actions (kind, actor_id, before_value, after_value, reason)
-    VALUES ('FORFAIT', v_actor, jsonb_build_object('code', old.code, 'days', old.days, 'price', old.price, 'is_active', old.is_active),
-            jsonb_build_object('code', old.code, 'days', old.days, 'price', v_price, 'is_active', (p->>'is_active')::boolean), v_reason);
+    VALUES ('FORFAIT', v_actor, v_before || jsonb_build_object('code', old.code), v_after || jsonb_build_object('code', old.code), v_reason);
     INSERT INTO public.audit_logs (user_id, user_role, action, object_type, object_id, old_value, new_value, metadata)
-    VALUES (v_actor, 'SUPERADMIN', 'PROMOTION_PLAN_UPDATED', 'promotion_plans', old.id,
-            jsonb_build_object('price', old.price, 'is_active', old.is_active),
-            jsonb_build_object('price', v_price, 'is_active', (p->>'is_active')::boolean), jsonb_build_object('reason', v_reason));
-    RETURN jsonb_build_object('ok', true, 'plan_id', old.id);
+    VALUES (v_actor, 'SUPERADMIN', 'PROMOTION_PLAN_UPDATED', 'promotion_plans', old.id, v_before, v_after, jsonb_build_object('reason', v_reason));
+    RETURN jsonb_build_object('ok', true, 'plan_id', old.id, 'created', false);
 END;
 $$;
 REVOKE ALL ON FUNCTION public.admin_promotion_plan_save(jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_promotion_plan_save(jsonb) TO service_role;
+
+-- Forfait retiré : plus proposé ni affiché (les commandes gardent code, durée et prix ; plan_id passe à NULL) ;
+-- au moins un forfait visible reste ; motif et valeurs retirées au journal.
+-- p : { actor_id, session_id, device_id, plan_id, reason }
+CREATE OR REPLACE FUNCTION public.admin_promotion_plan_remove(p jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_refusal jsonb := private.promotion_admin_refusal(p, true);
+    v_actor   uuid := public.try_uuid(p->>'actor_id');
+    v_reason  text := private.subscription_reason(p->'reason');
+    old       record;
+    v_before  jsonb;
+BEGIN
+    IF v_refusal IS NOT NULL THEN RETURN v_refusal; END IF;
+    IF v_reason IS NULL THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'REASON_REQUIRED', 'message', 'Indiquez le motif du retrait (3 à 500 caractères).');
+    END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('promotion_plans', 0));
+    SELECT * INTO old FROM public.promotion_plans WHERE id = public.try_uuid(p->>'plan_id') FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'PLAN_NOT_FOUND', 'message', 'Forfait introuvable : rechargez la page.');
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.promotion_plans WHERE is_active AND id <> old.id) THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'LAST_PLAN', 'message', 'Gardez au moins un forfait proposé aux organisateurs.');
+    END IF;
+    v_before := jsonb_build_object('code', old.code, 'name', old.name, 'days', old.days, 'price', old.price, 'is_active', old.is_active);
+    DELETE FROM public.promotion_plans WHERE id = old.id;
+    INSERT INTO public.promotion_admin_actions (kind, actor_id, before_value, after_value, reason)
+    VALUES ('FORFAIT_RETIRE', v_actor, v_before, jsonb_build_object('removed', true), v_reason);
+    INSERT INTO public.audit_logs (user_id, user_role, action, object_type, object_id, old_value, metadata)
+    VALUES (v_actor, 'SUPERADMIN', 'PROMOTION_PLAN_REMOVED', 'promotion_plans', old.id, v_before, jsonb_build_object('reason', v_reason));
+    RETURN jsonb_build_object('ok', true, 'plan_id', old.id);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.admin_promotion_plan_remove(jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_promotion_plan_remove(jsonb) TO service_role;
 
 -- Emplacements payants simultanés (1 à 10) ; une baisse ne retire aucune mise en avant déjà réservée
 CREATE OR REPLACE FUNCTION public.admin_promotion_settings_save(p jsonb)
@@ -713,3 +805,40 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.payment_receipt(uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.payment_receipt(uuid, uuid) TO service_role;
+
+-- ── 7. Page publique des offres (complément 2) ───────────────────────────────
+ALTER TABLE public.subscription_settings ADD COLUMN IF NOT EXISTS public_offers_visible boolean NOT NULL DEFAULT true;
+
+CREATE OR REPLACE FUNCTION public.admin_offers_visibility_set(p jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_refusal jsonb := private.subscription_admin_refusal(p, true);
+    v_actor   uuid := public.try_uuid(p->>'actor_id');
+    v_reason  text := private.subscription_reason(p->'reason');
+    v_old     boolean;
+    v_new     boolean;
+BEGIN
+    IF v_refusal IS NOT NULL THEN RETURN v_refusal; END IF;
+    IF v_reason IS NULL THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'REASON_REQUIRED', 'message', 'Indiquez le motif du changement (3 à 500 caractères).');
+    END IF;
+    IF jsonb_typeof(p->'visible') IS DISTINCT FROM 'boolean' THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'INVALID_INPUT', 'message', 'Choisissez « visible » ou « coupée ».');
+    END IF;
+    v_new := (p->>'visible')::boolean;
+    SELECT public_offers_visible INTO v_old FROM public.subscription_settings WHERE id FOR UPDATE;
+    UPDATE public.subscription_settings SET public_offers_visible = v_new, updated_at = now(), updated_by = v_actor WHERE id;
+    INSERT INTO public.audit_logs (user_id, user_role, action, object_type, object_id, old_value, new_value, metadata)
+    VALUES (v_actor, 'SUPERADMIN', 'SUBSCRIPTION_PUBLIC_OFFERS_SET', 'subscription_settings', NULL,
+            jsonb_build_object('public_offers_visible', v_old), jsonb_build_object('public_offers_visible', v_new),
+            jsonb_build_object('reason', v_reason));
+    RETURN jsonb_build_object('ok', true, 'public_offers_visible', v_new);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.admin_offers_visibility_set(jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_offers_visibility_set(jsonb) TO service_role;

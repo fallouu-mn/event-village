@@ -38,6 +38,8 @@ export const CreatePaymentSchema = z.object({
     // prix, éligibilité et jours libres toujours relus en base
     planId: z.string().uuid({ message: 'Durée introuvable. Rechargez la page.' }).optional(),
     startDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'Date de début illisible.' }).optional(),
+    // durée AFFICHÉE du forfait (comparaison seulement : si le super-administrateur l'a changée, aucun paiement n'est créé)
+    expectedDays: z.number().int().min(1).max(30).optional(),
 });
 
 export type CreatePaymentInput = z.infer<typeof CreatePaymentSchema>;

@@ -25,7 +25,7 @@ import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
 import { formatDate, formatFcfa, formatInteger } from '@/lib/format';
 import {
-    DAY_STATE_TEXT, daysLabel, firstPossibleStart, periodDays, startPossible,
+    DAY_STATE_TEXT, daysLabel, firstPossibleStart, periodDays, planText, startPossible,
     type PromotionDayView, type PromotionPartnerBody, type PromotionPlanView,
 } from '@/lib/promotions/mise-en-avant-view';
 
@@ -80,7 +80,8 @@ export default function PromoteEventPage() {
 
     // Choix proposé : 7 jours si visible (sinon le premier), premier jour possible (après la mise en avant en cours)
     useEffect(() => {
-        if (!ev || plans.length === 0 || planId) return;
+        // (aussi quand le forfait choisi a été retiré entre-temps : rechargement après un refus « forfait modifié »)
+        if (!ev || plans.length === 0 || (planId && plans.some((p) => p.id === planId))) return;
         const pick = plans.find((p) => p.days === 7) ?? plans[0];
         setPlanId(pick.id);
         setStart(firstPossibleStart(ev.calendar, pick.days, ev.extendFrom) ?? null);
@@ -214,7 +215,7 @@ export default function PromoteEventPage() {
                                         >
                                             <span className="text-sm font-bold text-foreground-strong">{p.label}</span>
                                             <span className="col-start-2 row-span-2 row-start-1 whitespace-nowrap text-xl font-extrabold tabular-nums text-foreground-strong sm:text-2xl lg:text-xl xl:text-2xl">{formatFcfa(p.price)}</span>
-                                            <small className="text-caption tabular-nums text-muted-foreground">{formatInteger(Math.round(p.price / p.days))} F par jour</small>
+                                            <small className="text-caption tabular-nums text-muted-foreground">{p.label === daysLabel(p.days) ? '' : `${daysLabel(p.days)} · `}{formatInteger(Math.round(p.price / p.days))} F par jour</small>
                                         </button>
                                     );
                                 })}
@@ -293,7 +294,7 @@ export default function PromoteEventPage() {
                         <h2 id="recap-titre" className="text-base font-bold text-foreground-strong">Récapitulatif</h2>
                         {preview}
                         <dl className="space-y-1.5 text-sm">
-                            <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Durée</dt><dd className="font-semibold text-foreground-strong">{plan ? plan.label : '—'}</dd></div>
+                            <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Durée</dt><dd className="font-semibold text-foreground-strong">{plan ? planText(plan) : '—'}</dd></div>
                             <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Du</dt><dd className="font-semibold text-foreground-strong">{start ? formatDate(start) : '—'}</dd></div>
                             <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Au</dt><dd className="font-semibold text-foreground-strong">{end ? formatDate(end) : '—'}</dd></div>
                         </dl>
@@ -311,7 +312,7 @@ export default function PromoteEventPage() {
                             <p className="text-xl font-extrabold tabular-nums text-foreground-strong">{plan ? formatFcfa(plan.price) : '—'}</p>
                             <p className="flex items-center gap-1 text-sm text-muted-foreground">
                                 <CalendarDays size={14} aria-hidden="true" />
-                                {plan && start && end ? `${plan.label} · du ${shortDay(start)} au ${shortDay(end)}` : 'Choisissez un jour de début'}
+                                {plan && start && end ? `${daysLabel(plan.days)} · du ${shortDay(start)} au ${shortDay(end)}` : 'Choisissez un jour de début'}
                             </p>
                         </div>
                         <Button variant="primary" disabled={!ready} onClick={() => setPaying(true)}>Payer</Button>
@@ -322,13 +323,14 @@ export default function PromoteEventPage() {
             {paying && plan && start && (
                 <PaymentModal
                     isOpen
-                    onClose={() => setPaying(false)}
-                    title={`Mise en avant — ${plan.label}`}
+                    onClose={() => { setPaying(false); void reload(); }}
+                    title={`Mise en avant — ${planText(plan)}`}
                     targetType="PROMOTION"
                     targetId={ev.id}
                     planId={plan.id}
                     startDay={start}
                     expectedAmount={plan.price}
+                    expectedDays={plan.days}
                     amountFormatted={formatFcfa(plan.price)}
                 />
             )}

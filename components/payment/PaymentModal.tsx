@@ -121,6 +121,8 @@ interface TargetPaymentProps extends PaymentModalBaseProps {
   /** Lot 13b : mise en avant (targetId = l'événement), durée choisie et premier jour ; prix et jours relus en base. */
   planId?: string;
   startDay?: string;
+  /** Lot 13b (complément) : durée affichée du forfait, comparée en base (aucun paiement si elle a changé) */
+  expectedDays?: number;
   checkoutItems?: undefined;
   eventId?: undefined;
   quote?: undefined;
@@ -142,6 +144,7 @@ interface CheckoutPaymentProps extends PaymentModalBaseProps {
   expectedAmount?: undefined;
   planId?: undefined;
   startDay?: undefined;
+  expectedDays?: undefined;
 }
 
 export type PaymentModalProps = TargetPaymentProps | CheckoutPaymentProps;
@@ -244,6 +247,7 @@ function failureTitle(failure: PaymentRequestError): string {
   if (failure.code === 'SALE_CHECK_FAILED') return 'Panier à ajuster';
   // Lot 13b : mise en avant, jour pris entre-temps (le message donne la prochaine date libre)
   if (failure.code === 'DAY_FULL' || failure.code === 'EVENT_ALREADY_PROMOTED') return 'Date plus disponible';
+  if (failure.code === 'PROMOTION_PLAN_CHANGED' || failure.code === 'PROMOTION_PRICE_CHANGED') return 'Forfait modifié';
   if (failure.code === 'PAYMENT_PROVIDER_REJECTED') return 'Paiement refusé';
   if (failure.code?.startsWith('PAYMENT_PROVIDER_')) return 'Service de paiement indisponible';
   return 'Paiement non lancé';
@@ -435,6 +439,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
               ...(props.expectedAmount !== undefined ? { expectedAmount: props.expectedAmount } : {}),
               ...(props.planId !== undefined ? { planId: props.planId } : {}),
               ...(props.startDay !== undefined ? { startDay: props.startDay } : {}),
+              ...(props.expectedDays !== undefined ? { expectedDays: props.expectedDays } : {}),
               legal: legalState.legal,
             },
           };

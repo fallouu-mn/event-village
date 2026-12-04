@@ -164,7 +164,14 @@ export const ECRITURES_ARGENT: readonly EcritureArgent[] = [
         fichier: '20270206000003_l13b_diffusion_admin.sql',
         fonction: 'public.admin_promotion_plan_save',
         table: 'promotion_plans',
-        raison: 'prix (entier) et visibilité d’un forfait changés par le super-administrateur avec historique et motif ; les commandes gardent leur prix figé',
+        raison: 'forfait ajouté ou changé par le super-administrateur (nom, durée de 1 à 30 jours, prix entier, visibilité) avec historique et motif ; les commandes gardent leur durée et leur prix',
+        rapport: 'docs/lot13b-rapport.md',
+    },
+    {
+        fichier: '20270206000003_l13b_diffusion_admin.sql',
+        fonction: 'public.admin_promotion_plan_remove',
+        table: 'promotion_plans',
+        raison: 'forfait retiré par le super-administrateur avec motif et valeurs au journal ; au moins un forfait visible reste ; les commandes gardent code, durée et prix',
         rapport: 'docs/lot13b-rapport.md',
     },
     {

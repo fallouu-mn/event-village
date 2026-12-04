@@ -7,6 +7,7 @@
 
 export type DayState = 'LIBRE' | 'COMPLET' | 'DEJA' | 'APRES';
 
+/** label : nom du forfait choisi par le super-administrateur (« 7 jours », « Week-end »…), sinon la durée */
 export interface PromotionPlanView { id: string; days: number; price: number; label: string }
 export interface PromotionDayView { day: string; state: DayState }
 export interface PromotionOrderView {
@@ -63,6 +64,18 @@ export function daysLabel(n: number): string {
     return `${n} jour${n > 1 ? 's' : ''}`;
 }
 
+/** Forfait en clair : « 7 jours », ou « Week-end (3 jours) » quand son nom ne dit pas sa durée. */
+/** Complément 2 (lot 13b) : prix le plus bas des forfaits proposés (carte « Faites-la connaître »), null sans forfait. */
+export function lowestPlanPrice(plans: readonly Pick<PromotionPlanView, 'price'>[]): number | null {
+    const prices = plans.map((p) => p.price).filter((n) => Number.isFinite(n) && n > 0);
+    return prices.length > 0 ? Math.min(...prices) : null;
+}
+
+export function planText(p: Pick<PromotionPlanView, 'label' | 'days'>): string {
+    const d = daysLabel(p.days);
+    return p.label === d ? d : `${p.label} (${d})`;
+}
+
 function orderStatus(o: Record<string, unknown>, today: string): { label: string; tone: PromotionOrderView['tone'] } {
     const status = str(o.status);
     if (status === 'REMBOURSEE') return { label: 'Remboursée en entier', tone: 'neutral' };
@@ -85,7 +98,7 @@ export function promotionPartnerBody(v: Record<string, unknown>): PromotionPartn
     return {
         today,
         maxSlots: num(v.max_slots),
-        plans: arr(v.plans).map((p) => ({ id: str(p.id), days: num(p.days), price: num(p.price), label: daysLabel(num(p.days)) })),
+        plans: arr(v.plans).map((p) => ({ id: str(p.id), days: num(p.days), price: num(p.price), label: str(p.name).trim() || daysLabel(num(p.days)) })),
         orders: arr(v.orders).map((o) => {
             const s = orderStatus(o, today);
             const paid = str(o.payment_status) === 'SUCCESS' && str(o.status) !== 'REMBOURSEE';
@@ -132,4 +145,30 @@ export function firstPossibleStart(calendar: readonly PromotionDayView[], days: 
         if (startPossible(calendar, c.day, days)) return c.day;
     }
     return null;
+}
+
+// ── Journal du super-administrateur (lot 13b, complément : historique avant → après) ──
+
+type Json = Record<string, unknown> | null;
+const fcfa = (n: number): string => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} F CFA`;
+
+/** Texte d'une ligne du journal : ce qui a changé, en clair (forfait ajouté, changé, retiré ; emplacements ; offerte). */
+export function adminActionDetail(kind: string, before: Json, after: Json, date: (d: string) => string = (d) => d): string {
+    const b = before ?? {};
+    const a = after ?? {};
+    const plan = (o: Record<string, unknown>) => `« ${str(o.name)} » (${daysLabel(num(o.days))}, ${fcfa(num(o.price))}${o.is_active === false ? ', masqué' : ''})`;
+    if (kind === 'FORFAIT_AJOUTE') return `Ajouté : ${plan(a)}`;
+    if (kind === 'FORFAIT_RETIRE') return `Retiré : ${plan(b)}`;
+    if (kind === 'FORFAIT') {
+        const parts: string[] = [];
+        if (str(b.name) !== str(a.name)) parts.push(`nom « ${str(b.name)} » → « ${str(a.name)} »`);
+        if (num(b.days) !== num(a.days)) parts.push(`durée ${daysLabel(num(b.days))} → ${daysLabel(num(a.days))}`);
+        if (num(b.price) !== num(a.price)) parts.push(`prix ${fcfa(num(b.price))} → ${fcfa(num(a.price))}`);
+        if (b.is_active !== a.is_active) parts.push(a.is_active === true ? 'de nouveau proposé' : 'masqué');
+        return `« ${str(a.name) || str(b.name)} » : ${parts.length > 0 ? parts.join(', ') : 'aucun changement'}`;
+    }
+    if (kind === 'EMPLACEMENTS') return `Sorties le même jour : ${num(b.max_slots)} → ${num(a.max_slots)}`;
+    if (kind === 'OFFERTE') return `${daysLabel(num(a.days))} offerts, du ${date(day(a.start_day))} au ${date(day(a.end_day))}`;
+    if (kind === 'PROLONGATION') return `Fin repoussée du ${date(day(b.end_day))} au ${date(day(a.end_day))}`;
+    return '';
 }

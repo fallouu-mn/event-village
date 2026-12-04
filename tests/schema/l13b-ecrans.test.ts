@@ -7,9 +7,10 @@
 import '../helpers/env';
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import {
-    DAY_STATE_TEXT, daysLabel, firstPossibleStart, periodDays, promotionPartnerBody, startPossible, type PromotionDayView,
+    adminActionDetail, DAY_STATE_TEXT, daysLabel, firstPossibleStart, lowestPlanPrice, periodDays, planText, promotionPartnerBody,
+    startPossible, type PromotionDayView,
 } from '../../lib/promotions/mise-en-avant-view';
 
 const read = (p: string): string => readFileSync(p, 'utf8');
@@ -125,5 +126,144 @@ describe('textes de l’organisateur et du public', () => {
         assert.match(t, /Pas de remboursement une fois la période commencée, ni si l’événement est annulé ou retiré\./);
         assert.match(t, /si vous payez deux fois ou si la place n’était plus libre/);
         assert.match(t, /Vendu par Event Village\./);
+    });
+});
+
+/** Fichiers .ts/.tsx d'un dossier (récursif) ou le fichier lui-même. */
+const filesOf = (p: string): string[] => statSync(p).isDirectory()
+    ? readdirSync(p).flatMap((f) => filesOf(`${p}/${f}`))
+    : (/\.(ts|tsx)$/.test(p) ? [p] : []);
+
+describe('complément 1 : forfaits (nom, durée, ajout, retrait) et paiement', () => {
+    test('libellé d’un forfait : sa durée, ou son nom suivi de la durée', () => {
+        assert.equal(planText({ label: '7 jours', days: 7 }), '7 jours');
+        assert.equal(planText({ label: 'Week-end', days: 3 }), 'Week-end (3 jours)');
+        assert.equal(promotionPartnerBody({ plans: [{ id: 'a', days: 3, price: 4000, name: 'Week-end' }] }).plans[0].label, 'Week-end');
+        assert.equal(promotionPartnerBody({ plans: [{ id: 'a', days: 1, price: 2000, name: '' }] }).plans[0].label, daysLabel(1));
+    });
+    test('journal : ajout, retrait et changements écrits en clair', () => {
+        assert.match(adminActionDetail('FORFAIT_AJOUTE', null, { name: 'Week-end', days: 3, price: 4000, is_active: true }), /^Ajouté : « Week-end » \(3 jours, 4 000 F CFA\)$/);
+        assert.match(adminActionDetail('FORFAIT_RETIRE', { name: 'Week-end', days: 3, price: 4000, is_active: false }, { removed: true }), /^Retiré : « Week-end »/);
+        const d = adminActionDetail('FORFAIT', { name: '7 jours', days: 7, price: 10000, is_active: true }, { name: '7 jours', days: 6, price: 9000, is_active: true });
+        assert.match(d, /durée/);
+        assert.match(d, /prix/);
+    });
+    test('routes du super-administrateur : forfait (nom 2-40, durée 1-30, identifiant facultatif) et retrait', () => {
+        const save = code('app/api/admin/mise-en-avant/forfait/route.ts');
+        assert.match(save, /plan_id: z\.string\(\)[^\n]*\.optional\(\)/);
+        assert.match(save, /days: z\.number\([\s\S]*?\.min\(1,[\s\S]*?\.max\(30,/);
+        assert.match(save, /name: z\.string\(\)[^\n]*\.min\(2[^\n]*\.max\(40/);
+        const remove = code('app/api/admin/mise-en-avant/forfait/retirer/route.ts');
+        assert.match(remove, /guardSubscriptionAdmin\(req, \{ write: true \}\)/);
+        assert.match(remove, /\.strict\(\)/);
+        assert.match(remove, /reason/);
+        assert.match(remove, /admin_promotion_plan_remove/);
+    });
+    test('paiement : la durée vue à l’écran est envoyée ; durée changée entre-temps : refus 409 « Forfait modifié »', () => {
+        assert.match(code('app/partner/mise-en-avant/[id]/page.tsx'), /expectedDays=\{plan\.days\}/);
+        assert.match(code('lib/payments/payment.service.ts'), /PROMOTION_PLAN_CHANGED: 409/);
+        assert.match(code('lib/payments/payment.service.ts'), /expected_days/);
+        assert.match(code('components/payment/PaymentModal.tsx'), /Forfait modifié/);
+    });
+    test('jours retenus 15 minutes pendant un paiement (plus 60)', () => {
+        const sql = ['supabase/migrations/20270206000002_l13b_mise_en_avant.sql', 'supabase/migrations/20270206000003_l13b_diffusion_admin.sql']
+            .map((f) => read(f).replace(/--.*$/gm, '')).join('\n');
+        assert.ok(sql.includes("interval '15 minutes'"));
+        assert.ok(!sql.includes("interval '60 minutes'"));
+        assert.ok(!/promotion_days[\s\S]{0,400}interval '1 hour'/.test(sql), 'aucun jour retenu une heure');
+    });
+});
+
+describe('complément 2 : aucun prix de mise en avant en public', () => {
+    // Pages publiques (accueil, Explorer, fiche, carte) et ce qu'elles lisent. EventForm.tsx (formulaire de
+    // l'organisateur, sous /partner) est écarté : c'est lui qui porte la carte « Faites-la connaître ».
+    const PUBLIC = ['app/page.tsx', 'app/_accueil', 'app/explore', 'app/events/[id]', 'components/explore', 'components/map',
+        'components/event-page', 'components/events', 'app/api/events', 'lib/events'].flatMap(filesOf)
+        .filter((f) => !f.endsWith('components/events/EventForm.tsx'));
+    test('aucun forfait, prix, commande ou écran de mise en avant lu ou montré par une page publique', () => {
+        assert.ok(PUBLIC.length > 30, 'pages publiques trouvées');
+        for (const f of PUBLIC) {
+            const src = read(f);
+            for (const w of [/promotion_plans/, /promotion_orders/, /promotion_partner_view/, /promotion_admin_view/, /mise-en-avant-view/,
+                /\/api\/partner\/promotions/, /\/api\/admin\/mise-en-avant/, /PromotionHint/, /lowestPlanPrice/, /\/partner\/mise-en-avant/]) {
+                assert.ok(!w.test(src), `${f} : ${w}`);
+            }
+        }
+    });
+    test('le catalogue public ne reçoit que le rang du jour (un entier), jamais un prix', () => {
+        const rd = code('lib/events/catalog-read.server.ts');
+        assert.match(rd, /sponsored_rank:promotion_rank`/);
+        assert.ok(!/promotion_plans|promotion_orders|amount|plan_/i.test(rd), 'aucun prix de mise en avant ni forfait');
+        const sql = read('supabase/migrations/20270206000003_l13b_diffusion_admin.sql');
+        const rank = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION public.promotion_rank'), sql.indexOf('$$;', sql.indexOf('CREATE OR REPLACE FUNCTION public.promotion_rank')));
+        assert.match(rank, /RETURNS integer/);
+        assert.ok(!/price|amount|promotion_plans/.test(rank), 'le rang ne lit aucun prix');
+    });
+    test('la seule mention publique d’une mise en avant est « Sponsorisé »', () => {
+        for (const f of PUBLIC.filter((x) => x.endsWith('.tsx'))) {
+            const texts = [...code(f).matchAll(/>([^<>{}]*[A-Za-zÀ-ÿ][^<>{}]*)</g)].map((m) => m[1]).join(' | ');
+            assert.ok(!/mise en avant|mis en avant|F CFA par jour|forfait/i.test(texts), f);
+        }
+    });
+});
+
+describe('complément 2 : carte « Faites-la connaître » à la dernière étape', () => {
+    test('prix le plus bas des forfaits proposés ; sans forfait, aucune carte', () => {
+        assert.equal(lowestPlanPrice([{ price: 10000 }, { price: 4000 }, { price: 18000 }]), 4000);
+        assert.equal(lowestPlanPrice([]), null);
+    });
+    test('affichée sur l’écran « Vérifier » seulement, facultative, lien « Voir les formules » vers « Mettre en avant »', () => {
+        const form = code('components/events/EventForm.tsx');
+        assert.match(form, /\{onReview && <PromotionHint eventId=\{eventId\} \/>\}/);
+        const hint = code('components/partner/PromotionHint.tsx');
+        assert.match(hint, /Faites-la connaître/);
+        assert.match(hint, /Mise en avant dès/);
+        assert.match(hint, /Voir les formules/);
+        assert.match(hint, /\/partner\/mise-en-avant\/\$\{eventId\}/);
+        assert.match(hint, /lowestPlanPrice\(body\.plans\)/, 'prix réglé par le super-administrateur, jamais écrit en dur');
+        assert.match(hint, /if \(price === null\) return null;/, 'aucune carte sans forfait ou en cas d’échec');
+        assert.ok(!/disabled|required|preventDefault/.test(hint), 'ne bloque rien');
+    });
+});
+
+describe('complément 2 : page publique des offres (réglage du super-administrateur)', () => {
+    test('réglage en base : colonne vraie par défaut, fonction réservée au super-administrateur, motif et journal', () => {
+        const sql = read('supabase/migrations/20270206000003_l13b_diffusion_admin.sql');
+        assert.match(sql, /ADD COLUMN IF NOT EXISTS public_offers_visible boolean NOT NULL DEFAULT true/);
+        const fn = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION public.admin_offers_visibility_set'));
+        assert.match(fn, /private\.subscription_admin_refusal\(p, true\)/);
+        assert.match(fn, /REASON_REQUIRED/);
+        assert.match(fn, /SUBSCRIPTION_PUBLIC_OFFERS_SET/);
+        assert.match(fn, /REVOKE ALL ON FUNCTION public\.admin_offers_visibility_set\(jsonb\) FROM PUBLIC, anon, authenticated/);
+    });
+    test('route d’écriture : garde en écriture, schéma strict, motif ; interrupteur sur « Abonnements »', () => {
+        const r = code('app/api/admin/subscriptions/public-offers/route.ts');
+        assert.match(r, /guardSubscriptionAdmin\(req, \{ write: true \}\)/);
+        assert.match(r, /\.strict\(\)/);
+        assert.match(r, /reason: reasonField/);
+        assert.match(r, /admin_offers_visibility_set/);
+        assert.match(code('app/api/admin/subscriptions/route.ts'), /public_offers_visible: await publicOffersVisible\(\)/);
+        assert.match(code('app/admin/abonnements/page.tsx'), /label="Page publique des offres visible"/);
+    });
+    test('coupée : /offres n’écrit aucune offre côté serveur, n’est pas indexée, offres lues par une route réservée aux organisateurs', () => {
+        const page = code('app/offres/page.tsx');
+        const hidden = page.slice(page.indexOf('if (!(await offersVisible()))'), page.indexOf('let plans'));
+        assert.match(hidden, /<OffersGate \/>/);
+        assert.ok(!/publicPlans|OffersView/.test(hidden), 'aucune offre rendue par le serveur');
+        assert.ok(page.indexOf('if (!(await offersVisible()))') < page.indexOf('await publicPlans()'), 'le réglage est lu avant les offres');
+        assert.match(page, /robots: \{ index: false, follow: false \}/);
+        const gate = code('app/offres/OffersGate.tsx');
+        assert.match(gate, /isPartner\(profile\?\.roles\)/);
+        assert.match(gate, /\/api\/partner\/offres/);
+        assert.match(gate, /Page réservée aux organisateurs/);
+        const api = code('app/api/partner/offres/route.ts');
+        assert.match(api, /requireActiveSession/);
+        assert.match(api, /serverIsPartner/);
+        assert.match(code('lib/subscriptions/offers-visibility.server.ts'), /public_offers_visible !== false/);
+    });
+    test('aucune page publique ne lie /offres', () => {
+        const all = ['app', 'components', 'lib'].flatMap(filesOf)
+            .filter((f) => !f.startsWith('app/offres/') && !f.startsWith('app/admin/') && !f.startsWith('app/partner/') && !f.startsWith('app/api/'));
+        for (const f of all) assert.ok(!/["'`]\/offres["'`?#]/.test(code(f)), f);
     });
 });

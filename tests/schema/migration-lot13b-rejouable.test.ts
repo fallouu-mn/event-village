@@ -21,6 +21,8 @@ const SUFFIXES = ['_l13b_cible.sql', '_l13b_mise_en_avant.sql', '_l13b_diffusion
 const PUBLIC_FUNCTIONS = [
     'promotion_payment_start', 'promotion_payment_confirm', 'promotion_rank', 'promotion_daily', 'promotion_partner_view',
     'promotion_admin_view', 'admin_promotion_plan_save', 'admin_promotion_settings_save', 'admin_promotion_grant', 'admin_promotion_extend',
+    // compléments de Fallou : retrait d'un forfait, page publique des offres
+    'admin_promotion_plan_remove', 'admin_offers_visibility_set',
     // recopiée
     'payment_receipt',
 ];
@@ -82,10 +84,20 @@ describe('Lot 13b — migrations', () => {
                         (SELECT string_agg(cmd, ',') FROM pg_policies WHERE schemaname = 'public' AND tablename = 'promotion_orders') AS rules`);
             assert.deepEqual(po[0], { anon: false, read: true, ins: false, upd: false, del: false, rls: true, rules: 'SELECT' });
 
-            const { rows: plans } = await c.query<{ code: string; days: number; price: string }>(
-                `SELECT code, days, price FROM public.promotion_plans WHERE code IN ('J3', 'J7', 'J14') ORDER BY days`);
-            assert.deepEqual(plans.map((r) => [r.code, r.days, Number(r.price)]),
-                [['J3', 3, 5000], ['J7', 7, 10000], ['J14', 14, 18000]], 'forfaits de la consigne');
+            const { rows: plans } = await c.query<{ code: string; name: string; days: number; price: string }>(
+                `SELECT code, name, days, price FROM public.promotion_plans WHERE code IN ('J3', 'J7', 'J14') ORDER BY days`);
+            assert.deepEqual(plans.map((r) => [r.code, r.name, r.days, Number(r.price)]),
+                [['J3', '3 jours', 3, 5000], ['J7', '7 jours', 7, 10000], ['J14', '14 jours', 14, 18000]], 'forfaits de la consigne');
+            // Complément 1 : durée de 1 à 30 jours (plus d'unicité sur la durée), nom unique (casse et espaces ignorés)
+            const { rows: pc } = await c.query<{ def: string }>(
+                `SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid = 'public.promotion_plans'::regclass AND contype IN ('c', 'u')`);
+            assert.ok(pc.some((r) => /days >= 1\) AND \(days <= 30/.test(r.def)), JSON.stringify(pc));
+            assert.ok(!pc.some((r) => /^UNIQUE \(days\)$/.test(r.def)), 'deux forfaits peuvent avoir la même durée');
+            const { rows: ix } = await c.query<{ def: string }>(`SELECT indexdef AS def FROM pg_indexes WHERE indexname = 'idx_promotion_plans_name'`);
+            assert.match(ix[0]?.def ?? '', /UNIQUE INDEX[\s\S]*lower\(btrim\(name\)\)/);
+            // Complément 2 : page publique des offres visible par défaut
+            const { rows: so } = await c.query<{ public_offers_visible: boolean }>(`SELECT public_offers_visible FROM public.subscription_settings WHERE id`);
+            assert.deepEqual(so, [{ public_offers_visible: true }]);
             const { rows: st } = await c.query<{ max_slots: number }>(`SELECT max_slots FROM public.promotion_settings`);
             assert.equal(st.length, 1);
 

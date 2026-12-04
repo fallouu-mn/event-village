@@ -61,7 +61,7 @@ const REFUSAL_STATUS: Readonly<Record<string, number>> = {
 };
 
 type AdminRpc = 'admin_subscription_overview' | 'admin_subscription_partner_search' | 'admin_subscription_plan_save'
-    | 'admin_subscription_trial_set' | 'admin_subscription_grant';
+    | 'admin_subscription_trial_set' | 'admin_subscription_grant' | 'admin_offers_visibility_set';
 
 export async function callSubscriptionAdmin(fn: AdminRpc, p: Record<string, unknown>): Promise<Record<string, unknown>> {
     const { data, error } = await getServiceRoleClient().rpc(fn, { p });

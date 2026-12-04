@@ -44,6 +44,7 @@ const PROMOTION_REFUSAL_STATUS: Readonly<Record<string, number>> = {
     NOT_OWNER: 403,
     PAYMENT_PENDING: 409,
     PROMOTION_PRICE_CHANGED: 409,
+    PROMOTION_PLAN_CHANGED: 409,
     DAY_FULL: 409,
     EVENT_ALREADY_PROMOTED: 409,
     IDEMPOTENCY_KEY_REUSED: 409,
@@ -129,6 +130,7 @@ export class PaymentService {
                 payer_phone: payerPhone,
                 client_idempotency_key: key,
                 expected_amount: typeof input.expectedAmount === 'number' ? input.expectedAmount : null,
+                expected_days: typeof input.expectedDays === 'number' ? input.expectedDays : null,
                 callback_token_hash: hashCallbackToken(token),
                 transaction_id: transactionId,
                 external_order_id: externalOrderId,
@@ -181,6 +183,7 @@ export class PaymentService {
             const code = String(data.code ?? 'PROMOTION_REFUSED');
             const outcome = refusalOf(data, code, PROMOTION_REFUSAL_STATUS[code] ?? 400);
             if (typeof data.next_free === 'string') outcome.body.next_free = data.next_free;
+            if (typeof data.days === 'number') outcome.body.days = data.days;
             if (typeof data.day === 'string') outcome.body.day = data.day;
             return outcome;
         }

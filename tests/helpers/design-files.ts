@@ -638,4 +638,7 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'app/partner/mise-en-avant/[id]/page.tsx',
     'app/partner/mise-en-avant/page.tsx',
     'app/admin/mise-en-avant/page.tsx',
+    // Lot 13b, complément 2 : carte « Faites-la connaître », page des offres coupée
+    'components/partner/PromotionHint.tsx',
+    'app/offres/OffersGate.tsx',
 ];

@@ -15,7 +15,13 @@
  *  I. rappels la veille de la fin et à la fin, une fois chacun ;
  *  J. événement annulé : mise en avant arrêtée, jours rendus, aucun remboursement ;
  *  K. super-administrateur : prix, emplacements, mise en avant offerte, prolongation, ADMIN refusé ;
- *  L. rang du jour (rotation) : un rang distinct par sortie sponsorisée, aucun pour les autres (transaction annulée).
+ *  L. rang du jour (rotation) : un rang distinct par sortie sponsorisée, aucun pour les autres (transaction annulée) ;
+ *  M. complément 1 : forfait ajouté (« Week-end », 3 jours), durée et prix changés pendant un paiement (la commande payée
+ *     garde sa durée et son prix ; écran périmé : 409 PROMOTION_PLAN_CHANGED), retiré (commandes intactes), nom déjà
+ *     pris, durée hors 1-30, six forfaits au plus, journal ;
+ *  N. complément 1 : jours retenus 15 minutes au plus pendant un paiement (14 min : retenus ; 16 min : rendus) ;
+ *  O. complément 2 : « Page publique des offres visible » (super-administrateur, motif, journal ; coupée : offres lues
+ *     par les seuls organisateurs connectés).
  * Jours de test dans le futur (aucune commande du jour n'est laissée : l'ordre public des autres suites ne bouge pas).
  */
 import '../helpers/env';
@@ -38,7 +44,7 @@ const DAY = 86_400_000;
 // Plages de jours des parties (aucune ne chevauche les jours remplis du E : 22-24 et 26-28)
 const EVENT_IN_DAYS = 45;
 
-const plans: Record<'J3' | 'J7', { id: string; price: number }> = {} as never;
+const plans: Record<'J3' | 'J7', { id: string; price: number; name: string; days: number }> = {} as never;
 const fixtureOrders: string[] = [];
 
 /** Jour (AAAA-MM-JJ, heure de Dakar = UTC) dans `n` jours. */
@@ -49,9 +55,9 @@ function dayIn(n: number): string {
 before(async () => {
     setFakeMode('cashoutMode', 'success');
     fakePay().balance = 10_000_000;
-    const { data, error } = await service.from('promotion_plans').select('id, code, price').in('code', ['J3', 'J7']);
+    const { data, error } = await service.from('promotion_plans').select('id, code, price, name, days').in('code', ['J3', 'J7']);
     assert.equal(error, null, `forfaits : ${error?.message}`);
-    for (const r of data ?? []) plans[r.code as 'J3' | 'J7'] = { id: String(r.id), price: Number(r.price) };
+    for (const r of data ?? []) plans[r.code as 'J3' | 'J7'] = { id: String(r.id), price: Number(r.price), name: String(r.name), days: Number(r.days) };
     assert.ok(plans.J3 && plans.J7, 'forfaits J3 et J7 présents');
 });
 
@@ -73,10 +79,11 @@ async function newEvent(p: TestPartner, label: string): Promise<string> {
     return ev.eventId;
 }
 
-async function pay(p: TestPartner, eventId: string, planId: string, startDay: string, opts: { key?: string; expected?: number } = {}): Promise<Reply> {
+async function pay(p: TestPartner, eventId: string, planId: string, startDay: string, opts: { key?: string; expected?: number; days?: number } = {}): Promise<Reply> {
     const res = await createPaymentRoute(jsonRequest('/api/payments/create', 'POST', p.accessToken, {
         targetType: 'PROMOTION', targetId: eventId, planId, startDay, operator: 'WAVE', payerPhone: p.phone9, legal: LEGAL_OK,
         ...(opts.expected !== undefined ? { expectedAmount: opts.expected } : {}),
+        ...(opts.days !== undefined ? { expectedDays: opts.days } : {}),
     }, opts.key ? { 'idempotency-key': opts.key } : {}));
     return { status: res.status, body: (await res.json()) as Row };
 }
@@ -318,7 +325,7 @@ describe('F. prix figé dans la commande', () => {
         const old = plans.J7.price;
         const raised = old + 2000;
         try {
-            const set = await callRoute(route, 'POST', '/api/admin/mise-en-avant/forfait', boss.accessToken, { plan_id: plans.J7.id, price: raised, is_active: true, reason: 'Hausse de test' });
+            const set = await callRoute(route, 'POST', '/api/admin/mise-en-avant/forfait', boss.accessToken, { plan_id: plans.J7.id, name: plans.J7.name, days: plans.J7.days, price: raised, is_active: true, reason: 'Hausse de test' });
             assert.equal(set.status, 200, show(set));
             const p = await newPartner('l13b-prix-org');
             const ev = await newEvent(p, 'prix');
@@ -326,15 +333,16 @@ describe('F. prix figé dans la commande', () => {
             assert.deepEqual([stale.status, stale.body.code, stale.body.amount], [409, 'PROMOTION_PRICE_CHANGED', raised], JSON.stringify(stale.body));
             const r = await pay(p, ev, plans.J7.id, dayIn(30), { expected: raised });
             assert.equal(r.status, 201, JSON.stringify(r.body));
-            const back = await callRoute(route, 'POST', '/api/admin/mise-en-avant/forfait', boss.accessToken, { plan_id: plans.J7.id, price: old, is_active: true, reason: 'Retour au prix de test' });
+            const back = await callRoute(route, 'POST', '/api/admin/mise-en-avant/forfait', boss.accessToken, { plan_id: plans.J7.id, name: plans.J7.name, days: plans.J7.days, price: old, is_active: true, reason: 'Retour au prix de test' });
             assert.equal(back.status, 200, show(back));
             await confirmPaid(String(r.body.payment_id));
             const order = await orderOfPayment(String(r.body.payment_id));
             assert.deepEqual([Number(order.list_price), Number(order.amount_paid)], [raised, raised], 'prix payé figé');
-            const decimal = await callRoute(route, 'POST', '/api/admin/mise-en-avant/forfait', boss.accessToken, { plan_id: plans.J7.id, price: 5000.5, is_active: true, reason: 'Décimal refusé' });
+            const decimal = await callRoute(route, 'POST', '/api/admin/mise-en-avant/forfait', boss.accessToken, { plan_id: plans.J7.id, name: plans.J7.name, days: plans.J7.days, price: 5000.5, is_active: true, reason: 'Décimal refusé' });
             assert.equal(decimal.status, 400, `francs CFA entiers : ${show(decimal)}`);
         } finally {
-            await service.from('promotion_plans').update({ price: old, is_active: true }).eq('id', plans.J7.id);
+            await writeLocal((c) => c.query('UPDATE public.promotion_plans SET name = $2, days = $3::int, price = $4::int, is_active = true WHERE id = $1',
+                [plans.J7.id, plans.J7.name, plans.J7.days, old]));
         }
     });
 });
@@ -506,5 +514,161 @@ describe('L. rang du jour des sorties sponsorisées', () => {
             assert.ok(ranks.every((r) => Number.isInteger(r)), JSON.stringify(ranks));
             assert.notEqual(ranks[0], ranks[1], 'rangs distincts (tournée équitable)');
         });
+    });
+});
+
+// ── M. Forfaits : ajout, durée, retrait (complément 1) ─────────────────────
+
+describe('M. forfaits ajoutés, modifiés (durée, prix) ou retirés par le super-administrateur', () => {
+    test('« Week-end » 3 jours ajouté, payé ; durée et prix changés : la commande payée garde les siens ; retiré : commande intacte', async () => {
+        const boss = await newAdmin('l13b-forfaits', [], { role: 'SUPERADMIN' });
+        await confirmIdentity(boss);
+        const save = (body: Row) => callRoute('../../app/api/admin/mise-en-avant/forfait/route', 'POST', '/api/admin/mise-en-avant/forfait', boss.accessToken, body);
+        const remove = (body: Row) => callRoute('../../app/api/admin/mise-en-avant/forfait/retirer/route', 'POST', '/api/admin/mise-en-avant/forfait/retirer', boss.accessToken, body);
+        const name = `Week-end ${randomUUID().slice(0, 6)}`;
+        const created: string[] = [];
+        try {
+            const add = await save({ name, days: 3, price: 4000, is_active: true, reason: 'Forfait court de test' });
+            assert.equal(add.status, 200, show(add));
+            assert.equal(add.body.created, true);
+            const planId = String(add.body.plan_id);
+            created.push(planId);
+            const { data: plan } = await service.from('promotion_plans').select('code, name, days, price, is_active').eq('id', planId).single();
+            assert.deepEqual([plan!.name, plan!.days, Number(plan!.price), plan!.is_active], [name, 3, 4000, true]);
+
+            const p = await newPartner('l13b-forfaits-org');
+            const ev = await newEvent(p, 'forfaits');
+            const view = await callRoute('../../app/api/partner/promotions/route', 'GET', `/api/partner/promotions?event=${ev}`, p.accessToken);
+            assert.equal(view.status, 200, show(view));
+            const offered = (view.body.plans as Row[]).find((x) => x.id === planId);
+            assert.deepEqual([offered?.label, offered?.days, offered?.price], [name, 3, 4000], 'proposé à l’organisateur avec son nom');
+
+            const r = await pay(p, ev, planId, dayIn(33), { expected: 4000, days: 3 });
+            assert.equal(r.status, 201, JSON.stringify(r.body));
+            // Pendant le paiement : durée 2 jours, prix 3 000 F
+            const changed = await save({ plan_id: planId, name, days: 2, price: 3000, is_active: true, reason: 'Durée raccourcie de test' });
+            assert.equal(changed.status, 200, show(changed));
+            await confirmPaid(String(r.body.payment_id));
+            const order = await orderOfPayment(String(r.body.payment_id));
+            assert.deepEqual([order.status, order.days, Number(order.list_price), Number(order.amount_paid), order.start_day, order.end_day],
+                ['ACTIVE', 3, 4000, 4000, dayIn(33), dayIn(35)], 'durée et prix payés figés');
+            assert.equal((await daysOf(String(order.id))).length, 3);
+
+            const p2 = await newPartner('l13b-forfaits-org2');
+            const ev2 = await newEvent(p2, 'forfaits 2');
+            const stale = await pay(p2, ev2, planId, dayIn(33), { expected: 4000, days: 3 });
+            assert.deepEqual([stale.status, stale.body.code, stale.body.days, stale.body.amount], [409, 'PROMOTION_PLAN_CHANGED', 2, 3000], JSON.stringify(stale.body));
+            const { count: none } = await service.from('promotion_orders').select('id', { count: 'exact', head: true }).eq('event_id', ev2);
+            assert.equal(none, 0, 'aucune commande sur un écran périmé');
+
+            const taken = await save({ name: plans.J3.name.toUpperCase(), days: 4, price: 6000, is_active: true, reason: 'Nom déjà pris' });
+            assert.deepEqual([taken.status, taken.body.code], [409, 'PLAN_NAME_TAKEN'], show(taken));
+            const tooLong = await save({ name: `${name} long`, days: 31, price: 6000, is_active: true, reason: 'Durée hors limites' });
+            assert.equal(tooLong.status, 400, `durée de 1 à 30 jours : ${show(tooLong)}`);
+
+            const noReason = await remove({ plan_id: planId, reason: '' });
+            assert.equal(noReason.status, 400, `motif obligatoire : ${show(noReason)}`);
+            const gone = await remove({ plan_id: planId, reason: 'Forfait de test retiré' });
+            assert.equal(gone.status, 200, show(gone));
+            created.splice(created.indexOf(planId), 1);
+            const { data: left } = await service.from('promotion_plans').select('id').eq('id', planId);
+            assert.deepEqual(left ?? [], [], 'forfait retiré');
+            const kept = await orderOfPayment(String(r.body.payment_id));
+            assert.deepEqual([kept.status, kept.days, Number(kept.amount_paid), kept.plan_code, kept.plan_id], ['ACTIVE', 3, 4000, plan!.code, null],
+                'la commande payée reste entière');
+            const again = await remove({ plan_id: planId, reason: 'Retrait en double' });
+            assert.deepEqual([again.status, again.body.code], [404, 'PLAN_NOT_FOUND'], show(again));
+
+            const { data: journal } = await service.from('promotion_admin_actions').select('kind, reason, before_value, after_value')
+                .or(`after_value->>code.eq.${plan!.code},before_value->>code.eq.${plan!.code}`).order('created_at');
+            assert.deepEqual((journal ?? []).map((a) => [a.kind, a.reason]),
+                [['FORFAIT_AJOUTE', 'Forfait court de test'], ['FORFAIT', 'Durée raccourcie de test'], ['FORFAIT_RETIRE', 'Forfait de test retiré']]);
+            const edit = (journal ?? [])[1];
+            assert.deepEqual([(edit.before_value as Row).days, (edit.after_value as Row).days, Number((edit.after_value as Row).price)], [3, 2, 3000]);
+
+            // Six forfaits au plus
+            const { count } = await service.from('promotion_plans').select('id', { count: 'exact', head: true });
+            for (let i = count ?? 0; i < 6; i++) {
+                const extra = await save({ name: `Plafond ${i} ${randomUUID().slice(0, 4)}`, days: 5, price: 7000, is_active: false, reason: 'Plafond de test' });
+                assert.equal(extra.status, 200, show(extra));
+                created.push(String(extra.body.plan_id));
+            }
+            const seventh = await save({ name: `Septième ${randomUUID().slice(0, 4)}`, days: 5, price: 7000, is_active: false, reason: 'Plafond de test' });
+            assert.deepEqual([seventh.status, seventh.body.code], [409, 'PLAN_LIMIT'], show(seventh));
+        } finally {
+            for (const id of created) {
+                const done = await remove({ plan_id: id, reason: 'Nettoyage du test' });
+                assert.equal(done.status, 200, show(done));
+            }
+        }
+    });
+});
+
+// ── N. Jours retenus 15 minutes (complément 1) ─────────────────────────────
+
+describe('N. jours retenus 15 minutes au plus pendant un paiement', () => {
+    test('paiement en attente depuis 14 min : jours retenus, second paiement refusé ; depuis 16 min : jours rendus, nouveau paiement possible', async () => {
+        const p = await newPartner('l13b-15min');
+        const ev = await newEvent(p, '15 min');
+        const r = await pay(p, ev, plans.J3.id, dayIn(37));
+        assert.equal(r.status, 201, JSON.stringify(r.body));
+        const paymentId = String(r.body.payment_id);
+        const age = (minutes: number) => writeLocal((c) => c.query(`UPDATE public.payments SET created_at = now() - make_interval(mins => $2::int) WHERE id = $1`, [paymentId, minutes]));
+
+        await age(14);
+        await daily({});
+        const held = await orderOfPayment(paymentId);
+        assert.equal(held.status, 'EN_ATTENTE', 'encore retenue à 14 minutes');
+        assert.equal((await daysOf(String(held.id))).length, 3);
+        const busy = await pay(p, ev, plans.J3.id, dayIn(37), { key: `l13b-${randomUUID()}` });
+        assert.deepEqual([busy.status, busy.body.code], [409, 'PAYMENT_PENDING'], JSON.stringify(busy.body));
+
+        await age(16);
+        await daily({});
+        const freed = await orderOfPayment(paymentId);
+        assert.equal(freed.status, 'LIBEREE', 'rendue après 15 minutes');
+        assert.deepEqual(await daysOf(String(freed.id)), [], 'jours rendus');
+        assert.deepEqual(await ledgerOf(paymentId), [], 'aucune écriture');
+        const next = await pay(p, ev, plans.J3.id, dayIn(37), { key: `l13b-${randomUUID()}` });
+        assert.equal(next.status, 201, `nouveau paiement possible : ${JSON.stringify(next.body)}`);
+        await writeLocal((c) => c.query(`UPDATE public.payments SET created_at = now() - interval '20 minutes' WHERE id = $1`, [String(next.body.payment_id)]));
+        await daily({});
+    });
+});
+
+// ── O. Page publique des offres (complément 2) ─────────────────────────────
+
+describe('O. réglage « Page publique des offres visible »', () => {
+    test('coupée par le super-administrateur (motif, journal) : offres lues par un organisateur connecté seulement', async () => {
+        const boss = await newAdmin('l13b-offres', [], { role: 'SUPERADMIN' });
+        await confirmIdentity(boss);
+        const route = '../../app/api/admin/subscriptions/public-offers/route';
+        const set = (body: Row) => callRoute(route, 'PATCH', '/api/admin/subscriptions/public-offers', boss.accessToken, body);
+        const { publicOffersVisible } = await import('../../lib/subscriptions/offers-visibility.server');
+        try {
+            const noReason = await set({ visible: false, reason: '' });
+            assert.equal(noReason.status, 400, `motif obligatoire : ${show(noReason)}`);
+            const off = await set({ visible: false, reason: 'Offres en préparation' });
+            assert.deepEqual([off.status, off.body.public_offers_visible], [200, false], show(off));
+            assert.equal(await publicOffersVisible(), false);
+            const overview = await callRoute('../../app/api/admin/subscriptions/route', 'GET', '/api/admin/subscriptions', boss.accessToken);
+            assert.equal(overview.body.public_offers_visible, false, show(overview));
+            const { data: audit } = await service.from('audit_logs').select('old_value, new_value, metadata')
+                .eq('action', 'SUBSCRIPTION_PUBLIC_OFFERS_SET').eq('user_id', boss.userId);
+            assert.deepEqual((audit ?? []).map((a) => [(a.new_value as Row).public_offers_visible, (a.metadata as Row).reason]), [[false, 'Offres en préparation']]);
+
+            const org = await newPartner('l13b-offres-org');
+            const seen = await callRoute('../../app/api/partner/offres/route', 'GET', '/api/partner/offres', org.accessToken);
+            assert.equal(seen.status, 200, show(seen));
+            assert.ok(Array.isArray(seen.body.plans), 'offres lues par l’organisateur');
+            const back = await set({ visible: true, reason: 'Offres de nouveau publiques' });
+            assert.deepEqual([back.status, back.body.public_offers_visible], [200, true], show(back));
+            const admin = await newAdmin('l13b-offres-adm', ['payments.read']);
+            const denied = await callRoute(route, 'PATCH', '/api/admin/subscriptions/public-offers', admin.accessToken, { visible: false, reason: 'Refusé à un ADMIN' });
+            assert.equal(denied.status, 403, show(denied));
+            assert.equal(await publicOffersVisible(), true, 'un ADMIN ne coupe pas la page');
+        } finally {
+            await writeLocal((c) => c.query('UPDATE public.subscription_settings SET public_offers_visible = true WHERE id'));
+        }
     });
 });

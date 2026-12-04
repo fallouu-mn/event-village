@@ -61,7 +61,7 @@ export default function PartnerPromotionsPage() {
                         {orders.length === 0 ? (
                             <EmptyState
                                 title="Pas encore de mise en avant"
-                                description="Mettez une sortie en tête de l’accueil pendant 3, 7 ou 14 jours, depuis « Mes événements »."
+                                description="Mettez une sortie en tête de l’accueil pendant quelques jours, depuis « Mes événements »."
                                 icon={<Megaphone size={28} />}
                             />
                         ) : (
