@@ -257,7 +257,7 @@ describe('complément 2 : page publique des offres (réglage du super-administra
         assert.ok(page.indexOf('if (!(await offersVisible()))') < page.indexOf('await publicPlans()'), 'le réglage est lu avant les offres');
         assert.match(page, /robots: \{ index: false, follow: false \}/);
         const gate = code('app/offres/OffersGate.tsx');
-        assert.match(gate, /isPartner\(profile\?\.roles\)/);
+        assert.match(gate, /hasAnyRole\(\['PARTENAIRE', 'ADMIN', 'SUPERADMIN'\]\)/);
         assert.match(gate, /\/api\/partner\/offres/);
         assert.match(gate, /Page réservée aux organisateurs/);
         const api = code('app/api/partner/offres/route.ts');

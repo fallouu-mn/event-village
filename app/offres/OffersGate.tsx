@@ -5,7 +5,6 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { fetchJson } from '@/components/partner/fetch-json';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { isPartner } from '@/lib/auth/roles';
 import type { PublicPlan } from '@/lib/subscriptions/subscription-view';
 import { OffersView } from './OffersView';
 
@@ -15,8 +14,9 @@ import { OffersView } from './OffersView';
  * visiteur voit seulement que la page est réservée.
  */
 export function OffersGate() {
-    const { isLoading, isAuthenticated, profile } = useAuth();
-    const partner = isPartner(profile?.roles);
+    const { isLoading, isAuthenticated, profile, hasAnyRole } = useAuth();
+    // Mêmes rôles que l'espace organisateur (lib/auth/roles.ts n'est pas importé : il tire le client Supabase serveur)
+    const partner = hasAnyRole(['PARTENAIRE', 'ADMIN', 'SUPERADMIN']);
     const [plans, setPlans] = useState<PublicPlan[] | null>(null);
     const [failed, setFailed] = useState(false);
 
