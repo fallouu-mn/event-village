@@ -81,6 +81,13 @@ export const REDEFINITIONS_ARGENT: readonly RedefinitionArgent[] = [
         raison: 'création du paiement de la mise en avant sur le modèle de l’abonnement : clé d’écran, un paiement en attente par fiche, montant affiché comparé, jours retenus sous verrou, ni fiche vendeuse ni reversement',
         rapport: R_13B,
     },
+    // ── Contre-vérification du lot 13b (décision de Fallou du 04/12) ──
+    {
+        fichier: '20270207000002_l13bcv_indisponible.sql',
+        fonction: 'public.promotion_payment_confirm',
+        raison: 'ajout seul : paiement reçu quand l’événement n’est plus disponible (annulé, retiré, commencé) remboursé en entier comme une place plus libre, commande jamais activée',
+        rapport: 'docs/audit-13b.md',
+    },
 ];
 
 export const ALTER_FUNCTIONS: readonly AlterDeclare[] = [];
