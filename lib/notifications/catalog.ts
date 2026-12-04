@@ -2855,6 +2855,9 @@ const CATALOG = {
                     : optText(d, 'duplicate_of')
                     // Lot « Légal A » (G7) : la retenue des frais au 3e doublon est annoncée dès le premier
                     ? `Un second paiement de ${money(d, 'amount')}${what} a été encaissé pour le même panier. Il vous est remboursé sur votre compte ${op} ; vos billets restent valables. À partir du troisième paiement en double en 30 jours, les frais de l'opérateur de paiement sont retenus.`
+                    // Contre-vérification 13b : paiement sans événement (mise en avant, abonnement) : jamais « billet »
+                    : !title
+                    ? `Votre paiement de ${money(d, 'amount')} a été reçu, mais n'a pas pu être honoré. Il vous est remboursé en entier sur votre compte ${op} : vous serez prévenu du versement.`
                     : `Votre paiement de ${money(d, 'amount')}${what} a été reçu, mais aucun billet n'a pu être émis. Il vous est remboursé sur votre compte ${op} : vous serez prévenu du versement.`,
             };
         },
@@ -2868,7 +2871,9 @@ const CATALOG = {
             if (optText(d, 'duplicate_of')) {
                 return `${SMS_PREFIX}paiement en double de ${amount}${title ? ` ("${smsVar(title, 28)}")` : ''}, remboursé sur votre compte ${op}. Vos billets restent valables.`;
             }
-            return `${SMS_PREFIX}paiement de ${amount}${title ? ` ("${smsVar(title, 30)}")` : ''} sans billet possible : il vous est remboursé sur votre compte ${op}.`;
+            // Contre-vérification 13b : paiement sans événement (mise en avant, abonnement) : jamais « billet »
+            if (!title) return `${SMS_PREFIX}paiement de ${amount} non honoré : il vous est remboursé en entier sur votre compte ${op}.`;
+            return `${SMS_PREFIX}paiement de ${amount} ("${smsVar(title, 30)}") sans billet possible : il vous est remboursé sur votre compte ${op}.`;
         },
         sample: { ...SAMPLE_EVENT, payment_id: SAMPLE_ID.payment, amount: 10_200, operator: 'WAVE', duplicate_of: null },
     }),

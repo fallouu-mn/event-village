@@ -188,4 +188,19 @@ export const ECRITURES_ARGENT: readonly EcritureArgent[] = [
         raison: 'prolongation notée par le super-administrateur après une panne d’affichage : jours ajoutés à la suite, libres, sans paiement',
         rapport: 'docs/lot13b-rapport.md',
     },
+    // Contre-vérification du lot 13b (décision de Fallou du 04/12) : recopie de promotion_payment_confirm, ajout seul
+    {
+        fichier: '20270207000002_l13bcv_indisponible.sql',
+        fonction: 'public.promotion_payment_confirm',
+        table: 'payments',
+        raison: 'recopie : passage en SUCCESS une seule fois, ou en REFUND_PENDING (doublon, jours plus libres, événement plus disponible) remboursé par refund_request',
+        rapport: 'docs/audit-13b.md',
+    },
+    {
+        fichier: '20270207000002_l13bcv_indisponible.sql',
+        fonction: 'public.promotion_payment_confirm',
+        table: 'promotion_orders',
+        raison: 'recopie : commande activée seulement si l’événement est encore disponible, sinon passée à REMBOURSEE avec ses jours rendus',
+        rapport: 'docs/audit-13b.md',
+    },
 ];
