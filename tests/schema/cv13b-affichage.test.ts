@@ -88,7 +88,7 @@ describe('Avis de remboursement d’un paiement sans événement (mise en avant 
     test('ni la cloche ni le SMS ne parlent de billet', () => {
         const t = NOTIFICATION_CATALOG.PAYMENT_REFUND_STARTED;
         const d = { payment_id: '00000000-0000-4000-8000-000000000001', cashout_id: '00000000-0000-4000-8000-000000000002', amount: 5000, operator: 'WAVE' };
-        const inApp = t.inApp(d as never);
+        const inApp = t.inApp!(d as never);
         const sms = t.sms!(d as never, { appUrl: 'https://app.eventvillage.sn' } as never);
         assert.doesNotMatch(`${inApp.title} ${inApp.content}`, /billet/i, inApp.content);
         assert.doesNotMatch(sms, /billet/i, sms);
