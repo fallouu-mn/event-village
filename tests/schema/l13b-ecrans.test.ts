@@ -162,7 +162,11 @@ describe('complément 1 : forfaits (nom, durée, ajout, retrait) et paiement', (
     test('paiement : la durée vue à l’écran est envoyée ; durée changée entre-temps : refus 409 « Forfait modifié »', () => {
         assert.match(code('app/partner/mise-en-avant/[id]/page.tsx'), /expectedDays=\{plan\.days\}/);
         assert.match(code('lib/payments/payment.service.ts'), /PROMOTION_PLAN_CHANGED: 409/);
-        assert.match(code('lib/payments/payment.service.ts'), /expected_days/);
+        const svc = code('lib/payments/payment.service.ts');
+        const promo = svc.slice(svc.indexOf("'promotion_payment_start'"), svc.indexOf('});', svc.indexOf("'promotion_payment_start'")));
+        assert.match(promo, /expected_days: typeof input\.expectedDays === 'number'/, 'durée envoyée à promotion_payment_start');
+        const sub = svc.slice(svc.indexOf("'subscription_payment_start'"), svc.indexOf('});', svc.indexOf("'subscription_payment_start'")));
+        assert.ok(!/expected_days/.test(sub), 'pas de durée pour un abonnement');
         assert.match(code('components/payment/PaymentModal.tsx'), /Forfait modifié/);
     });
     test('jours retenus 15 minutes pendant un paiement (plus 60)', () => {
