@@ -23,6 +23,9 @@
  *      (hors finance_account_balance, comme ABONNEMENT). Chaque commande payée activée (promotion_orders PAYE, ACTIVE) a
  *      exactement une écriture MISE_EN_AVANT égale au montant de son paiement ; chaque écriture MISE_EN_AVANT porte un
  *      paiement PROMOTION passé par SUCCESS et une commande ; aucune écriture ORGANISATEUR sur un paiement PROMOTION.
+ *      Contre-vérification 13b : seule autre écriture permise sur un paiement PROMOTION, la commission du parrain de
+ *      l'organisateur (COMMISSION ou COMMISSION_ANNULEE au compte PARRAINAGE), comme pour l'abonnement ; la clause
+ *      interdisait toute écriture autre que MISE_EN_AVANT (rouge au run rapide 1039 pour une commission légitime).
  * La sortie brute est imprimée (rapport du lot 3, section 4).
  */
 import assert from 'node:assert/strict';
@@ -160,6 +163,7 @@ UNION ALL
 SELECT 'h', l.id::text, format('écriture %s sur un paiement de mise en avant', l.entry_type)
   FROM public.finance_ledger l JOIN public.payments p ON p.id = l.payment_id
  WHERE p.payment_target = 'PROMOTION' AND l.entry_type <> 'MISE_EN_AVANT'
+   AND NOT (l.account_kind = 'PARRAINAGE' AND l.entry_type IN ('COMMISSION', 'COMMISSION_ANNULEE'))
 ORDER BY 1, 2`;
 
 interface Violation { regle: string; objet: string; detail: string }

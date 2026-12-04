@@ -416,12 +416,18 @@ describe('5. argent', () => {
         providerSays(first, 'SUCCESS');
         assert.equal((await deliverWebhook(first)).status, 200);
         assert.ok(['REFUND_PENDING', 'REFUNDED'].includes((await paymentById(first.id)).status), 'doublon remboursé');
-        const { data: rows, error } = await service.from('referral_commissions').select('payment_id, sponsor_id, level, amount').in('payment_id', [first.id, keptPay.id]);
+        const { data: rows, error } = await service.from('referral_commissions').select('payment_id, sponsor_id, generation, amount').in('payment_id', [first.id, keptPay.id]);
         assert.equal(error, null, error?.message);
         const { data: payRow } = await service.from('payments').select('net_event_village_revenue').eq('id', keptPay.id).single();
         const expected = round2(Number(payRow!.net_event_village_revenue) * 5 / 100);
-        assert.deepEqual((rows ?? []).map((x) => [x.payment_id, x.sponsor_id, x.level, Number(x.amount)]),
+        assert.deepEqual((rows ?? []).map((x) => [x.payment_id, x.sponsor_id, x.generation, Number(x.amount)]),
             [[keptPay.id, sponsor.userId, 'N1', expected]], 'une commission N1 au taux de la relation, rien pour le doublon');
+        // Au grand livre : une écriture COMMISSION au compte PARRAINAGE du parrain, rien au compte de l'organisateur
+        const { data: ledger, error: lErr } = await service.from('finance_ledger').select('payment_id, owner_id, account_kind, entry_type, amount')
+            .in('payment_id', [first.id, keptPay.id]).neq('entry_type', 'MISE_EN_AVANT');
+        assert.equal(lErr, null, lErr?.message);
+        assert.deepEqual((ledger ?? []).map((l) => [l.payment_id, l.owner_id, l.account_kind, l.entry_type, Number(l.amount)]),
+            [[keptPay.id, sponsor.userId, 'PARRAINAGE', 'COMMISSION', expected]], 'commission au seul compte du parrain');
     });
 
     test('5 c. reçu figé : titre de l’événement, nom du forfait, durée, jours et prix vus au paiement', async () => {
