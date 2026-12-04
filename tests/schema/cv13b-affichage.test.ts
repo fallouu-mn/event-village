@@ -4,12 +4,14 @@
  *    ne donnent ni doublon ni oubli (les sponsorisées, 10 au plus, tiennent dans la première page de 12) ; filtres
  *    respectés (une sponsorisée hors filtre n'apparaît pas) ; tri par prix intact (aucune sponsorisée remontée) ;
  *  - bandeau : sponsorisées seules s'il y en a une montrable ; complète, passée ou sans billet en vente : bandeau
- *    automatique ; jamais « prioritaire » pour une sortie sans rang.
+ *    automatique ; jamais « prioritaire » pour une sortie sans rang ;
+ *  - avis de remboursement d'un paiement sans événement (mise en avant, abonnement) : jamais « billet ».
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyCatalogFilters, EXPLORE_PAGE_SIZE, NO_FILTERS, paginate, type CatalogFilterState } from '../../lib/events/catalog-filters';
 import { homeBanner, HOME_BANNER_SPONSORED_MAX, sponsoredOf } from '../../lib/events/home-banner';
+import { NOTIFICATION_CATALOG } from '../../lib/notifications/catalog';
 
 const NOW = new Date('2027-03-01T10:00:00Z');
 const HOUR = 3_600_000;
@@ -79,5 +81,18 @@ describe('Bandeau : sponsorisées seules, sinon automatique', () => {
         }
         const none = [ev(0), ev(1), ev(2)];
         assert.ok(homeBanner(none, NOW, sponsoredOf(none)).every((s) => s.source === 'auto'), 'aucune sortie sans rang marquée « prioritaire »');
+    });
+});
+
+describe('Avis de remboursement d’un paiement sans événement (mise en avant remboursée)', () => {
+    test('ni la cloche ni le SMS ne parlent de billet', () => {
+        const t = NOTIFICATION_CATALOG.PAYMENT_REFUND_STARTED;
+        const d = { payment_id: '00000000-0000-4000-8000-000000000001', cashout_id: '00000000-0000-4000-8000-000000000002', amount: 5000, operator: 'WAVE' };
+        const inApp = t.inApp(d as never);
+        const sms = t.sms!(d as never, { appUrl: 'https://app.eventvillage.sn' } as never);
+        assert.doesNotMatch(`${inApp.title} ${inApp.content}`, /billet/i, inApp.content);
+        assert.doesNotMatch(sms, /billet/i, sms);
+        assert.match(inApp.content, /rembours/i);
+        assert.match(sms, /rembours/i);
     });
 });

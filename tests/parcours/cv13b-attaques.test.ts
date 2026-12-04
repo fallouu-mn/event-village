@@ -3,6 +3,8 @@
  *  1. paiement : deux webhooks en même temps ; deux onglets (deux clés) en même temps ; double toucher (même clé) en même
  *     temps ; échec annoncé après le succès ; succès en retard après les 15 minutes (jours encore libres : repris, une
  *     écriture) ; succès en retard après le début de la période (remboursé une seule fois, même au second webhook) ;
+ *  1 bis. paiement reçu quand l'événement n'est plus disponible (annulé, commencé) : remboursé en entier, jamais activé,
+ *     avis de remboursement à l'organisateur (décision de Fallou du 04/12) ;
  *  2. sur-réservation : un jour complet au milieu d'une période de plusieurs jours (refus, prochaine date libre exacte) ;
  *     emplacements réduits par le super-administrateur alors que des jours sont vendus (aucune commande payée ne perd sa
  *     place, plus aucune vente ce jour-là) ;
@@ -29,6 +31,7 @@ import { POST as createPaymentRoute } from '../../app/api/payments/create/route'
 import { balanceOf, createPartnerEvent, jsonRequest, newPartner, round2, type TestPartner } from './finance-helpers';
 import { deliverWebhook, newBuyer, paymentById, paymentsOf, providerSays, service, setFakeMode, fakePay, type PaymentRow } from './paiement-helpers';
 import { newAdmin, outboxRows } from './notif-helpers';
+import { advanceEventTo, shiftEventDates } from './cycle-helpers';
 import { callRoute, confirmIdentity, show } from './f3d-helpers';
 
 type Row = Record<string, unknown>;
@@ -293,6 +296,37 @@ describe('1. paiement : doublons, onglets, échec après succès, retards', () =
         assert.deepEqual(await daysOf(String(order.id)), [dayIn(50), dayIn(51), dayIn(52)], 'jours repris');
         assert.equal((await ledgerOf(id)).length, 1);
         assert.deepEqual(await refundsOf(id), []);
+    });
+});
+
+// ── 1 bis. Événement plus disponible à la réception du paiement (décision de Fallou du 04/12) ──
+
+describe('1 bis. paiement reçu quand l’événement n’est plus disponible : remboursé en entier, jamais activé', () => {
+    async function refusedOnArrival(label: string, makeUnavailable: (eventId: string) => Promise<unknown>): Promise<void> {
+        const p = await newPartner(`cv13b-${label}`);
+        const ev = await newEvent(p, label);
+        const r = await pay(p, ev, J3.id, dayIn(44));
+        assert.equal(r.status, 201, JSON.stringify(r.body));
+        const id = String(r.body.payment_id);
+        await makeUnavailable(ev);
+        const late = await confirmPaid(id);
+        assert.ok(['REFUND_PENDING', 'REFUNDED'].includes(late.status), `remboursé (${late.status})`);
+        assert.equal((await deliverWebhook(late)).status, 200, 'second webhook accepté');
+        assert.deepEqual(await refundsOf(id), [Number(late.amount)], 'un seul remboursement, du montant entier');
+        const order = await orderOfPayment(id);
+        assert.deepEqual([order.status, order.activated_at], ['REMBOURSEE', null], 'commande jamais activée');
+        assert.deepEqual(await daysOf(String(order.id)), [], 'jours rendus');
+        assert.deepEqual(await ledgerOf(id), [], 'aucune écriture MISE_EN_AVANT');
+        const notice = await outboxRows({ type: 'PAYMENT_REFUND_STARTED', userId: p.userId });
+        assert.ok(notice.length > 0, 'avis de remboursement à l’organisateur');
+    }
+
+    test('1 f. événement annulé pendant le paiement', async () => {
+        await refusedOnArrival('annule', (ev) => advanceEventTo(ev, 'ANNULE'));
+    });
+
+    test('1 g. événement déjà commencé à la réception du paiement', async () => {
+        await refusedOnArrival('commence-ev', (ev) => shiftEventDates(ev, { startsInHours: -1, durationHours: 4 }));
     });
 });
 
