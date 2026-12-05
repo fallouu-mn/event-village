@@ -36,6 +36,7 @@ import { cn } from '@/components/ui/cn';
 import { TONE_ICON, type Tone } from '@/components/ui/tones';
 import { AvatarEditor } from '@/components/profile/AvatarEditor';
 import { ProfileForm } from '@/components/profile/ProfileForm';
+import { ActivitySummary } from '@/components/profile/ActivitySummary';
 import { isDeliverableEmail } from '@/lib/notifications/channels';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
@@ -50,6 +51,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
  *  - Design 1b (point 9) : sections en cartes (identité, informations, activité, préférences, sécurité) ; raccourcis en
  *    liste dans une seule carte ; préférences de notification et thème regroupés ; « Se déconnecter » et « Déconnecter
  *    tous mes appareils » (confirmé) dans la carte « Sécurité ». Flux de sécurité inchangés (useAuth().signOut).
+ *  - Ajustements du cahier (05/12, § 157) : synthèse de l'année sous l'identité (ActivitySummary, lecture seule).
  */
 
 const ROLE_LABELS: Record<string, string> = {
@@ -297,6 +299,9 @@ export default function ProfilePage() {
           </dl>
         </div>
       </section>
+
+      {/* Ajustements du cahier (05/12, § 157) : synthèse lisible en un coup d'œil */}
+      <ActivitySummary />
 
       <ProfileForm profile={profile} />
 

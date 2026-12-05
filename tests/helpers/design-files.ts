@@ -641,4 +641,6 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     // Lot 13b, complément 2 : carte « Faites-la connaître », page des offres coupée
     'components/partner/PromotionHint.tsx',
     'app/offres/OffersGate.tsx',
+    // Lot « Ajustements du cahier des charges » : synthèse de l'année du client (profil)
+    'components/profile/ActivitySummary.tsx',
 ];
