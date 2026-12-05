@@ -170,6 +170,11 @@ export function operatorLabel(value: unknown): string {
 }
 
 const SMS_PREFIX = 'Event Village : ';
+
+/** Ajustements du cahier (05/12) : rappel d'abonnement envoyé quand l'abonnement est facultatif (data.required faux). */
+function freeOffer(d: object): boolean {
+    return (d as { required?: unknown }).required === false;
+}
 const appLink = (ctx: RenderContext, path: string): string => `${ctx.appUrl.replace(/\/+$/, '')}${path}`;
 /**
  * Lot « Légal B » (G16) : moyen d'arrêt court de chaque SMS FACULTATIF, lien vers le réglage des avis (/s redirige vers
@@ -1356,24 +1361,34 @@ const CATALOG = {
     }),
     // Lot 13a-1 : rappels avant la fin (J-7, J-3) et à la fin de l'essai ou de l'offre. Étapes importantes (quatre canaux),
     // indispensables, reportées la nuit ; ton doux : les ventes en cours continuent, un lien vers « Mon abonnement ».
+    // Ajustements du cahier (05/12) : abonnement facultatif (data.required faux) → invitation douce, aucune menace de
+    // blocage (freeOffer) ; SMS jamais plus long que celui du lot 13a-1 (un segment GSM-7).
     SUBSCRIPTION_TRIAL_ENDING: define('SUBSCRIPTION_TRIAL_ENDING', {
         label: 'Fin de l’essai gratuit proche', channels: ['IN_APP', 'SMS', 'EMAIL', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'BLOCK', inAppType: 'SUBSCRIPTION', night: 'DEFER',
         link: () => '/partner/subscription',
         inApp: (d) => ({
             title: 'Votre essai se termine bientôt',
-            content: `Votre essai gratuit se termine le ${formatDate(iso(d, 'ends_at'))}, dans ${plural(count(d, 'days'), 'jour', 'jours')}. Choisissez votre offre pour continuer à mettre en ligne vos événements et vos produits.`,
+            content: freeOffer(d)
+                ? `Votre essai gratuit se termine le ${formatDate(iso(d, 'ends_at'))}, dans ${plural(count(d, 'days'), 'jour', 'jours')}. Rien ne change ensuite : vous publiez vos événements et vos produits librement. Découvrez les avantages de nos offres.`
+                : `Votre essai gratuit se termine le ${formatDate(iso(d, 'ends_at'))}, dans ${plural(count(d, 'days'), 'jour', 'jours')}. Choisissez votre offre pour continuer à mettre en ligne vos événements et vos produits.`,
         }),
-        sms: (d, ctx) => `${SMS_PREFIX}votre essai gratuit se termine le ${dot(smsDay(iso(d, 'ends_at')))} Choisissez une offre pour continuer : ${appLink(ctx, '/partner/subscription')}`,
+        sms: (d, ctx) => freeOffer(d)
+            ? `${SMS_PREFIX}votre essai gratuit se termine le ${dot(smsDay(iso(d, 'ends_at')))} Rien ne change, voyez nos offres : ${appLink(ctx, '/partner/subscription')}`
+            : `${SMS_PREFIX}votre essai gratuit se termine le ${dot(smsDay(iso(d, 'ends_at')))} Choisissez une offre pour continuer : ${appLink(ctx, '/partner/subscription')}`,
         sample: { ends_at: '2026-12-31T20:00:00Z', days: 7 },
     }),
     SUBSCRIPTION_TRIAL_ENDED: define('SUBSCRIPTION_TRIAL_ENDED', {
         label: 'Essai gratuit terminé', channels: ['IN_APP', 'SMS', 'EMAIL', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'BLOCK', inAppType: 'SUBSCRIPTION', night: 'DEFER',
         link: () => '/partner/subscription',
-        inApp: () => ({
+        inApp: (d) => ({
             title: 'Votre essai est terminé',
-            content: 'Votre essai gratuit est terminé. Vos ventes en cours continuent normalement ; choisissez votre offre pour mettre en ligne de nouveaux événements et produits.',
+            content: freeOffer(d)
+                ? 'Votre essai gratuit est terminé, et rien ne change : vous publiez vos événements et vos produits librement. Une offre vous apporte des avantages en plus : découvrez-les.'
+                : 'Votre essai gratuit est terminé. Vos ventes en cours continuent normalement ; choisissez votre offre pour mettre en ligne de nouveaux événements et produits.',
         }),
-        sms: (_d, ctx) => `${SMS_PREFIX}votre essai gratuit est terminé. Vos ventes en cours continuent. Choisissez une offre : ${appLink(ctx, '/partner/subscription')}`,
+        sms: (d, ctx) => freeOffer(d)
+            ? `${SMS_PREFIX}votre essai gratuit est terminé. Vous publiez toujours librement. Nos offres : ${appLink(ctx, '/partner/subscription')}`
+            : `${SMS_PREFIX}votre essai gratuit est terminé. Vos ventes en cours continuent. Choisissez une offre : ${appLink(ctx, '/partner/subscription')}`,
         sample: { ends_at: '2026-12-31T20:00:00Z', days: 0 },
     }),
     SUBSCRIPTION_EXPIRING: define('SUBSCRIPTION_EXPIRING', {
@@ -1381,9 +1396,13 @@ const CATALOG = {
         link: () => '/partner/subscription',
         inApp: (d) => ({
             title: 'Votre offre se termine bientôt',
-            content: `Votre offre ${q(text(d, 'plan'))} se termine le ${formatDate(iso(d, 'ends_at'))}, dans ${plural(count(d, 'days'), 'jour', 'jours')}. Renouvelez-la pour garder vos avantages sans interruption.`,
+            content: freeOffer(d)
+                ? `Votre offre ${q(text(d, 'plan'))} se termine le ${formatDate(iso(d, 'ends_at'))}, dans ${plural(count(d, 'days'), 'jour', 'jours')}. Vous publiez toujours librement ensuite ; renouvelez-la pour garder ses avantages.`
+                : `Votre offre ${q(text(d, 'plan'))} se termine le ${formatDate(iso(d, 'ends_at'))}, dans ${plural(count(d, 'days'), 'jour', 'jours')}. Renouvelez-la pour garder vos avantages sans interruption.`,
         }),
-        sms: (d, ctx) => `${SMS_PREFIX}votre offre ${smsVar(text(d, 'plan'), 20)} se termine le ${dot(smsDay(iso(d, 'ends_at')))} Renouvelez-la pour continuer : ${appLink(ctx, '/partner/subscription')}`,
+        sms: (d, ctx) => freeOffer(d)
+            ? `${SMS_PREFIX}votre offre ${smsVar(text(d, 'plan'), 20)} se termine le ${dot(smsDay(iso(d, 'ends_at')))} Gardez ses avantages : ${appLink(ctx, '/partner/subscription')}`
+            : `${SMS_PREFIX}votre offre ${smsVar(text(d, 'plan'), 20)} se termine le ${dot(smsDay(iso(d, 'ends_at')))} Renouvelez-la pour continuer : ${appLink(ctx, '/partner/subscription')}`,
         sample: { ends_at: '2026-12-31T20:00:00Z', days: 3, plan: 'Business' },
     }),
     SUBSCRIPTION_EXPIRED: define('SUBSCRIPTION_EXPIRED', {
@@ -1391,9 +1410,13 @@ const CATALOG = {
         link: () => '/partner/subscription',
         inApp: (d) => ({
             title: 'Votre offre est terminée',
-            content: `Votre offre ${q(text(d, 'plan'))} est arrivée à son terme. Vos ventes en cours continuent normalement ; renouvelez-la pour mettre en ligne de nouvelles offres.`,
+            content: freeOffer(d)
+                ? `Votre offre ${q(text(d, 'plan'))} est terminée. Vous publiez toujours librement ; renouvelez-la quand vous le souhaitez pour retrouver ses avantages.`
+                : `Votre offre ${q(text(d, 'plan'))} est arrivée à son terme. Vos ventes en cours continuent normalement ; renouvelez-la pour mettre en ligne de nouvelles offres.`,
         }),
-        sms: (d, ctx) => `${SMS_PREFIX}votre offre ${smsVar(text(d, 'plan'), 20)} est terminée. Vos ventes en cours continuent. Renouvelez-la : ${appLink(ctx, '/partner/subscription')}`,
+        sms: (d, ctx) => freeOffer(d)
+            ? `${SMS_PREFIX}votre offre ${smsVar(text(d, 'plan'), 20)} est terminée. Vous publiez librement. Renouvelez-la : ${appLink(ctx, '/partner/subscription')}`
+            : `${SMS_PREFIX}votre offre ${smsVar(text(d, 'plan'), 20)} est terminée. Vos ventes en cours continuent. Renouvelez-la : ${appLink(ctx, '/partner/subscription')}`,
         sample: { ends_at: '2026-12-31T20:00:00Z', days: 0, plan: 'Business' },
     }),
     // Lot 13b : fin d'une mise en avant sur l'accueil (promotion_daily) : la veille du dernier jour, puis à la fin ; à

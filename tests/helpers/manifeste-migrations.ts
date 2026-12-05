@@ -328,4 +328,10 @@ export const MANIFESTE_MIGRATIONS: Readonly<Record<string, string>> = {
     '20270206000003_l13b_diffusion_admin.sql': 'b06fa3510a81f8d73cd6eeddc89adaa999061fd1825aa4ade92d11504ee97291',
     '20270207000001_l13bcv_recu.sql': '3d109614c3ec17c4b3df27ca86259d06c1c1f7dcabb486d04245dd297efc3406',
     '20270207000002_l13bcv_indisponible.sql': 'c7b449ff996fd2a503b527a0c65950a9e4603832a87f2f245b693bdc2bf77ec9',
+    // Lot « Ajustements du cahier des charges » (décisions de Fallou du 05/12 ; fusion du 05/12/2026)
+    '20270210000001_lcdc_abonnement_facultatif.sql': 'b2f75509c47efd304c072789666c279a7b91aa325181b096c9a0b325cb901e63',
+    '20270210000002_lcdc_ambassadeur.sql': '1d86106e9fcdbc2c733d869e1f13310633a96796af43bdcfe4084667b919bbc8',
+    '20270210000003_lcdc_acompte_fixe.sql': 'df1ac60e3a93ba4774762b3f8ef61c7e8f4f30ddeb85958483ce3677552997cc',
+    '20270210000004_lcdc_guichet_wave_om.sql': '8c9f42566a4dd8b525ab441ee900c86edc4fdb96686c511270e5fd3f37aa8796',
+    '20270210000005_lcdc_activite_client.sql': '87be2124393dcf2100e10ec2adc2ba67fac64774075c03875b602f1c338aa077',
 };

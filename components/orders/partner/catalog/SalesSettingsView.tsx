@@ -2,13 +2,15 @@
 
 /**
  * Lot 12c — réglages de vente de chaque établissement : ouvert à la commande, modes de remise (livraison, retrait, sur
- * place avec la liste des tables), acompte en pourcentage (10 à 90), paiement à la remise, temps de préparation ; puis
+ * place avec la liste des tables), acompte en pourcentage (10 à 90) ou, depuis les ajustements du cahier (05/12, § 65), en
+ * montant fixe (francs entiers), paiement à la remise, temps de préparation ; puis
  * zones de livraison. PATCH /api/partner/venues/[id]/orders (order_venue_settings_set en base) ; refus affichés tels
  * quels. Fiche suspendue : lecture seule.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Bike, Save, ShoppingBag, Store, UtensilsCrossed } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { FilterChip } from '@/components/ui/FilterChip';
 import { Card } from '@/components/ui/Card';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { LinkButton } from '@/components/ui/LinkButton';
@@ -20,7 +22,7 @@ import { Switch } from '@/components/ui/Switch';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { useServerData } from '@/components/partner/useServerData';
-import { formatInteger } from '@/lib/format';
+import { formatFcfa, formatInteger } from '@/lib/format';
 import { ORDER_MODE_LABELS } from '@/lib/orders/partner-ui';
 import type { CatalogResponse, CatalogVenue } from './catalog-client';
 import { DeliveryZonesEditor } from './DeliveryZonesEditor';
@@ -31,6 +33,8 @@ interface Settings {
     modes: string[];
     depositAllowed: boolean;
     depositPercent: string;
+    depositKind: 'PERCENT' | 'AMOUNT';
+    depositAmount: string;
     payOnHandover: boolean;
     prepMinutes: string;
 }
@@ -45,6 +49,7 @@ function fromVenue(v: CatalogVenue): Settings {
     return {
         ordersOpen: v.ordersOpen, modes: [...v.modes], depositAllowed: v.depositAllowed,
         depositPercent: v.depositPercent === null ? '' : String(v.depositPercent), payOnHandover: v.payOnHandover,
+        depositKind: v.depositAmount !== null ? 'AMOUNT' : 'PERCENT', depositAmount: v.depositAmount === null ? '' : String(v.depositAmount),
         prepMinutes: v.prepMinutes === null ? '' : String(v.prepMinutes),
     };
 }
@@ -78,7 +83,10 @@ export function SalesSettingsView({ initialVenue }: { initialVenue: string | nul
         if (!venue || !form) return;
         const errs: typeof fieldErrors = {};
         if (form.modes.length === 0) errs.modes = 'Choisissez au moins un mode : livraison, retrait ou sur place.';
-        if (form.depositAllowed && form.depositPercent && !(/^\d{2}$/.test(form.depositPercent) && Number(form.depositPercent) >= 10 && Number(form.depositPercent) <= 90)) {
+        if (form.depositAllowed && form.depositKind === 'AMOUNT' && !(/^\d{1,8}$/.test(form.depositAmount) && Number(form.depositAmount) >= 1 && Number(form.depositAmount) <= 10_000_000)) {
+            errs.deposit = 'Indiquez l’acompte en francs : un nombre entier plus grand que 0.';
+        }
+        if (form.depositAllowed && form.depositKind === 'PERCENT' && form.depositPercent && !(/^\d{2}$/.test(form.depositPercent) && Number(form.depositPercent) >= 10 && Number(form.depositPercent) <= 90)) {
             errs.deposit = 'L’acompte est compris entre 10 et 90 %.';
         }
         if (form.prepMinutes && !(/^\d{2,3}$/.test(form.prepMinutes) && Number(form.prepMinutes) >= 10 && Number(form.prepMinutes) <= 240)) {
@@ -93,7 +101,8 @@ export function SalesSettingsView({ initialVenue }: { initialVenue: string | nul
                 ordersOpen: form.ordersOpen,
                 modes: form.modes,
                 depositAllowed: form.depositAllowed,
-                depositPercent: form.depositAllowed && form.depositPercent ? Number(form.depositPercent) : null,
+                depositPercent: form.depositAllowed && form.depositKind === 'PERCENT' && form.depositPercent ? Number(form.depositPercent) : null,
+                depositAmount: form.depositAllowed && form.depositKind === 'AMOUNT' ? Number(form.depositAmount) : null,
                 payOnHandover: form.payOnHandover,
                 prepMinutes: form.prepMinutes ? Number(form.prepMinutes) : null,
             });
@@ -203,10 +212,25 @@ export function SalesSettingsView({ initialVenue }: { initialVenue: string | nul
                             <Switch label="Accepter un acompte" description="Le client paie une part en ligne, le reste à la remise. Le plat du jour se paie toujours en entier."
                                 checked={form.depositAllowed} onChange={(v) => set('depositAllowed', v)} disabled={readOnly} />
                             {form.depositAllowed && (
-                                <TextInput label="Acompte (%)" inputMode="numeric" value={form.depositPercent} fieldClassName="sm:max-w-xs"
-                                    onChange={(e) => set('depositPercent', e.target.value.replace(/\D/g, '').slice(0, 2))}
-                                    placeholder={String(data.defaults.depositPercent)} error={fieldErrors.deposit}
-                                    hint={`De 10 à 90 %. Vide : ${formatInteger(data.defaults.depositPercent)} %, le réglage d’Event Village.`} />
+                                <div className="space-y-3">
+                                    <div className="flex flex-wrap gap-2" role="group" aria-label="Forme de l’acompte">
+                                        <FilterChip pressed={form.depositKind === 'PERCENT'} onClick={() => set('depositKind', 'PERCENT')} disabled={readOnly}>En pourcentage</FilterChip>
+                                        <FilterChip pressed={form.depositKind === 'AMOUNT'} onClick={() => set('depositKind', 'AMOUNT')} disabled={readOnly}>Montant fixe</FilterChip>
+                                    </div>
+                                    {form.depositKind === 'PERCENT' ? (
+                                        <TextInput label="Acompte (%)" inputMode="numeric" value={form.depositPercent} fieldClassName="sm:max-w-xs"
+                                            onChange={(e) => set('depositPercent', e.target.value.replace(/\D/g, '').slice(0, 2))}
+                                            placeholder={String(data.defaults.depositPercent)} error={fieldErrors.deposit}
+                                            hint={`De 10 à 90 %. Vide : ${formatInteger(data.defaults.depositPercent)} %, le réglage d’Event Village.`} />
+                                    ) : (
+                                        <TextInput label="Acompte (F CFA)" inputMode="numeric" value={form.depositAmount} fieldClassName="sm:max-w-xs"
+                                            onChange={(e) => set('depositAmount', e.target.value.replace(/\D/g, '').slice(0, 8))}
+                                            placeholder="Par exemple : 2 000" error={fieldErrors.deposit}
+                                            hint={form.depositAmount && Number(form.depositAmount) > 0
+                                                ? `Le client paie ${formatFcfa(Number(form.depositAmount))} en ligne, le reste à la remise. Une commande plus petite se paie en entier.`
+                                                : 'Le même montant pour chaque commande. Une commande plus petite que ce montant se paie en entier.'} />
+                                    )}
+                                </div>
                             )}
                             <Switch label="Paiement à la remise" description="Le client peut tout payer en espèces quand il reçoit sa commande. Vous confirmez « reste reçu » au moment de la remise."
                                 checked={form.payOnHandover} onChange={(v) => set('payOnHandover', v)} disabled={readOnly} />

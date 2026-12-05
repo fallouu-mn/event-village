@@ -42,6 +42,8 @@ export interface PartnerKPIs {
     /** Ventes espèces au guichet (informatif, hors plateforme). */
     cashSales: number;
     cashTickets: number;
+    /** Ajustements du cahier (05/12, § 76) : ventes hors plateforme par moyen (espèces, Wave, Orange Money) ; somme = cashSales. */
+    offlineByMethod: OfflineMethodSale[];
     ticketsSold: number;
     ticketsCheckedIn: number;
     ticketsCancelled: number;
@@ -302,16 +304,36 @@ export async function ticketsOfEvents<T>(eventIds: string[], columns: string, pe
     return out;
 }
 
-/** Canal de paiement des billets : true si le paiement est un paiement plateforme. */
-async function platformFlags(paymentIds: string[]): Promise<Map<string, { platform: boolean; reference: string }>> {
+/** Ajustements du cahier (05/12, § 76) : ventes hors plateforme d'un moyen (partner_offline_sales_by_method). */
+export interface OfflineMethodSale { method: string; label: string; tickets: number; amount: number }
+
+/** Libellé lisible d'un moyen reçu hors plateforme (jamais le code). */
+export function offlineMethodLabel(method: string | null | undefined): string {
+    switch (method) {
+        case 'WAVE_DIRECT': return 'Wave direct';
+        case 'OM_DIRECT': return 'Orange Money direct';
+        case 'AUTRE': return 'Autre moyen';
+        default: return 'Espèces';
+    }
+}
+
+/** Réponse de partner_offline_sales_by_method → lignes typées (erreur de lecture remontée). */
+export function toOfflineByMethod(res: { data: unknown; error: { message: string } | null }): OfflineMethodSale[] {
+    if (res.error) throw new Error(`Lecture impossible (ventes hors plateforme par moyen) : ${res.error.message}`);
+    const rows = Array.isArray(res.data) ? (res.data as Array<Record<string, unknown>>) : [];
+    return rows.map((r) => ({ method: String(r.method), label: offlineMethodLabel(String(r.method)), tickets: Number(r.tickets), amount: Number(r.amount) }));
+}
+
+/** Canal de paiement des billets : true si le paiement est un paiement plateforme ; moyen hors plateforme (lot « Ajustements »). */
+async function platformFlags(paymentIds: string[]): Promise<Map<string, { platform: boolean; reference: string; method: string | null }>> {
     const supabase = getServiceRoleClient();
-    const flags = new Map<string, { platform: boolean; reference: string }>();
+    const flags = new Map<string, { platform: boolean; reference: string; method: string | null }>();
     const ids = Array.from(new Set(paymentIds));
     for (let i = 0; i < ids.length; i += ID_CHUNK) {
         const chunk = ids.slice(i, i + ID_CHUNK);
-        const { data, error } = await supabase.from('payments').select('id, transaction_id, is_platform_payment').in('id', chunk);
+        const { data, error } = await supabase.from('payments').select('id, transaction_id, is_platform_payment, offline_payment_method').in('id', chunk);
         if (error) throw new Error(`Lecture impossible (paiements des billets) : ${error.message}`);
-        for (const p of data ?? []) flags.set(p.id, { platform: p.is_platform_payment === true, reference: p.transaction_id });
+        for (const p of data ?? []) flags.set(p.id, { platform: p.is_platform_payment === true, reference: p.transaction_id, method: (p.offline_payment_method as string | null) ?? null });
     }
     return flags;
 }
@@ -610,7 +632,7 @@ export class PartnerDashboardService {
         const partner = await this.resolvePartner(userId);
         const partnerId = partner.id;
 
-        const [events, recentOrdersRes, ordersCountRes, summaryRes, ledgerRows, balance, withdrawals] = await Promise.all([
+        const [events, recentOrdersRes, ordersCountRes, summaryRes, ledgerRows, balance, withdrawals, offlineRes] = await Promise.all([
             fetchAllRows<Record<string, unknown>>('événements', (from, to) => supabase
                 .from('events')
                 .select('id, title, start_date, start_time, location, city, status, capacity, image_url, created_at')
@@ -642,6 +664,7 @@ export class PartnerDashboardService {
                 .range(from, to)),
             accountBalance(userId, 'ORGANISATEUR'),
             organizerWithdrawals(userId),
+            supabase.rpc('partner_offline_sales_by_method', { p_partner_id: partnerId, p_event_id: null }),
         ]);
         if (recentOrdersRes.error) throw new Error(`Lecture impossible (commandes) : ${recentOrdersRes.error.message}`);
         if (ordersCountRes.error) throw new Error(`Lecture impossible (nombre de commandes) : ${ordersCountRes.error.message}`);
@@ -770,6 +793,7 @@ export class PartnerDashboardService {
                 buyerServiceFees: summary.buyerServiceFees,
                 cashSales: summary.cashSales,
                 cashTickets: summary.cashTickets,
+                offlineByMethod: toOfflineByMethod(offlineRes),
                 ticketsSold: validTickets.length,
                 ticketsCheckedIn: checkedInTickets.length,
                 ticketsCancelled: cancelledTickets.length,
@@ -975,7 +999,7 @@ export class PartnerDashboardService {
             ...(typeof revenue.online_gross === 'number' ? [['Ventes en ligne (brut)', pdfAmount(revenue.online_gross)] as [string, string]] : []),
             ...(typeof revenue.refunded_online === 'number' ? [['Remboursements', pdfAmount(revenue.refunded_online)] as [string, string]] : []),
             ['Recettes nettes', pdfAmount(Number(revenue.online ?? 0))],
-            ['Ventes en espèces (hors solde)', pdfAmount(Number(revenue.cash ?? 0))],
+            ['Ventes au guichet (hors solde)', pdfAmount(Number(revenue.cash ?? 0))],
             ...(Number(revenue.refunded_cash_organizer ?? 0) > 0
                 ? [['Remboursements en espèces (par vous)', pdfAmount(Number(revenue.refunded_cash_organizer))] as [string, string]]
                 : []),
@@ -1175,15 +1199,17 @@ export class PartnerDashboardService {
         const eventList = events ?? [];
         const eventIds = eventList.map((e) => e.id as string);
 
-        const [tickets, categories, summaryRes] = await Promise.all([
+        const [tickets, categories, summaryRes, offlineRes] = await Promise.all([
             ticketsOfEvents<TicketRow>(eventIds, 'id, event_id, category_id, ticket_number, price, service_fee, status, payment_id, created_at'),
             eventIds.length > 0
                 ? fetchAllRows<{ id: string; name: string }>('catégories', (from, to) => supabase
                     .from('ticket_categories').select('id, name').in('event_id', eventIds).order('id', { ascending: true }).range(from, to))
                 : Promise.resolve([] as Array<{ id: string; name: string }>),
             supabase.rpc('finance_partner_summary', { p_partner_id: partner.id, p_event_id: eventId ?? null }),
+            supabase.rpc('partner_offline_sales_by_method', { p_partner_id: partner.id, p_event_id: eventId ?? null }),
         ]);
         const summary = toPartnerSummary(summaryRes);
+        const offline = toOfflineByMethod(offlineRes);
         // Canal de chaque billet : paiement plateforme (is_platform_payment) ou hors plateforme
         const flags = await platformFlags(tickets.map((t) => t.payment_id).filter((id): id is string => Boolean(id)));
 
@@ -1209,7 +1235,8 @@ export class PartnerDashboardService {
                 const online = flag?.platform === true;
                 const price = Number(t.price) || 0;
                 // Lot « Avis », phase 2 (2h, M2) : libellés lisibles, jamais les codes (EN_LIGNE, VALIDE…) ni l'identifiant technique
-                const channel = online ? 'En ligne' : price > 0 ? 'Espèces' : 'Invitation';
+                // Ajustements du cahier (05/12, § 76) : vente au guichet comptée sous son moyen (espèces, Wave, Orange Money)
+                const channel = online ? 'En ligne' : price > 0 ? offlineMethodLabel(flag?.method) : 'Invitation';
                 return [
                     t.created_at ? new Date(t.created_at).toISOString().split('T')[0] : '',
                     String(eventList.find((e) => e.id === t.event_id)?.title ?? 'Événement'),
@@ -1240,7 +1267,12 @@ export class PartnerDashboardService {
         if (summary.refundedDebt > 0) rows.push(totalLine('Remboursements à reprendre sur les prochaines ventes (part organisateur)', -summary.refundedDebt));
         rows.push(totalLine('NET ORGANISATEUR (ventes en ligne)', summary.organizerNet));
         rows.push(totalLine('Frais de service payés par l’acheteur (informatif, non déduits)', summary.buyerServiceFees));
-        rows.push(totalLine(`Ventes en espèces hors plateforme (${summary.cashTickets} billet(s), informatif)`, summary.cashSales));
+        // Ajustements du cahier (05/12, § 76) : détail par moyen dès qu'un autre moyen que les espèces a servi (somme = ligne du total)
+        const otherMethods = offline.some((o) => offlineMethodLabel(o.method) !== 'Espèces');
+        rows.push(totalLine(`${otherMethods ? 'Ventes au guichet hors plateforme' : 'Ventes en espèces hors plateforme'} (${summary.cashTickets} billet(s), informatif)`, summary.cashSales));
+        if (otherMethods) {
+            for (const o of offline) rows.push(totalLine(`  dont ${o.label} (${o.tickets} billet(s))`, o.amount));
+        }
 
         const csvLines = [headers, ...rows].map((r) => r.map(csvField).join(';'));
         const csvContent = '﻿' + csvLines.join('\r\n');

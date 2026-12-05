@@ -182,6 +182,9 @@ export interface OrderQuote {
     deliveryFee: number;
     goodsTotal: number;
     depositPercent: number | null;
+    /** Ajustements du cahier (05/12, § 65) : acompte fixe appliqué ; vrai quand il couvre toute la commande (payée en entier). */
+    depositAmount?: number | null;
+    depositCoversTotal?: boolean;
     serviceFee: number;
     total: number;
     toPayNow: number;
@@ -257,6 +260,8 @@ function readQuote(body: unknown): OrderQuote | null {
         deliveryFee: num(r.deliveryFee),
         goodsTotal: num(r.goodsTotal),
         depositPercent: r.depositPercent === null || r.depositPercent === undefined ? null : num(r.depositPercent),
+        depositAmount: r.depositAmount === null || r.depositAmount === undefined ? null : num(r.depositAmount),
+        depositCoversTotal: r.depositCoversTotal === true,
         serviceFee: num(r.serviceFee),
         total: num(r.total),
         toPayNow: num(r.toPayNow),

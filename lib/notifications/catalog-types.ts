@@ -171,10 +171,12 @@ export interface TemplateData {
     TRIAL_STARTED: { partner_id: string; days: number };
     SUBSCRIPTION_ACTIVATED: { partner_id: string; plan_id?: string; plan: string; days: number };
     // Lot 13a-1 : rappels de fin d'essai et de fin d'offre (subscription_daily : J-7, J-3, fin) ; ends_at = fin de la couverture
-    SUBSCRIPTION_TRIAL_ENDING: { ends_at: string; days: number };
-    SUBSCRIPTION_TRIAL_ENDED: { ends_at: string; days?: number };
-    SUBSCRIPTION_EXPIRING: { ends_at: string; days: number; plan: string };
-    SUBSCRIPTION_EXPIRED: { ends_at: string; days?: number; plan: string };
+    // Ajustements du cahier (05/12) : required = abonnement obligatoire au moment du rappel ; faux → invitation douce, sans
+    // menace de blocage ; absent (rappels d'avant ce lot) → texte du lot 13a-1
+    SUBSCRIPTION_TRIAL_ENDING: { ends_at: string; days: number; required?: boolean };
+    SUBSCRIPTION_TRIAL_ENDED: { ends_at: string; days?: number; required?: boolean };
+    SUBSCRIPTION_EXPIRING: { ends_at: string; days: number; plan: string; required?: boolean };
+    SUBSCRIPTION_EXPIRED: { ends_at: string; days?: number; plan: string; required?: boolean };
     // Lot 13b : fin d'une mise en avant (promotion_daily : veille du dernier jour, puis fin) ; end_day = dernier jour (AAAA-MM-JJ)
     PROMOTION_ENDING: { order_id: string; event_id: string; title: string; end_day: string };
     PROMOTION_ENDED: { order_id: string; event_id: string; title: string; end_day: string };

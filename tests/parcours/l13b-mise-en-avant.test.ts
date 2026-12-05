@@ -38,6 +38,7 @@ import { deliverWebhook, paymentById, providerSays, service, setFakeMode, fakePa
 import { advanceEventTo } from './cycle-helpers';
 import { newAdmin, outboxRows } from './notif-helpers';
 import { callRoute, confirmIdentity, show } from './f3d-helpers';
+import { withSubscriptionRequired } from '../helpers/abonnement-obligatoire';
 
 type Row = Record<string, unknown>;
 const DAY = 86_400_000;
@@ -367,8 +368,15 @@ describe('G. éligibilité vérifiée par la base', () => {
             trial_started_at: new Date(Date.now() - 70 * DAY).toISOString(), trial_ends_at: new Date(Date.now() - 10 * DAY).toISOString(),
         }).eq('id', a.partnerId);
         assert.equal(trialErr, null);
-        const blocked = await pay(a, evA, plans.J3.id, dayIn(33));
-        assert.deepEqual([blocked.status, blocked.body.code], [403, 'SUBSCRIPTION_REQUIRED'], JSON.stringify(blocked.body));
+        // Lot « Ajustements du cahier des charges » : le blocage du 13a-1 ne vaut que si l'abonnement est obligatoire
+        // (réglage coupé par défaut, le cas « coupé » est prouvé par tests/parcours/cdc-ajustements.test.ts, section A)
+        const restoreRequired = await withSubscriptionRequired();
+        try {
+            const blocked = await pay(a, evA, plans.J3.id, dayIn(33));
+            assert.deepEqual([blocked.status, blocked.body.code], [403, 'SUBSCRIPTION_REQUIRED'], JSON.stringify(blocked.body));
+        } finally {
+            await restoreRequired();
+        }
         const { data: orders } = await service.from('promotion_orders').select('id').in('event_id', [evA, evB]);
         assert.deepEqual(orders ?? [], [], 'aucune commande créée');
     });

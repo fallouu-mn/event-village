@@ -40,6 +40,9 @@ export async function POST(req: NextRequest) {
                 deliveryFee: Number(r.delivery_fee),
                 goodsTotal: Number(r.goods_total),
                 depositPercent: r.deposit_percent ?? null,
+                // Ajustements du cahier (05/12, § 65) : acompte fixe ; vrai quand il couvre la commande (payée en entier)
+                depositAmount: r.deposit_amount === null || r.deposit_amount === undefined ? null : Number(r.deposit_amount),
+                depositCoversTotal: r.deposit_covers_total === true,
                 serviceFee: Number(r.first_fee),
                 // Lot 12b : total affiché par le panier (commande + frais de service de la part payée maintenant), calculé
                 // ici à partir des montants de la base : l'écran n'additionne rien ; renvoyé tel quel à la création

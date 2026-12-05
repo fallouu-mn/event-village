@@ -24,6 +24,9 @@ import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { LEGAL_OK } from '../helpers/legal';
+// Ajustements du cahier (05/12, modification signalée au rapport) : le blocage du lot 13a-1 n'agit que si l'abonnement
+// est obligatoire (réglage coupé par défaut) ; la suite l'active pendant son passage puis remet la valeur de départ
+import { withSubscriptionRequired } from '../helpers/abonnement-obligatoire';
 import { inRolledBackTransaction } from '../helpers/db';
 import { POST as createPaymentRoute } from '../../app/api/payments/create/route';
 import { jsonRequest, newPartner, type TestPartner } from './finance-helpers';
@@ -47,7 +50,10 @@ async function insertPlan(label: string, price: number, quarterly: number | null
     return { id: String(data!.id), code, name };
 }
 
+let restoreRequired: (() => Promise<void>) | null = null;
+
 before(async () => {
+    restoreRequired = await withSubscriptionRequired();
     setFakeMode('cashoutMode', 'success');
     fakePay().balance = 10_000_000;
     plans.A = await insertPlan('A', 3000, 9000);
@@ -56,6 +62,7 @@ before(async () => {
 });
 
 after(async () => {
+    if (restoreRequired) await restoreRequired();
     const { error } = await service.from('subscription_plans').update({ is_active: false }).like('code', 'TEST-CV13A1-%');
     assert.equal(error, null, `offres de test masquées : ${error?.message}`);
 });

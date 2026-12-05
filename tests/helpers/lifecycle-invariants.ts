@@ -65,7 +65,7 @@ WITH hist AS (
       FROM concerned c
 ), shift_cash AS (
     SELECT shift_id, sum(amount) AS amount FROM public.payments
-     WHERE shift_id IS NOT NULL AND NOT is_platform_payment AND status = 'SUCCESS'
+     WHERE shift_id IS NOT NULL AND NOT is_platform_payment AND status = 'SUCCESS' AND payment_method = 'ESPECES'
      GROUP BY shift_id
 ), cash_rows AS (
     SELECT tr.event_id, x.value->>'id' AS shift_id, x.value->>'cash_collected' AS cash_collected

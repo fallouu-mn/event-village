@@ -120,6 +120,8 @@ export function orderRefusalStatus(code: unknown): number {
         case 'INVALID_FILTER':
         // Lot 12d, correctifs après contre-vérification
         case 'INVALID_PAYER':
+        // Ajustements du cahier (05/12, § 65) : acompte en montant fixe
+        case 'INVALID_DEPOSIT_AMOUNT':
             return 400;
         default:
             return 409;

@@ -24,6 +24,8 @@ export interface CatalogVenue {
     modes: string[];
     depositAllowed: boolean;
     depositPercent: number | null;
+    /** Ajustements du cahier (05/12, § 65) : acompte en montant fixe (francs entiers), exclusif du pourcentage. */
+    depositAmount: number | null;
     payOnHandover: boolean;
     prepMinutes: number | null;
     zones: CatalogZone[];
@@ -126,7 +128,7 @@ export async function readPartnerCatalog(userId: string): Promise<CatalogReply> 
     const partner = await partnerOf(userId);
     const [venuesRes, categoriesRes, productsRes, settingsRes, archivedRes] = await Promise.all([
         supabase.from('venues')
-            .select('id, name, kind, city, photos, validation_status, is_active, orders_open, order_modes, order_deposit_allowed, order_deposit_percent, order_pay_on_handover, order_prep_minutes, created_at')
+            .select('id, name, kind, city, photos, validation_status, is_active, orders_open, order_modes, order_deposit_allowed, order_deposit_percent, order_deposit_amount, order_pay_on_handover, order_prep_minutes, created_at')
             .eq('partner_id', partner.id).order('created_at'),
         supabase.from('product_categories').select('id, name, sort_order').eq('partner_id', partner.id).order('sort_order').order('name'),
         supabase.from('products').select('*').eq('partner_id', partner.id).is('archived_at', null).order('created_at', { ascending: false }).limit(500),
@@ -185,6 +187,7 @@ export async function readPartnerCatalog(userId: string): Promise<CatalogReply> 
             modes: Array.isArray(v.order_modes) ? (v.order_modes as string[]) : [],
             depositAllowed: v.order_deposit_allowed === true,
             depositPercent: optNum(v.order_deposit_percent),
+            depositAmount: optNum(v.order_deposit_amount),
             payOnHandover: v.order_pay_on_handover === true,
             prepMinutes: optNum(v.order_prep_minutes),
             zones: (zones.get(String(v.id)) ?? []).map(toZone),

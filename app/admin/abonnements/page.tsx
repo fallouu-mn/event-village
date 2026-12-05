@@ -27,6 +27,8 @@ interface Overview {
     trial_days: number;
     /** Complément 2 du lot 13b : « Page publique des offres visible » (/offres). */
     public_offers_visible: boolean;
+    /** Ajustements du cahier (05/12) : « Abonnement obligatoire », coupé par défaut. */
+    subscription_required: boolean;
     changes: Array<{ id: string; plan_code: string; reason: string | null; created_at: string }>;
     expiring: Array<{ partner_id: string; name: string; covered_until: string | null; ended_at: string | null; plan_name: string | null; is_founder: boolean }>;
     offered: Array<{ id: string; name: string; plan_name: string; starts_at: string; ends_at: string; reason: string }>;
@@ -47,6 +49,11 @@ const STATE_TEXT: Readonly<Record<string, string>> = {
     EXPIRE: 'À renouveler',
     SANS_ESSAI: 'Essai à venir',
 };
+
+/** Ajustements du cahier (05/12) : offre Founders, essai ou période offerte de 90 jours au plus. */
+const FOUNDERS_MAX_DAYS = 90;
+const TOO_LONG_TRIAL = 'L’essai d’une fiche compte au plus 90 jours (offre Founders). Choisissez 90 jours ou moins.';
+const TOO_LONG_GRANT = 'Une période offerte compte au plus 90 jours (offre Founders). Choisissez 90 jours ou moins.';
 
 function whole(value: string): number | null {
     const v = value.replace(/\s/g, '');
@@ -69,6 +76,9 @@ export default function AdminSubscriptionsPage() {
     // Page publique des offres (complément 2 du lot 13b)
     const [offersVisible, setOffersVisible] = useState(true);
     const [offersReason, setOffersReason] = useState('');
+    // Abonnement obligatoire (ajustements du cahier, 05/12)
+    const [required, setRequired] = useState(false);
+    const [requiredReason, setRequiredReason] = useState('');
     // Fiche précise
     const [query, setQuery] = useState('');
     const [found, setFound] = useState<FoundPartner[] | null>(null);
@@ -86,6 +96,7 @@ export default function AdminSubscriptionsPage() {
             setData(o);
             setTrialDays(String(o.trial_days));
             setOffersVisible(o.public_offers_visible !== false);
+            setRequired(o.subscription_required === true);
             setGrantPlan((g) => g || (o.plans.find((p) => p.is_recommended) ?? o.plans[0])?.id || '');
             setLoadError(null);
         } catch (err) {
@@ -183,6 +194,30 @@ export default function AdminSubscriptionsPage() {
                         <p className="text-sm text-muted-foreground">Un changement de prix ne touche jamais un abonnement déjà payé : son prix est figé jusqu’à sa fin.</p>
                     </section>
 
+                    {/* Ajustements du cahier (05/12) : abonnement obligatoire ou facultatif */}
+                    <section aria-labelledby="adm-obligatoire" className="space-y-3 rounded-xl border border-border bg-card p-5">
+                        <h2 id="adm-obligatoire" className="text-lg font-bold text-foreground-strong">Abonnement obligatoire</h2>
+                        <form
+                            className="grid gap-4 sm:grid-cols-[auto_1fr_auto] sm:items-end"
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                void write(required ? 'Abonnement rendu obligatoire.' : 'Abonnement rendu facultatif.',
+                                    () => sendJson('/api/admin/subscriptions/required', 'PATCH', { required, reason: requiredReason.trim() }))
+                                    .then((ok) => { if (ok) setRequiredReason(''); });
+                            }}
+                        >
+                            <Switch label="Abonnement obligatoire" checked={required} onChange={setRequired} />
+                            <TextInput label="Motif" value={requiredReason} onChange={(e) => setRequiredReason(e.target.value)} required />
+                            <Button type="submit" variant="primary" isLoading={saving}
+                                disabled={data.subscription_required === required}>Enregistrer</Button>
+                        </form>
+                        <p className="text-sm text-muted-foreground">
+                            {data.subscription_required
+                                ? 'Actuellement obligatoire : à la fin de l’essai ou d’une offre, un professionnel ne met plus en ligne de nouveaux événements, billets, salles, établissements ni produits tant qu’il n’a pas choisi d’offre. Ses ventes en cours continuent.'
+                                : 'Actuellement facultatif : la fin de l’essai ou d’une offre ne bloque rien. Les rappels invitent doucement à s’abonner et le tableau de bord parle des avantages des offres.'}
+                        </p>
+                    </section>
+
                     {/* Essai par défaut */}
                     <section aria-labelledby="adm-essai" className="space-y-3 rounded-xl border border-border bg-card p-5">
                         <h2 id="adm-essai" className="text-lg font-bold text-foreground-strong">Essai gratuit</h2>
@@ -198,7 +233,7 @@ export default function AdminSubscriptionsPage() {
                             <TextInput label="Motif" value={trialReason} onChange={(e) => setTrialReason(e.target.value)} required />
                             <Button type="submit" variant="primary" isLoading={saving}>Enregistrer</Button>
                         </form>
-                        <p className="text-sm text-muted-foreground">S’applique aux prochains essais. Une fiche fondatrice a 90 jours au moins.</p>
+                        <p className="text-sm text-muted-foreground">S’applique aux prochains essais. Une fiche fondatrice (offre Founders) a 90 jours, jamais plus.</p>
                     </section>
 
                     {/* Complément 2 du lot 13b : page publique des offres */}
@@ -259,25 +294,34 @@ export default function AdminSubscriptionsPage() {
                                 <Textarea label="Motif" hint="Noté au journal (3 caractères au moins)." value={partnerReason} onChange={(e) => setPartnerReason(e.target.value)} rows={2} required />
                                 <div className="grid gap-4 md:grid-cols-2">
                                     <div className="space-y-3">
-                                        <TextInput label="Durée de son essai (jours)" hint="Vide : règle générale. Un essai commencé finit à sa nouvelle date." inputMode="numeric" value={partnerTrial} onChange={(e) => setPartnerTrial(e.target.value)} />
+                                        <TextInput label="Durée de son essai (jours)" hint="90 jours au plus. Vide : règle générale. Un essai commencé finit à sa nouvelle date." inputMode="numeric" value={partnerTrial} onChange={(e) => setPartnerTrial(e.target.value)} />
                                         <Button
                                             variant="secondary"
                                             leftIcon={<CalendarClock size={16} aria-hidden="true" />}
                                             isLoading={saving}
-                                            onClick={() => void write('Durée de l’essai de la fiche enregistrée.', () => sendJson('/api/admin/subscriptions/trial', 'PATCH', { partner_id: picked.partner_id, days: whole(partnerTrial), reason: partnerReason.trim() }))}
+                                            onClick={() => {
+                                                // Ajustements du cahier (05/12) : offre Founders, 90 jours au plus (la base refuse aussi)
+                                                const days = whole(partnerTrial);
+                                                if (days !== null && days > FOUNDERS_MAX_DAYS) { toast.error(TOO_LONG_TRIAL); return; }
+                                                void write('Durée de l’essai de la fiche enregistrée.', () => sendJson('/api/admin/subscriptions/trial', 'PATCH', { partner_id: picked.partner_id, days, reason: partnerReason.trim() }));
+                                            }}
                                         >
                                             Régler son essai
                                         </Button>
                                     </div>
                                     <div className="space-y-3">
                                         <Select label="Offre offerte" value={grantPlan} onChange={(e) => setGrantPlan(e.target.value)} options={data.plans.map((p) => ({ value: p.id, label: p.name }))} />
-                                        <TextInput label="Durée offerte (jours)" inputMode="numeric" value={grantDays} onChange={(e) => setGrantDays(e.target.value)} />
+                                        <TextInput label="Durée offerte (jours)" hint="De 1 à 90 jours." inputMode="numeric" value={grantDays} onChange={(e) => setGrantDays(e.target.value)} />
                                         <Switch label="Partenaire fondatrice" checked={grantFounder} onChange={setGrantFounder} />
                                         <Button
                                             variant="primary"
                                             leftIcon={<Gift size={16} aria-hidden="true" />}
                                             isLoading={saving}
-                                            onClick={() => void write('Période offerte enregistrée.', () => sendJson('/api/admin/subscriptions/grant', 'POST', { partner_id: picked.partner_id, plan_id: grantPlan, days: whole(grantDays) ?? Number.NaN, founder: grantFounder, reason: partnerReason.trim() }))}
+                                            onClick={() => {
+                                                const days = whole(grantDays) ?? Number.NaN;
+                                                if (days > FOUNDERS_MAX_DAYS) { toast.error(TOO_LONG_GRANT); return; }
+                                                void write('Période offerte enregistrée.', () => sendJson('/api/admin/subscriptions/grant', 'POST', { partner_id: picked.partner_id, plan_id: grantPlan, days, founder: grantFounder, reason: partnerReason.trim() }));
+                                            }}
                                         >
                                             Offrir la période
                                         </Button>

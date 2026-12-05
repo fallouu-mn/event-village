@@ -12,7 +12,8 @@ const CONTEXT = 'GET /api/admin/referral/config';
  * est en base (lignes actives de referral_config : statut du parrain, type de relation, taux de niveau 1 et 2, durée en
  * mois), pour que la page d'administration n'affiche plus de durée ni de taux écrits en dur. Permission
  * `referrals.manage`. Une lecture en échec rend 500 explicite, jamais une valeur de repli.
- * Réponse : `{ configs: [{ sponsor_status, referral_type, rate_n1, rate_n2, duration_months }] }`.
+ * Réponse : `{ configs: [{ sponsor_status, referral_type, rate_n1, rate_n2, rate_n2_ticket, duration_months }] }`.
+ * Ajustements du cahier (05/12, annexe C) : rate_n2_ticket = taux de niveau 2 sur un billet (3 % pour un ambassadeur), null sinon.
  */
 export async function GET(req: NextRequest) {
     const auth = await verifyAdminAuth(req, { requiredPermission: 'referrals.manage' });
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
     try {
         const { data, error } = await getServiceRoleClient()
             .from('referral_config')
-            .select('sponsor_status, referral_type, rate_n1, rate_n2, duration_months')
+            .select('sponsor_status, referral_type, rate_n1, rate_n2, rate_n2_ticket, duration_months')
             .eq('is_active', true)
             .order('sponsor_status', { ascending: true })
             .order('referral_type', { ascending: true });
@@ -32,6 +33,7 @@ export async function GET(req: NextRequest) {
             referral_type: String(r.referral_type),
             rate_n1: Number(r.rate_n1),
             rate_n2: Number(r.rate_n2),
+            rate_n2_ticket: r.rate_n2_ticket === null || r.rate_n2_ticket === undefined ? null : Number(r.rate_n2_ticket),
             duration_months: Number(r.duration_months),
         }));
         return NextResponse.json({ configs }, { headers: { 'Cache-Control': 'no-store' } });

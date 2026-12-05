@@ -9,6 +9,8 @@
  *  - POST /api/controller/counter-sale : vente, avec une clé d'idempotence par vente (une relance après une
  *    coupure rend la même vente, jamais une seconde).
  * Chargé à la demande (next/dynamic) depuis l'écran du scanner.
+ * Ajustements du cahier (05/12, § 76) : moyen reçu au choix (espèces, Wave, Orange Money, reçus directement par le vendeur) ;
+ * espèces par défaut et après chaque vente ; seules les espèces comptent dans la caisse.
  * Lot 9 ter (9t.15, contrat C.1.4, arbitrage 18) : sur un événement à zones, une catégorie que le serveur dit non admise à
  * la porte du vendeur (`admitted_at_gate` faux) est inactive avec « N’entre pas par votre porte » ; les refus GATE_REQUIRED
  * et CATEGORY_NOT_ADMITTED_AT_GATE de la vente sont affichés avec le texte du serveur.
@@ -16,6 +18,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Banknote, Minus, Plus, Receipt, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { FilterChip } from '@/components/ui/FilterChip';
 import { IconButton } from '@/components/ui/IconButton';
 import { TextInput } from '@/components/ui/Field';
 import { StatusBanner } from '@/components/ui/StatusBanner';
@@ -30,6 +33,13 @@ interface CounterState {
     open_shift: { id: string } | null;
     categories: SaleCategory[];
 }
+type CounterMethod = 'ESPECES' | 'WAVE_DIRECT' | 'OM_DIRECT';
+const METHODS: ReadonlyArray<{ value: CounterMethod; label: string; done: string }> = [
+    { value: 'ESPECES', label: 'Espèces', done: 'encaissés en espèces' },
+    { value: 'WAVE_DIRECT', label: 'Wave', done: 'reçus par Wave' },
+    { value: 'OM_DIRECT', label: 'Orange Money', done: 'reçus par Orange Money' },
+];
+
 interface Quote { total: number; lines: Array<{ category_id: string; name: string; unit_price: number; quantity: number; amount: number }> }
 
 export interface CounterSalePanelProps {
@@ -62,6 +72,7 @@ export function CounterSalePanel({ eventId, onOpenShift, onSold, onSessionExpire
     const [quoting, setQuoting] = useState(false);
     const [quoteError, setQuoteError] = useState<string | null>(null);
     const [phone, setPhone] = useState('');
+    const [method, setMethod] = useState<CounterMethod>('ESPECES');
     const [selling, setSelling] = useState(false);
     const [saleError, setSaleError] = useState<string | null>(null);
     const [sold, setSold] = useState<string | null>(null);
@@ -147,7 +158,7 @@ export function CounterSalePanel({ eventId, onOpenShift, onSold, onSessionExpire
             const res = await fetch('/api/controller/counter-sale', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Idempotency-Key': saleKeyRef.current },
-                body: JSON.stringify({ eventId, items, buyerPhone: phone.trim() || null }),
+                body: JSON.stringify({ eventId, items, buyerPhone: phone.trim() || null, method }),
                 cache: 'no-store',
             });
             const body = await readJson(res, 'vente');
@@ -162,10 +173,12 @@ export function CounterSalePanel({ eventId, onOpenShift, onSold, onSessionExpire
             const receipt = body.receipt_requested === true
                 ? (body.receipt_queued === true ? ' Reçu SMS envoyé à l’acheteur.' : ' Le reçu SMS n’a pas pu être envoyé.')
                 : '';
-            setSold(`Vente enregistrée : ${formatInteger(count)} entrée${count > 1 ? 's' : ''}, ${formatFcfa(Number.isFinite(amount) ? amount : null)} encaissés.${receipt}`);
+            const done = METHODS.find((m) => m.value === method)?.done ?? 'encaissés';
+            setSold(`Vente enregistrée : ${formatInteger(count)} entrée${count > 1 ? 's' : ''}, ${formatFcfa(Number.isFinite(amount) ? amount : null)} ${done}.${receipt}`);
             saleKeyRef.current = null;
             setQuantities({});
             setPhone('');
+            setMethod('ESPECES');
             onSold();
             void load();
         } catch (err) {
@@ -184,7 +197,7 @@ export function CounterSalePanel({ eventId, onOpenShift, onSold, onSessionExpire
             </StatusBanner>
         );
     }
-    if (!state) return <p role="status" className="text-sm text-fg-muted">Chargement du guichet…</p>;
+    if (!state) return <p role="status" className="text-sm text-muted-foreground">Chargement du guichet…</p>;
     if (!state.enabled || !state.can_accept_cash) {
         return (
             <StatusBanner tone="neutral" title="Vente au guichet fermée">
@@ -204,19 +217,19 @@ export function CounterSalePanel({ eventId, onOpenShift, onSold, onSessionExpire
     return (
         <div className="flex flex-col gap-4">
             {state.categories.length === 0 ? (
-                <p className="text-sm text-fg-muted">Aucune catégorie de billet n’est en vente pour cet événement.</p>
+                <p className="text-sm text-muted-foreground">Aucune catégorie de billet n’est en vente pour cet événement.</p>
             ) : (
                 <ul className="flex flex-col gap-2" aria-label="Catégories en vente">
                     {state.categories.map((c) => {
                         const q = quantities[c.id] ?? 0;
                         const notHere = c.admitted_at_gate === false;
                         return (
-                            <li key={c.id} className={cn('flex items-center gap-3 rounded-2xl border border-border p-3', notHere ? 'bg-surface-sunken' : 'bg-surface')}>
+                            <li key={c.id} className={cn('flex items-center gap-3 rounded-2xl border border-border p-3', notHere ? 'bg-background' : 'bg-card')}>
                                 <span className="flex min-w-0 flex-1 flex-col">
-                                    <span className="break-words text-base font-semibold text-fg">{c.name}</span>
-                                    {notHere && <span className="text-sm font-semibold text-warning-fg">N’entre pas par votre porte</span>}
-                                    {c.on_site_only && <span className="text-sm font-medium text-brand-fg">Sur place uniquement</span>}
-                                    <span className="text-sm text-fg-muted tabular-nums">
+                                    <span className="break-words text-base font-semibold text-foreground-strong">{c.name}</span>
+                                    {notHere && <span className="text-sm font-semibold text-warning-text">N’entre pas par votre porte</span>}
+                                    {c.on_site_only && <span className="text-sm font-medium text-primary-text">Sur place uniquement</span>}
+                                    <span className="text-sm text-muted-foreground tabular-nums">
                                         <span className="block whitespace-nowrap sm:inline">{formatFcfa(c.price)}</span>
                                         <span className="hidden sm:inline"> · </span>
                                         <span className="block whitespace-nowrap sm:inline">{formatInteger(c.available)} disponible{c.available > 1 ? 's' : ''}</span>
@@ -225,7 +238,7 @@ export function CounterSalePanel({ eventId, onOpenShift, onSold, onSessionExpire
                                 <IconButton aria-label={`Retirer un billet ${c.name}`} variant="secondary" disabled={q === 0 || selling} onClick={() => setQuantity(c.id, q - 1)}>
                                     <Minus size={18} />
                                 </IconButton>
-                                <span aria-live="polite" className="min-w-8 text-center text-lg font-bold tabular-nums text-fg">{formatInteger(q)}</span>
+                                <span aria-live="polite" className="min-w-8 text-center text-lg font-bold tabular-nums text-foreground-strong">{formatInteger(q)}</span>
                                 <IconButton aria-label={`Ajouter un billet ${c.name}`} variant="secondary" disabled={notHere || q >= c.available || q >= MAX_PER_CATEGORY || selling} onClick={() => setQuantity(c.id, q + 1)}>
                                     <Plus size={18} />
                                 </IconButton>
@@ -247,19 +260,36 @@ export function CounterSalePanel({ eventId, onOpenShift, onSold, onSessionExpire
                 disabled={selling}
             />
 
+            <div className="flex flex-col gap-2">
+                <p id={`${phoneId}-moyen`} className="text-sm font-semibold text-foreground-strong">Moyen reçu</p>
+                <div className="flex flex-wrap gap-2" role="group" aria-labelledby={`${phoneId}-moyen`}>
+                    {METHODS.map((m) => (
+                        <FilterChip key={m.value} pressed={method === m.value} disabled={selling}
+                            onClick={() => { saleKeyRef.current = null; setSold(null); setSaleError(null); setMethod(m.value); }}>
+                            {m.label}
+                        </FilterChip>
+                    ))}
+                </div>
+                {method !== 'ESPECES' && (
+                    <p className="text-sm text-muted-foreground">
+                        {`Vérifiez sur votre téléphone que le paiement ${method === 'WAVE_DIRECT' ? 'Wave' : 'Orange Money'} est bien arrivé avant de valider. Il ne compte pas dans votre caisse en espèces.`}
+                    </p>
+                )}
+            </div>
+
             {quoteError && <StatusBanner tone="danger" title="Total indisponible" announce="alert">{quoteError}</StatusBanner>}
             {saleError && <StatusBanner tone="danger" title="Vente non enregistrée" announce="alert">{saleError}</StatusBanner>}
             {sold && <StatusBanner tone="success" title="Vente enregistrée">{sold}</StatusBanner>}
 
             {quote && (
-                <section aria-label="Total à encaisser" className="flex flex-col gap-1 rounded-2xl border border-border-strong bg-surface-sunken p-4">
+                <section aria-label="Total à encaisser" className="flex flex-col gap-1 rounded-2xl border border-input bg-background p-4">
                     {quote.lines.map((l) => (
-                        <p key={l.category_id} className="flex justify-between gap-3 text-sm text-fg tabular-nums">
+                        <p key={l.category_id} className="flex justify-between gap-3 text-sm text-foreground-strong tabular-nums">
                             <span>{formatInteger(l.quantity)} × {l.name}</span>
                             <span>{formatFcfa(l.amount)}</span>
                         </p>
                     ))}
-                    <p className="flex justify-between gap-3 border-t border-border pt-2 text-lg font-bold text-fg tabular-nums">
+                    <p className="flex justify-between gap-3 border-t border-border pt-2 text-lg font-bold text-foreground-strong tabular-nums">
                         <span>À encaisser</span>
                         <span>{formatFcfa(quote.total)}</span>
                     </p>
@@ -268,7 +298,9 @@ export function CounterSalePanel({ eventId, onOpenShift, onSold, onSessionExpire
 
             <Button variant="primary" size="lg" fullWidth isLoading={selling || quoting} disabled={!quote || items.length === 0}
                 className="tabular-nums" onClick={() => void sell()} leftIcon={<Receipt size={18} />}>
-                {quote ? `J’ai reçu ${formatFcfa(quote.total)} : valider la vente` : 'Choisissez au moins un billet'}
+                {!quote ? 'Choisissez au moins un billet'
+                    : method === 'ESPECES' ? `J’ai reçu ${formatFcfa(quote.total)} : valider la vente`
+                        : `J’ai reçu ${formatFcfa(quote.total)} par ${method === 'WAVE_DIRECT' ? 'Wave' : 'Orange Money'} : valider la vente`}
             </Button>
         </div>
     );

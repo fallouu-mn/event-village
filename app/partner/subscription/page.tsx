@@ -58,6 +58,8 @@ interface SubscriptionResponse {
         label: string;
         tone: 'success' | 'info' | 'warning' | 'neutral';
         blocked: boolean;
+        /** Ajustements du cahier (05/12) : abonnement obligatoire (réglage du super-administrateur) ; faux = rien n'est bloqué. */
+        required?: boolean;
         coveredUntil: string | null;
         daysLeft: number | null;
         trialEndsAt: string | null;
@@ -154,6 +156,13 @@ export default function PartnerSubscriptionPage() {
                         </StatusBanner>
                     )}
 
+                    {/* Ajustements du cahier (05/12) : abonnement facultatif, essai ou offre terminés → invitation douce, rien de bloqué */}
+                    {state.required === false && state.code === 'EXPIRE' && !state.current && (
+                        <StatusBanner tone="info" title="Tout continue comme aujourd’hui" icon={<Sparkles size={20} />}>
+                            <p>Votre essai gratuit est terminé, et rien ne change : vous publiez vos événements, vos billets et vos produits librement. Une offre vous apporte en plus les avantages ci-dessous.</p>
+                        </StatusBanner>
+                    )}
+
                     {/* État de l'abonnement */}
                     <section aria-labelledby="etat-titre" className="space-y-4 rounded-xl border border-border bg-card p-6 shadow-sm">
                         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -170,13 +179,18 @@ export default function PartnerSubscriptionPage() {
                                 </Badge>
                             )}
                         </div>
-                        {state.coveredUntil ? (
+                        {state.coveredUntil && state.required === false ? (
+                            <p className="text-sm text-foreground">
+                                {state.current ? 'Votre offre est active' : 'Votre essai gratuit court'} jusqu’au <strong><time dateTime={state.coveredUntil}>{formatDate(state.coveredUntil)}</time></strong>
+                                {state.current && <> · {state.current.kindLabel}, {state.current.periodLabel}</>}.
+                            </p>
+                        ) : state.coveredUntil ? (
                             <p className="text-sm text-foreground">
                                 Vous pouvez mettre en ligne vos offres jusqu’au <strong><time dateTime={state.coveredUntil}>{formatDate(state.coveredUntil)}</time></strong>
                                 {state.current && <> · {state.current.kindLabel}, {state.current.periodLabel}</>}.
                             </p>
                         ) : (
-                            !state.blocked && <p className="text-sm text-muted-foreground">Votre essai gratuit démarre dès la validation de votre compte.</p>
+                            !state.blocked && state.code !== 'EXPIRE' && <p className="text-sm text-muted-foreground">Votre essai gratuit démarre dès la validation de votre compte.</p>
                         )}
                         {state.trialActive && percent !== null && (
                             <div className="space-y-1.5">

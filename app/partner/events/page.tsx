@@ -277,7 +277,7 @@ export default function PartnerEventsPage() {
                                     icon={<Smartphone size={18} />}
                                     tone="success"
                                 />
-                                <KpiCard label="Ventes en espèces" value={<KpiAmount value={formatFcfa(totals?.revenue_cash)} />} hint="Encaissées par vos contrôleurs, hors solde" icon={<Banknote size={18} />} tone="warning" />
+                                <KpiCard label="Ventes au guichet" value={<KpiAmount value={formatFcfa(totals?.revenue_cash)} />} hint="Espèces, Wave ou Orange Money reçus au guichet, hors solde" icon={<Banknote size={18} />} tone="warning" />
                             </>
                         )}
                     </section>

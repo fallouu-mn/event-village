@@ -259,6 +259,19 @@ function DossierCompleteModal({ isOpen, onClose, onDone }: { isOpen: boolean; on
 }
 
 /** Ouvre un export (PDF ou CSV servi par une route) dans un nouvel onglet. */
+/**
+ * Ajustements du cahier (05/12, § 76) : phrase des ventes hors solde ; détail par moyen dès que Wave ou Orange Money ont
+ * servi au guichet (montants lus en base, partner_offline_sales_by_method).
+ */
+function offlineSentence(cashSales: number, byMethod: ReadonlyArray<{ method: string; label: string; amount: number }> | undefined): string {
+    const used = (byMethod ?? []).filter((m) => m.amount > 0);
+    if (!used.some((m) => m.method !== 'ESPECES')) {
+        return `Les ventes en espèces au guichet (${formatFcfa(cashSales)}) et les invitations n’alimentent pas le solde.`;
+    }
+    const detail = used.map((m) => `${m.label === 'Espèces' ? 'espèces' : m.label} ${formatFcfa(m.amount)}`).join(', ');
+    return `Les ventes au guichet (${detail}) et les invitations n’alimentent pas le solde : vous les avez reçues directement.`;
+}
+
 function openExport(url: string): void {
     const win = window.open(url, '_blank', 'noopener,noreferrer');
     if (!win) window.location.assign(url);
@@ -570,7 +583,7 @@ export default function PartnerDashboardPage() {
                         </div>
                         {kpis && (
                             <p className="text-sm tabular-nums text-muted-foreground">
-                                Les ventes en espèces au guichet ({formatFcfa(kpis.cashSales)}) et les invitations n’alimentent pas le solde.{' '}
+                                {offlineSentence(kpis.cashSales, kpis.offlineByMethod)}{' '}
                                 <LinkButton href="/partner/finance" variant="ghost" size="sm" className="-ml-2 align-middle">Voir mes finances</LinkButton>
                             </p>
                         )}

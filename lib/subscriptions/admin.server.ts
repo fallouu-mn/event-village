@@ -57,11 +57,16 @@ const REFUSAL_STATUS: Readonly<Record<string, number>> = {
     INVALID_ORDER: 400,
     INVALID_BENEFITS: 400,
     INVALID_DAYS: 400,
+    // Ajustements du cahier (05/12) : offre Founders, essai ou période offerte de 90 jours au plus
+    TRIAL_TOO_LONG: 400,
+    GRANT_TOO_LONG: 400,
     INVALID_INPUT: 400,
 };
 
 type AdminRpc = 'admin_subscription_overview' | 'admin_subscription_partner_search' | 'admin_subscription_plan_save'
-    | 'admin_subscription_trial_set' | 'admin_subscription_grant' | 'admin_offers_visibility_set';
+    | 'admin_subscription_trial_set' | 'admin_subscription_grant' | 'admin_offers_visibility_set'
+    // Ajustements du cahier (05/12, point 1) : interrupteur « Abonnement obligatoire »
+    | 'admin_subscription_required_set';
 
 export async function callSubscriptionAdmin(fn: AdminRpc, p: Record<string, unknown>): Promise<Record<string, unknown>> {
     const { data, error } = await getServiceRoleClient().rpc(fn, { p });

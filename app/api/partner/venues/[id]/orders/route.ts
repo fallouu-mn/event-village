@@ -8,7 +8,8 @@ import { UUID_RE, invalidBody, orderRefusal, readJson } from '@/lib/orders/booki
 export const dynamic = 'force-dynamic';
 
 /**
- * PATCH /api/partner/venues/[id]/orders { ordersOpen?, modes?, depositAllowed?, depositPercent?, payOnHandover?, prepMinutes? }
+ * PATCH /api/partner/venues/[id]/orders { ordersOpen?, modes?, depositAllowed?, depositPercent?, depositAmount?, payOnHandover?, prepMinutes? }
+ * Ajustements du cahier (05/12, § 65) : depositAmount = acompte en montant fixe (francs entiers) ; la base refuse les deux à la fois.
  * Lot 12a : réglages de vente d'un établissement de la partenaire, par order_venue_settings_set (fonction en base :
  * établissement de la session, fiche VALIDE, bornes, journal). Fiche SUSPENDU : refus (lecture seule).
  */
@@ -33,6 +34,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         if (Array.isArray(body.modes)) p.modes = body.modes.filter((m) => typeof m === 'string').slice(0, 3);
         if (typeof body.depositAllowed === 'boolean') p.deposit_allowed = body.depositAllowed;
         if ('depositPercent' in body) p.deposit_percent = body.depositPercent ?? null;
+        if ('depositAmount' in body) p.deposit_amount = body.depositAmount ?? null;
         if (typeof body.payOnHandover === 'boolean') p.pay_on_handover = body.payOnHandover;
         if ('prepMinutes' in body) p.prep_minutes = body.prepMinutes ?? null;
         const { data, error } = await getServiceRoleClient().rpc('order_venue_settings_set', { p });
@@ -43,6 +45,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
             success: true,
             settings: {
                 ordersOpen: r.orders_open, modes: r.modes, depositAllowed: r.deposit_allowed, depositPercent: r.deposit_percent ?? null,
+                depositAmount: r.deposit_amount ?? null,
                 payOnHandover: r.pay_on_handover, prepMinutes: r.prep_minutes ?? null,
             },
         });

@@ -1163,6 +1163,15 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
                 `Event Village : votre offre Business se termine le 31 déc. Renouvelez-la pour continuer : ${U}/partner/subscription`],
             ['SUBSCRIPTION_EXPIRED', {}, [],
                 `Event Village : votre offre Business est terminée. Vos ventes en cours continuent. Renouvelez-la : ${U}/partner/subscription`],
+            // Ajustements du cahier (ajout signalé au rapport) : abonnement facultatif → invitation douce, jamais plus longue
+            ['SUBSCRIPTION_TRIAL_ENDING', {required: false}, [],
+                `Event Village : votre essai gratuit se termine le 31 déc. Rien ne change, voyez nos offres : ${U}/partner/subscription`],
+            ['SUBSCRIPTION_TRIAL_ENDED', {required: false}, [],
+                `Event Village : votre essai gratuit est terminé. Vous publiez toujours librement. Nos offres : ${U}/partner/subscription`],
+            ['SUBSCRIPTION_EXPIRING', {required: false}, [],
+                `Event Village : votre offre Business se termine le 31 déc. Gardez ses avantages : ${U}/partner/subscription`],
+            ['SUBSCRIPTION_EXPIRED', {required: false}, [],
+                `Event Village : votre offre Business est terminée. Vous publiez librement. Renouvelez-la : ${U}/partner/subscription`],
             // Lot 13b (ajout signalé au rapport) : fin d'une mise en avant, paiement de mise en avant confirmé ou non abouti
             ['PROMOTION_ENDING', {}, [],
                 `Event Village : la mise en avant de Gala de la Teranga se termine le 31 déc. Prolongez-la : ${U}/partner/mise-en-avant`],

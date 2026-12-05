@@ -79,6 +79,7 @@ export function venueMenuFrom(data: unknown): VenueMenu | null {
         ordering: {
             modes: (Array.isArray(ordering.modes) ? ordering.modes : []).filter((m): m is OrderMode => MODES.includes(m as OrderMode)),
             depositPercent: ordering.deposit_percent === null || ordering.deposit_percent === undefined ? null : num(ordering.deposit_percent),
+            depositAmount: ordering.deposit_amount === null || ordering.deposit_amount === undefined ? null : num(ordering.deposit_amount),
             payOnHandover: ordering.pay_on_handover === true,
             prepMinutes: num(ordering.prep_minutes),
             serviceFeeRate: num(ordering.service_fee_rate),

@@ -109,10 +109,14 @@ const BodySchema = z.object({
     eventId: z.string().uuid(),
     items: z.array(z.object({ categoryId: z.string().uuid(), quantity: z.number().int().min(1).max(50) })).min(1).max(10),
     buyerPhone: z.string().trim().min(8).max(20).optional().nullable(),
+    // Ajustements du cahier (05/12, § 76) : moyen reçu au guichet (espèces par défaut) ; Wave et Orange Money directs = hors
+    // plateforme comme les espèces, comptés sous leur moyen, jamais dans la caisse en espèces
+    method: z.enum(['ESPECES', 'WAVE_DIRECT', 'OM_DIRECT']).optional(),
 });
 
 const REFUSAL_STATUS: Record<string, number> = {
     INVALID_INPUT: 400,
+    INVALID_METHOD: 400,
     IDEMPOTENCY_KEY_REQUIRED: 400,
     INVALID_PHONE: 400,
     COUNTER_SALE_DISABLED: 403,
@@ -141,7 +145,8 @@ type SaleReply = Record<string, unknown> & {
 };
 
 /**
- * POST /api/controller/counter-sale — vente au guichet en espèces = entrée immédiate (lot 5, C7).
+ * POST /api/controller/counter-sale — vente au guichet en espèces = entrée immédiate (lot 5, C7). Ajustements du cahier
+ * (05/12, § 76) : `method` ESPECES (défaut), WAVE_DIRECT ou OM_DIRECT, même traitement ; seules les espèces entrent dans la caisse.
  * En-tête Idempotency-Key obligatoire (une même clé rejouée rend la même vente, sans nouvelle écriture).
  * Contrôleur affecté à l'événement avec la permission espèces et une caisse ouverte ; contrôles de vente
  * (catégorie active et vendue au guichet, stock sous verrou) ; dans la même transaction (RPC counter_sale) : billets sans
@@ -192,6 +197,7 @@ export async function POST(req: NextRequest) {
                 items: parsed.data.items.map((i) => ({ category_id: i.categoryId, quantity: i.quantity })),
                 buyer_phone: buyerE164 ? buyerE164.slice(4) : null,
                 idempotency_key: key,
+                method: parsed.data.method ?? 'ESPECES',
             },
         });
         if (error || !data) throw new Error(`counter_sale : ${error?.message ?? 'réponse vide'}`);

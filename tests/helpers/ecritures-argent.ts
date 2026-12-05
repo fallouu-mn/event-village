@@ -203,4 +203,33 @@ export const ECRITURES_ARGENT: readonly EcritureArgent[] = [
         raison: 'recopie : commande activée seulement si l’événement est encore disponible, sinon passée à REMBOURSEE avec ses jours rendus',
         rapport: 'docs/audit-13b.md',
     },
+    // Lot « Ajustements du cahier des charges » (décisions de Fallou du 05/12)
+    {
+        fichier: '20270210000001_lcdc_abonnement_facultatif.sql',
+        fonction: 'private.subscription_plans_unlimited',
+        table: 'subscription_plans',
+        raison: 'une seule fois : nombre d’événements en ligne et de produits en vente vidés (sans limite) pour Starter, Business et Premium, lignes d’avantages des limites retirées, historique écrit',
+        rapport: 'docs/cdc-ajustements-rapport.md',
+    },
+    {
+        fichier: '20270210000001_lcdc_abonnement_facultatif.sql',
+        fonction: 'public.admin_subscription_grant',
+        table: 'partner_subscriptions',
+        raison: 'recopie : période offerte sans paiement (montant nul), désormais 90 jours au plus, motif noté',
+        rapport: 'docs/cdc-ajustements-rapport.md',
+    },
+    {
+        fichier: '20270210000002_lcdc_ambassadeur.sql',
+        fonction: 'public.calculate_referral_commissions',
+        table: 'referral_commissions',
+        raison: 'recopie : commissions des deux côtés à la confirmation du paiement, deuxième niveau d’un billet d’Ambassadeur à 3 % (annexe C)',
+        rapport: 'docs/cdc-ajustements-rapport.md',
+    },
+    {
+        fichier: '20270210000004_lcdc_guichet_wave_om.sql',
+        fonction: 'public.counter_sale',
+        table: 'payments',
+        raison: 'recopie : paiement hors plateforme de la vente au guichet (espèces, Wave ou Orange Money direct), aucun frais, billet rattaché',
+        rapport: 'docs/cdc-ajustements-rapport.md',
+    },
 ];
