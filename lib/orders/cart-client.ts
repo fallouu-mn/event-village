@@ -183,8 +183,8 @@ export interface OrderQuote {
     goodsTotal: number;
     depositPercent: number | null;
     /** Ajustements du cahier (05/12, § 65) : acompte fixe appliqué ; vrai quand il couvre toute la commande (payée en entier). */
-    depositAmount: number | null;
-    depositCoversTotal: boolean;
+    depositAmount?: number | null;
+    depositCoversTotal?: boolean;
     serviceFee: number;
     total: number;
     toPayNow: number;
