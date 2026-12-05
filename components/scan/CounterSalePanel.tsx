@@ -9,6 +9,8 @@
  *  - POST /api/controller/counter-sale : vente, avec une clé d'idempotence par vente (une relance après une
  *    coupure rend la même vente, jamais une seconde).
  * Chargé à la demande (next/dynamic) depuis l'écran du scanner.
+ * Ajustements du cahier (05/12, § 76) : moyen reçu au choix (espèces, Wave, Orange Money, reçus directement par le vendeur) ;
+ * espèces par défaut et après chaque vente ; seules les espèces comptent dans la caisse.
  * Lot 9 ter (9t.15, contrat C.1.4, arbitrage 18) : sur un événement à zones, une catégorie que le serveur dit non admise à
  * la porte du vendeur (`admitted_at_gate` faux) est inactive avec « N’entre pas par votre porte » ; les refus GATE_REQUIRED
  * et CATEGORY_NOT_ADMITTED_AT_GATE de la vente sont affichés avec le texte du serveur.
@@ -16,6 +18,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Banknote, Minus, Plus, Receipt, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { FilterChip } from '@/components/ui/FilterChip';
 import { IconButton } from '@/components/ui/IconButton';
 import { TextInput } from '@/components/ui/Field';
 import { StatusBanner } from '@/components/ui/StatusBanner';
@@ -30,6 +33,13 @@ interface CounterState {
     open_shift: { id: string } | null;
     categories: SaleCategory[];
 }
+type CounterMethod = 'ESPECES' | 'WAVE_DIRECT' | 'OM_DIRECT';
+const METHODS: ReadonlyArray<{ value: CounterMethod; label: string; done: string }> = [
+    { value: 'ESPECES', label: 'Espèces', done: 'encaissés en espèces' },
+    { value: 'WAVE_DIRECT', label: 'Wave', done: 'reçus par Wave' },
+    { value: 'OM_DIRECT', label: 'Orange Money', done: 'reçus par Orange Money' },
+];
+
 interface Quote { total: number; lines: Array<{ category_id: string; name: string; unit_price: number; quantity: number; amount: number }> }
 
 export interface CounterSalePanelProps {
@@ -62,6 +72,7 @@ export function CounterSalePanel({ eventId, onOpenShift, onSold, onSessionExpire
     const [quoting, setQuoting] = useState(false);
     const [quoteError, setQuoteError] = useState<string | null>(null);
     const [phone, setPhone] = useState('');
+    const [method, setMethod] = useState<CounterMethod>('ESPECES');
     const [selling, setSelling] = useState(false);
     const [saleError, setSaleError] = useState<string | null>(null);
     const [sold, setSold] = useState<string | null>(null);
@@ -147,7 +158,7 @@ export function CounterSalePanel({ eventId, onOpenShift, onSold, onSessionExpire
             const res = await fetch('/api/controller/counter-sale', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Idempotency-Key': saleKeyRef.current },
-                body: JSON.stringify({ eventId, items, buyerPhone: phone.trim() || null }),
+                body: JSON.stringify({ eventId, items, buyerPhone: phone.trim() || null, method }),
                 cache: 'no-store',
             });
             const body = await readJson(res, 'vente');
@@ -162,10 +173,12 @@ export function CounterSalePanel({ eventId, onOpenShift, onSold, onSessionExpire
             const receipt = body.receipt_requested === true
                 ? (body.receipt_queued === true ? ' Reçu SMS envoyé à l’acheteur.' : ' Le reçu SMS n’a pas pu être envoyé.')
                 : '';
-            setSold(`Vente enregistrée : ${formatInteger(count)} entrée${count > 1 ? 's' : ''}, ${formatFcfa(Number.isFinite(amount) ? amount : null)} encaissés.${receipt}`);
+            const done = METHODS.find((m) => m.value === method)?.done ?? 'encaissés';
+            setSold(`Vente enregistrée : ${formatInteger(count)} entrée${count > 1 ? 's' : ''}, ${formatFcfa(Number.isFinite(amount) ? amount : null)} ${done}.${receipt}`);
             saleKeyRef.current = null;
             setQuantities({});
             setPhone('');
+            setMethod('ESPECES');
             onSold();
             void load();
         } catch (err) {
@@ -247,6 +260,23 @@ export function CounterSalePanel({ eventId, onOpenShift, onSold, onSessionExpire
                 disabled={selling}
             />
 
+            <div className="flex flex-col gap-2">
+                <p id={`${phoneId}-moyen`} className="text-sm font-semibold text-fg">Moyen reçu</p>
+                <div className="flex flex-wrap gap-2" role="group" aria-labelledby={`${phoneId}-moyen`}>
+                    {METHODS.map((m) => (
+                        <FilterChip key={m.value} pressed={method === m.value} disabled={selling}
+                            onClick={() => { saleKeyRef.current = null; setSold(null); setSaleError(null); setMethod(m.value); }}>
+                            {m.label}
+                        </FilterChip>
+                    ))}
+                </div>
+                {method !== 'ESPECES' && (
+                    <p className="text-sm text-fg-muted">
+                        {`Vérifiez sur votre téléphone que le paiement ${method === 'WAVE_DIRECT' ? 'Wave' : 'Orange Money'} est bien arrivé avant de valider. Il ne compte pas dans votre caisse en espèces.`}
+                    </p>
+                )}
+            </div>
+
             {quoteError && <StatusBanner tone="danger" title="Total indisponible" announce="alert">{quoteError}</StatusBanner>}
             {saleError && <StatusBanner tone="danger" title="Vente non enregistrée" announce="alert">{saleError}</StatusBanner>}
             {sold && <StatusBanner tone="success" title="Vente enregistrée">{sold}</StatusBanner>}
@@ -268,7 +298,9 @@ export function CounterSalePanel({ eventId, onOpenShift, onSold, onSessionExpire
 
             <Button variant="primary" size="lg" fullWidth isLoading={selling || quoting} disabled={!quote || items.length === 0}
                 className="tabular-nums" onClick={() => void sell()} leftIcon={<Receipt size={18} />}>
-                {quote ? `J’ai reçu ${formatFcfa(quote.total)} : valider la vente` : 'Choisissez au moins un billet'}
+                {!quote ? 'Choisissez au moins un billet'
+                    : method === 'ESPECES' ? `J’ai reçu ${formatFcfa(quote.total)} : valider la vente`
+                        : `J’ai reçu ${formatFcfa(quote.total)} par ${method === 'WAVE_DIRECT' ? 'Wave' : 'Orange Money'} : valider la vente`}
             </Button>
         </div>
     );
