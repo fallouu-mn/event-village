@@ -1,0 +1,145 @@
+TAP version 13
+[CVF1C-PRO] caisse ouverte, page des comptes → HTTP 409 {"error":"Cette personne a une caisse ouverte sur « TEST Accès cvf1-cvf1c-pro-caisse 1796496999650 ». Elle doit la fermer avec l’organisatrice avant de devenir administrateur.","code":"CONTROLLER_HAS_OPEN_SHIFT"}
+[CVF1C-PRO] caisse ouverte, écriture directe du rôle → refus EV409 Cette personne a une caisse ouverte sur « TEST Accès cvf1-cvf1c-pro-caisse 1796496999650 ». Elle doit la fermer avec l’organisatrice avant de devenir administrateur.
+# Subtest: a. caisse ouverte : promotion refusée, rien ne change
+    # Subtest: route, fonction et écriture directe du rôle : refus au texte exact
+    ok 1 - route, fonction et écriture directe du rôle : refus au texte exact
+      ---
+      duration_ms: 290.856149
+      type: 'test'
+      ...
+    1..1
+ok 1 - a. caisse ouverte : promotion refusée, rien ne change
+  ---
+  duration_ms: 1307.837917
+  type: 'suite'
+  ...
+[CVF1C-PRO] deux organisatrices, sans confirmation → HTTP 200 {"requires_confirmation":true,"code":"STAFF_PROMOTION_CONFIRMATION","message":"Cette personne contrôle les entrées pour 2 organisateurs. En devenant administrateur, elle sera retirée de leurs équipes.","organizers":2}
+# Subtest: b, c. confirmation puis promotion
+    # Subtest: b. confirmation demandée (pluriel et singulier) ; rien ne change
+    ok 1 - b. confirmation demandée (pluriel et singulier) ; rien ne change
+      ---
+      duration_ms: 331.921752
+      type: 'test'
+      ...
+[CVF1C-PRO] promotion confirmée → HTTP 200 {"ok":true,"role_before":"CLIENT","role_after":"ADMIN","roles":["ADMIN","CLIENT"],"sessions_revoked":0}
+[CVF1C-PRO] scanner resté ouvert après la promotion → HTTP 401 {"error":"Authentification requise.","code":"AUTH_REQUIRED"}
+    # Subtest: c. promotion confirmée : tout retiré dans la même transaction, passé intact, avis sans SMS
+    ok 2 - c. promotion confirmée : tout retiré dans la même transaction, passé intact, avis sans SMS
+      ---
+      duration_ms: 524.151395
+      type: 'test'
+      ...
+    1..2
+ok 2 - b, c. confirmation puis promotion
+  ---
+  duration_ms: 856.384226
+  type: 'suite'
+  ...
+# Subtest: d. autre voie qui donne le rôle (écriture par le serveur, comme l’amorçage du superadmin)
+    # Subtest: SUPERADMIN accordé directement : même nettoyage, avis à l’organisatrice
+    ok 1 - SUPERADMIN accordé directement : même nettoyage, avis à l’organisatrice
+      ---
+      duration_ms: 151.008607
+      type: 'test'
+      ...
+    1..1
+ok 3 - d. autre voie qui donne le rôle (écriture par le serveur, comme l’amorçage du superadmin)
+  ---
+  duration_ms: 151.184603
+  type: 'suite'
+  ...
+[CVF1C-PRO] acceptation : demande en attente de la promotion (pid 891)
+[CVF1C-PRO] acceptation → HTTP 410 {"error":"L’organisateur a annulé cette invitation.","code":"INVITATION_CANCELLED"}
+# Subtest: e. promotion et invitation simultanées
+    # Subtest: acceptation pendant la promotion : refusée, aucune affectation
+    ok 1 - acceptation pendant la promotion : refusée, aucune affectation
+      ---
+      duration_ms: 190.794278
+      type: 'test'
+      ...
+[CVF1C-PRO] affectation directe : demande en attente de la promotion (pid 883)
+[CVF1C-PRO] affectation directe → HTTP 409 {"error":"Ce numéro ne peut pas être invité comme contrôleur. Choisissez une autre personne.","code":"NOT_INVITABLE"}
+    # Subtest: affectation directe (invitation d’un contrôleur déjà connu) pendant la promotion : 409 neutre
+    ok 2 - affectation directe (invitation d’un contrôleur déjà connu) pendant la promotion : 409 neutre
+      ---
+      duration_ms: 212.720071
+      type: 'test'
+      ...
+[CVF1C-PRO] nouvelle invitation : demande en attente de la promotion (pid 887)
+[CVF1C-PRO] nouvelle invitation → HTTP 409 {"error":"Ce numéro ne peut pas être invité comme contrôleur. Choisissez une autre personne.","code":"NOT_INVITABLE"}
+    # Subtest: nouvelle invitation pendant la promotion : 409 neutre, aucune invitation en attente
+    ok 3 - nouvelle invitation pendant la promotion : 409 neutre, aucune invitation en attente
+      ---
+      duration_ms: 205.954146
+      type: 'test'
+      ...
+[CVF1C-PRO] promotion en attente de l’affectation en cours
+[CVF1C-PRO] affectation puis promotion → HTTP 200 {"ok":true,"role_before":"CLIENT","role_after":"ADMIN","roles":["ADMIN","CLIENT"],"sessions_revoked":0}
+    # Subtest: affectation en cours quand la promotion commence : la promotion attend puis la retire
+    ok 4 - affectation en cours quand la promotion commence : la promotion attend puis la retire
+      ---
+      duration_ms: 204.467122
+      type: 'test'
+      ...
+    1..4
+ok 4 - e. promotion et invitation simultanées
+  ---
+  duration_ms: 814.601993
+  type: 'suite'
+  ...
+[INVARIANT] cvf1c-t1-promotion — avant purge (held = réservations ACTIVE) : 0 violation(s)
+[INVARIANT] cvf1c-t1-promotion — purge des réservations échues : {"expired":0}
+[INVARIANT] cvf1c-t1-promotion — après purge (held = réservations non échues) : 0 violation(s)
+[INVARIANT-FIN] cvf1c-t1-promotion — (d)(e)(f) : 0 violation(s)
+[INVARIANT-ACCES] cvf1c-t1-promotion — (g)(h)(i) : 1 violation(s)
+[INVARIANT-ACCES]   (h) a12783cd-cf91-4a34-a0eb-f2b03ab8e46e : caisse OUVERT : total attendu 3000.00, paiements rattachés 12000.00
+not ok 5 - /home/runner/work/event-village/event-village/tests/parcours/cvf1c-t1-promotion.test.ts
+  ---
+  duration_ms: 71.724237
+  location: '/home/runner/work/event-village/event-village/tests/parcours/cvf1c-t1-promotion.test.ts:2:2909'
+  failureType: 'hookFailed'
+  error: |-
+    invariant du contrôle violé :
+    (h) a12783cd-cf91-4a34-a0eb-f2b03ab8e46e : caisse OUVERT : total attendu 3000.00, paiements rattachés 12000.00
+    + actual - expected
+    
+    + [
+    +   {
+    +     detail: 'caisse OUVERT : total attendu 3000.00, paiements rattachés 12000.00',
+    +     objet: 'a12783cd-cf91-4a34-a0eb-f2b03ab8e46e',
+    +     regle: 'h'
+    +   }
+    + ]
+    - []
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+    0:
+      regle: 'h'
+      objet: 'a12783cd-cf91-4a34-a0eb-f2b03ab8e46e'
+      detail: 'caisse OUVERT : total attendu 3000.00, paiements rattachés 12000.00'
+  operator: 'deepStrictEqual'
+  stack: |-
+    assertAccessInvariants (/home/runner/work/event-village/event-village/tests/helpers/access-invariants.ts:71:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async assertLifecycleInvariants (/home/runner/work/event-village/event-village/tests/helpers/lifecycle-invariants.ts:188:5)
+    async assertNotificationInvariants (/home/runner/work/event-village/event-village/tests/helpers/notification-invariants.ts:216:5)
+    async assertTerrainInvariants (/home/runner/work/event-village/event-village/tests/helpers/terrain-invariants.ts:151:5)
+    async assertRecetteInvariants (/home/runner/work/event-village/event-village/tests/helpers/recette-invariants.ts:204:5)
+    async assertLot9Invariants (/home/runner/work/event-village/event-village/tests/helpers/lot9-invariants.ts:223:5)
+    async assertLot9bisInvariants (/home/runner/work/event-village/event-village/tests/helpers/lot9bis-invariants.ts:360:5)
+    async assertLot9terInvariants (/home/runner/work/event-village/event-village/tests/helpers/lot9ter-invariants.ts:514:5)
+    async assertLot9quaterInvariants (/home/runner/work/event-village/event-village/tests/helpers/lot9quater-invariants.ts:107:5)
+  ...
+1..4
+# tests 8
+# suites 4
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3211.159833

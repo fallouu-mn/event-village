@@ -1,0 +1,118 @@
+TAP version 13
+[TEMPS-REEL-6.0d] publication supabase_realtime : admin_signals, controller_shifts, event_status_history, notifications, orders, public_category_stock, public_event_state, scan_incidents, ticket_categories, ticket_scans, tickets
+# Subtest: 6.0 d — publication supabase_realtime
+    # Subtest: hall_reservations et table_reservations retirées de la publication ; orders y reste
+    ok 1 - hall_reservations et table_reservations retirées de la publication ; orders y reste
+      ---
+      duration_ms: 17.049278
+      type: 'test'
+      ...
+[TEMPS-REEL-6.0d] abonnement partenaire propriétaire (réservations) : SUBSCRIBED
+[TEMPS-REEL-6.0d] abonnement client de la réservation (réservations) : SUBSCRIBED
+[TEMPS-REEL-6.0d] abonnement anon (réservations) : SUBSCRIBED
+[TEMPS-REEL-6.0d] marqueurs : salle Signal c08c5611-4059-410a-bef8-37575a12cef3, table Signal c06c51d2-d6f2-4d32-b0a4-fb7c39227bc7
+    # Subtest: réservations de salle et de table : ni le client, ni le partenaire propriétaire, ni anon ne reçoivent une mise à jour (témoin : la commande, reçue par son client)
+    ok 2 - réservations de salle et de table : ni le client, ni le partenaire propriétaire, ni anon ne reçoivent une mise à jour (témoin : la commande, reçue par son client)
+      ---
+      duration_ms: 6991.39364
+      type: 'test'
+      ...
+    1..2
+ok 1 - 6.0 d — publication supabase_realtime
+  ---
+  duration_ms: 7753.781147
+  type: 'suite'
+  ...
+# Subtest: 6.0 d — orders : reçue par son client actif seulement
+    # Subtest: anon, client B, partenaire B et partenaire propriétaire (avec et sans filtre) ne reçoivent rien ; le client de la commande reçoit
+    ok 1 - anon, client B, partenaire B et partenaire propriétaire (avec et sans filtre) ne reçoivent rien ; le client de la commande reçoit
+      ---
+      duration_ms: 5133.623467
+      type: 'test'
+      ...
+    1..1
+ok 2 - 6.0 d — orders : reçue par son client actif seulement
+  ---
+  duration_ms: 5133.786753
+  type: 'suite'
+  ...
+[TEMPS-REEL-6.0d] orders_read : {"partenaire propriétaire":0,"client de la commande":1,"partenaire B":0,"client B":0,"anon":0}
+# Subtest: 6.0 d — sonde RLS de orders_read sous le rôle et les claims de chaque abonné
+    # Subtest: la commande est visible du client seulement, ni de la partenaire propriétaire ni d’aucun tiers
+    ok 1 - la commande est visible du client seulement, ni de la partenaire propriétaire ni d’aucun tiers
+      ---
+      duration_ms: 18.398248
+      type: 'test'
+      ...
+    # Subtest: garde-fou : une politique permissive fabriquée (transaction annulée) est relevée par la sonde
+    ok 2 - garde-fou : une politique permissive fabriquée (transaction annulée) est relevée par la sonde
+      ---
+      duration_ms: 11.118145
+      type: 'test'
+      ...
+    # Subtest: client de la commande suspendu (users.status, transaction annulée) : aucune ligne (orders_read durcie, A1)
+    ok 3 - client de la commande suspendu (users.status, transaction annulée) : aucune ligne (orders_read durcie, A1)
+      ---
+      duration_ms: 17.628996
+      type: 'test'
+      ...
+    1..3
+ok 3 - 6.0 d — sonde RLS de orders_read sous le rôle et les claims de chaque abonné
+  ---
+  duration_ms: 47.53057
+  type: 'suite'
+  ...
+[INVARIANT] dette-publication-reservations — avant purge (held = réservations ACTIVE) : 0 violation(s)
+[INVARIANT] dette-publication-reservations — purge des réservations échues : {"expired":0}
+[INVARIANT] dette-publication-reservations — après purge (held = réservations non échues) : 0 violation(s)
+[INVARIANT-FIN] dette-publication-reservations — (d)(e)(f) : 0 violation(s)
+[INVARIANT-ACCES] dette-publication-reservations — (g)(h)(i) : 1 violation(s)
+[INVARIANT-ACCES]   (h) a12783cd-cf91-4a34-a0eb-f2b03ab8e46e : caisse OUVERT : total attendu 3000.00, paiements rattachés 12000.00
+not ok 4 - /home/runner/work/event-village/event-village/tests/parcours/dette-publication-reservations.test.ts
+  ---
+  duration_ms: 79.970432
+  location: '/home/runner/work/event-village/event-village/tests/parcours/dette-publication-reservations.test.ts:2:2489'
+  failureType: 'hookFailed'
+  error: |-
+    invariant du contrôle violé :
+    (h) a12783cd-cf91-4a34-a0eb-f2b03ab8e46e : caisse OUVERT : total attendu 3000.00, paiements rattachés 12000.00
+    + actual - expected
+    
+    + [
+    +   {
+    +     detail: 'caisse OUVERT : total attendu 3000.00, paiements rattachés 12000.00',
+    +     objet: 'a12783cd-cf91-4a34-a0eb-f2b03ab8e46e',
+    +     regle: 'h'
+    +   }
+    + ]
+    - []
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+    0:
+      regle: 'h'
+      objet: 'a12783cd-cf91-4a34-a0eb-f2b03ab8e46e'
+      detail: 'caisse OUVERT : total attendu 3000.00, paiements rattachés 12000.00'
+  operator: 'deepStrictEqual'
+  stack: |-
+    assertAccessInvariants (/home/runner/work/event-village/event-village/tests/helpers/access-invariants.ts:71:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async assertLifecycleInvariants (/home/runner/work/event-village/event-village/tests/helpers/lifecycle-invariants.ts:188:5)
+    async assertNotificationInvariants (/home/runner/work/event-village/event-village/tests/helpers/notification-invariants.ts:216:5)
+    async TestContext.<anonymous> (/home/runner/work/event-village/event-village/tests/parcours/dette-publication-reservations.test.ts:93:5)
+    async TestHook.run (node:internal/test_runner/test:1054:7)
+    async Test.runHook (node:internal/test_runner/test:965:9)
+    async after (node:internal/test_runner/test:1005:9)
+    async Test.run (node:internal/test_runner/test:1070:7)
+  ...
+1..3
+# tests 6
+# suites 3
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 22895.829926

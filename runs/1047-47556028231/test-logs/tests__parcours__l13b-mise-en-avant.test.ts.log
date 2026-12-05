@@ -1,0 +1,252 @@
+TAP version 13
+# Subtest: A. création idempotente, un paiement à la fois
+    # Subtest: même clé → même paiement (200, duplicate) ; autre clé pendant l’attente → 409 PAYMENT_PENDING ; rien d’activé
+    ok 1 - même clé → même paiement (200, duplicate) ; autre clé pendant l’attente → 409 PAYMENT_PENDING ; rien d’activé
+      ---
+      duration_ms: 343.02107
+      type: 'test'
+      ...
+    1..1
+ok 1 - A. création idempotente, un paiement à la fois
+  ---
+  duration_ms: 361.344318
+  type: 'suite'
+  ...
+# Subtest: B. confirmation : une commande active, une écriture au grand livre, aucun crédit à l’organisateur
+    # Subtest: deux webhooks : commande ACTIVE au prix figé, une écriture MISE_EN_AVANT, paiement sans fiche vendeuse
+    ok 1 - deux webhooks : commande ACTIVE au prix figé, une écriture MISE_EN_AVANT, paiement sans fiche vendeuse
+      ---
+      duration_ms: 303.394018
+      type: 'test'
+      ...
+    1..1
+ok 2 - B. confirmation : une commande active, une écriture au grand livre, aucun crédit à l’organisateur
+  ---
+  duration_ms: 303.515872
+  type: 'suite'
+  ...
+[webhook SamirPay] événement dde588c6-2fb8-4797-8860-1eca9444c881 : CONFIRMATION_PENDING
+# Subtest: C. aucun emplacement sans succès confirmé chez SamirPay
+    # Subtest: webhook reçu mais SamirPay dit « en attente », puis échec : rien d’activé, jours rendus, aucune écriture
+    ok 1 - webhook reçu mais SamirPay dit « en attente », puis échec : rien d’activé, jours rendus, aucune écriture
+      ---
+      duration_ms: 320.990538
+      type: 'test'
+      ...
+    1..1
+ok 3 - C. aucun emplacement sans succès confirmé chez SamirPay
+  ---
+  duration_ms: 321.11781
+  type: 'suite'
+  ...
+[confirmation] paiement d2a1c8d8-49f1-4f54-a6fb-1d5407fd4b67 encaissé mais non honorable (paiement en double : l’événement est déjà mis en avant ces jours-là) : remboursement
+[webhook SamirPay] événement 664064e4-757b-4c6d-b405-44b1f1ad7579 : REFUND_REQUIRED
+# Subtest: D. paiement en double : remboursé en entier
+    # Subtest: succès tardif d’un paiement expiré alors que les mêmes jours sont payés : remboursement, une seule commande active
+    ok 1 - succès tardif d’un paiement expiré alors que les mêmes jours sont payés : remboursement, une seule commande active
+      ---
+      duration_ms: 359.379751
+      type: 'test'
+      ...
+    1..1
+ok 4 - D. paiement en double : remboursé en entier
+  ---
+  duration_ms: 359.589518
+  type: 'suite'
+  ...
+# Subtest: E. aucune sur-réservation
+    # Subtest: deux paiements simultanés pour le dernier emplacement : un seul passe ; l’autre reçoit « complet » et la prochaine date libre
+    ok 1 - deux paiements simultanés pour le dernier emplacement : un seul passe ; l’autre reçoit « complet » et la prochaine date libre
+      ---
+      duration_ms: 1020.071859
+      type: 'test'
+      ...
+[confirmation] paiement 25ef5e79-1376-42bf-b5eb-044c164381fe encaissé mais non honorable (emplacement plus libre : jour complet à la réception du paiement) : remboursement
+[webhook SamirPay] événement 7a89b8e7-9696-4fec-af89-9fa03ffb8899 : REFUND_REQUIRED
+    # Subtest: paiement reçu quand l’emplacement n’était plus libre : remboursé en entier, aucune sur-réservation
+    ok 2 - paiement reçu quand l’emplacement n’était plus libre : remboursé en entier, aucune sur-réservation
+      ---
+      duration_ms: 1227.945383
+      type: 'test'
+      ...
+    1..2
+ok 5 - E. aucune sur-réservation
+  ---
+  duration_ms: 2248.338698
+  type: 'suite'
+  ...
+# Subtest: F. prix figé dans la commande
+    # Subtest: prix changé entre l’affichage et le paiement : aucun paiement, nouveau prix rendu ; la commande garde le prix payé
+    ok 1 - prix changé entre l’affichage et le paiement : aucun paiement, nouveau prix rendu ; la commande garde le prix payé
+      ---
+      duration_ms: 743.745795
+      type: 'test'
+      ...
+    1..1
+ok 6 - F. prix figé dans la commande
+  ---
+  duration_ms: 743.866526
+  type: 'suite'
+  ...
+# Subtest: G. éligibilité vérifiée par la base
+    # Subtest: offre échue, événement d’une autre fiche, billets plus en vente : refusés, rien de créé
+    not ok 1 - offre échue, événement d’une autre fiche, billets plus en vente : refusés, rien de créé
+      ---
+      duration_ms: 553.536077
+      type: 'test'
+      location: '/home/runner/work/event-village/event-village/tests/parcours/l13b-mise-en-avant.test.ts:9:12899'
+      failureType: 'testCodeFailure'
+      error: |-
+        {"success":true,"payment_id":"7162906a-3931-453f-aa3c-1dfb16fff7d0","status":"PENDING","amount":5000,"facial_amount":5000,"service_fee":0,"currency":"XOF","operator":"WAVE","expires_at":null,"payment_url":"http://127.0.0.1:9/fake-samirpay/pay/9371ba82-a6c7-4dab-8bf4-3c73ccb647b1","deep_link":"http://127.0.0.1:9/fake-wave/9371ba82-a6c7-4dab-8bf4-3c73ccb647b1","qr_code":"data:image/png;base64,ZmF1eA==","status_page_url":"/paiement/7162906a-3931-453f-aa3c-1dfb16fff7d0"}
+        + actual - expected
+        
+          [
+        +   201,
+        +   undefined
+        -   403,
+        -   'SUBSCRIPTION_REQUIRED'
+          ]
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 403
+        1: 'SUBSCRIPTION_REQUIRED'
+      actual:
+        0: 201
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/home/runner/work/event-village/event-village/tests/parcours/l13b-mise-en-avant.test.ts:371:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1442:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    1..1
+not ok 7 - G. éligibilité vérifiée par la base
+  ---
+  duration_ms: 553.774777
+  type: 'suite'
+  location: '/home/runner/work/event-village/event-village/tests/parcours/l13b-mise-en-avant.test.ts:9:12818'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: H. droits : chacun ses commandes, aucune écriture directe
+    # Subtest: lecture bornée à sa fiche ; INSERT, jours et fonctions refusés à un compte connecté ; écran d’un autre événement : 404
+    ok 1 - lecture bornée à sa fiche ; INSERT, jours et fonctions refusés à un compte connecté ; écran d’un autre événement : 404
+      ---
+      duration_ms: 548.049466
+      type: 'test'
+      ...
+    1..1
+ok 8 - H. droits : chacun ses commandes, aucune écriture directe
+  ---
+  duration_ms: 548.17141
+  type: 'suite'
+  ...
+# Subtest: I. rappels la veille de la fin et à la fin, une fois chacun
+    # Subtest: veille (à partir de 9 h) : PROMOTION_ENDING une fois ; lendemain du dernier jour : PROMOTION_ENDED une fois
+    ok 1 - veille (à partir de 9 h) : PROMOTION_ENDING une fois ; lendemain du dernier jour : PROMOTION_ENDED une fois
+      ---
+      duration_ms: 289.016247
+      type: 'test'
+      ...
+    1..1
+ok 9 - I. rappels la veille de la fin et à la fin, une fois chacun
+  ---
+  duration_ms: 289.133153
+  type: 'suite'
+  ...
+# Subtest: J. événement plus disponible : la mise en avant s’arrête
+    # Subtest: événement annulé : commande arrêtée, jours rendus, aucun remboursement
+    ok 1 - événement annulé : commande arrêtée, jours rendus, aucun remboursement
+      ---
+      duration_ms: 311.109944
+      type: 'test'
+      ...
+    1..1
+ok 10 - J. événement plus disponible : la mise en avant s’arrête
+  ---
+  duration_ms: 311.221944
+  type: 'suite'
+  ...
+# Subtest: K. super-administrateur
+    # Subtest: emplacements, mise en avant offerte, prolongation (notées avec motif) ; ADMIN refusé
+    ok 1 - emplacements, mise en avant offerte, prolongation (notées avec motif) ; ADMIN refusé
+      ---
+      duration_ms: 797.802599
+      type: 'test'
+      ...
+    1..1
+ok 11 - K. super-administrateur
+  ---
+  duration_ms: 797.910833
+  type: 'suite'
+  ...
+# Subtest: L. rang du jour des sorties sponsorisées
+    # Subtest: deux mises en avant du jour : rangs 0 et 1 ; une sortie sans mise en avant : aucun rang (transaction annulée)
+    ok 1 - deux mises en avant du jour : rangs 0 et 1 ; une sortie sans mise en avant : aucun rang (transaction annulée)
+      ---
+      duration_ms: 355.477644
+      type: 'test'
+      ...
+    1..1
+ok 12 - L. rang du jour des sorties sponsorisées
+  ---
+  duration_ms: 355.590615
+  type: 'suite'
+  ...
+# Subtest: M. forfaits ajoutés, modifiés (durée, prix) ou retirés par le super-administrateur
+    # Subtest: « Week-end » 3 jours ajouté, payé ; durée et prix changés : la commande payée garde les siens ; retiré : commande intacte
+    ok 1 - « Week-end » 3 jours ajouté, payé ; durée et prix changés : la commande payée garde les siens ; retiré : commande intacte
+      ---
+      duration_ms: 1079.750795
+      type: 'test'
+      ...
+    1..1
+ok 13 - M. forfaits ajoutés, modifiés (durée, prix) ou retirés par le super-administrateur
+  ---
+  duration_ms: 1079.863515
+  type: 'suite'
+  ...
+# Subtest: N. jours retenus 15 minutes au plus pendant un paiement
+    # Subtest: paiement en attente depuis 14 min : jours retenus, second paiement refusé ; depuis 16 min : jours rendus, nouveau paiement possible
+    ok 1 - paiement en attente depuis 14 min : jours retenus, second paiement refusé ; depuis 16 min : jours rendus, nouveau paiement possible
+      ---
+      duration_ms: 344.667458
+      type: 'test'
+      ...
+    1..1
+ok 14 - N. jours retenus 15 minutes au plus pendant un paiement
+  ---
+  duration_ms: 344.768911
+  type: 'suite'
+  ...
+# Subtest: O. réglage « Page publique des offres visible »
+    # Subtest: coupée par le super-administrateur (motif, journal) : offres lues par un organisateur connecté seulement
+    ok 1 - coupée par le super-administrateur (motif, journal) : offres lues par un organisateur connecté seulement
+      ---
+      duration_ms: 705.193427
+      type: 'test'
+      ...
+    1..1
+ok 15 - O. réglage « Page publique des offres visible »
+  ---
+  duration_ms: 705.305356
+  type: 'suite'
+  ...
+[INVARIANT] lot 13b — mise en avant — avant purge (held = réservations ACTIVE) : 0 violation(s)
+[INVARIANT] lot 13b — mise en avant — purge des réservations échues : {"expired":0}
+[INVARIANT] lot 13b — mise en avant — après purge (held = réservations non échues) : 0 violation(s)
+[INVARIANT-FIN] lot 13b — mise en avant — (d)(e)(f) : 0 violation(s)
+1..15
+# tests 16
+# suites 15
+# pass 15
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9409.78434
