@@ -1268,7 +1268,7 @@ export class PartnerDashboardService {
         rows.push(totalLine('NET ORGANISATEUR (ventes en ligne)', summary.organizerNet));
         rows.push(totalLine('Frais de service payés par l’acheteur (informatif, non déduits)', summary.buyerServiceFees));
         // Ajustements du cahier (05/12, § 76) : détail par moyen dès qu'un autre moyen que les espèces a servi (somme = ligne du total)
-        const otherMethods = offline.some((o) => o.method !== 'ESPECES');
+        const otherMethods = offline.some((o) => offlineMethodLabel(o.method) !== 'Espèces');
         rows.push(totalLine(`${otherMethods ? 'Ventes au guichet hors plateforme' : 'Ventes en espèces hors plateforme'} (${summary.cashTickets} billet(s), informatif)`, summary.cashSales));
         if (otherMethods) {
             for (const o of offline) rows.push(totalLine(`  dont ${o.label} (${o.tickets} billet(s))`, o.amount));

@@ -7,16 +7,18 @@
 
 -- 1. OFFRES DES PARTENAIRES (STARTER, BUSINESS, PREMIUM)
 -- Lot 13a-1 : prix du cahier (§26 : 2 500 / 7 500, 5 000 / 15 000, 10 000 / 30 000 F), avantages et limites ; mêmes
--- valeurs que la migration 20270125000001_l13a1_offres.sql (qui crée les offres sur un projet neuf).
+-- valeurs que la migration 20270125000001_l13a1_offres.sql (qui crée les offres sur un projet neuf). Lot « Ajustements du
+-- cahier des charges » (décision du 05/12, 20270210000001_lcdc_abonnement_facultatif.sql) : plus aucune limite d'événements
+-- ni de produits, lignes « Jusqu’à … » retirées, comme le fait private.subscription_plans_unlimited.
 INSERT INTO subscription_plans (code, name, description, price, price_quarterly, billing_period, features, benefits,
                                 max_active_events, max_active_products, display_order, is_recommended, is_active)
 VALUES
     ('STARTER', 'Starter', 'Pour lancer votre activité et vendre vos premiers billets.', 2500, 7500, 'MONTHLY', '{}'::jsonb,
-     '["Votre page professionnelle", "Jusqu’à 3 événements ou offres en ligne", "Jusqu’à 30 produits au catalogue", "Statistiques de vos ventes"]'::jsonb,
-     3, 30, 1, false, true),
+     '["Votre page professionnelle", "Statistiques de vos ventes"]'::jsonb,
+     NULL, NULL, 1, false, true),
     ('BUSINESS', 'Business', 'Pour les organisateurs et établissements réguliers.', 5000, 15000, 'MONTHLY', '{}'::jsonb,
-     '["Tout ce que propose Starter", "Jusqu’à 10 événements ou offres en ligne", "Jusqu’à 150 produits au catalogue", "Statistiques détaillées par jour"]'::jsonb,
-     10, 150, 2, true, true),
+     '["Tout ce que propose Starter", "Statistiques détaillées par jour"]'::jsonb,
+     NULL, NULL, 2, true, true),
     ('PREMIUM', 'Premium', 'Pour les grandes structures et les salles très actives.', 10000, 30000, 'MONTHLY', '{}'::jsonb,
      '["Tout ce que propose Business", "Événements et offres en ligne sans limite", "Produits au catalogue sans limite", "Accompagnement prioritaire"]'::jsonb,
      NULL, NULL, 3, false, true)

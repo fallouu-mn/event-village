@@ -23,8 +23,7 @@ export async function GET(req: NextRequest) {
         }
         const overview = await callSubscriptionAdmin('admin_subscription_overview', { actor_id: guard.actorId });
         // Complément 2 du lot 13b : réglage « Page publique des offres visible »
-        const [visible, required] = await Promise.all([publicOffersVisible(), subscriptionRequired()]);
-        return NextResponse.json({ ...overview, public_offers_visible: visible, subscription_required: required }, { headers: NO_STORE });
+        return NextResponse.json({ ...overview, public_offers_visible: await publicOffersVisible(), subscription_required: await subscriptionRequired() }, { headers: NO_STORE });
     } catch (err) {
         return subscriptionAdminFailure('GET /api/admin/subscriptions', err, { message: 'Les abonnements n’ont pas pu être chargés. Réessayez dans un instant.', code: 'SUBSCRIPTIONS_UNAVAILABLE' });
     }
