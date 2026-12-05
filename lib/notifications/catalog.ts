@@ -1415,7 +1415,7 @@ const CATALOG = {
                 : `Votre offre ${q(text(d, 'plan'))} est arrivée à son terme. Vos ventes en cours continuent normalement ; renouvelez-la pour mettre en ligne de nouvelles offres.`,
         }),
         sms: (d, ctx) => freeOffer(d)
-            ? `${SMS_PREFIX}votre offre ${smsVar(text(d, 'plan'), 20)} est terminée. Vous publiez toujours librement. Renouvelez-la : ${appLink(ctx, '/partner/subscription')}`
+            ? `${SMS_PREFIX}votre offre ${smsVar(text(d, 'plan'), 20)} est terminée. Vous publiez librement. Renouvelez-la : ${appLink(ctx, '/partner/subscription')}`
             : `${SMS_PREFIX}votre offre ${smsVar(text(d, 'plan'), 20)} est terminée. Vos ventes en cours continuent. Renouvelez-la : ${appLink(ctx, '/partner/subscription')}`,
         sample: { ends_at: '2026-12-31T20:00:00Z', days: 0, plan: 'Business' },
     }),

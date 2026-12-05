@@ -57,6 +57,9 @@ const REFUSAL_STATUS: Readonly<Record<string, number>> = {
     INVALID_ORDER: 400,
     INVALID_BENEFITS: 400,
     INVALID_DAYS: 400,
+    // Ajustements du cahier (05/12) : offre Founders, essai ou période offerte de 90 jours au plus
+    TRIAL_TOO_LONG: 400,
+    GRANT_TOO_LONG: 400,
     INVALID_INPUT: 400,
 };
 
