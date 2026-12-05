@@ -218,7 +218,8 @@ describe('B. offres du cahier sans limite par défaut', () => {
             [['STARTER', 2500, null, null], ['BUSINESS', 5000, null, null], ['PREMIUM', 10000, null, null]]);
         for (const r of data ?? []) assert.ok(!(r.benefits as string[]).some((b) => /^Jusqu’à \d+ (événements|produits)/.test(b)), `${r.code} : ${JSON.stringify(r.benefits)}`);
         const { data: changes } = await service.from('subscription_plan_changes').select('plan_code, reason').like('reason', 'Décision du 05/12%');
-        assert.ok(['STARTER', 'BUSINESS', 'PREMIUM'].every((c) => (changes ?? []).some((x) => x.plan_code === c)), `historique : ${JSON.stringify(changes)}`);
+        // Premium était déjà sans limite (13a-1) : rien à écrire pour lui ; Starter et Business une ligne chacune
+        assert.deepEqual([...new Set((changes ?? []).map((x) => x.plan_code))].sort(), ['BUSINESS', 'STARTER'], `historique : ${JSON.stringify(changes)}`);
     });
 });
 
