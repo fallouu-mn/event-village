@@ -88,6 +88,31 @@ export const REDEFINITIONS_ARGENT: readonly RedefinitionArgent[] = [
         raison: 'ajout seul : paiement reçu quand l’événement n’est plus disponible (annulé, retiré, commencé) remboursé en entier comme une place plus libre, commande jamais activée',
         rapport: 'docs/audit-13b.md',
     },
+    // Lot « Ajustements du cahier des charges » (décisions de Fallou du 05/12)
+    {
+        fichier: '20270210000001_lcdc_abonnement_facultatif.sql',
+        fonction: 'public.admin_subscription_grant',
+        raison: 'ajout seul : période offerte par le super-administrateur limitée à 90 jours (offre Founders), le reste inchangé',
+        rapport: 'docs/cdc-ajustements-rapport.md',
+    },
+    {
+        fichier: '20270210000002_lcdc_ambassadeur.sql',
+        fonction: 'public.calculate_referral_commissions',
+        raison: 'annexe C : deuxième niveau d’un billet acheté par le filleul client d’un Ambassadeur lu dans referral_config.rate_n2_ticket (3 %), jamais rétroactif ; deux lignes déclarées au registre des recopies',
+        rapport: 'docs/cdc-ajustements-rapport.md',
+    },
+    {
+        fichier: '20270210000003_lcdc_acompte_fixe.sql',
+        fonction: 'public.order_venue_menu',
+        raison: 'acompte en montant fixe servi au menu (deposit_amount) ; pourcentage vide quand un montant fixe est choisi (une ligne déclarée)',
+        rapport: 'docs/cdc-ajustements-rapport.md',
+    },
+    {
+        fichier: '20270210000004_lcdc_guichet_wave_om.sql',
+        fonction: 'public.counter_sale',
+        raison: 'vente au guichet en espèces, Wave ou Orange Money directs : moyen contrôlé et écrit sur le paiement hors plateforme, seules les espèces entrent dans la caisse',
+        rapport: 'docs/cdc-ajustements-rapport.md',
+    },
 ];
 
 export const ALTER_FUNCTIONS: readonly AlterDeclare[] = [];
