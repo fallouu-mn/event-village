@@ -472,6 +472,13 @@ describe('F. Wave et Orange Money directs au guichet', () => {
         assert.deepEqual((byMethod as Row[]).map((r) => [r.method, Number(r.tickets), Number(r.amount)]), [['ESPECES', 1, 3_000], ['WAVE_DIRECT', 2, 6_000], ['OM_DIRECT', 1, 3_000]]);
         const { data: summary } = await service.rpc('finance_partner_summary', { p_partner_id: partner.partnerId, p_event_id: ev.eventId });
         assert.equal(Number((summary as Row).cash_sales), 12_000, 'somme des moyens = ventes hors plateforme de la synthèse');
+        // Pilotage (onglet Caisse) : la caisse ne compte que les espèces, égales au total attendu ; Wave et Orange Money à part
+        const { data: cashTab, error: cashErr } = await service.rpc('pilotage_compute_cash', { p_event: ev.eventId });
+        assert.equal(cashErr, null, cashErr?.message);
+        const tab = cashTab as { shifts: Row[]; totals: Row };
+        const mine = tab.shifts.find((x) => x.id === shiftId)!;
+        assert.deepEqual([Number(mine.cash_collected), Number(mine.expected), Number(mine.other_collected), Number(mine.counter_amount)], [3_000, 3_000, 9_000, 12_000]);
+        assert.deepEqual([Number(tab.totals.cash_collected), Number(tab.totals.other_collected)], [3_000, 9_000]);
     });
 });
 

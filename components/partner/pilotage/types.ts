@@ -239,6 +239,8 @@ export interface CashShift {
     closed_at: string | null;
     opening_float: number;
     cash_collected: number;
+    /** Wave et Orange Money reçus au guichet (hors caisse). */
+    other_collected?: number;
     expected: number | null;
     declared: number | null;
     difference: number | null;
@@ -255,7 +257,7 @@ export interface CashShift {
 export interface PilotageCash {
     shifts: CashShift[];
     by_controller: Array<{ controller_id: string; name: string | null; cash_collected: number; shifts: number; open_shifts: number }>;
-    totals: { cash_collected: number; open: number; closed: number; difference: number };
+    totals: { cash_collected: number; other_collected?: number; open: number; closed: number; difference: number };
     pin: { hasPin: boolean; updatedAt: string | null };
     computed_at: string;
 }

@@ -228,7 +228,7 @@ export function CashTab({ eventId, signal }: { eventId: string; signal: number }
     return (
         <div className="flex flex-col gap-6">
             <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-4">
-                <KpiCard label="Espèces encaissées" value={<KpiAmount value={formatFcfa(totals.cash_collected)} />} hint="Ventes au guichet, toutes caisses" tone="warning" icon={<Banknote size={18} />} />
+                <KpiCard label="Espèces encaissées" value={<KpiAmount value={formatFcfa(totals.cash_collected)} />} hint={(totals.other_collected ?? 0) > 0 ? `Toutes caisses ; Wave et Orange Money à part : ${formatFcfa(totals.other_collected ?? 0)}` : 'Ventes au guichet, toutes caisses'} tone="warning" icon={<Banknote size={18} />} />
                 <KpiCard label="Caisses ouvertes" value={formatInteger(totals.open)} hint="Contrôleurs en service" tone="info" icon={<Unlock size={18} />} />
                 <KpiCard label="Caisses clôturées" value={formatInteger(totals.closed)} hint="Caisses fermées" tone="neutral" icon={<Store size={18} />} />
                 <KpiCard

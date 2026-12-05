@@ -4,8 +4,10 @@
  *  (g) tout billet UTILISE a exactement une ligne ticket_scans acceptée, faite par un scanneur autorisé
  *      pour son événement au moment du scan (contrôleur affecté, partenaire propriétaire ou admin : rôle
  *      recopié sur la ligne, scanner_role) ; un retrait ultérieur de l'affectation ne rend pas le scan illégitime ;
- *  (h) pour chaque caisse : total attendu = somme des paiements hors plateforme qui lui sont rattachés
- *      (encaissements au scan et ventes au guichet) ;
+ *  (h) pour chaque caisse : total attendu = somme des paiements hors plateforme EN ESPÈCES qui lui sont rattachés
+ *      (encaissements au scan et ventes au guichet) ; tout paiement rattaché à une caisse est en espèces, Wave
+ *      direct ou Orange Money direct, le même moyen dans payment_method et offline_payment_method (lot
+ *      « Ajustements du cahier des charges » : Wave et Orange Money reçus au guichet ne sont pas dans la caisse) ;
  *  (i) aucun paiement hors plateforme n'a de frais, de revenu Event Village, de reversement plateforme,
  *      ni d'écriture au grand livre.
  * La sortie brute est imprimée (rapport du lot 4, section 4).
@@ -24,7 +26,7 @@ WITH accepted AS (
      GROUP BY s.ticket_id
 ), shift_cash AS (
     SELECT shift_id, sum(amount) AS amount FROM public.payments
-     WHERE shift_id IS NOT NULL AND NOT is_platform_payment AND status = 'SUCCESS'
+     WHERE shift_id IS NOT NULL AND NOT is_platform_payment AND status = 'SUCCESS' AND payment_method = 'ESPECES'
      GROUP BY shift_id
 )
 SELECT 'g' AS regle, t.id::text AS objet,
@@ -41,6 +43,12 @@ SELECT 'h', c.id::text, format('caisse %s : total attendu %s, paiements rattach�
   FROM public.controller_shifts c
   LEFT JOIN shift_cash sc ON sc.shift_id = c.id
  WHERE c.expected_cash_total <> coalesce(sc.amount, 0)
+UNION ALL
+SELECT 'h', p.id::text, format('paiement rattaché à une caisse : moyen %s / %s', p.payment_method, p.offline_payment_method)
+  FROM public.payments p
+ WHERE p.shift_id IS NOT NULL AND NOT p.is_platform_payment
+   AND (p.payment_method IS NULL OR p.payment_method NOT IN ('ESPECES', 'WAVE_DIRECT', 'OM_DIRECT')
+        OR p.offline_payment_method IS NULL OR p.offline_payment_method::text <> p.payment_method)
 UNION ALL
 SELECT 'i', p.id::text,
        format('hors plateforme : frais %s, agrégateur %s, brut %s, net %s, reversement %s', p.service_fee, p.aggregator_fee,

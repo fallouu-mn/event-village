@@ -486,4 +486,12 @@ export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
         raison: 'vente au guichet payée en espèces, ou par Wave ou Orange Money directement à l’organisateur (§ 76), toujours hors plateforme',
         rapport: 'docs/cdc-ajustements-rapport.md',
     },
+    {
+        fichier: '20270210000004_lcdc_guichet_wave_om.sql',
+        fonction: 'public.pilotage_compute_cash',
+        ligneOrigine: 'SELECT sum(pay.amount) AS collected,',
+        nouvelleLigne: "SELECT sum(pay.amount) FILTER (WHERE pay.payment_method = 'ESPECES') AS collected,",
+        raison: 'la caisse ne compte que les espèces ; Wave et Orange Money reçus au guichet sont comptés à part (other_collected)',
+        rapport: 'docs/cdc-ajustements-rapport.md',
+    },
 ];

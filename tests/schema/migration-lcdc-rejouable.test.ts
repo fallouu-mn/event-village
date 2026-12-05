@@ -21,7 +21,7 @@ const PUBLIC_FUNCTIONS = [
     'admin_subscription_required_set', 'partner_offline_sales_by_method', 'client_activity_summary',
     // recopiées
     'subscription_state', 'subscription_daily', 'admin_subscription_trial_set', 'admin_subscription_grant', 'calculate_referral_commissions',
-    'order_venue_settings_set', 'order_quote_compute', 'order_venue_menu', 'counter_sale',
+    'order_venue_settings_set', 'order_quote_compute', 'order_venue_menu', 'counter_sale', 'pilotage_compute_cash',
 ];
 const PRIVATE_FUNCTIONS = ['subscription_blocked', 'subscription_plans_unlimited', 'subscription_trial_days'];
 
