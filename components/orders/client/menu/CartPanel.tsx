@@ -85,6 +85,11 @@ function Amounts({ state, loginHref, onRetry, mode, today }: { state: QuoteState
                     <dd key={quote.total} className="ev-count-pop inline-block tabular-nums" aria-live="polite">{formatFcfa(quote.total)}</dd>
                 </div>
             </div>
+            {quote.depositCoversTotal && (
+                <p className="rounded-xl bg-muted px-3 py-2 text-sm text-foreground-strong" role="status">
+                    L’acompte demandé couvre toute votre commande : vous la payez en une fois, sans reste à la remise.
+                </p>
+            )}
             {quote.toPayNow !== quote.total && (
                 <div className="space-y-1 rounded-xl bg-primary-soft p-3">
                     <Row label="À payer maintenant" value={quote.toPayNow} strong />
@@ -137,7 +142,9 @@ export function CartPanel(props: CartPanelProps) {
 
     const hasDaily = lines.some((l) => products.get(l.productId)?.daily);
     const payments: Array<{ value: OrderPaymentChoice; label: string }> = [{ value: 'INTEGRAL', label: 'Tout payer' }];
-    if (!hasDaily && menu.ordering.depositPercent !== null) payments.push({ value: 'ACOMPTE', label: `Acompte de ${menu.ordering.depositPercent} %` });
+    // Ajustements du cahier (05/12, § 65) : acompte en pourcentage ou en montant fixe
+    if (!hasDaily && menu.ordering.depositAmount !== null) payments.push({ value: 'ACOMPTE', label: `Acompte de ${formatFcfa(menu.ordering.depositAmount)}` });
+    else if (!hasDaily && menu.ordering.depositPercent !== null) payments.push({ value: 'ACOMPTE', label: `Acompte de ${menu.ordering.depositPercent} %` });
     if (!hasDaily && menu.ordering.payOnHandover) payments.push({ value: 'DIFFERE', label: 'À la remise' });
     const canOrder = signedIn && quote.status === 'ready' && !props.busy && props.legalReady;
 

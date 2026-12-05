@@ -86,6 +86,8 @@ export interface VenueMenu {
         modes: OrderMode[];
         /** Acompte proposé (pourcentage) ; null si l'établissement ne le propose pas. */
         depositPercent: number | null;
+        /** Ajustements du cahier (05/12, § 65) : acompte proposé en montant fixe (francs) ; null sinon. */
+        depositAmount: number | null;
         payOnHandover: boolean;
         prepMinutes: number;
         serviceFeeRate: number;
