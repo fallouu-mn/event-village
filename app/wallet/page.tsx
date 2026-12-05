@@ -128,7 +128,7 @@ interface WithdrawalResult {
 interface ReferralInfo {
   referralLink: string;
   isAmbassador: boolean;
-  rates: { level1: number; level2: number };
+  rates: { level1: number; level2: number; level2Ticket: number | null };
   network: { level1Count: number; level2Count: number };
   recentCommissions: Array<{ id: string; amount: number; generation: string; status: string; side: string; createdAt: string }>;
   /** Lot 13c-1 : invitations, simulateur et filleuls (null si la réponse ne les porte pas : ancien affichage du lien). */
@@ -270,7 +270,7 @@ function parseReferral(body: unknown): ReferralInfo | null {
   return {
     referralLink: text(body.referralLink) ?? '',
     isAmbassador: body.isAmbassador === true,
-    rates: { level1: readAmount(rates.level1) ?? 0, level2: readAmount(rates.level2) ?? 0 },
+    rates: { level1: readAmount(rates.level1) ?? 0, level2: readAmount(rates.level2) ?? 0, level2Ticket: readAmount(rates.level2Ticket) },
     network: { level1Count: readAmount(network.level1Count) ?? 0, level2Count: readAmount(network.level2Count) ?? 0 },
     recentCommissions: commissions.flatMap((c: unknown) => {
       if (!isRecord(c)) return [];
@@ -1044,9 +1044,12 @@ export default function WalletPage() {
               <div className="rounded-2xl border border-border bg-muted p-4">
                 <p className="text-sm font-semibold text-muted-foreground">Génération 2 (sous-filleuls)</p>
                 <div className="mt-1 flex items-baseline justify-between gap-2">
-                  <span className="text-xl font-bold tabular-nums text-warning-text">{referral.rates.level2.toLocaleString('fr-FR')} %</span>
+                  <span className="text-xl font-bold tabular-nums text-warning-text">{(referral.rates.level2Ticket ?? referral.rates.level2).toLocaleString('fr-FR')} %</span>
                   <span className="text-sm font-semibold text-muted-foreground">{referral.network.level2Count} filleul{referral.network.level2Count > 1 ? 's' : ''}</span>
                 </div>
+                {referral.rates.level2Ticket !== null && referral.rates.level2Ticket !== referral.rates.level2 && (
+                  <p className="mt-1 text-sm text-muted-foreground tabular-nums">{`sur un billet ; ${referral.rates.level2.toLocaleString('fr-FR')} % sur les autres achats`}</p>
+                )}
               </div>
             </div>
           </>

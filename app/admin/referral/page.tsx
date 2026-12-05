@@ -35,6 +35,8 @@ interface ReferralConfigRow {
   referral_type: string;
   rate_n1: number;
   rate_n2: number;
+  /** Ajustements du cahier (05/12, annexe C) : niveau 2 sur un billet, s'il diffère. */
+  rate_n2_ticket?: number | null;
   duration_months: number;
 }
 
@@ -194,7 +196,7 @@ export default function AdminReferralAmbassadorsPage() {
           loading={isLoading || config.status === 'loading'}
           hint={config.status === 'ready'
             ? (config.ambassador
-              ? `Taux ambassadeur : ${rate(config.ambassador.rate_n1)} sur les filleuls directs, ${rate(config.ambassador.rate_n2)} sur les filleuls de ses filleuls`
+              ? `Taux ambassadeur : ${rate(config.ambassador.rate_n1)} sur les filleuls directs, ${typeof config.ambassador.rate_n2_ticket === 'number' && config.ambassador.rate_n2_ticket !== config.ambassador.rate_n2 ? `${rate(config.ambassador.rate_n2_ticket)} sur un billet et ${rate(config.ambassador.rate_n2)} sur les autres achats` : rate(config.ambassador.rate_n2)} des filleuls de ses filleuls`
               : 'Taux ambassadeur non configuré')
             : 'Taux ambassadeur indisponible'}
         />

@@ -72,10 +72,12 @@ export async function GET(req: NextRequest) {
         // 3. Taux dynamiques depuis referral_config
         let rateN1 = isAmbassador ? 7.0 : 5.0;
         let rateN2 = isAmbassador ? 2.0 : 2.0;
+        // Ajustements du cahier (05/12, annexe C) : niveau 2 sur un billet (3 % pour un ambassadeur), null s'il n'y en a pas
+        let rateN2Ticket: number | null = null;
 
         const { data: rateConfig, error: rateErr } = await supabase
             .from('referral_config')
-            .select('rate_n1, rate_n2')
+            .select('rate_n1, rate_n2, rate_n2_ticket')
             .eq('sponsor_status', profile.referral_status || 'STANDARD')
             .eq('referral_type', 'CLIENT_TO_CLIENT')
             .eq('is_active', true)
@@ -85,6 +87,7 @@ export async function GET(req: NextRequest) {
         if (rateConfig) {
             rateN1 = Number(rateConfig.rate_n1) || rateN1;
             rateN2 = Number(rateConfig.rate_n2) || rateN2;
+            rateN2Ticket = rateConfig.rate_n2_ticket === null || rateConfig.rate_n2_ticket === undefined ? null : Number(rateConfig.rate_n2_ticket);
         }
 
         // 4. Filleuls N1 directs (sponsor_id = userId dans referral_relationships)
@@ -199,6 +202,7 @@ export async function GET(req: NextRequest) {
             rates: {
                 level1: rateN1,
                 level2: rateN2,
+                level2Ticket: rateN2Ticket,
             },
             network: {
                 level1Count: n1Count,
