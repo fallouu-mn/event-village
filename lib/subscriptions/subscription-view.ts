@@ -42,6 +42,9 @@ const STATE_LABELS: Readonly<Record<string, { label: string; tone: 'success' | '
     SANS_ESSAI: { label: 'Essai à venir', tone: 'neutral' },
 };
 
+/** Ajustements du cahier (05/12) : essai ou offre terminés quand l'abonnement est facultatif (aucun blocage). */
+const FREE_EXPIRED_LABEL: { label: string; tone: 'neutral' } = { label: 'Sans offre', tone: 'neutral' };
+
 type Row = Record<string, unknown>;
 
 function str(v: unknown): string | null {
@@ -154,7 +157,10 @@ export function partnerSubscriptionBody(view: Row, now: number = Date.now()) {
         quarterly: toQuote(p.quote_quarterly),
         change: toQuote(p.quote_change),
     }));
-    const stateMeta = STATE_LABELS[stateCode] ?? STATE_LABELS.SANS_ESSAI;
+    // Ajustements du cahier (05/12) : abonnement facultatif (réglage du super-administrateur, coupé par défaut) ; sans offre,
+    // rien n'est bloqué : l'état se dit « Sans offre », jamais « À renouveler »
+    const required = state.required === true;
+    const stateMeta = !required && stateCode === 'EXPIRE' ? FREE_EXPIRED_LABEL : STATE_LABELS[stateCode] ?? STATE_LABELS.SANS_ESSAI;
     return {
         success: true,
         state: {
@@ -162,6 +168,7 @@ export function partnerSubscriptionBody(view: Row, now: number = Date.now()) {
             label: stateMeta.label,
             tone: stateMeta.tone,
             blocked: state.blocked === true,
+            required,
             coveredUntil,
             daysLeft: daysUntil(coveredUntil, now),
             trialEndsAt,

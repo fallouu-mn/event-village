@@ -21,6 +21,9 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { LEGAL_OK } from '../helpers/legal';
+// Ajustements du cahier (05/12, modification signalée au rapport) : le blocage du lot 13a-1 n'agit que si l'abonnement
+// est obligatoire (réglage coupé par défaut) ; la suite l'active pendant son passage puis remet la valeur de départ
+import { withSubscriptionRequired } from '../helpers/abonnement-obligatoire';
 import { POST as createPaymentRoute } from '../../app/api/payments/create/route';
 import { buyConfirmed, createPartnerEvent, jsonRequest, newPartner, type TestPartner } from './finance-helpers';
 import { deliverWebhook, newBuyer, paymentById, providerSays, service, setFakeMode, fakePay, type PaymentRow } from './paiement-helpers';
@@ -44,7 +47,10 @@ async function insertPlan(label: string, price: number, quarterly: number | null
     return { id: String(data!.id), code };
 }
 
+let restoreRequired: (() => Promise<void>) | null = null;
+
 before(async () => {
+    restoreRequired = await withSubscriptionRequired();
     setFakeMode('cashoutMode', 'success');
     fakePay().balance = 10_000_000;
     plans.P1 = await insertPlan('P1', 3000, 9000);
@@ -53,6 +59,7 @@ before(async () => {
 });
 
 after(async () => {
+    if (restoreRequired) await restoreRequired();
     // Offres de test masquées (jamais supprimées : des périodes et des paiements les citent)
     const { error } = await service.from('subscription_plans').update({ is_active: false }).like('code', 'TEST-13A1-%');
     assert.equal(error, null, `offres de test masquées : ${error?.message}`);
