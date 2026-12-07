@@ -486,8 +486,15 @@ describe('H — pause, reprise, annulation', () => {
         assert.equal((await outboxOf(id)).length, 2, 'repris sous une clé nouvelle');
         assert.equal((await ctl('CANCEL')).status, 200);
         assert.equal((await campaign(id)).status, 'CANCELLED');
+        // Le message déjà en file est revérifié au moment d'envoyer : annulé (campagne annulée), rien ne part
+        const queued = await outboxOf(id);
+        await dispatchAt(addMinutes(NOON, 34), { ids: queued.map((r) => String(r.id)) });
         const all = await outboxOf(id);
         assert.ok(all.every((r) => r.status === 'CANCELLED'), JSON.stringify(all));
+        assert.equal(all.find((r) => String(r.idempotency_key).includes(':1:'))?.reason, 'CAMPAIGN_CANCELLED', JSON.stringify(all));
+        await rpc('campaign_tick', { now: addMinutes(NOON, 35).toISOString() });
+        assert.equal((await recipients(id))[0].status, 'CANCELLED', 'destinataire marqué annulé, jamais repris');
+        assert.equal((await outboxOf(id)).length, 2, 'rien de neuf en file après l’annulation');
         const again = await ctl('RESUME');
         assert.equal(again.status, 409, `une campagne annulée ne repart pas : ${show(again)}`);
         assert.equal(again.body.code, 'INVALID_STATE');
