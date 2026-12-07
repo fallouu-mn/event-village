@@ -64,7 +64,7 @@ const P: Ch = 'PUSH';
 interface RegistryRow {
     type: string;
     family: 'ESSENTIAL' | 'OPTIONAL';
-    topic: 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | 'FAVORITES' | null;
+    topic: 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | 'FAVORITES' | 'EV_NEWS' | 'PARTNER_NEWS' | null; // lot 13f-1 : campagnes
     channels: Ch[];
     audience: 'CLIENT' | 'PARTNER' | 'CONTROLLER' | 'ADMIN' | 'ANY';
     suspended_policy: 'BLOCK' | 'ALLOW';

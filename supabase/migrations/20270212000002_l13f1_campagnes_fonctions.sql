@@ -1041,16 +1041,16 @@ BEGIN
     -- 4. Campagnes terminées : plus personne en attente ni en file
     UPDATE public.campaigns c SET status = 'DONE', finished_at = v_now, updated_at = now()
      WHERE c.status = 'RUNNING'
-       AND NOT EXISTS (SELECT 1 FROM public.campaign_recipients r WHERE r.campaign_id = c.id AND r.status IN ('PENDING', 'QUEUED'));
+       AND NOT EXISTS (SELECT 1 FROM public.campaign_recipients x WHERE x.campaign_id = c.id AND x.status IN ('PENDING', 'QUEUED'));
     GET DIAGNOSTICS v_done = ROW_COUNT;
     -- Compteur d'origine des envoyés (delivered_count), campagnes en cours ou arrêtées depuis moins d'un jour
     UPDATE public.campaigns c SET delivered_count = z.n
-      FROM (SELECT r.campaign_id, (count(*) FILTER (WHERE r.status = 'SENT'))::integer AS n
-              FROM public.campaign_recipients r
-              JOIN public.campaigns c2 ON c2.id = r.campaign_id
+      FROM (SELECT x.campaign_id, (count(*) FILTER (WHERE x.status = 'SENT'))::integer AS n
+              FROM public.campaign_recipients x
+              JOIN public.campaigns c2 ON c2.id = x.campaign_id
              WHERE c2.status IN ('RUNNING', 'PAUSED')
                 OR COALESCE(c2.finished_at, c2.stopped_at) >= v_now - interval '1 day'
-             GROUP BY r.campaign_id) z
+             GROUP BY x.campaign_id) z
      WHERE c.id = z.campaign_id AND c.delivered_count IS DISTINCT FROM z.n;
 
     RETURN jsonb_build_object('ok', true, 'in_window', v_open, 'started', v_started, 'reconciled', v_reconciled,
