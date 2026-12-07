@@ -643,4 +643,13 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'app/offres/OffersGate.tsx',
     // Lot « Ajustements du cahier des charges » : synthèse de l'année du client (profil)
     'components/profile/ActivitySummary.tsx',
+    // Lot 13f-1 : campagnes (assistant d'administration, réglages, liste, aperçus, « Écrire à mes clients », désabonnement)
+    'components/campaigns/AdminCampaignWizard.tsx',
+    'components/campaigns/AdminCampaignSettings.tsx',
+    'components/campaigns/CampaignList.tsx',
+    'components/campaigns/CampaignPreviews.tsx',
+    'components/campaigns/PartnerCampaignComposer.tsx',
+    'components/campaigns/StopCampaignClient.tsx',
+    'app/partner/campagnes/page.tsx',
+    'app/d/[code]/page.tsx',
 ];

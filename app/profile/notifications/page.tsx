@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BellRing, CalendarClock, Heart, HeartHandshake, LogIn, Newspaper, ShieldCheck, TrendingUp } from 'lucide-react';
+import { BellRing, CalendarClock, Heart, HeartHandshake, LogIn, Megaphone, Newspaper, ShieldCheck, Store, TrendingUp } from 'lucide-react';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -61,6 +61,9 @@ const TOPIC_ICONS: Record<string, React.ElementType> = {
   // Finition 4 : merci du lendemain, résumé du matin
   AFTER_EVENT: HeartHandshake,
   SALES_SUMMARY: Newspaper,
+  // Lot 13f-1 : campagnes d'Event Village et des organisateurs
+  EV_NEWS: Megaphone,
+  PARTNER_NEWS: Store,
 };
 
 const NETWORK_MESSAGE = 'Connexion impossible : vérifiez votre réseau, puis réessayez.';
