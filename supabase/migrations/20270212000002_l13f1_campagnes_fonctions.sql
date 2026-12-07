@@ -280,6 +280,65 @@ $$;
 REVOKE ALL ON FUNCTION private.campaign_text(jsonb, integer, integer, boolean) FROM PUBLIC, anon, authenticated, service_role;
 
 -- ── Ciblage ─────────────────────────────────────────────────────────────────
+-- Personnes qui ont acheté chez un organisateur depuis p_since : billet de l'un de ses événements, commande payée,
+-- réservation de salle ou de table confirmée ou payée (accord et désabonnement non regardés ici)
+CREATE OR REPLACE FUNCTION private.campaign_buyers(p_partner uuid, p_since timestamptz)
+RETURNS TABLE (user_id uuid)
+LANGUAGE sql
+STABLE
+SET search_path = public
+AS $$
+    SELECT t.user_id
+      FROM public.tickets t JOIN public.events e ON e.id = t.event_id
+     WHERE e.partner_id = p_partner AND t.created_at >= p_since
+    UNION
+    SELECT o.client_id FROM public.orders o
+     WHERE o.partner_id = p_partner AND o.created_at >= p_since
+       AND o.payment_status::text IN ('SUCCESS', 'PARTIAL', 'REFUNDED', 'REFUND_PENDING')
+    UNION
+    SELECT h.client_id FROM public.hall_reservations h
+     WHERE h.partner_id = p_partner AND h.created_at >= p_since
+       AND (h.status::text IN ('CONFIRMEE', 'TERMINEE') OR h.payment_status::text IN ('SUCCESS', 'PARTIAL', 'REFUNDED'))
+    UNION
+    SELECT r.client_id FROM public.table_reservations r
+     WHERE r.partner_id = p_partner AND r.created_at >= p_since
+       AND (r.status::text IN ('CONFIRMEE', 'TERMINEE') OR r.payment_status::text IN ('SUCCESS', 'PARTIAL', 'REFUNDED'));
+$$;
+
+-- Texte comparable : minuscules, sans accents, signes remplacés par une espace, entouré d'espaces
+CREATE OR REPLACE FUNCTION private.campaign_fold(p_value text)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+    SELECT ' ' || btrim(regexp_replace(lower(translate(COALESCE(p_value, ''),
+               'àâäáãåçéèêëíìîïñóòôöõúùûüýÿÀÂÄÁÃÅÇÉÈÊËÍÌÎÏÑÓÒÔÖÕÚÙÛÜÝŸ',
+               'aaaaaaceeeeiiiinooooouuuuyyAAAAAACEEEEIIIINOOOOOUUUUYY')), '[^a-z0-9]+', ' ', 'g')) || ' ';
+$$;
+REVOKE ALL ON FUNCTION private.campaign_fold(text) FROM PUBLIC, anon, authenticated, service_role;
+
+-- Organisateur : le texte cite-t-il le nom complet (prénom et nom, dans un sens ou dans l'autre) d'un de ses clients des
+-- 12 derniers mois ? (règle « aucun nom complet d'une autre personne dans un message »)
+CREATE OR REPLACE FUNCTION private.campaign_names_client(p_partner uuid, p_text text, p_now timestamptz)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+          FROM private.campaign_buyers(p_partner, p_now - interval '12 months') b
+          JOIN public.users u ON u.id = b.user_id
+         WHERE NOT EXISTS (SELECT 1 FROM public.partners pa WHERE pa.id = p_partner AND pa.user_id = u.id)
+           AND char_length(btrim(private.campaign_fold(u.first_name))) >= 2
+           AND char_length(btrim(private.campaign_fold(u.last_name))) >= 2
+           AND (position(rtrim(private.campaign_fold(u.first_name)) || private.campaign_fold(u.last_name) IN private.campaign_fold(p_text)) > 0
+                OR position(rtrim(private.campaign_fold(u.last_name)) || private.campaign_fold(u.first_name) IN private.campaign_fold(p_text)) > 0));
+$$;
+REVOKE ALL ON FUNCTION private.campaign_names_client(uuid, text, timestamptz) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION private.campaign_buyers(uuid, timestamptz) FROM PUBLIC, anon, authenticated, service_role;
+
 -- Personnes visées (avant les canaux) : compte actif, accord pour les avis facultatifs (Légal B), jamais anonymisé.
 --  - EV : clients (comptes sans fiche partenaire), partenaires (gérant d'une fiche validée), les deux, ou Ambassadeurs ;
 --    villes (ville du compte ; pour un partenaire, celle de sa fiche d'abord), activités et état de l'abonnement (partenaires
@@ -303,23 +362,9 @@ DECLARE
 BEGIN
     IF p_kind = 'PARTNER' THEN
         RETURN QUERY
-        SELECT DISTINCT b.uid
-          FROM (SELECT t.user_id AS uid
-                  FROM public.tickets t JOIN public.events e ON e.id = t.event_id
-                 WHERE e.partner_id = p_partner AND t.created_at >= v_since
-                UNION
-                SELECT o.client_id FROM public.orders o
-                 WHERE o.partner_id = p_partner AND o.created_at >= v_since
-                   AND o.payment_status::text IN ('SUCCESS', 'PARTIAL', 'REFUNDED', 'REFUND_PENDING')
-                UNION
-                SELECT h.client_id FROM public.hall_reservations h
-                 WHERE h.partner_id = p_partner AND h.created_at >= v_since
-                   AND (h.status::text IN ('CONFIRMEE', 'TERMINEE') OR h.payment_status::text IN ('SUCCESS', 'PARTIAL', 'REFUNDED'))
-                UNION
-                SELECT r.client_id FROM public.table_reservations r
-                 WHERE r.partner_id = p_partner AND r.created_at >= v_since
-                   AND (r.status::text IN ('CONFIRMEE', 'TERMINEE') OR r.payment_status::text IN ('SUCCESS', 'PARTIAL', 'REFUNDED'))) b
-          JOIN public.users u ON u.id = b.uid
+        SELECT DISTINCT b.user_id
+          FROM private.campaign_buyers(p_partner, v_since) b
+          JOIN public.users u ON u.id = b.user_id
          WHERE u.status::text = 'ACTIF' AND u.optional_consent_at IS NOT NULL AND u.anonymized_at IS NULL
            AND NOT EXISTS (SELECT 1 FROM public.partners pa WHERE pa.id = p_partner AND pa.user_id = u.id)
            AND NOT EXISTS (SELECT 1 FROM public.campaign_partner_blocks k WHERE k.user_id = u.id AND k.partner_id = p_partner);
@@ -624,6 +669,10 @@ BEGIN
             RETURN private.campaign_refusal('SMS_NOT_ALLOWED',
                 'Le SMS n''est pas ouvert pour vos campagnes. Choisissez la notification du téléphone, la cloche ou l''e-mail.');
         END IF;
+        IF private.campaign_names_client(v_partner, concat_ws(' ', v_title, v_message, v_sms), now()) THEN
+            RETURN private.campaign_refusal('PERSONAL_DATA',
+                'Le message cite le nom d''un de vos clients : retirez-le. Un message ne nomme jamais une autre personne.');
+        END IF;
     END IF;
 
     IF v_id IS NULL THEN
@@ -737,6 +786,10 @@ BEGIN
                             to_char((v_week.oldest + interval '7 days') AT TIME ZONE 'Africa/Dakar', 'DD/MM/YYYY à HH24:MI')) END);
         END IF;
         v_quota := COALESCE((SELECT q.sms_monthly FROM public.campaign_partner_quotas q WHERE q.partner_id = c.partner_id), 0);
+        IF private.campaign_names_client(c.partner_id, concat_ws(' ', c.title, c.message, c.sms_text), v_now) THEN
+            RETURN private.campaign_refusal('PERSONAL_DATA',
+                'Le message cite le nom d''un de vos clients : retirez-le. Un message ne nomme jamais une autre personne.');
+        END IF;
     END IF;
 
     -- Une confirmation à la fois par budget (Event Village, ou un organisateur) : deux confirmations simultanées ne dépassent

@@ -70,6 +70,8 @@ const PUBLIC_API_PATTERNS: readonly RegExp[] = [
     /^\/api\/restaurants\/[^/]+\/(tables|menu)$/,
     // Lot 11b : fiche, créneaux, plan de salle et devis d'un établissement public (GET seulement côté route)
     /^\/api\/tables\/[0-9a-f-]{36}(\/(slots|floor|quote))?$/,
+    // Lot 13f-1 : désabonnement d'une campagne en un clic, sans connexion (code signé de 10 caractères ; POST seulement)
+    /^\/api\/d\/[A-Za-z0-9]{10}$/,
 ];
 
 const PUBLIC_EXACT_ROUTES = [
@@ -202,6 +204,8 @@ export async function middleware(req: NextRequest) {
         // session (renvoi vers la connexion, puis retour)
         pathname.startsWith('/tables/') ||
         pathname.startsWith('/t/') ||
+        // Lot 13f-1 : page du lien de désabonnement d'une campagne (/d/<code>), sans connexion
+        pathname.startsWith('/d/') ||
         // Lot « Légal A » : versions publiées des textes légaux (/conditions/versions, /conditions/versions/1.0…)
         pathname.startsWith('/conditions/') ||
         pathname.startsWith('/confidentialite/') ||

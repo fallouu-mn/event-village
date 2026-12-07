@@ -37,10 +37,11 @@ import { formatDate, formatDateTime, formatFcfa, formatInteger, formatTime } fro
 import { internalActionUrl } from './action-url';
 import { PERMISSION_LABELS } from '@/lib/admin/permission-labels';
 import type {
-    AdminPermission, Audience, Channel, EmailSyncType, Family, NightPolicy, NotificationType, SuspendedPolicy, SyncType, TemplateData, Topic,
+    AdminPermission, Audience, CampaignData, Channel, EmailSyncType, Family, NightPolicy, NotificationType, SuspendedPolicy, SyncType, TemplateData, Topic,
 } from './catalog-types';
 import { emailHeaders, emailLayout, type EmailFact, type EmailList } from './email-layout';
 import { smsAmount, smsDateTime, smsDay, smsSegments, smsShortDateTime, smsTime, smsVar, type SmsMeasure } from './sms-format';
+import { campaignSms, STOP_CODE_RE, stopLink } from '@/lib/campaigns/sms';
 
 export type { Channel, EmailSyncType, NotificationType, SyncType, TemplateData } from './catalog-types';
 
@@ -401,6 +402,68 @@ const SAMPLE_ID = {
     otherEvent: '0d8b6f4a-2c1e-4a9d-b7f5-3e1c9a7d5b93',
     invitation: 'b2d4f6a8-0c1e-4b3d-9f5a-7c9e1b3d5f04',
 };
+
+// ── Lot 13f-1 : campagnes ──────────────────────────────────────────────────
+
+function campaignStopCode(d: object): string {
+    const v = text(d, 'stop_code');
+    if (!STOP_CODE_RE.test(v)) throw new TemplateDataError('stop_code', 'n’est pas un code de désabonnement');
+    return v;
+}
+
+/** Paragraphes du message (lignes vides ou retours à la ligne). */
+function campaignParagraphs(message: string): string[] {
+    return message.split(/\n+/).map((p) => p.trim()).filter(Boolean);
+}
+
+/** Texte de la cloche : « <émetteur> : <message> », paragraphes séparés par une ligne vide (repris tel quel dans l'e-mail). */
+function campaignContent(d: object): string {
+    return `${text(d, 'sender')} : ${campaignParagraphs(text(d, 'message')).join('\n\n')}`;
+}
+
+const CAMPAIGN_SAMPLE: CampaignData = {
+    campaign_id: SAMPLE_ID.promotion,
+    kind: 'EV',
+    sender: 'Event Village Promotion',
+    title: 'Les soirées de décembre sont ouvertes',
+    message: 'Concerts, galas et dîners : les billets de décembre sont en vente. Réservez tôt, les places partent vite.\nÀ très vite sur Event Village.',
+    stop_code: 'Xy7Kp2Qa9Z',
+    sms_text: 'Les billets des soirees de decembre sont en vente. Reservez vite sur Event Village !',
+};
+
+function defineCampaign<T extends 'CAMPAIGN_EV' | 'CAMPAIGN_PARTNER'>(
+    type: T, label: string, topic: 'EV_NEWS' | 'PARTNER_NEWS', audience: Audience, inAppType: string,
+): NotificationTemplate<TemplateData[T]> {
+    const tpl = define(type, {
+        label, family: 'OPTIONAL', topic, channels: ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], audience, suspendedPolicy: 'BLOCK',
+        inAppType, link: () => '/notifications',
+        inApp: (d) => ({ title: text(d, 'title'), content: campaignContent(d) }),
+        push: (d) => ({ title: text(d, 'title'), body: pushBody(campaignContent(d)) }),
+        sms: (d, ctx) => campaignSms(text(d, 'sender'), text(d, 'sms_text'), ctx.appUrl, campaignStopCode(d)),
+        sample: (type === 'CAMPAIGN_PARTNER'
+            ? { ...CAMPAIGN_SAMPLE, kind: 'PARTNER', sender: 'Teranga Productions', partner_id: SAMPLE_ID.partner }
+            : CAMPAIGN_SAMPLE) as TemplateData[T],
+    });
+    // E-mail propre (règle G.51 : le texte de la cloche, un bouton vers l'application) : émetteur nommé, message en
+    // paragraphes, lien de désabonnement en un clic (jamais la page des préférences, qui demande la connexion)
+    tpl.email = (d, ctx) => {
+        const sender = text(d, 'sender');
+        const title = text(d, 'title');
+        const footnote = type === 'CAMPAIGN_PARTNER'
+            ? `Message de ${sender}, organisateur sur Event Village. Vous le recevez parce que vous avez acheté chez lui et accepté les messages facultatifs.`
+            : `Message de ${sender}. Vous le recevez parce que vous avez accepté les messages facultatifs d’Event Village.`;
+        const { html, text: plain } = emailLayout({
+            appUrl: ctx.appUrl,
+            heading: title,
+            paragraphs: campaignParagraphs(campaignContent(d)),
+            cta: { label: 'Ouvrir Event Village', path: '/notifications' },
+            footnote,
+            unsubscribeLink: stopLink(ctx.appUrl, campaignStopCode(d)),
+        });
+        return { subject: `${title} — ${sender}`, html, text: plain };
+    };
+    return tpl;
+}
 
 /** Lot 10a : données d'exemple d'une réservation de salle (rendu des modèles et tests). */
 const HALL_SAMPLE_DATA = { reservation_id: SAMPLE_ID.reservation, hall_id: SAMPLE_ID.reservation, hall_name: 'Salle des fêtes de Ngor', start_date: '2026-12-05', end_date: '2026-12-06', mode: 'JOUR', total_amount: 420000, paid_amount: 126000 } as const;
@@ -1462,6 +1525,11 @@ const CATALOG = {
         }),
         sample: { ...SAMPLE_EVENT },
     }),
+    // Lot 13f-1 : message d'une campagne (Event Village ou un organisateur), préparé par public.campaign_tick. Famille
+    // facultative (sujets EV_NEWS et PARTNER_NEWS) : chaque canal ne part qu'aux personnes qui l'acceptent ; e-mail et SMS
+    // portent le lien de désabonnement en un clic, sans connexion (/d/<code>) ; jamais de donnée d'une autre personne.
+    CAMPAIGN_EV: defineCampaign('CAMPAIGN_EV', 'Campagne d’Event Village', 'EV_NEWS', 'ANY', 'COMMUNICATION'),
+    CAMPAIGN_PARTNER: defineCampaign('CAMPAIGN_PARTNER', 'Campagne d’un organisateur', 'PARTNER_NEWS', 'CLIENT', 'PARTNER_MESSAGE'),
     PAYMENT_SUCCESS: define('PAYMENT_SUCCESS', {
         // Avis phase 2 (2a, B5) : + SMS (abonnement : un seul SMS, celui du paiement, pas celui de SUBSCRIPTION_ACTIVATED ;
         // « confirmé » plutôt que « reçu » : le « ç » est hors GSM-7 et ferait passer le SMS en deux segments)

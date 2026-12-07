@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS public.campaign_settings (
     batch_per_minute     integer NOT NULL DEFAULT 100,
     partner_weekly_limit integer NOT NULL DEFAULT 1,
     banned_words         text[] NOT NULL DEFAULT ARRAY['arnaque', 'escroc', 'connard', 'salope', 'encule', 'terroriste', 'hack',
-                             'piratage', 'fake', 'voler', 'putain', 'merde', 'pute', 'batard', 'enfoire', 'nique'],
+                             'piratage', 'fake', 'voler', 'putain', 'merde', 'pute', 'batard', 'enfoire'],
     allowed_domains      text[] NOT NULL DEFAULT ARRAY['eventvillage.sn'],
     updated_at           timestamptz NOT NULL DEFAULT now(),
     updated_by           uuid REFERENCES public.users(id) ON DELETE SET NULL,

@@ -38,6 +38,10 @@ import { isAllowedPushEndpoint } from '@/lib/push/endpoints';
 import { classifySmsResult, mTargetService, type MTargetSendResult } from '@/lib/sms/mtarget.service';
 import { demoBlockedKeys, demoGuardActive, type DemoProbe } from '@/lib/notifications/demo-guard';
 import { getServiceRoleClient } from '@/lib/supabase/server';
+import { STOP_CODE_RE } from '@/lib/campaigns/sms';
+
+/** Lot 13f-1 : types des messages de campagne (règle SMS propre, en-têtes de désabonnement en un clic). */
+const CAMPAIGN_TYPES: ReadonlySet<string> = new Set(['CAMPAIGN_EV', 'CAMPAIGN_PARTNER']);
 
 // ── Contrat public (E4) ─────────────────────────────────────────────────────
 
@@ -311,6 +315,8 @@ async function deliverSms(item: ClaimedItem, data: Record<string, unknown>, ctx:
             actorId: smsActorLimited(item) ? item.actor_id ?? undefined : undefined,
             shiftId: item.shift_id ?? undefined,
             family: item.family,
+            // Lot 13f-1 : SMS de campagne, hors plafond global (budget mensuel propre, contrôlé à la confirmation)
+            campaign: CAMPAIGN_TYPES.has(item.type),
         });
     } catch (err) {
         // L'issue d'un envoi interrompu par une exception est inconnue : jamais de second envoi.
@@ -359,7 +365,12 @@ async function deliverEmail(item: ClaimedItem, data: Record<string, unknown>, ct
         return templateFailure(item, err);
     }
     const headers: Record<string, string> = {};
-    if (item.family === 'OPTIONAL' && item.topic) {
+    const stopCode = CAMPAIGN_TYPES.has(item.type) ? data.stop_code : undefined;
+    if (typeof stopCode === 'string' && STOP_CODE_RE.test(stopCode)) {
+        // Lot 13f-1 : désabonnement en un clic depuis la messagerie (RFC 8058), sans connexion
+        headers['List-Unsubscribe'] = `<${ctx.appUrl}/api/d/${stopCode}>`;
+        headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
+    } else if (item.family === 'OPTIONAL' && item.topic) {
         headers['List-Unsubscribe'] = `<${ctx.appUrl}/profile/notifications?topic=${encodeURIComponent(item.topic)}>`;
     }
     type SendPayload = Parameters<typeof EmailService.send>[0] & { text?: string; headers?: Record<string, string>; idempotencyKey?: string };
@@ -605,6 +616,20 @@ export async function dispatchNotifications(opts: DispatchOptions = {}): Promise
     // Correctifs de la contre-vérification de la finition 2a (T4) : les avis de lieu retenus par la cadence (un par heure
     // glissante) sont mis en file à l'heure dite, avant la réservation, et partent dans ce même passage. Un passage limité
     // à des lignes précises (onlyIds) n'en libère aucun ; limité à des événements, seulement les leurs.
+    // Lot 13f-1 : campagnes — programmées qui démarrent, paquet suivant mis en file (rythme réglé, plage d'envoi). Jamais
+    // pour un passage limité (lignes ou événements précis). Une erreur ici ne bloque jamais les avis de service : elle est
+    // journalisée et le passage continue.
+    if (!opts.onlyIds && !opts.onlyEventIds) {
+        try {
+            const { data: tickData, error: tickErr } = await supabase.rpc('campaign_tick', { p: nowIso ? { now: nowIso } : {} });
+            if (tickErr) throw new Error(`${tickErr.code} ${tickErr.message}`);
+            const tick = tickData as { ok?: boolean; code?: string } | null;
+            if (!tick || tick.ok !== true) throw new Error(tick?.code ?? 'réponse vide');
+        } catch (err) {
+            console.error('[notifications] campaign_tick : campagnes non avancées à ce passage :', errorText(err));
+        }
+    }
+
     if (!opts.onlyIds) {
         const releaseArgs: Record<string, unknown> = {};
         if (nowIso) releaseArgs.now = nowIso;

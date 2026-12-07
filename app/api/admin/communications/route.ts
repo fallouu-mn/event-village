@@ -1,143 +1,68 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { apiFailure } from '@/lib/api/public-error';
+import { z } from 'zod';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
+import { PublicError } from '@/lib/api/public-error';
+import {
+    AudienceSchema, campaignFailure, campaignRpc, channelsField, checkCampaignText, moderationRules, NO_STORE, readCampaignBody, textFields, UUID_RE,
+} from '@/lib/campaigns/server';
 import { getServiceRoleClient } from '@/lib/supabase/server';
-import { AdminService } from '@/lib/admin/admin.service';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * GET /api/admin/communications
- * Récupère l'historique des campagnes de communication (§121-§126)
+ * Lot 13f-1 — campagnes d'Event Village (cahier § 120-126), administrateurs qui gèrent les communications
+ * (communications.manage) et super-administrateur.
+ *
+ * GET : campagnes d'Event Village (états, prévus, envoyés, échoués, désabonnements), jamais la liste des destinataires.
+ * POST : brouillon (création, ou modification avec campaign_id) : titre, message, texte du SMS (si SMS), canaux, émetteur,
+ *   destinataires et filtres. Modération (mots interdits, liens hors des domaines autorisés) et SMS d'un seul segment
+ *   contrôlés ici ; la base revérifie le compte, l'émetteur, les longueurs, puis enregistre et journalise
+ *   (public.campaign_save). Aucun envoi ici : l'envoi se confirme par POST /api/admin/communications/<id>/confirmer.
  */
+
+const SaveSchema = z.object({
+    campaign_id: z.string().regex(UUID_RE, 'Campagne inconnue.').optional(),
+    ...textFields,
+    channels: channelsField,
+    sender_id: z.string({ message: 'Choisissez un émetteur.' }).regex(UUID_RE, 'Choisissez un émetteur de la liste.'),
+    audience: AudienceSchema,
+}).strict();
+
 export async function GET(req: NextRequest) {
     const auth = await verifyAdminAuth(req, { requiredPermission: 'communications.manage' });
     if (!auth.authorized) return auth.errorResponse!;
-
-    const supabase = getServiceRoleClient();
-    const { data: campaigns, error } = await supabase
-        .from('campaigns')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-    if (error) {
-        return apiFailure('GET /api/admin/communications', error, { message: 'Campagnes momentanément indisponibles.', code: 'CAMPAIGNS_UNAVAILABLE' });
+    try {
+        const list = await campaignRpc<{ campaigns: unknown[] }>('campaign_list', { actor_id: auth.user!.id, scope: 'EV' });
+        return NextResponse.json({ success: true, campaigns: list.campaigns }, { headers: NO_STORE });
+    } catch (err) {
+        return campaignFailure('GET /api/admin/communications', err, { message: 'Campagnes momentanément indisponibles.', code: 'CAMPAIGNS_UNAVAILABLE' });
     }
-
-    return NextResponse.json({
-        success: true,
-        campaigns: campaigns || [],
-    });
 }
 
-/**
- * POST /api/admin/communications
- * Crée une campagne en brouillon, avec modération de contenu obligatoire (§121-§126). Lot 6 : l'envoi
- * immédiat est désactivé (décision 43) ; la réponse le dit (`sendingDisabled: true`).
- */
 export async function POST(req: NextRequest) {
     const auth = await verifyAdminAuth(req, { requiredPermission: 'communications.manage' });
     if (!auth.authorized) return auth.errorResponse!;
-
     try {
-        let body: {
-            title: string;
-            message: string;
-            senderProfile: string;
-            targetAudience: string;
-            channels: string[];
-            sendNow?: boolean;
-        };
-
-        try {
-            body = await req.json();
-        } catch {
-            return NextResponse.json({ error: 'Demande illisible. Rechargez la page, puis réessayez.' }, { status: 400 });
-        }
-
-        const { title, message, senderProfile, targetAudience, channels, sendNow } = body;
-
-        if (!title || !message) {
-            return NextResponse.json({ error: 'Titre et message requis.' }, { status: 400 });
-        }
-
-        // 1. Modération stricte du contenu (§121)
-        const moderation = AdminService.moderateContent(message + ' ' + title);
-        if (!moderation.isClean) {
-            return NextResponse.json(
-                {
-                    error: `Le message contient des termes interdits ou offensants : ${moderation.flaggedWords.join(', ')}`,
-                    flaggedWords: moderation.flaggedWords,
-                },
-                { status: 400 }
-            );
-        }
-
-        const supabase = getServiceRoleClient();
-
-        // 2. Ciblage des destinataires réels. Lot 9 (A34) : une panne de lecture n'est pas une liste vide.
-        // Lot « Légal B » (G17, Q19) : seuls les comptes ACTIF qui ont accepté les avis facultatifs (users.optional_consent_at)
-        // sont comptés ; pour les partenaires, l'accord du compte du gérant. L'envoi reste coupé (brouillon seulement).
-        const recipients = targetAudience === 'ALL_PARTNERS'
-            ? await supabase.from('partners').select('phone, users!partners_user_id_fkey!inner(status, optional_consent_at)').not('phone', 'is', null)
-                .eq('users.status', 'ACTIF').not('users.optional_consent_at', 'is', null)
-            : targetAudience === 'AMBASSADORS'
-                ? await supabase.from('users').select('phone').eq('referral_status', 'AMBASSADEUR').eq('status', 'ACTIF').not('optional_consent_at', 'is', null)
-                : await supabase.from('users').select('phone').not('phone', 'is', null).eq('status', 'ACTIF').not('optional_consent_at', 'is', null);
-
-        if (recipients.error) {
-            return apiFailure('POST /api/admin/communications, destinataires', recipients.error, { message: 'Destinataires momentanément indisponibles.', code: 'RECIPIENTS_UNAVAILABLE' });
-        }
-
-        // Dédoublonnage
-        const targetPhones = Array.from(new Set((recipients.data ?? []).map((r) => r.phone!).filter(Boolean)));
-
-        // 3. Enregistrement de la campagne, toujours en brouillon. Lot 6 (décision 43, confirmée par
-        //    l'utilisateur) : l'envoi immédiat est désactivé (marketing hors périmètre : ni préférences,
-        //    ni désabonnement, ni plafond dédié) ; aucun SMS ne part d'ici. `sendNow` est ignoré.
-        const { data: campaignRow, error: campErr } = await supabase
-            .from('campaigns')
-            .insert({
-                title: title.trim(),
-                message: message.trim(),
-                sender_profile: senderProfile || 'Event Village Info',
-                target_audience: targetAudience || 'ALL_CLIENTS',
-                channels: channels || ['SMS'],
-                status: 'DRAFT',
-                recipient_count: targetPhones.length,
-                delivered_count: 0,
-                created_by: auth.user!.id,
-                sent_at: null,
-            })
-            .select()
-            .single();
-
-        if (campErr || !campaignRow) {
-            console.error('[API admin/communications POST] enregistrement de la campagne :', campErr?.message ?? 'réponse vide');
-            return NextResponse.json({ error: 'Enregistrement de la campagne impossible.', code: 'CAMPAIGN_SAVE_FAILED' }, { status: 500 });
-        }
-
-        // 4. Journal d'Audit
-        await AdminService.logAudit({
-            userId: auth.user!.id,
-            userRole: auth.user!.role,
-            action: 'SAVE_COMMUNICATION_DRAFT',
-            objectType: 'campaigns',
-            objectId: campaignRow.id,
-            newValue: { title, targetAudience, channels, recipient_count: targetPhones.length, send_now_requested: sendNow === true },
+        const body = await readCampaignBody(req, SaveSchema);
+        const { data: sender, error: senderErr } = await getServiceRoleClient()
+            .from('campaign_senders').select('name, hidden').eq('id', body.sender_id).maybeSingle();
+        if (senderErr) throw new Error(`émetteur : ${senderErr.message}`);
+        if (!sender || sender.hidden) throw new PublicError('Choisissez un émetteur de la liste.', 'INVALID_SENDER', 400);
+        const rules = await moderationRules();
+        const { smsText } = checkCampaignText(body, String(sender.name), rules);
+        const saved = await campaignRpc<{ campaign_id: string; status: string }>('campaign_save', {
+            actor_id: auth.user!.id,
+            kind: 'EV',
+            ...(body.campaign_id ? { campaign_id: body.campaign_id } : {}),
+            title: body.title,
+            message: body.message,
+            sms_text: smsText,
+            channels: body.channels,
+            sender_id: body.sender_id,
+            audience: body.audience,
         });
-
-        return NextResponse.json({
-            success: true,
-            campaign: campaignRow,
-            campaignId: campaignRow.id,
-            deliveredCount: 0,
-            recipientCount: targetPhones.length,
-            sendingDisabled: true,
-            message: "L'envoi immédiat des campagnes est désactivé : il sera repris avec le lot des communications.",
-        });
-    } catch (err: unknown) {
-        console.error('[API admin/communications POST]', err instanceof Error ? err.message : String(err));
-        return NextResponse.json({ error: 'Enregistrement de la campagne momentanément impossible.', code: 'CAMPAIGN_SAVE_FAILED' }, { status: 500 });
+        return NextResponse.json({ success: true, campaign_id: saved.campaign_id, status: saved.status }, { headers: NO_STORE });
+    } catch (err) {
+        return campaignFailure('POST /api/admin/communications', err, { message: 'Enregistrement de la campagne momentanément impossible.', code: 'CAMPAIGN_SAVE_FAILED' });
     }
 }
