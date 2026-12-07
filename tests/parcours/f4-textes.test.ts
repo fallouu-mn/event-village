@@ -37,6 +37,12 @@ function assertOneSegment(label: string, text: string): void {
     const bad = [...text].filter((c) => !GSM_BASIC.has(c));
     assert.deepEqual(bad, [], `${label} : caractères hors GSM-7 ${JSON.stringify(bad)} dans « ${text} »`);
     assert.ok(text.length <= 160, `${label} : ${text.length} caractères (> 160) : « ${text} »`);
+    // Lot 13f-1 (test modifié, signalé au rapport) : un SMS de campagne commence par son émetteur (« Event Village Info : »,
+    // nom de l'organisateur), réglé par le super-administrateur ou tiré de la fiche, et finit par son lien d'arrêt
+    if (/^CAMPAIGN_(EV|PARTNER) /.test(label)) {
+        assert.match(text, /^[^:\n]{1,30} : .+ STOP https:\/\/app\.eventvillage\.sn\/d\/[A-Za-z0-9]{10}$/, `${label} : émetteur ou lien d'arrêt absent`);
+        return;
+    }
     assert.ok(text.startsWith('Event Village : '), `${label} : préfixe absent`);
 }
 

@@ -298,6 +298,8 @@ const PUBLIQUES: Array<Omit<ResponsivePage, 'groupe'>> = [
         id: 'fiche-introuvable', titre: 'Événement introuvable', role: 'anonyme', path: () => '/events/00000000-0000-4000-8000-000000000404',
         expectStatus: 404, allowFailures: [/\/api\/events\/[0-9a-f-]{36}(\?.*)?$/, /\/events\/[0-9a-f-]{36}$/],
     }),
+    // Lot 13f-1 : désabonnement en un clic depuis un message de campagne (lien inconnu ici : la page dit qu'il n'est plus valable)
+    P({ id: 'desabonnement', titre: 'Désabonnement en un clic', role: 'anonyme', path: () => '/d/Ab3De6Gh9K', allowFailures: [/\/api\/d\/[A-Za-z0-9]{10}$/] }),
     P({ id: 'connexion', titre: 'Connexion', role: 'anonyme', path: () => '/login' }),
     P({ id: 'inscription', titre: 'Inscription', role: 'anonyme', path: () => '/register' }),
     P({ id: 'mot-de-passe-oublie', titre: 'Mot de passe oublié', role: 'anonyme', path: () => '/forgot-password' }),
@@ -375,6 +377,8 @@ const ORGANISATRICE: Array<Omit<ResponsivePage, 'groupe'>> = [
     P({ id: 'org-retrait-plus-disponible', titre: 'Retrait plus disponible (finances, arrivée d’un avis)', role: 'organisateur', path: () => `/partner/finance/retraits/${OBJET_ABSENT}`, ready: pagePlusDisponible }),
     P({ id: 'org-portefeuille', titre: 'Portefeuille', role: 'organisateur', path: () => '/wallet' }),
     P({ id: 'org-statistiques', titre: 'Statistiques de ventes', role: 'organisateur', path: () => '/partner/stats' }),
+    // Lot 13f-1 : écrire à ses clients (nombre atteint, messages envoyés)
+    P({ id: 'org-campagnes', titre: 'Écrire à mes clients', role: 'organisateur', path: () => '/partner/campagnes' }),
     P({ id: 'org-calendrier', titre: 'Calendrier', role: 'organisateur', path: () => '/partner/calendar' }),
     P({ id: 'org-profil', titre: 'Profil de l’organisatrice', role: 'organisateur', path: () => '/partner/profile' }),
     P({ id: 'org-abonnement', titre: 'Abonnement', role: 'organisateur', path: () => '/partner/subscription' }),
@@ -500,6 +504,7 @@ export const RESPONSIVE_EXCLUSIONS: Readonly<Record<string, string>> = {
     '/partner/orders/livreurs': 'livreurs de la partenaire : contrôlés et capturés par e2e/lot12c.responsive.spec.ts',
     '/restaurants/[id]/tables': 'tables : redirection vers la fiche de l’établissement (/tables/<id>) ou la recherche (/tables), lot 11b',
     '/t/[code]': 'tables : lien court des SMS, redirection vers la réservation (client ou établissement), lot 11b',
+    '/d/[code]': 'arrêt en un clic des messages de campagne (lot 13f-1) : contrôlé par l’entrée « desabonnement » à l’adresse /d/Ab3De6Gh9K (un code signé, pas un identifiant)',
     '/s': 'lien court « STOP » des SMS facultatifs : redirection vers le réglage des avis du profil, lot « Légal B »',
     // Lot 12d : espace du livreur derrière l'interrupteur des commandes et fiche d'une commande de l'administration,
     // contrôlés (390 et 1 440 px, 0 défaut bloquant) et capturés en clair et en sombre par e2e/lot12d.responsive.spec.ts,
