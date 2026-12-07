@@ -27,6 +27,7 @@ import { buyConfirmed, createPartnerEvent, newPartner, type TestPartner } from '
 import { newBuyer, service, type Buyer } from './paiement-helpers';
 import { addMinutes, dakarAt, dakarDay, dispatchAt, newAdmin, smsMark, smsTo } from './notif-helpers';
 import { callRoute, confirmIdentity, show } from './f3d-helpers';
+import { writeLocal } from '../helpers/db';
 
 type Row = Record<string, unknown>;
 type Admin = Awaited<ReturnType<typeof newAdmin>>;
@@ -129,13 +130,25 @@ async function partnerLaunch(partner: TestPartner, id: string): Promise<Row> {
     return rpc('campaign_confirm', { actor_id: partner.userId, campaign_id: id, mode: 'NOW', now: NOON.toISOString() });
 }
 
+/**
+ * Réglages et brouillons préparés par la connexion directe de la base locale : le rôle de service ne fait que lire ces tables
+ * (les écritures passent par les fonctions du lot, réglages par campaign_settings_set : super-administrateur, motif, journal).
+ */
+async function setSettings(patch: Row): Promise<void> {
+    const keys = Object.keys(patch);
+    await writeLocal((db) => db.query(`UPDATE public.campaign_settings SET ${keys.map((k, i) => `${k} = $${i + 1}`).join(', ')} WHERE id`, keys.map((k) => patch[k])));
+}
+
+async function dropDraft(id: string): Promise<void> {
+    await writeLocal((db) => db.query(`DELETE FROM public.campaigns WHERE id = $1 AND status = 'DRAFT'`, [id]));
+}
+
 before(async () => {
     const { data: s, error } = await service.from('campaign_settings').select('*').eq('id', true).single();
     assert.equal(error, null, `réglages : ${error?.message}`);
     settingsAtStart = s as Row;
     // Plage par défaut du lot (9 h - 20 h) pour toute la suite ; remise à l'état de départ après
-    const { error: wErr } = await service.from('campaign_settings').update({ window_start: 9, window_end: 20, partner_weekly_limit: 1 }).eq('id', true);
-    assert.equal(wErr, null, `plage : ${wErr?.message}`);
+    await setSettings({ window_start: 9, window_end: 20, partner_weekly_limit: 1 });
     boss = await newAdmin('l13f1-boss', [], { role: 'SUPERADMIN' });
     manager = await newAdmin('l13f1-com', ['communications.manage']);
     stranger = await newAdmin('l13f1-sans', []);
@@ -158,8 +171,7 @@ before(async () => {
 
 after(async () => {
     const keep = ['window_start', 'window_end', 'sms_unit_cost', 'sms_monthly_budget', 'batch_per_minute', 'partner_weekly_limit', 'banned_words', 'allowed_domains'];
-    const { error } = await service.from('campaign_settings').update(Object.fromEntries(keep.map((k) => [k, settingsAtStart[k]]))).eq('id', true);
-    assert.equal(error, null, `réglages remis : ${error?.message}`);
+    await setSettings(Object.fromEntries(keep.map((k) => [k, settingsAtStart[k]])));
     // Aucune campagne de la suite ne reste en cours (elle serait reprise par l'envoyeur des autres suites)
     const { data } = await service.from('campaigns').select('id, created_by').in('created_by', [boss.userId, p1.userId, p2.userId]).in('status', ['RUNNING', 'SCHEDULED', 'PAUSED']);
     for (const c of (data ?? []) as Row[]) {
@@ -281,7 +293,7 @@ describe('C — plage d’envoi réglée par le super-administrateur (7 h - 22 h
         assert.equal(early.code, 'OUTSIDE_WINDOW');
         assert.equal((await campaign(id)).status, 'DRAFT');
         assert.equal((await recipients(id)).length, 0, 'rien n’est figé');
-        await service.from('campaigns').delete().eq('id', id);
+        await dropDraft(id);
     });
 
     test('hors de la plage : rien en file ; message en file retenu au moment d’envoyer puis repris', async () => {
@@ -314,8 +326,7 @@ describe('D, E — budget des SMS, quota des organisateurs, modération', () => 
         await confirmIdentity(boss);
         const g = await callRoute('../../app/api/admin/communications/reglages/route', 'GET', '/api/admin/communications/reglages', boss.accessToken);
         const used = Number(((g.body.usage as Row) ?? {}).cost ?? 0);
-        const { error } = await service.from('campaign_settings').update({ sms_monthly_budget: used + unit / 2 }).eq('id', true);
-        assert.equal(error, null, error?.message);
+        await setSettings({ sms_monthly_budget: used + unit / 2 });
         try {
             const id = await adminDraft({ title: 'Annonce par SMS', message: 'Une annonce importante par SMS.', channels: ['SMS'], sms_text: 'Annonce importante',
                 audience: { type: 'CLIENTS', cities: [cityD] } });
@@ -325,7 +336,7 @@ describe('D, E — budget des SMS, quota des organisateurs, modération', () => 
             assert.equal((await campaign(id)).status, 'DRAFT');
             assert.equal((await recipients(id)).length, 0);
         } finally {
-            await service.from('campaign_settings').update({ sms_monthly_budget: settingsAtStart.sms_monthly_budget }).eq('id', true);
+            await setSettings({ sms_monthly_budget: settingsAtStart.sms_monthly_budget });
         }
     });
 
@@ -339,7 +350,7 @@ describe('D, E — budget des SMS, quota des organisateurs, modération', () => 
         const r = await partnerLaunch(p2, id);
         assert.equal(r.code, 'SMS_QUOTA_EXCEEDED', JSON.stringify(r));
         assert.equal((await recipients(id)).length, 0);
-        await service.from('campaigns').delete().eq('id', id);
+        await dropDraft(id);
         await grantQuota(p2.partnerId, 0);
     });
 

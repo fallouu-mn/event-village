@@ -76,7 +76,7 @@ type Audience = RegistryRow['audience'];
 const ess = (type: string, channels: Ch[], audience: Audience, sus: 'A' | 'B', perm: string | null = null): RegistryRow => ({
     type, family: 'ESSENTIAL', topic: null, channels, audience, suspended_policy: sus === 'A' ? 'ALLOW' : 'BLOCK', sync_only: false, admin_permission: perm,
 });
-const opt = (type: string, topic: 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | 'FAVORITES', channels: Ch[], audience: Audience): RegistryRow => ({
+const opt = (type: string, topic: 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | 'FAVORITES' | 'EV_NEWS' | 'PARTNER_NEWS', channels: Ch[], audience: Audience): RegistryRow => ({
     type, family: 'OPTIONAL', topic, channels, audience, suspended_policy: 'BLOCK', sync_only: false, admin_permission: null,
 });
 const sync = (type: string): RegistryRow => ({
@@ -360,6 +360,9 @@ const EXPECTED_REGISTRY: RegistryRow[] = [
     // Lot « theme/animation » (migration 20270205000001) : rappels des favoris, cloche et notification du téléphone (ajout signalé)
     opt('FAVORITE_TOMORROW', 'FAVORITES', [I, P], 'CLIENT'),
     opt('FAVORITE_FEW_LEFT', 'FAVORITES', [I, P], 'CLIENT'),
+    // Lot 13f-1 (migration 20270212000001, ajout signalé au rapport) : messages de campagne, facultatifs, quatre canaux
+    opt('CAMPAIGN_EV', 'EV_NEWS', [I, S, M, P], 'ANY'),
+    opt('CAMPAIGN_PARTNER', 'PARTNER_NEWS', [I, S, M, P], 'CLIENT'),
     sync('OTP_ADMIN_PHONE'),
     sync('ORDER_HANDOVER_CODE'), // lot 12a (ajout signalé)
 ];

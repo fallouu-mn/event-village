@@ -62,6 +62,9 @@ const TOPIC_LABELS: Record<string, string> = {
     SALES_SUMMARY: 'Résumé du matin',
     // Lot « theme/animation » (ajout signalé au rapport) : un seul interrupteur
     FAVORITES: 'Rappels de mes favoris',
+    // Lot 13f-1 (ajout signalé au rapport) : campagnes d'Event Village et des organisateurs, canal par canal
+    EV_NEWS: "Nouveautés d'Event Village",
+    PARTNER_NEWS: 'Messages des organisateurs',
 };
 /** Lot « theme/animation » : sujet à un seul interrupteur (canal IN_APP servi seul, les quatre canaux suivent). */
 const SINGLE_SWITCH = { topic: 'FAVORITES', channel: 'IN_APP', label: 'Cloche et notification du téléphone' } as const;
@@ -247,7 +250,8 @@ describe('6.4 Préférences : lecture, défauts et indispensables (H1, H2)', () 
         const client = await newBuyer('pref-lecture', { optionalNotifications: false });
         const r = await getPrefs(client);
         const topics = topicsOf(r, 'GET client');
-        assert.deepEqual(Array.from(topics.keys()).sort(), ['AFTER_EVENT', 'EVENT_UPDATES', 'FAVORITES', 'REMINDERS'], 'sujets d’un client : rappels, changements et (finition 4, signalé) « Après l’événement » ; PRO_ACTIVITY et SALES_SUMMARY réservés aux partenaires');
+        // Lot 13f-1 (signalé au rapport) : EV_NEWS et PARTNER_NEWS en plus (campagnes)
+        assert.deepEqual(Array.from(topics.keys()).sort(), ['AFTER_EVENT', 'EVENT_UPDATES', 'EV_NEWS', 'FAVORITES', 'PARTNER_NEWS', 'REMINDERS'], 'sujets d’un client : rappels, changements et (finition 4, signalé) « Après l’événement » ; PRO_ACTIVITY et SALES_SUMMARY réservés aux partenaires');
         for (const t of Array.from(topics.values())) {
             assert.equal(norm(t.label), TOPIC_LABELS[t.topic], `libellé du sujet ${t.topic}`);
             assert.ok(t.description.trim().length > 0, `description du sujet ${t.topic}`);
@@ -271,7 +275,7 @@ describe('6.4 Préférences : lecture, défauts et indispensables (H1, H2)', () 
     test('partenaire : « Activité de vos ventes » en plus ; RPC notification_preferences_get : is_partner', async () => {
         const p = await newPartner('pref-partenaire');
         const topics = topicsOf(await getPrefs(p), 'GET partenaire');
-        assert.deepEqual(Array.from(topics.keys()).sort(), ['AFTER_EVENT', 'EVENT_UPDATES', 'FAVORITES', 'PRO_ACTIVITY', 'REMINDERS', 'SALES_SUMMARY'], 'sujets d’un partenaire (finition 4, signalé : « Après l’événement » et « Résumé du matin » en plus)');
+        assert.deepEqual(Array.from(topics.keys()).sort(), ['AFTER_EVENT', 'EVENT_UPDATES', 'EV_NEWS', 'FAVORITES', 'PARTNER_NEWS', 'PRO_ACTIVITY', 'REMINDERS', 'SALES_SUMMARY'], 'sujets d’un partenaire (finition 4, signalé : « Après l’événement » et « Résumé du matin » en plus ; lot 13f-1 : campagnes)');
         assert.equal(topics.get('PRO_ACTIVITY')?.label, TOPIC_LABELS.PRO_ACTIVITY);
 
         const forPartner = await service.rpc('notification_preferences_get', { p: { user_id: p.userId } });
