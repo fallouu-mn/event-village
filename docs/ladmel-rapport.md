@@ -23,4 +23,4 @@ Branche `securite/admin-email`, non fusionnée (feu vert de Fallou attendu). Mig
 **Runs** :
 - 1063 rouge, 10 suites : rétrogradation SUPERADMIN → ADMIN refusée à tort (corrigé), ordre des refus (corrigé), anciens tests, lecture trop longue ;
 - 1064 rouge, 2 suites, montage des tests seulement : `cvf1c-t1-promotion` (adresse marquée vérifiée pendant la transaction concurrente du test, attente jusqu'au délai) et `droits-admin-9bis` (l'adresse saisie à la création attend son lien dans `email_pending` : le montage fait ce que fait le lien). Les 79 autres suites sont vertes ;
-- 1065 : relance des deux suites, des gardes et des tests du lot.
+- 1065 vert : les 9 suites relancées (les deux du 1064, les gardes, les tests du lot) ; ligne du manifeste pour la fusion : `'20270213000001_ladmel_admin_email.sql': '6f1b28b6db221b066888a04a63b15f39fc594b07cfa5b21464797e1ccf51c947'`.
