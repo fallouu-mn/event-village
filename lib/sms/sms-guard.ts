@@ -66,7 +66,16 @@ export interface SmsContext {
      * des SMS optionnels (notif.sms_optional_daily_cap) est appliqué avant, à la réservation de la boîte d'envoi.
      */
     family?: 'ESSENTIAL' | 'OPTIONAL';
+    /**
+     * Lot 13f-1 : SMS d'une campagne (CAMPAIGN_EV, CAMPAIGN_PARTNER), posé par l'envoyeur. Son budget est mensuel et
+     * contrôlé à la confirmation de la campagne : il n'entre jamais dans le plafond global quotidien (il ne prend rien aux
+     * codes de connexion ni aux avis) et compte sur un compteur par numéro qui lui est propre.
+     */
+    campaign?: boolean;
 }
+
+/** Lot 13f-1 : SMS de campagne au plus par numéro et par jour (toutes campagnes confondues). */
+export const CAMPAIGN_SMS_PER_PHONE_DAY = 2;
 
 /** Réservation à usage unique, liée à un destinataire. */
 export class SmsReservation {
@@ -108,6 +117,8 @@ function rulesFor(recipient: string, ctx: SmsContext): QuotaRule[] {
         }
         return rules;
     }
+    // Lot 13f-1 : SMS de campagne, compteur par numéro propre, hors plafond global et hors parts des autres SMS
+    if (ctx.campaign) return [{ scope: 'sms_phone_campaign', bucket: recipient, windowSecs: DAY, max: CAMPAIGN_SMS_PER_PHONE_DAY }];
     // Même compteur global que l'OTP, plafonné plus bas : les non OTP s'arrêtent à la part qui leur
     // est ouverte, l'OTP continue jusqu'au plafond entier. Lot 7 (7.0 a) : un SMS indispensable (famille
     // ESSENTIAL du registre) n'est jamais refusé par un plafond journalier global ; il garde les limites

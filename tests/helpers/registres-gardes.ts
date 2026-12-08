@@ -113,6 +113,13 @@ export const REDEFINITIONS_ARGENT: readonly RedefinitionArgent[] = [
         raison: 'vente au guichet en espèces, Wave ou Orange Money directs : moyen contrôlé et écrit sur le paiement hors plateforme, seules les espèces entrent dans la caisse',
         rapport: 'docs/cdc-ajustements-rapport.md',
     },
+    // ── Lot 13f-1 (campagnes de messages) ──
+    {
+        fichier: '20270212000003_l13f1_recopies.sql',
+        fonction: 'public.notification_outbox_claim',
+        raison: 'les avis de service passent devant les messages de campagne ; une campagne est revérifiée au moment d’envoyer (annulée, en pause, hors plage, accord retiré, organisateur coupé) ; les SMS de campagne sortent du budget quotidien des SMS facultatifs ; aucune écriture d’argent ajoutée',
+        rapport: 'docs/lot13f1-rapport.md',
+    },
 ];
 
 export const ALTER_FUNCTIONS: readonly AlterDeclare[] = [];
@@ -270,6 +277,63 @@ export const TABLES_CLASSEES: readonly TableClassee[] = [
         argent: false,
         raison: 'rappels de la veille et de la fin déjà envoyés, pour ne jamais les envoyer deux fois ; aucun montant',
         rapport: R_13B,
+    },
+    // ── Lot 13f-1 (campagnes de messages) : aucune table d’argent ──
+    {
+        fichier: '20270212000001_l13f1_campagnes_schema.sql',
+        table: 'public.campaign_settings',
+        argent: false,
+        raison: 'réglages des campagnes (plage d’envoi, coût estimé d’un SMS et budget mensuel des SMS, rythme, limite hebdomadaire, modération) : estimations seulement, aucun paiement ni solde, rien n’est facturé au lot 13f-1',
+        rapport: 'docs/lot13f1-rapport.md',
+    },
+    {
+        fichier: '20270212000001_l13f1_campagnes_schema.sql',
+        table: 'public.campaign_senders',
+        argent: false,
+        raison: 'noms d’émetteur des campagnes d’Event Village (ajouter, renommer, masquer) ; aucun montant',
+        rapport: 'docs/lot13f1-rapport.md',
+    },
+    {
+        fichier: '20270212000001_l13f1_campagnes_schema.sql',
+        table: 'public.campaign_recipients',
+        argent: false,
+        raison: 'destinataires figés d’une campagne, un par canal, avec l’état d’envoi et le coût estimé du SMS (compteur du budget mensuel) ; aucun paiement ni solde',
+        rapport: 'docs/lot13f1-rapport.md',
+    },
+    {
+        fichier: '20270212000001_l13f1_campagnes_schema.sql',
+        table: 'private.campaign_stop_key',
+        argent: false,
+        raison: 'clé secrète qui signe les liens de désabonnement ; aucun montant',
+        rapport: 'docs/lot13f1-rapport.md',
+    },
+    {
+        fichier: '20270212000001_l13f1_campagnes_schema.sql',
+        table: 'public.campaign_stop_codes',
+        argent: false,
+        raison: 'codes courts des liens de désabonnement (un par personne et par portée : Event Village ou un organisateur) ; aucun montant',
+        rapport: 'docs/lot13f1-rapport.md',
+    },
+    {
+        fichier: '20270212000001_l13f1_campagnes_schema.sql',
+        table: 'public.campaign_partner_blocks',
+        argent: false,
+        raison: 'organisateurs dont une personne a coupé les messages ; aucun montant',
+        rapport: 'docs/lot13f1-rapport.md',
+    },
+    {
+        fichier: '20270212000001_l13f1_campagnes_schema.sql',
+        table: 'public.campaign_stop_events',
+        argent: false,
+        raison: 'journal des désabonnements et des retours en arrière (lien, portée, campagne, réglage d’avant) ; aucun montant',
+        rapport: 'docs/lot13f1-rapport.md',
+    },
+    {
+        fichier: '20270212000001_l13f1_campagnes_schema.sql',
+        table: 'public.campaign_partner_quotas',
+        argent: false,
+        raison: 'nombre de SMS par mois accordé à un organisateur par le super-administrateur (0 par défaut) ; un nombre de messages, aucun montant ni paiement',
+        rapport: 'docs/lot13f1-rapport.md',
     },
 ];
 

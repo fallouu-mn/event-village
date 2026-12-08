@@ -26,7 +26,7 @@
  */
 import { supportEmail } from '@/lib/support';
 
-export type EmailTopic = 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | 'FAVORITES';
+export type EmailTopic = 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | 'FAVORITES' | 'EV_NEWS' | 'PARTNER_NEWS';
 
 const ESCAPES: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' };
 
@@ -70,6 +70,11 @@ export interface EmailLayoutInput {
     footnote?: string;
     /** Sujet optionnel : ajoute le pied de désabonnement. */
     unsubscribeTopic?: EmailTopic | null;
+    /**
+     * Lot 13f-1 : lien de désabonnement en un clic, sans connexion (campagnes : <APP_URL>/d/<code>), à la place du lien
+     * vers la page des préférences.
+     */
+    unsubscribeLink?: string | null;
 }
 
 export interface EmailLayoutOutput { html: string; text: string }
@@ -134,7 +139,8 @@ function factsText(facts: readonly EmailFact[]): string[] {
 export function emailLayout(input: EmailLayoutInput): EmailLayoutOutput {
     const appUrl = input.appUrl.replace(/\/+$/, '');
     const ctaUrl = input.cta ? `${appUrl}${input.cta.path}` : null;
-    const unsubscribe = input.unsubscribeTopic ? unsubscribeUrl(appUrl, input.unsubscribeTopic) : null;
+    const unsubscribe = input.unsubscribeLink ? input.unsubscribeLink : input.unsubscribeTopic ? unsubscribeUrl(appUrl, input.unsubscribeTopic) : null;
+    const unsubscribeLabel = input.unsubscribeLink ? 'Ne plus recevoir ces messages, en un clic' : 'Ne plus recevoir ces emails';
     const facts = input.facts ?? [];
     const list = input.list && input.list.items.length > 0 ? input.list : null;
     const notice = input.notice ?? [];
@@ -157,7 +163,7 @@ export function emailLayout(input: EmailLayoutInput): EmailLayoutOutput {
         blocks.push(`<p class="ev-muted" style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#475569;">${escapeHtml(footnote)}</p>`);
     }
     const unsubscribeHtml = unsubscribe
-        ? `<p class="ev-muted" style="margin:12px 0 0;font-size:14px;line-height:1.6;color:#475569;">Ne plus recevoir ces emails : <a class="ev-link" href="${escapeHtml(unsubscribe)}" style="color:#C2410C;">${escapeHtml(unsubscribe)}</a></p>`
+        ? `<p class="ev-muted" style="margin:12px 0 0;font-size:14px;line-height:1.6;color:#475569;">${unsubscribeLabel} : <a class="ev-link" href="${escapeHtml(unsubscribe)}" style="color:#C2410C;">${escapeHtml(unsubscribe)}</a></p>`
         : '';
 
     const html = `<!DOCTYPE html>
@@ -203,6 +209,6 @@ export function emailLayout(input: EmailLayoutInput): EmailLayoutOutput {
     if (ctaUrl && input.cta) textLines.push(`${input.cta.label} : ${ctaUrl}`, '');
     if (footnote) textLines.push(footnote, '');
     textLines.push('—', `Message automatique d'Event Village, merci de ne pas y répondre. Support : ${support}`);
-    if (unsubscribe) textLines.push(`Ne plus recevoir ces emails : ${unsubscribe}`);
+    if (unsubscribe) textLines.push(`${unsubscribeLabel} : ${unsubscribe}`);
     return { html, text: textLines.join('\n') };
 }

@@ -119,6 +119,9 @@ export function partnerEventWrite(method: string, pathname: string): boolean {
         || path === '/api/partner/halls' || path.startsWith('/api/partner/halls/')
         || path === '/api/partner/venues' || path.startsWith('/api/partner/venues/')
         || path === '/api/partner/tables' || path.startsWith('/api/partner/tables/')
+        // Lot 13f-1 : une fiche SUSPENDU n'écrit plus à ses clients (brouillon, envoi, pause, annulation) ; la base refuse aussi
+        // (private.campaign_partner_of : fiche VALIDE seulement) et le super-administrateur garde la main sur ses campagnes
+        || path === '/api/partner/campagnes' || path.startsWith('/api/partner/campagnes/')
         // Lot 12a : commandes, produits, livreurs et réglages de vente d'un établissement (fiche SUSPENDU = lecture seule ;
         // les fonctions en base refusent aussi : order_partner_action, order_venue_settings_set, order_courier_*)
         || isOrderServiceWrite(path);

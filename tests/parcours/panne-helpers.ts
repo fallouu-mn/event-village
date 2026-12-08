@@ -48,6 +48,9 @@ export type Target = (url: URL, method: string) => boolean;
 export const table = (name: string, select?: (value: string) => boolean): Target => (url, method) =>
     method === 'GET' && url.pathname === `/rest/v1/${name}` && (!select || select(url.searchParams.get('select') ?? ''));
 
+/** Lot 13f-1 : appel d'une fonction de la base (POST /rest/v1/rpc/<nom>). */
+export const rpcCall = (name: string): Target => (url, method) => method === 'POST' && url.pathname === `/rest/v1/rpc/${name}`;
+
 /** GET sur `/rest/v1/<name>` filtré par `<column>=eq.<value>` : vise une lecture de la route, pas celle de la session. */
 export const tableWhere = (name: string, column: string, value: string): Target => (url, method) =>
     method === 'GET' && url.pathname === `/rest/v1/${name}` && url.searchParams.get(column) === `eq.${value}`;

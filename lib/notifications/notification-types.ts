@@ -66,6 +66,8 @@ export const NOTIFICATION_TYPE_META: Readonly<Record<string, NotificationTypeMet
     // Informations générales
     SYSTEM: { label: 'Information', category: 'info' },
     COMMUNICATION: { label: 'Message d’Event Village', category: 'info' },
+    // Lot 13f-1 : message de la campagne d'un organisateur
+    PARTNER_MESSAGE: { label: 'Message d’un organisateur', category: 'info' },
     // Lot 6 (contrat G1) : types in-app écrits par la boîte d'envoi (notification_outbox_mark)
     TICKET_TRANSFER: { label: 'Transfert de billet', category: 'ticket' },
     REMINDER: { label: 'Rappel', category: 'event' },

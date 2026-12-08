@@ -46,11 +46,15 @@ const WORST: Record<string, unknown> = {
 
 const OPTIONAL_SMS = ['EVENT_REACTIVATED_HOLDER', 'REMINDER_J1', 'REMINDER_H3', 'FIRST_TICKET_SOLD', 'CATEGORY_SOLD_OUT', 'EVENT_SOLD_OUT', 'TABLE_REMINDER',
     'EVENT_TABLE_SEATS_REMINDER', 'CONTROLLER_REMINDER', 'SALES_UPDATE_SMS', 'PARTNER_DAILY_SUMMARY', 'ENTRY_THANKS'];
+// Lot 13f-1 (test modifié, signalé au rapport) : les SMS de campagne sont facultatifs et portent leur propre moyen d'arrêt en un
+// clic, « STOP <adresse>/d/<code> » (désabonnement sans connexion), vérifié par tests/schema/l13f1-statique.test.ts
+const CAMPAIGN_SMS = ['CAMPAIGN_EV', 'CAMPAIGN_PARTNER'];
 
 describe('B1 — moyen d’arrêt des SMS facultatifs', () => {
     test('liste exacte des types facultatifs qui ont un SMS', () => {
         const found = Object.entries(CATALOG).filter(([, t]) => t.family === 'OPTIONAL' && t.sms).map(([k]) => k).sort();
-        assert.deepEqual(found, [...OPTIONAL_SMS].sort());
+        assert.deepEqual(found, [...OPTIONAL_SMS, ...CAMPAIGN_SMS].sort());
+        for (const type of CAMPAIGN_SMS) assert.match(CATALOG[type].sms!(CATALOG[type].sample, CTX), / STOP https:\/\/app\.eventvillage\.sn\/d\/[A-Za-z0-9]{10}$/, type);
     });
     for (const type of OPTIONAL_SMS) {
         test(`${type} : « STOP ${CTX.appUrl}/s » en fin, un SMS GSM-7 au pire cas`, () => {
@@ -94,9 +98,13 @@ describe('B2 — accord pour les avis facultatifs', () => {
     test('profil : carte « Avis facultatifs » ; route de l’accord ; « Communications » : comptes ACTIF qui ont accepté', () => {
         assert.match(read('app/profile/notifications/page.tsx'), /<OptionalConsentCard onChanged=/);
         assert.match(read('app/api/notifications/consent/route.ts'), /notif_optional_consent_set/);
-        const comm = read('app/api/admin/communications/route.ts');
-        assert.equal((comm.match(/optional_consent_at', 'is', null\)/g) ?? []).length, 3, 'les trois publics filtrés sur l’accord');
-        assert.equal((comm.match(/status', 'ACTIF'\)/g) ?? []).length, 3, 'les trois publics : comptes ACTIF');
+        // Lot 13f-1 (test modifié, signalé au rapport) : le ciblage des campagnes est en base (private.campaign_targets) ; chaque
+        // public (organisateur ; clients, partenaires et Ambassadeurs d'Event Village) : comptes ACTIF qui ont donné leur accord
+        const sql = read('supabase/migrations/20270212000002_l13f1_campagnes_fonctions.sql');
+        const targets = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION private.campaign_targets'), sql.indexOf('REVOKE ALL ON FUNCTION private.campaign_targets'));
+        assert.equal((targets.match(/u\.status::text = 'ACTIF' AND u\.optional_consent_at IS NOT NULL AND u\.anonymized_at IS NULL/g) ?? []).length, 2,
+            'les publics filtrés sur le compte ACTIF et l’accord');
+        assert.match(sql, /IF NOT EXISTS \(SELECT 1 FROM public\.users u WHERE u\.id = p_user AND u\.optional_consent_at IS NOT NULL/, 'accord revérifié au moment d’envoyer');
     });
     test('défaut : la recopie de notif_preference_enabled coupe un sujet sans ligne ; accord sur tous les sujets et canaux', () => {
         const m = read('supabase/migrations/20270116000002_llegalb_avis.sql');

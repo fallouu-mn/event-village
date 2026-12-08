@@ -28,7 +28,8 @@ const NO_STORE = { 'Cache-Control': 'no-store' };
 
 // Finition 4 : AFTER_EVENT (merci du lendemain) et SALES_SUMMARY (résumé du matin, partenaires seulement)
 // Lot « theme/animation » : FAVORITES (rappels des favoris), un seul interrupteur
-const TOPICS = ['REMINDERS', 'FAVORITES', 'EVENT_UPDATES', 'AFTER_EVENT', 'PRO_ACTIVITY', 'SALES_SUMMARY'] as const;
+// Lot 13f-1 : EV_NEWS (campagnes d'Event Village) et PARTNER_NEWS (campagnes des organisateurs), canal par canal
+const TOPICS = ['REMINDERS', 'FAVORITES', 'EVENT_UPDATES', 'AFTER_EVENT', 'PRO_ACTIVITY', 'SALES_SUMMARY', 'EV_NEWS', 'PARTNER_NEWS'] as const;
 /** Sujets à un seul interrupteur : ses quatre canaux suivent ensemble. */
 const SINGLE_SWITCH_TOPICS: readonly Topic[] = ['FAVORITES'];
 const SINGLE_SWITCH_LABEL = 'Cloche et notification du téléphone';
@@ -63,6 +64,14 @@ const TOPIC_TEXT: Record<Topic, { label: string; description: string }> = {
     SALES_SUMMARY: {
         label: 'Résumé du matin',
         description: 'Chaque matin à 9 h, les ventes, les remboursements et les entrées de la veille.',
+    },
+    EV_NEWS: {
+        label: 'Nouveautés d’Event Village',
+        description: 'Les nouveautés, les bons plans et les grands événements, aux heures d’envoi réglées par Event Village, jamais la nuit. Chaque message porte un lien pour arrêter en un clic.',
+    },
+    PARTNER_NEWS: {
+        label: 'Messages des organisateurs',
+        description: 'Les nouvelles des organisateurs chez qui vous avez acheté ces 12 derniers mois, au plus une fois par semaine chacun. Ils ne voient jamais vos coordonnées.',
     },
 };
 

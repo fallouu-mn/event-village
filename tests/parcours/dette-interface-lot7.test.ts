@@ -455,27 +455,38 @@ describe('7.0 f — cloche : « Tout marquer comme lu » sur sa propre ligne (D6
 
 // ── Campagnes (D71) ────────────────────────────────────────────────────────
 
+// Lot 13f-1 (test modifié, signalé au rapport) : l'envoi des campagnes est ouvert. Les interdits restent et couvrent aussi les
+// composants de l'assistant et de la liste ; « envoi immédiat désactivé » devient : un brouillon n'envoie rien (message dit) et
+// l'envoi ne part que par la route de confirmation, derrière la confirmation d'identité (mot de passe et code administrateur).
+const CAMPAIGN_WIZARD = 'components/campaigns/AdminCampaignWizard.tsx';
+const CAMPAIGN_FILES = [CAMPAIGNS, CAMPAIGN_WIZARD, 'components/campaigns/CampaignList.tsx'];
+
 describe('7.0 f — page Campagnes : aucun envoi annoncé (D71)', () => {
-    test('sans « diffusée avec succès », sendNow: true, « § », « livrés », statut ni audience bruts ; « Brouillon enregistré : l\'envoi immédiat est désactivé »', () => {
-        const sf = sourceOf(CAMPAIGNS);
-        const texts = fileTexts(CAMPAIGNS);
+    test('sans « diffusée avec succès », sendNow: true, « § », « livrés », statut ni audience bruts ; brouillon sans envoi, envoi par la confirmation d\'identité', () => {
         const faults: string[] = [];
-        for (const t of texts) {
-            if (/diffusée avec succès/i.test(t)) faults.push(`texte « ${t} »`);
-            if (t.includes('§')) faults.push(`« § » dans « ${t} »`);
-            if (/\blivrés\b/i.test(t)) faults.push(`« livrés » dans « ${t} »`);
+        for (const file of CAMPAIGN_FILES) {
+            const sf = sourceOf(file);
+            for (const t of fileTexts(file)) {
+                if (/diffusée avec succès/i.test(t)) faults.push(`${file} : texte « ${t} »`);
+                if (t.includes('§')) faults.push(`${file} : « § » dans « ${t} »`);
+                if (/\blivrés\b/i.test(t)) faults.push(`${file} : « livrés » dans « ${t} »`);
+            }
+            walk(sf, (n) => {
+                if (ts.isPropertyAssignment(n) && propName(n.name) === 'sendNow' && n.initializer.kind === ts.SyntaxKind.TrueKeyword) {
+                    faults.push(`${file} ligne ${lineOf(sf, n)} : sendNow: true envoyé à la route`);
+                }
+                if (ts.isJsxExpression(n) && n.expression && ts.isPropertyAccessExpression(n.expression)
+                    && ['status', 'target_audience'].includes(n.expression.name.text) && n.parent && (ts.isJsxElement(n.parent) || ts.isJsxFragment(n.parent))) {
+                    faults.push(`${file} ligne ${lineOf(sf, n)} : valeur brute {${n.expression.getText(sf)}} affichée`);
+                }
+            });
         }
-        walk(sf, (n) => {
-            if (ts.isPropertyAssignment(n) && propName(n.name) === 'sendNow' && n.initializer.kind === ts.SyntaxKind.TrueKeyword) {
-                faults.push(`ligne ${lineOf(sf, n)} : sendNow: true envoyé à la route (l'envoi immédiat est désactivé)`);
-            }
-            if (ts.isJsxExpression(n) && n.expression && ts.isPropertyAccessExpression(n.expression)
-                && ['status', 'target_audience'].includes(n.expression.name.text) && n.parent && (ts.isJsxElement(n.parent) || ts.isJsxFragment(n.parent))) {
-                faults.push(`ligne ${lineOf(sf, n)} : valeur brute {${n.expression.getText(sf)}} affichée`);
-            }
-        });
-        if (!containsText(CAMPAIGNS, 'Brouillon enregistré : l\'envoi immédiat est désactivé')) {
-            faults.push('message « Brouillon enregistré : l\'envoi immédiat est désactivé » absent');
+        if (!containsText(CAMPAIGN_WIZARD, 'Brouillon enregistré. Rien n’est envoyé.')) {
+            faults.push('message « Brouillon enregistré. Rien n’est envoyé. » absent de l\'assistant');
+        }
+        const wizard = fs.readFileSync(path.join(process.cwd(), CAMPAIGN_WIZARD), 'utf8');
+        if (!/identity\.run\(\(\) => sendJson\(`\/api\/admin\/communications\/\$\{id\}\/confirmer`/.test(wizard)) {
+            faults.push('envoi hors de identity.run(() => sendJson(`/api/admin/communications/${id}/confirmer`…))');
         }
         assert.deepEqual(faults, [], faultsMessage(CAMPAIGNS, faults));
     });

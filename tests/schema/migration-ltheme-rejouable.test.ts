@@ -28,6 +28,12 @@ describe('lot « theme/animation » — migration', () => {
         const sql = fs.readFileSync(path.join(DIR, FILES[0]), 'utf8');
         assert.doesNotMatch(sql, /^\s*(BEGIN|COMMIT)\s*;\s*$/im);
         await inRolledBackTransaction(async (c) => {
+            // Lot 13f-1 (modification signalée au rapport) : la migration repose les contraintes des sujets telles qu'au lot
+            // « theme » ; les sujets ajoutés depuis (EV_NEWS, PARTNER_NEWS) sont mis de côté dans la transaction annulée,
+            // sinon la contrainte reposée refuse ces lignes. La migration elle-même est rejouée telle quelle, deux fois.
+            const known = ['REMINDERS', 'EVENT_UPDATES', 'PRO_ACTIVITY', 'SALES_SUMMARY', 'AFTER_EVENT', 'FAVORITES'];
+            await c.query(`DELETE FROM public.notification_preferences WHERE topic <> ALL ($1::text[])`, [known]);
+            await c.query(`UPDATE public.notification_types SET topic = 'REMINDERS' WHERE topic <> ALL ($1::text[])`, [known]);
             await c.query(sql);
             await c.query(sql);
         });

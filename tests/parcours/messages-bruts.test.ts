@@ -75,6 +75,9 @@ type Target = (url: URL, method: string) => boolean;
 const table = (name: string, select?: (value: string) => boolean): Target => (url, method) =>
     method === 'GET' && url.pathname === `/rest/v1/${name}` && (!select || select(url.searchParams.get('select') ?? ''));
 
+/** Lot 13f-1 : appel d'une fonction de la base (POST /rest/v1/rpc/<nom>). */
+const rpcCall = (name: string): Target => (url, method) => method === 'POST' && url.pathname === `/rest/v1/rpc/${name}`;
+
 interface Outage<T> { result: T; hits: number; logged: string[] }
 
 /** Exécute `fn` pendant la panne de `target` ; journal d'erreurs capturé, panne atteinte exigée. */
@@ -142,7 +145,9 @@ function passwordChange(user: Buyer): NextRequest {
 describe('8.2 i — routes témoins sous panne de la base', () => {
     test('admin/communications : 500, CAMPAIGNS_UNAVAILABLE, message français', async () => {
         const admin = await newAdminWith(['communications.manage'], { label: 'msg-comm' });
-        const { result } = await during(table('campaigns'), async () => reply(await getCommunications(admin)));
+        // Lot 13f-1 (test modifié, signalé au rapport) : la liste passe par la fonction public.campaign_list, plus par la
+        // table campaigns lue directement ; la panne vise donc cette fonction. Code et message inchangés.
+        const { result } = await during(rpcCall('campaign_list'), async () => reply(await getCommunications(admin)));
         assertClean(result, 'admin/communications');
         assert.equal(result.status, 500);
         assert.equal(result.body.code, 'CAMPAIGNS_UNAVAILABLE');

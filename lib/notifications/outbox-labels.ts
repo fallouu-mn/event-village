@@ -60,6 +60,12 @@ export const OUTBOX_REASON_LABELS: Readonly<Record<string, string>> = {
     SMS_DAILY_CAP: 'Plafond quotidien de SMS atteint',
     // Lot 7 (7.0 a, 7.0 b) : budget des SMS optionnels ; rappel d'un porteur de billets gratuits seulement.
     SMS_OPTIONAL_CAP: 'Plafond journalier des SMS optionnels atteint',
+    // Lot 13f-1 : message de campagne revérifié au moment d'envoyer
+    CAMPAIGN_CANCELLED: 'Campagne annulée ou suspendue',
+    CAMPAIGN_PAUSED: 'Campagne en pause : renvoyé à la reprise',
+    CAMPAIGN_WINDOW: 'Hors de la plage d’envoi des campagnes : renvoyé à l’ouverture',
+    CONSENT_WITHDRAWN: 'Accord pour les messages facultatifs retiré',
+    PARTNER_STOPPED: 'Le destinataire a arrêté les messages de cet organisateur',
     FREE_TICKETS_ONLY: 'Billets gratuits seulement : rappel sans SMS',
     SMS_RECIPIENT_CAP: 'Limite de SMS du destinataire atteinte',
     SMS_ACCOUNT_CAP: 'Limite de SMS du compte déclencheur atteinte',
@@ -164,6 +170,9 @@ export const OUTBOX_TYPE_LABELS: Readonly<Record<string, string>> = {
     // Lot « theme/animation »
     FAVORITE_TOMORROW: 'Favori : c’est demain',
     FAVORITE_FEW_LEFT: 'Favori : peu de places',
+    // Lot 13f-1
+    CAMPAIGN_EV: 'Campagne d’Event Village',
+    CAMPAIGN_PARTNER: 'Campagne d’un organisateur',
     PAYMENT_SUCCESS: 'Paiement confirmé',
     // Finition 4
     SALES_UPDATE_SMS: 'Ventes groupées par SMS',

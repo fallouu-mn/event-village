@@ -28,6 +28,7 @@ import {
   X,
   Menu,
   Search,
+  Megaphone,
   type LucideIcon,
 } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
@@ -199,6 +200,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   const partnerSecondaryItems: NavItem[] = [
     { name: 'Finances', href: '/partner/finance', icon: DollarSign },
     { name: 'Statistiques', href: '/partner/stats', icon: Activity },
+    { name: 'Écrire à mes clients', href: '/partner/campagnes', icon: Megaphone },
     { name: 'Scanner les billets', href: '/partner/scan', icon: QrCode },
     { name: 'Calendrier', href: '/partner/calendar', icon: Calendar },
     { name: 'Abonnement', href: '/partner/subscription', icon: Briefcase },

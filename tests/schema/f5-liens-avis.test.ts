@@ -38,6 +38,9 @@ const SANS_OBJET: Record<string, string> = {
     SUBSCRIPTION_ACTIVATED: 'l’objet est l’abonnement du compte : sa page',
     PAYMENT_SUCCESS: 'paiement d’une commande : pages de commande du lot 12b (service fermé), liste des commandes',
     CONTROLLER_ASSIGNED: 'le scanner ouvre lui-même l’événement du poste affecté',
+    // Lot 13f-1 (ajout signalé au rapport) : une campagne n'a pas de page pour la personne qui la reçoit ; la cloche garde le message
+    CAMPAIGN_EV: 'message de campagne : aucune page propre au destinataire, la cloche garde le message',
+    CAMPAIGN_PARTNER: 'message d’un organisateur : aucune page propre au destinataire, la cloche garde le message',
     CONTROLLER_UNASSIGNED: 'affectation retirée : le scanner montre les postes restants',
     CONTROLLER_REMINDER: 'le scanner ouvre lui-même l’événement du poste affecté',
     SHIFT_CLOSED_BY_OTHER: 'caisse fermée : le scanner montre l’état du poste',

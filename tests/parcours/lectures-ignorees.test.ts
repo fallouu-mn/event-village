@@ -1,7 +1,9 @@
 /**
  * Lot 9, tâche 9.3, A34 (contrat 5.4, L40, D-sec 5) — une lecture dont l'erreur était ignorée la traite : une panne n'est
  * plus présentée comme une liste vide ni comme un compte absent, et la route ne continue pas.
- *  - admin/communications POST : panne de la lecture des destinataires → 500 RECIPIENTS_UNAVAILABLE, aucune campagne ;
+ *  - admin/communications POST : panne de la lecture des destinataires → 500 RECIPIENTS_UNAVAILABLE, aucune campagne
+ *    (lot 13f-1, test modifié et signalé au rapport : la route n'enregistre plus qu'un brouillon, sans destinataires ; une
+ *    panne de l'émetteur, des réglages ou de l'enregistrement → 500 CAMPAIGN_SAVE_FAILED, aucune campagne) ;
  *  - admin/pricing POST : route retirée à la finition 3b (« Tarification » : trois clés que rien ne relisait) ; la suite
  *    vérifie seulement qu'elle n'existe plus (modification signalée au rapport de la finition 3b) ;
  *  - send-otp : panne avant reserveSms → 500 OTP_SEND_FAILED, aucun SMS, aucun code ;
@@ -28,7 +30,7 @@ import { assertLot9Invariants } from '../helpers/lot9-invariants';
 import { getFakes } from '../fakes';
 import { authed } from './acces-helpers';
 import { jsonRequest, randomSenegalPhone } from './helpers';
-import { assertClean, during, reply, table, tableWhere, type Reply, type Target } from './panne-helpers';
+import { assertClean, during, reply, rpcCall, table, tableWhere, type Reply, type Target } from './panne-helpers';
 import { newBuyer, service, type Buyer } from './paiement-helpers';
 import { newAdminWith } from './terrain-helpers';
 
@@ -52,38 +54,51 @@ async function campaignsTitled(title: string): Promise<number> {
     return count ?? 0;
 }
 
-function sendCampaign(admin: Buyer, title: string, targetAudience: string): Promise<Response> {
+// Lot 13f-1 (test modifié, signalé au rapport) : POST enregistre un brouillon (corps : titre, message, canaux, émetteur de la
+// liste, public) ; les destinataires sont comptés à la confirmation, en base. Les trois lectures dont l'erreur ne doit pas être
+// ignorée : l'émetteur, les réglages (mots interdits, sites admis), l'enregistrement lui-même.
+async function defaultSenderId(): Promise<string> {
+    const { data, error } = await service.from('campaign_senders').select('id').eq('hidden', false).order('created_at').limit(1).maybeSingle();
+    assert.equal(error, null, `émetteurs : ${error?.message}`);
+    assert.ok(data, 'aucun émetteur visible');
+    return String(data.id);
+}
+
+async function sendCampaign(admin: Buyer, title: string): Promise<Response> {
     return postCommunication(authed('/api/admin/communications', 'POST', admin, {
-        title, message: 'Message de test du lot 9.', senderProfile: 'Event Village Info', targetAudience, channels: ['SMS'],
+        title, message: 'Message de test du lot 9.', channels: ['IN_APP'], sender_id: await defaultSenderId(), audience: { type: 'CLIENTS' },
     }));
 }
 
 describe('A34 — POST /api/admin/communications', () => {
-    for (const [audience, target] of [
-        // Lot « Légal B » (G17, modification signalée) : la lecture des partenaires porte aussi l'accord du compte du gérant
-        ['ALL_PARTNERS', table('partners', (s) => s === 'phone' || s.replace(/\s+/g, '').startsWith('phone,users!'))],
-        ['AMBASSADORS', table('users', (s) => s === 'phone')],
-        ['ALL_CLIENTS', table('users', (s) => s === 'phone')],
+    for (const [label, target] of [
+        ['émetteur', table('campaign_senders', (s) => s.replace(/\s+/g, '') === 'name,hidden')],
+        ['réglages', table('campaign_settings', (s) => s.replace(/\s+/g, '') === 'banned_words,allowed_domains')],
+        ['enregistrement', rpcCall('campaign_save')],
     ] as ReadonlyArray<[string, Target]>) {
-        test(`${audience}, panne des destinataires : 500 RECIPIENTS_UNAVAILABLE, aucune campagne, journal`, async () => {
-            const admin = await newAdminWith(['communications.manage'], { label: `comm9-${audience.slice(0, 5).toLowerCase()}` });
-            const title = `Campagne panne ${audience} ${token()}`;
-            const { result, logged } = await during(target, async () => reply(await sendCampaign(admin, title, audience)));
+        test(`panne (${label}) : 500 CAMPAIGN_SAVE_FAILED, aucune campagne, journal`, async () => {
+            const admin = await newAdminWith(['communications.manage'], { label: `comm9-${token().slice(0, 4)}` });
+            const title = `Campagne panne ${label} ${token()}`;
+            const sender = await defaultSenderId();
+            const { result, logged } = await during(target, async () => reply(await postCommunication(authed('/api/admin/communications', 'POST', admin, {
+                title, message: 'Message de test du lot 9.', channels: ['IN_APP'], sender_id: sender, audience: { type: 'CLIENTS' },
+            }))));
             assert.equal(result.status, 500, `panne présentée comme un succès : ${show(result)}`);
             assertClean(result, 'admin/communications');
-            assert.equal(result.body.code, 'RECIPIENTS_UNAVAILABLE', show(result));
+            assert.equal(result.body.code, 'CAMPAIGN_SAVE_FAILED', show(result));
             assert.ok(logged.length >= 1, 'panne non journalisée');
-            assert.equal(await campaignsTitled(title), 0, 'campagne créée à 0 destinataire sur une panne');
+            assert.equal(await campaignsTitled(title), 0, 'campagne créée sur une panne');
         });
     }
 
-    test('témoin : sans panne, campagne en brouillon et destinataires comptés (vert dès l’écriture)', async () => {
+    test('témoin : sans panne, campagne en brouillon (vert dès l’écriture)', async () => {
         const admin = await newAdminWith(['communications.manage'], { label: 'comm9-ok' });
         const title = `Campagne témoin ${token()}`;
-        const r = await reply(await sendCampaign(admin, title, 'ALL_CLIENTS'));
+        const r = await reply(await sendCampaign(admin, title));
         assert.equal(r.status, 200, show(r));
         assert.equal(r.body.success, true, show(r));
-        assert.ok(Number(r.body.recipientCount) >= 1, `destinataires : ${String(r.body.recipientCount)}`);
+        assert.equal(r.body.status, 'DRAFT', show(r));
+        assert.match(String(r.body.campaign_id), /^[0-9a-f-]{36}$/, show(r));
         assert.equal(await campaignsTitled(title), 1, 'une campagne');
     });
 });

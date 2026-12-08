@@ -42,7 +42,7 @@ export const PERMISSION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     'payments.read': 'Voir la finance : ce que gagne Event Village, ce qui est dû, les paiements et les créances.',
     'refunds.manage': 'Traiter les versements à reprendre : renvoyer, marquer versé ou constater non versé.',
     'referrals.manage': 'Voir les taux du parrainage.',
-    'communications.manage': 'Préparer des campagnes (brouillons seulement).',
+    'communications.manage': 'Préparer et envoyer les campagnes d’Event Village (les réglages restent au super-administrateur).',
     'statistics.read': 'Voir les indicateurs de l’accueil : volume, revenu, nombre de comptes.',
     'notifications.read': 'Voir les envois de SMS, d’emails et de notifications, et recevoir leurs alertes.',
     'notifications.write': 'Relancer un envoi en échec.',

@@ -92,7 +92,7 @@ interface Ctx { appUrl: string }
 interface CatalogEntry {
     type: string;
     family: 'ESSENTIAL' | 'OPTIONAL';
-    topic: 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | 'FAVORITES' | null;
+    topic: 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | 'FAVORITES' | 'EV_NEWS' | 'PARTNER_NEWS' | null;
     channels: readonly Ch[];
     audience: string;
     suspendedPolicy: 'BLOCK' | 'ALLOW';
@@ -176,7 +176,8 @@ const P: Ch = 'PUSH';
 interface ExpectedType {
     type: string;
     family: 'ESSENTIAL' | 'OPTIONAL';
-    topic: 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | 'FAVORITES' | null;
+    // Lot 13f-1 (signalé au rapport) : sujets des campagnes
+    topic: 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | 'FAVORITES' | 'EV_NEWS' | 'PARTNER_NEWS' | null;
     channels: Ch[];
     audience: 'CLIENT' | 'PARTNER' | 'CONTROLLER' | 'ADMIN' | 'ANY';
     suspendedPolicy: 'BLOCK' | 'ALLOW';
@@ -194,7 +195,7 @@ type Aud = ExpectedType['audience'];
 function ess(type: string, channels: Ch[], audience: Aud, sus: 'A' | 'B', inAppType: string | null, links: string[] | null, title: string | RegExp | null, perm: string | null = null): ExpectedType {
     return { type, family: 'ESSENTIAL', topic: null, channels, audience, suspendedPolicy: sus === 'A' ? 'ALLOW' : 'BLOCK', syncOnly: false, adminPermission: perm, inAppType, links, title };
 }
-function opt(type: string, topic: 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | 'FAVORITES', channels: Ch[], audience: Aud, inAppType: string, links: string[], title: string): ExpectedType {
+function opt(type: string, topic: 'REMINDERS' | 'EVENT_UPDATES' | 'PRO_ACTIVITY' | 'SALES_SUMMARY' | 'AFTER_EVENT' | 'FAVORITES' | 'EV_NEWS' | 'PARTNER_NEWS', channels: Ch[], audience: Aud, inAppType: string, links: string[], title: string): ExpectedType {
     return { type, family: 'OPTIONAL', topic, channels, audience, suspendedPolicy: 'BLOCK', syncOnly: false, adminPermission: null, inAppType, links, title };
 }
 function sync(type: string): ExpectedType {
@@ -775,7 +776,11 @@ describe('6.3 Catalogue : in-app, push et email (contrat G4, F3)', () => {
             const mail = e.email!(e.sample, CTX);
             const inApp = e.inApp!(e.sample);
             const link = e.link(e.sample);
-            if (norm(mail.subject) !== `${norm(inApp.title)} — Event Village`) issues.push(`${exp.type} : sujet « ${mail.subject} »`);
+            // Lot 13f-1 (test modifié, signalé au rapport) : une campagne nomme son émetteur dans le sujet et se désabonne en un
+            // clic, sans connexion (lien /d/<code>), au lieu de la page des préférences
+            const campaign = exp.type === 'CAMPAIGN_EV' || exp.type === 'CAMPAIGN_PARTNER';
+            const sender = campaign ? String((e.sample as Record<string, unknown>).sender) : 'Event Village';
+            if (norm(mail.subject) !== `${norm(inApp.title)} — ${sender}`) issues.push(`${exp.type} : sujet « ${mail.subject} »`);
             if (!norm(mail.text).includes(norm(inApp.content))) issues.push(`${exp.type} : la version texte ne contient pas le contenu in-app`);
             if (CONFIRMATION_EMAIL_TYPES.has(exp.type)) {
                 // Lot 7, tâche 7.9 (D93) : exception nommée, vérifiée en détail par confirmation-achat.test.ts.
@@ -788,9 +793,10 @@ describe('6.3 Catalogue : in-app, push et email (contrat G4, F3)', () => {
             if (!mail.html.includes(`href="${APP_URL}${link.replace(/&/g, '&amp;')}"`) && !mail.html.includes(`href="${APP_URL}${link}"`)) {
                 issues.push(`${exp.type} : bouton sans lien ${APP_URL}${link}`);
             }
-            const unsubscribe = `${APP_URL}/profile/notifications?topic=${exp.topic}`;
+            const unsubscribe = campaign ? `${APP_URL}/d/${String((e.sample as Record<string, unknown>).stop_code)}` : `${APP_URL}/profile/notifications?topic=${exp.topic}`;
+            const unsubscribeLabel = campaign ? 'Ne plus recevoir ces messages, en un clic' : 'Ne plus recevoir ces emails';
             if (exp.family === 'OPTIONAL') {
-                if (!norm(mail.text).includes(`Ne plus recevoir ces emails : ${unsubscribe}`)) issues.push(`${exp.type} : pied de désabonnement absent de la version texte`);
+                if (!norm(mail.text).includes(`${unsubscribeLabel} : ${unsubscribe}`)) issues.push(`${exp.type} : pied de désabonnement absent de la version texte`);
                 if (!mail.html.includes(unsubscribe)) issues.push(`${exp.type} : lien de désabonnement absent du HTML`);
             } else if (/Ne plus recevoir/.test(mail.text) || /Ne plus recevoir/.test(mail.html)) {
                 issues.push(`${exp.type} : pied de désabonnement sur un message indispensable`);
@@ -843,7 +849,9 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
                 const bad = nonGsmChars(text);
                 if (bad.length > 0) issues.push(`${exp.type} : caractères hors GSM-7 ${JSON.stringify(bad)} — ${text}`);
                 if (forbidden.test(text)) issues.push(`${exp.type} : caractère interdit par F2.1 — ${text}`);
-                if (!text.startsWith('Event Village : ')) issues.push(`${exp.type} : préfixe « Event Village : » absent — ${text}`);
+                // Lot 13f-1 (test modifié, signalé au rapport) : un SMS de campagne commence par son émetteur
+                const prefix = exp.type === 'CAMPAIGN_EV' || exp.type === 'CAMPAIGN_PARTNER' ? `${String((d as Record<string, unknown>).sender).slice(0, 30)} : ` : 'Event Village : ';
+                if (!text.startsWith(prefix)) issues.push(`${exp.type} : préfixe « ${prefix}» absent — ${text}`);
             }
         }
         assert.deepEqual(issues, [], issues.join('\n'));
@@ -1327,6 +1335,11 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
                 "Event Village : remboursement de 5 250 F CFA de la commande CMD-261205-A1B2 refusé par l'opérateur. Reprenez-le depuis les finances."],
             ["ADMIN_ORDER_REFUND_BLOCKED", {"amount": 5250, "order_number": "CMD-261205-A1B2", "cashout_status": "INCERTAIN"}, [],
                 "Event Village : remboursement de 5 250 F CFA de la commande CMD-261205-A1B2 sans réponse de l'opérateur. Vérifiez-le avant toute reprise."],
+            // Lot 13f-1 (ajout signalé au rapport) : SMS de campagne, émetteur en tête, lien d'arrêt en un clic en fin
+            ['CAMPAIGN_EV', { sender: 'Event Village Info', sms_text: 'Soirée jazz samedi à Ngor', stop_code: 'Ab3De6Gh9K' }, [],
+                `Event Village Info : Soirée jazz samedi à Ngor STOP ${U}/d/Ab3De6Gh9K`],
+            ['CAMPAIGN_PARTNER', { sender: 'Teranga Productions', sms_text: 'Nouvelle date le 20 décembre', stop_code: 'Ab3De6Gh9K' }, [],
+                `Teranga Productions : Nouvelle date le 20 décembre STOP ${U}/d/Ab3De6Gh9K`],
         ];
         const covered = new Set(cases.map((c) => c[0]));
         // Lot 9 bis (T51) : un type nouveau est couvert par son texte fixe du contrat (LOT9BIS_SMS_PATTERNS, test dédié en fin de fichier).
@@ -1720,6 +1733,10 @@ function avisPhase2Expected(): ExpectedType[] {
         // et notification du téléphone), lien vers la fiche
         opt('FAVORITE_TOMORROW', 'FAVORITES', [I, P], 'CLIENT', 'REMINDER', ['/events/:event'], 'C’est demain'),
         opt('FAVORITE_FEW_LEFT', 'FAVORITES', [I, P], 'CLIENT', 'REMINDER', ['/events/:event'], 'Il reste peu de places'),
+        // Lot 13f-1 (migration 20270212000003, ajout signalé au rapport) : messages de campagne (Event Village, organisateurs),
+        // sujets facultatifs propres, quatre canaux, titre choisi par l'émetteur (celui de l'échantillon), lien vers la cloche
+        opt('CAMPAIGN_EV', 'EV_NEWS', [I, P, M, S], 'ANY', 'COMMUNICATION', ['/notifications'], 'Les soirées de décembre sont ouvertes'),
+        opt('CAMPAIGN_PARTNER', 'PARTNER_NEWS', [I, P, M, S], 'CLIENT', 'PARTNER_MESSAGE', ['/notifications'], 'Les soirées de décembre sont ouvertes'),
     ];
 }
 

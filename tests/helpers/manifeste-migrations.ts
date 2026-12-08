@@ -334,4 +334,8 @@ export const MANIFESTE_MIGRATIONS: Readonly<Record<string, string>> = {
     '20270210000003_lcdc_acompte_fixe.sql': 'df1ac60e3a93ba4774762b3f8ef61c7e8f4f30ddeb85958483ce3677552997cc',
     '20270210000004_lcdc_guichet_wave_om.sql': '8c9f42566a4dd8b525ab441ee900c86edc4fdb96686c511270e5fd3f37aa8796',
     '20270210000005_lcdc_activite_client.sql': '87be2124393dcf2100e10ec2adc2ba67fac64774075c03875b602f1c338aa077',
+    // Lot 13f-1 (campagnes de messages d'Event Village et des organisateurs ; fusion du 08/12/2026)
+    '20270212000001_l13f1_campagnes_schema.sql': '18da68f6e98b06099b95fb1332cf47d69e643658de5e1514a6befa66e623a800',
+    '20270212000002_l13f1_campagnes_fonctions.sql': 'c7f1bfdfd3f60958bf23250b66a8dfe047916fa92212b92972b4d46241284b47',
+    '20270212000003_l13f1_recopies.sql': '1935d63b0db660a91fc700e29ea79408f32d1eb217dedd5f2767b6bf188e8cf5',
 };
