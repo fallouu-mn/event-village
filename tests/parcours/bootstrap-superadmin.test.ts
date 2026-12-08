@@ -41,6 +41,10 @@ describe('Bootstrap SUPERADMIN (scripts/bootstrap-superadmin.ts)', () => {
     test('promotion explicite d\'un compte existant : rôle, droits RLS et journal', async () => {
         const email = randomEmail('bootstrap-ok');
         const { anon, userId } = await signUp(email);
+        // Lot « administrateurs par e-mail » (modification signalée au rapport) : le rôle exige une adresse vérifiée ; le
+        // refus sans elle est éprouvé par tests/parcours/ladmel-admin-email.test.ts
+        const { error: verifyErr } = await service.from('users').update({ email_verified_at: new Date().toISOString() }).eq('id', userId);
+        assert.equal(verifyErr, null, `adresse vérifiée : ${verifyErr?.message}`);
 
         const res = await bootstrapSuperadmin({ email, operator: 'suite de tests', allowWhenSuperadminExists: true });
         assert.equal(res.userId, userId);
