@@ -104,7 +104,10 @@ async function invitationStatus(id: string): Promise<Row> {
 // Lot « administrateurs par e-mail » (modification signalée au rapport) : le rôle ADMIN ne se donne qu'à un compte à
 // l'adresse vérifiée ; le montage la vérifie avant chaque promotion (les refus attendus ici viennent avant ce contrôle).
 async function promote(userId: string, extra: Row = {}): Promise<Reply> {
-    await markEmailVerified(userId);
+    // Lecture d'abord : une écriture sur users attendrait une transaction concurrente ouverte par le test (cas « inverse »).
+    const { data: u, error } = await service.from('users').select('email_verified_at').eq('id', userId).single();
+    assert.equal(error, null, `adresse vérifiée ? ${error?.message}`);
+    if (!u?.email_verified_at) await markEmailVerified(userId);
     return changeRoleByScreen(SA.accessToken, userId, { role: 'ADMIN', reason: 'Promotion d’un contrôleur (contre-vérification de la finition 1)', ...extra });
 }
 

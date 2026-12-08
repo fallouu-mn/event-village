@@ -121,6 +121,13 @@ describe('R71 — POST /api/admin/users : créer un administrateur', () => {
         assert.equal(await accountsFor(String(direct.phone), String(direct.email)), 0, 'création directe refusée : aucun compte');
         const res = await postUser(superadmin.accessToken, newUserBody('CLIENT'));
         assert.equal(res.status, 200, `création d’un compte client par le SUPERADMIN : ${show(res)}`);
+        // Le compte créé porte l'adresse technique du numéro ; l'adresse saisie attend son lien (email_pending) : le
+        // montage fait ce que fait le lien de vérification (adresse saisie devenue l'adresse du compte, vérifiée).
+        const { data: pend, error: pendErr } = await service.from('users').select('email_pending').eq('id', String(res.body.userId)).single();
+        assert.equal(pendErr, null, `adresse en attente : ${pendErr?.message}`);
+        assert.ok(pend?.email_pending, 'adresse saisie en attente de vérification');
+        const { error: verErr } = await service.from('users').update({ email: pend.email_pending, email_pending: null }).eq('id', String(res.body.userId));
+        assert.equal(verErr, null, `adresse vérifiée (montage) : ${verErr?.message}`);
         await markEmailVerified(String(res.body.userId));
         const up = await changeRoleByScreen(superadmin.accessToken, String(res.body.userId), { role: 'ADMIN', reason: 'Témoin R71 : nomination' });
         assert.equal(up.status, 200, `nomination par le SUPERADMIN : ${JSON.stringify(up)}`);
