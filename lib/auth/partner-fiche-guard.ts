@@ -39,6 +39,9 @@ export const PARTNER_SUSPENDED_HALLS_TEXT = 'Votre compte organisateur est suspe
 /** Lot 11b (F1) : refus d'une écriture d'établissement, de zone, de table ou de réservation de table pour une fiche SUSPENDU. */
 export const PARTNER_SUSPENDED_TABLES_TEXT = 'Votre compte organisateur est suspendu : vos établissements et leurs réservations ne sont plus modifiables. Contactez le support.';
 
+/** Lot 13e : fiche SUSPENDU, page publique. */
+export const PARTNER_SUSPENDED_PAGE_TEXT = 'Votre compte professionnel est suspendu : votre page publique n’est plus visible ni modifiable. Contactez le support.';
+
 type FicheStatus = 'VALIDE' | 'SUSPENDU' | 'EN_ATTENTE' | 'REJETE';
 
 /** Route et méthode : `GET /api/partner/dashboard`. Un segment dynamique s'écrit `*`. */
@@ -49,6 +52,9 @@ const READ_PENDING: readonly RouteKey[] = [
     'GET /api/partner/profile',
     'GET /api/partner/documents/signed-url',
     'POST /api/partner/dossier/complete',
+    // Lot 13e : préparer sa page publique et voir ses activités pendant la vérification du dossier (lecture seule)
+    'GET /api/partner/page',
+    'GET /api/partner/overview',
 ];
 
 const READ_REJECTED: readonly RouteKey[] = [
@@ -122,6 +128,9 @@ export function partnerEventWrite(method: string, pathname: string): boolean {
         // Lot 13f-1 : une fiche SUSPENDU n'écrit plus à ses clients (brouillon, envoi, pause, annulation) ; la base refuse aussi
         // (private.campaign_partner_of : fiche VALIDE seulement) et le super-administrateur garde la main sur ses campagnes
         || path === '/api/partner/campagnes' || path.startsWith('/api/partner/campagnes/')
+        // Lot 13e : une fiche SUSPENDU ne modifie plus sa page publique (nom court, informations, photos, vidéos), qui ne
+        // s'affiche plus (404) ; la base refuse aussi l'ajout de photos et de vidéos (partner_media_add)
+        || path === '/api/partner/page' || path.startsWith('/api/partner/page/')
         // Lot 12a : commandes, produits, livreurs et réglages de vente d'un établissement (fiche SUSPENDU = lecture seule ;
         // les fonctions en base refusent aussi : order_partner_action, order_venue_settings_set, order_courier_*)
         || isOrderServiceWrite(path);
@@ -183,7 +192,8 @@ export async function partnerFicheRefusal(user: { id: string; roles: readonly st
     if (read.status === 'SUSPENDU' && partnerEventWrite(method, pathname) && !OWN_SUSPENDED_CHECK.includes(routeKey(method, pathname))) {
         const text = pathname.startsWith('/api/partner/halls') ? PARTNER_SUSPENDED_HALLS_TEXT
             : pathname.startsWith('/api/partner/venues') || pathname.startsWith('/api/partner/tables') ? PARTNER_SUSPENDED_TABLES_TEXT
-                : PARTNER_SUSPENDED_TEXT;
+                : pathname.startsWith('/api/partner/page') ? PARTNER_SUSPENDED_PAGE_TEXT
+                    : PARTNER_SUSPENDED_TEXT;
         return partnerSuspendedResponse(text);
     }
     if (partnerFicheAllows(read.status, method, pathname)) return null;

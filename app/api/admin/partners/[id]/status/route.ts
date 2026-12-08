@@ -4,6 +4,7 @@ import { getServiceRoleClient } from '@/lib/supabase/server';
 import { permissionMissingResponse, verifyAdminAuth } from '@/lib/admin/admin-auth';
 import { invalidatePublicEvent } from '@/lib/events/public-cache.server';
 import { invalidatePublicPlaces } from '@/lib/lieux/cache-lieux.server';
+import { invalidatePartnerPage } from '@/lib/partner-page/invalidate.server';
 
 export const dynamic = 'force-dynamic';
 
@@ -123,6 +124,10 @@ export async function PATCH(
         // Lot Carte B3 : salles et établissements d'une partenaire non VALIDE ne sont plus publics (et reviennent à la
         // réactivation) : carte mise à jour dès la lecture suivante
         invalidatePublicPlaces(`statut de la partenaire ${newStatus}`);
+        // Lot 13e : page publique /p/<nom> (404 dès qu'une fiche n'est plus VALIDE, de retour à la réactivation)
+        const { data: slugRow, error: slugErr } = await getServiceRoleClient().from('partners').select('slug').eq('id', params.id).maybeSingle();
+        if (slugErr) console.error(`[PATCH /api/admin/partners/${params.id}/status] nom court illisible, page publique à jour en 60 s :`, slugErr.message);
+        invalidatePartnerPage(`statut de la partenaire ${newStatus}`, (slugRow as { slug?: string | null } | null)?.slug ?? null);
 
         return NextResponse.json({
             success: true,

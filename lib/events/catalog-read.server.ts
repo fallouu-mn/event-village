@@ -54,3 +54,24 @@ export async function readCatalogEvents(): Promise<CatalogEventDto[]> {
         .sort(catalogOrder)
         .map(({ dto }) => dto);
 }
+
+/**
+ * Lot 13e (B.2) — prochains événements d'une fiche, pour sa page publique : même lecture, même contrat et même ordre que
+ * le catalogue (PUBLIE, fin retenue à venir), limités à cette fiche et à `limit` événements.
+ */
+export async function readPartnerCatalogEvents(partnerId: string, limit = 12): Promise<CatalogEventDto[]> {
+    const { data, error } = await getServiceRoleClient()
+        .from('events')
+        .select(CATALOG_READ_SELECT)
+        .eq('status', 'PUBLIE')
+        .eq('partner_id', partnerId)
+        .order('start_date', { ascending: true });
+    if (error) throw new Error(`événements de la fiche ${partnerId} illisibles : ${error.code ?? ''} ${error.message}`);
+    const now = Date.now();
+    return ((data ?? []) as unknown as RankedRow[])
+        .filter((row) => eventEndAt(row).getTime() > now)
+        .map((row) => ({ row, dto: withRank(row) }))
+        .sort(catalogOrder)
+        .slice(0, limit)
+        .map(({ dto }) => dto);
+}
