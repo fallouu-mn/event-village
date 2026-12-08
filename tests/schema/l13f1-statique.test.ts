@@ -75,6 +75,11 @@ describe('S1 — modération des campagnes', () => {
 
     test('organisateur : aucun numéro ni adresse e-mail d’une autre personne ; les siens admis', () => {
         assert.deepEqual(moderate('Appelez le 77 123 45 67 ou écrivez à contact@chez-awa.sn', PARTNER_RULES), { ok: true });
+        // Run 1060 : les chiffres d'une adresse e-mail ou d'un lien admis ne sont pas lus comme un numéro
+        const digitRules: ModerationRules = { ...RULES, partner: { phones: ['+221771234567'], emails: ['awa-20261208-12345678@chez-awa.sn'] } };
+        assert.deepEqual(moderate('Écrivez à awa-20261208-12345678@chez-awa.sn ou au +221 77 123 45 67', digitRules), { ok: true });
+        assert.deepEqual(moderate('Billets sur https://eventvillage.sn/e/2026120812345678', PARTNER_RULES), { ok: true });
+        assert.equal(moderate('Écrivez à awa-20261208-12345678@chez-awa.sn ou au 78 000 11 22', digitRules).ok, false, 'un autre numéro reste refusé');
         for (const text of ['Appelez Awa au 78 000 11 22', 'Écrivez à moussa.diop@gmail.com', 'moussa (at) gmail.com', '+221 76 555 44 33']) {
             const r = moderate(text, PARTNER_RULES);
             assert.equal(r.ok, false, `« ${text} » accepté`);

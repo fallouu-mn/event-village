@@ -175,7 +175,9 @@ export function moderate(value: string, rules: ModerationRules): ModerationResul
             }
         }
         const ownPhones = new Set(rules.partner.phones.map(digitsOf).filter((d) => d.length >= 7));
-        for (const m of value.matchAll(PHONE_RE)) {
+        // Les chiffres d'une adresse e-mail ou d'un lien (déjà jugés plus haut) ne sont pas un numéro de téléphone
+        const phoneText = value.replace(EMAIL_RE, ' ').replace(URL_RE, ' ');
+        for (const m of phoneText.matchAll(PHONE_RE)) {
             if (!ownPhones.has(digitsOf(m[0]))) {
                 return { ok: false, code: 'PERSONAL_DATA', message: 'Le message contient un numéro de téléphone : seul le vôtre est admis.' };
             }
