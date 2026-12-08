@@ -298,7 +298,7 @@ describe('C — plage d’envoi réglée par le super-administrateur (7 h - 22 h
 
     test('plage changée (10 h - 18 h) : le refus nomme la plage réglée, jamais 9 h et 20 h en dur (organisateur et administration)', async () => {
         // Décision de Fallou du 08/12 : le message suit le réglage en vigueur
-        await confirmIdentity(boss);
+        // Identité déjà confirmée au test précédent (valable 10 minutes) : pas de code de plus, le plafond est de 10 par 15 minutes
         const set = await settingsPatch(boss, { reason: 'Essai d’une plage plus courte', settings: { window_start: 10, window_end: 18 } });
         assert.equal(set.status, 200, show(set));
         try {
@@ -313,7 +313,6 @@ describe('C — plage d’envoi réglée par le super-administrateur (7 h - 22 h
             await dropDraft(pid);
 
             const aid = await adminDraft({ title: 'Annonce courte', message: 'Une annonce dans la plage courte.', channels: ['IN_APP'], audience: { type: 'CLIENTS', cities: [CITY] } });
-            await confirmIdentity(boss);
             const admin = await adminConfirm(aid, { mode: 'SCHEDULE', scheduled_at: at19 });
             assert.equal(admin.status, 422, show(admin));
             assert.match(String(admin.body.error), /entre 10 h et 18 h, heure de Dakar/);
