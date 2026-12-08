@@ -49,7 +49,8 @@ export function StopCampaignClient({ code }: { code: string | null }) {
         return (
             <Card className="space-y-4 p-6 text-center">
                 <CircleAlert className="mx-auto h-10 w-10 text-danger-text" aria-hidden="true" />
-                <h1 className="text-xl font-bold text-foreground-strong" role="alert">{error}</h1>
+                {/* Annonce dans un conteneur : un rôle posé sur le titre lui retirerait son rôle de titre */}
+                <div role="alert"><h1 className="text-xl font-bold text-foreground-strong">{error}</h1></div>
                 <p className="text-base text-muted-foreground">Vous pouvez aussi choisir les messages que vous recevez depuis votre profil.</p>
                 <div className="flex flex-wrap justify-center gap-2">
                     {code && <Button variant="secondary" onClick={() => void send('STOP')} isLoading={busy}>Réessayer</Button>}
@@ -71,9 +72,11 @@ export function StopCampaignClient({ code }: { code: string | null }) {
             {result.stopped
                 ? <BellOff className="mx-auto h-10 w-10 text-primary-text" aria-hidden="true" />
                 : <BellRing className="mx-auto h-10 w-10 text-primary-text" aria-hidden="true" />}
-            <h1 className="text-xl font-bold text-foreground-strong" role="status" aria-live="polite">
-                {result.stopped ? `C’est fait : vous ne recevrez plus ${what(result)}.` : `C’est noté : vous recevez de nouveau ${what(result)}.`}
-            </h1>
+            <div role="status" aria-live="polite">
+                <h1 className="text-xl font-bold text-foreground-strong">
+                    {result.stopped ? `C’est fait : vous ne recevrez plus ${what(result)}.` : `C’est noté : vous recevez de nouveau ${what(result)}.`}
+                </h1>
+            </div>
             <p className="text-base text-muted-foreground">Les messages liés à vos billets, à vos paiements et à la sécurité de votre compte continuent d’arriver.</p>
             {error && <p className="text-sm font-semibold text-danger-text" role="alert">{error}</p>}
             <div className="flex flex-wrap justify-center gap-2">

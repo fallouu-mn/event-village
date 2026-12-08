@@ -15,8 +15,8 @@ export const metadata: Metadata = { title: 'Ne plus recevoir ces messages — Ev
 export default async function StopCampaignPage({ params }: { params: Promise<{ code: string }> }) {
     const { code } = await params;
     return (
-        <main className="mx-auto flex min-h-[60vh] max-w-lg flex-col justify-center px-4 py-12">
+        <div className="mx-auto flex min-h-[60vh] max-w-lg flex-col justify-center px-4 py-12">
             <StopCampaignClient code={STOP_CODE_RE.test(code) ? code : null} />
-        </main>
+        </div>
     );
 }
