@@ -9,6 +9,7 @@ import { quotaRefusalResponse } from '@/lib/security/quota-http';
 import { grantAuthWritePermit } from '@/lib/auth/auth-permits';
 import { activationPendingResponse } from '@/lib/auth/account-activation';
 import { suspendedAccountMessage } from '@/lib/support-contact';
+import { ADMIN_RESET_SMS_REFUSED } from '@/lib/auth/admin-reset-text';
 
 export const dynamic = 'force-dynamic';
 
@@ -148,6 +149,11 @@ export async function POST(req: NextRequest) {
         // (celle du jeton rendu ici), usage unique (account_recovery_open, migration 20261112000004).
         if (userProfile?.id && requested === 'PASSWORD_RESET') {
             const { data: grantReply, error: grantErr } = await supabase.rpc('account_recovery_open', { p: { user_id: userProfile.id } });
+            // Lot « administrateurs par e-mail » : la base refuse la récupération par SMS d'un compte ADMIN ou SUPERADMIN ;
+            // aucune session n'est ouverte, le titulaire (numéro prouvé par le code) est renvoyé au lien e-mail.
+            if (!grantErr && (grantReply as { code?: string } | null)?.code === 'ADMIN_EMAIL_ONLY') {
+                return NextResponse.json({ error: ADMIN_RESET_SMS_REFUSED, code: 'ADMIN_EMAIL_RESET_ONLY' }, { status: 403 });
+            }
             if (grantErr || (grantReply as { ok?: boolean } | null)?.ok !== true) {
                 console.error('[API verify-otp] autorisation de récupération non enregistrée :', grantErr?.message ?? JSON.stringify(grantReply));
                 return NextResponse.json(
