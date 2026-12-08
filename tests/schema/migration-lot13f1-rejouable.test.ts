@@ -79,6 +79,16 @@ describe('Lot 13f-1 — migrations', () => {
                             (SELECT relrowsecurity FROM pg_class WHERE oid = $1::regclass) AS rls`, [`public.${t}`]);
                 assert.deepEqual(rows[0], { anon: false, auth: false, svc_read: true, svc_write: false, rls: true }, t);
             }
+            // Aucune table du lot n'est une jonction pour PostgREST (clé primaire ou contrainte unique qui porte à la fois une
+            // clé vers users et une clé vers partners) : sinon « partners?select=users(...) » devient ambigu (PGRST201)
+            const { rows: junctions } = await c.query<{ rel: string }>(
+                `SELECT k.conrelid::regclass::text AS rel FROM pg_constraint k
+                  WHERE k.contype IN ('p', 'u') AND k.conrelid = ANY ($1::regclass[])
+                    AND EXISTS (SELECT 1 FROM pg_constraint f WHERE f.conrelid = k.conrelid AND f.contype = 'f'
+                                  AND f.confrelid = 'public.users'::regclass AND f.conkey <@ k.conkey)
+                    AND EXISTS (SELECT 1 FROM pg_constraint f WHERE f.conrelid = k.conrelid AND f.contype = 'f'
+                                  AND f.confrelid = 'public.partners'::regclass AND f.conkey <@ k.conkey)`, [TABLES.map((t) => `public.${t}`)]);
+            assert.deepEqual(junctions, [], 'table de jonction entre users et partners');
             const { rows: key } = await c.query<{ anon: boolean; auth: boolean; svc: boolean }>(
                 `SELECT has_table_privilege('anon', 'private.campaign_stop_key', 'SELECT') AS anon,
                         has_table_privilege('authenticated', 'private.campaign_stop_key', 'SELECT') AS auth,

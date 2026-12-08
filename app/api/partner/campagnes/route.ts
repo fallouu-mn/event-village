@@ -1,3 +1,4 @@
+import { requireActiveSession } from '@/lib/auth/session';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import {
@@ -26,7 +27,7 @@ const SaveSchema = z.object({
 const CHANNELS = new Set(['IN_APP', 'PUSH', 'EMAIL', 'SMS']);
 
 export async function GET(req: NextRequest) {
-    const session = await partnerSession(req);
+    const session = partnerSession(await requireActiveSession(req));
     if (!session.ok) return session.response;
     const raw = req.nextUrl.searchParams.get('channels');
     const channels = raw ? Array.from(new Set(raw.split(',').filter((c) => CHANNELS.has(c)))) : [];
@@ -42,7 +43,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-    const session = await partnerSession(req);
+    const session = partnerSession(await requireActiveSession(req));
     if (!session.ok) return session.response;
     try {
         const body = await readCampaignBody(req, SaveSchema);

@@ -20,9 +20,10 @@ export const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Refus d'une fonction de la base ({ ok: false, code, message }). */
-export class CampaignRefusal extends Error {
+/** Refus d'une fonction des campagnes : texte français rédigé en base pour l'écran, montré tel quel (règle 1 : PublicError). */
+export class CampaignRefusal extends PublicError {
     constructor(message: string, readonly code: string, readonly status: number) {
-        super(message);
+        super(message, code, status);
         this.name = 'CampaignRefusal';
     }
 }
@@ -65,9 +66,8 @@ export async function campaignRpc<T extends Record<string, unknown>>(fn: string,
 
 /** Réponse d'échec d'une route : refus montré tel quel, panne journalisée avec un message de repli. */
 export function campaignFailure(context: string, err: unknown, fallback: { message: string; code: string }): NextResponse {
-    if (err instanceof CampaignRefusal || err instanceof PublicError) {
-        const status = err instanceof CampaignRefusal ? err.status : err.status ?? 400;
-        return NextResponse.json({ error: err.message, code: err.code ?? fallback.code }, { status, headers: NO_STORE });
+    if (err instanceof PublicError) {
+        return NextResponse.json({ error: err.message, code: err.code ?? fallback.code }, { status: err.status ?? 400, headers: NO_STORE });
     }
     console.error(`[${context}]`, err instanceof Error ? err.message : String(err));
     return NextResponse.json({ error: fallback.message, code: fallback.code }, { status: 500, headers: NO_STORE });
@@ -93,8 +93,11 @@ export async function readCampaignBody<T>(req: Request, schema: z.ZodType<T>): P
 }
 
 /** Session d'un organisateur (compte actif, rôle partenaire) ; la base revérifie la fiche validée. */
-export async function partnerSession(req: Request): Promise<{ ok: true; userId: string } | { ok: false; response: NextResponse }> {
-    const active = await requireActiveSession(req as Parameters<typeof requireActiveSession>[0]);
+/**
+ * Organisateur de la session, à partir du contrôle commun appelé par la route elle-même (requireActiveSession : compte ACTIF,
+ * fiche SUSPENDU refusée pour toute écriture des campagnes, lib/auth/partner-fiche-guard.ts).
+ */
+export function partnerSession(active: Awaited<ReturnType<typeof requireActiveSession>>): { ok: true; userId: string } | { ok: false; response: NextResponse } {
     if (active.response) return { ok: false, response: active.response };
     const user = active.user;
     if (!user || !serverIsPartner(user)) {

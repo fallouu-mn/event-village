@@ -1,3 +1,4 @@
+import { requireActiveSession } from '@/lib/auth/session';
 import { NextRequest, NextResponse } from 'next/server';
 import { PublicError } from '@/lib/api/public-error';
 import {
@@ -15,7 +16,7 @@ export const dynamic = 'force-dynamic';
  * puis fige les destinataires (public.campaign_confirm).
  */
 export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
-    const session = await partnerSession(req);
+    const session = partnerSession(await requireActiveSession(req));
     if (!session.ok) return session.response;
     const { id } = await context.params;
     try {

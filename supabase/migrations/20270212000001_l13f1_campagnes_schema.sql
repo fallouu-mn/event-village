@@ -206,13 +206,16 @@ GRANT SELECT ON TABLE public.campaign_stop_codes TO service_role;
 COMMENT ON TABLE public.campaign_stop_codes IS
     'Lot 13f-1 : code du lien de désabonnement en un clic (/d/<code>), un par personne et par portée (Event Village, ou un organisateur). 8 caractères au hasard et 2 de signature : un code falsifié est refusé avant toute lecture.';
 
--- Organisateurs coupés par une personne (lien d'un message d'organisateur)
+-- Organisateurs coupés par une personne (lien d'un message d'organisateur). Clé propre et unicité par un index, jamais par
+-- une clé composée (compte, organisateur) : PostgREST prendrait la table pour une jonction entre users et partners, et tout
+-- « partners?select=users(...) » deviendrait ambigu (PGRST201, liste des partenaires de l'administration en panne).
 CREATE TABLE IF NOT EXISTS public.campaign_partner_blocks (
+    id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id    uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
     partner_id uuid NOT NULL REFERENCES public.partners(id) ON DELETE CASCADE,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (user_id, partner_id)
+    created_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE UNIQUE INDEX IF NOT EXISTS campaign_partner_blocks_pair_l13f1 ON public.campaign_partner_blocks (user_id, partner_id);
 ALTER TABLE public.campaign_partner_blocks ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.campaign_partner_blocks FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT ON TABLE public.campaign_partner_blocks TO service_role;
