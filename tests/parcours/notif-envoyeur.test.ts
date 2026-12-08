@@ -135,9 +135,15 @@ async function failedAlerts(outboxId: string): Promise<OutboxRow[]> {
 
 async function signals(kind: string, refIds: string[]): Promise<Array<Record<string, unknown>>> {
     if (refIds.length === 0) return [];
-    const { data, error } = await service.from('admin_signals').select('id, kind, ref_id').eq('kind', kind).in('ref_id', refIds);
-    assert.equal(error, null, `lecture de admin_signals : ${error?.message}`);
-    return data ?? [];
+    // Lot « administrateurs par e-mail » (modification signalée au rapport) : lecture par paquets de 100 identifiants
+    // (une alerte par admin et par canal : avec beaucoup d'admins dans la base partagée, l'adresse dépassait la limite).
+    const out: Array<Record<string, unknown>> = [];
+    for (let i = 0; i < refIds.length; i += 100) {
+        const { data, error } = await service.from('admin_signals').select('id, kind, ref_id').eq('kind', kind).in('ref_id', refIds.slice(i, i + 100));
+        assert.equal(error, null, `lecture de admin_signals : ${error?.message}`);
+        out.push(...(data ?? []));
+    }
+    return out;
 }
 
 /** Alerte ADMIN_NOTIFICATION_FAILED attendue pour `admin` (notifications.read), absente pour `other`. */

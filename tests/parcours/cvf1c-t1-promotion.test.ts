@@ -23,7 +23,7 @@ import assert from 'node:assert/strict';
 import { newBuyer, service, type SaleEvent } from './paiement-helpers';
 import { newPartner, type TestPartner } from './finance-helpers';
 import { newController, openShift } from './acces-helpers';
-import { newAdmin, outboxRows } from './notif-helpers';
+import { markEmailVerified, newAdmin, outboxRows } from './notif-helpers';
 import { changeRoleByScreen, confirmIdentity } from './f3d-helpers';
 import { openConcurrentClient, waitForLockWaiters } from '../helpers/db';
 import { assertFinition1Invariants } from '../helpers/finition1-invariants';
@@ -101,7 +101,10 @@ async function invitationStatus(id: string): Promise<Row> {
     return data as Row;
 }
 
-function promote(userId: string, extra: Row = {}): Promise<Reply> {
+// Lot « administrateurs par e-mail » (modification signalée au rapport) : le rôle ADMIN ne se donne qu'à un compte à
+// l'adresse vérifiée ; le montage la vérifie avant chaque promotion (les refus attendus ici viennent avant ce contrôle).
+async function promote(userId: string, extra: Row = {}): Promise<Reply> {
+    await markEmailVerified(userId);
     return changeRoleByScreen(SA.accessToken, userId, { role: 'ADMIN', reason: 'Promotion d’un contrôleur (contre-vérification de la finition 1)', ...extra });
 }
 
@@ -285,6 +288,7 @@ describe('d. autre voie qui donne le rôle (écriture par le serveur, comme l’
 describe('e. promotion et invitation simultanées', () => {
     /** Promotion par user_roles_set dans une transaction concurrente, validée quand la demande attend son verrou. */
     async function duringPromotion(userId: string, waitingOn: string, start: () => Promise<Reply>, label: string): Promise<Reply> {
+        await markEmailVerified(userId); // lot « administrateurs par e-mail » (modification signalée au rapport)
         const tx = await openConcurrentClient({ applicationName: `cvf1c-pro-${label}` });
         try {
             // Contre-vérification de la finition 3d (T4 ; modification signalée au rapport) : drapeau de l'écran levé dans la transaction, comme
@@ -343,7 +347,8 @@ describe('e. promotion et invitation simultanées', () => {
 
     test('affectation en cours quand la promotion commence : la promotion attend puis la retire', async () => {
         const g = await newController(P1, ev1.eventId, { label: 'cvf1c-pro-inverse' });
-        const tx = await openConcurrentClient({ applicationName: 'cvf1c-pro-inverse' });
+        await markEmailVerified(g.userId); // lot « administrateurs par e-mail » : adresse vérifiée avant la transaction concurrente
+        const tx =await openConcurrentClient({ applicationName: 'cvf1c-pro-inverse' });
         let reply: Reply;
         try {
             await tx.query('INSERT INTO public.event_controllers (event_id, user_id, created_by, can_accept_cash) VALUES ($1, $2, $3, false)',

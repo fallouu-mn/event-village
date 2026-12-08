@@ -89,9 +89,13 @@ describe('3. rôle d’administration : adresse e-mail vérifiée', () => {
             assert.ok(body.includes(`'EMAIL_NOT_VERIFIED'`));
             assert.ok(body.includes(ADMIN_ROLE_EMAIL_REQUIRED), 'texte de la base différent de celui de l’écran');
         }
-        // Le contrôle passe avant toute écriture des rôles
+        // Le contrôle passe après les refus existants (caisse ouverte, confirmation du contrôleur), avant toute écriture
+        assert.ok(urs.indexOf('controller_staff_open_shift') < urs.indexOf('EMAIL_NOT_VERIFIED'));
         assert.ok(urs.indexOf('EMAIL_NOT_VERIFIED') < urs.indexOf('DELETE FROM public.user_roles'));
-        assert.ok(arc.indexOf('EMAIL_NOT_VERIFIED') < arc.indexOf('controller_staff_promotion_preview'));
+        assert.ok(arc.indexOf("'STAFF_PROMOTION_CONFIRMATION'") < arc.indexOf('EMAIL_NOT_VERIFIED'));
+        assert.ok(arc.indexOf('EMAIL_NOT_VERIFIED') < arc.indexOf('public.user_roles_set('));
+        // Un retrait ne demande rien : SUPERADMIN → ADMIN n'est pas une entrée dans l'administration
+        assert.match(urs, /AND NOT \('ADMIN' = ANY \(v_before\)\) AND NOT \('SUPERADMIN' = ANY \(v_before\)\)/);
         assert.ok(aro.indexOf("'ADMIN_EMAIL_ONLY'") < aro.indexOf('INSERT INTO public.account_recovery_grants'));
         assert.match(fn(sql, 'private.admin_email_verified'), /u\.email IS NOT NULL AND u\.email_verified_at IS NOT NULL/);
         assert.match(sql, /REVOKE ALL ON FUNCTION private\.admin_email_verified\(uuid\) FROM PUBLIC, anon, authenticated, service_role;/);

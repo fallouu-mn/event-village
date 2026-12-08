@@ -88,16 +88,28 @@ describe('profils prêts et dépendances', () => {
 });
 
 describe('créer un administrateur', () => {
-    test('la réponse dit le lien d’activation de 24 heures et l’absence de droits ; aucun droit créé avec le compte', async () => {
+    // Lot « administrateurs par e-mail » (modification signalée au rapport) : un compte neuf n'a pas d'adresse vérifiée,
+    // la création directe d'un ADMIN est refusée (409 ADMIN_EMAIL_NOT_VERIFIED, aucun compte). Le compte se crée comme
+    // client (lien de 24 heures, aucun droit) ; « aucun droit » et la grille des droits passent à « Changer le rôle »
+    // (test statique f3b-ecrans).
+    test('création directe d’un ADMIN refusée (adresse non vérifiée), aucun compte ; le compte client créé : lien d’activation de 24 heures, aucun droit', async () => {
         const { POST } = (await importModule('../../app/api/admin/users/route')) as { POST: Handler };
+        const adminPhone = randomSenegalPhone('77');
+        const refused = await POST(jsonRequest('/api/admin/users', 'POST', superadmin.accessToken, {
+            firstName: 'Awa', lastName: 'Nouvelle', phone: adminPhone, role: 'ADMIN',
+        }));
+        const refusedBody = (await refused.json()) as { code?: string; error?: string };
+        assert.deepEqual([refused.status, refusedBody.code], [409, 'ADMIN_EMAIL_NOT_VERIFIED'], JSON.stringify(refusedBody));
+        const none = await inspect(async (c) => Number((await c.query<{ n: number }>(
+            'SELECT count(*)::int AS n FROM public.users WHERE phone IN ($1, $2)', [adminPhone, adminPhone.replace(/^\+/, '')])).rows[0].n));
+        assert.equal(none, 0, 'création directe d’un ADMIN refusée : aucun compte');
         const res = await POST(jsonRequest('/api/admin/users', 'POST', superadmin.accessToken, {
-            firstName: 'Awa', lastName: 'Nouvelle', phone: randomSenegalPhone('77'), role: 'ADMIN',
+            firstName: 'Awa', lastName: 'Nouvelle', phone: randomSenegalPhone('77'), role: 'CLIENT',
         }));
         const body = (await res.json()) as { userId?: string; message?: string; activation?: string };
         assert.equal(res.status, 200, JSON.stringify(body));
-        assert.ok(body.userId, 'identifiant du compte absent : l’écran ne peut pas enchaîner sur ses droits');
+        assert.ok(body.userId, 'identifiant du compte absent');
         assert.match(String(body.message), /valable 24 heures/, String(body.message));
-        assert.match(String(body.message), /aucun droit/, String(body.message));
         const perms = await inspect(async (c) => (await c.query<{ n: string }>(
             'SELECT count(*) AS n FROM public.admin_permissions WHERE user_id = $1', [body.userId])).rows[0].n);
         assert.equal(Number(perms), 0);

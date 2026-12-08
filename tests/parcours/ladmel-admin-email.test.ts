@@ -164,6 +164,20 @@ describe('3. rôle d’administration : adresse e-mail vérifiée exigée', () =
         assert.equal((await call(['CLIENT', 'ADMIN'])).code, 'EMAIL_NOT_VERIFIED');
         assert.equal((await call(['CLIENT', 'SUPERADMIN'])).code, 'EMAIL_NOT_VERIFIED');
         assert.equal((await call(['CLIENT', 'CONTROLEUR'])).ok, true, 'un rôle ordinaire ne demande rien de plus');
+        // Run 1063 : un retrait (SUPERADMIN → ADMIN) ne demande pas d'adresse vérifiée
+        const formerBoss = await newAdmin('ladmel-retrait', [], { role: 'SUPERADMIN' });
+        const demote = await writeLocal(async (db) => {
+            await db.query('BEGIN');
+            try {
+                await db.query("SELECT set_config('event_village.role_screen', 'on', true)");
+                const r = await db.query<{ r: { ok: boolean; code?: string } }>('SELECT public.user_roles_set($1::jsonb) AS r',
+                    [JSON.stringify({ user_id: formerBoss.userId, actor_id: boss.userId, roles: ['CLIENT', 'ADMIN'] })]);
+                return r.rows[0].r;
+            } finally {
+                await db.query('ROLLBACK');
+            }
+        });
+        assert.equal(demote.ok, true, `retrait sans adresse vérifiée : ${JSON.stringify(demote)}`);
         await markEmailVerified(target.userId);
         assert.equal((await call(['CLIENT', 'ADMIN'])).ok, true, 'adresse vérifiée : accepté');
         assert.deepEqual(await rolesOf(target.userId), ['CLIENT'], 'essais annulés');

@@ -98,15 +98,6 @@ BEGIN
                                   'message', 'Le rôle d’administrateur se donne à la création du compte ou depuis « Changer le rôle », avec votre mot de passe et le code administrateur.');
     END IF;
 
-    -- Lot « administrateurs par e-mail » (décision de Fallou du 08/12) : les rôles ADMIN et SUPERADMIN ne se donnent qu'à un
-    -- compte dont l'adresse e-mail est vérifiée (seul chemin de réinitialisation d'un compte d'administration).
-    IF ((('ADMIN' = ANY (v_target)) AND NOT ('ADMIN' = ANY (v_before)))
-        OR (('SUPERADMIN' = ANY (v_target)) AND NOT ('SUPERADMIN' = ANY (v_before))))
-       AND NOT private.admin_email_verified(v_user) THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'EMAIL_NOT_VERIFIED',
-                                  'message', 'Un compte d’administration exige une adresse e-mail vérifiée (la réinitialisation du mot de passe passe par elle) : le titulaire ajoute son adresse et la vérifie depuis son profil, puis vous recommencez.');
-    END IF;
-
     -- Migration 14 : un compte d'administration n'est jamais contrôleur. Avec ADMIN ou SUPERADMIN, CONTROLEUR est retiré.
     -- Une caisse ouverte refuse la promotion (rien ne change). Sinon, l'insertion du rôle déclenche, dans cette transaction,
     -- controller_staff_promotion_apply (affectations, invitations en attente, sessions, journal, avis aux organisatrices),
@@ -120,6 +111,17 @@ BEGIN
                                       'event_title', v_shift->'title', 'message', v_shift->>'message');
         END IF;
     END IF;
+
+    -- Lot « administrateurs par e-mail » (décision de Fallou du 08/12) : l'entrée dans l'administration (ADMIN ou SUPERADMIN
+    -- sans rôle d'administration avant) et la nomination en SUPERADMIN exigent une adresse e-mail vérifiée (seul chemin de
+    -- réinitialisation d'un compte d'administration) ; un retrait (SUPERADMIN → ADMIN, vers client) ne demande rien.
+    IF ((('SUPERADMIN' = ANY (v_target)) AND NOT ('SUPERADMIN' = ANY (v_before)))
+        OR (('ADMIN' = ANY (v_target)) AND NOT ('ADMIN' = ANY (v_before)) AND NOT ('SUPERADMIN' = ANY (v_before))))
+       AND NOT private.admin_email_verified(v_user) THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'EMAIL_NOT_VERIFIED',
+                                  'message', 'Un compte d’administration exige une adresse e-mail vérifiée (la réinitialisation du mot de passe passe par elle) : le titulaire ajoute son adresse et la vérifie depuis son profil, puis vous recommencez.');
+    END IF;
+
     PERFORM set_config('event_village.actor_id', v_actor::text, true);
 
     BEGIN
@@ -231,12 +233,6 @@ BEGIN
     IF v_level = 'CLIENT' AND v_status <> 'ACTIF' THEN
         RETURN jsonb_build_object('ok', false, 'code', 'ACCOUNT_NOT_ACTIVE', 'message', 'Seul un compte actif devient administrateur.');
     END IF;
-    -- Lot « administrateurs par e-mail » : une promotion (client → administrateur, administrateur → super-administrateur)
-    -- exige l'adresse e-mail vérifiée du compte, avant toute confirmation (refus redit par user_roles_set)
-    IF ((v_level = 'CLIENT' AND v_role = 'ADMIN') OR v_role = 'SUPERADMIN') AND NOT private.admin_email_verified(v_user) THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'EMAIL_NOT_VERIFIED',
-                                  'message', 'Un compte d’administration exige une adresse e-mail vérifiée (la réinitialisation du mot de passe passe par elle) : le titulaire ajoute son adresse et la vérifie depuis son profil, puis vous recommencez.');
-    END IF;
     IF v_level = 'SUPERADMIN' THEN
         SELECT count(*) INTO v_others
           FROM public.user_roles r JOIN public.users u ON u.id = r.user_id
@@ -256,6 +252,13 @@ BEGIN
             RETURN jsonb_build_object('ok', false, 'code', 'STAFF_PROMOTION_CONFIRMATION', 'requires_confirmation', true,
                                       'organizers', (v_preview->>'organizers')::integer);
         END IF;
+    END IF;
+    -- Lot « administrateurs par e-mail » : une promotion (client → administrateur, administrateur → super-administrateur)
+    -- exige l'adresse e-mail vérifiée du compte, après les refus et la confirmation existants, avant toute écriture
+    -- (refus redit par user_roles_set)
+    IF ((v_level = 'CLIENT' AND v_role = 'ADMIN') OR v_role = 'SUPERADMIN') AND NOT private.admin_email_verified(v_user) THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'EMAIL_NOT_VERIFIED',
+                                  'message', 'Un compte d’administration exige une adresse e-mail vérifiée (la réinitialisation du mot de passe passe par elle) : le titulaire ajoute son adresse et la vérifie depuis son profil, puis vous recommencez.');
     END IF;
 
     v_target := CASE v_role
