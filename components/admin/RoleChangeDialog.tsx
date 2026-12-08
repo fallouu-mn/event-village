@@ -11,6 +11,7 @@ import { cn } from '@/components/ui/cn';
 import { roleLabel } from '@/lib/labels/account';
 import { errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { useIdentityConfirm } from '@/components/admin/IdentityConfirm';
+import { ADMIN_ROLE_EMAIL_REQUIRED } from '@/lib/auth/admin-reset-text';
 
 export type RoleLevel = 'CLIENT' | 'ADMIN' | 'SUPERADMIN';
 
@@ -20,6 +21,8 @@ export interface RoleTarget {
     last_name: string;
     /** Rôle le plus élevé du compte (users.role). */
     role: string;
+    /** Lot « administrateurs par e-mail » : adresse e-mail vérifiée (absente : supposée vérifiée, le serveur tranche). */
+    email_verified?: boolean;
 }
 
 interface RoleReply {
@@ -53,11 +56,19 @@ export function roleLevelOf(role: string): RoleLevel {
     return 'CLIENT';
 }
 
-/** Changements permis depuis un rôle (le reste se fait en deux temps). */
-export function allowedTargets(from: RoleLevel): RoleLevel[] {
-    if (from === 'CLIENT') return ['ADMIN'];
-    if (from === 'ADMIN') return ['CLIENT', 'SUPERADMIN'];
+/**
+ * Changements permis depuis un rôle (le reste se fait en deux temps). Lot « administrateurs par e-mail » : sans adresse
+ * e-mail vérifiée, aucune promotion (client → administrateur, administrateur → super-administrateur) ; la base refuse aussi.
+ */
+export function allowedTargets(from: RoleLevel, emailVerified = true): RoleLevel[] {
+    if (from === 'CLIENT') return emailVerified ? ['ADMIN'] : [];
+    if (from === 'ADMIN') return emailVerified ? ['CLIENT', 'SUPERADMIN'] : ['CLIENT'];
     return ['ADMIN'];
+}
+
+/** Promotion vers un rôle d'administration (adresse e-mail vérifiée exigée). */
+function isPromotion(from: RoleLevel, card: RoleCard): boolean {
+    return (from === 'CLIENT' && card === 'ADMIN') || (from === 'ADMIN' && card === 'SUPERADMIN');
 }
 
 /**
@@ -81,8 +92,9 @@ export function roleChangeEffect(from: RoleLevel, to: RoleLevel, self: boolean):
 }
 
 /** Pourquoi une carte n'est pas proposée (le rôle actuel est dit à part). */
-function unavailableReason(card: RoleCard, from: RoleLevel): string {
+function unavailableReason(card: RoleCard, from: RoleLevel, emailVerified: boolean): string {
     if (card === 'CONTROLEUR') return 'Ne se donne pas ici : créez un compte de contrôleur.';
+    if (!emailVerified && isPromotion(from, card)) return 'Adresse e-mail non vérifiée : le titulaire l’ajoute et la vérifie depuis son profil.';
     if (from === 'CLIENT' && card === 'SUPERADMIN') return 'Passez d’abord par administrateur.';
     if (from === 'SUPERADMIN' && card === 'CLIENT') return 'Passez d’abord par administrateur.';
     return 'Pas proposé pour ce compte.';
@@ -112,8 +124,11 @@ export function RoleChangeDialog({ user, self, onClose, onChanged }: {
     const { run, dialog } = useIdentityConfirm();
     const from = roleLevelOf(user.role);
     const current: RoleCard = user.role === 'CONTROLEUR' ? 'CONTROLEUR' : from;
-    const targets = allowedTargets(from);
-    const [to, setTo] = useState<RoleLevel>(targets[0]);
+    const emailVerified = user.email_verified !== false;
+    const targets = allowedTargets(from, emailVerified);
+    // Aucun changement possible (client sans adresse vérifiée) : le rôle actuel reste choisi, le bouton est grisé
+    const noChange = targets.length === 0;
+    const [to, setTo] = useState<RoleLevel>(targets[0] ?? from);
     const [reason, setReason] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -125,7 +140,7 @@ export function RoleChangeDialog({ user, self, onClose, onChanged }: {
     const close = () => { if (!busy) onClose(); };
 
     const submit = async (confirmStaff: boolean) => {
-        if (!reasonOk || busy) return;
+        if (!reasonOk || busy || noChange) return;
         setBusy(true);
         setError(null);
         try {
@@ -158,7 +173,7 @@ export function RoleChangeDialog({ user, self, onClose, onChanged }: {
     ) : (
         <>
             <Button type="button" variant="secondary" onClick={close} disabled={busy} className="flex-1 sm:flex-none">Garder le rôle actuel</Button>
-            <Button type="submit" form={formId} variant="primary" isLoading={busy} disabled={!reasonOk} className="flex-1 sm:flex-none">{actionLabel}</Button>
+            <Button type="submit" form={formId} variant="primary" isLoading={busy} disabled={!reasonOk || noChange} className="flex-1 sm:flex-none">{actionLabel}</Button>
         </>
     );
 
@@ -176,6 +191,9 @@ export function RoleChangeDialog({ user, self, onClose, onChanged }: {
             >
                 <div className="flex flex-col gap-4">
                     {error && <StatusBanner tone="danger" announce="alert" title="Rôle non changé">{error}</StatusBanner>}
+                    {!emailVerified && !staffConfirm && (
+                        <StatusBanner tone="warning" title="Adresse e-mail non vérifiée">{ADMIN_ROLE_EMAIL_REQUIRED}</StatusBanner>
+                    )}
                     {staffConfirm ? (
                         <StatusBanner tone="warning" title="Il quitte les équipes de contrôle">{staffConfirm}</StatusBanner>
                     ) : (
@@ -218,17 +236,19 @@ export function RoleChangeDialog({ user, self, onClose, onChanged }: {
                                                 </span>
                                                 <span id={noteId} className="block text-sm text-muted-foreground">
                                                     {card.sentence}
-                                                    {!enabled && !isCurrent && <> {unavailableReason(card.role, from)}</>}
+                                                    {!enabled && !isCurrent && <> {unavailableReason(card.role, from, emailVerified)}</>}
                                                 </span>
                                             </span>
                                         </label>
                                     );
                                 })}
                             </fieldset>
-                            <p className="flex items-start gap-2 rounded-xl border border-info-border bg-info-soft p-3 text-sm text-info-text" aria-live="polite">
-                                <Info size={18} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
-                                <span>{roleChangeEffect(from, to, self)}</span>
-                            </p>
+                            {!noChange && (
+                                <p className="flex items-start gap-2 rounded-xl border border-info-border bg-info-soft p-3 text-sm text-info-text" aria-live="polite">
+                                    <Info size={18} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
+                                    <span>{roleChangeEffect(from, to, self)}</span>
+                                </p>
+                            )}
                             <Textarea
                                 label="Motif (obligatoire)"
                                 hint="3 caractères au moins. Il reste dans le journal."

@@ -22,6 +22,7 @@ import { PasswordStrengthChecklist, allPasswordCriteriaMet } from '@/components/
 import { loadBrowserClient } from '@/lib/supabase/browser';
 import { detachPushSubscription } from '@/lib/push/client';
 import { useToast } from '@/components/ui/Toast';
+import { ADMIN_RESET_SMS_REFUSED } from '@/lib/auth/admin-reset-text';
 
 /**
  * Nouveau mot de passe (lot 6, contrat A5 : écran sur le système de design, logique inchangée).
@@ -56,6 +57,9 @@ function passwordUpdateRefusalMessage(code: string | undefined): string {
             return 'Votre demande de récupération a expiré. Recommencez depuis « Mot de passe oublié ».';
         case 'over_request_rate_limit':
             return 'Trop de tentatives. Patientez quelques instants avant de réessayer.';
+        // Lot « administrateurs par e-mail » : un compte d'administration ne change pas son mot de passe par cette voie
+        case 'admin_email_only':
+            return ADMIN_RESET_SMS_REFUSED;
         default:
             return 'Impossible de mettre à jour le mot de passe. Réessayez dans un instant.';
     }
@@ -316,7 +320,8 @@ export default function ResetPasswordPage() {
                 console.error('[ResetPassword] mise à jour refusée :', res.status, body.code ?? '');
                 const code = body.code === 'WEAK_PASSWORD' ? 'weak_password'
                     : (res.status === 401 || body.code === 'RECOVERY_SESSION_REQUIRED') ? 'session_not_found'
-                    : res.status === 429 ? 'over_request_rate_limit' : undefined;
+                    : res.status === 429 ? 'over_request_rate_limit'
+                    : (body.code === 'ADMIN_PASSWORD_REQUIRED' || body.code === 'ADMIN_SMS_REQUIRED') ? 'admin_email_only' : undefined;
                 recordFailedAttempt(passwordUpdateRefusalMessage(code));
                 return;
             }
