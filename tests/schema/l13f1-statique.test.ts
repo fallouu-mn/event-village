@@ -205,7 +205,8 @@ describe('S5 — accès', () => {
     test('organisateur : session partenaire, jamais de liste ni de réglage de la plage', () => {
         for (const f of walk('app/api/partner/campagnes')) {
             const t = read(f);
-            assert.match(t, /partnerSession\(req\)/, f);
+            // contrôle commun appelé par la route elle-même (compte ACTIF, fiche SUSPENDU refusée), puis l'organisateur de la session
+            assert.match(t, /partnerSession\(await requireActiveSession\(req\)\)/, f);
             assert.doesNotMatch(t, /campaign_recipients|window_start|window_end|campaign_settings_set/, f);
             assert.doesNotMatch(t, /\b(phone|email|first_name|last_name|full_name)\b\s*:/, f);
         }
