@@ -18,9 +18,11 @@ Branche `securite/admin-email`, non fusionnée (feu vert de Fallou attendu). Mig
 - `f3b-ecrans`, `f3d-ecrans` : création directe d'un ADMIN → refus ;
 - `bootstrap-superadmin`, `cvf3d-2-codes-secours`, `cvf3d-3-role`, `cvf1c-t1-promotion`, `f3d-role`, `droits-admin-9bis` : adresse vérifiée au montage avant une promotion ;
 - `f3b-droits`, `lot9quinquies-activation` : création d'un ADMIN attendue en 409, sans compte créé, et parcours repris avec un compte client ;
+- captures `e2e/support/screens.ts` : `admin-creation-administrateur` (plus de choix « Administrateur », phrase du chemin permis) et `admin-droits-apres-creation` (grille ouverte après « Changer le rôle ») réécrites ; `admin-sans-email-verifie` ajoutée (mention, bandeau, promotion grisée) ;
 - `notif-envoyeur`, `sms-plafond-optionnel` : lecture des signaux par paquets de 100 (« URI too long » avec beaucoup d'admins dans la base partagée).
 
 **Runs** :
 - 1063 rouge, 10 suites : rétrogradation SUPERADMIN → ADMIN refusée à tort (corrigé), ordre des refus (corrigé), anciens tests, lecture trop longue ;
 - 1064 rouge, 2 suites, montage des tests seulement : `cvf1c-t1-promotion` (adresse marquée vérifiée pendant la transaction concurrente du test, attente jusqu'au délai) et `droits-admin-9bis` (l'adresse saisie à la création attend son lien dans `email_pending` : le montage fait ce que fait le lien). Les 79 autres suites sont vertes ;
 - 1065 vert : les 9 suites relancées (les deux du 1064, les gardes, les tests du lot) ; ligne du manifeste pour la fusion : `'20270213000001_ladmel_admin_email.sql': '6f1b28b6db221b066888a04a63b15f39fc594b07cfa5b21464797e1ccf51c947'`.
+- 1066 complet rouge, e2e seulement (tests en base, build, budgets, responsive, mesure mobile verts) : les deux captures de la création d'un administrateur cherchaient le choix retiré par le lot ; réécrites, run complet 1067.
