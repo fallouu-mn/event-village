@@ -75,6 +75,20 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION private.campaign_partner_name(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
+-- Nom réservé (décision de Fallou du 08/12) : un organisateur ne signe jamais ses messages d'un nom qui contient « Event
+-- Village », sous aucune variante (casse, accents, espaces, tirets, points ou tout autre séparateur retirés avant comparaison)
+CREATE OR REPLACE FUNCTION private.campaign_sender_reserved(p_name text)
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+    SELECT regexp_replace(
+               lower(translate(COALESCE(p_name, ''), 'ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜÝŸŒàáâãäåæçèéêëìíîïñòóôõöøùúûüýÿœ', 'AAAAAAACEEEEIIIINOOOOOOUUUUYYOaaaaaaaceeeeiiiinoooooouuuuyyo')),
+               '[^a-z0-9]', '', 'g') LIKE '%eventvillage%';
+$$;
+REVOKE ALL ON FUNCTION private.campaign_sender_reserved(text) FROM PUBLIC, anon, authenticated, service_role;
+
 CREATE OR REPLACE FUNCTION private.campaign_refusal(p_code text, p_message text)
 RETURNS jsonb
 LANGUAGE sql
@@ -664,6 +678,10 @@ BEGIN
         END IF;
     ELSE
         v_sname := private.campaign_partner_name(v_partner);
+        IF private.campaign_sender_reserved(v_sname) THEN
+            RETURN private.campaign_refusal('SENDER_RESERVED',
+                'Le nom de votre fiche contient « Event Village » : il ne peut pas signer vos messages, pour que vos clients ne les confondent pas avec ceux d''Event Village. Changez le nom commercial de votre fiche dans votre profil, puis réessayez.');
+        END IF;
         IF 'SMS' = ANY (v_channels)
            AND COALESCE((SELECT q.sms_monthly FROM public.campaign_partner_quotas q WHERE q.partner_id = v_partner), 0) = 0 THEN
             RETURN private.campaign_refusal('SMS_NOT_ALLOWED',
@@ -777,6 +795,11 @@ BEGIN
         RETURN private.campaign_refusal('OUTSIDE_WINDOW', private.campaign_window_message());
     END IF;
     IF c.kind = 'PARTNER' THEN
+        -- Nom réservé : celui du brouillon comme celui de la fiche au moment de confirmer
+        IF private.campaign_sender_reserved(c.sender_profile) OR private.campaign_sender_reserved(private.campaign_partner_name(c.partner_id)) THEN
+            RETURN private.campaign_refusal('SENDER_RESERVED',
+                'Le nom de votre fiche contient « Event Village » : il ne peut pas signer vos messages, pour que vos clients ne les confondent pas avec ceux d''Event Village. Changez le nom commercial de votre fiche dans votre profil, puis réessayez.');
+        END IF;
         SELECT * INTO v_week FROM private.campaign_partner_week(c.partner_id, v_now);
         IF v_week.used >= s.partner_weekly_limit THEN
             RETURN private.campaign_refusal('WEEKLY_LIMIT', CASE

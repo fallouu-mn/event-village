@@ -27,7 +27,7 @@ const PRIVATE_FUNCTIONS = [
     'campaign_fcfa', 'campaign_fold', 'campaign_identity_refusal', 'campaign_in_window', 'campaign_int', 'campaign_is_manager',
     'campaign_is_superadmin', 'campaign_names_client', 'campaign_now', 'campaign_num', 'campaign_partner_name', 'campaign_partner_of',
     'campaign_partner_week', 'campaign_reason', 'campaign_refusal', 'campaign_sms_month', 'campaign_stop_code', 'campaign_stop_sign',
-    'campaign_targets', 'campaign_text', 'campaign_window_message',
+    'campaign_targets', 'campaign_text', 'campaign_window_message', 'campaign_sender_reserved',
 ];
 const TABLES = [
     'campaign_settings', 'campaign_senders', 'campaigns', 'campaign_recipients', 'campaign_stop_codes', 'campaign_partner_blocks',

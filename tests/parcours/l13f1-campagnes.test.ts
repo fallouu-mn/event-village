@@ -296,6 +296,33 @@ describe('C — plage d’envoi réglée par le super-administrateur (7 h - 22 h
         await dropDraft(id);
     });
 
+    test('plage changée (10 h - 18 h) : le refus nomme la plage réglée, jamais 9 h et 20 h en dur (organisateur et administration)', async () => {
+        // Décision de Fallou du 08/12 : le message suit le réglage en vigueur
+        await confirmIdentity(boss);
+        const set = await settingsPatch(boss, { reason: 'Essai d’une plage plus courte', settings: { window_start: 10, window_end: 18 } });
+        assert.equal(set.status, 200, show(set));
+        try {
+            const at19 = dakarAt(dakarDay(1), '19:00').toISOString(); // dans 9 h - 20 h, hors de 10 h - 18 h
+            const pid = await partnerDraft(p2, { title: 'Soirée courte', message: 'Une soirée plus courte cette semaine.', channels: ['IN_APP'] });
+            const partner = await callRoute('../../app/api/partner/campagnes/[id]/confirmer/route', 'POST', `/api/partner/campagnes/${pid}/confirmer`,
+                p2.accessToken, { mode: 'SCHEDULE', scheduled_at: at19 }, { id: pid });
+            assert.equal(partner.status, 422, show(partner));
+            assert.equal(partner.body.code, 'OUTSIDE_WINDOW');
+            assert.match(String(partner.body.error), /entre 10 h et 18 h, heure de Dakar/);
+            assert.doesNotMatch(String(partner.body.error), /\b9 h\b|\b20 h\b/);
+            await dropDraft(pid);
+
+            const aid = await adminDraft({ title: 'Annonce courte', message: 'Une annonce dans la plage courte.', channels: ['IN_APP'], audience: { type: 'CLIENTS', cities: [CITY] } });
+            await confirmIdentity(boss);
+            const admin = await adminConfirm(aid, { mode: 'SCHEDULE', scheduled_at: at19 });
+            assert.equal(admin.status, 422, show(admin));
+            assert.match(String(admin.body.error), /entre 10 h et 18 h, heure de Dakar/);
+            await dropDraft(aid);
+        } finally {
+            await setSettings({ window_start: 9, window_end: 20 });
+        }
+    });
+
     test('hors de la plage : rien en file ; message en file retenu au moment d’envoyer puis repris', async () => {
         await grantQuota(p1.partnerId, 10);
         const id = await partnerDraft(p1, { title: 'Nouveau menu', message: 'Notre nouveau menu de fêtes est disponible.', channels: ['IN_APP'] });
@@ -373,6 +400,36 @@ describe('D, E — budget des SMS, quota des organisateurs, modération', () => 
         const own = await callRoute(PARTNER_ROUTE, 'POST', '/api/partner/campagnes', p1.accessToken,
             { title: 'Contact', message: `Réservez au ${p1.phoneE164} ou à ${p1.email}`, channels: ['IN_APP'] });
         assert.equal(own.status, 200, `ses propres coordonnées : ${show(own)}`);
+    });
+
+    test('émetteur : un nom d’organisateur qui contient « Event Village », sous toute variante, est refusé avec un message clair', async () => {
+        // Décision de Fallou du 08/12 : casse, accents, espaces, tirets et séparateurs ne changent rien
+        const reserved = ['Event Village', 'EVENT VILLAGE Dakar', 'event-village', 'Évent Villâge', 'eventvillage', 'Event_Village Pro', 'E.V.E.N.T V.I.L.L.A.G.E',
+            'Les soirées Event  Village', 'ÉVÈNT-VÏLLAGE'];
+        const free = ['Teranga Productions', 'Village des Événements', 'Event Dakar', 'Le Village', 'Events & Villages'];
+        const check = (name: string) => writeLocal(async (db) => (await db.query<{ r: boolean }>('SELECT private.campaign_sender_reserved($1) AS r', [name])).rows[0].r);
+        for (const n of reserved) assert.equal(await check(n), true, `nom réservé non vu : ${n}`);
+        for (const n of free) assert.equal(await check(n), false, `nom libre refusé : ${n}`);
+
+        const { data: fiche } = await service.from('partners').select('commercial_name').eq('id', p2.partnerId).single();
+        const original = String((fiche as Row).commercial_name);
+        const rename = (name: string) => writeLocal((db) => db.query('UPDATE public.partners SET commercial_name = $1 WHERE id = $2', [name, p2.partnerId]));
+        // Brouillon fait sous un nom libre, puis fiche renommée : la confirmation est refusée aussi
+        const kept = await partnerDraft(p2, { title: 'Avant le changement', message: 'Un message écrit avant le changement de nom.', channels: ['IN_APP'] });
+        try {
+            await rename('Évent-Village Dakar');
+            const r = await callRoute(PARTNER_ROUTE, 'POST', '/api/partner/campagnes', p2.accessToken, { title: 'Annonce', message: 'Une annonce.', channels: ['IN_APP'] });
+            assert.equal(r.status, 409, show(r));
+            assert.equal(r.body.code, 'SENDER_RESERVED');
+            assert.match(String(r.body.error), /contient « Event Village »[\s\S]*Changez le nom commercial de votre fiche/);
+            const c = await partnerLaunch(p2, kept);
+            assert.equal(c.code, 'SENDER_RESERVED', JSON.stringify(c));
+            assert.equal((await campaign(kept)).status, 'DRAFT');
+            assert.equal((await recipients(kept)).length, 0, 'rien n’est figé');
+        } finally {
+            await rename(original);
+            await dropDraft(kept);
+        }
     });
 });
 

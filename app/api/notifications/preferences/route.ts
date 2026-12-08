@@ -67,7 +67,7 @@ const TOPIC_TEXT: Record<Topic, { label: string; description: string }> = {
     },
     EV_NEWS: {
         label: 'Nouveautés d’Event Village',
-        description: 'Les nouveautés, les bons plans et les grands événements, entre 9 h et 20 h. Chaque message porte un lien pour arrêter en un clic.',
+        description: 'Les nouveautés, les bons plans et les grands événements, aux heures d’envoi réglées par Event Village, jamais la nuit. Chaque message porte un lien pour arrêter en un clic.',
     },
     PARTNER_NEWS: {
         label: 'Messages des organisateurs',
