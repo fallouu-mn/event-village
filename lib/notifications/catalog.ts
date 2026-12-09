@@ -870,7 +870,7 @@ function confirmationBlocks(facts: EmailFact[], list?: EmailList): EmailBlocks {
 
 /** Lot « Légal A » (G28) : sorte de fiche signalée, en tête de phrase. */
 function reportTargetText(t: string): string {
-    return ({ EVENT: 'L’événement', HALL: 'La salle', VENUE: 'L’établissement', PRODUCT: 'Le plat' } as Record<string, string>)[t] ?? 'La fiche';
+    return ({ EVENT: 'L’événement', HALL: 'La salle', VENUE: 'L’établissement', PRODUCT: 'Le plat', PARTNER: 'Le prestataire' } as Record<string, string>)[t] ?? 'La fiche';
 }
 
 /** Lot « Légal A » (G28) : motif d'un signalement, en minuscules (mêmes motifs que lib/legal/reports.ts). */
@@ -1521,9 +1521,12 @@ const CATALOG = {
         inAppType: 'REMINDER', link: eventPath,
         inApp: (d) => ({
             title: 'Il reste peu de places',
-            content: `${q(text(d, 'title'))}, ${formatDateTime(iso(d, 'start_at'))} : il reste peu de places. Vos billets vous attendent.`,
+            // Lot « Nettoyage et passation » (C4) : la catégorie concernée est nommée (rappel préparé avant ce lot : sans nom)
+            content: optText(d, 'category_name')
+                ? `${q(text(d, 'title'))}, ${formatDateTime(iso(d, 'start_at'))} : il reste peu de places en ${q(optText(d, 'category_name')!)}. Vos billets vous attendent.`
+                : `${q(text(d, 'title'))}, ${formatDateTime(iso(d, 'start_at'))} : il reste peu de places. Vos billets vous attendent.`,
         }),
-        sample: { ...SAMPLE_EVENT },
+        sample: { ...SAMPLE_EVENT, category_name: 'Carré VIP' },
     }),
     // Lot 13f-1 : message d'une campagne (Event Village ou un organisateur), préparé par public.campaign_tick. Famille
     // facultative (sujets EV_NEWS et PARTNER_NEWS) : chaque canal ne part qu'aux personnes qui l'acceptent ; e-mail et SMS
@@ -1571,7 +1574,9 @@ const CATALOG = {
     }),
     HALL_RESERVATION_CONFIRMED: define('HALL_RESERVATION_CONFIRMED', {
         label: 'Réservation de salle confirmée', channels: ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', inAppType: 'HALL_RESERVATION',
-        link: (d) => hallClientLink(d),
+        // Lot « Nettoyage et passation » (C2) : la cloche, le push et le bouton « Ouvrir Event Village » de l'email mènent au
+        // justificatif.
+        link: (d) => hallVoucherLink(d),
         inApp: (d) => ({
             title: 'Réservation confirmée',
             content: optNum(d, 'balance_amount') !== null
@@ -1585,7 +1590,8 @@ const CATALOG = {
     }),
     HALL_BALANCE_PAID: define('HALL_BALANCE_PAID', {
         label: 'Solde d’une réservation de salle payé', channels: ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], audience: 'ANY', suspendedPolicy: 'BLOCK', inAppType: 'HALL_RESERVATION',
-        link: (d) => (text(d, 'recipient_role') === 'PARTNER' ? hallPartnerLink(d) : hallClientLink(d)),
+        // Lot « Nettoyage et passation » (C2) : le client va au justificatif ; la salle, qui ne le télécharge pas, à la réservation.
+        link: (d) => (text(d, 'recipient_role') === 'PARTNER' ? hallPartnerLink(d) : hallVoucherLink(d)),
         inApp: (d) => ({
             title: 'Réservation payée',
             content: text(d, 'recipient_role') === 'PARTNER'
@@ -3929,6 +3935,16 @@ function hallRefundSentence(d: object): string {
 function hallClientLink(d: object): string {
     const id = optText(d, 'reservation_id');
     return id ? `/halls/reservations/${encodeURIComponent(id)}` : '/halls/reservations';
+}
+
+/**
+ * Lot « Nettoyage et passation » (C2) : justificatif de la réservation, sur la page de la réservation du client (bloc
+ * id="justificatif" de components/halls/client/ReservationDetailView.tsx, bouton « Télécharger mon justificatif »).
+ * Jamais de pièce jointe : le PDF se télécharge depuis la page, connecté. Le SMS reste sans lien (un seul segment).
+ */
+function hallVoucherLink(d: object): string {
+    const id = optText(d, 'reservation_id');
+    return id ? `/halls/reservations/${encodeURIComponent(id)}#justificatif` : '/halls/reservations';
 }
 
 /** Lot 10b : réservation dans l'espace de la salle (partenaire). */

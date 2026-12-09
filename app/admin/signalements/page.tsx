@@ -31,6 +31,7 @@ interface Report {
     handled_note: string | null;
     created_at: string;
     title: string | null;
+    target_slug?: string | null;
 }
 
 const TABS = [
@@ -43,6 +44,8 @@ function targetHref(r: Report): string | null {
     if (r.target_type === 'EVENT') return `/admin/events/${r.target_id}`;
     if (r.target_type === 'HALL') return `/halls/${r.target_id}`;
     if (r.target_type === 'VENUE') return `/tables/${r.target_id}`;
+    // Lot « Nettoyage et passation » (C5) : page publique du prestataire, si elle existe encore
+    if (r.target_type === 'PARTNER') return r.target_slug ? `/p/${encodeURIComponent(r.target_slug)}` : null;
     return '/admin/products';
 }
 

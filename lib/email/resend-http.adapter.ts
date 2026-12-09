@@ -40,6 +40,24 @@ function messageHeaders(headers: Record<string, string> | undefined): Record<str
     return Object.keys(out).length > 0 ? out : undefined;
 }
 
+/**
+ * Lot « Nettoyage et passation » — délai avant un nouvel essai après un refus 429 de Resend :
+ *  - en-tête Retry-After en secondes (limite de débit) ;
+ *  - quota du jour épuisé (daily_quota_exceeded, offre gratuite : 100 emails par jour) : jusqu'au jour suivant (minuit UTC,
+ *    qui est minuit à Dakar), plus une minute ;
+ *  - sinon : rien (l'envoyeur attend 1 minute ; la base plafonne toute attente à 4 heures).
+ */
+export function rateLimitDelaySeconds(retryAfter: string | null, errorName: string | undefined, nowMs: number): number | undefined {
+    const header = retryAfter === null ? NaN : Number(retryAfter.trim());
+    if (Number.isFinite(header) && header > 0) return Math.ceil(header);
+    if (errorName === 'daily_quota_exceeded') {
+        const now = new Date(nowMs);
+        const nextDay = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+        return Math.ceil((nextDay - nowMs) / 1000) + 60;
+    }
+    return undefined;
+}
+
 export class ResendHttpAdapter implements EmailAdapter {
     private static readonly RESEND_API = 'https://api.resend.com/emails';
 
@@ -87,14 +105,18 @@ export class ResendHttpAdapter implements EmailAdapter {
 
         if (!res.ok) {
             let detail = `HTTP ${res.status}`;
+            let errorName: string | undefined;
             try {
                 const errBody = await res.json() as Record<string, unknown>;
                 if (typeof errBody.message === 'string' && errBody.message) detail = `HTTP ${res.status} : ${errBody.message}`;
+                if (typeof errBody.name === 'string') errorName = errBody.name;
             } catch (err) {
                 console.warn('[ResendHttpAdapter] réponse d’erreur illisible :', err instanceof Error ? err.message : String(err));
             }
             const retryable = res.status === 429 || res.status >= 500;
             console.warn('[ResendHttpAdapter] Resend API error:', detail, '— sujet:', payload.subject);
+            // Lot « Nettoyage et passation » : limite atteinte (débit, quota du jour ou du mois) → relance sans perte
+            if (res.status === 429) return { sent: false, error: detail, retryable: true, rateLimited: true, retryAfterSeconds: rateLimitDelaySeconds(res.headers.get('retry-after'), errorName, Date.now()) };
             return { sent: false, error: detail, retryable };
         }
 

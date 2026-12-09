@@ -344,4 +344,5 @@ export const MANIFESTE_MIGRATIONS: Readonly<Record<string, string>> = {
     '20270215000002_l13e_page_publique_fonctions.sql': '65273666a84fed3c544864a3576b69e46781f75a99fd507a3690986ce6fc616e',
     '20270215000003_l13e_compte_activites.sql': '9878d8ddc0642b172e21d4f7eed270bf5f3f9c33fa45bff55fc58a5744cb0dee',
     '20270215000004_l13e_photos_citees.sql': '7f621ff36c5ab16abf6993e29a6e28271c105e03376f66d1a0e12109d91fa10a',
+    '20270218000001_lnet_petits_restes.sql': 'd59fdac4a268fceb8ef32c5c7a79761b8419a2e7a6f9fa4fcf890afe8d340d83',
 };

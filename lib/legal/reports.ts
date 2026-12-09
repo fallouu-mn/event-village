@@ -3,7 +3,8 @@
  * (module pur). Motifs et sortes de fiches identiques à public.content_reports
  * (supabase/migrations/20270115000005_llegala_signalements.sql).
  */
-export const REPORT_TARGETS = ['EVENT', 'HALL', 'VENUE', 'PRODUCT'] as const;
+// Lot « Nettoyage et passation » (C5) : PARTNER = page publique d'un prestataire (/p/<nom>), migration 20270218000001.
+export const REPORT_TARGETS = ['EVENT', 'HALL', 'VENUE', 'PRODUCT', 'PARTNER'] as const;
 export type ReportTarget = typeof REPORT_TARGETS[number];
 
 export const REPORT_TARGET_LABEL: Record<ReportTarget, string> = {
@@ -11,6 +12,7 @@ export const REPORT_TARGET_LABEL: Record<ReportTarget, string> = {
     HALL: 'Salle',
     VENUE: 'Établissement',
     PRODUCT: 'Plat',
+    PARTNER: 'Page du prestataire',
 };
 
 export const REPORT_REASONS = ['ILLEGAL', 'HATE', 'FRAUD', 'MISLEADING', 'SHOCKING', 'RIGHTS', 'OTHER'] as const;

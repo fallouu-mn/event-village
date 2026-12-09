@@ -382,7 +382,7 @@ async function deliverEmail(item: ClaimedItem, data: Record<string, unknown>, ct
         idempotencyKey: item.idempotency_key,
         ...(Object.keys(headers).length > 0 ? { headers } : {}),
     };
-    let res: { sent: boolean; id?: string; error?: string; retryable?: boolean };
+    let res: { sent: boolean; id?: string; error?: string; retryable?: boolean; rateLimited?: boolean; retryAfterSeconds?: number };
     try {
         res = await EmailService.send(payload);
     } catch (err) {
@@ -392,6 +392,8 @@ async function deliverEmail(item: ClaimedItem, data: Record<string, unknown>, ct
     }
     if (res.sent) return { ...base(item), outcome: 'SENT', provider_message_id: res.id, delivery: { id: res.id ?? null } };
     if (res.error === 'EMAIL_CHANNEL_DISABLED') return skipped(item, 'EMAIL_NOT_CONFIGURED');
+    // Lot « Nettoyage et passation » : limite d'envoi atteinte (429) → relance sans user de tentative (notification_outbox_mark)
+    if (res.rateLimited === true) return retry(item, 'EMAIL_RATE_LIMITED', res.error, res.retryAfterSeconds);
     if (res.retryable === true) return retry(item, 'EMAIL_PROVIDER_ERROR', res.error);
     return failed(item, 'EMAIL_REJECTED', res.error);
 }

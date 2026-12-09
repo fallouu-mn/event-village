@@ -535,4 +535,38 @@ export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
         raison: 'l’accord pour les avis facultatifs active (ou coupe) aussi les messages des campagnes, comme tout sujet facultatif (lot « Légal B »)',
         rapport: 'docs/lot13f1-rapport.md',
     },
+    // ── Lot « Nettoyage et dossier de passation » (petits restes C4, C5) ──
+    {
+        fichier: '20270218000001_lnet_petits_restes.sql',
+        fonction: 'public.favorite_reminders_run',
+        ligneOrigine: "'data', COALESCE(public.notif_event_data(r.event_id), '{}'::jsonb)));",
+        nouvelleLigne: "'data', COALESCE(public.notif_event_data(r.event_id), '{}'::jsonb) || COALESCE(jsonb_build_object('category_name', v_cat), '{}'::jsonb)));",
+        raison: '« Il reste peu de places » nomme la catégorie la plus basse en places (category_name, absente pour « C’est demain »)',
+        rapport: 'docs/nettoyage-passation-rapport.md',
+    },
+    {
+        fichier: '20270218000001_lnet_petits_restes.sql',
+        fonction: 'public.content_report_permission',
+        ligneOrigine: "WHEN 'VENUE' THEN 'halls.validate' WHEN 'PRODUCT' THEN 'partners.validate' END;",
+        nouvelleLigne: "WHEN 'VENUE' THEN 'halls.validate' WHEN 'PRODUCT' THEN 'partners.validate'",
+        raison: 'la page publique d’un prestataire (PARTNER) se signale aussi, modérée par les administrateurs qui valident les partenaires',
+        rapport: 'docs/nettoyage-passation-rapport.md',
+    },
+    {
+        fichier: '20270218000001_lnet_petits_restes.sql',
+        fonction: 'public.content_report_permission',
+        ligneOrigine: "WHEN 'VENUE' THEN 'halls.validate' WHEN 'PRODUCT' THEN 'partners.validate' END;",
+        nouvelleLigne: "WHEN 'PARTNER' THEN 'partners.validate' END;",
+        suite: true,
+        raison: 'la page publique d’un prestataire (PARTNER) se signale aussi, modérée par les administrateurs qui valident les partenaires',
+        rapport: 'docs/nettoyage-passation-rapport.md',
+    },
+    {
+        fichier: '20270218000001_lnet_petits_restes.sql',
+        fonction: 'public.content_report_create',
+        ligneOrigine: "IF v_type NOT IN ('EVENT', 'HALL', 'VENUE', 'PRODUCT') OR v_target IS NULL THEN",
+        nouvelleLigne: "IF v_type NOT IN ('EVENT', 'HALL', 'VENUE', 'PRODUCT', 'PARTNER') OR v_target IS NULL THEN",
+        raison: 'bouton « Signaler cette page » de /p/<nom> : la sorte PARTNER est admise, son nom lu par content_report_target_title',
+        rapport: 'docs/nettoyage-passation-rapport.md',
+    },
 ];

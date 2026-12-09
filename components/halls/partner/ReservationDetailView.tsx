@@ -5,7 +5,8 @@
  * (GET /api/partner/halls/reservations/[id] : seulement une réservation d'une de ses salles).
  * État côté salle (stateLabel), période, client (nom et téléphone seulement si la route les donne : acompte payé),
  * montants lus tels quels dans la réponse (total, payé, remboursé, reste, échéance du solde), note du client, règle
- * d'annulation figée à la réservation. « Annuler la réservation » seulement si la route le permet (`canCancel`) :
+ * d'annulation figée à la réservation. Lot « Nettoyage et passation » (C1) : numéro de réservation, le même que sur le
+ * justificatif du client (reservationRef de lib/halls/views.ts). « Annuler la réservation » seulement si la route le permet (`canCancel`) :
  * motif obligatoire (5 caractères au moins, envoyé au client), le client est remboursé en entier ;
  * POST /api/partner/halls/reservations/[id]/status { action: 'CANCEL', reason }. Le message de la route est affiché.
  */
@@ -21,7 +22,7 @@ import { StatusBanner } from '@/components/ui/StatusBanner';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { useServerData } from '@/components/partner/useServerData';
-import { dakarDate, dakarTime, fcfaText } from '@/lib/halls/views';
+import { dakarDate, dakarTime, fcfaText, reservationRef } from '@/lib/halls/views';
 import { ReservationSkeleton } from './HallSkeletons';
 import { periodOf, toneVariant, type PartnerReservationDetail } from './hall-api';
 
@@ -148,6 +149,9 @@ export function ReservationDetailView({ reservationId }: { reservationId: string
             <div className="flex flex-col gap-4">
                 <Panel id="resa-periode" title="Période" icon={<CalendarDays size={20} />}>
                     <dl>
+                        <Row label="Numéro de réservation">
+                            <span data-testid="resa-numero" className="tabular-nums">{reservationRef(r.id)}</span>
+                        </Row>
                         <Row label="Dates">{period}</Row>
                         <Row label="Durée">{durationText(r)}</Row>
                         <Row label="Réservée le">{dakarDate(r.createdAt)}</Row>

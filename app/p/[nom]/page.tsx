@@ -16,6 +16,7 @@ import { WEEKDAYS } from '@/lib/orders/stats-types';
 import { VENUE_KIND_LABELS } from '@/lib/tables/booking';
 import { readPublicPartnerPage, type PublicPartnerPage, type PublicPartnerVenue } from '@/lib/partner-page/public-page.server';
 import type { VideoProvider } from '@/lib/partner-page/video';
+import { reportHref } from '@/lib/legal/reports';
 
 /**
  * Lot 13e (B.2) — page publique d'un prestataire, /p/<nom-court>.
@@ -252,6 +253,13 @@ export default async function PartnerPublicPage(props: { params: Promise<{ nom: 
                     )}
                 </Section>
             )}
+
+            {/* Lot « Nettoyage et passation » (C5) : signaler la page, relié aux signalements de « Légal A » (lien simple, rendu
+                par le serveur, aucun script) */}
+            <p className="text-sm text-muted-foreground">
+                Un problème avec cette page ?{' '}
+                <a href={reportHref('PARTNER', partner.id)} data-testid="signaler-page" className="font-semibold text-primary-text underline underline-offset-4">Signaler cette page</a>
+            </p>
         </div>
     );
 }
