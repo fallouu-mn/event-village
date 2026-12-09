@@ -52,9 +52,6 @@ const READ_PENDING: readonly RouteKey[] = [
     'GET /api/partner/profile',
     'GET /api/partner/documents/signed-url',
     'POST /api/partner/dossier/complete',
-    // Lot 13e : préparer sa page publique et voir ses activités pendant la vérification du dossier (lecture seule)
-    'GET /api/partner/page',
-    'GET /api/partner/overview',
 ];
 
 const READ_REJECTED: readonly RouteKey[] = [

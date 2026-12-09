@@ -59,7 +59,7 @@ export default function ReviewPage({ params }: { params: Promise<{ ticketId: str
             })
             .catch((err: unknown) => {
                 console.error('[avis] lecture impossible :', err instanceof Error ? err.message : String(err));
-                if (alive) setLoadError(err instanceof Error ? err.message : 'Avis momentanément indisponible.');
+                if (alive) setLoadError(errorMessage(err, 'Avis momentanément indisponible.'));
             });
         return () => { alive = false; };
     }, [ticketId, attempt]);

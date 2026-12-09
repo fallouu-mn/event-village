@@ -538,7 +538,8 @@ export default function PartnerDashboardPage() {
                     {onboarding?.visible && <FirstEventSteps onboarding={onboarding} />}
 
                     {/* Lot 13e (A.4) : ventes du mois par activité, solde et échéance communs à la fiche */}
-                    <ActivitiesOverview />
+                    {/* Lot 13e : fiche validée ou suspendue seulement (fiche en attente ou refusée : route refusée, règle A9) */}
+                    {(partner?.status === 'VALIDE' || partner?.status === 'SUSPENDU') && <ActivitiesOverview />}
 
                     {/* Indicateurs */}
                     <section aria-labelledby="kpi-titre" className="space-y-3">

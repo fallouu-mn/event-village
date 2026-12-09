@@ -6,13 +6,13 @@ import Link from 'next/link';
  */
 export function ProposedBy({ prefix, name, slug }: { prefix: string; name: string; slug: string | null }) {
     return (
-        <p className="text-base text-muted-foreground">
-            {prefix}
+        <p className="flex flex-wrap items-center gap-x-1.5 text-base text-muted-foreground">
+            <span>{prefix.trim()}</span>
             {slug ? (
                 <Link
                     href={`/p/${slug}`}
                     prefetch={false}
-                    className="font-semibold text-primary-text underline underline-offset-4 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex min-h-11 items-center font-semibold text-primary-text underline underline-offset-4 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     {name}
                 </Link>

@@ -45,7 +45,7 @@ async function setStatus(partnerId: string, status: string): Promise<void> {
     assert.equal(error, null, `statut ${status} : ${error?.message}`);
 }
 
-const photo = (p: TestPartner, i: number): string => `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/images/misc/${p.userId}/l13e-${i}.webp`;
+const photo = (p: TestPartner, i: number): string => `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/public-images/misc/${p.partnerId}/l13e-${i}.webp`;
 
 describe('A. nom court', () => {
     test('créé à l’insertion, unique, réservé refusé, ancien nom redirigé vers le nouveau', async () => {
@@ -208,9 +208,18 @@ describe('G. avis vérifiés', () => {
         const ticketId = String((tickets[0] as Row).id);
         const r1 = await service.rpc('partner_review_eligibility', { p_user: buyer.userId, p_ticket: ticketId });
         assert.equal((r1.data as Row).code, 'NOT_SCANNED', JSON.stringify(r1.data));
+        // Billet marqué utilisé le temps de la vérification, puis remis dans son état : un billet UTILISE sans scan accepté
+        // violerait l'invariant du contrôle relu après chaque suite (run rapide 1069)
+        const { data: before } = await service.from('tickets').select('status').eq('id', ticketId).single();
         const { error } = await service.from('tickets').update({ status: 'UTILISE' }).eq('id', ticketId);
         assert.equal(error, null, error?.message);
-        const r2 = await service.rpc('partner_review_eligibility', { p_user: buyer.userId, p_ticket: ticketId });
+        let r2;
+        try {
+            r2 = await service.rpc('partner_review_eligibility', { p_user: buyer.userId, p_ticket: ticketId });
+        } finally {
+            const back = await service.from('tickets').update({ status: String(before?.status) }).eq('id', ticketId);
+            assert.equal(back.error, null, back.error?.message);
+        }
         assert.equal((r2.data as Row).code, 'NOT_ENDED', JSON.stringify(r2.data));
         const refused = await rpc('partner_review_submit', { user_id: buyer.userId, ticket_id: ticketId, rating: 5, comment: 'Très belle soirée.' });
         assert.equal(refused.ok, false, 'avis refusé avant la fin');
@@ -226,7 +235,8 @@ describe('H. ouvrir une activité depuis un compte client', () => {
         const client = await newBuyer('l13e-ouvrir', { firstName: 'Fatou', lastName: 'Cliente' });
         const docs = await uploadRegistrationDocuments();
         const body = {
-            activities: ['RESTAURANT', 'ORGANISATEUR'], commercialName: `Chez Fatou ${Date.now()}`, city: 'Dakar', neighborhood: 'Médina',
+            // Nom en lettres seules : une suite de chiffres passerait pour un numéro de téléphone (refusé)
+            activities: ['RESTAURANT', 'ORGANISATEUR'], commercialName: `Chez Fatou ${randomUUID().replace(/[^a-f]/g, '').slice(0, 6)}`, city: 'Dakar', neighborhood: 'Médina',
             description: 'Restaurant familial et soirées à thème.', email: `pro-${randomUUID().slice(0, 8)}@exemple.sn`,
             idCardUploadToken: docs.idCardUploadToken, businessDocUploadToken: docs.businessDocUploadToken, acceptTerms: true, adult: true,
         };
@@ -245,9 +255,10 @@ describe('H. ouvrir une activité depuis un compte client', () => {
         const again = await callRoute('../../app/api/account/activite/route', 'POST', '/api/account/activite', client.accessToken,
             { ...body, commercialName: 'Deuxième fiche', idCardUploadToken: docs2.idCardUploadToken, businessDocUploadToken: docs2.businessDocUploadToken });
         assert.equal(again.status, 409, `deuxième fiche refusée : ${show(again)}`);
+        const { data: acts } = await service.from('partner_activities').select('activity_type, is_active').eq('partner_id', String(fiche![0].id));
+        assert.deepEqual((acts ?? []).filter((x) => x.is_active).map((x) => String(x.activity_type)).sort(), ['ORGANISATEUR', 'RESTAURANT'], 'deux activités');
+        // Fiche en attente : le tableau des activités s'ouvre après la validation (règle A9 du lot 9 quinquies)
         const ov = await callRoute('../../app/api/partner/overview/route', 'GET', '/api/partner/overview', client.accessToken);
-        assert.equal(ov.status, 200, show(ov));
-        assert.deepEqual((ov.body.spaces as Row[]).map((s) => s.key), ['EVENEMENTS', 'RESTAURANT'], 'deux activités, deux espaces');
-        assert.equal(ov.body.balance, null, 'pas de solde avant validation');
+        assert.deepEqual([ov.status, ov.body.code], [403, 'PARTNER_NOT_VALIDATED'], show(ov));
     });
 });

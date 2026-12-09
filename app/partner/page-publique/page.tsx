@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowDown, ArrowUp, Copy, ExternalLink, Film, ImagePlus, Link2, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, ExternalLink, Film, ImagePlus, Link2, Store, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
@@ -11,7 +11,8 @@ import { LinkButton } from '@/components/ui/LinkButton';
 import { ImageUpload } from '@/components/ui/ImageUpload';
 import { TextInput, Textarea } from '@/components/ui/Field';
 import { StatusBanner } from '@/components/ui/StatusBanner';
-import { ErrorState } from '@/components/ui/EmptyState';
+import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
+import { useAuth } from '@/components/providers/AuthProvider';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { PartnerHero, displayPhone } from '@/components/partner-page/PartnerHero';
@@ -62,7 +63,10 @@ function Counter({ used, max, what }: { used: number; max: number; what: string 
 
 export default function PartnerPublicPageEditor() {
     const toast = useToast();
-    const { data, error, loading, reload } = useServerData<PageData>('/api/partner/page');
+    // Fiche en attente ou refusée : la page s'ouvre après la validation (route refusée, règle A9 du lot 9 quinquies)
+    const { partner } = useAuth();
+    const waiting = partner?.status === 'EN_ATTENTE' || partner?.status === 'REJETE';
+    const { data, error, loading, reload } = useServerData<PageData>(waiting ? null : '/api/partner/page');
     const [form, setForm] = useState<Form | null>(null);
     const [saving, setSaving] = useState(false);
     const [fieldError, setFieldError] = useState<string | null>(null);
@@ -75,6 +79,17 @@ export default function PartnerPublicPageEditor() {
     useEffect(() => { setOrigin(window.location.origin); }, []);
     useEffect(() => { if (data && !form) setForm(toForm(data.page)); }, [data, form]);
 
+    if (waiting) {
+        return (
+            <EmptyState
+                icon={<Store size={28} />}
+                title="Votre page publique arrive bientôt"
+                description="Elle s’ouvrira dès la validation de votre dossier : vous pourrez alors choisir son adresse, ajouter vos photos et vos vidéos."
+                actionLabel="Retour au tableau de bord"
+                actionHref="/partner/dashboard"
+            />
+        );
+    }
     if (loading || (!data && !error)) {
         return (
             <div className="space-y-4">

@@ -32,7 +32,7 @@ export function ActivitiesOverview() {
         let alive = true;
         fetch('/api/partner/overview', { cache: 'no-store' })
             .then(async (res) => {
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                if (!res.ok) throw new Error('réponse en échec');
                 const body = (await res.json()) as Overview;
                 if (alive) setData(body);
             })

@@ -190,7 +190,7 @@ export default function OpenProSpacePage() {
                 </fieldset>
 
                 <div className="space-y-3">
-                    <label className="flex items-start gap-3 text-base text-foreground">
+                    <label className="flex min-h-11 cursor-pointer items-start gap-3 text-base text-foreground">
                         <input type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-input accent-primary" />
                         <span>
                             {'J’accepte les '}
@@ -198,7 +198,7 @@ export default function OpenProSpacePage() {
                             {' d’Event Village pour les professionnels.'}
                         </span>
                     </label>
-                    <label className="flex items-start gap-3 text-base text-foreground">
+                    <label className="flex min-h-11 cursor-pointer items-start gap-3 text-base text-foreground">
                         <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-input accent-primary" />
                         <span>Le gérant a 18 ans ou plus.</span>
                     </label>

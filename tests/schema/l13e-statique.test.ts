@@ -103,10 +103,11 @@ describe('accès', () => {
         assert.match(mw, /'\/explore\/prestataires'/);
         assert.ok(!/startsWith\('\/avis/.test(mw) && !/startsWith\('\/pro/.test(mw), '/avis et /pro restent privés');
     });
-    test('fiche suspendue : écriture de la page refusée ; lecture en attente permise', () => {
+    test('fiche suspendue : écriture de la page refusée ; fiche en attente : page et activités fermées (règle A9)', () => {
         const guard = read('lib/auth/partner-fiche-guard.ts');
-        assert.match(guard, /'GET \/api\/partner\/page'/);
-        assert.match(guard, /\/api\/partner\/page/);
+        assert.match(guard, /path === '\/api\/partner\/page' \|\| path\.startsWith\('\/api\/partner\/page\/'\)/);
+        const pending = guard.slice(guard.indexOf('const READ_PENDING'), guard.indexOf('const READ_REJECTED'));
+        assert.ok(pending.length > 0 && !/\/api\/partner\/(page|overview)/.test(pending), 'aucune route du lot ouverte à une fiche en attente');
     });
     test('404 de la page : garde dans la mise en page (notFound, redirection permanente de l’ancien nom)', () => {
         const layout = read('app/p/[nom]/layout.tsx');
