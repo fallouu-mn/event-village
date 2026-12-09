@@ -21,7 +21,7 @@ import { assertFinition3dInvariants } from '../helpers/finition3d-invariants';
 import { createTimedEvent, newController } from '../parcours/acces-helpers';
 import { newPartner, type TestPartner } from '../parcours/finance-helpers';
 import { randomEmail } from '../parcours/helpers';
-import { newAdmin } from '../parcours/notif-helpers';
+import { markEmailVerified, newAdmin } from '../parcours/notif-helpers';
 import { newBuyer, service } from '../parcours/paiement-helpers';
 import { rolesOf } from './cvf1-helpers';
 import {
@@ -134,6 +134,9 @@ describe('3. nomination d\'un SUPERADMIN', () => {
     test('d. promotion : alerte à chaque SUPERADMIN actif ; création et PATCH : aucun autre chemin', async () => {
         const boss = await superadmin('cvf3d3-d');
         const target = await newAdmin('cvf3d3-d-cible', ['events.read']);
+        // Lot « administrateurs par e-mail » (modification signalée au rapport) : ADMIN et SUPERADMIN ne se donnent
+        // qu'à un compte à l'adresse vérifiée ; le montage la vérifie avant la promotion.
+        await markEmailVerified(target.userId);
         const expected = (await activeSuperadmins()).filter((id) => id !== target.userId);
         const r = await changeRole(boss, target.userId, { role: 'SUPERADMIN', reason: 'Contre-vérification : nomination' });
         const rows = await outboxRows('SUPERADMIN_PROMOTED');
@@ -161,6 +164,9 @@ describe('3. la réponse dit ce qui s\'est passé', () => {
         const s1 = await superadmin('cvf3d3-e1');
         const s2 = await superadmin('cvf3d3-e2');
         const target = await newAdmin('cvf3d3-e-cible', ['events.read']);
+        // Lot « administrateurs par e-mail » (modification signalée au rapport) : ADMIN et SUPERADMIN ne se donnent
+        // qu'à un compte à l'adresse vérifiée ; le montage la vérifie avant la promotion.
+        await markEmailVerified(target.userId);
         const [down, up] = await Promise.all([
             changeRole(s1, target.userId, { role: 'CLIENT', reason: 'Sens 1' }),
             changeRole(s2, target.userId, { role: 'SUPERADMIN', reason: 'Sens 2' }),
@@ -184,6 +190,9 @@ describe('3. contrôleur promu', () => {
         const e2 = await createTimedEvent(p2.partnerId, 'cvf3d3-f-e2', [{ name: 'Standard', price: 2_000, total: 10 }]);
         const ctrl = await newController(p1, e1.eventId, { label: 'cvf3d3-f' });
         const inv = await pendingInvitation(p2, ctrl.userId, e2.eventId);
+        // Lot « administrateurs par e-mail » (modification signalée au rapport) : ADMIN et SUPERADMIN ne se donnent
+        // qu'à un compte à l'adresse vérifiée ; le montage la vérifie avant la promotion.
+        await markEmailVerified(ctrl.userId);
         const first = await changeRole(boss, ctrl.userId, { role: 'ADMIN', reason: 'Rejoint l\'équipe Event Village' });
         const between = { roles: await rolesOf(ctrl.userId), assignments: await assignmentsOf(ctrl.userId) };
         const second = await changeRole(boss, ctrl.userId, { role: 'ADMIN', reason: 'Rejoint l\'équipe Event Village', confirm_staff_promotion: true });

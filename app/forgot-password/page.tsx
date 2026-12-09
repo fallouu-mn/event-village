@@ -24,6 +24,7 @@ import { OtpInput } from '@/components/auth/OtpInput';
 import { loadBrowserClient } from '@/lib/supabase/browser';
 import { INVALID_SN_PHONE_MESSAGE, normalizePhoneNumber } from '@/lib/validations/auth';
 import { formatDelayWords, retryAfterOf } from '@/lib/format-delay';
+import { ADMIN_RESET_BY_EMAIL } from '@/lib/auth/admin-reset-text';
 
 /**
  * Mot de passe oublié (lot 6, contrat A5 : écran sur le système de design, logique inchangée).
@@ -477,6 +478,11 @@ export default function ForgotPasswordPage() {
                     {/* Code envoyé par SMS */}
                     {successMessage && step === 2 && (
                         <StatusBanner tone="success" icon={<ShieldCheck size={20} />} title={successMessage} />
+                    )}
+                    {/* Lot « administrateurs par e-mail » (décision de Fallou du 08/12) : dit à tous après une demande par SMS ;
+                        un compte d'administration ne reçoit pas de code, le lien part à son adresse e-mail (rien n'est révélé) */}
+                    {successMessage && step === 2 && (
+                        <p className="text-sm text-muted-foreground" data-testid="recuperation-admin-email">{ADMIN_RESET_BY_EMAIL}</p>
                     )}
 
                     {/* ===================================================== */}

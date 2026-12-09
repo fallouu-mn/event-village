@@ -23,7 +23,7 @@ import { jsonRequest } from './finance-helpers';
 import type { RouteResult } from './acces-helpers';
 import { invoke, routeHandler, show } from './pilotage-helpers';
 import { newAdminWith } from './terrain-helpers';
-import type { TestAdmin } from './notif-helpers';
+import { markEmailVerified, type TestAdmin } from './notif-helpers';
 import { changeRoleByScreen, confirmIdentity } from './f3d-helpers';
 
 after(async () => {
@@ -108,12 +108,29 @@ describe('R71 — POST /api/admin/users : créer un administrateur', () => {
         assert.equal(await accountsFor(String(body.phone), String(body.email)), 0, 'aucun compte');
     });
 
-    test('témoin (vert dès l’écriture) : le SUPERADMIN crée un ADMIN → 200, rôle ADMIN dans user_roles', async () => {
+    test('témoin (vert dès l’écriture) : le SUPERADMIN nomme un ADMIN (compte client créé, adresse vérifiée, « Changer le rôle ») → 200, rôle ADMIN dans user_roles', async () => {
         // Contre-vérification de la finition 3d (T4 ; modification signalée au rapport) : créer un ADMIN exige le mot de passe et le code
-        // administrateur de moins de 10 minutes. Assertions inchangées.
+        // administrateur de moins de 10 minutes.
+        // Lot « administrateurs par e-mail » (modification signalée au rapport) : un compte neuf n'a pas d'adresse vérifiée,
+        // la création directe d'un ADMIN est refusée (409 ADMIN_EMAIL_NOT_VERIFIED, aucun compte) ; le témoin passe par le
+        // chemin permis : compte client, adresse vérifiée, puis « Changer le rôle ». Le rôle ADMIN reste posé à la fin.
         await confirmIdentity(superadmin);
-        const res = await postUser(superadmin.accessToken, newUserBody('ADMIN'));
-        assert.equal(res.status, 200, `création d’un ADMIN par le SUPERADMIN : ${show(res)}`);
+        const direct = newUserBody('ADMIN');
+        const refused = await postUser(superadmin.accessToken, direct);
+        assert.deepEqual([refused.status, refused.body.code], [409, 'ADMIN_EMAIL_NOT_VERIFIED'], `création directe d’un ADMIN : ${show(refused)}`);
+        assert.equal(await accountsFor(String(direct.phone), String(direct.email)), 0, 'création directe refusée : aucun compte');
+        const res = await postUser(superadmin.accessToken, newUserBody('CLIENT'));
+        assert.equal(res.status, 200, `création d’un compte client par le SUPERADMIN : ${show(res)}`);
+        // Le compte créé porte l'adresse technique du numéro ; l'adresse saisie attend son lien (email_pending) : le
+        // montage fait ce que fait le lien de vérification (adresse saisie devenue l'adresse du compte, vérifiée).
+        const { data: pend, error: pendErr } = await service.from('users').select('email_pending').eq('id', String(res.body.userId)).single();
+        assert.equal(pendErr, null, `adresse en attente : ${pendErr?.message}`);
+        assert.ok(pend?.email_pending, 'adresse saisie en attente de vérification');
+        const { error: verErr } = await service.from('users').update({ email: pend.email_pending, email_pending: null }).eq('id', String(res.body.userId));
+        assert.equal(verErr, null, `adresse vérifiée (montage) : ${verErr?.message}`);
+        await markEmailVerified(String(res.body.userId));
+        const up = await changeRoleByScreen(superadmin.accessToken, String(res.body.userId), { role: 'ADMIN', reason: 'Témoin R71 : nomination' });
+        assert.equal(up.status, 200, `nomination par le SUPERADMIN : ${JSON.stringify(up)}`);
         assert.ok((await rolesOf(String(res.body.userId))).includes('ADMIN'), 'rôle ADMIN posé');
     });
 });
@@ -154,6 +171,7 @@ describe('R71 — PATCH /api/admin/users : promouvoir, rétrograder, suspendre u
     // passe, code, motif) ; le PATCH n'accorde plus ni ne retire ADMIN (409 ROLE_SCREEN_REQUIRED) ; le statut ne change pas.
     test('témoin (vert dès l’écriture) : le SUPERADMIN promeut, rétrograde et suspend un ADMIN → 200', async () => {
         const target = await newBuyer('r71-super-cible');
+        await markEmailVerified(target.userId); // lot « administrateurs par e-mail » (modification signalée au rapport) : adresse vérifiée
         await confirmIdentity(superadmin);
         const viaPatch = await patchUser(superadmin.accessToken, { userId: target.userId, roles: ['CLIENT', 'ADMIN'] });
         assert.deepEqual([viaPatch.status, viaPatch.body.code], [409, 'ROLE_SCREEN_REQUIRED'], `PATCH : ${show(viaPatch)}`);

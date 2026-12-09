@@ -69,13 +69,20 @@ describe('A2 — comptes créés par un admin : activation par lien', () => {
         assert.equal(count ?? 0, 0, 'aucun compte');
     });
 
-    test('création d\'un ADMIN sans mot de passe, lien par SMS, attente, renvoi, activation, connexion', async () => {
+    test('création d\'un compte sans mot de passe (ADMIN direct refusé sans adresse vérifiée), lien par SMS, attente, renvoi, activation, connexion', async () => {
         // Contre-vérification de la finition 3d (T4 ; modification signalée au rapport) : créer un ADMIN exige le mot de passe et le code
         // administrateur de moins de 10 minutes : Superadmin neuf de la suite (codes à son numéro, pas à celui de la fixture).
         const sa = await newAdmin('act-sa', [], { role: 'SUPERADMIN' });
         await confirmIdentity(sa);
+        // Lot « administrateurs par e-mail » (modification signalée au rapport) : la création directe d'un ADMIN est
+        // refusée (409 ADMIN_EMAIL_NOT_VERIFIED, aucun compte) ; le parcours d'activation, inchangé, part d'un compte client.
+        const adminPhone = randomSenegalPhone('76');
+        const refused = await route('/api/admin/users', 'POST', { firstName: 'Fatou', lastName: 'Activation', phone: adminPhone, role: 'ADMIN' }, bearer(sa.accessToken));
+        assert.deepEqual([refused.status, refused.body.code], [409, 'ADMIN_EMAIL_NOT_VERIFIED'], JSON.stringify(refused.body));
+        const { count: none } = await service.from('users').select('id', { count: 'exact', head: true }).eq('phone', adminPhone);
+        assert.equal(none ?? 0, 0, 'création directe d’un ADMIN refusée : aucun compte');
         const phone = randomSenegalPhone('76');
-        const created = await route('/api/admin/users', 'POST', { firstName: 'Fatou', lastName: 'Activation', phone, role: 'ADMIN' }, bearer(sa.accessToken));
+        const created = await route('/api/admin/users', 'POST', { firstName: 'Fatou', lastName: 'Activation', phone, role: 'CLIENT' }, bearer(sa.accessToken));
         console.log(`[A2] création : ${created.status} ${JSON.stringify(created.body)}`);
         assert.equal(created.status, 200, JSON.stringify(created.body));
         assert.equal(created.body.activation, 'SENT');

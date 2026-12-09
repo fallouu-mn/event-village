@@ -8,7 +8,8 @@
  *  - le compte cible doit déjà exister (inscription normale, puis bootstrap) ;
  *  - refus s'il existe déjà un SUPERADMIN, sauf option explicite `allowWhenSuperadminExists`
  *    (les SUPERADMIN suivants se créent depuis l'administration) ;
- *  - l'opération est journalisée dans audit_logs.
+ *  - l'opération est journalisée dans audit_logs ;
+ *  - lot « administrateurs par e-mail » : le compte doit avoir une adresse e-mail vérifiée.
  */
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { grantUserRoles } from '@/lib/auth/roles';
@@ -47,13 +48,18 @@ export async function bootstrapSuperadmin(input: BootstrapSuperadminInput): Prom
         throw new Error('Un SUPERADMIN existe déjà : créez les suivants depuis l\'administration, ou passez --allow-existing.');
     }
 
-    let query = supabase.from('users').select('id, email, phone');
+    let query = supabase.from('users').select('id, email, phone, email_verified_at');
     query = input.email
         ? query.eq('email', input.email.trim().toLowerCase())
         : query.eq('phone', normalizePhoneNumber(input.phone!.trim()));
     const { data: user, error: userErr } = await query.maybeSingle();
     if (userErr) throw new Error(`Recherche du compte impossible : ${userErr.message}`);
     if (!user) throw new Error('Aucun compte ne correspond : le compte doit d\'abord être créé par l\'inscription normale.');
+    // Lot « administrateurs par e-mail » (décision de Fallou du 08/12) : adresse e-mail vérifiée exigée, seul chemin de
+    // réinitialisation d'un compte d'administration
+    if (!user.email || !user.email_verified_at) {
+        throw new Error('Ce compte n\'a pas d\'adresse e-mail vérifiée : le titulaire l\'ajoute et la vérifie depuis son profil, puis relancez.');
+    }
 
     await grantUserRoles(user.id, ['SUPERADMIN']);
 

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFailure } from '@/lib/api/public-error';
 import { getServiceRoleClient } from '@/lib/supabase/server';
-import { requireAdminIdentity } from '@/lib/admin/identity-check';
+import { ADMIN_ROLE_EMAIL_REQUIRED } from '@/lib/auth/admin-reset-text';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
 import { AdminService } from '@/lib/admin/admin.service';
 import { pgIlikeContains } from '@/lib/security/postgrest-filter';
@@ -30,6 +30,8 @@ const ROLE_CHANGE_REFUSALS: Record<string, [number, string]> = {
     ADMIN_ROLE_SUPERADMIN_ONLY: [403, 'Seul un super-administrateur peut créer un administrateur ou changer ce rôle.'],
     // Finition 3d (point 3) : le rôle SUPERADMIN ne se donne et ne se retire que par « Changer le rôle » (base)
     ROLE_SCREEN_REQUIRED: [409, 'Le rôle de super-administrateur se donne et se retire depuis « Changer le rôle », sur la ligne du compte.'],
+    // Lot « administrateurs par e-mail » : rôle d'administration refusé à un compte sans adresse e-mail vérifiée (base)
+    EMAIL_NOT_VERIFIED: [409, ADMIN_ROLE_EMAIL_REQUIRED],
 };
 
 /** Lot 9 bis (R71, B33) : créer un admin, ajouter ou retirer le rôle ADMIN, suspendre un admin : SUPERADMIN seul. */
@@ -50,6 +52,17 @@ function roleScreenRequired(): NextResponse {
         { error: 'Le rôle d’administrateur ou de super-administrateur se change depuis « Changer le rôle », sur la ligne du compte (mot de passe, code et motif demandés).', code: 'ROLE_SCREEN_REQUIRED' },
         { status: 409 }
     );
+}
+
+/**
+ * Lot « administrateurs par e-mail » (décision de Fallou du 08/12) : un compte neuf n'a jamais d'adresse e-mail vérifiée
+ * (l'adresse saisie attend son lien) ; il ne naît donc jamais administrateur. Refus avant toute création.
+ */
+function adminEmailRequiredAtCreation(): NextResponse {
+    return NextResponse.json({
+        error: 'Un administrateur doit avoir une adresse e-mail vérifiée : créez le compte comme client avec son adresse e-mail ; une fois l’adresse vérifiée par son titulaire, donnez-lui le rôle depuis « Changer le rôle », sur sa ligne.',
+        code: 'ADMIN_EMAIL_NOT_VERIFIED',
+    }, { status: 409 });
 }
 
 const ASSIGNABLE_ROLES: readonly UserRoleType[] = ['CLIENT', 'PARTENAIRE', 'CONTROLEUR', 'ADMIN', 'SUPERADMIN'];
@@ -88,6 +101,7 @@ export async function GET(req: NextRequest) {
                 first_name,
                 last_name,
                 email,
+                email_verified_at,
                 phone,
                 role,
                 status,
@@ -116,10 +130,25 @@ export async function GET(req: NextRequest) {
 
         // Lot 9 quinquies (A2) : « Activation en attente » (lien valable) ou lien expiré, pour les comptes créés par un admin
         const states = await activationStates((users ?? []).map((u) => String(u.id)));
+        // Lot « administrateurs par e-mail » : comptes d'administration sans adresse vérifiée (sans réinitialisation
+        // possible), comptés sur toute la base, quels que soient les filtres de la liste
+        const { data: staffRows, error: staffErr } = await supabase.from('user_roles').select('user_id').in('role', ['ADMIN', 'SUPERADMIN']);
+        if (staffErr) return apiFailure('GET /api/admin/users, comptes d’administration', staffErr, USERS_FALLBACK);
+        const staffIds = [...new Set((staffRows ?? []).map((r) => String(r.user_id)))];
+        let adminsWithoutEmail = 0;
+        if (staffIds.length > 0) {
+            const { count, error: countErr } = await supabase.from('users').select('id', { count: 'exact', head: true })
+                .in('id', staffIds).neq('status', 'SUPPRIME').is('email_verified_at', null);
+            if (countErr) return apiFailure('GET /api/admin/users, adresses des administrateurs', countErr, USERS_FALLBACK);
+            adminsWithoutEmail = count ?? 0;
+        }
         return NextResponse.json({
             success: true,
-            users: (users ?? []).map((u) => ({ ...u, activation: states.get(String(u.id)) ?? null })),
+            users: (users ?? []).map(({ email_verified_at, ...u }) => ({
+                ...u, email_verified: email_verified_at !== null, activation: states.get(String(u.id)) ?? null,
+            })),
             total: users?.length || 0,
+            admins_without_email: adminsWithoutEmail,
         });
     } catch (err: unknown) {
         return apiFailure('GET /api/admin/users', err, USERS_FALLBACK);
@@ -169,14 +198,9 @@ export async function POST(req: NextRequest) {
         }
         // Finition 3d (point 3) : un SUPERADMIN ne se crée pas directement (créer l'administrateur, puis « Changer le rôle »)
         if (targetRole === 'SUPERADMIN') return roleScreenRequired();
-        // Contre-vérification de la finition 3d (T4) : créer un ADMIN exige le mot de passe et le code administrateur de
-        // moins de 10 minutes, comme « Changer le rôle » ; revérifiés en base par admin_account_admin_role. Avant tout compte.
-        let identity: { sessionId: string; deviceKey: string } | null = null;
-        if (targetRole === 'ADMIN') {
-            const checked = await requireAdminIdentity(req, auth.user!.id);
-            if (!checked.ok) return checked.response;
-            identity = { sessionId: checked.sessionId, deviceKey: checked.deviceKey };
-        }
+        // Lot « administrateurs par e-mail » : plus d'administrateur créé directement (adresse jamais vérifiée à la
+        // création). La création avec mot de passe et code (contre-vérification de la finition 3d, T4) n'a plus lieu.
+        if (targetRole === 'ADMIN') return adminEmailRequiredAtCreation();
 
         const normalizedPhone = phone.trim().startsWith('+') ? phone.trim() : `+221${phone.trim().replace(/^0+/, '').replace(/\s+/g, '')}`;
         // Lot 9 bis (R87, B96, contrat 4.6, fix(9b.48-SB)) : GoTrue et users.email reçoivent l'adresse technique du
@@ -219,16 +243,7 @@ export async function POST(req: NextRequest) {
         //       (B45, R71) : par la RPC user_roles_set, qui refait le contrôle du rôle ADMIN et écrit son journal
         //       ROLES_SET dans la transaction.
         try {
-            if (identity) {
-                // T4 : rôle ADMIN d'un compte neuf, identité de l'auteur revérifiée en base (user_roles_set garde ADMIN)
-                const { data: granted, error: grantErr } = await supabase.rpc('admin_account_admin_role', {
-                    p: { actor_id: auth.user!.id, user_id: userId, session_id: identity.sessionId, device_key: identity.deviceKey },
-                });
-                const grant = granted as { ok?: boolean; code?: string } | null;
-                if (grantErr || grant?.ok !== true) throw new Error(`admin_account_admin_role : ${grantErr?.message ?? grant?.code ?? 'réponse vide'}`);
-            } else {
-                await setUserRoles(userId, [targetRole], auth.user!.id);
-            }
+            await setUserRoles(userId, [targetRole], auth.user!.id);
         } catch (roleErr) {
             console.error('[API /api/admin/users POST] Attribution du rôle impossible:', roleErr);
             return NextResponse.json({ error: 'Compte créé mais attribution du rôle impossible. Réessayez.' }, { status: 500 });
@@ -294,11 +309,11 @@ export async function POST(req: NextRequest) {
             email_pending: typedEmail || null,
             ...(emailVerification ? { email_verification: emailVerification } : {}),
             activation,
-            // Finition 3b (E-36) : un administrateur créé n'a aucun droit tant que le super-administrateur ne lui en donne pas
-            message: (activation === 'SENT'
+            // Lot « administrateurs par e-mail » : plus d'administrateur créé ici (la phrase sur ses droits, finition 3b E-36,
+            // est dite par « Changer le rôle », qui ouvre la grille des droits)
+            message: activation === 'SENT'
                 ? 'Compte créé. Le titulaire reçoit par SMS un lien pour choisir son mot de passe (valable 24 heures).'
-                : 'Compte créé, mais le SMS d’activation n’est pas parti. Renvoyez le lien depuis la liste des comptes.')
-                + (targetRole === 'ADMIN' ? ' Il n’a encore aucun droit : choisissez-les maintenant.' : ''),
+                : 'Compte créé, mais le SMS d’activation n’est pas parti. Renvoyez le lien depuis la liste des comptes.',
         });
     } catch (err: unknown) {
         return apiFailure('POST /api/admin/users', err, USER_SAVE_FALLBACK);

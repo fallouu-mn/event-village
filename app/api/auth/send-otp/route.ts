@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFailure } from '@/lib/api/public-error';
-import { randomInt } from 'crypto';
+import { createHash, randomInt } from 'crypto';
+import { sendPasswordResetEmail } from '@/lib/email/password-reset';
+import { reserveQuota } from '@/lib/security/quota';
 import { mTargetService } from '@/lib/sms/mtarget.service';
 import { normalizePhoneNumber } from '@/lib/validations/auth';
 import { getServiceRoleClient } from '@/lib/supabase/server';
@@ -23,6 +25,43 @@ const SYNC_TYPE = { LOGIN: 'OTP_LOGIN', REGISTER: 'OTP_REGISTER', PASSWORD_RESET
 
 /** Lot 9 bis (R84) : réponse d'une demande de récupération acceptée, que le numéro ait un compte ou non. */
 const NEUTRAL_RESET_REPLY = { success: true } as const;
+
+/** Lot « administrateurs par e-mail » : le compte a-t-il le rôle ADMIN ou SUPERADMIN (user_roles, jamais users.role) ? */
+async function isAdministrationAccount(userId: string): Promise<boolean> {
+    const { data, error } = await getServiceRoleClient()
+        .from('user_roles').select('role').eq('user_id', userId).in('role', ['ADMIN', 'SUPERADMIN']).limit(1);
+    if (error) throw new Error(`rôles du compte ${userId} illisibles : ${error.message}`);
+    return (data ?? []).length > 0;
+}
+
+/**
+ * Lot « administrateurs par e-mail » (décision de Fallou du 08/12) : « Mot de passe oublié » par SMS d'un compte ADMIN ou
+ * SUPERADMIN : aucun code ne part ; le lien de réinitialisation part à son adresse e-mail vérifiée, avec les quotas de
+ * POST /api/auth/forgot-password (mêmes compteurs). La réponse reste la réponse neutre : une adresse absente ou non
+ * vérifiée, un quota atteint ou un e-mail non parti sont journalisés, jamais dits (rien ne révèle le rôle du numéro).
+ */
+async function sendAdminResetLink(req: NextRequest, user: { id: unknown; email: unknown; email_verified_at: unknown }): Promise<void> {
+    const context = 'POST /api/auth/send-otp, compte d’administration';
+    const email = typeof user.email === 'string' ? user.email.trim().toLowerCase() : '';
+    if (!email || !user.email_verified_at) {
+        console.warn(`[${context}] compte ${String(user.id)} sans adresse e-mail vérifiée : aucun lien (réponse neutre)`);
+        return;
+    }
+    const quota = await reserveQuota([
+        { scope: 'password_reset_email_ip', bucket: getClientIp(req) ?? 'unknown', windowSecs: 3600, max: 10 },
+        { scope: 'password_reset_email_address', bucket: createHash('sha256').update(email, 'utf8').digest('hex'), windowSecs: 3600, max: 3 },
+    ], 'mot de passe oublié d’un compte d’administration');
+    if (!quota.allowed) {
+        console.warn(`[${context}] compte ${String(user.id)} : quota des liens atteint (réponse neutre)`);
+        return;
+    }
+    try {
+        const outcome = await sendPasswordResetEmail(email);
+        if (outcome !== 'SENT') console.error(`[${context}] compte ${String(user.id)} : lien ${outcome} (réponse neutre)`);
+    } catch (err) {
+        console.error(`[${context}] compte ${String(user.id)} :`, err instanceof Error ? err.message : String(err));
+    }
+}
 
 /**
  * POST /api/auth/send-otp
@@ -75,7 +114,7 @@ export async function POST(req: NextRequest) {
         // Compte du numéro, lu pour tout objet (lot 9 quater : part du plafond, contrôleur non activé).
         const { data: userRecord, error: userRecordErr } = await supabase
             .from('users')
-            .select('id, email, phone, status')
+            .select('id, email, email_verified_at, phone, status')
             .eq('phone', normalizedPhone)
             .maybeSingle();
 
@@ -100,6 +139,18 @@ export async function POST(req: NextRequest) {
                 return NextResponse.json(NEUTRAL_RESET_REPLY);
             }
             resetUserId = String(userRecord.id);
+            // Lot « administrateurs par e-mail » : un compte ADMIN ou SUPERADMIN ne reçoit jamais de code SMS de
+            // réinitialisation (duplicata de carte SIM) ; le lien part à son adresse e-mail, la réponse reste neutre.
+            let adminAccount: boolean;
+            try {
+                adminAccount = await isAdministrationAccount(resetUserId);
+            } catch (roleErr) {
+                return apiFailure('POST /api/auth/send-otp, rôles du compte', roleErr, { message: 'Envoi du code momentanément impossible. Réessayez.', code: 'OTP_SEND_FAILED' });
+            }
+            if (adminAccount) {
+                await sendAdminResetLink(req, userRecord);
+                return NextResponse.json(NEUTRAL_RESET_REPLY);
+            }
         }
 
         // Lot 9 quater (A5 : G-97) : un compte contrôleur invité, pas encore activé, ne reçoit ni code de connexion ni

@@ -23,7 +23,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { inspect } from '../helpers/db';
 import { assertFinition3dInvariants } from '../helpers/finition3d-invariants';
-import { newAdmin } from '../parcours/notif-helpers';
+import { markEmailVerified, newAdmin } from '../parcours/notif-helpers';
 import { newBuyer } from '../parcours/paiement-helpers';
 import { anonClient, restRpc, userClient } from './cvf1-helpers';
 import {
@@ -221,6 +221,9 @@ describe('2. qui a des codes', () => {
         const asAdmin = await freshSession(sa.email);
         const recAsAdmin = await recover(asAdmin.token, STRONG_PASSWORD, codes[0]);
         await confirmIdentity(boss);
+        // Lot « administrateurs par e-mail » (modification signalée au rapport) : le rôle SUPERADMIN ne se rend qu'à
+        // un compte à l'adresse vérifiée ; le montage la vérifie avant de rendre le rôle.
+        await markEmailVerified(sa.userId);
         const up = await role({ role: 'SUPERADMIN', reason: 'Contre-vérification : rôle rendu' });
         const again = await freshSession(sa.email);
         const recAgain = await recover(again.token, STRONG_PASSWORD, codes[1]);

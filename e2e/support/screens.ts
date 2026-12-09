@@ -562,10 +562,6 @@ const F3B_TODO_LIMITED: StubResponse = {
 };
 const F3B_NEW_ADMIN_ID = '00000000-0000-4000-8000-00000000f3b3';
 const F3B_USERS_EMPTY: StubResponse = { url: /\/api\/admin\/users(\?.*)?$/, method: 'GET', status: 200, body: { users: [] } };
-const F3B_CREATE_ADMIN: StubResponse = {
-    url: /\/api\/admin\/users(\?.*)?$/, method: 'POST', status: 200,
-    body: { success: true, userId: F3B_NEW_ADMIN_ID, activation: 'SENT', message: 'Compte créé. Le titulaire reçoit par SMS un lien pour choisir son mot de passe (valable 24 heures). Il n’a encore aucun droit : choisissez-les maintenant.' },
-};
 const F3B_NEW_ADMIN_RIGHTS: StubResponse = {
     url: /\/api\/admin\/permissions\?adminId=/, method: 'GET', status: 200, body: { success: true, adminId: F3B_NEW_ADMIN_ID, assignedPermissions: [] },
 };
@@ -621,15 +617,39 @@ const F3D_CASH: StubResponse = {
     },
 };
 
-/** Ouvre la fenêtre de création d'un compte et choisit « Administrateur ». */
-async function f3bOpenCreateAdmin(page: Page): Promise<void> {
+/**
+ * Ouvre la fenêtre de création d'un compte. Lot « administrateurs par e-mail » (modification signalée au rapport) : plus
+ * de choix « Administrateur » (un compte neuf n'a pas d'adresse vérifiée) ; la phrase dit le chemin (client, adresse
+ * vérifiée, puis « Changer le rôle »).
+ */
+async function f3bOpenCreateAccount(page: Page): Promise<void> {
     await expectHeading(page, /^comptes et administrateurs$/i);
     await page.getByRole('button', { name: /^créer un compte$/i }).click();
     const dialog = anyDialog(page, /^créer un compte/i);
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: /^administrateur/i }).click();
-    await expect(dialog.getByText(/aucun droit tant que vous ne lui en donnez pas/i)).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /^administrateur/i }), 'plus de création directe d’un administrateur').toHaveCount(0);
+    await expect(dialog.getByText(/pour nommer un administrateur : créez le compte comme client avec son adresse e-mail/i)).toBeVisible();
 }
+
+/**
+ * Lot « administrateurs par e-mail » : liste avec un administrateur et un client sans adresse vérifiée (mention
+ * « E-mail non vérifié », bandeau du nombre) ; aucune écriture.
+ */
+const LADMEL_USERS: StubResponse = {
+    url: /\/api\/admin\/users(\?.*)?$/, method: 'GET', status: 200,
+    body: {
+        users: [
+            { id: '00000000-0000-4000-8000-00000000ad01', first_name: 'Ousmane', last_name: 'Faye', phone: '+221 77 000 00 41', email: 'ousmane.faye@exemple.sn', email_verified: false, role: 'ADMIN', status: 'ACTIF', referral_status: 'STANDARD', created_at: '2026-11-02T09:00:00.000Z', activation: null },
+            { id: '00000000-0000-4000-8000-00000000ad02', first_name: 'Mamadou', last_name: 'Kébé', phone: '+221 78 000 00 43', email: '', email_verified: false, role: 'CLIENT', status: 'ACTIF', referral_status: 'STANDARD', created_at: '2026-11-07T09:00:00.000Z', activation: null },
+        ],
+        admins_without_email: 1,
+    },
+};
+/** Promotion simulée (aucune écriture) : réponse de « Changer le rôle » pour Mamadou Kébé (D1C_USERS, adresse vérifiée). */
+const LADMEL_PROMOTE: StubResponse = {
+    url: /\/api\/admin\/users\/00000000-0000-4000-8000-00000000d1c3\/role$/, method: 'POST', status: 200,
+    body: { ok: true, role_after: 'ADMIN', roles: ['ADMIN', 'CLIENT'] },
+};
 
 /** Chiffres en place (plus aucun squelette « Chargement : … »). */
 async function f3aFiguresReady(page: Page): Promise<void> {
@@ -1864,23 +1884,30 @@ export const SCREENS: readonly Screen[] = [
         },
     },
     {
-        id: 'admin-creation-administrateur', titre: 'Administration — créer un compte : rôle « Administrateur » (aucun droit tant qu’on ne lui en donne pas)',
+        // Lot « administrateurs par e-mail » (modification signalée au rapport) : création d'un compte sans choix
+        // « Administrateur », phrase du chemin permis ; la grille des droits s'ouvre après « Changer le rôle ».
+        id: 'admin-creation-administrateur', titre: 'Administration — créer un compte : client ou contrôleur ; pour nommer un administrateur, adresse vérifiée puis « Changer le rôle »',
         role: 'fumee-superadmin', needsIds: false, path: () => '/admin/users',
         stubResponses: [F3B_USERS_EMPTY],
-        actions: async ({ page }) => { await f3bOpenCreateAdmin(page); },
+        actions: async ({ page }) => { await f3bOpenCreateAccount(page); },
     },
     {
-        id: 'admin-droits-apres-creation', titre: 'Administration — après la création d’un administrateur : ses droits, profil « Validation » choisi (création simulée)',
+        id: 'admin-droits-apres-creation', titre: 'Administration — après la nomination d’un administrateur (« Changer le rôle », adresse vérifiée) : ses droits, profil « Validation » choisi (nomination simulée)',
         role: 'fumee-superadmin', needsIds: false, path: () => '/admin/users',
-        stubResponses: [F3B_USERS_EMPTY, F3B_CREATE_ADMIN, F3B_NEW_ADMIN_RIGHTS],
+        stubResponses: [D1C_USERS, LADMEL_PROMOTE, F3B_NEW_ADMIN_RIGHTS],
+        ready: async ({ page }) => {
+            await expectHeading(page, /^comptes et administrateurs$/i);
+            await expect(page.getByText('Mamadou Kébé', { exact: true })).toBeVisible({ timeout: 30_000 });
+        },
         actions: async ({ page }) => {
-            await f3bOpenCreateAdmin(page);
-            const dialog = anyDialog(page, /^créer un compte/i);
-            await dialog.getByLabel(/^prénom/i).fill('Awa');
-            await dialog.getByLabel(/^nom/i).fill('Ndiaye');
-            await dialog.getByLabel(/^numéro de téléphone/i).fill('77 123 45 67');
-            await dialog.getByRole('button', { name: /^créer le compte/i }).click();
-            const rights = anyDialog(page, /^droits de awa ndiaye/i);
+            const row = page.getByRole('listitem').filter({ hasText: 'Mamadou Kébé' });
+            await row.getByRole('button', { name: /^changer le rôle$/i }).click();
+            const dialog = anyDialog(page, /^changer le rôle de mamadou kébé \?$/i);
+            await expect(dialog).toBeVisible();
+            await dialog.getByRole('radio', { name: /^administrateur/i }).check();
+            await dialog.getByLabel(/^motif/i).fill('Rejoint l’équipe Event Village');
+            await dialog.getByRole('button', { name: /^passer en administrateur$/i }).click();
+            const rights = anyDialog(page, /^droits de mamadou kébé/i);
             await expect(rights).toBeVisible({ timeout: 30_000 });
             await rights.getByRole('button', { name: /^validation$/i }).click();
             await expect(rights.getByRole('checkbox', { name: /^gérer les événements/i })).toBeChecked();
@@ -1906,6 +1933,27 @@ export const SCREENS: readonly Screen[] = [
             await expect(dialog.getByText(/chaque super-administrateur reçoit un sms d’alerte/i)).toBeVisible();
             await expect(dialog.getByRole('button', { name: /^passer en super-administrateur$/i })).toBeDisabled();
             await expect(dialog.getByRole('button', { name: /^garder le rôle actuel$/i })).toBeVisible();
+        },
+    },
+    {
+        // Lot « administrateurs par e-mail » : comptes sans adresse vérifiée signalés ; promotion impossible (aucune écriture)
+        id: 'admin-sans-email-verifie', titre: 'Administration — comptes sans adresse e-mail vérifiée : mention, bandeau du nombre, « Changer le rôle » sans promotion possible',
+        role: 'fumee-superadmin', needsIds: false, path: () => '/admin/users',
+        stubResponses: [LADMEL_USERS],
+        ready: async ({ page }) => {
+            await expectHeading(page, /^comptes et administrateurs$/i);
+            await expect(page.getByText('Mamadou Kébé', { exact: true })).toBeVisible({ timeout: 30_000 });
+        },
+        actions: async ({ page }) => {
+            await expect(page.getByText(/^1 compte d’administration sans adresse e-mail vérifiée$/i)).toBeVisible();
+            await expect(page.getByText(/^e-mail non vérifié$/i).filter({ visible: true }).first()).toBeVisible();
+            const row = page.getByRole('listitem').filter({ hasText: 'Mamadou Kébé' });
+            await row.getByRole('button', { name: /^changer le rôle$/i }).click();
+            const dialog = anyDialog(page, /^changer le rôle de mamadou kébé \?$/i);
+            await expect(dialog).toBeVisible();
+            await expect(dialog.getByText(/exige une adresse e-mail vérifiée/i)).toBeVisible();
+            await expect(dialog.getByRole('radio', { name: /^administrateur/i })).toBeDisabled();
+            await expect(dialog.getByRole('button', { name: /^passer en/i })).toBeDisabled();
         },
     },
     // ── Finition 3d : recours et suppléance (sous fumee-superadmin ; réponses imposées, aucune écriture réelle) ──

@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import { inRolledBackTransaction, inspect, writeLocal } from '../helpers/db';
 import { assertFinition3dInvariants } from '../helpers/finition3d-invariants';
 import { newPartner } from './finance-helpers';
-import { newAdmin, type TestAdmin } from './notif-helpers';
+import { markEmailVerified, newAdmin, type TestAdmin } from './notif-helpers';
 import { newBuyer, service, type Buyer } from './paiement-helpers';
 import { createTimedEvent, newController } from './acces-helpers';
 import { callRoute, confirmIdentity, show } from './f3d-helpers';
@@ -89,6 +89,9 @@ describe('3. les quatre changements permis, et ce qu’ils font vraiment', () =>
 
     test('client → ADMIN : rôle donné, aucun droit, journal avec le motif ; la réponse dit le rôle obtenu', async () => {
         promoted = await newBuyer('f3d-role-promu');
+        // Lot « administrateurs par e-mail » (modification signalée au rapport) : ADMIN ne se donne qu'à un compte à
+        // l'adresse vérifiée ; le montage la vérifie avant la promotion.
+        await markEmailVerified(promoted.userId);
         const r = await changeRole(boss, promoted.userId, { role: 'ADMIN', reason: 'Renfort pour la saison' });
         assert.equal(r.status, 200, show(r));
         assert.deepEqual([r.body.role_before, r.body.role_after], ['CLIENT', 'ADMIN']);
@@ -169,6 +172,9 @@ describe('3. refus : changements interdits, dernier SUPERADMIN, organisatrice', 
         const partner = await newPartner('f3d-role-equipe');
         const ev = await createTimedEvent(partner.partnerId, 'f3d-role-equipe', [{ name: 'Standard', price: 2_000, total: 10 }]);
         const controller = await newController(partner, ev.eventId, { label: 'f3d-role-equipe' });
+        // Lot « administrateurs par e-mail » (modification signalée au rapport) : ADMIN ne se donne qu'à un compte à
+        // l'adresse vérifiée ; le montage la vérifie avant la promotion.
+        await markEmailVerified(controller.userId);
         const first = await changeRole(boss, controller.userId, { role: 'ADMIN', reason: 'Passe dans l’équipe Event Village' });
         assert.deepEqual([first.status, first.body.code, first.body.requires_confirmation], [200, 'STAFF_PROMOTION_CONFIRMATION', true], show(first));
         assert.match(String(first.body.message), /équipe/i, 'texte de la confirmation de la finition 1 attendu');
