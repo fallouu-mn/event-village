@@ -1951,9 +1951,13 @@ export const SCREENS: readonly Screen[] = [
             await row.getByRole('button', { name: /^changer le rôle$/i }).click();
             const dialog = anyDialog(page, /^changer le rôle de mamadou kébé \?$/i);
             await expect(dialog).toBeVisible();
-            await expect(dialog.getByText(/exige une adresse e-mail vérifiée/i)).toBeVisible();
+            // Correctif d'écran (modification signalée au rapport) : le bandeau reste à l'écran (plus de motif qui prend le
+            // focus), ni motif ni bouton « Passer en … », un seul bouton « Fermer »
+            await expect(dialog.getByText(/exige une adresse e-mail vérifiée/i)).toBeInViewport();
             await expect(dialog.getByRole('radio', { name: /^administrateur/i })).toBeDisabled();
-            await expect(dialog.getByRole('button', { name: /^passer en/i })).toBeDisabled();
+            await expect(dialog.getByRole('button', { name: /^passer en/i })).toHaveCount(0);
+            await expect(dialog.getByLabel(/^motif/i)).toHaveCount(0);
+            await expect(dialog.getByRole('button', { name: /^fermer$/i }).filter({ hasText: /^fermer$/i }), 'bouton « Fermer » du pied (la croix n’a pas de texte)').toBeVisible();
         },
     },
     // ── Finition 3d : recours et suppléance (sous fumee-superadmin ; réponses imposées, aucune écriture réelle) ──

@@ -126,7 +126,8 @@ export function RoleChangeDialog({ user, self, onClose, onChanged }: {
     const current: RoleCard = user.role === 'CONTROLEUR' ? 'CONTROLEUR' : from;
     const emailVerified = user.email_verified !== false;
     const targets = allowedTargets(from, emailVerified);
-    // Aucun changement possible (client sans adresse vérifiée) : le rôle actuel reste choisi, le bouton est grisé
+    // Aucun changement possible (client sans adresse vérifiée) : la fenêtre ne dit que pourquoi (bandeau en haut, rôles
+    // grisés) et se ferme par « Fermer » ; ni motif ni bouton d'action (le motif prenait le focus et cachait le bandeau)
     const noChange = targets.length === 0;
     const [to, setTo] = useState<RoleLevel>(targets[0] ?? from);
     const [reason, setReason] = useState('');
@@ -165,7 +166,9 @@ export function RoleChangeDialog({ user, self, onClose, onChanged }: {
         }
     };
 
-    const footer = staffConfirm ? (
+    const footer = noChange && !staffConfirm ? (
+        <Button type="button" variant="primary" onClick={close} className="flex-1 sm:flex-none">Fermer</Button>
+    ) : staffConfirm ? (
         <>
             <Button variant="secondary" onClick={() => setStaffConfirm(null)} disabled={busy} className="flex-1 sm:flex-none">Retour</Button>
             <Button variant="primary" isLoading={busy} onClick={() => void submit(true)} className="flex-1 sm:flex-none">{actionLabel}</Button>
@@ -173,7 +176,7 @@ export function RoleChangeDialog({ user, self, onClose, onChanged }: {
     ) : (
         <>
             <Button type="button" variant="secondary" onClick={close} disabled={busy} className="flex-1 sm:flex-none">Garder le rôle actuel</Button>
-            <Button type="submit" form={formId} variant="primary" isLoading={busy} disabled={!reasonOk || noChange} className="flex-1 sm:flex-none">{actionLabel}</Button>
+            <Button type="submit" form={formId} variant="primary" isLoading={busy} disabled={!reasonOk} className="flex-1 sm:flex-none">{actionLabel}</Button>
         </>
     );
 
@@ -188,6 +191,9 @@ export function RoleChangeDialog({ user, self, onClose, onChanged }: {
                 maxWidth="lg"
                 busy={busy}
                 footer={footer}
+                // Sans changement possible, rien n'est atteignable au clavier dans la fenêtre : la zone qui défile l'est
+                // (axe scrollable-region-focusable, run 1072)
+                scrollRegionLabel={noChange && !staffConfirm ? 'Rôles et raison du refus' : undefined}
             >
                 <div className="flex flex-col gap-4">
                     {error && <StatusBanner tone="danger" announce="alert" title="Rôle non changé">{error}</StatusBanner>}
@@ -249,17 +255,21 @@ export function RoleChangeDialog({ user, self, onClose, onChanged }: {
                                     <span>{roleChangeEffect(from, to, self)}</span>
                                 </p>
                             )}
-                            <Textarea
-                                label="Motif (obligatoire)"
-                                hint="3 caractères au moins. Il reste dans le journal."
-                                required
-                                rows={3}
-                                maxLength={500}
-                                value={reason}
-                                onChange={(e) => setReason(e.target.value)}
-                                disabled={busy}
-                            />
-                            <p className="text-sm text-muted-foreground">Votre mot de passe et le code administrateur reçu par SMS vous seront demandés.</p>
+                            {!noChange && (
+                                <>
+                                    <Textarea
+                                        label="Motif (obligatoire)"
+                                        hint="3 caractères au moins. Il reste dans le journal."
+                                        required
+                                        rows={3}
+                                        maxLength={500}
+                                        value={reason}
+                                        onChange={(e) => setReason(e.target.value)}
+                                        disabled={busy}
+                                    />
+                                    <p className="text-sm text-muted-foreground">Votre mot de passe et le code administrateur reçu par SMS vous seront demandés.</p>
+                                </>
+                            )}
                         </form>
                     )}
                 </div>
