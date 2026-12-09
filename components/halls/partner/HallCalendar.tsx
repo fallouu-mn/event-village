@@ -271,7 +271,7 @@ export function HallCalendar({ hallId }: { hallId: string }) {
                                     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <Badge variant={toneVariant(r.stateTone)}>{r.stateLabel}</Badge>
-                                            <span className="text-xs tabular-nums text-muted-foreground">{`n° ${reservationRef(r.id)}`}</span>
+                                            <small className="text-caption tabular-nums text-muted-foreground">{`n° ${reservationRef(r.id)}`}</small>
                                         </div>
                                         <p className="break-words text-sm font-semibold text-foreground-strong">{periodOf(r)}</p>
                                         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
