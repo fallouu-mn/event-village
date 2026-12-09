@@ -3,7 +3,7 @@
  * recherche par plat (job responsive, services des commandes et des tables ouverts par les compteurs partagés).
  *  - accueil : pastille « N plats du jour » (nombre = cartes de la rangée), nom de la porte pour les lecteurs d'écran,
  *    ondes du point en cours à l'apparition puis toutes arrêtées ; mise en page contrôlée à 390 et 1 440 px ;
- *  - « réduire les animations » : aucune onde ;
+ *  - « réduire les animations » (réglage du projet e2e) : aucune onde ; animations permises : ondes puis arrêt ;
  *  - toucher la porte : liste des restaurants filtrée « Plats du jour » (puce enfoncée), le plat en tête ; toucher le plat :
  *    carte du restaurant, plat mis en avant ;
  *  - Explorer : « pizza <repère> » trouve le restaurant, plat nommé dessous.
@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
-import { test, expect, projectContextOptions } from './support/fixtures';
+import { test, expect } from './support/fixtures';
 import { E2E_OUTPUT_DIR, readDemoIds } from './support/demo-ids';
 import { partnerPosterOf, rpcOk, serviceClient, userIdByEmail } from './support/service';
 import { runResponsiveChecks } from './support/responsive-checks';
@@ -96,7 +96,7 @@ let superadmin = '';
 
 test.beforeEach(async ({ servicesLock }) => { await servicesLock.enter('services'); });
 
-test('accueil · pastille « plats du jour », ondes finies, rangée, filtre au toucher, plat mis en avant, recherche par plat (390 et 1 440 px)', async ({ page, browser }, testInfo) => {
+test('accueil · pastille « plats du jour », ondes finies, rangée, filtre au toucher, plat mis en avant, recherche par plat (390 et 1 440 px)', async ({ page }) => {
     test.setTimeout(600_000);
     superadmin ||= await userIdByEmail(FIXTURE_USERS.SUPERADMIN.email);
     await openOrdersService(WHO, superadmin);
@@ -117,9 +117,16 @@ test('accueil · pastille « plats du jour », ondes finies, rangée, filtre au 
         const door = page.getByRole('link', { name: `Restaurants, ${pillText} aujourd’hui` });
         await expect(door).toBeVisible();
         expect(await door.getAttribute('href')).toBe('/tables?plats=1');
+        // Projet e2e en « réduire les animations » (playwright.config.ts) : aucune onde
+        expect(await waves(page), 'aucune onde en mouvement réduit').toEqual([]);
+        // Animations permises : ondes à l'apparition, puis toutes arrêtées
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await page.goto('/', { waitUntil: 'domcontentloaded' });
+        await expect(page.locator('[data-ev-dish-pill]')).toBeVisible();
         expect((await waves(page)).length, 'ondes à l’apparition').toBeGreaterThan(0);
         await page.waitForTimeout(5_500); // 400 ms + 3 × 1,4 s
         expect(new Set(await waves(page)), 'ondes arrêtées après l’apparition').toEqual(new Set(['finished']));
+        await page.emulateMedia({ reducedMotion: 'reduce' });
         await settle(page);
         await shot(page, 'accueil-pastille', 390);
 
@@ -164,17 +171,6 @@ test('accueil · pastille « plats du jour », ondes finies, rangée, filtre au 
         await expect(match).toContainText(data.pizzaName);
         await settle(page);
         await shot(page, 'explorer-plat', 390);
-
-        // 4. « Réduire les animations » : aucune onde
-        const calm = await browser.newContext({ ...projectContextOptions(testInfo), reducedMotion: 'reduce', viewport: { width: 390, height: 844 } });
-        try {
-            const p2 = await calm.newPage();
-            await p2.goto('/', { waitUntil: 'load' });
-            await expect(p2.locator('[data-ev-dish-pill]')).toBeVisible();
-            expect(await waves(p2), 'aucune onde en mouvement réduit').toEqual([]);
-        } finally {
-            await calm.close();
-        }
     } finally {
         await releaseTablesService(WHO, superadmin);
         await releaseOrdersService(WHO, superadmin);

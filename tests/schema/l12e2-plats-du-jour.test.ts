@@ -231,6 +231,8 @@ describe('rangée « Plats du jour » de l’accueil', () => {
     test('cartes : dimensions réservées, chargement différé, jamais prioritaires ; ville du client d’abord sans requête', () => {
         const row = code('components/dishes/DailyDishRow.tsx');
         assert.match(row, /aspect-\[4\/3\]/);
+        // Run 1088 : carte en position relative, le texte des lecteurs d'écran ne sort pas de la rangée qui défile
+        assert.match(row, /className="ev-press group relative flex h-full flex-col/);
         assert.match(row, /<Image src=\{dish\.image\} alt="" fill sizes=\{DISH_SIZES\} loading="lazy"/);
         assert.doesNotMatch(row, /priority/);
         assert.match(row, /Aujourd’hui/);
