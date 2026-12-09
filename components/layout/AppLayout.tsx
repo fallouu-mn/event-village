@@ -29,6 +29,7 @@ import {
   Menu,
   Search,
   Megaphone,
+  Store,
   type LucideIcon,
 } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
@@ -63,8 +64,11 @@ const lazyPart = <P,>(load: () => Promise<React.ComponentType<P>>, what: string)
   }));
 const PushMenu = lazyPart(() => import('./PushMenu').then((m) => m.PushMenu), 'menu');
 const ProSidebar = lazyPart(() => import('./ProSidebar').then((m) => m.ProSidebar), 'barre latérale');
+// Lot 13e (A.3) : sélecteur d'activité, chargé seulement dans l'espace professionnel d'une fiche à plusieurs activités
+const ActivitySwitcher = lazyPart(() => import('./ActivitySwitcher').then((m) => m.ActivitySwitcher), 'sélecteur d’activité');
 import { COURIER_HOME_PATH, useFeatureFlags, type ClientFeatureFlags } from '@/lib/features/client';
 import { isDeliverableEmail } from '@/lib/notifications/channels';
+import { ACTIVE_SPACE_EVENT, readActiveSpace, spaceLabel, spacesOfActivities, writeActiveSpace, type ActiveSpace, type PartnerSpace } from '@/lib/partner/activity-spaces';
 
 /** Interrupteur SUPERADMIN d'un service (features.halls_enabled, features.tables_enabled, features.orders_enabled). */
 type FeatureKey = keyof ClientFeatureFlags;
@@ -80,6 +84,8 @@ export interface NavItem {
    * ouvert (« Commandes » regroupe salles, tables et repas). Masquée tant que les interrupteurs ne sont pas lus.
    */
   feature?: FeatureKey | FeatureKey[];
+  /** Lot 13e (A.3) : activité de l'entrée (masquée quand une autre activité est choisie dans le sélecteur). */
+  space?: PartnerSpace;
 }
 
 /**
@@ -135,7 +141,7 @@ function navLinkClass(active: boolean, variant: NavVariant = 'side'): string {
 // sous l'enveloppe publique (data-ev-shell="public", règle de app/globals.css) : ni espaces pros ni pages nues
 export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const pathname = usePathname();
-  const { user, profile, isAuthenticated, isLoading, signOut, hasPermission } = useAuth();
+  const { user, profile, partner, isAuthenticated, isLoading, signOut, hasPermission } = useAuth();
   const featureFlags = useFeatureFlags();
   const visibleItems = (items: NavItem[]): NavItem[] => items.filter((item) => isFeatureVisible(item, featureFlags));
   const [mounted, setMounted] = useState(false);
@@ -171,6 +177,22 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   const isAdminRoute = pathname.startsWith('/admin/') || pathname === '/admin';
   const isControllerRoute = pathname.startsWith('/controller');
 
+  // Lot 13e (A.3) : activités de la fiche (profil de /api/auth/me) et activité choisie sur l'appareil ; « Toutes » au
+  // premier rendu (aucun écart d'hydratation), puis le choix gardé. Lien du menu « Mon compte » : ?activite=<activité>.
+  const partnerSpaces = spacesOfActivities(partner?.activities ?? []);
+  const [activeSpace, setActiveSpace] = useState<ActiveSpace>('TOUTES');
+  useEffect(() => {
+    const asked = new URLSearchParams(window.location.search).get('activite')?.toUpperCase();
+    if (asked === 'TOUTES' || asked === 'EVENEMENTS' || asked === 'SALLES' || asked === 'RESTAURANT') writeActiveSpace(asked);
+    const sync = (): void => setActiveSpace(readActiveSpace());
+    sync();
+    window.addEventListener(ACTIVE_SPACE_EVENT, sync);
+    return () => window.removeEventListener(ACTIVE_SPACE_EVENT, sync);
+  }, [pathname]);
+  const spaceFilter = (items: NavItem[]): NavItem[] => (
+    activeSpace === 'TOUTES' || partnerSpaces.length < 2 ? items : items.filter((i) => !i.space || i.space === activeSpace)
+  );
+
   // Navigation principale B2C
   // Navigation principale B2C (« Commandes » : salles, tables et repas ; masquée si les trois sont fermés)
   const navItems = visibleItems([
@@ -188,27 +210,36 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   ]);
 
   // Navigation Partenaire complète
-  const partnerNavItems = visibleItems([
+  const partnerNavItems = spaceFilter(visibleItems([
     { name: 'Tableau de bord', href: '/partner/dashboard', icon: LayoutDashboard },
-    { name: 'Événements', href: '/partner/events', icon: Calendar },
-    { name: 'Produits et menu', href: '/partner/products', icon: ShoppingBag, feature: 'orders' },
-    { name: 'Salles de fête', href: '/partner/halls', icon: Building2, feature: 'halls' },
-    { name: 'Tables', href: '/partner/tables', icon: Utensils, feature: 'tables' },
-    { name: 'Commandes', href: '/partner/orders', icon: ShoppingBag, feature: 'orders' },
+    { name: 'Événements', href: '/partner/events', icon: Calendar, space: 'EVENEMENTS' },
+    { name: 'Produits et menu', href: '/partner/products', icon: ShoppingBag, feature: 'orders', space: 'RESTAURANT' },
+    { name: 'Salles de fête', href: '/partner/halls', icon: Building2, feature: 'halls', space: 'SALLES' },
+    { name: 'Tables', href: '/partner/tables', icon: Utensils, feature: 'tables', space: 'RESTAURANT' },
+    { name: 'Commandes', href: '/partner/orders', icon: ShoppingBag, feature: 'orders', space: 'RESTAURANT' },
     { name: 'Équipe', href: '/partner/team', icon: Users },
-  ]);
+  ]));
   const partnerSecondaryItems: NavItem[] = [
     { name: 'Finances', href: '/partner/finance', icon: DollarSign },
     { name: 'Statistiques', href: '/partner/stats', icon: Activity },
     { name: 'Écrire à mes clients', href: '/partner/campagnes', icon: Megaphone },
-    { name: 'Scanner les billets', href: '/partner/scan', icon: QrCode },
+    ...spaceFilter([{ name: 'Scanner les billets', href: '/partner/scan', icon: QrCode, space: 'EVENEMENTS' }]),
     { name: 'Calendrier', href: '/partner/calendar', icon: Calendar },
     { name: 'Abonnement', href: '/partner/subscription', icon: Briefcase },
+    // Lot 13e (B.6) : page publique du prestataire (/p/<nom-court>), aperçu en direct
+    { name: 'Ma page publique', href: '/partner/page-publique', icon: Store },
     { name: 'Profil partenaire', href: '/partner/profile', icon: User },
   ];
   const partnerMobileItems: NavItem[] = [
     { name: 'Accueil', href: '/partner/dashboard', icon: LayoutDashboard },
-    { name: 'Événements', short: 'Billetterie', href: '/partner/events', icon: Calendar },
+    // Lot 13e (A.3) : la deuxième entrée suit l'activité choisie (salles, restaurant), la billetterie sinon
+    ...(partnerSpaces.length > 1 && activeSpace === 'SALLES' && featureFlags?.halls
+      ? [{ name: 'Salles de fête', short: 'Salles', href: '/partner/halls', icon: Building2 }]
+      : partnerSpaces.length > 1 && activeSpace === 'RESTAURANT' && (featureFlags?.tables || featureFlags?.orders)
+      ? [featureFlags?.tables
+        ? { name: 'Tables', href: '/partner/tables', icon: Utensils }
+        : { name: 'Commandes', href: '/partner/orders', icon: ShoppingBag }]
+      : [{ name: 'Événements', short: 'Billetterie', href: '/partner/events', icon: Calendar }]),
     { name: 'Scanner', href: '/partner/scan', icon: QrCode },
     { name: 'Finances', href: '/partner/finance', icon: DollarSign },
     { name: 'Profil', href: '/partner/profile', icon: User },
@@ -240,8 +271,17 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   }
 
   if (!isPartner && !isAdmin && !isController) {
-    proItems.push({ name: 'Devenir partenaire', href: '/partner/register', icon: Briefcase });
+    proItems.push({ name: 'Devenir partenaire', href: isUserLoggedIn ? '/pro/ouvrir' : '/partner/register', icon: Briefcase });
   }
+
+  // Lot 13e (A.3) : « Mes activités » du menu « Mon compte » (fiche à plusieurs activités), en plus du sélecteur de l'en-tête
+  const activityItems: NavItem[] = isPartner && partnerSpaces.length > 1
+    ? (['TOUTES', ...partnerSpaces] as ActiveSpace[]).map((s) => ({
+      name: s === 'TOUTES' ? 'Toutes mes activités' : spaceLabel(s, partner?.activities ?? []),
+      href: `/partner/dashboard?activite=${s.toLowerCase()}`,
+      icon: s === 'SALLES' ? Building2 : s === 'RESTAURANT' ? Utensils : s === 'EVENEMENTS' ? Calendar : LayoutDashboard,
+    }))
+    : [];
 
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -522,6 +562,15 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
               <div className={isProShell ? 'lg:hidden' : undefined}>
                 <Logo variant="auto" />
               </div>
+              {isPartnerRoute && isPartner && partnerSpaces.length > 1 && (
+                <Suspense fallback={null}>
+                  <ActivitySwitcher
+                    spaces={partnerSpaces}
+                    activities={partner?.activities ?? []}
+                    flags={{ tables: featureFlags?.tables === true, orders: featureFlags?.orders === true }}
+                  />
+                </Suspense>
+              )}
               {!isProShell && (
                 <div className="ml-4 hidden lg:flex">
                   <DesktopNav items={navItems} activeHref={navItems.find((i) => isNavActive(i.href))?.href ?? null} />
@@ -579,9 +628,12 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                 avatar={avatar}
                 displayName={displayName}
                 subtitle={accountSubtitle}
-                sections={isProShell ? [] : [
-                  { label: 'Services et espaces', items: serviceItems },
-                  { label: 'Espaces professionnels', items: proItems },
+                sections={[
+                  ...(isProShell ? [] : [
+                    { label: 'Services et espaces', items: serviceItems },
+                    { label: 'Espaces professionnels', items: proItems },
+                  ]),
+                  ...(activityItems.length > 0 ? [{ label: 'Mes activités', items: activityItems }] : []),
                 ]}
                 onSignOut={() => signOut()}
                 themeToggle={<ThemeToggle />}

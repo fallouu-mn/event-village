@@ -68,3 +68,11 @@ export function writeActiveSpace(space: ActiveSpace): void {
     }
     window.dispatchEvent(new Event(ACTIVE_SPACE_EVENT));
 }
+
+/** Page d'arrivée d'une activité (sélecteur de l'en-tête, « Toutes mes activités »). */
+export function spaceHome(space: ActiveSpace, flags: { tables: boolean; orders: boolean }): string {
+    if (space === 'EVENEMENTS') return '/partner/events';
+    if (space === 'SALLES') return '/partner/halls';
+    if (space === 'RESTAURANT') return flags.tables ? '/partner/tables' : flags.orders ? '/partner/orders' : '/partner/products';
+    return '/partner/dashboard';
+}

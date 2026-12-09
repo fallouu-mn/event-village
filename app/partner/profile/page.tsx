@@ -245,7 +245,7 @@ export default function PartnerProfilePage() {
           />
         </section>
 
-        <section aria-labelledby={`${uid}-activites`} className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6">
+        <section id="activites" aria-labelledby={`${uid}-activites`} className="scroll-mt-20 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6">
           <h2 id={`${uid}-activites`} className="flex items-center gap-2 text-lg font-semibold text-foreground-strong">
             <Briefcase size={20} className="text-primary-text" aria-hidden="true" />
             Activités
