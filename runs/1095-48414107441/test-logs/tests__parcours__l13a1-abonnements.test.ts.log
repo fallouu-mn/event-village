@@ -1,0 +1,188 @@
+TAP version 13
+# Subtest: A. création idempotente, un paiement à la fois
+    # Subtest: même clé → même paiement (200, duplicate) ; autre clé pendant l’attente → 409 PAYMENT_PENDING ; aucune période
+    ok 1 - même clé → même paiement (200, duplicate) ; autre clé pendant l’attente → 409 PAYMENT_PENDING ; aucune période
+      ---
+      duration_ms: 301.157425
+      type: 'test'
+      ...
+    1..1
+ok 1 - A. création idempotente, un paiement à la fois
+  ---
+  duration_ms: 379.20509
+  type: 'suite'
+  ...
+# Subtest: B. confirmation : une période, une écriture au grand livre
+    # Subtest: deux webhooks : une période PAYE au prix figé, une écriture ABONNEMENT, plan affiché, un avis par période
+    ok 1 - deux webhooks : une période PAYE au prix figé, une écriture ABONNEMENT, plan affiché, un avis par période
+      ---
+      duration_ms: 328.514698
+      type: 'test'
+      ...
+    1..1
+ok 2 - B. confirmation : une période, une écriture au grand livre
+  ---
+  duration_ms: 328.630613
+  type: 'suite'
+  ...
+[webhook SamirPay] événement 50fd13a0-7ac2-4451-8a4f-ff3dd8162f5b : CONFIRMATION_PENDING
+# Subtest: C. aucun abonnement sans succès confirmé chez SamirPay
+    # Subtest: webhook reçu mais SamirPay dit « en attente », puis échec : aucune période, aucune écriture
+    ok 1 - webhook reçu mais SamirPay dit « en attente », puis échec : aucune période, aucune écriture
+      ---
+      duration_ms: 207.201282
+      type: 'test'
+      ...
+    1..1
+ok 3 - C. aucun abonnement sans succès confirmé chez SamirPay
+  ---
+  duration_ms: 207.335344
+  type: 'suite'
+  ...
+[confirmation] paiement db660b78-e99f-4fb8-a693-9f4680f7c5e2 encaissé mais non honorable (paiement en double : la période est déjà couverte par un autre paiement) : remboursement
+[webhook SamirPay] événement 3730e0a8-a00b-4baf-9228-6279b7e9425e : REFUND_REQUIRED
+# Subtest: D. paiement en double : remboursé par le chemin existant
+    # Subtest: succès tardif d’un paiement expiré alors que la période est payée : remboursement, aucune seconde période
+    ok 1 - succès tardif d’un paiement expiré alors que la période est payée : remboursement, aucune seconde période
+      ---
+      duration_ms: 281.789214
+      type: 'test'
+      ...
+    1..1
+ok 4 - D. paiement en double : remboursé par le chemin existant
+  ---
+  duration_ms: 281.963687
+  type: 'suite'
+  ...
+# Subtest: E. passage à une offre supérieure au prorata
+    # Subtest: (5 500 − 3 000) × 29 ÷ 30 = 2 416,67 → 2 416 F ; montant affiché différent refusé ; période remplacée
+    ok 1 - (5 500 − 3 000) × 29 ÷ 30 = 2 416,67 → 2 416 F ; montant affiché différent refusé ; période remplacée
+      ---
+      duration_ms: 266.687665
+      type: 'test'
+      ...
+    1..1
+ok 5 - E. passage à une offre supérieure au prorata
+  ---
+  duration_ms: 266.990643
+  type: 'suite'
+  ...
+# Subtest: F. prix figé dans la période payée
+    # Subtest: le prix de l’offre change : la période garde 3 000 F, le prochain renouvellement coûte le nouveau prix
+    ok 1 - le prix de l’offre change : la période garde 3 000 F, le prochain renouvellement coûte le nouveau prix
+      ---
+      duration_ms: 521.404045
+      type: 'test'
+      ...
+    1..1
+ok 6 - F. prix figé dans la période payée
+  ---
+  duration_ms: 521.52724
+  type: 'suite'
+  ...
+# Subtest: G. essai : une fois par compte et par numéro
+    # Subtest: première fiche : 60 jours, essai inscrit ; même numéro sur un nouveau compte : aucun essai, aucun avis
+    ok 1 - première fiche : 60 jours, essai inscrit ; même numéro sur un nouveau compte : aucun essai, aucun avis
+      ---
+      duration_ms: 337.353646
+      type: 'test'
+      ...
+    # Subtest: même compte déjà servi sur une autre fiche : aucun essai
+    ok 2 - même compte déjà servi sur une autre fiche : aucun essai
+      ---
+      duration_ms: 166.559008
+      type: 'test'
+      ...
+    # Subtest: rejeu sur la même fiche : idempotent (aucun second essai, aucun refus)
+    ok 3 - rejeu sur la même fiche : idempotent (aucun second essai, aucun refus)
+      ---
+      duration_ms: 165.969589
+      type: 'test'
+      ...
+    1..3
+ok 7 - G. essai : une fois par compte et par numéro
+  ---
+  duration_ms: 670.098801
+  type: 'suite'
+  ...
+# Subtest: H. rappels J-7, J-3 et fin : une fois chacun
+    # Subtest: essai à J-6 : un rappel (quatre canaux), rien au second passage ; à J-2 : rappel J-3, jamais de J-7 ; fin : un avis
+    ok 1 - essai à J-6 : un rappel (quatre canaux), rien au second passage ; à J-2 : rappel J-3, jamais de J-7 ; fin : un avis
+      ---
+      duration_ms: 207.248896
+      type: 'test'
+      ...
+    # Subtest: offre payée à J-3 : SUBSCRIPTION_EXPIRING avec le nom de l’offre
+    ok 2 - offre payée à J-3 : SUBSCRIPTION_EXPIRING avec le nom de l’offre
+      ---
+      duration_ms: 211.94215
+      type: 'test'
+      ...
+    1..2
+ok 8 - H. rappels J-7, J-3 et fin : une fois chacun
+  ---
+  duration_ms: 419.350497
+  type: 'suite'
+  ...
+[public-cache] statut EN_ATTENTE : invalidation sans objet hors du serveur Next (6 entrée(s))
+# Subtest: I. blocage à l’expiration, appliqué par la base
+    # Subtest: essai échu : envoi en vérification refusé (403, texte doux), produit refusé ; ventes en cours honorées ; période offerte → débloqué
+    ok 1 - essai échu : envoi en vérification refusé (403, texte doux), produit refusé ; ventes en cours honorées ; période offerte → débloqué
+      ---
+      duration_ms: 906.503499
+      type: 'test'
+      ...
+    1..1
+ok 9 - I. blocage à l’expiration, appliqué par la base
+  ---
+  duration_ms: 906.624342
+  type: 'suite'
+  ...
+# Subtest: J. limites de l’offre en cours
+    # Subtest: offre limitée à 1 événement en ligne : la seconde publication est refusée
+    ok 1 - offre limitée à 1 événement en ligne : la seconde publication est refusée
+      ---
+      duration_ms: 374.201353
+      type: 'test'
+      ...
+    1..1
+ok 10 - J. limites de l’offre en cours
+  ---
+  duration_ms: 374.33836
+  type: 'suite'
+  ...
+# Subtest: K. droits : chacun ses périodes, aucune écriture directe
+    # Subtest: lecture bornée à sa fiche ; INSERT et fonctions refusés à un compte connecté
+    ok 1 - lecture bornée à sa fiche ; INSERT et fonctions refusés à un compte connecté
+      ---
+      duration_ms: 420.550184
+      type: 'test'
+      ...
+    1..1
+ok 11 - K. droits : chacun ses périodes, aucune écriture directe
+  ---
+  duration_ms: 420.644465
+  type: 'suite'
+  ...
+# Subtest: L. super-administrateur
+    # Subtest: offre modifiée avec historique et motif ; ADMIN refusé ; durée d’essai d’une fiche
+    ok 1 - offre modifiée avec historique et motif ; ADMIN refusé ; durée d’essai d’une fiche
+      ---
+      duration_ms: 607.766488
+      type: 'test'
+      ...
+    1..1
+ok 12 - L. super-administrateur
+  ---
+  duration_ms: 607.890756
+  type: 'suite'
+  ...
+1..12
+# tests 15
+# suites 12
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5401.061898
