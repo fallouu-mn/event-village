@@ -36,11 +36,43 @@ export async function dropLocalSession(auth: unknown): Promise<void> {
     } catch {
         // un abonné a levé : le stockage est déjà vidé (filet ci-dessous pour tout autre cas)
     }
+    clearSessionCookies();
+}
+
+/** Filet : tout cookie « sb-…-auth-token… » encore lisible par la page est effacé. Ne lève jamais. */
+function clearSessionCookies(): void {
     if (typeof document === 'undefined') return;
     for (const c of document.cookie.split(';')) {
         const name = c.split('=')[0].trim();
         if (/^sb-.+-auth-token/.test(name)) document.cookie = `${name}=; path=/; max-age=0`;
     }
+}
+
+/** Attente la plus longue de la réponse de /api/auth/sign-out-here (réseau présent mais lent) avant le message. */
+export const EXPIRE_WAIT_MS = 2_000;
+
+/**
+ * Correctif « déconnexion sans client » (09/12/2026) — après dropLocalSession, les cookies de session sont effacés par le
+ * serveur (POST /api/auth/sign-out-here, Set-Cookie de durée nulle), puis de nouveau par la page ; l'appelant n'affiche
+ * « Vous êtes déconnecté de ce téléphone. » qu'ensuite. Un effacement par document.cookie n'est pas attendu par le
+ * navigateur : runs 1079 et 1080, message affiché alors que sb-…-auth-token.0 et .1 restaient (client refusé,
+ * e2e/cv-poids2.spec.ts, test 4) ; les cookies d'une réponse, eux, sont enregistrés avant que la page ne la reçoive.
+ * Sans réseau (navigator.onLine faux) : aucune attente, le filet de la page suffit ; réseau lent : EXPIRE_WAIT_MS au plus.
+ * Ne lève jamais.
+ */
+export async function expireSessionCookies(): Promise<void> {
+    if (typeof fetch === 'function' && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+        const stop = new AbortController();
+        const timer = setTimeout(() => stop.abort(), EXPIRE_WAIT_MS);
+        try {
+            await fetch('/api/auth/sign-out-here', { method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: stop.signal });
+        } catch {
+            // réseau absent ou trop lent : le filet de la page reste
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+    clearSessionCookies();
 }
 
 /**

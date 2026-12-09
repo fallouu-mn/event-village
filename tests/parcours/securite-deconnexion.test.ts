@@ -220,11 +220,17 @@ describe('e. écrans', () => {
         const at = auth.search(/const signOut = async \(scope\?: 'partout'\) => \{/);
         assert.ok(at >= 0, 'signOut(scope?: « partout »)');
         const body = auth.slice(at, auth.indexOf('\n    };\n', at));
-        const order = ['clearAllScanMemory();', 'clearAllDrafts();', 'setSignedOut(true);', 'await dropLocalSession(', 'revokeSoon('];
+        // Correctif du 09/12 (déconnexion sans client, runs 1079-1080) : le message vient APRÈS l'effacement des cookies par la
+        // page, puis par le serveur (expireSessionCookies, attente bornée, nulle sans réseau) ; l'effacement local reste le
+        // premier geste, avant tout appel réseau.
+        const order = ['clearAllScanMemory();', 'clearAllDrafts();', 'await dropLocalSession(', 'await expireSessionCookies();', 'setSignedOut(true);', 'revokeSoon('];
         const positions = order.map((s) => body.indexOf(s));
         assert.ok(positions.every((p, i) => p >= 0 && (i === 0 || p > positions[i - 1])), `ordre : ${order.join(' → ')} (${positions.join(', ')})`);
         assert.ok(body.indexOf('await dropLocalSession(') < body.search(/await (?!dropLocalSession)/) || body.search(/await (?!dropLocalSession)/) < 0,
             'aucun appel réseau attendu avant l’effacement');
+        const signOutHere = read('lib/auth/sign-out-here.ts');
+        assert.match(signOutHere, /export const EXPIRE_WAIT_MS = 2_000;/, 'attente du serveur bornée à 2 s');
+        assert.match(signOutHere, /navigator\.onLine !== false/, 'aucune attente sans réseau');
         assert.match(auth, /Vous êtes déconnecté de ce téléphone\./);
         assert.match(auth, /router\.replace\('\/login\?message=deconnecte'\)/);
     });

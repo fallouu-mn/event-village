@@ -11,7 +11,7 @@ import { clearAllDrafts } from '@/lib/events/draft-purge';
 import { clearPaymentHandoffs } from '@/lib/payments/payment-handoff-purge';
 import { clearDevicePrefs } from '@/lib/device/device-prefs-purge';
 import { dropLocalSession, revokeSoon, unsubscribePush } from '@/lib/auth/sign-out-here';
-import { announceSignedOut } from '@/lib/auth/sign-out-here';
+import { announceSignedOut, expireSessionCookies } from '@/lib/auth/sign-out-here';
 import { sessionEnded } from '@/lib/auth/session-signal';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { warmWhenIdle } from '@/lib/ui/warm-when-idle';
@@ -308,10 +308,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
      * tout appel réseau. Avant : auth.signOut, sans réseau et avec un jeton d'accès échu, gardait la session (cookies), et le
      * compte revenait au retour du réseau. Dans l'ordre, sans jamais lever :
      *  - mémoire du contrôle (lot 7, A10), brouillons (finition 2b, C), billets hors ligne (lot 7, 7.1) : effacés ;
-     *  - état de la session remis à zéro, « Vous êtes déconnecté de ce téléphone. » à la place de la page (pas de navigation :
-     *    sans réseau, /login ne se charge pas, et la page d'erreur du navigateur perdrait les jetons gardés) ;
-     *  - cookies de session effacés (dropLocalSession : SIGNED_OUT, ici et dans les autres onglets) ; abonnement aux
-     *    notifications retiré de ce navigateur (lot 6, F4 ; unsubscribePush) ;
+     *  - cookies de session effacés (dropLocalSession : SIGNED_OUT, ici et dans les autres onglets), puis par le serveur et
+     *    de nouveau par la page (expireSessionCookies, correctif du 09/12 : attente bornée à 2 s, nulle sans réseau) ;
+     *  - ensuite seulement, état de la session remis à zéro, « Vous êtes déconnecté de ce téléphone. » à la place de la page
+     *    (pas de navigation : sans réseau, /login ne se charge pas, et la page d'erreur du navigateur perdrait les jetons
+     *    gardés) ; abonnement aux notifications retiré de ce navigateur (lot 6, F4 ; unsubscribePush) ;
      *  - révocation côté serveur avec les jetons gardés en mémoire, refaite au retour du réseau (lib/auth/sign-out-here.ts) ;
      *    faite : écran de connexion avec le même message, puis session de nouveau effacée (cookie qu'une réponse en vol
      *    aurait reposé). Run 307 : l'écran de connexion n'est pas venu dans les 30 s ; la navigation n'attend plus rien.
@@ -324,18 +325,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         clearPaymentHandoffs(); // cvf2b 6.13b
         clearDevicePrefs(); // design 1d : préférences de l’appareil
         void clearOfflineStore();
-        setSignedOut(true);
-        setUser(null);
-        setProfile(null);
-        setPartner(null);
-        setAdminPermissions([]);
-        setSession(null);
         // Lot « poids 2 » : client déjà chargé → session effacée par auth-js (SIGNED_OUT ici et dans les autres onglets) ;
         // pas encore chargé → cookies effacés tout de suite (filet de dropLocalSession), et SIGNED_OUT annoncé aux autres
         // onglets par le canal d'auth-js. Rien n'est téléchargé : la déconnexion marche sans réseau.
         const loaded = peekBrowserClient();
         await dropLocalSession(loaded?.auth ?? null);
         if (!loaded) announceSignedOut();
+        // Correctif du 09/12 : cookies effacés aussi par le serveur, puis de nouveau par la page, AVANT le message (attente
+        // bornée à 2 s, nulle sans réseau ; lib/auth/sign-out-here.ts, expireSessionCookies).
+        await expireSessionCookies();
+        setSignedOut(true);
+        setUser(null);
+        setProfile(null);
+        setPartner(null);
+        setAdminPermissions([]);
+        setSession(null);
         void unsubscribePush();
         revokeSoon(held, () => {
             router.replace('/login?message=deconnecte');

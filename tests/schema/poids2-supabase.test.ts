@@ -323,6 +323,8 @@ describe('e. AuthProvider', () => {
         const at = src.search(/const signOut = async \(scope\?: 'partout'\) => \{/);
         const body = src.slice(at, src.indexOf('\n    };\n', at));
         assert.match(body, /await dropLocalSession\(loaded\?\.auth \?\? null\);\n\s*if \(!loaded\) announceSignedOut\(\);/);
-        assert.equal((body.match(/\bawait\b/g) ?? []).length, 1, 'une seule attente : l’effacement local');
+        // Correctif du 09/12 : seconde attente, l'effacement par le serveur (bornée à 2 s, nulle sans réseau), après l'effacement local
+        assert.deepEqual(body.match(/\bawait [\w.]+/g), ['await dropLocalSession', 'await expireSessionCookies'],
+            'deux attentes : l’effacement local, puis l’effacement par le serveur');
     });
 });
