@@ -55,6 +55,8 @@ interface UserItem {
   created_at: string;
   /** Lot 9 quinquies (A2) : compte créé par un admin pas encore activé (lien valable ou expiré). */
   activation?: 'PENDING' | 'EXPIRED' | null;
+  /** Lot « administrateurs par e-mail » : adresse e-mail vérifiée (seul chemin de réinitialisation d'un administrateur). */
+  email_verified?: boolean;
 }
 
 /** Filtres de rôle proposés au-dessus de la liste (libellés par roleLabel, jamais la valeur brute). */
@@ -96,6 +98,8 @@ export default function AdminUsersManagementPage() {
   // récents ; la fenêtre les demande quand le serveur répond PASSWORD_CONFIRMATION_REQUIRED ou ADMIN_CODE_CONFIRMATION_REQUIRED.
   const { run: runWithIdentity, dialog: identityDialog } = useIdentityConfirm();
   const [users, setUsers] = useState<UserItem[]>([]);
+  // Lot « administrateurs par e-mail » : comptes d'administration sans adresse vérifiée, sur toute la base
+  const [adminsWithoutEmail, setAdminsWithoutEmail] = useState(0);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [isLoading, setIsLoading] = useState(true);
@@ -117,7 +121,7 @@ export default function AdminUsersManagementPage() {
   const [newEmail, setNewEmail] = useState('');
   const [resendingId, setResendingId] = useState<string | null>(null);
   // Finition 3d (point 3) : un SUPERADMIN ne se crée plus directement (créer l'administrateur, puis « Changer le rôle »)
-  const [newRole, setNewRole] = useState<'ADMIN' | 'CONTROLEUR' | 'CLIENT'>('CONTROLEUR');
+  const [newRole, setNewRole] = useState<'CONTROLEUR' | 'CLIENT'>('CONTROLEUR');
   // Finition 3d (point 3) : « Changer le rôle » d'un compte (SUPERADMIN seulement)
   const [roleTarget, setRoleTarget] = useState<UserItem | null>(null);
   // Finition 3d (point 2a) : « Changer le numéro » d'un ADMIN qui a perdu son téléphone (SUPERADMIN seulement)
@@ -151,6 +155,8 @@ export default function AdminUsersManagementPage() {
         return;
       }
       setUsers(list as UserItem[]);
+      const missing = (data as { admins_without_email?: unknown }).admins_without_email;
+      setAdminsWithoutEmail(typeof missing === 'number' && missing > 0 ? missing : 0);
     } catch (err) {
       console.error('[AdminUsers] Erreur chargement:', err);
       setUsers([]);
@@ -209,23 +215,19 @@ export default function AdminUsersManagementPage() {
 
       // Lot 9 quinquies (A2) : le titulaire choisit son mot de passe par le lien reçu par SMS
       const reply = data ?? {};
-      const noRights = newRole === 'ADMIN' ? ' Il n’a encore aucun droit : choisissez-les maintenant.' : '';
       if (reply.activation === 'SENT') {
-        toast.success(`Compte ${roleLabel(newRole)} de ${newFirstName} ${newLastName} créé. Le lien d’activation est parti par SMS (valable 24 heures).${noRights}`);
+        toast.success(`Compte ${roleLabel(newRole)} de ${newFirstName} ${newLastName} créé. Le lien d’activation est parti par SMS (valable 24 heures).`);
       } else {
         toast.error(reply.message ?? 'Compte créé, mais le SMS d’activation n’est pas parti. Renvoyez le lien depuis la liste.');
       }
-      const created = { first_name: newFirstName.trim(), last_name: newLastName.trim() };
       setIsCreateModalOpen(false);
       setNewFirstName('');
       setNewLastName('');
       setNewPhone('');
       setNewEmail('');
       await fetchUsers();
-      // Finition 3b (E-36) : un administrateur créé n'a aucun droit ; la grille de ses droits s'ouvre tout de suite.
-      if (newRole === 'ADMIN' && reply.userId) {
-        void handleOpenPermissions({ ...created, id: reply.userId } as UserItem);
-      }
+      // Lot « administrateurs par e-mail » : plus d'administrateur créé ici ; la grille des droits s'ouvre après « Changer
+      // le rôle » (finition 3b, E-36)
     } catch (err: unknown) {
       toast.error(errorMessage(err, 'Échec de la création.'));
     } finally {
@@ -414,6 +416,20 @@ export default function AdminUsersManagementPage() {
         )}
       />
 
+      {/* Lot « administrateurs par e-mail » (décision de Fallou du 08/12) : comptes d'administration sans adresse vérifiée */}
+      {adminsWithoutEmail > 0 && (
+        <StatusBanner
+          tone="warning"
+          title={adminsWithoutEmail === 1
+            ? '1 compte d’administration sans adresse e-mail vérifiée'
+            : `${adminsWithoutEmail} comptes d’administration sans adresse e-mail vérifiée`}
+        >
+          Un compte d’administration ne réinitialise son mot de passe que par le lien envoyé à son adresse e-mail. Demandez au
+          titulaire d’ajouter et de vérifier son adresse depuis son profil (filtre Administrateur ou Super-administrateur, mention
+          « E-mail non vérifié »).
+        </StatusBanner>
+      )}
+
       {/* Filtres et recherche */}
       <Card className="flex flex-col gap-4 p-4 sm:p-5">
         <div className="relative w-full md:max-w-md">
@@ -483,6 +499,9 @@ export default function AdminUsersManagementPage() {
                       </Badge>
                     )}
                     {user.referral_status === 'AMBASSADEUR' && <Badge variant="brand" size="sm">Ambassadeur</Badge>}
+                    {(isAdmin || isSuper) && !isDeleted && user.email_verified === false && (
+                      <Badge variant="warning" size="sm">E-mail non vérifié</Badge>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted-foreground">
@@ -626,25 +645,7 @@ export default function AdminUsersManagementPage() {
                   <span className="block text-sm text-muted-foreground">Scanne les billets des événements où un partenaire l’affecte.</span>
                 </span>
               </button>
-              {/* Lot 9 bis (R71, B33) : créer un administrateur est réservé au SUPERADMIN */}
-              {isSuperadmin && (
-                <>
-              <button
-                type="button"
-                aria-pressed={newRole === 'ADMIN'}
-                onClick={() => setNewRole('ADMIN')}
-                className={`flex min-h-11 items-start gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  newRole === 'ADMIN' ? 'border-primary bg-primary-soft' : 'border-border bg-card hover:bg-muted'
-                }`}
-              >
-                <Key size={18} className="mt-0.5 flex-shrink-0 text-primary-text" aria-hidden="true" />
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-foreground-strong">Administrateur</span>
-                  <span className="block text-sm text-muted-foreground">Agit selon les droits que vous lui donnez.</span>
-                </span>
-              </button>
-                </>
-              )}
+              {/* Lot « administrateurs par e-mail » : plus d'administrateur créé ici (adresse jamais vérifiée à la création) */}
               <button
                 type="button"
                 aria-pressed={newRole === 'CLIENT'}
@@ -662,14 +663,13 @@ export default function AdminUsersManagementPage() {
             </div>
           </fieldset>
           {isSuperadmin && (
-            <p className="text-sm text-muted-foreground">Pour nommer un super-administrateur : créez un administrateur, puis « Changer le rôle » sur sa ligne.</p>
+            <p className="text-sm text-muted-foreground">Pour nommer un administrateur : créez le compte comme client avec son adresse e-mail ; une fois l’adresse vérifiée par son titulaire, « Changer le rôle » sur sa ligne.</p>
           )}
 
           <p className="flex items-start gap-2 rounded-xl border border-info-border bg-info-soft p-3 text-sm text-info-text">
             <Info size={18} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
             <span>
               {newRole === 'CONTROLEUR' && 'À sa connexion, il arrive sur son scanner. Il ne contrôle qu’après avoir été affecté à un événement par un partenaire.'}
-              {newRole === 'ADMIN' && 'Un administrateur n’a aucun droit tant que vous ne lui en donnez pas : vous les choisissez juste après la création.'}
               {newRole === 'CLIENT' && 'Achète des billets et parraine ses proches, sans accès professionnel.'}
             </span>
           </p>

@@ -220,7 +220,9 @@ describe('3. changer le rôle : écrans', () => {
         const page = read('app/admin/users/page.tsx');
         assert.match(page, /isSuperadmin && !isDeleted && !isPartner/);
         assert.match(page, /Quitter le rôle de super-administrateur/);
-        assert.match(page, /Pour nommer un super-administrateur : créez un administrateur, puis « Changer le rôle » sur sa ligne\./);
+        // Lot « administrateurs par e-mail » (modification signalée au rapport) : plus d'administrateur créé directement ;
+        // la phrase dit le chemin (compte client avec adresse e-mail vérifiée, puis « Changer le rôle »)
+        assert.match(page, /Pour nommer un administrateur : créez le compte comme client avec son adresse e-mail ; une fois l’adresse vérifiée par son titulaire, « Changer le rôle » sur sa ligne\./);
     });
 
     test('« fait » seulement si le serveur rend le rôle demandé ; motif ; confirmation de la finition 1', () => {
@@ -266,10 +268,13 @@ describe('contre-vérification T4 : création d’un administrateur et grille de
         assert.match(page, /\{identityDialog\}/);
     });
 
-    test('routes : requireAdminIdentity pour créer un ADMIN et pour la grille des droits ; rôle ADMIN par admin_account_admin_role', () => {
+    test('routes : un ADMIN ne se crée plus directement (refus avant tout compte) ; requireAdminIdentity pour la grille des droits', () => {
+        // Lot « administrateurs par e-mail » (modification signalée au rapport) : la création d'un ADMIN (mot de passe, code,
+        // admin_account_admin_role) est remplacée par un refus avant tout compte : un compte neuf n'a pas d'adresse vérifiée
         const users = read('app/api/admin/users/route.ts');
-        assert.match(users, /if \(targetRole === 'ADMIN'\) \{\s*const checked = await requireAdminIdentity\(req, auth\.user!\.id\);/);
-        assert.match(users, /rpc\('admin_account_admin_role'/);
+        assert.match(users, /if \(targetRole === 'SUPERADMIN'\) return roleScreenRequired\(\);[\s\S]{0,400}if \(targetRole === 'ADMIN'\) return adminEmailRequiredAtCreation\(\);/);
+        assert.ok(users.indexOf("return adminEmailRequiredAtCreation();") < users.indexOf('supabase.auth.admin.createUser('), 'refus après la création du compte');
+        assert.doesNotMatch(users, /rpc\('admin_account_admin_role'/);
         const perms = read('app/api/admin/permissions/route.ts');
         assert.match(perms, /const identity = await requireAdminIdentity\(req, auth\.user!\.id\);\s*if \(!identity\.ok\) return identity\.response;/);
     });

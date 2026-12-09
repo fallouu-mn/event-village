@@ -217,11 +217,12 @@ describe('3 bis. garde-fou : un seul libellé par réglage (page et catalogue de
 const USERS_PAGE = 'app/admin/users/page.tsx';
 
 describe('4. E-36 — créer un administrateur enchaîne sur ses droits ; profils prêts ; dépendances', () => {
-    test('après la création d’un ADMIN, la grille de ses droits s’ouvre (identifiant rendu par la route)', () => {
+    test('après la nomination d’un ADMIN (« Changer le rôle »), la grille de ses droits s’ouvre', () => {
+        // Lot « administrateurs par e-mail » (modification signalée au rapport) : un administrateur ne se crée plus
+        // directement ; l'enchaînement E-36 part de « Changer le rôle » (client devenu administrateur)
         const page = code(USERS_PAGE);
-        assert.match(page, /reply\.userId/, 'identifiant du compte créé non lu');
-        assert.match(page, /handleOpenPermissions\(/, 'grille des droits non ouverte');
-        assert.match(page, /newRole === 'ADMIN'/, 'enchaînement réservé à la création d’un administrateur');
+        assert.match(page, /if \(role === 'ADMIN' && roleLevelOf\(changed\.role\) === 'CLIENT'\) void handleOpenPermissions\(/, 'grille des droits non ouverte après la nomination');
+        assert.doesNotMatch(page, /setNewRole\('ADMIN'\)/, 'la création propose encore un administrateur');
     });
 
     test('profils prêts, dépendances cochées d’office, cases accessibles groupées, phrase de chaque droit', () => {
@@ -238,7 +239,8 @@ describe('4. E-36 — créer un administrateur enchaîne sur ses droits ; profil
     test('texte de création réécrit : lien d’activation par SMS valable 24 heures, aucun droit tant qu’on ne lui en donne pas', () => {
         const page = norm(code(USERS_PAGE));
         assert.ok(page.includes(norm('Le titulaire reçoit par SMS un lien d’activation valable 24 heures pour choisir son mot de passe.')), 'phrase du lien d’activation absente');
-        assert.ok(page.includes(norm('Un administrateur n’a aucun droit tant que vous ne lui en donnez pas : vous les choisissez juste après la création.')), 'phrase « aucun droit » absente');
+        // Lot « administrateurs par e-mail » (modification signalée) : la phrase « aucun droit » est dite à la nomination
+        assert.ok(norm(code('components/admin/RoleChangeDialog.tsx')).includes(norm('Il ouvre l’administration sans aucun droit : vous lui donnez ses droits juste après.')), 'phrase « aucun droit » absente');
         for (const jargon of ['Permissions Granulaires', 'Console Superadmin HQ', 'RBAC', 'Accès maître absolu HQ', 'Routage :', 'CLIENT STANDARD', 'Créer un Compte Métier']) {
             assert.ok(!page.includes(jargon), `jargon encore à l’écran : « ${jargon} »`);
         }

@@ -395,8 +395,14 @@ describe('7.0 a Alerte à 80 % du budget optionnel, une fois par jour (M2.6, D15
                 assert.equal(Number(d.percent), Math.floor((100 * used) / CAP), `données : pourcentage (${JSON.stringify(d)})`);
             }
             assert.ok(all.every((r) => r.channel !== 'SMS'), 'aucune alerte admin par SMS');
-            const { data: sig, error } = await service.from('admin_signals').select('id, ref_id').eq('kind', 'SMS_OPTIONAL_80').in('ref_id', all.map((r) => r.id));
-            assert.equal(error, null, `admin_signals : ${error?.message}`);
+            // Lot « administrateurs par e-mail » (modification signalée au rapport) : lecture par paquets de 100 identifiants
+            // (une alerte par admin et par canal : avec beaucoup d'admins dans la base partagée, l'adresse dépassait la limite).
+            const sig: Array<{ id: string; ref_id: string }> = [];
+            for (let i = 0; i < all.length; i += 100) {
+                const { data, error } = await service.from('admin_signals').select('id, ref_id').eq('kind', 'SMS_OPTIONAL_80').in('ref_id', all.slice(i, i + 100).map((r) => r.id));
+                assert.equal(error, null, `admin_signals : ${error?.message}`);
+                sig.push(...((data ?? []) as Array<{ id: string; ref_id: string }>));
+            }
             assert.equal((sig ?? []).length, 1, `un seul signal SMS_OPTIONAL_80 pour le jour : ${JSON.stringify(sig)}`);
         });
     });

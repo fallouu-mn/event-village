@@ -338,4 +338,5 @@ export const MANIFESTE_MIGRATIONS: Readonly<Record<string, string>> = {
     '20270212000001_l13f1_campagnes_schema.sql': '18da68f6e98b06099b95fb1332cf47d69e643658de5e1514a6befa66e623a800',
     '20270212000002_l13f1_campagnes_fonctions.sql': 'c7f1bfdfd3f60958bf23250b66a8dfe047916fa92212b92972b4d46241284b47',
     '20270212000003_l13f1_recopies.sql': '1935d63b0db660a91fc700e29ea79408f32d1eb217dedd5f2767b6bf188e8cf5',
+    '20270213000001_ladmel_admin_email.sql': '6f1b28b6db221b066888a04a63b15f39fc594b07cfa5b21464797e1ccf51c947',
 };

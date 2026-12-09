@@ -37,6 +37,8 @@ const REFUSALS: Readonly<Record<string, number>> = {
     LAST_SUPERADMIN: 409,
     CONTROLLER_HAS_OPEN_SHIFT: 409,
     ROLE_SCREEN_REQUIRED: 409,
+    // Lot « administrateurs par e-mail » : promotion d'un compte sans adresse e-mail vérifiée
+    EMAIL_NOT_VERIFIED: 409,
 };
 
 type Reply = { ok?: boolean; code?: string; message?: string; organizers?: number; role_before?: string; role_after?: string; before?: string[]; after?: string[]; sessions_revoked?: number } | null;
