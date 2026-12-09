@@ -68,6 +68,7 @@ describe('3. rôle d’administration : adresse e-mail vérifiée', () => {
         assert.match(dlg, /const footer = noChange && !staffConfirm \? \(\s*<Button type="button" variant="primary" onClick=\{close\}[^>]*>Fermer<\/Button>/);
         assert.match(dlg, /\{!noChange && \(\s*<>\s*<Textarea/);
         assert.match(dlg, /if \(!reasonOk \|\| busy \|\| noChange\) return;/);
+        assert.match(dlg, /scrollRegionLabel=\{noChange && !staffConfirm \? 'Rôles et raison du refus' : undefined\}/, 'zone qui défile atteignable au clavier (axe)');
         assert.match(dlg, /\{ADMIN_ROLE_EMAIL_REQUIRED\}/);
     });
 

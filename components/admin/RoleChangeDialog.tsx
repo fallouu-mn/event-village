@@ -191,6 +191,9 @@ export function RoleChangeDialog({ user, self, onClose, onChanged }: {
                 maxWidth="lg"
                 busy={busy}
                 footer={footer}
+                // Sans changement possible, rien n'est atteignable au clavier dans la fenêtre : la zone qui défile l'est
+                // (axe scrollable-region-focusable, run 1072)
+                scrollRegionLabel={noChange && !staffConfirm ? 'Rôles et raison du refus' : undefined}
             >
                 <div className="flex flex-col gap-4">
                     {error && <StatusBanner tone="danger" announce="alert" title="Rôle non changé">{error}</StatusBanner>}
