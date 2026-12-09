@@ -120,6 +120,13 @@ export const REDEFINITIONS_ARGENT: readonly RedefinitionArgent[] = [
         raison: 'les avis de service passent devant les messages de campagne ; une campagne est revérifiée au moment d’envoyer (annulée, en pause, hors plage, accord retiré, organisateur coupé) ; les SMS de campagne sortent du budget quotidien des SMS facultatifs ; aucune écriture d’argent ajoutée',
         rapport: 'docs/lot13f1-rapport.md',
     },
+    // ── Lot « Nettoyage et dossier de passation » (petit reste C3) ──
+    {
+        fichier: '20270218000001_lnet_petits_restes.sql',
+        fonction: 'public.notification_outbox_claim',
+        raison: 'les rappels des favoris sont revérifiés au moment d’envoyer (événement retiré, annulé ou commencé, billet acheté entre-temps, plus aucune place en vente) et annulés sinon ; ajouts seuls, aucune écriture d’argent ajoutée',
+        rapport: 'docs/nettoyage-passation-rapport.md',
+    },
 ];
 
 export const ALTER_FUNCTIONS: readonly AlterDeclare[] = [];

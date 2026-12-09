@@ -14,7 +14,7 @@
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderLegalTemplate, templateFields, MISSING_FIELD, UnknownConditionError } from '../../lib/legal/template';
 import { LEGAL_KEYS, stripLegalPrefix } from '../../lib/legal/settings';
@@ -247,6 +247,14 @@ describe('T9 — garde de mise en ligne, reçu PDF, signalements', () => {
     test('motifs et sortes de fiches identiques à la base', () => {
         const mig = read('supabase/migrations/20270115000005_llegala_signalements.sql');
         assert.ok(mig.includes(`reason IN (${REPORT_REASONS.map((r) => `'${r}'`).join(', ')})`), 'motifs');
-        assert.ok(mig.includes(`target_type IN (${REPORT_TARGETS.map((r) => `'${r}'`).join(', ')})`), 'sortes de fiches');
+        // Lot « Nettoyage et passation » (test modifié, signalé au rapport) : la contrainte des sortes de fiches est reposée
+        // par 20270218000001_lnet_petits_restes.sql (PARTNER, page publique d'un prestataire) ; elle se lit dans la DERNIÈRE
+        // migration qui la pose, et content_report_create admet exactement les mêmes sortes.
+        const poses = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort()
+            .filter((f) => /content_reports[\s\S]*target_type IN \(/.test(read(`supabase/migrations/${f}`)));
+        const last = read(`supabase/migrations/${poses[poses.length - 1]}`);
+        const list = REPORT_TARGETS.map((r) => `'${r}'`).join(', ');
+        assert.ok(last.includes(`target_type IN (${list})`), `sortes de fiches (${poses[poses.length - 1]})`);
+        assert.ok(last.includes(`v_type NOT IN (${list})`), 'content_report_create admet les mêmes sortes');
     });
 });

@@ -870,7 +870,7 @@ function confirmationBlocks(facts: EmailFact[], list?: EmailList): EmailBlocks {
 
 /** Lot « Légal A » (G28) : sorte de fiche signalée, en tête de phrase. */
 function reportTargetText(t: string): string {
-    return ({ EVENT: 'L’événement', HALL: 'La salle', VENUE: 'L’établissement', PRODUCT: 'Le plat' } as Record<string, string>)[t] ?? 'La fiche';
+    return ({ EVENT: 'L’événement', HALL: 'La salle', VENUE: 'L’établissement', PRODUCT: 'Le plat', PARTNER: 'Le prestataire' } as Record<string, string>)[t] ?? 'La fiche';
 }
 
 /** Lot « Légal A » (G28) : motif d'un signalement, en minuscules (mêmes motifs que lib/legal/reports.ts). */
@@ -1521,9 +1521,12 @@ const CATALOG = {
         inAppType: 'REMINDER', link: eventPath,
         inApp: (d) => ({
             title: 'Il reste peu de places',
-            content: `${q(text(d, 'title'))}, ${formatDateTime(iso(d, 'start_at'))} : il reste peu de places. Vos billets vous attendent.`,
+            // Lot « Nettoyage et passation » (C4) : la catégorie concernée est nommée (rappel préparé avant ce lot : sans nom)
+            content: optText(d, 'category_name')
+                ? `${q(text(d, 'title'))}, ${formatDateTime(iso(d, 'start_at'))} : il reste peu de places en ${q(optText(d, 'category_name')!)}. Vos billets vous attendent.`
+                : `${q(text(d, 'title'))}, ${formatDateTime(iso(d, 'start_at'))} : il reste peu de places. Vos billets vous attendent.`,
         }),
-        sample: { ...SAMPLE_EVENT },
+        sample: { ...SAMPLE_EVENT, category_name: 'Carré VIP' },
     }),
     // Lot 13f-1 : message d'une campagne (Event Village ou un organisateur), préparé par public.campaign_tick. Famille
     // facultative (sujets EV_NEWS et PARTNER_NEWS) : chaque canal ne part qu'aux personnes qui l'acceptent ; e-mail et SMS

@@ -195,7 +195,8 @@ export interface TemplateData {
     PROMOTION_ENDED: { order_id: string; event_id: string; title: string; end_day: string };
     // Lot « theme/animation » : rappels des favoris (cloche et notification du téléphone)
     FAVORITE_TOMORROW: EventData;
-    FAVORITE_FEW_LEFT: EventData;
+    // Lot « Nettoyage et passation » (C4) : catégorie la plus basse en places (absente des rappels préparés avant ce lot)
+    FAVORITE_FEW_LEFT: EventData & { category_name?: string };
     // Lot 13f-1 : message d'une campagne (public.campaign_tick) ; stop_code = code du lien de désabonnement, sms_text = texte
     // du SMS (ligne SMS seulement), partner_id = organisateur (campagne d'un organisateur)
     CAMPAIGN_EV: CampaignData;

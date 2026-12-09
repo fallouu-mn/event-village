@@ -8,7 +8,7 @@ import type { ReportTarget } from '@/lib/legal/reports';
 export const dynamic = 'force-dynamic';
 
 /** Droit de modération de chaque sorte de fiche (identique à public.content_report_permission). */
-const PERMISSION: Record<ReportTarget, string> = { EVENT: 'events.write', HALL: 'halls.validate', VENUE: 'halls.validate', PRODUCT: 'partners.validate' };
+const PERMISSION: Record<ReportTarget, string> = { EVENT: 'events.write', HALL: 'halls.validate', VENUE: 'halls.validate', PRODUCT: 'partners.validate', PARTNER: 'partners.validate' };
 
 /**
  * Lot « Légal A » (G28) — file des signalements pour l'administration.
@@ -45,7 +45,18 @@ export async function GET(req: NextRequest) {
         console.error('[GET /api/admin/reports]', err instanceof Error ? err.message : String(err));
         return NextResponse.json({ error: 'Signalements indisponibles.' }, { status: 500 });
     }
-    return NextResponse.json({ reports: rows.map((r, i) => ({ ...r, title: titles[i] })), allowed });
+    // Lot « Nettoyage et passation » (C5) : adresse de la page publique d'un prestataire signalé (/p/<nom>)
+    const partnerIds = rows.filter((r) => r.target_type === 'PARTNER').map((r) => r.target_id);
+    const slugs = new Map<string, string>();
+    if (partnerIds.length > 0) {
+        const { data: ps, error: pErr } = await supabase.from('partners').select('id, slug').in('id', partnerIds);
+        if (pErr) {
+            console.error('[GET /api/admin/reports] pages des prestataires illisibles :', pErr.message);
+            return NextResponse.json({ error: 'Signalements indisponibles.' }, { status: 500 });
+        }
+        for (const p of ps ?? []) if (typeof p.slug === 'string' && p.slug !== '') slugs.set(p.id, p.slug);
+    }
+    return NextResponse.json({ reports: rows.map((r, i) => ({ ...r, title: titles[i], target_slug: slugs.get(r.target_id) ?? null })), allowed });
 }
 
 const PatchSchema = z.object({

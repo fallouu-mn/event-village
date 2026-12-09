@@ -92,11 +92,16 @@ export const OUTBOX_REASON_LABELS: Readonly<Record<string, string>> = {
     NO_LONGER_HOLDER: "Billet passé à quelqu'un d'autre",
     NO_LONGER_ASSIGNED: 'Affectation retirée',
     NO_LONGER_RELEVANT: "N'est plus d'actualité",
+    // Lot « Nettoyage et passation » (C3) : rappel d'un favori revérifié au moment d'envoyer
+    ALREADY_HAS_TICKET: 'Billet acheté entre-temps',
+    NO_SEATS_LEFT: 'Plus aucune place en vente',
     SUPERSEDED: 'Remplacée par une notification plus récente',
     // En échec
     SMS_REJECTED: 'SMS refusé par le fournisseur',
     SMS_GUARD_UNAVAILABLE: 'Contrôle des SMS momentanément indisponible',
     SMS_PROVIDER_ERROR: 'Fournisseur SMS indisponible',
+    // Lot « Nettoyage et passation » : refus 429 de Resend, relance sans perte
+    EMAIL_RATE_LIMITED: 'Limite d’envoi des emails atteinte : nouvel essai plus tard',
     EMAIL_REJECTED: 'Email refusé par le fournisseur',
     EMAIL_PROVIDER_ERROR: "Fournisseur d'emails indisponible",
     PUSH_REJECTED: 'Notification refusée par le service des notifications du téléphone',

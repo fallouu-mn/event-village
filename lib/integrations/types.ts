@@ -73,6 +73,13 @@ export interface EmailSendResult {
     error?: string;
     /** Lot 6 (F3) : refus temporaire (HTTP 429 ou 5xx, réseau) : une relance est permise. */
     retryable?: boolean;
+    /**
+     * Lot « Nettoyage et passation » : limite d'envoi du fournisseur atteinte (HTTP 429 : débit, quota du jour ou du mois).
+     * L'envoyeur relance sans user de tentative (motif EMAIL_RATE_LIMITED) : l'email n'est jamais perdu pour cette raison.
+     */
+    rateLimited?: boolean;
+    /** Délai annoncé avant un nouvel essai (en-tête Retry-After, ou passage au jour suivant pour le quota du jour). */
+    retryAfterSeconds?: number;
 }
 
 export interface EmailAdapter {

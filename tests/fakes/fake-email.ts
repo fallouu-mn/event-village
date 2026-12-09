@@ -40,15 +40,16 @@ export type FakeEmailPayload = EmailSendPayload & {
 
 export type FakeEmailSendResult = EmailSendResult & { retryable?: boolean };
 
-interface EmailFailure { error: string; retryable?: boolean }
+interface EmailFailure { error: string; retryable?: boolean; rateLimited?: boolean; retryAfterSeconds?: number }
 
 export class FakeEmailAdapter implements EmailAdapter {
     readonly sent: RecordedEmail[] = [];
     private failureQueue: EmailFailure[] = [];
     private delayQueue: number[] = [];
 
-    failNext(error = 'Email refusé (simulation)', opts: { retryable?: boolean } = {}): void {
-        this.failureQueue.push({ error, retryable: opts.retryable });
+    failNext(error = 'Email refusé (simulation)', opts: { retryable?: boolean; rateLimited?: boolean; retryAfterSeconds?: number } = {}): void {
+        // Lot « Nettoyage et passation » : rateLimited = refus 429 de Resend (limite atteinte), avec son délai éventuel
+        this.failureQueue.push({ error, retryable: opts.rateLimited ? true : opts.retryable, rateLimited: opts.rateLimited, retryAfterSeconds: opts.retryAfterSeconds });
     }
 
     /** Lot 9 bis (tâche 52) : les `times` prochains envois répondent après `ms` millisecondes (dans l'ordre d'appel). */
@@ -102,6 +103,10 @@ export class FakeEmailAdapter implements EmailAdapter {
             const refused: FakeEmailSendResult = failure.retryable === undefined
                 ? { sent: false, error: failure.error }
                 : { sent: false, error: failure.error, retryable: failure.retryable };
+            if (failure.rateLimited) {
+                refused.rateLimited = true;
+                if (failure.retryAfterSeconds !== undefined) refused.retryAfterSeconds = failure.retryAfterSeconds;
+            }
             return refused;
         }
         return { sent: true, id: `fake-email-${this.sent.length}` };
