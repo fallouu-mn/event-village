@@ -8,7 +8,7 @@
 - **Resend 429** : avant, refus ordinaire (relances à 1, 5, 15, 60 min puis abandon : e-mail perdu si le quota du jour restait épuisé). Corrigé : `notification_outbox_mark` (ajouts seuls) remet l'e-mail en attente sans user de tentative, au délai de Retry-After ou à minuit UTC ; SMS, cloche et push partent sans attendre ; test sur base (6 refus, puis un seul envoi).
 - **Registres** : `tests/helpers/recopies-declarees.ts` : `favorite_reminders_run` (ligne `data`), `content_report_permission` (2 entrées), `content_report_create` ; `REDEFINITIONS_ARGENT` : `notification_outbox_claim` ; tous dans `20270218000001_lnet_petits_restes.sql`. Manifeste à compléter au commit de fusion.
 - **Tests modifiés (signalés)** : `notif-modeles` (liens attendus avec `#justificatif`), `llegala-statique` (lit la dernière migration qui pose les sortes de fiches). Aucun test retiré ni affaibli.
-- **Runs** : rapide 1093 rouge (mon expression ignorait les espaces insécables des guillemets ; `notif-admin` 6.8 : ligne SYNC_LOG laissée par une suite précédente du même run) ; suite en cours.
+- **Runs** : rapide 1093 rouge (mon expression ignorait les espaces insécables des guillemets ; `notif-admin` 6.8 : ligne SYNC_LOG laissée par une suite précédente du même run, vert placé en tête) ; rapide 1094 vert (18 suites) ; complet : en cours.
 **Le client doit fournir :**
 1. Le domaine définitif (27 caractères au plus avec `https://`) et l'accès à ses DNS.
 2. L'hébergeur choisi : nom, adresse, téléphone, pays.
