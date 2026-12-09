@@ -139,3 +139,26 @@ export function readPublicPartnerPage(slug: string): Promise<PublicPartnerLookup
 export function publicPartnerPageTags(...slugs: Array<string | null | undefined>): string[] {
     return ['pages-prestataires', ...slugs.filter((s): s is string => typeof s === 'string' && s.length > 0).map((s) => `page-prestataire:${s}`)];
 }
+
+async function readSlug(partnerId: string): Promise<string | null> {
+    const { data, error } = await getServiceRoleClient().rpc('partner_public_slugs', { p_partners: [partnerId] });
+    if (error) throw new Error(`nom court de la fiche ${partnerId} illisible : ${error.code ?? ''} ${error.message}`);
+    const slug = (data as Record<string, unknown> | null)?.[partnerId];
+    return typeof slug === 'string' && PUBLIC_SLUG_RE.test(slug) ? slug : null;
+}
+
+/**
+ * Lot 13e (B.5) — nom court de la page publique d'une fiche validée (lien « Proposé par … » des fiches d'événement, de
+ * salle et d'établissement) ; null sinon. Une panne n'empêche pas la fiche de s'afficher : le nom reste, sans lien.
+ */
+export async function publicPartnerSlug(partnerId: string | null | undefined): Promise<string | null> {
+    if (!partnerId || !/^[0-9a-f-]{36}$/i.test(partnerId)) return null;
+    try {
+        return await invalidationSafeCache(() => readSlug(partnerId), ['nom-court-prestataire', 'v1', partnerId], {
+            revalidate: 60, tags: ['pages-prestataires'],
+        })();
+    } catch (err) {
+        console.error('[page prestataire] lien « Proposé par » sans nom court :', err instanceof Error ? err.message : String(err));
+        return null;
+    }
+}

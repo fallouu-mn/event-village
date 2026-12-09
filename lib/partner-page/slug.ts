@@ -18,14 +18,18 @@ export function foldLetters(value: string): string {
     return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^a-z0-9]/g, '');
 }
 
-/** Saisie ramenée à la forme d'un nom court (« Chez Awa & Fils » → « chez-awa-fils »). */
-export function slugFromText(value: string): string {
-    return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae')
-        .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/g, '');
+/**
+ * Saisie ramenée à la forme d'un nom court (« Chez Awa & Fils » → « chez-awa-fils »). Pendant la frappe (`typing`), un
+ * tiret final est gardé : on peut écrire « chez- » avant « awa ».
+ */
+export function slugFromText(value: string, typing = false): string {
+    const s = value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae')
+        .replace(/[^a-z0-9]+/g, '-').replace(/^-+/g, '').slice(0, 40);
+    return typing ? s : s.replace(/-+$/g, '');
 }
 
 export function isReservedSlug(slug: string): boolean {
-    return foldLetters(slug).includes('eventvillage') || RESERVED.has(slug.replace(/-/g, ''));
+    return /events?villages?/.test(foldLetters(slug)) || RESERVED.has(slug.replace(/-/g, ''));
 }
 
 /** Message d'erreur à afficher, ou null si la forme est bonne (l'unicité est vérifiée par la base). */

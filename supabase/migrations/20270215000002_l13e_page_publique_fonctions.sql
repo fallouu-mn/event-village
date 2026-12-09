@@ -38,6 +38,8 @@ IMMUTABLE
 SET search_path = public
 AS $$
     SELECT private.campaign_sender_reserved(p_slug)
+        -- pluriels et mots séparés (« les-events-villages »)
+        OR regexp_replace(lower(COALESCE(p_slug, '')), '[^a-z0-9]', '', 'g') ~ 'events?villages?'
         OR replace(COALESCE(p_slug, ''), '-', '') IN ('admin', 'administration', 'api', 'p', 'pro', 'partner', 'partenaire',
             'partenaires', 'prestataire', 'prestataires', 'support', 'aide', 'contact', 'explore', 'explorer', 'offres',
             'connexion', 'inscription', 'compte', 'evenement', 'evenements', 'events', 'billets', 'tickets', 'avis',

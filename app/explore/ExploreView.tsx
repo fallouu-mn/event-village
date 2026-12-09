@@ -3,7 +3,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { RefreshCw, RotateCcw, Search } from 'lucide-react';
+import Link from 'next/link';
+import { RefreshCw, RotateCcw, Search, Store } from 'lucide-react';
 import { EventCard, cityLabel } from '@/components/events/EventCard';
 import { CardTransitions } from '@/components/events/CardLink';
 import { CardLiveBadges } from '@/components/events/CardLiveBadge';
@@ -360,7 +361,16 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
       <PageHeader
         title="Explorer les événements"
         description="Concerts, festivals, soirées et rencontres à venir au Sénégal. La liste se met à jour d’elle-même."
-        actions={<LiveIndicator status={liveStatus} />}
+        actions={(
+          <>
+            {/* Lot 13e (B.5) : recherche des prestataires (nom, activité, ville) */}
+            <Link href="/explore/prestataires" prefetch={false} className="ev-press inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground-strong hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <Store size={16} aria-hidden="true" />
+              Prestataires
+            </Link>
+            <LiveIndicator status={liveStatus} />
+          </>
+        )}
       />
 
       <section aria-label="Recherche et filtres" className="space-y-4">

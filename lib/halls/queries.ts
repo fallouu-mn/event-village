@@ -112,6 +112,8 @@ export async function searchHalls(f: HallSearchFilters): Promise<{ total: number
 }
 
 export interface PublicHall extends HallCard {
+    /** Lot 13e : fiche du prestataire (lien « Proposée par » vers sa page publique). */
+    partnerId: string;
     description: string | null;
     photos: string[];
     deposit: { mode: 'POURCENTAGE' | 'MONTANT_FIXE'; value: number | null };
@@ -131,7 +133,7 @@ export async function publicHall(id: string): Promise<PublicHall | null> {
     const { data, error } = await supabase
         .from('halls')
         .select('id, name, description, capacity, price_per_day, price_per_hour, deposit_mode, deposit_value, cancellation_policy, '
-            + 'latitude, longitude, address, city, amenities, images, partners!inner(commercial_name, status)')
+            + 'latitude, longitude, address, city, amenities, images, partner_id, partners!inner(commercial_name, status)')
         .eq('id', id)
         .eq('is_active', true)
         .eq('validation_status', 'VALIDEE')
@@ -167,6 +169,7 @@ export async function publicHall(id: string): Promise<PublicHall | null> {
         latitude: h.latitude === null || h.latitude === undefined ? null : Number(h.latitude),
         longitude: h.longitude === null || h.longitude === undefined ? null : Number(h.longitude),
         partnerName: partnerPublicName(partner),
+        partnerId: String(h.partner_id),
         amenities: (Array.isArray(h.amenities) ? h.amenities : []).filter((a): a is string => typeof a === 'string').slice(0, 30),
         deposit: { mode, value: depositValue },
         depositText: mode === 'MONTANT_FIXE'

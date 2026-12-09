@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
+import { ProposedBy } from '@/components/partner-page/ProposedBy';
+import { publicPartnerSlug } from '@/lib/partner-page/public-page.server';
 import { ArrowLeft, CalendarOff, Clock, ExternalLink, Hourglass, MapPin, Navigation, ShieldCheck, ShoppingBag, Timer, Users, Wallet, Zap } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { LinkButton } from '@/components/ui/LinkButton';
@@ -102,7 +104,7 @@ export default async function VenuePage({ params }: { params: Promise<{ id: stri
         );
     }
     if (!venue) notFound();
-    const orders = await takesOrders(venue.id);
+    const [orders, partnerSlug] = await Promise.all([takesOrders(venue.id), publicPartnerSlug(venue.partnerId)]);
 
     // Jour de Dakar (UTC+0) ; jour de la semaine ISO (1 = lundi)
     const today = dakarToday();
@@ -137,12 +139,7 @@ export default async function VenuePage({ params }: { params: Promise<{ id: stri
                                 <span className="min-w-0 break-words">{place}</span>
                             </p>
                         )}
-                        {venue.partnerName && (
-                            <p className="text-base text-muted-foreground">
-                                {'Proposé par '}
-                                <span className="font-semibold text-foreground-strong">{venue.partnerName}</span>
-                            </p>
-                        )}
+                        {venue.partnerName && <ProposedBy prefix="Proposé par " name={venue.partnerName} slug={partnerSlug} />}
                     </header>
 
                     <ul className="grid gap-4 sm:grid-cols-2" aria-label="L’essentiel">

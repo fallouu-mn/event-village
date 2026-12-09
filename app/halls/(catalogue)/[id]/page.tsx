@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
+import { ProposedBy } from '@/components/partner-page/ProposedBy';
+import { publicPartnerSlug } from '@/lib/partner-page/public-page.server';
 import { ArrowLeft, Check, ExternalLink, MapPin, Navigation, Users, Wallet } from 'lucide-react';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { VenueMap } from '@/components/event-page/VenueMap';
@@ -77,6 +79,7 @@ export default async function HallPage({ params }: { params: Promise<{ id: strin
         );
     }
     if (!hall) notFound();
+    const partnerSlug = await publicPartnerSlug(hall.partnerId);
 
     // Jour de Dakar (UTC+0)
     const today = new Date().toISOString().slice(0, 10);
@@ -102,12 +105,7 @@ export default async function HallPage({ params }: { params: Promise<{ id: strin
                                 <span className="min-w-0 break-words">{place}</span>
                             </p>
                         )}
-                        {hall.partnerName && (
-                            <p className="text-base text-muted-foreground">
-                                {'Proposée par '}
-                                <span className="font-semibold text-foreground-strong">{hall.partnerName}</span>
-                            </p>
-                        )}
+                        {hall.partnerName && <ProposedBy prefix="Proposée par " name={hall.partnerName} slug={partnerSlug} />}
                     </header>
 
                     <ul className="grid gap-4 sm:grid-cols-2" aria-label="L’essentiel">

@@ -49,6 +49,8 @@ const MEASURED_ROUTES = [
     ['/controller/scanner', '/controller/scanner/page', true],
     ['/billet/hors-ligne', '/billet/hors-ligne/page', false],
     ['/explore', '/explore/page', true],
+    // Lot 13e : page publique d'un prestataire, budget au plus celui de la fiche d'un événement
+    ['/p/[nom]', '/p/[nom]/page', true],
 ];
 
 function configError(message) {
