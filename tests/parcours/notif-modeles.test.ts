@@ -263,10 +263,10 @@ const EXPECTED: ExpectedType[] = [...lot9bisExpected(), ...lot9terExpected(), ..
     // réservation (« Mes réservations » du client, espace de la salle) ; 4 types de plus et 2 avis aux administrateurs.
     ess('HALL_RESERVATION_PENDING', [I, P, M, S], 'CLIENT', 'B', 'HALL_RESERVATION', ['/halls/reservations/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Réservation demandée'),
     ess('HALL_RESERVATION_REQUESTED', [I, P, M, S], 'PARTNER', 'B', 'HALL_RESERVATION', ['/partner/halls/reservations/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Nouvelle réservation'),
-    ess('HALL_RESERVATION_CONFIRMED', [I, P, M, S], 'CLIENT', 'B', 'HALL_RESERVATION', ['/halls/reservations/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Réservation confirmée'),
+    ess('HALL_RESERVATION_CONFIRMED', [I, P, M, S], 'CLIENT', 'B', 'HALL_RESERVATION', ['/halls/reservations/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59#justificatif'], 'Réservation confirmée'),
     ess('HALL_RESERVATION_CANCELLED', [I, P, M, S], 'CLIENT', 'A', 'HALL_RESERVATION', ['/halls/reservations/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Réservation annulée'),
     ess('HALL_RESERVATION_CANCELLED_PRO', [I, P, M, S], 'PARTNER', 'A', 'HALL_RESERVATION', ['/partner/halls/reservations/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Réservation annulée'),
-    ess('HALL_BALANCE_PAID', [I, P, M, S], 'ANY', 'B', 'HALL_RESERVATION', ['/halls/reservations/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59', '/partner/halls/reservations/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Réservation payée'),
+    ess('HALL_BALANCE_PAID', [I, P, M, S], 'ANY', 'B', 'HALL_RESERVATION', ['/halls/reservations/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59#justificatif', '/partner/halls/reservations/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Réservation payée'),
     ess('HALL_BALANCE_REMINDER', [I, P, M, S], 'CLIENT', 'B', 'HALL_RESERVATION', ['/halls/reservations/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Solde à payer'),
     ess('HALL_PAYMENT_DEADLINE_PASSED', [I, P, M, S], 'CLIENT', 'A', 'HALL_RESERVATION', ['/halls/reservations/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Délai de paiement dépassé'),
     ess('HALL_PAYMENT_REFUNDED', [I, P, M, S], 'CLIENT', 'A', 'HALL_RESERVATION', ['/halls/reservations/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Paiement remboursé'),

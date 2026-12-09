@@ -252,7 +252,7 @@ export function ReservationDetailView({ reservation: r }: { reservation: ClientR
                             <p className="text-sm text-muted-foreground">{`Acompte pour garder la date : ${fcfaText(r.depositAmount)}.`}</p>
                         )}
                         {(r.receipts.length > 0 || r.paidAmount > 0) && (
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3" data-testid="hall-documents">
+                            <div id="justificatif" className="flex scroll-mt-24 flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3" data-testid="hall-documents">
                                 {r.paidAmount > 0 && (
                                     <Button
                                         variant="secondary"
