@@ -8,6 +8,7 @@ import {
   Bus,
   CalendarDays,
   Car,
+  ChevronRight,
   ClipboardList,
   ExternalLink,
   MapPin,
@@ -37,6 +38,7 @@ import { formatDate, formatDateTime } from '@/lib/format';
 import { SpecialPage } from '@/components/ui/SpecialPage';
 import { UNAVAILABLE_EVENT_MESSAGE, UNAVAILABLE_EVENT_TITLE } from '@/lib/events/unavailable-event';
 import { reportHref } from '@/lib/legal/reports';
+import { publicPartnerSlug } from '@/lib/partner-page/public-page.server';
 
 /**
  * Page publique d'un événement — design 1b (points 1, 6, 10, 11).
@@ -185,7 +187,10 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
   const heroStyle = { '--poster': event.posterColor } as CSSProperties;
   // Lot 11c-b : bascule « Billets | Tables » seulement si le service est ouvert et qu'un type de table est en vente (lu
   // par le serveur avec la page ; l'onglet « Tables » se charge à la demande)
+  // Lot 13e : nom court de la page publique de l'organisateur, lu en même temps (null en cas de panne, jamais rejeté)
+  const organizerSlugRead = publicPartnerSlug(event.organizer?.id);
   const tables = event.status === 'PUBLIE' ? await readTablesSummary(event.id) : null;
+  const organizerSlug = await organizerSlugRead;
 
   return (
     <div>
@@ -392,10 +397,22 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
                   <span aria-hidden="true">{initialsOf(event.organizer.name)}</span>
                 )}
               </div>
-              <div className="min-w-0">
-                <p className="text-sm text-muted-foreground">Organisateur</p>
-                <p className="truncate text-base font-bold text-foreground-strong">{event.organizer.name}</p>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm text-muted-foreground">{organizerSlug ? 'Proposé par' : 'Organisateur'}</p>
+                <p className="break-words text-base font-bold text-foreground-strong">{event.organizer.name}</p>
               </div>
+              {/* Lot 13e (B.5) : page publique de l'organisateur, si sa fiche est validée */}
+              {organizerSlug && (
+                <Link
+                  href={`/p/${organizerSlug}`}
+                  prefetch={false}
+                  className="ev-press inline-flex min-h-11 flex-shrink-0 items-center gap-1 rounded-full px-3 text-sm font-semibold text-primary-text hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Voir sa page
+                  <ChevronRight size={16} aria-hidden="true" />
+                  <span className="sr-only">{`: ${event.organizer.name}`}</span>
+                </Link>
+              )}
             </section>
           )}
           {/* Lot « Légal A » (G28) : signaler la fiche (lien simple, rendu par le serveur) */}

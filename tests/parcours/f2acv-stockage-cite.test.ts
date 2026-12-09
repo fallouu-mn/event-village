@@ -42,8 +42,14 @@ const webp = async () => sharp({ create: { width: 48, height: 30, channels: 3, b
 /** Colonnes lues par storage_public_citations (migration 20261116000008), et colonnes écartées avec leur raison. */
 // Lot 11b (ajout signalé au rapport) : photos des établissements (venues.photos, migration 20261129000005)
 const READ = ['events.image_url', 'events.gallery_urls', 'public_event_state.image_url', 'halls.images', 'products.images', 'partners.logo_url',
-    'partners.cover_url', 'partners.id_card_url', 'partners.business_doc_url', 'users.avatar_url', 'venues.photos'];
-const SET_ASIDE: Readonly<Record<string, string>> = {};
+    'partners.cover_url', 'partners.id_card_url', 'partners.business_doc_url', 'users.avatar_url', 'venues.photos',
+    // Lot 13e (ajout signalé au rapport) : photos des pages publiques (migration 20270215000004)
+    'partner_media.image_url'];
+const SET_ASIDE: Readonly<Record<string, string>> = {
+    // Lot 13e (ajout signalé au rapport) : liens de vidéos externes seulement (YouTube, TikTok, Instagram, Facebook),
+    // contrôlés par l'hôte à l'ajout ; jamais une adresse du stockage
+    'partner_media.video_url': 'lien de vidéo externe, jamais une adresse du stockage',
+};
 
 describe('a. inventaire des colonnes qui citent le stockage', () => {
     test('toute colonne d’adresse ou d’image d’une table est lue par storage_public_citations', async () => {

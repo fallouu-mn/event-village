@@ -339,4 +339,9 @@ export const MANIFESTE_MIGRATIONS: Readonly<Record<string, string>> = {
     '20270212000002_l13f1_campagnes_fonctions.sql': 'c7f1bfdfd3f60958bf23250b66a8dfe047916fa92212b92972b4d46241284b47',
     '20270212000003_l13f1_recopies.sql': '1935d63b0db660a91fc700e29ea79408f32d1eb217dedd5f2767b6bf188e8cf5',
     '20270213000001_ladmel_admin_email.sql': '6f1b28b6db221b066888a04a63b15f39fc594b07cfa5b21464797e1ccf51c947',
+    // Lot 13e (un compte, plusieurs activités ; page publique du prestataire ; fusion du 09/12/2026)
+    '20270215000001_l13e_page_publique_schema.sql': 'f88e75f9f1774804151891f08362e6a973a6da8f5aee80051c0318a02f3baca5',
+    '20270215000002_l13e_page_publique_fonctions.sql': '65273666a84fed3c544864a3576b69e46781f75a99fd507a3690986ce6fc616e',
+    '20270215000003_l13e_compte_activites.sql': '9878d8ddc0642b172e21d4f7eed270bf5f3f9c33fa45bff55fc58a5744cb0dee',
+    '20270215000004_l13e_photos_citees.sql': '7f621ff36c5ab16abf6993e29a6e28271c105e03376f66d1a0e12109d91fa10a',
 };

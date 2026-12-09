@@ -335,6 +335,35 @@ export const TABLES_CLASSEES: readonly TableClassee[] = [
         raison: 'nombre de SMS par mois accordé à un organisateur par le super-administrateur (0 par défaut) ; un nombre de messages, aucun montant ni paiement',
         rapport: 'docs/lot13f1-rapport.md',
     },
+    // ── Lot 13e (un compte plusieurs activités, page publique du prestataire) : aucune table d’argent ──
+    {
+        fichier: '20270215000001_l13e_page_publique_schema.sql',
+        table: 'public.partner_slug_history',
+        argent: false,
+        raison: 'anciens noms courts des pages publiques, gardés pour rediriger l’ancien lien ; aucun montant',
+        rapport: 'docs/lot13e-rapport.md',
+    },
+    {
+        fichier: '20270215000001_l13e_page_publique_schema.sql',
+        table: 'public.partner_media',
+        argent: false,
+        raison: 'photos et liens de vidéos de la page publique d’un prestataire ; aucun montant',
+        rapport: 'docs/lot13e-rapport.md',
+    },
+    {
+        fichier: '20270215000001_l13e_page_publique_schema.sql',
+        table: 'public.partner_media_limits',
+        argent: false,
+        raison: 'nombre de photos et de vidéos permis par offre, réglé par le super-administrateur ; aucun prix ni paiement',
+        rapport: 'docs/lot13e-rapport.md',
+    },
+    {
+        fichier: '20270215000001_l13e_page_publique_schema.sql',
+        table: 'public.partner_reviews',
+        argent: false,
+        raison: 'avis vérifiés des clients venus à un événement du prestataire (note et texte) ; aucun montant',
+        rapport: 'docs/lot13e-rapport.md',
+    },
 ];
 
 export const DDL_ARGENT: readonly DdlDeclare[] = [

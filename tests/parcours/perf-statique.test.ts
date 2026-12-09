@@ -58,7 +58,8 @@ const SOURCE_EXT = /\.(tsx?|jsx?|mjs|cjs)$/;
 const FORBIDDEN_PACKAGES = ['framer-motion', 'liquid-glass-react', 'react-leaflet'];
 const SERVER_ONLY_MODULES = ['lib/supabase/server', 'lib/shifts/shift.service'];
 // Lot Carte B : /explore mesurée et budgétée (attente ajoutée, signalée au rapport du lot Carte B)
-const MEASURED_ROUTES = ['/', '/events/[id]', '/tickets', '/controller/scanner', '/billet/hors-ligne', '/explore'];
+// Lot 13e : /p/[nom] (page publique d'un prestataire) mesurée et budgétée
+const MEASURED_ROUTES = ['/', '/events/[id]', '/tickets', '/controller/scanner', '/billet/hors-ligne', '/explore', '/p/[nom]'];
 
 // ── Lecture des sources ────────────────────────────────────────────────────
 
@@ -314,6 +315,7 @@ function fakeBuild(): { dir: string; pages: Record<string, string[]>; files: Rec
         'static/chunks/shared-hhhh.js': chunk('shared', 4_000),
         'static/chunks/app/controller/scanner/page-iiii.js': chunk('scanner', 7_000),
         'static/chunks/app/explore/page-kkkk.js': chunk('explore', 6_000),
+        'static/chunks/app/p/[nom]/page-llll.js': chunk('prestataire', 5_500),
         'static/css/app/layout-jjjj.css': chunk('css', 50_000),
     };
     for (const [rel, buf] of Object.entries(files)) {
@@ -329,6 +331,7 @@ function fakeBuild(): { dir: string; pages: Record<string, string[]>; files: Rec
         '/tickets/page': [...common, 'static/chunks/shared-hhhh.js', 'static/chunks/app/tickets/page-gggg.js'],
         '/controller/scanner/page': [...common, 'static/chunks/app/controller/scanner/page-iiii.js'],
         '/explore/page': [...common, 'static/chunks/app/explore/page-kkkk.js'],
+        '/p/[nom]/page': [...common, 'static/chunks/shared-hhhh.js', 'static/chunks/app/p/[nom]/page-llll.js'],
         '/admin/audit/page': [...common, 'static/chunks/app/page-eeee.js'],
     };
     fs.writeFileSync(path.join(dir, 'app-build-manifest.json'), JSON.stringify({ pages }, null, 2));
@@ -394,7 +397,8 @@ describe('7.5 budget de poids JavaScript (D76)', () => {
             assert.equal(Number(by['/controller/scanner'].octets_gzip), expectedGzip(build, '/controller/scanner/page'), '/controller/scanner : somme gzip');
             assert.deepEqual([by['/billet/hors-ligne'].statut, by['/billet/hors-ligne'].octets_gzip], ['ABSENTE', ''], '/billet/hors-ligne absente du build, sans budget : signalée, pas d\'échec');
             assert.equal(Number(by['/explore'].octets_gzip), expectedGzip(build, '/explore/page'), '/explore : somme gzip');
-            for (const route of ['/', '/events/[id]', '/tickets', '/controller/scanner', '/explore']) assert.equal(by[route].statut, 'MESURE', `${route} : statut`);
+            assert.equal(Number(by['/p/[nom]'].octets_gzip), expectedGzip(build, '/p/[nom]/page'), '/p/[nom] : somme gzip');
+            for (const route of ['/', '/events/[id]', '/tickets', '/controller/scanner', '/explore', '/p/[nom]']) assert.equal(by[route].statut, 'MESURE', `${route} : statut`);
             assert.match(r.stdout, /\[JS-BUDGET\] \/tickets : \d+ octets gzip/, 'ligne [JS-BUDGET] imprimée pour /tickets');
         }
     });
@@ -443,7 +447,7 @@ describe('7.5 budget de poids JavaScript (D76)', () => {
         assert.match(noBuild.stderr, /app-build-manifest\.json introuvable/);
     });
 
-    test('scripts/js-budget.json fixe un budget bloquant (octets gzip) pour chacune des six routes mesurées', () => {
+    test('scripts/js-budget.json fixe un budget bloquant (octets gzip) pour chacune des routes mesurées', () => {
         const file = path.join(ROOT, 'scripts/js-budget.json');
         assert.ok(fs.existsSync(file), 'scripts/js-budget.json absent : le poids JavaScript n\'est que mesuré, aucun budget ne bloque (fix(7.5), D76)');
         const budgets = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>;

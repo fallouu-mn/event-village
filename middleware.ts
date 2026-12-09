@@ -94,6 +94,8 @@ const PUBLIC_EXACT_ROUTES = [
     '/aide',
     // Lot 13a-1 : page publique des offres pour les professionnels
     '/offres',
+    // Lot 13e : recherche des prestataires (nom, activité, ville)
+    '/explore/prestataires',
     // Lot « Légal A » : pages légales publiques (texte en vigueur ; versions : préfixes plus bas)
     '/conditions',
     '/confidentialite',
@@ -206,6 +208,8 @@ export async function middleware(req: NextRequest) {
         pathname.startsWith('/t/') ||
         // Lot 13f-1 : page du lien de désabonnement d'une campagne (/d/<code>), sans connexion
         pathname.startsWith('/d/') ||
+        // Lot 13e : page publique d'un prestataire (/p/<nom-court>), sans connexion
+        pathname.startsWith('/p/') ||
         // Lot « Légal A » : versions publiées des textes légaux (/conditions/versions, /conditions/versions/1.0…)
         pathname.startsWith('/conditions/') ||
         pathname.startsWith('/confidentialite/') ||

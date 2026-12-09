@@ -635,6 +635,9 @@ describe('13. inventaire des stockages du navigateur', () => {
             // Lot « joie/confettis » : marque « fête déjà jouée » d'un paiement du compte (sessionStorage
             // « event-village:paiement:joie: », même préfixe que les liens de paiement), effacée avec eux
             'lib/ui/joie.ts': { what: 'marque « fête déjà jouée » pour un paiement du compte (sessionStorage « event-village:paiement:joie: »)', compte: true, purge: 'clearPaymentHandoffs' },
+            // Lot 13e : activité choisie dans l'espace pro sur cet appareil (une valeur parmi quelques clés fixes, sans
+            // identifiant ni donnée du compte, comme la barre latérale) ; modification signalée au rapport du lot
+            'lib/partner/activity-spaces.ts': { what: 'activité choisie dans l’espace pro sur cet appareil, valeur fixe sans donnée du compte (localStorage)', compte: false, purge: null },
         };
         const writers = [...src].filter(([, s]) => /\b(?:localStorage|sessionStorage)\b/.test(s) && /\.setItem\(/.test(s)).map(([f]) => f);
         const unknown = writers.filter((f) => !(f in known));

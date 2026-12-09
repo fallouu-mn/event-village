@@ -442,17 +442,18 @@ export default function PartnerRegisterPage() {
       {isAuthenticated && !otpPhone && !isSuccess ? (
         <section aria-labelledby="partenaire-connecte" className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6">
           <h2 id="partenaire-connecte" className="text-lg font-semibold text-foreground-strong">Vous êtes déjà connecté</h2>
+          {/* Lot 13e (A.1) : un seul compte pour plusieurs services ; un compte distinct reste possible en se déconnectant */}
           <p className="text-base leading-relaxed text-muted-foreground">
-            Ce formulaire crée un compte professionnel distinct, avec un autre numéro de téléphone. Votre compte actuel n’est pas transformé en compte partenaire.
+            Ouvrez votre espace professionnel avec ce compte : même numéro, même connexion, vos billets et votre portefeuille ne changent pas.
           </p>
           <p className="text-base leading-relaxed text-muted-foreground">
-            Pour inscrire votre structure, déconnectez-vous, puis revenez sur cette page avec le numéro professionnel.
+            Pour un compte professionnel distinct, avec un autre numéro, déconnectez-vous puis revenez sur cette page.
           </p>
           <div className="flex flex-wrap gap-3">
-            <Button variant="primary" leftIcon={<LogOut size={18} aria-hidden="true" />} onClick={() => void signOut()}>
+            <LinkButton href="/pro/ouvrir" leftIcon={<Briefcase size={18} aria-hidden="true" />}>Ouvrir mon espace professionnel</LinkButton>
+            <Button variant="secondary" leftIcon={<LogOut size={18} aria-hidden="true" />} onClick={() => void signOut()}>
               Se déconnecter
             </Button>
-            <LinkButton href="/" variant="secondary">Retour à l’accueil</LinkButton>
           </div>
         </section>
       ) : isSuccess ? (

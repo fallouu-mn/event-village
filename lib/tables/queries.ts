@@ -132,6 +132,8 @@ export interface PublicVenue {
     longitude: number | null;
     photos: string[];
     partnerName: string | null;
+    /** Lot 13e : fiche du prestataire (lien « Proposé par » vers sa page publique). */
+    partnerId: string;
     hours: Array<{ weekday: number; opensAt: string; closesAt: string }>;
     zones: Array<{ id: string; name: string }>;
     minCapacity: number;
@@ -149,7 +151,7 @@ export async function publicVenue(id: string): Promise<PublicVenue | null> {
     if (!UUID_RE.test(id)) return null;
     const supabase = getServiceRoleClient();
     const { data, error } = await supabase.from('venues')
-        .select('id, kind, name, description, address, city, latitude, longitude, photos, slot_minutes, deposit_per_person, confirmation_mode, floor_plan_enabled, partners!inner(status, commercial_name)')
+        .select('id, kind, name, description, address, city, latitude, longitude, photos, slot_minutes, deposit_per_person, confirmation_mode, floor_plan_enabled, partner_id, partners!inner(status, commercial_name)')
         .eq('id', id).eq('is_active', true).eq('validation_status', 'VALIDEE').eq('partners.status', 'VALIDE').maybeSingle();
     if (error) throw new Error(`établissement ${id} : ${error.message}`);
     if (!data) return null;
@@ -169,7 +171,7 @@ export async function publicVenue(id: string): Promise<PublicVenue | null> {
         id: String(v.id), name: String(v.name), kind: String(v.kind), kindLabel: VENUE_KIND_VIEW[String(v.kind)] ?? 'Établissement',
         description: str(v.description), address: str(v.address), city: str(v.city),
         latitude: v.latitude === null ? null : num(v.latitude), longitude: v.longitude === null ? null : num(v.longitude),
-        photos: strings(v.photos), partnerName: partnerPublicName(v.partners),
+        photos: strings(v.photos), partnerName: partnerPublicName(v.partners), partnerId: String(v.partner_id),
         hours: ((hours.data ?? []) as Row[]).map((h) => ({ weekday: num(h.weekday), opensAt: clock(h.opens_at), closesAt: clock(h.closes_at) })),
         zones: ((zones.data ?? []) as Row[]).map((z) => ({ id: String(z.id), name: String(z.name) })),
         minCapacity: caps.length ? Math.min(...caps.map((t) => num(t.min_capacity))) : 0,

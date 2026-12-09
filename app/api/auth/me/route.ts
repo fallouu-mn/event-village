@@ -51,11 +51,17 @@ export async function GET(req: NextRequest) {
         if (roles.includes('PARTENAIRE')) {
             const { data: partnerRec, error: partnerErr } = await supabase
                 .from('partners')
-                .select('id, company_name, commercial_name, status, is_verified, trial_started_at, trial_ends_at, is_founder')
+                // Lot 13e : nom court de la page publique et activités (sélecteur d'activité de l'espace professionnel)
+                .select('id, company_name, commercial_name, status, is_verified, trial_started_at, trial_ends_at, is_founder, slug, partner_activities(activity_type, is_active)')
                 .eq('user_id', user.id)
                 .maybeSingle();
             if (partnerErr) throw new Error(`lecture de la fiche partenaire : ${partnerErr.message}`);
-            partnerData = partnerRec || null;
+            partnerData = partnerRec
+                ? (({ partner_activities: acts, ...rest }) => ({
+                    ...rest,
+                    activities: (Array.isArray(acts) ? acts : []).filter((x) => x.is_active !== false).map((x) => String(x.activity_type)),
+                }))(partnerRec as typeof partnerRec & { partner_activities?: Array<{ activity_type: string; is_active: boolean }> | null })
+                : null;
         }
 
         let scannerOpen: boolean | null | undefined;

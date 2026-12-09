@@ -121,7 +121,8 @@ describe('2. E-34 — menu et barre du bas selon les droits ; « Mes droits »',
             // Lot 12c (modification signalée au rapport) : « Produits à vérifier » (/admin/products) avec partners.validate
             [['statistics.read', 'partners.read'], []],
             // Lot « Légal A » (modification signalée au rapport) : « Signalements » avec partners.validate (plats) et halls.validate
-            [['partners.validate'], ['/admin/products', '/admin/signalements']],
+            // Lot 13e (modification signalée au rapport) : « Avis » (/admin/avis) avec partners.validate
+            [['partners.validate'], ['/admin/products', '/admin/signalements', '/admin/avis']],
             // Lot 10b (point 4) : file de validation des salles (test modifié, signalé)
             [['halls.validate'], ['/admin/halls', '/admin/signalements']],
         ];
@@ -141,7 +142,8 @@ describe('2. E-34 — menu et barre du bas selon les droits ; « Mes droits »',
         // Lot « Légal A » (modification signalée au rapport) : « Signalements » après « Commandes », « Informations légales » après « Réglages »
         // Lot 13a-1 (modification signalée au rapport) : « Abonnements » (/admin/abonnements) après « Finance »
         // Lot 13b (modification signalée au rapport) : « Mise en avant » (/admin/mise-en-avant) après « Abonnements »
-        assert.deepEqual(hrefs(nav), ['/admin/events', '/admin/users', '/admin/services', '/admin/halls', '/admin/products', '/admin/orders', '/admin/signalements', '/admin/finance', '/admin/abonnements', '/admin/mise-en-avant', '/admin/referral',
+        // Lot 13e (modification signalée au rapport) : « Avis » (/admin/avis) après « Signalements »
+        assert.deepEqual(hrefs(nav), ['/admin/events', '/admin/users', '/admin/services', '/admin/halls', '/admin/products', '/admin/orders', '/admin/signalements', '/admin/avis', '/admin/finance', '/admin/abonnements', '/admin/mise-en-avant', '/admin/referral',
             '/admin/communications', '/admin/a-la-une', '/admin/finance-settings', '/admin/informations-legales', '/admin/audit', '/admin/notifications', '/scan', '/admin/securite']);
         assert.deepEqual(nav.mobile.map((i) => i.href), ['/admin/dashboard', '/admin/events', '/admin/users', '/admin/finance', '/admin/audit']);
         assert.ok(!JSON.stringify(nav).includes('/admin/pricing'), '« Tarification » encore au menu');

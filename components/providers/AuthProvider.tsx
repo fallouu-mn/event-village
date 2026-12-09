@@ -110,6 +110,9 @@ export interface PartnerProfile {
     trial_started_at?: string | null;
     trial_ends_at?: string | null;
     is_founder?: boolean;
+    /** Lot 13e : nom court de la page publique (/p/<slug>) et activités déclarées de la fiche. */
+    slug?: string | null;
+    activities?: string[];
 }
 
 interface AuthContextType {

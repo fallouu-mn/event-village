@@ -652,4 +652,21 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'components/campaigns/StopCampaignClient.tsx',
     'app/partner/campagnes/page.tsx',
     'app/d/[code]/page.tsx',
+    // Lot 13e : page publique du prestataire (haut, photos, vidéos, « Proposé par »), recherche des prestataires, « Ma page
+    // publique », sélecteur d'activité, « Toutes mes activités », ouverture depuis un compte client, avis, écrans d'administration
+    'components/partner-page/PartnerHero.tsx',
+    'components/partner-page/PhotoWall.tsx',
+    'components/partner-page/VideoTile.tsx',
+    'components/partner-page/ProposedBy.tsx',
+    'app/p/[nom]/page.tsx',
+    'app/p/[nom]/layout.tsx',
+    'app/p/[nom]/not-found.tsx',
+    'app/explore/prestataires/page.tsx',
+    'app/partner/page-publique/page.tsx',
+    'components/layout/ActivitySwitcher.tsx',
+    'components/partner/ActivitiesOverview.tsx',
+    'app/pro/ouvrir/page.tsx',
+    'app/avis/[ticketId]/page.tsx',
+    'app/admin/avis/page.tsx',
+    'app/admin/abonnements/MediaLimitsCard.tsx',
 ];

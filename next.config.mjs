@@ -125,6 +125,8 @@ const CSP_REPORT_ONLY = [
   `connect-src 'self' ${SUPABASE_ORIGIN} ${SUPABASE_WS}`.trim(),
   "worker-src 'self'",
   "manifest-src 'self'",
+  // Lot 13e (B.4) : lecteurs des vidéos d'un prestataire (posés seulement au toucher de la vignette)
+  "frame-src https://www.youtube-nocookie.com https://www.tiktok.com https://www.instagram.com https://www.facebook.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

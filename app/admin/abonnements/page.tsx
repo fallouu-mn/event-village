@@ -21,6 +21,7 @@ import { errorMessage, fetchJson, sendJson } from '@/components/partner/fetch-js
 import { useIdentityConfirm } from '@/components/admin/IdentityConfirm';
 import { formatDate, formatDateTime, formatFcfa } from '@/lib/format';
 import { PlanEditDialog, type AdminPlan, type PlanPayload } from './PlanEditDialog';
+import { MediaLimitsCard } from './MediaLimitsCard';
 
 interface Overview {
     plans: AdminPlan[];
@@ -330,6 +331,9 @@ export default function AdminSubscriptionsPage() {
                             </div>
                         )}
                     </section>
+
+                    {/* Lot 13e (B.4) : photos et vidéos de la page publique par offre */}
+                    <MediaLimitsCard />
 
                     {/* Abonnements qui expirent */}
                     <section aria-labelledby="adm-expirent" className="space-y-3">
