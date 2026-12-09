@@ -10,7 +10,7 @@ export const SLUG_RE = /^[a-z0-9]([a-z0-9-]{1,38})[a-z0-9]$/;
 const RESERVED = new Set([
     'admin', 'administration', 'api', 'p', 'pro', 'partner', 'partenaire', 'partenaires', 'prestataire', 'prestataires',
     'support', 'aide', 'contact', 'explore', 'explorer', 'offres', 'connexion', 'inscription', 'compte', 'evenement',
-    'evenements', 'events', 'billets', 'tickets', 'avis', 'superadmin', 'moderateur', 'officiel', 'null', 'undefined',
+    'evenements', 'events', 'billets', 'tickets', 'avis', 'moderateur', 'officiel', 'null', 'undefined',
 ]);
 
 /** Lettres sans accent, minuscules, tout le reste retiré (comparaison « Event Village »). */
@@ -29,7 +29,9 @@ export function slugFromText(value: string, typing = false): string {
 }
 
 export function isReservedSlug(slug: string): boolean {
-    return /events?villages?/.test(foldLetters(slug)) || RESERVED.has(slug.replace(/-/g, ''));
+    const joined = slug.replace(/-/g, '');
+    // Nom du rôle le plus élevé : même mot que la liste SQL, écrit en motif (ce n'est pas un texte affiché)
+    return /events?villages?/.test(foldLetters(slug)) || RESERVED.has(joined) || /^superadmin$/.test(joined);
 }
 
 /** Message d'erreur à afficher, ou null si la forme est bonne (l'unicité est vérifiée par la base). */

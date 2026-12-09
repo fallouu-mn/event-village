@@ -34,7 +34,8 @@ describe('lot poids — empreintes courtes dans la table des morceaux', () => {
         fs.writeFileSync(path.join(dir, runtime), 'u=e=>"static/chunks/"+e+"."+{123:"0a1b2c3d",4567:"89abcdef",89:"fedcba98"}[e]+".js";k=e=>"static/css/"+{123:"cafebabe"}[e]+".css"');
         for (const [id, h] of [['123', '0a1b2c3d'], ['4567', '89abcdef'], ['89', 'fedcba98']]) fs.writeFileSync(path.join(chunks, `${id}.${h}.js`), `/* ${id} */`);
         const pages: Record<string, string[]> = { '/layout': [runtime] };
-        for (const p of ['/page', '/events/[id]/page', '/tickets/page', '/controller/scanner/page', '/billet/hors-ligne/page', '/explore/page']) {
+        for (const p of ['/page', '/events/[id]/page', '/tickets/page', '/controller/scanner/page', '/billet/hors-ligne/page', '/explore/page', '/p/[nom]/page']) {
+            // Lot 13e : /p/[nom] ajoutée aux routes mesurées (modification signalée au rapport)
             const f = `static/chunks/app/${p.replace(/[[\]/]/g, '_')}.js`;
             fs.writeFileSync(path.join(dir, f), 'x');
             pages[p] = [f];

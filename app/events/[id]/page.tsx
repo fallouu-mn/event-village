@@ -187,10 +187,10 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
   const heroStyle = { '--poster': event.posterColor } as CSSProperties;
   // Lot 11c-b : bascule « Billets | Tables » seulement si le service est ouvert et qu'un type de table est en vente (lu
   // par le serveur avec la page ; l'onglet « Tables » se charge à la demande)
-  const [tables, organizerSlug] = await Promise.all([
-    event.status === 'PUBLIE' ? readTablesSummary(event.id) : Promise.resolve(null),
-    publicPartnerSlug(event.organizer?.id),
-  ]);
+  // Lot 13e : nom court de la page publique de l'organisateur, lu en même temps (null en cas de panne, jamais rejeté)
+  const organizerSlugRead = publicPartnerSlug(event.organizer?.id);
+  const tables = event.status === 'PUBLIE' ? await readTablesSummary(event.id) : null;
+  const organizerSlug = await organizerSlugRead;
 
   return (
     <div>
