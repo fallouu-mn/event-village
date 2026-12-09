@@ -307,6 +307,10 @@ const PUBLIQUES: Array<Omit<ResponsivePage, 'groupe'>> = [
     P({ id: 'aide', titre: 'Aide', role: 'anonyme', path: () => '/aide' }),
     // Lot 13a-1 : page publique des offres (cartes en défilement horizontal sur téléphone)
     P({ id: 'offres', titre: 'Offres pour les professionnels', role: 'anonyme', path: () => '/offres' }),
+    // Lot 13e : recherche des prestataires, ouverture d'un espace professionnel depuis un compte client, avis sur un billet utilisé
+    P({ id: 'prestataires', titre: 'Prestataires — recherche', role: 'anonyme', path: () => '/explore/prestataires' }),
+    P({ id: 'pro-ouvrir', titre: 'Ouvrir mon espace professionnel (compte client)', role: 'client', path: () => '/pro/ouvrir' }),
+    P({ id: 'avis-billet', titre: 'Donner mon avis (billet utilisé)', role: 'client', needsIds: true, path: (i) => `/avis/${ids(i).tickets.clientUtilise}` }),
     // Lot « Légal A » : pages légales publiques (pied de page commun compris), versions, signalement, reçu, encadré avant paiement
     P({ id: 'conditions', titre: 'Conditions générales', role: 'anonyme', path: () => '/conditions' }),
     P({ id: 'confidentialite', titre: 'Politique de confidentialité', role: 'anonyme', path: () => '/confidentialite' }),
@@ -382,6 +386,8 @@ const ORGANISATRICE: Array<Omit<ResponsivePage, 'groupe'>> = [
     P({ id: 'org-calendrier', titre: 'Calendrier', role: 'organisateur', path: () => '/partner/calendar' }),
     P({ id: 'org-profil', titre: 'Profil de l’organisatrice', role: 'organisateur', path: () => '/partner/profile' }),
     P({ id: 'org-abonnement', titre: 'Abonnement', role: 'organisateur', path: () => '/partner/subscription' }),
+    // Lot 13e : « Ma page publique » (lien, informations, photos et vidéos, aperçu en direct)
+    P({ id: 'org-page-publique', titre: 'Ma page publique', role: 'organisateur', path: () => '/partner/page-publique' }),
     // Lot 13b : mise en avant payante (liste des commandes, puis choix de la durée et du jour pour un événement publié)
     P({ id: 'org-mises-en-avant', titre: 'Mes mises en avant', role: 'organisateur', path: () => '/partner/mise-en-avant' }),
     P({ id: 'org-mettre-en-avant', titre: 'Mettre un événement en avant', role: 'organisateur', needsIds: true, path: (i) => `/partner/mise-en-avant/${ids(i).events.publie.id}` }),
@@ -428,6 +434,8 @@ const ADMINISTRATION: Array<Omit<ResponsivePage, 'groupe'>> = [
     P({ id: 'adm-a-la-une', titre: 'À la une', role: 'fumee-superadmin', path: () => '/admin/a-la-une' }),
     // Lot 13a-1 : offres et abonnements (super-administrateur)
     P({ id: 'adm-abonnements', titre: 'Abonnements', role: 'fumee-superadmin', path: () => '/admin/abonnements' }),
+    // Lot 13e : avis vérifiés des pages publiques (masquer, réafficher)
+    P({ id: 'adm-avis', titre: 'Avis', role: 'fumee-superadmin', path: () => '/admin/avis' }),
     // Lot 13b : mise en avant (forfaits, emplacements, offrir, prolonger, planning)
     P({ id: 'adm-mise-en-avant', titre: 'Mise en avant', role: 'fumee-superadmin', path: () => '/admin/mise-en-avant' }),
     P({ id: 'adm-mes-droits', titre: 'Mes droits', role: 'admin', path: () => '/admin/mes-droits' }),
@@ -506,6 +514,8 @@ export const RESPONSIVE_EXCLUSIONS: Readonly<Record<string, string>> = {
     '/t/[code]': 'tables : lien court des SMS, redirection vers la réservation (client ou établissement), lot 11b',
     '/d/[code]': 'arrêt en un clic des messages de campagne (lot 13f-1) : contrôlé par l’entrée « desabonnement » à l’adresse /d/Ab3De6Gh9K (un code signé, pas un identifiant)',
     '/s': 'lien court « STOP » des SMS facultatifs : redirection vers le réglage des avis du profil, lot « Légal B »',
+    // Lot 13e : adresse faite du nom court lu dans la base (aucun identifiant de la démonstration ne le porte)
+    '/p/[nom]': 'page publique d’un prestataire : contrôlée (360 et 1 280 px, clair et sombre, contrôles responsive communs, 404) et capturée par e2e/l13e-page-publique.responsive.spec.ts',
     // Lot 12d : espace du livreur derrière l'interrupteur des commandes et fiche d'une commande de l'administration,
     // contrôlés (390 et 1 440 px, 0 défaut bloquant) et capturés en clair et en sombre par e2e/lot12d.responsive.spec.ts,
     // avec ses propres données (livraisons à chaque étape, client absent, décision de l'équipe), service ouvert le temps du spec
