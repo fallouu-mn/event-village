@@ -319,6 +319,10 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'app/_accueil/HomeBanner.tsx',
     'app/_accueil/BannerRotator.tsx',
     'app/_accueil/HomeDoors.tsx',
+    // Lot 12e-2 : rangée « Plats du jour », restaurants trouvés par un plat, ordre par ville du client
+    'components/dishes/DailyDishRow.tsx',
+    'components/dishes/DishMatches.tsx',
+    'components/dishes/DishesCityFirst.tsx',
     'components/events/CardLink.tsx',
     'components/events/CardLiveBadge.tsx',
     'app/admin/a-la-une/page.tsx',
