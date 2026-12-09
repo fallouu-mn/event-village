@@ -39,6 +39,8 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
         // Lot 12d : commandes (liste, fiche, annulation, absence du client, signalements) : payments.read ou refunds.manage
         ...(finance ? [{ name: 'Commandes', href: '/admin/orders', icon: ShoppingBag }] : []),
         ...(moderation ? [{ name: 'Signalements', href: '/admin/signalements', icon: Flag }] : []),
+        // Lot 13e : avis vérifiés des pages publiques (masquer, réafficher)
+        ...(isSuperAdmin || can('partners.validate') ? [{ name: 'Avis', href: '/admin/avis', icon: Flag }] : []),
       ],
     },
     {

@@ -849,6 +849,10 @@ const TicketCardView: React.FC<TicketCardProps> = ({
                   Contrôlé le <time dateTime={usedAt}>{formatDateTime(usedAt)}</time>
                 </p>
               )}
+              {/* Lot 13e : avis vérifié sur l'organisateur (billet utilisé ; la page dit si l'événement n'est pas fini) */}
+              <a href={`/avis/${encodeURIComponent(id)}`} className={cn(buttonClasses({ variant: 'secondary', size: 'sm' }), 'mt-2')}>
+                Donner mon avis
+              </a>
             </div>
           ) : (
             <p className={cn('rounded-xl border p-3 text-center text-sm font-medium', TONE_SOFT[meta.tone])}>
