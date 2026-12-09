@@ -20,13 +20,15 @@ import { DishesCityFirst } from './DishesCityFirst';
 export const DISH_ROW = '-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-2 no-scrollbar sm:mx-0 sm:grid sm:snap-none sm:grid-cols-3 sm:gap-5 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4';
 const DISH_SIZES = '(max-width: 640px) 62vw, (max-width: 1024px) 33vw, 300px';
 
+// Carte en `relative` (run 1088) : le texte réservé aux lecteurs d'écran (sr-only, position absolue) reste dans la rangée
+// qui défile ; sans elle, celui de la dernière carte élargissait la page au téléphone (document de 410 px à 320 px).
 export function DailyDishCard({ dish }: { dish: DailyDish & { href: string } }) {
     const few = fewPortionsText(dish.portionsLeft);
     return (
         <Link
             href={dish.href}
             prefetch={false}
-            className="ev-press group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-fast hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="ev-press group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-fast hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
             <span className="relative block aspect-[4/3] w-full flex-shrink-0 overflow-hidden bg-muted">
                 {dish.image ? (
