@@ -94,6 +94,8 @@ describe('pastille « plats du jour » de la porte « Restaurants »', () => {
         assert.match(page, /if \(filters\.dishes\) \{\n\s*content = <DishesView/);
         assert.match(page, /<DailyDishRow id="tables-plats"/);
         const search = code('components/tables/client/VenueSearch.tsx');
+        // Run 1089 : filtre actif à 390 px, « Rechercher » ne se laisse plus écraser par « Effacer » (passage à la ligne)
+        assert.match(search, /className="flex-1 sm:flex-none sm:px-8"/);
         assert.match(search, /<FilterChip pressed=\{f\.dishes\} onClick=\{\(\) => apply\(\{ dishes: !f\.dishes \}\)\}>\n\s*Plats du jour/);
     });
 

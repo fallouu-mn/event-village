@@ -134,8 +134,10 @@ export function VenueSearch({ cities, initial, today, maxDate, dishCount = 0, ch
                             onChange={(v) => apply({ available: v })}
                         />
                     </div>
+                    {/* Lot 12e-2 (run 1089) : « Rechercher » garde la largeur de son texte (plus de min-w-0) : avec un filtre
+                        actif, « Effacer » et « Plus de filtres » passent à la ligne au lieu de recouvrir le bouton à 390 px */}
                     <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-4">
-                        <Button type="submit" variant="primary" isLoading={pending} leftIcon={<Search size={18} aria-hidden="true" />} className="min-w-0 flex-1 sm:flex-none sm:px-8">
+                        <Button type="submit" variant="primary" isLoading={pending} leftIcon={<Search size={18} aria-hidden="true" />} className="flex-1 sm:flex-none sm:px-8">
                             Rechercher
                         </Button>
                         {active && (
