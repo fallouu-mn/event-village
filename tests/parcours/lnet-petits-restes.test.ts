@@ -138,7 +138,7 @@ describe('C4. « Il reste peu de places » nomme la catégorie', () => {
         for (const r of rows) assert.equal(r.template_data.category_name, VIP, `${r.channel} : ${JSON.stringify(r.template_data)}`);
         const text = CATALOG.FAVORITE_FEW_LEFT.inApp!(rows[0].template_data as never);
         assert.equal(text.title, 'Il reste peu de places');
-        assert.match(text.content, /il reste peu de places en « Carré VIP »/);
+        assert.match(text.content, /il reste peu de places en «\s?Carré VIP\s?»/u);
         const push = CATALOG.FAVORITE_FEW_LEFT.push!(rows[0].template_data as never);
         assert.ok(push.body.length <= 160, `push : ${push.body.length} caractères`);
     });

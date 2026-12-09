@@ -177,7 +177,6 @@ const serverEnvSchema = z.object({
         .min(32, 'REGISSEUR_PIN_KEY requis : secret aléatoire de 32 caractères au moins'),
 
     // Divers
-    SUPERADMIN_PHONE: optionalString,
     SUPABASE_AUTH_HOOK_SECRET: optionalString,
     CRON_SECRET: optionalString,
 
