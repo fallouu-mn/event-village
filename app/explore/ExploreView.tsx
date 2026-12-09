@@ -191,7 +191,7 @@ interface LiveList {
   cities: string[];
 }
 
-export function ExploreView({ filters, events: serverEvents, total: serverTotal, hasMore: serverHasMore, cities: serverCities, failed, mode: serverMode = 'liste' }: {
+export function ExploreView({ filters, events: serverEvents, total: serverTotal, hasMore: serverHasMore, cities: serverCities, failed, mode: serverMode = 'liste', dishResults = null }: {
   filters: CatalogFilterState;
   events: CatalogEventDto[];
   total: number;
@@ -199,6 +199,8 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
   cities: string[];
   failed: boolean;
   mode?: ExploreMode;
+  /** Lot 12e-2 : restaurants trouvés par un plat (rendus par le serveur, app/explore/page.tsx), au-dessus des événements. */
+  dishResults?: React.ReactNode;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -477,6 +479,7 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
 
       {mode === 'liste' && (
         <section role="tabpanel" id={tabPanelId('liste')} aria-labelledby={tabId('liste')} className="space-y-4">
+          {dishResults}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="resultats-titre" className="text-base font-semibold text-foreground-strong tabular-nums" aria-live="polite">
               {failed ? 'Liste indisponible' : countLabel}

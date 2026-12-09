@@ -53,7 +53,7 @@ function droppedText(names: string[]): string {
         : `Ces plats ne sont plus disponibles et n’ont pas été remis dans le panier : ${names.map((n) => `« ${n} »`).join(', ')}.`;
 }
 
-export function MenuView({ menu, reorderId }: { menu: VenueMenu; reorderId: string | null }) {
+export function MenuView({ menu, reorderId, highlightId = null }: { menu: VenueMenu; reorderId: string | null; highlightId?: string | null }) {
     const router = useRouter();
     const { isAuthenticated, isLoading: authLoading, profile } = useAuth();
     const venueId = menu.venue.id;
@@ -324,7 +324,7 @@ export function MenuView({ menu, reorderId }: { menu: VenueMenu; reorderId: stri
                 {dropped.length > 0 && (
                     <StatusBanner tone="warning" title="Certains plats ne sont plus disponibles">{droppedText(dropped)}</StatusBanner>
                 )}
-                <DailyBanner products={daily} onOpen={setOpen} />
+                <DailyBanner products={daily} onOpen={setOpen} highlightId={highlightId} />
                 {noSpiceCount > 0 && (
                     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtres de la carte">
                         <NoSpiceToggle active={noSpice} onChange={setNoSpice} count={noSpiceCount} />

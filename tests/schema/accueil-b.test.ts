@@ -236,7 +236,8 @@ describe('portes d’entrée et accès « Ce soir » / « Ce week-end »', () =>
         assert.match(doors, /exploreHref\(\{ quand: 'weekend' \}\)/);
         const data = code('app/_accueil/data.server.ts');
         assert.equal((data.match(/getFeatureFlags\(/g) ?? []).length, 1);
-        assert.match(data, /\['accueil-services', 'v1'\]/);
+        // Lot 12e-2 : interrupteur des commandes lu dans la même requête (forme changée : clé v2)
+        assert.match(data, /\['accueil-services', 'v2'\]/);
     });
 
     test('Explorer : pastille « Ce soir » et état vide chaleureux quand seule la date est choisie', () => {

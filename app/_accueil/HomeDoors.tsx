@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { ArrowRight, CalendarHeart, MoonStar, PartyPopper, Ticket, UtensilsCrossed } from 'lucide-react';
 import { cn } from '@/components/ui/cn';
 import { exploreHref } from '@/lib/events/catalog-filters';
+import { dishCountText } from '@/lib/orders/daily-dishes';
+import { DISHES_FILTER_HREF } from '@/components/tables/client/search-filters';
 
 /**
  * Accueil B — portes d'entrée et accès « Ce soir » / « Ce week-end », rendus par le serveur (aucun JavaScript).
@@ -13,6 +15,12 @@ import { exploreHref } from '@/lib/events/catalog-filters';
  * « Ce soir » et « Ce week-end » mènent à Explorer avec le filtre de date déjà posé (même règle : lib/events/catalog-filters.ts,
  * heure de Dakar ; ce soir = 17:00 à 6:00, week-end = vendredi 18:00 au lundi 00:00). Le nombre affiché est celui du catalogue
  * au moment du rendu ; sans sortie, l'accès reste affiché et mène à l'état vide d'Explorer, qui propose la suite.
+ *
+ * Lot 12e-2 : pastille corail « 12 plats du jour » sur la porte « Restaurants » (nombre exact des plats du jour montrables,
+ * lu avec la page dans la même requête que la rangée « Plats du jour » ; « 1 plat du jour » ; absente à 0 ou si le
+ * nombre n'est pas sûr). Posée en surimpression (position absolue) : la tuile garde sa taille, rien ne saute. Avec elle,
+ * la porte mène à la liste des restaurants filtrée « Plats du jour » et se lit « Restaurants, 12 plats du jour
+ * aujourd'hui » (la pastille elle-même est masquée aux lecteurs d'écran : le nom de la porte la dit).
  */
 
 const TILE = 'ev-press group flex rounded-2xl border border-border bg-card transition-colors duration-fast hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
@@ -22,12 +30,15 @@ function plural(n: number): string {
   return n === 1 ? '1 sortie' : `${n} sorties`;
 }
 
-export function HomeDoors({ tablesEnabled, hallsEnabled, tonight, weekend }: {
+export function HomeDoors({ tablesEnabled, hallsEnabled, tonight, weekend, dishCount = null }: {
   tablesEnabled: boolean;
   hallsEnabled: boolean;
   tonight: number;
   weekend: number;
+  /** Lot 12e-2 : nombre exact des plats du jour d'aujourd'hui (null : inconnu, aucune pastille). */
+  dishCount?: number | null;
 }) {
+  const dishes = dishCount !== null && dishCount > 0 ? dishCount : 0;
   const doors = [
     { key: 'evenements', label: 'Événements', hint: 'Concerts, festivals, soirées', href: '/explore', icon: Ticket },
     ...(tablesEnabled ? [{ key: 'restaurants', label: 'Restaurants', hint: 'Réservez votre table', href: '/tables', icon: UtensilsCrossed }] : []),
@@ -44,9 +55,27 @@ export function HomeDoors({ tablesEnabled, hallsEnabled, tonight, weekend }: {
       {/* Portes : icône au-dessus du mot au téléphone (trois colonnes), icône à gauche et phrase dès 640 px */}
       <nav aria-label="Services">
         <ul className={cn('grid gap-2 sm:gap-3', cols)}>
-          {doors.map((d) => (
+          {doors.map((d) => {
+            const pill = d.key === 'restaurants' && dishes > 0;
+            return (
             <li key={d.key}>
-              <Link href={d.href} prefetch={false} className={cn(TILE, 'h-full min-h-[5.5rem] flex-col items-center justify-center gap-2 p-3 text-center sm:flex-row sm:justify-start sm:gap-4 sm:p-4 sm:text-left')}>
+              <Link
+                href={pill ? DISHES_FILTER_HREF : d.href}
+                prefetch={false}
+                aria-label={pill ? `${d.label}, ${dishCountText(dishes)} aujourd’hui` : undefined}
+                className={cn(TILE, 'relative h-full min-h-[5.5rem] flex-col items-center justify-center gap-2 p-3 text-center sm:flex-row sm:justify-start sm:gap-4 sm:p-4 sm:text-left')}
+              >
+                {pill && (
+                  // Téléphone : à cheval sur le haut de la tuile, au milieu ; dès 640 px : en haut à droite
+                  <small
+                    data-ev-dish-pill=""
+                    aria-hidden="true"
+                    className="ev-dish-pill pointer-events-none absolute -top-3 left-1/2 z-[1] inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-caption font-bold tabular-nums sm:left-auto sm:right-3 sm:translate-x-0"
+                  >
+                    <span className="ev-dish-dot h-1.5 w-1.5 flex-shrink-0 rounded-full" />
+                    {dishCountText(dishes)}
+                  </small>
+                )}
                 <span className={cn(ICON, 'h-11 w-11 sm:h-12 sm:w-12')} aria-hidden="true">
                   <d.icon size={22} />
                 </span>
@@ -56,7 +85,8 @@ export function HomeDoors({ tablesEnabled, hallsEnabled, tonight, weekend }: {
                 </span>
               </Link>
             </li>
-          ))}
+            );
+          })}
         </ul>
       </nav>
 
