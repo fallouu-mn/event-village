@@ -1957,7 +1957,7 @@ export const SCREENS: readonly Screen[] = [
             await expect(dialog.getByRole('radio', { name: /^administrateur/i })).toBeDisabled();
             await expect(dialog.getByRole('button', { name: /^passer en/i })).toHaveCount(0);
             await expect(dialog.getByLabel(/^motif/i)).toHaveCount(0);
-            await expect(dialog.getByRole('button', { name: /^fermer$/i })).toBeVisible();
+            await expect(dialog.getByRole('button', { name: /^fermer$/i }).filter({ hasText: /^fermer$/i }), 'bouton « Fermer » du pied (la croix n’a pas de texte)').toBeVisible();
         },
     },
     // ── Finition 3d : recours et suppléance (sous fumee-superadmin ; réponses imposées, aucune écriture réelle) ──
