@@ -7,7 +7,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { Select, type SelectOption } from '@/components/ui/Field';
 import { readCatalog, type CatalogEvent } from '@/lib/events/catalog-client';
-import { readLocalCity, writeLocalCity } from '@/lib/events/city-preference';
+import { announceCity, readLocalCity, writeLocalCity } from '@/lib/events/city-preference';
 import { useCatalogSignal } from './catalogSignal';
 import { HomeSenegalMap } from './HomeSenegalMap';
 
@@ -161,6 +161,11 @@ function NearbySection({ cities, liveTick }: { cities: string[]; liveTick: numbe
   useEffect(() => {
     if (city) void load(city);
   }, [city, load]);
+
+  // Lot 12e-2 : ville annoncée à la rangée « Plats du jour » (plats de cette ville d'abord)
+  useEffect(() => {
+    if (city) announceCity(city);
+  }, [city]);
 
   // Relue à chaque signal de l'accueil (liveTick), sans squelette : la liste ou l'état vide restent affichés.
   const tickRef = useRef(liveTick);

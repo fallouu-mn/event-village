@@ -8,6 +8,8 @@ import { HomeLive } from '@/app/_accueil/HomeLive';
 import { HomeNearby } from '@/app/_accueil/HomeNearby';
 import { LiveNowItem, LiveNowSection } from '@/app/_accueil/LiveNow';
 import { CardRow, FeaturedRow, ROW, ROW_ITEM, ROW_SIZES, SectionHead, cardProps } from '@/app/_accueil/sections';
+import { DailyDishRow } from '@/components/dishes/DailyDishRow';
+import { DISHES_FILTER_HREF } from '@/components/tables/client/search-filters';
 import { loadHomeData, type HomeData } from '@/app/_accueil/data.server';
 import { EventCard } from '@/components/events/EventCard';
 import { CardTransitions } from '@/components/events/CardLink';
@@ -32,7 +34,7 @@ import { formatPercent } from '@/lib/format';
  *
  * Ordre (Accueil B) : bandeau qui tourne (îlot BannerRotator, 5 vues au plus) ; accroche et recherche ; portes d'entrée et
  * « Ce soir » / « Ce week-end » ; bande de confiance (Accueil A) ; « En ce moment » (seulement s'il y en a) ; « À la une » (choix du Superadmin, sinon
- * les plus vendus des 7 derniers jours, sinon les prochains événements) ; Cette semaine ; Gratuits ; Par catégorie ;
+ * les plus vendus des 7 derniers jours, sinon les prochains événements) ; Plats du jour (lot 12e-2, seulement s'il y en a) ; Cette semaine ; Gratuits ; Par catégorie ;
  * Près de chez vous ; comment ça marche ; parrainage (taux lus dans referral_config, bloc absent sans ligne active) ;
  * organisateurs (le seul grand bouton en dégradé de la page) ; pied de page commun (components/layout/SiteFooter.tsx, lot « Légal A »).
  * Aucun chiffre ni promesse inventés (docs/design/stitch/charte-faciloop.md) : les nombres affichés sont des comptes du
@@ -143,7 +145,8 @@ export default async function HomePage() {
           {/* Lot « Next 16 » : next/form précharge son action à l'affichage ; Next 16 en fait deux requêtes RSC traitées par le
               cache par segments pendant le chargement (run 977). Préchargée à l'envoi seulement, comme les autres liens. */}
           <Form action="/explore" prefetch={false} role="search" className="mt-5 flex max-w-xl gap-2">
-            <label htmlFor="accueil-recherche" className="sr-only">Rechercher un événement</label>
+            {/* Lot 12e-2 : la recherche trouve aussi les plats quand un service de restauration est ouvert */}
+            <label htmlFor="accueil-recherche" className="sr-only">{data?.dishSearch ? 'Rechercher un événement ou un plat' : 'Rechercher un événement'}</label>
             <div className="relative min-w-0 flex-1">
               <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <input
@@ -155,7 +158,7 @@ export default async function HomePage() {
                 enterKeyHint="search"
                 autoComplete="off"
                 maxLength={120}
-                placeholder="Artiste, lieu…"
+                placeholder={data?.dishSearch ? 'Artiste, lieu, plat…' : 'Artiste, lieu…'}
                 className="h-12 w-full rounded-xl border border-input bg-card pl-11 pr-3 text-base text-foreground-strong placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               />
             </div>
@@ -172,6 +175,7 @@ export default async function HomePage() {
           hallsEnabled={data?.hallsEnabled ?? false}
           tonight={data?.tonight ?? 0}
           weekend={data?.weekend ?? 0}
+          dishCount={data?.dishCount ?? null}
         />
 
         {/* Accueil A : bande de confiance, juste sous l'accroche et les portes d'entrée. Composant serveur, aucun JavaScript ;
@@ -265,6 +269,22 @@ export default async function HomePage() {
                 description="Les prochains événements apparaîtront ici dès leur publication."
                 className="my-0"
               />
+            </section>
+          )}
+
+          {/* 3 bis. Lot 12e-2 : plats du jour d'aujourd'hui (heure de Dakar), encore disponibles, d'établissements publiés et
+              ouverts ; seulement si le service des commandes ou des tables est ouvert ET s'il y a au moins un plat. Lus avec
+              la page (une requête, même cache de 60 s) ; plats de la ville du client d'abord sur le téléphone */}
+          {data.dishes.length > 0 && (
+            <section aria-labelledby="plats-titre" className="ev-offscreen space-y-4">
+              <SectionHead
+                id="plats-titre"
+                title="Plats du jour"
+                hint="Cuisinés aujourd’hui, tant qu’il en reste."
+                href={data.tablesEnabled ? DISHES_FILTER_HREF : undefined}
+                linkLabel={data.tablesEnabled ? 'Tout voir' : undefined}
+              />
+              <DailyDishRow id="accueil-plats" dishes={data.dishes} />
             </section>
           )}
 

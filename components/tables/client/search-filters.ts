@@ -17,9 +17,14 @@ export interface VenueFilters {
     /** Nombre de personnes (1 à 50) ; vide : 2. */
     guests: string;
     available: boolean;
+    /** Lot 12e-2 : « Plats du jour » (`plats=1`) : les plats d'aujourd'hui en tête, puis les restaurants qui les servent. */
+    dishes: boolean;
 }
 
-export const EMPTY_FILTERS: VenueFilters = { q: '', city: '', kind: '', date: '', time: '', guests: '', available: false };
+export const EMPTY_FILTERS: VenueFilters = { q: '', city: '', kind: '', date: '', time: '', guests: '', available: false, dishes: false };
+
+/** Lot 12e-2 : liste des restaurants filtrée « Plats du jour » (porte « Restaurants » de l'accueil avec sa pastille). */
+export const DISHES_FILTER_HREF = '/tables?plats=1';
 
 export const KINDS: ReadonlyArray<{ value: string; label: string }> = [
     { value: 'RESTAURANT', label: 'Restaurant' },
@@ -54,6 +59,7 @@ export function readFilters(sp: Record<string, string | string[] | undefined>): 
         time: QUARTER_RE.test(time) ? time : '',
         guests: /^\d{1,2}$/.test(guests) && Number(guests) >= 1 && Number(guests) <= MAX_GUESTS ? String(Number(guests)) : '',
         available: one(sp.available) === '1',
+        dishes: one(sp.plats) === '1',
     };
 }
 
@@ -67,6 +73,7 @@ export function filtersQuery(f: VenueFilters): string {
     if (f.time) p.set('time', f.time);
     if (f.guests.trim()) p.set('guests', f.guests.trim());
     if (f.available) p.set('available', '1');
+    if (f.dishes) p.set('plats', '1');
     return p.toString();
 }
 

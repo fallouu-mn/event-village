@@ -36,5 +36,8 @@ export default async function VenueMenuPage({ params, searchParams }: {
     if (!menu) notFound();
     const raw = query.reprendre;
     const reorderId = typeof raw === 'string' && UUID_RE.test(raw) ? raw : null;
-    return <MenuView menu={menu} reorderId={reorderId} />;
+    // Lot 12e-2 : plat du jour touché sur l'accueil ou dans la liste des restaurants, mis en avant (premier, entouré)
+    const dish = query.plat;
+    const highlightId = typeof dish === 'string' && UUID_RE.test(dish) ? dish : null;
+    return <MenuView menu={menu} reorderId={reorderId} highlightId={highlightId} />;
 }

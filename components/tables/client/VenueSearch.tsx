@@ -21,7 +21,15 @@ import { DEFAULT_GUESTS, EMPTY_FILTERS, KINDS, MAX_GUESTS, QUARTER_TIMES, filter
 
 const TIME_OPTIONS = [{ value: '', label: 'Toute la journée' }, ...QUARTER_TIMES.map((t) => ({ value: t, label: hmText(t) }))];
 
-export function VenueSearch({ cities, initial, today, maxDate, children }: { cities: string[]; initial: VenueFilters; today: string; maxDate: string; children: React.ReactNode }) {
+export function VenueSearch({ cities, initial, today, maxDate, dishCount = 0, children }: {
+    cities: string[];
+    initial: VenueFilters;
+    today: string;
+    maxDate: string;
+    /** Lot 12e-2 : plats du jour d'aujourd'hui (filtre « Plats du jour » proposé s'il y en a, ou s'il est déjà choisi). */
+    dishCount?: number;
+    children: React.ReactNode;
+}) {
     const router = useRouter();
     const [pending, startTransition] = useTransition();
     const [f, setF] = useState<VenueFilters>(initial);
@@ -63,6 +71,14 @@ export function VenueSearch({ cities, initial, today, maxDate, children }: { cit
                     go(f);
                 }}
             >
+                {(dishCount > 0 || f.dishes) && (
+                    <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Aujourd’hui">
+                        <FilterChip pressed={f.dishes} onClick={() => apply({ dishes: !f.dishes })}>
+                            Plats du jour
+                            {dishCount > 0 && <span className="ml-1.5 tabular-nums">{dishCount}</span>}
+                        </FilterChip>
+                    </div>
+                )}
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <TextInput
                         label="Jour"

@@ -16,9 +16,12 @@ export function portionsText(p: MenuProduct): string {
 /**
  * Lot 12b — plat(s) du jour en bandeau : photo, prix, jauge des portions restantes (portions servies par la base ;
  * la jauge n'est qu'un rapport de deux nombres servis, aucun montant).
+ * Lot 12e-2 : plat touché sur l'accueil (`?plat=`) mis en avant : placé en premier, entouré de l'orange de la marque,
+ * annoncé « Le plat que vous avez choisi ». Un plat inconnu de cette carte ne change rien.
  */
-export function DailyBanner({ products, onOpen }: { products: MenuProduct[]; onOpen: (p: MenuProduct) => void }) {
+export function DailyBanner({ products, onOpen, highlightId = null }: { products: MenuProduct[]; onOpen: (p: MenuProduct) => void; highlightId?: string | null }) {
     if (products.length === 0) return null;
+    const ordered = highlightId ? [...products].sort((a, b) => Number(b.id === highlightId) - Number(a.id === highlightId)) : products;
     return (
         <section aria-labelledby="plat-du-jour" className="space-y-3">
             <h2 id="plat-du-jour" className="flex items-center gap-2 text-xl font-bold text-foreground-strong">
@@ -26,7 +29,8 @@ export function DailyBanner({ products, onOpen }: { products: MenuProduct[]; onO
                 {products.length > 1 ? 'Plats du jour' : 'Plat du jour'}
             </h2>
             <div className={cn('grid gap-3', products.length > 1 && 'md:grid-cols-2')}>
-                {products.map((p) => {
+                {ordered.map((p) => {
+                    const chosen = p.id === highlightId;
                     const total = Math.max(p.portionsTotal ?? 0, 1);
                     const left = Math.max(p.portionsLeft ?? 0, 0);
                     const ratio = Math.min(left / total, 1);
@@ -36,12 +40,14 @@ export function DailyBanner({ products, onOpen }: { products: MenuProduct[]; onO
                             key={p.id}
                             type="button"
                             onClick={() => onOpen(p)}
-                            className="ev-press group flex w-full items-stretch overflow-hidden rounded-2xl border border-border bg-gradient-to-r from-primary-soft to-card text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            aria-label={`Plat du jour : ${p.name}, ${portionsText(p)}`}
+                            data-ev-chosen={chosen ? '' : undefined}
+                            className={cn('ev-press group flex w-full items-stretch overflow-hidden rounded-2xl border bg-gradient-to-r from-primary-soft to-card text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                                chosen ? 'border-brand-vif ring-2 ring-brand-vif ring-offset-2 ring-offset-background' : 'border-border')}
+                            aria-label={`${chosen ? 'Le plat que vous avez choisi, plat du jour' : 'Plat du jour'} : ${p.name}, ${portionsText(p)}`}
                         >
                             <ProductVisual image={p.image} name={p.name} productId={p.id} sizes="(min-width: 768px) 200px, 40vw" priority className="w-2/5 min-h-36 flex-shrink-0 sm:w-48" />
                             <span className="flex min-w-0 flex-1 flex-col gap-2 p-4">
-                                <span className="text-sm font-semibold text-primary-text">Aujourd’hui seulement</span>
+                                <span className="text-sm font-semibold text-primary-text">{chosen ? 'Votre choix · aujourd’hui seulement' : 'Aujourd’hui seulement'}</span>
                                 <span className="text-xl font-extrabold leading-snug text-foreground-strong">{p.name}</span>
                                 <span className="text-lg font-bold tabular-nums text-foreground-strong">{formatFcfa(p.price)}</span>
                                 <span className="mt-auto space-y-1.5">
