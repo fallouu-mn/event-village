@@ -44,7 +44,14 @@ test.describe('lot 13e : page publique du prestataire', () => {
                 await noHorizontalScroll(page);
                 const checks = await runResponsiveChecks(page, { width: viewport.width, phone: viewport.width <= 390 });
                 expect(checks.blocking, `contrôles responsive (${theme}, ${viewport.width} px)`).toEqual([]);
-                await page.mouse.wheel(0, 1500);
+                // Défilement jusqu'au bas du contenu de la page (le pied de page du site vient après : au-delà, la page entière,
+                // barre comprise, sort de l'écran, ce qui est attendu) ; run rapide 1071 : un défilement fixe de 1 500 px
+                // dépassait le contenu de la fiche de démonstration
+                await page.evaluate(() => {
+                    const content = document.querySelector('nav[aria-label="Sections de la page"]')?.parentElement;
+                    if (!content) throw new Error('barre des sections absente');
+                    window.scrollTo(0, Math.max(0, content.getBoundingClientRect().bottom + window.scrollY - window.innerHeight));
+                });
                 await expect(page.getByRole('button', { name: 'Partager la page' }), 'Partager reste visible en défilant').toBeInViewport();
                 expect(hydration.errors, `hydratation (${theme}, ${viewport.width} px)`).toEqual([]);
                 await page.screenshot({ path: testInfo.outputPath(`l13e-page-${theme}-${viewport.width}.png`), fullPage: true });

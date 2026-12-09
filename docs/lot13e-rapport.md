@@ -18,7 +18,7 @@
 
 **Budgets.** `/p/[nom]` : 200 991 octets, égal à `/events/[id]` (plafond du cahier) ; aucun budget existant relevé.
 
-**Runs.** Rapide 1069 rouge (249 suites + responsive) : billet laissé UTILISE sans scan par le test du lot (cascade de 40 suites), purge du stockage qui ignorait les photos des pages, deux lectures ouvertes à une fiche en attente, trois textes bruts, cibles de moins de 44 px ; corrigés. Rapide ciblé : à compléter.
+**Runs.** Rapide 1069 rouge (249 suites + responsive) : billet laissé UTILISE sans scan par le test du lot (cascade de 40 suites), purge du stockage qui ignorait les photos des pages, deux lectures ouvertes à une fiche en attente, trois textes bruts, cibles de moins de 44 px ; corrigés. Rapide ciblé 1071 (96 suites rouges ou relisant les fichiers corrigés, après fusion de main) : suites vertes, responsive 0 défaut ; seule la spec du lot défilait au-delà du contenu de la fiche de démonstration (pied de page du site), corrigée. Complet : à compléter.
 
 **Trois idées.** 1) Bouton « Signaler cette page » sur `/p/<nom>`, relié aux signalements existants. 2) Nombre de visites de la page et de partages, visible dans « Ma page publique ». 3) Réponse publique du prestataire à un avis.
 
