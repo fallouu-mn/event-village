@@ -20,11 +20,18 @@ const AddSchema = z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('VIDEO'), url: z.string().trim().min(10, 'Collez le lien de la vidéo.').max(400), caption: z.string().trim().max(120).nullable().optional() }).strict(),
 ]);
 
+/** Offre supérieure renvoyée avec un refus de limite : champs relus et typés, jamais le détail de la base tel quel. */
+function nextPlanOf(r: PageRefusal): { name: string; max_photos: number; max_videos: number } | null {
+    const raw = r.details.next_plan as { name?: unknown; max_photos?: unknown; max_videos?: unknown } | null | undefined;
+    if (!raw || typeof raw.name !== 'string' || raw.name.length === 0) return null;
+    return { name: raw.name, max_photos: Number(raw.max_photos ?? 0), max_videos: Number(raw.max_videos ?? 0) };
+}
+
 function limitMessage(r: PageRefusal): string {
     const kind = r.details.kind === 'VIDEO' ? 'vidéos' : 'photos';
     const limit = Number(r.details.limit ?? 0);
     const plan = typeof r.details.plan_name === 'string' ? r.details.plan_name : 'votre offre';
-    const next = (r.details.next_plan ?? null) as { name?: string; max_photos?: number; max_videos?: number } | null;
+    const next = nextPlanOf(r);
     const base = limit === 0
         ? `Votre offre ${plan} ne comprend pas de ${kind}.`
         : `Votre offre ${plan} comprend ${limit} ${limit > 1 ? kind : kind.slice(0, -1)} : votre page est complète.`;
@@ -60,7 +67,7 @@ export async function POST(req: NextRequest) {
             if (err instanceof PageRefusal && err.code === 'LIMIT_REACHED') {
                 return NextResponse.json({
                     error: limitMessage(err), code: 'LIMIT_REACHED',
-                    next_plan: err.details.next_plan ?? null,
+                    next_plan: nextPlanOf(err),
                 }, { status: 409, headers: NO_STORE });
             }
             throw err;

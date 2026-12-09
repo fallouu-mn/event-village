@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { verifyAdminAuth } from '@/lib/admin/admin-auth';
+import { permissionMissingResponse, verifyAdminAuth } from '@/lib/admin/admin-auth';
 import { campaignFailure, readCampaignBody, UUID_RE } from '@/lib/campaigns/server';
 import { PublicError } from '@/lib/api/public-error';
 import { getServiceRoleClient } from '@/lib/supabase/server';
@@ -14,13 +14,15 @@ export const dynamic = 'force-dynamic';
  * valide les partenaires (contrôlé aussi en base : admin_partner_review_hide).
  */
 const HideSchema = z.object({
-    hidden: z.boolean(),
+    hidden: z.boolean({ message: 'Choisissez « masquer » ou « remettre ».' }),
     reason: z.string().trim().max(300, 'Le motif fait 300 caractères au plus.').nullable().optional(),
 }).strict();
 
 export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
     const auth = await verifyAdminAuth(req);
     if (!auth.authorized) return auth.errorResponse!;
+    // Droit vérifié avant de lire la demande (run complet 1073, f3b-securite) ; la base le revérifie
+    if (!auth.user!.roles.includes('SUPERADMIN') && !(auth.permissions ?? []).includes('partners.validate')) return permissionMissingResponse('partners.validate');
     try {
         const { id } = await props.params;
         if (!UUID_RE.test(id)) throw new PublicError('Avis introuvable.', 'NOT_FOUND', 404);

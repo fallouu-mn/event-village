@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceRoleClient } from '@/lib/supabase/server';
-import { verifyAdminAuth } from '@/lib/admin/admin-auth';
+import { permissionMissingResponse, verifyAdminAuth } from '@/lib/admin/admin-auth';
 import { apiFailure } from '@/lib/api/public-error';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
     if (!auth.authorized) return auth.errorResponse!;
     const perms = auth.permissions ?? [];
     if (!auth.user!.roles.includes('SUPERADMIN') && !perms.includes('partners.validate')) {
-        return NextResponse.json({ error: 'Droit « valider les partenaires » requis.', code: 'FORBIDDEN' }, { status: 403 });
+        return permissionMissingResponse('partners.validate');
     }
     try {
         const { data, error } = await getServiceRoleClient().from('partner_reviews')
