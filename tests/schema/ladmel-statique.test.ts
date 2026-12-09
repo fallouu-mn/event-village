@@ -63,7 +63,11 @@ describe('3. rôle d’administration : adresse e-mail vérifiée', () => {
         assert.deepEqual(allowedTargets('SUPERADMIN', false), ['ADMIN'], 'un retrait ne demande rien');
         const dlg = read('components/admin/RoleChangeDialog.tsx');
         assert.match(dlg, /const emailVerified = user\.email_verified !== false;/);
-        assert.match(dlg, /disabled=\{!reasonOk \|\| noChange\}/);
+        // Correctif d'écran (modification signalée au rapport) : sans changement possible, ni motif ni bouton « Passer en … »
+        // (le motif prenait le focus et cachait le bandeau), un seul bouton « Fermer »
+        assert.match(dlg, /const footer = noChange && !staffConfirm \? \(\s*<Button type="button" variant="primary" onClick=\{close\}[^>]*>Fermer<\/Button>/);
+        assert.match(dlg, /\{!noChange && \(\s*<>\s*<Textarea/);
+        assert.match(dlg, /if \(!reasonOk \|\| busy \|\| noChange\) return;/);
         assert.match(dlg, /\{ADMIN_ROLE_EMAIL_REQUIRED\}/);
     });
 
