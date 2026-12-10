@@ -1,0 +1,78 @@
+<h1>Tâches planifiées</h1>
+
+<p>Onze routes <code>/api/cron/*</code> font le travail de fond. Chacune accepte <code>POST</code> (ou <code>GET</code>) et
+exige l'en-tête <strong><code>Authorization: Bearer &lt;CRON_SECRET&gt;</code></strong>, comparé en temps constant
+(<code>lib/security/cron-auth.ts</code>). Réponses : <strong>200</strong> fait ; <strong>401</strong> secret faux ou absent ;
+<strong>503</strong> <code>CRON_SECRET</code> absent du serveur. Toutes supportent un double appel sans dommage (verrous
+<code>FOR UPDATE SKIP LOCKED</code>, clés d'idempotence), mais la charge serait doublée : <strong>un seul planificateur à la
+fois</strong>. L'heure UTC (temps universel) est aussi l'heure de Dakar.</p>
+
+<h2>Les onze routes</h2>
+<table class="compact">
+  <thead><tr><th>Route <code>/api/cron/…</code></th><th>Rôle</th><th class="nw">Fréquence (cron)</th><th>Si elle ne tourne pas</th></tr></thead>
+  <tbody>
+    <tr><td><code>notifications-dispatch</code></td><td>envoyeur unique de la boîte d'envoi (SMS, e-mail, push, cloche)</td><td class="nw">chaque minute<br><code>* * * * *</code></td><td>plus aucun SMS, e-mail, push ni cloche ; tout reste en file et part à la reprise</td></tr>
+    <tr><td><code>payments-reconcile</code></td><td>statut SamirPay des paiements en attente : confirmation, échec, expiration, succès tardifs, suivi des remboursements</td><td class="nw">toutes les 5 min<br><code>*/5 * * * *</code></td><td><strong>paiements non confirmés</strong> quand le webhook manque ; places bloquées ; remboursements non suivis</td></tr>
+    <tr><td><code>reminders</code></td><td>crée les rappels dus (veille, avant le début, contrôleurs)</td><td class="nw">toutes les 5 min, à 1, 6, 11…<br><code>1-59/5 * * * *</code></td><td>rappels non créés (perdus après 15 minutes de tolérance)</td></tr>
+    <tr><td><code>events-finish</code></td><td>passe à « Terminé » les événements dont la fin est passée</td><td class="nw">toutes les 15 min, à 3, 18…<br><code>3-59/15 * * * *</code></td><td>événements jamais terminés : <strong>fonds des organisateurs bloqués</strong>, avis non demandés</td></tr>
+    <tr><td><code>tables</code></td><td>réservations de table : acompte non payé, demande sans réponse, client absent, rappel 3 h avant</td><td class="nw">toutes les 5 min, à 3, 8…<br><code>3-59/5 * * * *</code></td><td>réservations jamais expirées ni libérées</td></tr>
+    <tr><td><code>orders</code></td><td>commandes : impayées ou sans réponse annulées, retrait non fait, coordonnées masquées après 7 jours, rappels</td><td class="nw">toutes les 5 min, à 3, 8…<br><code>3-59/5 * * * *</code></td><td>commandes jamais annulées, stock bloqué, coordonnées gardées</td></tr>
+    <tr><td><code>stock-reservations</code></td><td>purge des réservations de stock échues</td><td class="nw">chaque heure à :07<br><code>7 * * * *</code></td><td>réservations échues gardées (aussi purgées par le rapprochement)</td></tr>
+    <tr><td><code>ticket-transfers</code></td><td>expiration des transferts non acceptés sous 48 h (l'expéditeur est prévenu)</td><td class="nw">chaque heure à :17<br><code>17 * * * *</code></td><td>billets bloqués « Transfert en cours »</td></tr>
+    <tr><td><code>moratoriums</code></td><td>moratoires des réservations de salle</td><td class="nw">chaque heure à :27<br><code>27 * * * *</code></td><td>moratoires non appliqués</td></tr>
+    <tr><td><code>referral-commissions</code></td><td>commissions échues : « en attente » → « disponible »</td><td class="nw">chaque heure à :37<br><code>37 * * * *</code></td><td>statut affiché en retard (le solde reste juste)</td></tr>
+    <tr><td><code>retention</code></td><td>durées de conservation : purges de la politique de confidentialité, compte rendu dans <code>retention_purge_runs</code></td><td class="nw">chaque heure à :47<br><code>47 * * * *</code></td><td>données gardées trop longtemps ; <strong>mise en ligne refusée</strong> (<code>npm run verif:conservation</code>)</td></tr>
+  </tbody>
+  <caption>Source : <code>docs/deploiement-projet-neuf.md</code> § 7.1 et <code>docs/passation/01-deploiement-serveur.md</code> § 6. Les tâches horaires sont décalées pour ne pas tomber ensemble.</caption>
+</table>
+
+<h2>Planification recommandée : par la base (pg_cron)</h2>
+<p>Indépendante du serveur : la base appelle elle-même les routes avec <code>pg_net</code>. L'adresse et le secret sont lus
+dans <strong>Supabase Vault</strong> à chaque exécution, jamais écrits dans la définition des tâches.</p>
+<ol>
+  <li>Prérequis : migrations appliquées, application déployée et joignable en HTTPS, <code>CRON_SECRET</code> posé sur le
+    serveur. Contrôle : un appel sans en-tête à <code>https://&lt;domaine&gt;/api/cron/notifications-dispatch</code> répond
+    <strong>401</strong> (un 503 signale un <code>CRON_SECRET</code> absent).</li>
+  <li>Database > Extensions : activer <code>pg_cron</code> et <code>pg_net</code>.</li>
+  <li>Secrets Vault, une fois, dans l'éditeur SQL (ne pas enregistrer la requête, fermer l'onglet ensuite) :
+<pre><code>select vault.create_secret('https://&lt;domaine&gt;', 'ev_app_url');          -- origine seule, en HTTPS
+select vault.create_secret('&lt;valeur de CRON_SECRET&gt;', 'ev_cron_secret');</code></pre></li>
+  <li>Coller et exécuter <code>supabase/ops/schedule-crons.sql</code> (transactionnel, rejouable). Il planifie 12 tâches
+    <code>ev_*</code> : les 11 routes et la purge nocturne de l'historique de pg_cron (<code>ev_cron_history_purge</code>,
+    03:30, au-delà de 7 jours).</li>
+  <li>Vérifier :
+<pre><code>select jobname, schedule, active from cron.job order by jobname;          -- 12 lignes ev_, actives
+select id, status_code, error_msg, created
+  from net._http_response order by created desc limit 20;                -- attendu : 200</code></pre>
+    <strong>401</strong> : <code>ev_cron_secret</code> différent de <code>CRON_SECRET</code> ; <strong>503</strong> :
+    <code>CRON_SECRET</code> absent du serveur ; délai ou erreur de nom : application arrêtée ou <code>ev_app_url</code>
+    faux.</li>
+  <li><code>npm run verif:conservation</code> → code 0 « Purges planifiées ».</li>
+</ol>
+<p>Arrêt (maintenance, autre planificateur) : <code>supabase/ops/unschedule-crons.sql</code> ; reprise : relancer
+<code>schedule-crons.sql</code>. Changer <code>CRON_SECRET</code> : serveur d'abord, puis
+<code>vault.update_secret(…)</code> (les appels intermédiaires reçoivent 401 et sont refaits au passage suivant).</p>
+
+<h2>Variante : crontab du serveur</h2>
+<p>Seulement après <code>unschedule-crons.sql</code>. Le secret est lu dans un fichier lisible par le seul compte du service,
+jamais écrit dans la ligne de commande (visible par <code>ps</code>). Exemple
+(<code>docs/passation/01-deploiement-serveur.md</code> § 6, domaine adapté) :</p>
+<pre><code># /etc/cron.d/event-village — fichier /etc/event-village/cron.env : CRON_SECRET=… (chmod 600)
+* * * * *       ev  /opt/event-village/scripts-cron/appel.sh notifications-dispatch
+1-59/5 * * * *  ev  /opt/event-village/scripts-cron/appel.sh reminders
+*/5 * * * *     ev  /opt/event-village/scripts-cron/appel.sh payments-reconcile
+3-59/15 * * * * ev  /opt/event-village/scripts-cron/appel.sh events-finish
+3-59/5 * * * *  ev  /opt/event-village/scripts-cron/appel.sh tables
+3-59/5 * * * *  ev  /opt/event-village/scripts-cron/appel.sh orders
+7 * * * *       ev  /opt/event-village/scripts-cron/appel.sh stock-reservations
+17 * * * *      ev  /opt/event-village/scripts-cron/appel.sh ticket-transfers
+27 * * * *      ev  /opt/event-village/scripts-cron/appel.sh moratoriums
+37 * * * *      ev  /opt/event-village/scripts-cron/appel.sh referral-commissions
+47 * * * *      ev  /opt/event-village/scripts-cron/appel.sh retention</code></pre>
+<pre><code>#!/bin/sh
+# appel.sh &lt;route&gt; — l'en-tête passe par un fichier temporaire, jamais en argument visible
+. /etc/event-village/cron.env
+h=$(mktemp) &amp;&amp; printf 'Authorization: Bearer %s\n' "$CRON_SECRET" &gt; "$h"
+curl -fsS -m 55 -X POST -H @"$h" "https://eventvillage.net/api/cron/$1" &gt; /dev/null; rc=$?
+rm -f "$h"; exit $rc</code></pre>
+<p>Dans ce mode, la purge de l'historique de pg_cron est sans objet.</p>

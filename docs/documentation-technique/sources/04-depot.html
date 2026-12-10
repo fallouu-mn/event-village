@@ -1,0 +1,97 @@
+<h1>Organisation du dépôt</h1>
+
+<h2>Arborescence commentée</h2>
+<pre><code>event-village/
+├── app/                    pages et routes d'API (routeur « App » de Next.js)
+│   ├── api/                357 routes d'API : app/api/&lt;chemin&gt;/route.ts (annexe A)
+│   │   ├── admin/          administration (permissions, super-administrateur)
+│   │   ├── auth/           inscription, connexion, code SMS, mot de passe
+│   │   ├── cron/           11 tâches planifiées (chapitre 9)
+│   │   ├── partner/        espace partenaire       ├── controller/  scan, caisse, portes
+│   │   ├── webhooks/       avis de paiement SamirPay
+│   │   └── …               billets, paiements, commandes, salles, tables, notifications
+│   ├── admin/ partner/ controller/ courier/   espaces protégés par rôle
+│   ├── events/ explore/ halls/ tables/ p/     pages publiques
+│   ├── _accueil/           composants de l'accueil (dossier « _ » : jamais une route)
+│   ├── layout.tsx          gabarit racine (police, thème, fournisseurs)
+│   └── globals.css         jetons de couleur (clair et sombre)
+├── components/             composants React par domaine (ui/ = composants de base)
+├── hooks/                  crochets React partagés (temps réel, pagination…)
+├── lib/                    logique métier et intégrations (côté serveur surtout)
+│   ├── env.ts              lecture et contrôle des variables d'environnement
+│   ├── auth/ admin/        sessions, mots de passe, rôles, permissions, étape d'administration
+│   ├── payments/ samirpay/ finance/   paiement, webhook, versements, grand livre
+│   ├── notifications/ sms/ email/ push/   boîte d'envoi, adaptateurs MTarget, Resend, web push
+│   ├── integrations/       registre des adaptateurs (vrais ou simulés)
+│   ├── security/           quotas anti-abus, garde des tâches, QR dynamiques (TOTP)
+│   └── …                   événements, billets, salles, tables, commandes, campagnes, légal
+├── middleware.ts           session et rôles avant chaque page ou route
+├── next.config.mjs         en-têtes de sécurité, images, découpage du JavaScript
+├── public/                 fichiers servis tels quels (logo, icônes, manifest.json, sw.js)
+├── supabase/
+│   ├── migrations/         323 migrations SQL, seule source du schéma (chapitre 5)
+│   ├── ops/                scripts d'exploitation (planification des tâches)
+│   ├── hotfix/2026-10-31-lot1a/   03-verification.sql : contrôle du schéma (20 lignes)
+│   ├── config.toml         Supabase local (tests) ; reflète les réglages d'Auth attendus
+│   └── seed.sql            données de TEST : jamais en production
+├── scripts/                construction, vérification, CI, essais locaux, super-administrateur
+├── tests/                  732 suites node:test (parcours, schéma, sécurité, audits)
+├── e2e/                    29 scénarios Playwright (fumée, captures, affichage, performance)
+├── design-system/          règles visuelles (MASTER.md)
+├── docs/                   passation, déploiement, rapports de lots, textes légaux, guides
+├── .env.example            liste des variables d'environnement (sans valeur réelle)
+├── package.json            scripts npm et dépendances ; package-lock.json : versions figées
+└── .github/workflows/verify.yml   intégration continue</code></pre>
+
+<h2>Où trouver quoi</h2>
+<table>
+  <thead><tr><th>Besoin</th><th>Fichier ou dossier</th></tr></thead>
+  <tbody>
+    <tr><td>Une adresse <code>/api/x/y</code></td><td><code>app/api/x/y/route.ts</code> (fonctions exportées <code>GET</code>, <code>POST</code>…) ; segments dynamiques entre crochets : <code>app/api/tickets/[id]/route.ts</code></td></tr>
+    <tr><td>Une page <code>/x/y</code></td><td><code>app/x/y/page.tsx</code> ; dossiers entre parenthèses (<code>app/halls/(catalogue)</code>) : regroupement sans effet sur l'adresse</td></tr>
+    <tr><td>Qui peut ouvrir un espace</td><td><code>middleware.ts</code> (listes des routes publiques, contrôle des rôles)</td></tr>
+    <tr><td>Contrôle d'accès d'une route</td><td><code>lib/auth/session.ts</code> (<code>requireActiveSession</code>), <code>lib/admin/admin-auth.ts</code> (<code>verifyAdminAuth</code>), <code>lib/security/cron-auth.ts</code></td></tr>
+    <tr><td>Variables d'environnement</td><td><code>lib/env.ts</code> (obligatoires, contrôles), <code>.env.example</code> (liste complète)</td></tr>
+    <tr><td>Une règle métier sensible (argent, stock)</td><td>la fonction SQL appelée par <code>.rpc('…')</code>, dans sa <strong>dernière</strong> définition sous <code>supabase/migrations/</code></td></tr>
+    <tr><td>Textes des SMS, e-mails, notifications</td><td><code>lib/notifications/catalog.ts</code> ; types en base : table <code>notification_types</code></td></tr>
+    <tr><td>Changer de fournisseur SMS</td><td><code>lib/integrations/types.ts</code> (interface), <code>lib/integrations/registry.ts</code>, <code>lib/sms/</code> (chapitre 8)</td></tr>
+    <tr><td>Frais, interrupteurs, réglages</td><td>table <code>platform_settings</code> (page Administration > Réglages de la plateforme)</td></tr>
+    <tr><td>Budgets de poids JavaScript</td><td><code>scripts/js-budget.json</code>, <code>scripts/js-budget.mjs</code></td></tr>
+    <tr><td>Historique d'une décision</td><td>rapports <code>docs/*-rapport.md</code> (un par lot) et messages de commit</td></tr>
+  </tbody>
+</table>
+
+<h2>Conventions de nommage</h2>
+<ul>
+  <li><strong>Langue</strong> : noms techniques en anglais ou en français selon l'époque du module ; commentaires, messages
+    d'erreur, textes d'écran et documents en français. Les commentaires d'en-tête citent le lot qui a écrit le code
+    (« Lot 9 bis », « Finition 3d ») : le rapport du lot explique la décision.</li>
+  <li><strong>Serveur seulement</strong> : suffixe <code>*.server.ts</code> (jamais importé par un composant du
+    navigateur) ; la clé service n’est lue que par <code>lib/env.ts</code> et <code>lib/supabase/server.ts</code>.</li>
+  <li><strong>Développement seulement</strong> : <code>page.dev.tsx</code> et <code>route.dev.ts</code> ne sont des pages
+    et des routes que sous <code>next dev</code> ; en production elles n'existent pas (404).</li>
+  <li><strong>Migrations</strong> : <code>AAAAMMJJhhmmss_&lt;lot&gt;_&lt;objet&gt;.sql</code>, motif
+    <code>^\d{14}_[a-z0-9]+_[a-z0-9_]+\.sql$</code> (seules <code>0001</code> à <code>0012</code> y échappent). Exemple :
+    <code>20270218000001_lnet_petits_restes.sql</code>.</li>
+  <li><strong>Tests</strong> : <code>tests/&lt;famille&gt;/&lt;sujet&gt;.test.ts</code> (familles : <code>parcours</code>,
+    <code>schema</code>, <code>security</code>, <code>audit</code>, <code>audit-auth</code>) ; bout en bout :
+    <code>e2e/&lt;sujet&gt;.spec.ts</code>, contrôles d'affichage : <code>*.responsive.spec.ts</code>.</li>
+  <li><strong>Base</strong> : tables et colonnes en <code>snake_case</code> anglais (<code>ticket_categories</code>) ; statuts
+    en majuscules françaises (<code>ACTIF</code>, <code>PUBLIE</code>, <code>EN_ATTENTE</code>) ou anglaises selon les modules
+    (<code>PENDING</code>, <code>SUCCESS</code>).</li>
+</ul>
+
+<h2>Scripts npm utiles</h2>
+<table>
+  <thead><tr><th>Commande</th><th>Effet</th><th>En production ?</th></tr></thead>
+  <tbody>
+    <tr><td><code>npm ci</code></td><td>installe exactement les versions du verrou</td><td>oui</td></tr>
+    <tr><td><code>npm run build</code></td><td><code>next build --webpack</code></td><td>oui</td></tr>
+    <tr><td><code>npm run start</code></td><td><code>next start</code> (port 3000, ou variable <code>PORT</code>)</td><td>oui</td></tr>
+    <tr><td><code>npm run verif:mise-en-ligne</code></td><td>garde légale : identité de l'exploitant et validation du juriste (code 0 = permis)</td><td>oui, avant l'ouverture</td></tr>
+    <tr><td><code>npm run verif:conservation</code></td><td>garde des purges : tâche <code>retention</code> planifiée (code 0 = permis)</td><td>oui, avant l'ouverture</td></tr>
+    <tr><td><code>npx tsx scripts/bootstrap-superadmin.ts</code></td><td>nomme le premier super-administrateur (chapitre 11)</td><td>oui, une fois</td></tr>
+    <tr><td><code>npm run verify</code></td><td>typecheck, lint, tests (Supabase local requis)</td><td>non</td></tr>
+    <tr><td><code>npm run dev</code>, <code>npm run e2e</code>, <code>npm run seed:*</code>, <code>npm run fake:samirpay</code>, <code>npm run cron:local</code></td><td>développement et essais locaux (<code>docs/essai-local.md</code>)</td><td><strong>jamais</strong></td></tr>
+  </tbody>
+</table>

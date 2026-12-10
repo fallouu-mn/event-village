@@ -1,0 +1,556 @@
+<h1>Annexes</h1>
+
+<h2>Annexe A — Routes d’API</h2>
+<p>Les 357 routes de <code>app/api</code>, relevées dans le code (fichiers <code>route.ts</code> : méthodes exportées,
+garde d’accès appelée en tête, commentaire d’en-tête). Lecture de la colonne « Accès » :</p>
+<ul class="petit">
+  <li><strong>public</strong> : sans session (quotas par IP) ; <strong>session</strong> : compte connecté et actif ;
+    <strong>+ téléphone vérifié</strong> / <strong>+ mot de passe récent</strong> : exigences supplémentaires (mot de passe
+    confirmé depuis moins de 10 minutes) ;</li>
+  <li><strong>session partenaire</strong>, <strong>session livreur</strong>, <strong>session contrôleur, partenaire ou
+    admin</strong> : rôle exigé ; <strong>accès à l’événement</strong> : propriétaire ou administrateur muni de la
+    permission ;</li>
+  <li><strong>admin (permission)</strong> : administrateur avec code d’appareil et mot de passe de moins de 12 h, muni de la
+    permission citée ; <strong>super-admin</strong> : super-administrateur seulement ;</li>
+  <li><strong>CRON_SECRET</strong> : en-tête <code>Authorization: Bearer</code> (chapitre 9) ; webhook : jeton du paiement
+    dans l’adresse.</li>
+</ul>
+<h3>Compte (19)</h3>
+<table class="compact api">
+  <thead><tr><th>Chemin</th><th class="nw">Méthode</th><th>Accès</th><th>Rôle</th></tr></thead>
+  <tbody>
+      <tr><td><code>/api/account/activite</code></td><td class="nw">POST</td><td>session</td><td>Ajouter une activité professionnelle à un compte client, sans second compte</td></tr>
+      <tr><td><code>/api/account/activity</code></td><td class="nw">GET</td><td>session</td><td>Synthèse de l’activité du compte connecté (dépenses du mois et de l’année)</td></tr>
+      <tr><td><code>/api/account/avatar</code></td><td class="nw">POST<br>DELETE</td><td>session</td><td>Photo de profil</td></tr>
+      <tr><td><code>/api/account/controller-invitations</code></td><td class="nw">GET</td><td>session</td><td>Invitations en attente du compte connecté à contrôler les événements d'une partenaire</td></tr>
+      <tr><td><code>/api/account/controller-invitations/[id]</code></td><td class="nw">POST</td><td>session</td><td>Le titulaire accepte ou refuse une invitation à contrôler les événements d'une partenaire</td></tr>
+      <tr><td><code>/api/account/email/resend</code></td><td class="nw">POST</td><td>session</td><td>Renvoie le lien de vérification de l'adresse en attente du compte de la session</td></tr>
+      <tr><td><code>/api/account/email/verify</code></td><td class="nw">POST</td><td>public (jeton du lien)</td><td>Validation d'un lien de vérification d'adresse</td></tr>
+      <tr><td><code>/api/account/evenings</code></td><td class="nw">GET</td><td>session</td><td>« Mes soirées » du compte connecté, en lecture seule</td></tr>
+      <tr><td><code>/api/account/password</code></td><td class="nw">POST</td><td>session</td><td>Changement du mot de passe par la session courante (les autres sessions sont fermées)</td></tr>
+      <tr><td><code>/api/account/password-confirm</code></td><td class="nw">POST</td><td>session</td><td>Confirme le mot de passe du compte ; la saisie vaut 10 minutes pour les actions sensibles</td></tr>
+      <tr><td><code>/api/account/payments</code></td><td class="nw">GET</td><td>session</td><td>Paiements du compte connecté et leurs remboursements</td></tr>
+      <tr><td><code>/api/account/phone/confirm</code></td><td class="nw">POST</td><td>session + mot de passe récent</td><td>Fin du changement de numéro</td></tr>
+      <tr><td><code>/api/account/phone/start</code></td><td class="nw">POST</td><td>session + mot de passe récent</td><td>Changement de numéro : code envoyé au nouveau numéro</td></tr>
+      <tr><td><code>/api/account/profile</code></td><td class="nw">PATCH</td><td>session + mot de passe récent</td><td>Prénom, nom et e-mail du compte connecté</td></tr>
+      <tr><td><code>/api/favorites</code></td><td class="nw">GET</td><td>session</td><td>Favoris du compte connecté</td></tr>
+      <tr><td><code>/api/favorites/[eventId]</code></td><td class="nw">PUT<br>DELETE</td><td>session</td><td>Ajout ou retrait d’un favori</td></tr>
+      <tr><td><code>/api/profile/city</code></td><td class="nw">PATCH</td><td>session</td><td>Ville du client connecté</td></tr>
+      <tr><td><code>/api/referrals/code</code></td><td class="nw">GET</td><td>public</td><td>Vérifie un code de parrainage à l’inscription professionnelle</td></tr>
+      <tr><td><code>/api/referrals/my-stats</code></td><td class="nw">GET</td><td>session</td><td>Statistiques et commissions de parrainage du compte connecté</td></tr>
+  </tbody>
+</table>
+<h3>Connexion et inscription (13)</h3>
+<table class="compact api">
+  <thead><tr><th>Chemin</th><th class="nw">Méthode</th><th>Accès</th><th>Rôle</th></tr></thead>
+  <tbody>
+      <tr><td><code>/api/auth/activate</code></td><td class="nw">POST</td><td>public</td><td>Activation d'un compte créé par un administrateur (jeton du lien et mot de passe)</td></tr>
+      <tr><td><code>/api/auth/forgot-password</code></td><td class="nw">POST</td><td>public</td><td>Demande de lien « mot de passe oublié » par e-mail</td></tr>
+      <tr><td><code>/api/auth/login</code></td><td class="nw">POST</td><td>public</td><td>Connexion par numéro ou e-mail et mot de passe</td></tr>
+      <tr><td><code>/api/auth/me</code></td><td class="nw">GET</td><td>session</td><td>Profil complet du compte connecté</td></tr>
+      <tr><td><code>/api/auth/register</code></td><td class="nw">POST</td><td>public</td><td>Inscription « numéro d'abord », étape 2</td></tr>
+      <tr><td><code>/api/auth/register/start</code></td><td class="nw">POST</td><td>public</td><td>Inscription « numéro d'abord », étape 1</td></tr>
+      <tr><td><code>/api/auth/reset-password</code></td><td class="nw">POST</td><td>session</td><td>Nouveau mot de passe après le lien de réinitialisation</td></tr>
+      <tr><td><code>/api/auth/resolve-phone</code></td><td class="nw">POST</td><td>public</td><td>Dit seulement si un compte porte ce numéro (chemin de connexion par code SMS)</td></tr>
+      <tr><td><code>/api/auth/send-otp</code></td><td class="nw">POST</td><td>public</td><td>Envoi d’un code OTP par SMS ; pour un administrateur, lien de réinitialisation par e-mail à la place</td></tr>
+      <tr><td><code>/api/auth/sign-out-global</code></td><td class="nw">POST</td><td>public</td><td>Déconnexion de tous les appareils du compte</td></tr>
+      <tr><td><code>/api/auth/sign-out-here</code></td><td class="nw">POST</td><td>public</td><td>Déconnexion de cet appareil (cookies de session effacés)</td></tr>
+      <tr><td><code>/api/auth/sms-hook</code></td><td class="nw">POST</td><td>signature du hook</td><td>Hook SMS de Supabase Auth (inactif : le fournisseur téléphone de Supabase est coupé)</td></tr>
+      <tr><td><code>/api/auth/verify-otp</code></td><td class="nw">POST</td><td>public</td><td>Vérifie un code OTP et ouvre la session</td></tr>
+  </tbody>
+</table>
+<h3>Achat, paiements et retraits (14)</h3>
+<table class="compact api">
+  <thead><tr><th>Chemin</th><th class="nw">Méthode</th><th>Accès</th><th>Rôle</th></tr></thead>
+  <tbody>
+      <tr><td><code>/api/checkout</code></td><td class="nw">POST</td><td>session + téléphone vérifié</td><td>Achat de billets (panier multi-catégories, payants et gratuits)</td></tr>
+      <tr><td><code>/api/checkout/pending</code></td><td class="nw">GET</td><td>session</td><td>Paiement de billets en attente du compte de la session pour cet événement</td></tr>
+      <tr><td><code>/api/checkout/quote</code></td><td class="nw">POST</td><td>public</td><td>Devis d'un panier de billets, sans session</td></tr>
+      <tr><td><code>/api/finance/balance</code></td><td class="nw">GET</td><td>session</td><td>Solde du compte connecté, lu dans le grand livre</td></tr>
+      <tr><td><code>/api/finance/withdrawals/[id]</code></td><td class="nw">GET</td><td>session</td><td>Un retrait du compte connecté</td></tr>
+      <tr><td><code>/api/legal/[doc]/[version]</code></td><td class="nw">GET</td><td>public</td><td>Téléchargement d'une version publiée d'un texte légal</td></tr>
+      <tr><td><code>/api/legal/payment-context</code></td><td class="nw">GET</td><td>session</td><td>Ce que l'encadré d'avant paiement affiche, servi par le serveur</td></tr>
+      <tr><td><code>/api/payments/[transactionId]/cancel</code></td><td class="nw">POST</td><td>session</td><td>Annulation par le client d'un paiement en attente : la réservation de stock est libérée</td></tr>
+      <tr><td><code>/api/payments/[transactionId]/receipt</code></td><td class="nw">GET</td><td>session</td><td>Reçu d’un paiement abouti, pour son propriétaire</td></tr>
+      <tr><td><code>/api/payments/[transactionId]/status</code></td><td class="nw">GET</td><td>session</td><td>Statut d'un paiement, pour son propriétaire uniquement</td></tr>
+      <tr><td><code>/api/payments/create</code></td><td class="nw">POST</td><td>session + téléphone vérifié</td><td>Paiement d'une cible : commande, réservation de salle ou de table, abonnement</td></tr>
+      <tr><td><code>/api/webhooks/samirpay</code></td><td class="nw">POST</td><td>jeton du paiement (+ signature facultative)</td><td>Notification de paiement de SamirPay (formulaire), contrôlée puis journalisée</td></tr>
+      <tr><td><code>/api/withdrawals/otp</code></td><td class="nw">POST</td><td>session + téléphone vérifié</td><td>Code de confirmation d'un retrait</td></tr>
+      <tr><td><code>/api/withdrawals/request</code></td><td class="nw">POST</td><td>session + téléphone vérifié</td><td>Demande de retrait vers Wave ou Orange Money (code OTP, clé d’idempotence)</td></tr>
+  </tbody>
+</table>
+<h3>Billets et avis (14)</h3>
+<table class="compact api">
+  <thead><tr><th>Chemin</th><th class="nw">Méthode</th><th>Accès</th><th>Rôle</th></tr></thead>
+  <tbody>
+      <tr><td><code>/api/reviews/[ticketId]</code></td><td class="nw">GET<br>POST</td><td>session</td><td>« Donner mon avis » sur un billet scanné : état de l’avis, puis enregistrement</td></tr>
+      <tr><td><code>/api/tickets</code></td><td class="nw">GET</td><td>session</td><td>Billets du compte connecté, avec leur événement</td></tr>
+      <tr><td><code>/api/tickets/[id]</code></td><td class="nw">GET</td><td>session</td><td>Un billet du compte connecté</td></tr>
+      <tr><td><code>/api/tickets/[id]/live-code</code></td><td class="nw">GET</td><td>session</td><td>QR dynamique du billet, réservé à son porteur</td></tr>
+      <tr><td><code>/api/tickets/[id]/offline-codes</code></td><td class="nw">GET</td><td>session</td><td>Codes hors ligne d'un billet (48 h au plus)</td></tr>
+      <tr><td><code>/api/tickets/[id]/pdf</code></td><td class="nw">GET</td><td>session</td><td>Billet valide en PDF</td></tr>
+      <tr><td><code>/api/tickets/[id]/refund</code></td><td class="nw">POST</td><td>session</td><td>Demande de remboursement d'un billet</td></tr>
+      <tr><td><code>/api/tickets/[id]/transfer</code></td><td class="nw">POST</td><td>session + mot de passe récent + téléphone vérifié</td><td>Transférer un billet : verrou du billet et offre au destinataire</td></tr>
+      <tr><td><code>/api/tickets/claim-free</code></td><td class="nw">POST</td><td>session + téléphone vérifié</td><td>Billets gratuits : contrôles et limite par compte et par catégorie, en une transaction</td></tr>
+      <tr><td><code>/api/tickets/claim/[token]</code></td><td class="nw">GET<br>POST</td><td>session</td><td>Réclamation d'un billet reçu par lien (transfert ou invitation)</td></tr>
+      <tr><td><code>/api/tickets/transfers/[id]/cancel</code></td><td class="nw">POST</td><td>session</td><td>Annulation d’un transfert par son émetteur</td></tr>
+      <tr><td><code>/api/tickets/transfers/[id]/claim</code></td><td class="nw">POST</td><td>session</td><td>Le destinataire accepte un transfert (identité vérifiée en base)</td></tr>
+      <tr><td><code>/api/tickets/transfers/[id]/decline</code></td><td class="nw">POST</td><td>session</td><td>Le destinataire connecté refuse un billet</td></tr>
+      <tr><td><code>/api/tickets/transfers/incoming</code></td><td class="nw">GET</td><td>session</td><td>Billets transférés qui attendent le compte connecté</td></tr>
+  </tbody>
+</table>
+<h3>Événements et carte (public) (15)</h3>
+<table class="compact api">
+  <thead><tr><th>Chemin</th><th class="nw">Méthode</th><th>Accès</th><th>Rôle</th></tr></thead>
+  <tbody>
+      <tr><td><code>/api/event-tables</code></td><td class="nw">GET</td><td>session</td><td>« Mes tables » du compte connecté : places, invités, entrées</td></tr>
+      <tr><td><code>/api/event-tables/[bookingId]</code></td><td class="nw">GET</td><td>session</td><td>« Ma table » (titulaire seulement)</td></tr>
+      <tr><td><code>/api/event-tables/[bookingId]/refund</code></td><td class="nw">POST</td><td>session</td><td>Remboursement de toute la table quand l’événement est reporté de plus de 24 h</td></tr>
+      <tr><td><code>/api/events</code></td><td class="nw">GET</td><td>public</td><td>Catalogue public (accueil, explorer)</td></tr>
+      <tr><td><code>/api/events/[id]</code></td><td class="nw">GET</td><td>public</td><td>Fiche publique d’un événement, sans cache</td></tr>
+      <tr><td><code>/api/events/[id]/apercu</code></td><td class="nw">GET</td><td>public</td><td>Image d'aperçu de partage (PNG 1 200 × 630) d'un événement PUBLIÉ</td></tr>
+      <tr><td><code>/api/events/[id]/tables</code></td><td class="nw">GET</td><td>public</td><td>Offre de tables de la fiche d'un événement, sans session</td></tr>
+      <tr><td><code>/api/events/[id]/tables/checkout</code></td><td class="nw">POST</td><td>session + téléphone vérifié</td><td>Achat d'une table (une table par paiement, payée en entier)</td></tr>
+      <tr><td><code>/api/events/[id]/tables/door</code></td><td class="nw">GET</td><td>session</td><td>Liste des tables vendues pour la porte</td></tr>
+      <tr><td><code>/api/events/[id]/tables/quote</code></td><td class="nw">POST</td><td>public</td><td>Devis d’une table, sans session</td></tr>
+      <tr><td><code>/api/events/carte</code></td><td class="nw">GET</td><td>public</td><td>Événements de la carte et du calendrier d'Explorer</td></tr>
+      <tr><td><code>/api/events/popular</code></td><td class="nw">GET</td><td>public</td><td>Événements « Populaires »</td></tr>
+      <tr><td><code>/api/events/search</code></td><td class="nw">GET</td><td>public</td><td>Recherche instantanée dans le catalogue public (cache de 60 s)</td></tr>
+      <tr><td><code>/api/features</code></td><td class="nw">GET</td><td>public</td><td>Interrupteurs des services, lus en base ; sert d’adresse de santé (200 ou 503)</td></tr>
+      <tr><td><code>/api/lieux/carte</code></td><td class="nw">GET</td><td>public</td><td>Salles et établissements de la carte d'Explorer</td></tr>
+  </tbody>
+</table>
+<h3>Salles (10)</h3>
+<table class="compact api">
+  <thead><tr><th>Chemin</th><th class="nw">Méthode</th><th>Accès</th><th>Rôle</th></tr></thead>
+  <tbody>
+      <tr><td><code>/api/halls</code></td><td class="nw">GET</td><td>public</td><td>Recherche publique des salles</td></tr>
+      <tr><td><code>/api/halls/[id]</code></td><td class="nw">GET</td><td>public</td><td>Fiche publique d'une salle</td></tr>
+      <tr><td><code>/api/halls/[id]/calendar</code></td><td class="nw">GET</td><td>public</td><td>Calendrier des disponibilités d'une salle publique</td></tr>
+      <tr><td><code>/api/halls/[id]/quote</code></td><td class="nw">GET</td><td>public</td><td>Devis d’une salle avant réservation : prix, frais, acompte, solde, conditions</td></tr>
+      <tr><td><code>/api/halls/reservations</code></td><td class="nw">GET</td><td>session</td><td>« Mes réservations » de salle du compte de la session</td></tr>
+      <tr><td><code>/api/halls/reservations/[id]</code></td><td class="nw">GET</td><td>session</td><td>Une réservation de salle du compte de la session</td></tr>
+      <tr><td><code>/api/halls/reservations/[id]/cancel</code></td><td class="nw">GET<br>POST</td><td>session</td><td>Annulation d’une réservation de salle par le client (montant rendu affiché d’abord)</td></tr>
+      <tr><td><code>/api/halls/reservations/[id]/pdf</code></td><td class="nw">GET</td><td>session</td><td>Justificatif de réservation de salle en PDF</td></tr>
+      <tr><td><code>/api/halls/reservations/[id]/retract</code></td><td class="nw">GET<br>POST</td><td>session</td><td>Rétractation d’une réservation de salle dans les 7 jours ouvrables</td></tr>
+      <tr><td><code>/api/halls/reserve</code></td><td class="nw">POST</td><td>session</td><td>Réserve une salle et tient la date le temps de payer</td></tr>
+  </tbody>
+</table>
+<h3>Tables et établissements (14)</h3>
+<table class="compact api">
+  <thead><tr><th>Chemin</th><th class="nw">Méthode</th><th>Accès</th><th>Rôle</th></tr></thead>
+  <tbody>
+      <tr><td><code>/api/restaurants/[id]/menu</code></td><td class="nw">GET</td><td>public</td><td>Carte des plats d’un établissement</td></tr>
+      <tr><td><code>/api/restaurants/[id]/tables</code></td><td class="nw">GET</td><td>public</td><td>Un établissement (restaurant, bar, espace) : horaires, zones et tables</td></tr>
+      <tr><td><code>/api/restaurants/reserve-table</code></td><td class="nw">POST</td><td>session</td><td>Réservation d'une table de restaurant</td></tr>
+      <tr><td><code>/api/tables</code></td><td class="nw">GET</td><td>public</td><td>Recherche publique des établissements validés</td></tr>
+      <tr><td><code>/api/tables/[id]</code></td><td class="nw">GET</td><td>public</td><td>Fiche publique d'un établissement</td></tr>
+      <tr><td><code>/api/tables/[id]/floor</code></td><td class="nw">GET</td><td>public</td><td>Plan de salle public (s'il est montré par l'établissement)</td></tr>
+      <tr><td><code>/api/tables/[id]/quote</code></td><td class="nw">GET</td><td>public</td><td>Devis affiché avant de réserver</td></tr>
+      <tr><td><code>/api/tables/[id]/slots</code></td><td class="nw">GET</td><td>public</td><td>Créneaux d’un jour (toutes les 30 minutes) : libre, complet</td></tr>
+      <tr><td><code>/api/tables/link/[code]</code></td><td class="nw">GET</td><td>session</td><td>Cible du lien court /t/&lt;code&gt; d’un SMS de réservation de table</td></tr>
+      <tr><td><code>/api/tables/reservations</code></td><td class="nw">GET</td><td>session</td><td>« Mes réservations » de tables du compte de la session</td></tr>
+      <tr><td><code>/api/tables/reservations/[id]</code></td><td class="nw">GET</td><td>session</td><td>Une réservation de table du compte de la session</td></tr>
+      <tr><td><code>/api/tables/reservations/[id]/cancel</code></td><td class="nw">POST</td><td>session</td><td>Le client annule sa réservation de table</td></tr>
+      <tr><td><code>/api/tables/reservations/[id]/cancel-preview</code></td><td class="nw">GET</td><td>session</td><td>Ce que le client récupère s'il annule maintenant, affiché avant de confirmer</td></tr>
+      <tr><td><code>/api/tables/reservations/[id]/coming</code></td><td class="nw">POST</td><td>session</td><td>« J'arrive » : le client confirme sa venue (rappel 2 h avant)</td></tr>
+  </tbody>
+</table>
+<h3>Commandes et livraison (10)</h3>
+<table class="compact api">
+  <thead><tr><th>Chemin</th><th class="nw">Méthode</th><th>Accès</th><th>Rôle</th></tr></thead>
+  <tbody>
+      <tr><td><code>/api/courier/invitations/[id]</code></td><td class="nw">GET<br>POST</td><td>session livreur</td><td>Une invitation adressée au compte de la session</td></tr>
+      <tr><td><code>/api/courier/orders</code></td><td class="nw">GET</td><td>session livreur</td><td>Journée du livreur : livraisons en cours</td></tr>
+      <tr><td><code>/api/courier/orders/[id]</code></td><td class="nw">GET<br>PATCH</td><td>session livreur</td><td>Une livraison confiée au livreur de la session</td></tr>
+      <tr><td><code>/api/orders</code></td><td class="nw">GET</td><td>session</td><td>Commandes de repas, réservations de salles et de tables du compte de la session</td></tr>
+      <tr><td><code>/api/orders/[id]</code></td><td class="nw">GET</td><td>session</td><td>Suivi d'une commande par son client</td></tr>
+      <tr><td><code>/api/orders/[id]/cancel</code></td><td class="nw">POST</td><td>session</td><td>Le client annule sa commande (tout rendu avant le début de la préparation)</td></tr>
+      <tr><td><code>/api/orders/[id]/code</code></td><td class="nw">GET<br>POST</td><td>session</td><td>Code de remise de la commande, pour son client seulement</td></tr>
+      <tr><td><code>/api/orders/[id]/issue</code></td><td class="nw">POST</td><td>session</td><td>Le client signale un problème sur sa commande (retard, incomplète, erreur, autre)</td></tr>
+      <tr><td><code>/api/orders/create</code></td><td class="nw">POST</td><td>session + téléphone vérifié</td><td>Création d'une commande de repas (livraison, retrait ou sur place) et de son paiement</td></tr>
+      <tr><td><code>/api/orders/quote</code></td><td class="nw">POST</td><td>session</td><td>Devis d’une commande avant paiement</td></tr>
+  </tbody>
+</table>
+<h3>Contrôle des entrées (18)</h3>
+<table class="compact api">
+  <thead><tr><th>Chemin</th><th class="nw">Méthode</th><th>Accès</th><th>Rôle</th></tr></thead>
+  <tbody>
+      <tr><td><code>/api/controller/assignments</code></td><td class="nw">GET</td><td>session contrôleur, partenaire ou admin</td><td>Événements auxquels le contrôleur connecté est affecté, avec leurs compteurs</td></tr>
+      <tr><td><code>/api/controller/counter-sale</code></td><td class="nw">GET<br>POST</td><td>session contrôleur, partenaire ou admin</td><td>État du guichet pour le contrôleur (vente au guichet ouverte, espèces permises)</td></tr>
+      <tr><td><code>/api/controller/counter-sale/quote</code></td><td class="nw">POST</td><td>session contrôleur, partenaire ou admin</td><td>Devis d'une vente au guichet</td></tr>
+      <tr><td><code>/api/controller/gate</code></td><td class="nw">POST</td><td>session contrôleur, partenaire ou admin</td><td>Le contrôleur autorisé change lui-même de porte (journalisé)</td></tr>
+      <tr><td><code>/api/controller/gates</code></td><td class="nw">GET</td><td>session contrôleur, partenaire ou admin</td><td>Portes de l’événement, pour le choix de porte du contrôleur</td></tr>
+      <tr><td><code>/api/controller/profile</code></td><td class="nw">GET<br>PATCH</td><td>session contrôleur, partenaire ou admin</td><td>Profil du contrôleur connecté (lecture, modification)</td></tr>
+      <tr><td><code>/api/controller/scan</code></td><td class="nw">POST</td><td>session contrôleur, partenaire ou admin</td><td>Validation d’un billet au scan (QR, code hors ligne ou liste des invités)</td></tr>
+      <tr><td><code>/api/controller/scan/guests</code></td><td class="nw">POST</td><td>session contrôleur, partenaire ou admin</td><td>Recherche dans la liste des invités (4 derniers chiffres du numéro ou nom)</td></tr>
+      <tr><td><code>/api/controller/scan/incidents</code></td><td class="nw">POST</td><td>session contrôleur, partenaire ou admin</td><td>Incidents techniques constatés par l’appareil de scan</td></tr>
+      <tr><td><code>/api/controller/scan/lookup</code></td><td class="nw">POST</td><td>session contrôleur, partenaire ou admin</td><td>Saisie manuelle d’un numéro de billet, premier temps</td></tr>
+      <tr><td><code>/api/controller/scan/state</code></td><td class="nw">GET</td><td>session contrôleur, partenaire ou admin</td><td>Le contrôle est-il ouvert, et de quand à quand, pour chaque événement demandé</td></tr>
+      <tr><td><code>/api/controller/scans</code></td><td class="nw">GET</td><td>session contrôleur, partenaire ou admin</td><td>Chiffres et historique du contrôleur pour un événement</td></tr>
+      <tr><td><code>/api/controller/setup</code></td><td class="nw">POST</td><td>public (code SMS d’activation)</td><td>Activation d'un compte contrôleur invité (code SMS puis mot de passe)</td></tr>
+      <tr><td><code>/api/controller/shifts/[id]/summary</code></td><td class="nw">GET</td><td>session contrôleur, partenaire ou admin</td><td>Ticket Z d'une session de caisse</td></tr>
+      <tr><td><code>/api/controller/shifts/active</code></td><td class="nw">GET</td><td>session contrôleur, partenaire ou admin</td><td>Session de caisse ouverte du contrôleur pour l’événement</td></tr>
+      <tr><td><code>/api/controller/shifts/close</code></td><td class="nw">POST</td><td>session contrôleur, partenaire ou admin</td><td>Clôture d’une caisse (Z de caisse)</td></tr>
+      <tr><td><code>/api/controller/shifts/open</code></td><td class="nw">POST</td><td>session contrôleur, partenaire ou admin</td><td>Ouverture d’une session de caisse</td></tr>
+      <tr><td><code>/api/controller/status</code></td><td class="nw">GET</td><td>session contrôleur, partenaire ou admin</td><td>Droit de scanner du compte, événement par événement</td></tr>
+  </tbody>
+</table>
+<h3>Notifications (8)</h3>
+<table class="compact api">
+  <thead><tr><th>Chemin</th><th class="nw">Méthode</th><th>Accès</th><th>Rôle</th></tr></thead>
+  <tbody>
+      <tr><td><code>/api/d/[code]</code></td><td class="nw">POST</td><td>public</td><td>Désabonnement d'une campagne en un clic, sans connexion (lien court signé)</td></tr>
+      <tr><td><code>/api/notifications</code></td><td class="nw">GET<br>PATCH</td><td>session</td><td>Cloche et centre de notifications : liste, tout marquer comme lu</td></tr>
+      <tr><td><code>/api/notifications/[id]/read</code></td><td class="nw">PATCH</td><td>session</td><td>Marque une notification comme lue</td></tr>
+      <tr><td><code>/api/notifications/consent</code></td><td class="nw">GET<br>PUT</td><td>session</td><td>Accord pour les messages facultatifs (lecture, modification)</td></tr>
+      <tr><td><code>/api/notifications/essai-push</code></td><td class="nw">POST</td><td>session</td><td>Envoie une notification push d'essai à l'appareil</td></tr>
+      <tr><td><code>/api/notifications/preferences</code></td><td class="nw">GET<br>PUT</td><td>session</td><td>Préférences de notification : sujets facultatifs, par canal</td></tr>
+      <tr><td><code>/api/push/config</code></td><td class="nw">GET</td><td>session</td><td>Configuration publique du push web (clé publique)</td></tr>
+      <tr><td><code>/api/push/subscriptions</code></td><td class="nw">POST<br>DELETE</td><td>session</td><td>Inscrit l’appareil du compte connecté aux notifications push</td></tr>
+  </tbody>
+</table>
+<h3>Espace partenaire (117)</h3>
+<table class="compact api">
+  <thead><tr><th>Chemin</th><th class="nw">Méthode</th><th>Accès</th><th>Rôle</th></tr></thead>
+  <tbody>
+      <tr><td><code>/api/partner/activation</code></td><td class="nw">POST</td><td>session partenaire</td><td>Démarre la période d’essai à la première connexion du partenaire validé</td></tr>
+      <tr><td><code>/api/partner/campagnes</code></td><td class="nw">GET<br>POST</td><td>session partenaire</td><td>Campagnes de messages de l’organisateur</td></tr>
+      <tr><td><code>/api/partner/campagnes/[id]/confirmer</code></td><td class="nw">POST</td><td>session partenaire</td><td>Envoi d'une campagne de l'organisateur, maintenant ou programmé</td></tr>
+      <tr><td><code>/api/partner/campagnes/[id]/controle</code></td><td class="nw">POST</td><td>session partenaire</td><td>Pause, reprise ou annulation d’une campagne de l’organisateur</td></tr>
+      <tr><td><code>/api/partner/catalog</code></td><td class="nw">GET</td><td>session partenaire</td><td>Catalogue de la partenaire : établissements, zones de livraison, produits</td></tr>
+      <tr><td><code>/api/partner/couriers</code></td><td class="nw">GET<br>POST</td><td>session partenaire</td><td>Livreurs de la partenaire et leur état</td></tr>
+      <tr><td><code>/api/partner/couriers/[userId]</code></td><td class="nw">DELETE</td><td>session partenaire</td><td>Retire un livreur de l'équipe : il ne voit plus aucune commande</td></tr>
+      <tr><td><code>/api/partner/dashboard</code></td><td class="nw">GET</td><td>session partenaire</td><td>Tableau de bord du partenaire connecté</td></tr>
+      <tr><td><code>/api/partner/documents/signed-url</code></td><td class="nw">GET</td><td>admin (partners.read)</td><td>Lien signé de 5 minutes vers une pièce d’inscription (compartiment privé)</td></tr>
+      <tr><td><code>/api/partner/documents/upload</code></td><td class="nw">POST</td><td>public</td><td>Dépôt d’une pièce d’inscription partenaire (avant création du compte)</td></tr>
+      <tr><td><code>/api/partner/dossier/complete</code></td><td class="nw">POST</td><td>session partenaire</td><td>La partenaire dont le dossier a été refusé le complète une seule fois</td></tr>
+      <tr><td><code>/api/partner/events</code></td><td class="nw">GET<br>POST</td><td>session partenaire</td><td>Événements du partenaire connecté, filtrés par statut</td></tr>
+      <tr><td><code>/api/partner/events/[id]</code></td><td class="nw">GET<br>PUT<br>DELETE</td><td>accès à l’événement + session partenaire</td><td>Fiche de l’événement : propriétaire, administrateur (events.read) ou super-administrateur</td></tr>
+      <tr><td><code>/api/partner/events/[id]/cancel</code></td><td class="nw">POST</td><td>session partenaire</td><td>Annulation d'un événement par l'organisateur (avis public, motif interne)</td></tr>
+      <tr><td><code>/api/partner/events/[id]/cancellation</code></td><td class="nw">GET</td><td>session partenaire</td><td>Impact puis avancement d'une annulation (remboursements)</td></tr>
+      <tr><td><code>/api/partner/events/[id]/cash-refunds</code></td><td class="nw">GET</td><td>session partenaire</td><td>Achats en espèces à rembourser à la main après une annulation</td></tr>
+      <tr><td><code>/api/partner/events/[id]/cash-refunds/[paymentId]</code></td><td class="nw">POST</td><td>session partenaire</td><td>Marque remboursé un achat en espèces</td></tr>
+      <tr><td><code>/api/partner/events/[id]/categories</code></td><td class="nw">POST</td><td>session partenaire</td><td>Catégories de billets d’un événement (liste, création)</td></tr>
+      <tr><td><code>/api/partner/events/[id]/categories/[categoryId]</code></td><td class="nw">PATCH<br>DELETE</td><td>session partenaire</td><td>Modifier une catégorie (prix verrouillé après la première vente)</td></tr>
+      <tr><td><code>/api/partner/events/[id]/invitations</code></td><td class="nw">GET<br>POST</td><td>session partenaire + téléphone vérifié</td><td>Invitations de l’événement (numéros masqués)</td></tr>
+      <tr><td><code>/api/partner/events/[id]/invitations/[ticketId]</code></td><td class="nw">PATCH</td><td>session partenaire</td><td>Nom de l'invité d'une invitation non utilisée</td></tr>
+      <tr><td><code>/api/partner/events/[id]/invitations/[ticketId]/cancel</code></td><td class="nw">POST</td><td>session partenaire</td><td>Annulation d’une invitation (billet annulé, stock rendu)</td></tr>
+      <tr><td><code>/api/partner/events/[id]/notice-preview</code></td><td class="nw">POST</td><td>session partenaire</td><td>Aperçu de l’avis envoyé aux acheteurs avant d’enregistrer une modification</td></tr>
+      <tr><td><code>/api/partner/events/[id]/participants-export</code></td><td class="nw">POST</td><td>session partenaire</td><td>Export de la liste des participants (contacts sur demande motivée)</td></tr>
+      <tr><td><code>/api/partner/events/[id]/pilotage/cash</code></td><td class="nw">GET</td><td>session partenaire</td><td>Pilotage de l’événement : caisse</td></tr>
+      <tr><td><code>/api/partner/events/[id]/pilotage/closing</code></td><td class="nw">GET</td><td>session partenaire</td><td>Pilotage de l’événement : clôture</td></tr>
+      <tr><td><code>/api/partner/events/[id]/pilotage/entries</code></td><td class="nw">GET</td><td>session partenaire</td><td>Pilotage de l’événement : entrées</td></tr>
+      <tr><td><code>/api/partner/events/[id]/pilotage/overview</code></td><td class="nw">GET</td><td>session partenaire</td><td>Pilotage de l’événement : vue d’ensemble</td></tr>
+      <tr><td><code>/api/partner/events/[id]/pilotage/sales</code></td><td class="nw">GET</td><td>session partenaire</td><td>Pilotage de l’événement : ventes</td></tr>
+      <tr><td><code>/api/partner/events/[id]/pilotage/team</code></td><td class="nw">GET</td><td>session partenaire</td><td>Pilotage de l’événement : équipe</td></tr>
+      <tr><td><code>/api/partner/events/[id]/promotion</code></td><td class="nw">POST<br>GET</td><td>accès à l’événement + session partenaire</td><td>Ancienne demande de mise en avant : POST refusé (403), GET lit l’historique</td></tr>
+      <tr><td><code>/api/partner/events/[id]/regisseur-pin</code></td><td class="nw">POST</td><td>accès à l’événement + session partenaire</td><td>Génération du code PIN régisseur</td></tr>
+      <tr><td><code>/api/partner/events/[id]/shifts</code></td><td class="nw">GET</td><td>accès à l’événement + session partenaire</td><td>Sessions de caisse d’un événement : propriétaire, administrateur (events.read) ou super-administrateur</td></tr>
+      <tr><td><code>/api/partner/events/[id]/tables</code></td><td class="nw">GET<br>PUT</td><td>session partenaire</td><td>Types et tables d’un événement, avec leur état et leurs ventes</td></tr>
+      <tr><td><code>/api/partner/events/[id]/tables/copy</code></td><td class="nw">POST</td><td>session partenaire</td><td>Reprend les types et le plan des tables d'un autre événement</td></tr>
+      <tr><td><code>/api/partner/events/[id]/tables/price</code></td><td class="nw">GET</td><td>session partenaire</td><td>Prix par personne d’un type de table pendant la saisie, calculé par la base</td></tr>
+      <tr><td><code>/api/partner/events/[id]/tables/report</code></td><td class="nw">GET</td><td>session partenaire</td><td>Tables d'un événement pour l'éditeur et le pilotage</td></tr>
+      <tr><td><code>/api/partner/events/[id]/tables/types</code></td><td class="nw">POST</td><td>session partenaire</td><td>Nouveau type de table (par exemple « Table VIP »)</td></tr>
+      <tr><td><code>/api/partner/events/[id]/tables/types/[typeId]</code></td><td class="nw">PATCH<br>DELETE</td><td>session partenaire</td><td>Modification d'un type de table (champs envoyés seulement)</td></tr>
+      <tr><td><code>/api/partner/events/[id]/tickets/[ticketId]/refund</code></td><td class="nw">POST</td><td>accès à l’événement + session partenaire</td><td>Remboursement d'un billet</td></tr>
+      <tr><td><code>/api/partner/events/[id]/tickets/lookup</code></td><td class="nw">GET</td><td>accès à l’événement + session partenaire</td><td>Recherche d’un billet avant remboursement (lecture seule)</td></tr>
+      <tr><td><code>/api/partner/events/[id]/transition</code></td><td class="nw">POST</td><td>session partenaire</td><td>Changement de statut d'un événement par l'organisateur (soumission, publication…)</td></tr>
+      <tr><td><code>/api/partner/events/[id]/zones</code></td><td class="nw">GET<br>PUT</td><td>session partenaire</td><td>Zones d’accès d’un événement</td></tr>
+      <tr><td><code>/api/partner/events/overview</code></td><td class="nw">GET</td><td>session partenaire</td><td>Synthèse des événements de l'organisateur (ventes, entrées)</td></tr>
+      <tr><td><code>/api/partner/finance</code></td><td class="nw">GET</td><td>session partenaire</td><td>Finance du compte organisateur</td></tr>
+      <tr><td><code>/api/partner/halls</code></td><td class="nw">GET<br>POST</td><td>session partenaire</td><td>Liste des salles du partenaire connecté</td></tr>
+      <tr><td><code>/api/partner/halls/[id]</code></td><td class="nw">GET<br>PUT<br>DELETE</td><td>session partenaire</td><td>Une salle de la partenaire (lecture, modification)</td></tr>
+      <tr><td><code>/api/partner/halls/[id]/submit</code></td><td class="nw">POST</td><td>session partenaire</td><td>La propriétaire renvoie en validation sa salle refusée</td></tr>
+      <tr><td><code>/api/partner/halls/earnings</code></td><td class="nw">GET</td><td>session partenaire</td><td>Recettes des salles de la partenaire de la session</td></tr>
+      <tr><td><code>/api/partner/halls/reservations</code></td><td class="nw">GET</td><td>session partenaire</td><td>Calendrier des réservations des salles de la partenaire de la session (92 jours au plus)</td></tr>
+      <tr><td><code>/api/partner/halls/reservations/[id]</code></td><td class="nw">GET</td><td>session partenaire</td><td>Détail d'une réservation d'une salle de la partenaire de la session</td></tr>
+      <tr><td><code>/api/partner/halls/reservations/[id]/status</code></td><td class="nw">POST</td><td>session partenaire</td><td>Confirmation ou annulation d'une réservation de salle par la partenaire</td></tr>
+      <tr><td><code>/api/partner/metrics</code></td><td class="nw">GET</td><td>session partenaire</td><td>Indicateurs du partenaire : chiffre d’affaires et net organisateur, lus au grand livre</td></tr>
+      <tr><td><code>/api/partner/offres</code></td><td class="nw">GET</td><td>session partenaire</td><td>Offres visibles pour un organisateur connecté</td></tr>
+      <tr><td><code>/api/partner/orders</code></td><td class="nw">GET</td><td>session partenaire</td><td>Commandes des établissements de la partenaire</td></tr>
+      <tr><td><code>/api/partner/orders/[id]</code></td><td class="nw">GET<br>PATCH</td><td>session partenaire</td><td>Une commande d'un établissement de la partenaire</td></tr>
+      <tr><td><code>/api/partner/orders/cash</code></td><td class="nw">GET<br>POST</td><td>session partenaire</td><td>Espèces encaissées par les livreurs à la remise</td></tr>
+      <tr><td><code>/api/partner/orders/day</code></td><td class="nw">GET</td><td>session partenaire</td><td>« Ma journée » : commandes du jour, à accepter, remises, et recette</td></tr>
+      <tr><td><code>/api/partner/orders/pause</code></td><td class="nw">GET<br>POST</td><td>session partenaire</td><td>Pause des commandes en un geste</td></tr>
+      <tr><td><code>/api/partner/orders/stats</code></td><td class="nw">GET</td><td>session partenaire</td><td>Statistiques des commandes des établissements de la partenaire</td></tr>
+      <tr><td><code>/api/partner/orders/stats/export</code></td><td class="nw">GET</td><td>session partenaire</td><td>Relevé de la période en fichier tableur (.xlsx) : résumé, par jour, plats, heures, livreurs</td></tr>
+      <tr><td><code>/api/partner/overview</code></td><td class="nw">GET</td><td>session partenaire</td><td>Chiffres clés de chaque espace de la fiche, côte à côte</td></tr>
+      <tr><td><code>/api/partner/page</code></td><td class="nw">GET<br>PATCH</td><td>session partenaire</td><td>Page publique de la partenaire : nom court, informations publiques</td></tr>
+      <tr><td><code>/api/partner/page/media</code></td><td class="nw">POST</td><td>session partenaire</td><td>Ajout d'une photo ou d'une vidéo à la page publique</td></tr>
+      <tr><td><code>/api/partner/page/media/[id]</code></td><td class="nw">PATCH<br>DELETE</td><td>session partenaire</td><td>Déplacer ou retirer une photo de la page publique</td></tr>
+      <tr><td><code>/api/partner/places/search</code></td><td class="nw">GET</td><td>session partenaire</td><td>Recherche de lieu de l'étape Accès, par le serveur</td></tr>
+      <tr><td><code>/api/partner/products</code></td><td class="nw">GET<br>POST</td><td>session partenaire</td><td>Produits de la partenaire : liste et création</td></tr>
+      <tr><td><code>/api/partner/products/[id]</code></td><td class="nw">GET<br>PATCH<br>DELETE</td><td>session partenaire</td><td>Un produit : lecture, modification, archivage</td></tr>
+      <tr><td><code>/api/partner/products/[id]/details</code></td><td class="nw">PUT</td><td>session partenaire</td><td>Allergènes et niveau d'épices d'un produit</td></tr>
+      <tr><td><code>/api/partner/products/[id]/options</code></td><td class="nw">POST</td><td>session partenaire</td><td>Ajoute un supplément à un produit</td></tr>
+      <tr><td><code>/api/partner/products/[id]/options/[optionId]</code></td><td class="nw">PATCH<br>DELETE</td><td>session partenaire</td><td>Modifie ou retire un supplément</td></tr>
+      <tr><td><code>/api/partner/products/[id]/portions</code></td><td class="nw">POST</td><td>session partenaire</td><td>Portions du plat du jour pour aujourd'hui</td></tr>
+      <tr><td><code>/api/partner/products/[id]/restore</code></td><td class="nw">POST</td><td>session partenaire</td><td>« Remettre en vente » un produit archivé (revu par la liste des mots)</td></tr>
+      <tr><td><code>/api/partner/products/[id]/status</code></td><td class="nw">POST</td><td>session partenaire</td><td>Active ou désactive un produit</td></tr>
+      <tr><td><code>/api/partner/products/categories</code></td><td class="nw">GET<br>POST</td><td>session partenaire</td><td>Catégories de la carte de la partenaire de la session</td></tr>
+      <tr><td><code>/api/partner/products/categories/[id]</code></td><td class="nw">PATCH</td><td>session partenaire</td><td>Renomme une catégorie de produits</td></tr>
+      <tr><td><code>/api/partner/profile</code></td><td class="nw">GET<br>PATCH</td><td>session partenaire</td><td>Profil professionnel du partenaire connecté (page /partner/profile)</td></tr>
+      <tr><td><code>/api/partner/promotions</code></td><td class="nw">GET</td><td>session partenaire</td><td>Mises en avant de l'organisateur connecté</td></tr>
+      <tr><td><code>/api/partner/register</code></td><td class="nw">POST</td><td>public</td><td>Inscription d'un partenaire, en deux appels de la même route</td></tr>
+      <tr><td><code>/api/partner/reports/accounting</code></td><td class="nw">GET</td><td>session partenaire</td><td>Relevé comptable de l'organisateur</td></tr>
+      <tr><td><code>/api/partner/reports/closing</code></td><td class="nw">GET</td><td>session partenaire</td><td>Rapport de clôture d’un événement</td></tr>
+      <tr><td><code>/api/partner/reports/closing/pdf</code></td><td class="nw">GET</td><td>session partenaire</td><td>Rapport de clôture d'un événement en PDF</td></tr>
+      <tr><td><code>/api/partner/shifts/[id]/validate-discrepancy</code></td><td class="nw">POST</td><td>session partenaire + mot de passe récent</td><td>L'organisatrice valide l'écart d'une caisse fermée</td></tr>
+      <tr><td><code>/api/partner/stats</code></td><td class="nw">GET</td><td>session partenaire</td><td>Statistiques du partenaire sur une période</td></tr>
+      <tr><td><code>/api/partner/subscription</code></td><td class="nw">GET</td><td>session partenaire</td><td>« Mon abonnement » de la partenaire connectée</td></tr>
+      <tr><td><code>/api/partner/tables</code></td><td class="nw">GET<br>POST</td><td>session partenaire</td><td>Tables de restaurant de la partenaire : liste et création</td></tr>
+      <tr><td><code>/api/partner/tables/[id]</code></td><td class="nw">PATCH<br>DELETE</td><td>session partenaire</td><td>Une table de restaurant : modification, suppression</td></tr>
+      <tr><td><code>/api/partner/tables/earnings</code></td><td class="nw">GET</td><td>session partenaire</td><td>Recettes des établissements (acomptes encaissés, lus au grand livre)</td></tr>
+      <tr><td><code>/api/partner/tables/reservations</code></td><td class="nw">GET</td><td>session partenaire</td><td>Réservations des établissements de la partenaire</td></tr>
+      <tr><td><code>/api/partner/tables/reservations/[id]</code></td><td class="nw">GET<br>PATCH<br>DELETE</td><td>session partenaire</td><td>Une réservation d'un établissement de la partenaire</td></tr>
+      <tr><td><code>/api/partner/team</code></td><td class="nw">GET</td><td>session partenaire</td><td>Équipe de la partenaire (contrôleurs, invitations)</td></tr>
+      <tr><td><code>/api/partner/team/[eventId]</code></td><td class="nw">GET<br>DELETE</td><td>session partenaire</td><td>Équipe de contrôle d'un événement : liste, retrait</td></tr>
+      <tr><td><code>/api/partner/team/all</code></td><td class="nw">GET<br>DELETE</td><td>session partenaire</td><td>Équipe de contrôle de tous les événements de l’organisateur</td></tr>
+      <tr><td><code>/api/partner/team/assignments</code></td><td class="nw">PATCH</td><td>session partenaire</td><td>Une affectation et son droit d'encaisser</td></tr>
+      <tr><td><code>/api/partner/team/assignments/[id]</code></td><td class="nw">PATCH</td><td>session partenaire</td><td>Modifie une affectation de contrôleur</td></tr>
+      <tr><td><code>/api/partner/team/controller/[controllerId]</code></td><td class="nw">DELETE</td><td>session partenaire</td><td>Retire un contrôleur de l'équipe</td></tr>
+      <tr><td><code>/api/partner/team/entry-point</code></td><td class="nw">PATCH</td><td>session partenaire</td><td>Point d’entrée d’un contrôleur sur un événement (par exemple « Porte A »)</td></tr>
+      <tr><td><code>/api/partner/team/gate</code></td><td class="nw">PATCH</td><td>session partenaire</td><td>Porte attribuée à un contrôleur</td></tr>
+      <tr><td><code>/api/partner/team/invitations/[id]</code></td><td class="nw">DELETE</td><td>session partenaire</td><td>« Effacer » une invitation expirée, refusée ou annulée (en attente : 409)</td></tr>
+      <tr><td><code>/api/partner/team/invitations/[id]/cancel</code></td><td class="nw">POST</td><td>session partenaire</td><td>Annule une invitation de contrôleur</td></tr>
+      <tr><td><code>/api/partner/team/invitations/[id]/resend</code></td><td class="nw">POST</td><td>session partenaire</td><td>« Renvoyer l'invitation »</td></tr>
+      <tr><td><code>/api/partner/team/invite</code></td><td class="nw">POST</td><td>session partenaire</td><td>Inviter un contrôleur sur un événement</td></tr>
+      <tr><td><code>/api/partner/team/organizers</code></td><td class="nw">GET</td><td>session partenaire</td><td>Organisatrices proposées dans la page Équipe d’un administrateur</td></tr>
+      <tr><td><code>/api/partner/team/settings</code></td><td class="nw">PATCH</td><td>session partenaire</td><td>Réglages d'un contrôleur sur un événement en un seul enregistrement</td></tr>
+      <tr><td><code>/api/partner/ticketing-rules</code></td><td class="nw">GET</td><td>session partenaire</td><td>Règles de la billetterie que le formulaire doit connaître avant d'envoyer, lues par le serveur</td></tr>
+      <tr><td><code>/api/partner/upload</code></td><td class="nw">POST</td><td>session partenaire</td><td>Dépôt d'une image publique (affiche, salle, produit) par un organisateur</td></tr>
+      <tr><td><code>/api/partner/venues</code></td><td class="nw">GET<br>POST</td><td>session partenaire</td><td>Établissements de la partenaire et leur journée</td></tr>
+      <tr><td><code>/api/partner/venues/[id]</code></td><td class="nw">GET<br>PATCH</td><td>session partenaire</td><td>Fiche complète d'un établissement de la partenaire (modification, plan, fermetures)</td></tr>
+      <tr><td><code>/api/partner/venues/[id]/closures</code></td><td class="nw">POST</td><td>session partenaire</td><td>Fermeture exceptionnelle d'un établissement (aperçu puis enregistrement)</td></tr>
+      <tr><td><code>/api/partner/venues/[id]/orders</code></td><td class="nw">PATCH</td><td>session partenaire</td><td>Réglages des commandes d'un établissement (modes, acompte, paiement à la remise)</td></tr>
+      <tr><td><code>/api/partner/venues/[id]/plan</code></td><td class="nw">PUT</td><td>session partenaire</td><td>Plan de salle d'un établissement</td></tr>
+      <tr><td><code>/api/partner/venues/[id]/planning</code></td><td class="nw">GET</td><td>session partenaire</td><td>Planning d'un jour (lu par l'écran toutes les 20 secondes, « en direct »)</td></tr>
+      <tr><td><code>/api/partner/venues/[id]/submit</code></td><td class="nw">POST</td><td>session partenaire</td><td>Renvoi en validation d'un établissement refusé, par sa propriétaire</td></tr>
+      <tr><td><code>/api/partner/venues/[id]/zones</code></td><td class="nw">POST<br>PUT</td><td>session partenaire</td><td>Zones de livraison (quartiers) d'un établissement</td></tr>
+      <tr><td><code>/api/partner/venues/[id]/zones/[zoneId]</code></td><td class="nw">PATCH<br>DELETE</td><td>session partenaire</td><td>Modifie ou retire une zone de livraison</td></tr>
+      <tr><td><code>/api/partner/venues/closures/[id]</code></td><td class="nw">DELETE</td><td>session partenaire</td><td>Retire une fermeture exceptionnelle pas encore finie</td></tr>
+      <tr><td><code>/api/partner/venues/closures/[id]/orders</code></td><td class="nw">GET<br>POST</td><td>session partenaire</td><td>Commandes déjà prévues pendant une fermeture exceptionnelle</td></tr>
+  </tbody>
+</table>
+<h3>Administration (92)</h3>
+<table class="compact api">
+  <thead><tr><th>Chemin</th><th class="nw">Méthode</th><th>Accès</th><th>Rôle</th></tr></thead>
+  <tbody>
+      <tr><td><code>/api/admin/a-la-une</code></td><td class="nw">GET<br>POST</td><td>super-admin</td><td>La une de l'accueil pour le super-administrateur</td></tr>
+      <tr><td><code>/api/admin/a-la-une/[id]</code></td><td class="nw">PATCH<br>DELETE</td><td>super-admin</td><td>Dates d'affichage d'un placement</td></tr>
+      <tr><td><code>/api/admin/a-la-une/evenements</code></td><td class="nw">GET</td><td>super-admin</td><td>Événements publiés non terminés, pas déjà à la une, à proposer</td></tr>
+      <tr><td><code>/api/admin/a-la-une/ordre</code></td><td class="nw">POST</td><td>super-admin</td><td>Nouvel ordre des placements de la une (avec motif)</td></tr>
+      <tr><td><code>/api/admin/audit</code></td><td class="nw">GET</td><td>super-admin</td><td>Consultation du journal d’audit inaltérable</td></tr>
+      <tr><td><code>/api/admin/cashouts/[id]/mark-paid</code></td><td class="nw">POST</td><td>admin (refunds.manage)</td><td>« Marquer versé » un versement parti hors de l’envoi automatique</td></tr>
+      <tr><td><code>/api/admin/cashouts/[id]/not-sent</code></td><td class="nw">POST</td><td>admin (refunds.manage) + mot de passe récent</td><td>« Constater non versé »</td></tr>
+      <tr><td><code>/api/admin/cashouts/[id]/resend</code></td><td class="nw">POST</td><td>admin (refunds.manage)</td><td>« Renvoyer » un versement à reprendre</td></tr>
+      <tr><td><code>/api/admin/communications</code></td><td class="nw">GET<br>POST</td><td>admin (communications.manage)</td><td>Campagnes d'Event Village : liste et création d'un brouillon</td></tr>
+      <tr><td><code>/api/admin/communications/[id]/confirmer</code></td><td class="nw">POST</td><td>admin (communications.manage)</td><td>Envoi d'une campagne d'Event Village, maintenant ou programmé</td></tr>
+      <tr><td><code>/api/admin/communications/[id]/controle</code></td><td class="nw">POST</td><td>admin (communications.manage)</td><td>Pause, reprise ou annulation d’une campagne d’Event Village</td></tr>
+      <tr><td><code>/api/admin/communications/apercu</code></td><td class="nw">POST</td><td>admin (communications.manage)</td><td>Nombre exact de destinataires par canal d’une campagne</td></tr>
+      <tr><td><code>/api/admin/communications/emetteurs</code></td><td class="nw">POST</td><td>admin (communications.manage)</td><td>Ajouter, renommer ou masquer un émetteur des campagnes d'Event Village</td></tr>
+      <tr><td><code>/api/admin/communications/organisateurs</code></td><td class="nw">GET</td><td>admin (communications.manage)</td><td>Campagnes de tous les organisateurs, pour les suivre ou en suspendre une</td></tr>
+      <tr><td><code>/api/admin/communications/quotas</code></td><td class="nw">POST</td><td>admin (communications.manage)</td><td>SMS par mois accordés à un organisateur pour ses campagnes (0 par défaut : pas de SMS)</td></tr>
+      <tr><td><code>/api/admin/communications/reglages</code></td><td class="nw">GET<br>PATCH</td><td>admin (communications.manage)</td><td>Réglages des campagnes (plage d’envoi, coût d’un SMS)</td></tr>
+      <tr><td><code>/api/admin/events</code></td><td class="nw">GET</td><td>admin (events.read)</td><td>Liste des événements pour l'administration (filtres, pagination)</td></tr>
+      <tr><td><code>/api/admin/events/[id]</code></td><td class="nw">GET</td><td>admin (events.read)</td><td>Fiche d’un événement pour l’administration</td></tr>
+      <tr><td><code>/api/admin/events/[id]/cancel</code></td><td class="nw">POST</td><td>admin (events.write)</td><td>Annulation d'un événement par l'administration (acheteurs prévenus et remboursés)</td></tr>
+      <tr><td><code>/api/admin/events/[id]/cash-refunds/[paymentId]</code></td><td class="nw">POST</td><td>admin (refunds.manage)</td><td>Marque remboursé un achat payé en espèces au guichet</td></tr>
+      <tr><td><code>/api/admin/events/[id]/tables</code></td><td class="nw">GET</td><td>admin (events.read)</td><td>Tables d’un événement sur la fiche de l’administration</td></tr>
+      <tr><td><code>/api/admin/events/[id]/transition</code></td><td class="nw">POST</td><td>admin (events.write)</td><td>Changement de statut d'un événement (validation, refus, suspension…)</td></tr>
+      <tr><td><code>/api/admin/finance-settings</code></td><td class="nw">GET<br>PUT</td><td>super-admin + admin (settings.read)</td><td>Réglages financiers de la plateforme (frais, seuils, délais)</td></tr>
+      <tr><td><code>/api/admin/finance/debts</code></td><td class="nw">GET</td><td>admin (payments.read)</td><td>Créances ouvertes (ce que des partenaires ou des parrains doivent encore à Event Village)</td></tr>
+      <tr><td><code>/api/admin/finance/owed</code></td><td class="nw">GET</td><td>admin (payments.read)</td><td>Détail de « Dû aux partenaires » (ou aux parrains)</td></tr>
+      <tr><td><code>/api/admin/finance/payments</code></td><td class="nw">GET</td><td>admin (payments.read)</td><td>Paiements encaissés sur la période, paginés par le serveur</td></tr>
+      <tr><td><code>/api/admin/finance/reconciliation</code></td><td class="nw">GET</td><td>admin (payments.read)</td><td>Rapprochement financier global : encaissements, frais réels SamirPay, versements</td></tr>
+      <tr><td><code>/api/admin/finance/refunds-to-pay</code></td><td class="nw">GET</td><td>admin</td><td>Remboursements demandés et pas encore versés</td></tr>
+      <tr><td><code>/api/admin/finance/summary</code></td><td class="nw">GET</td><td>admin (payments.read)</td><td>Synthèse financière d’une période, en heure de Dakar</td></tr>
+      <tr><td><code>/api/admin/finance/waiting</code></td><td class="nw">GET</td><td>admin</td><td>Bloc « Argent qui attend » de l'accueil de l'administration</td></tr>
+      <tr><td><code>/api/admin/halls</code></td><td class="nw">GET</td><td>admin (halls.validate)</td><td>File de validation des salles</td></tr>
+      <tr><td><code>/api/admin/halls/[id]</code></td><td class="nw">GET</td><td>admin (halls.validate)</td><td>Fiche d'une salle pour la décision (valider, refuser avec motif, suspendre, réactiver)</td></tr>
+      <tr><td><code>/api/admin/halls/[id]/validation</code></td><td class="nw">POST</td><td>admin (halls.validate)</td><td>Décision sur une salle : valider, refuser, suspendre, réactiver</td></tr>
+      <tr><td><code>/api/admin/halls/reservations/[id]/cancel</code></td><td class="nw">POST</td><td>admin (refunds.manage)</td><td>Annulation d'une réservation de salle par Event Village (motif obligatoire)</td></tr>
+      <tr><td><code>/api/admin/legal</code></td><td class="nw">GET<br>PUT<br>POST</td><td>super-admin + admin (settings.read)</td><td>Informations légales et textes légaux (lecture, modification, publication d'une version)</td></tr>
+      <tr><td><code>/api/admin/metrics</code></td><td class="nw">GET</td><td>admin (statistics.read)</td><td>Indicateurs agrégés de la plateforme</td></tr>
+      <tr><td><code>/api/admin/mise-en-avant</code></td><td class="nw">GET</td><td>super-admin</td><td>Forfaits de mise en avant (visibles et masqués)</td></tr>
+      <tr><td><code>/api/admin/mise-en-avant/emplacements</code></td><td class="nw">POST</td><td>super-admin</td><td>Nombre maximum de sorties sponsorisées le même jour (1 à 10)</td></tr>
+      <tr><td><code>/api/admin/mise-en-avant/forfait</code></td><td class="nw">POST</td><td>super-admin</td><td>Ajout ou changement d’un forfait de mise en avant</td></tr>
+      <tr><td><code>/api/admin/mise-en-avant/forfait/retirer</code></td><td class="nw">POST</td><td>super-admin</td><td>Forfait retiré (plus proposé ni affiché)</td></tr>
+      <tr><td><code>/api/admin/mise-en-avant/offrir</code></td><td class="nw">POST</td><td>super-admin</td><td>Mise en avant offerte (sans paiement, durée et motif notés) sur des jours libres</td></tr>
+      <tr><td><code>/api/admin/mise-en-avant/prolonger</code></td><td class="nw">POST</td><td>super-admin</td><td>Prolongation d’une mise en avant après une panne d’affichage (1 à 14 jours)</td></tr>
+      <tr><td><code>/api/admin/notifications</code></td><td class="nw">GET</td><td>admin (notifications.read)</td><td>Journal des notifications (filtres par canal, statut, destinataire)</td></tr>
+      <tr><td><code>/api/admin/notifications/[id]</code></td><td class="nw">GET</td><td>admin (notifications.read)</td><td>Détail d'une notification et de ses tentatives d'envoi</td></tr>
+      <tr><td><code>/api/admin/notifications/[id]/retry</code></td><td class="nw">POST</td><td>admin (notifications.write)</td><td>Relance manuelle d'une notification en échec</td></tr>
+      <tr><td><code>/api/admin/notifications/stats</code></td><td class="nw">GET</td><td>admin (notifications.read)</td><td>Compteurs des envois (dont SMS facultatifs du jour face au plafond)</td></tr>
+      <tr><td><code>/api/admin/orders</code></td><td class="nw">GET</td><td>admin</td><td>Liste des commandes pour l'administration, filtrée et paginée par la base</td></tr>
+      <tr><td><code>/api/admin/orders/[id]</code></td><td class="nw">GET</td><td>admin</td><td>Fiche d'une commande pour l'administration</td></tr>
+      <tr><td><code>/api/admin/orders/[id]/absence</code></td><td class="nw">POST</td><td>admin (refunds.manage)</td><td>Décision après l’absence du client à la remise d’une commande</td></tr>
+      <tr><td><code>/api/admin/orders/[id]/cancel</code></td><td class="nw">POST</td><td>admin (refunds.manage)</td><td>Annulation d'une commande par Event Village, tout rendu au client</td></tr>
+      <tr><td><code>/api/admin/orders/issues/[id]</code></td><td class="nw">POST</td><td>admin (refunds.manage)</td><td>Traitement d'un signalement sur une commande</td></tr>
+      <tr><td><code>/api/admin/orders/stats</code></td><td class="nw">GET</td><td>admin (payments.read)</td><td>Statistiques des commandes de toute la plateforme</td></tr>
+      <tr><td><code>/api/admin/orders/stats/export</code></td><td class="nw">GET</td><td>admin (payments.read)</td><td>Relevé de la période en fichier tableur (.xlsx), avec la feuille des établissements</td></tr>
+      <tr><td><code>/api/admin/orders/stats/partenaires</code></td><td class="nw">GET</td><td>admin (payments.read)</td><td>Recherche d’une partenaire pour filtrer les statistiques des commandes</td></tr>
+      <tr><td><code>/api/admin/partners</code></td><td class="nw">GET</td><td>admin (partners.read)</td><td>Liste des partenaires avec leurs activités</td></tr>
+      <tr><td><code>/api/admin/partners/[id]/status</code></td><td class="nw">PATCH</td><td>admin</td><td>Validation, refus, suspension ou réactivation d'un partenaire</td></tr>
+      <tr><td><code>/api/admin/permissions</code></td><td class="nw">GET<br>POST</td><td>super-admin</td><td>Permissions d’un administrateur, ou liste des permissions disponibles</td></tr>
+      <tr><td><code>/api/admin/products/[id]/regulation</code></td><td class="nw">POST</td><td>admin (partners.validate)</td><td>Marque un produit comme réglementé (exposé, jamais vendu en ligne) ou non</td></tr>
+      <tr><td><code>/api/admin/products/[id]/review</code></td><td class="nw">POST</td><td>admin (partners.validate)</td><td>Met un produit « à vérifier »</td></tr>
+      <tr><td><code>/api/admin/products/keywords</code></td><td class="nw">PUT</td><td>super-admin</td><td>Liste des mots qui mettent un produit « à vérifier »</td></tr>
+      <tr><td><code>/api/admin/products/review</code></td><td class="nw">GET</td><td>admin (partners.validate)</td><td>« Produits à vérifier » : file de modération des produits</td></tr>
+      <tr><td><code>/api/admin/promotions</code></td><td class="nw">GET<br>PATCH</td><td>admin (events.read, events.write)</td><td>Demandes de mise en avant</td></tr>
+      <tr><td><code>/api/admin/referral/config</code></td><td class="nw">GET</td><td>admin (referrals.manage)</td><td>Grille du parrainage telle qu’elle est en base</td></tr>
+      <tr><td><code>/api/admin/refunds</code></td><td class="nw">GET</td><td>admin (refunds.manage)</td><td>« Versements à reprendre »</td></tr>
+      <tr><td><code>/api/admin/reports</code></td><td class="nw">GET<br>PATCH</td><td>admin</td><td>Signalements des fiches que l’administrateur modère</td></tr>
+      <tr><td><code>/api/admin/reviews</code></td><td class="nw">GET</td><td>admin</td><td>Les 100 derniers avis, visibles et masqués</td></tr>
+      <tr><td><code>/api/admin/reviews/[id]</code></td><td class="nw">PATCH</td><td>admin</td><td>Masque un avis (motif obligatoire, journalisé) ou le remet</td></tr>
+      <tr><td><code>/api/admin/security/backup-codes</code></td><td class="nw">GET<br>POST</td><td>admin</td><td>Codes de secours restants du super-administrateur connecté</td></tr>
+      <tr><td><code>/api/admin/security/phone/confirm</code></td><td class="nw">POST</td><td>admin</td><td>Le super-administrateur confirme son nouveau numéro par le code reçu</td></tr>
+      <tr><td><code>/api/admin/security/phone/start</code></td><td class="nw">POST</td><td>admin</td><td>Le super-administrateur change son propre numéro (« J’ai perdu mon téléphone »)</td></tr>
+      <tr><td><code>/api/admin/services</code></td><td class="nw">GET<br>PATCH</td><td>admin (events.read, events.write)</td><td>Supervision des catalogues et réservations des services</td></tr>
+      <tr><td><code>/api/admin/step-up</code></td><td class="nw">GET<br>POST</td><td>admin</td><td>État de la session d'administration, pour la fenêtre de l'administration</td></tr>
+      <tr><td><code>/api/admin/step-up/recovery</code></td><td class="nw">POST</td><td>admin</td><td>Code de secours à la place du code SMS administrateur</td></tr>
+      <tr><td><code>/api/admin/step-up/sms</code></td><td class="nw">POST</td><td>admin</td><td>Envoi puis vérification du code administrateur par SMS (6 chiffres, 10 minutes)</td></tr>
+      <tr><td><code>/api/admin/subscriptions</code></td><td class="nw">GET</td><td>super-admin</td><td>Offres d’abonnement (visibles et masquées)</td></tr>
+      <tr><td><code>/api/admin/subscriptions/grant</code></td><td class="nw">POST</td><td>super-admin</td><td>Période offerte à une fiche validée (partenaire fondatrice ou geste)</td></tr>
+      <tr><td><code>/api/admin/subscriptions/media-limits</code></td><td class="nw">GET<br>PATCH</td><td>super-admin</td><td>Photos et vidéos permises par chacune des trois offres</td></tr>
+      <tr><td><code>/api/admin/subscriptions/plans/[id]</code></td><td class="nw">PATCH</td><td>super-admin</td><td>Modifier une offre d’abonnement (nom, prix, avantages, limites, visibilité)</td></tr>
+      <tr><td><code>/api/admin/subscriptions/public-offers</code></td><td class="nw">PATCH</td><td>super-admin</td><td>« Page publique des offres visible » (/offres)</td></tr>
+      <tr><td><code>/api/admin/subscriptions/required</code></td><td class="nw">PATCH</td><td>super-admin</td><td>Interrupteur « Abonnement obligatoire », coupé par défaut</td></tr>
+      <tr><td><code>/api/admin/subscriptions/trial</code></td><td class="nw">PATCH</td><td>super-admin</td><td>Durée de l'essai gratuit, par défaut ou pour une fiche précise</td></tr>
+      <tr><td><code>/api/admin/tables/reservations/[id]/cancel</code></td><td class="nw">POST</td><td>admin (refunds.manage)</td><td>Annulation d'une réservation de table par Event Village (motif obligatoire)</td></tr>
+      <tr><td><code>/api/admin/todo</code></td><td class="nw">GET</td><td>admin</td><td>« À faire aujourd'hui », en tête de l'accueil de l'administration</td></tr>
+      <tr><td><code>/api/admin/users</code></td><td class="nw">GET<br>POST<br>PATCH<br>DELETE</td><td>admin (users.read, users.write)</td><td>Liste des utilisateurs ; les rôles d’administration passent par « Changer le rôle »</td></tr>
+      <tr><td><code>/api/admin/users/[id]/anonymize</code></td><td class="nw">POST<br>DELETE</td><td>admin (users.write)</td><td>Anonymisation d’un compte (données personnelles effacées)</td></tr>
+      <tr><td><code>/api/admin/users/[id]/phone/confirm</code></td><td class="nw">POST</td><td>admin</td><td>Confirme le nouveau numéro d'un administrateur par le code reçu</td></tr>
+      <tr><td><code>/api/admin/users/[id]/phone/start</code></td><td class="nw">POST</td><td>admin</td><td>Le super-administrateur change le numéro d’un administrateur</td></tr>
+      <tr><td><code>/api/admin/users/[id]/role</code></td><td class="nw">POST</td><td>admin</td><td>Changer le rôle d’un compte (super-administrateur seulement)</td></tr>
+      <tr><td><code>/api/admin/users/activation</code></td><td class="nw">POST</td><td>admin (users.write)</td><td>Renvoie le lien d'activation (24 h) d'un compte créé par un administrateur</td></tr>
+      <tr><td><code>/api/admin/venues</code></td><td class="nw">GET</td><td>admin (halls.validate)</td><td>File de validation des établissements (restaurants, bars, espaces)</td></tr>
+      <tr><td><code>/api/admin/venues/[id]</code></td><td class="nw">GET</td><td>admin (halls.validate)</td><td>Fiche de décision d'un établissement (valider, refuser avec motif, suspendre, réactiver)</td></tr>
+      <tr><td><code>/api/admin/venues/[id]/validation</code></td><td class="nw">POST</td><td>admin (halls.validate)</td><td>Décision sur un établissement : valider, refuser, suspendre, réactiver</td></tr>
+  </tbody>
+</table>
+<h3>Tâches planifiées (11)</h3>
+<table class="compact api">
+  <thead><tr><th>Chemin</th><th class="nw">Méthode</th><th>Accès</th><th>Rôle</th></tr></thead>
+  <tbody>
+      <tr><td><code>/api/cron/events-finish</code></td><td class="nw">GET<br>POST</td><td>CRON_SECRET</td><td>Passe à « Terminé » les événements dont la fin est passée</td></tr>
+      <tr><td><code>/api/cron/moratoriums</code></td><td class="nw">GET<br>POST</td><td>CRON_SECRET</td><td>Moratoires des réservations de salle</td></tr>
+      <tr><td><code>/api/cron/notifications-dispatch</code></td><td class="nw">GET<br>POST</td><td>CRON_SECRET</td><td>Envoyeur de la boîte d’envoi (SMS, e-mail, push, cloche)</td></tr>
+      <tr><td><code>/api/cron/orders</code></td><td class="nw">GET<br>POST</td><td>CRON_SECRET</td><td>Commandes : annulations, retraits non faits, coordonnées masquées, rappels</td></tr>
+      <tr><td><code>/api/cron/payments-reconcile</code></td><td class="nw">GET<br>POST</td><td>CRON_SECRET</td><td>Rapprochement des paiements en attente avec SamirPay</td></tr>
+      <tr><td><code>/api/cron/referral-commissions</code></td><td class="nw">GET<br>POST</td><td>CRON_SECRET</td><td>Commissions échues : « en attente » vers « disponible »</td></tr>
+      <tr><td><code>/api/cron/reminders</code></td><td class="nw">GET<br>POST</td><td>CRON_SECRET</td><td>Crée les rappels dus dans la boîte d’envoi (fenêtre de 15 min)</td></tr>
+      <tr><td><code>/api/cron/retention</code></td><td class="nw">GET<br>POST</td><td>CRON_SECRET</td><td>Purges des durées de conservation (politique de confidentialité, partie 6)</td></tr>
+      <tr><td><code>/api/cron/stock-reservations</code></td><td class="nw">GET<br>POST</td><td>CRON_SECRET</td><td>Purge des réservations de stock échues</td></tr>
+      <tr><td><code>/api/cron/tables</code></td><td class="nw">GET<br>POST</td><td>CRON_SECRET</td><td>Réservations de table : expirations, absences, rappels</td></tr>
+      <tr><td><code>/api/cron/ticket-transfers</code></td><td class="nw">GET<br>POST</td><td>CRON_SECRET</td><td>Expiration des transferts non acceptés sous 48 h</td></tr>
+  </tbody>
+</table>
+<h3>Divers (2)</h3>
+<table class="compact api">
+  <thead><tr><th>Chemin</th><th class="nw">Méthode</th><th>Accès</th><th>Rôle</th></tr></thead>
+  <tbody>
+      <tr><td><code>/api/csp-report</code></td><td class="nw">POST</td><td>public</td><td>Reçoit les rapports de la politique de sécurité du contenu (mode rapport seulement)</td></tr>
+      <tr><td><code>/api/reports</code></td><td class="nw">POST</td><td>session</td><td>Signaler une fiche (événement, salle, établissement, plat)</td></tr>
+  </tbody>
+</table>
+
+<h2>Annexe B — Pages</h2>
+<p>Les 140 pages de l’application (<code>app/**/page.tsx</code>), par espace. Les segments entre crochets sont
+variables (<code>[id]</code> : identifiant). <code>/vitrine-design</code> n’existe que pour les captures de la CI
+(<code>EV_VITRINE_DESIGN=1</code>, posée par le lanceur de l’e2e) : partout ailleurs, page introuvable. <code>/s</code>
+est le lien « STOP » des SMS facultatifs (redirige vers les préférences).</p>
+<table class="compact">
+  <thead><tr><th class="nw">Espace</th><th>Pages</th></tr></thead>
+  <tbody>
+    <tr><td class="nw"><strong>Public</strong> (10)</td><td><code>/</code>, <code>/aide</code>, <code>/d/[code]</code>, <code>/events/[id]</code>, <code>/explore</code>, <code>/explore/prestataires</code>, <code>/hors-ligne</code>, <code>/offres</code>, <code>/p/[nom]</code>, <code>/signaler</code></td></tr>
+    <tr><td class="nw"><strong>Compte</strong> (16)</td><td><code>/activation</code>, <code>/forgot-password</code>, <code>/invitations</code>, <code>/login</code>, <code>/notifications</code>, <code>/profile</code>, <code>/profile/favoris</code>, <code>/profile/notifications</code>, <code>/profile/payments</code>, <code>/profile/soirees</code>, <code>/register</code>, <code>/reset-password</code>, <code>/s</code>, <code>/verify-email</code>, <code>/wallet</code>, <code>/wallet/retraits/[id]</code></td></tr>
+    <tr><td class="nw"><strong>Achat et billets</strong> (7)</td><td><code>/avis/[ticketId]</code>, <code>/billet/hors-ligne</code>, <code>/paiement/[id]</code>, <code>/recu/[id]</code>, <code>/tickets</code>, <code>/tickets/[id]</code>, <code>/tickets/claim/[token]</code></td></tr>
+    <tr><td class="nw"><strong>Salles, tables et commandes</strong> (13)</td><td><code>/halls</code>, <code>/halls/[id]</code>, <code>/halls/reservations</code>, <code>/halls/reservations/[id]</code>, <code>/orders</code>, <code>/orders/[id]</code>, <code>/restaurants/[id]/menu</code>, <code>/restaurants/[id]/tables</code>, <code>/t/[code]</code>, <code>/tables</code>, <code>/tables/[id]</code>, <code>/tables/reservations</code>, <code>/tables/reservations/[id]</code></td></tr>
+    <tr><td class="nw"><strong>Contrôleur</strong> (5)</td><td><code>/controller/porte/[id]</code>, <code>/controller/profile</code>, <code>/controller/scanner</code>, <code>/controller/setup</code>, <code>/scan</code></td></tr>
+    <tr><td class="nw"><strong>Livreur</strong> (4)</td><td><code>/courier/invitations</code>, <code>/courier/invitations/[id]</code>, <code>/courier/orders</code>, <code>/courier/orders/[id]</code></td></tr>
+    <tr><td class="nw"><strong>Espace partenaire</strong> (46)</td><td><code>/partner</code>, <code>/partner/calendar</code>, <code>/partner/campagnes</code>, <code>/partner/dashboard</code>, <code>/partner/events</code>, <code>/partner/events/[id]</code>, <code>/partner/events/[id]/caisse</code>, <code>/partner/events/[id]/edit</code>, <code>/partner/events/[id]/porte</code>, <code>/partner/events/[id]/team</code>, <code>/partner/events/new</code>, <code>/partner/finance</code>, <code>/partner/finance/retraits/[id]</code>, <code>/partner/halls</code>, <code>/partner/halls/[id]</code>, <code>/partner/halls/[id]/edit</code>, <code>/partner/halls/new</code>, <code>/partner/halls/recettes</code>, <code>/partner/halls/reservations</code>, <code>/partner/halls/reservations/[id]</code>, <code>/partner/mise-en-avant</code>, <code>/partner/mise-en-avant/[id]</code>, <code>/partner/orders</code>, <code>/partner/orders/[id]</code>, <code>/partner/orders/livreurs</code>, <code>/partner/orders/stats</code>, <code>/partner/page-publique</code>, <code>/partner/products</code>, <code>/partner/products/[id]</code>, <code>/partner/products/new</code>, <code>/partner/products/vente</code>, <code>/partner/profile</code>, <code>/partner/register</code>, <code>/partner/scan</code>, <code>/partner/stats</code>, <code>/partner/subscription</code>, <code>/partner/tables</code>, <code>/partner/tables/[venueId]</code>, <code>/partner/tables/edition/[venueId]</code>, <code>/partner/tables/edition/[venueId]/fermetures</code>, <code>/partner/tables/edition/[venueId]/plan</code>, <code>/partner/tables/edition/nouveau</code>, <code>/partner/tables/recettes</code>, <code>/partner/tables/reservations/[id]</code>, <code>/partner/team</code>, <code>/pro/ouvrir</code></td></tr>
+    <tr><td class="nw"><strong>Administration</strong> (29)</td><td><code>/admin</code>, <code>/admin/a-la-une</code>, <code>/admin/abonnements</code>, <code>/admin/audit</code>, <code>/admin/avis</code>, <code>/admin/communications</code>, <code>/admin/dashboard</code>, <code>/admin/events</code>, <code>/admin/events/[id]</code>, <code>/admin/finance</code>, <code>/admin/finance-settings</code>, <code>/admin/halls</code>, <code>/admin/halls/[id]</code>, <code>/admin/informations-legales</code>, <code>/admin/mes-droits</code>, <code>/admin/mise-en-avant</code>, <code>/admin/notifications</code>, <code>/admin/notifications/[id]</code>, <code>/admin/orders</code>, <code>/admin/orders/[id]</code>, <code>/admin/orders/stats</code>, <code>/admin/products</code>, <code>/admin/referral</code>, <code>/admin/securite</code>, <code>/admin/services</code>, <code>/admin/signalements</code>, <code>/admin/users</code>, <code>/admin/venues</code>, <code>/admin/venues/[id]</code></td></tr>
+    <tr><td class="nw"><strong>Textes légaux</strong> (9)</td><td><code>/conditions</code>, <code>/conditions/versions</code>, <code>/conditions/versions/[version]</code>, <code>/confidentialite</code>, <code>/confidentialite/versions</code>, <code>/confidentialite/versions/[version]</code>, <code>/mentions-legales</code>, <code>/mentions-legales/versions</code>, <code>/mentions-legales/versions/[version]</code></td></tr>
+    <tr><td class="nw"><strong>Technique</strong> (1)</td><td><code>/vitrine-design</code></td></tr>
+  </tbody>
+</table>
+
+<h2>Annexe C — Glossaire</h2>
+<h3>Sigles</h3>
+<table class="compact">
+  <thead><tr><th class="nw">Sigle</th><th>Signification</th><th class="nw">Sigle</th><th>Signification</th></tr></thead>
+  <tbody>
+    <tr><td class="nw"><strong>API</strong></td><td>interface de programmation : les adresses <code>/api/*</code> du serveur</td><td class="nw"><strong>JWT</strong></td><td>jeton signé de session de Supabase Auth</td></tr>
+    <tr><td class="nw"><strong>APNs</strong></td><td>service de notifications d’Apple (application iOS)</td><td class="nw"><strong>LCP</strong></td><td>temps d’affichage du plus grand élément visible</td></tr>
+    <tr><td class="nw"><strong>CDN</strong></td><td>réseau de diffusion de contenu (cache placé devant le site)</td><td class="nw"><strong>NINEA</strong></td><td>numéro d’identification des entreprises au Sénégal</td></tr>
+    <tr><td class="nw"><strong>CDP</strong></td><td>protocole de pilotage de Chromium (mesures automatiques)</td><td class="nw"><strong>OTP</strong></td><td>code à usage unique envoyé par SMS</td></tr>
+    <tr><td class="nw"><strong>CI</strong></td><td>intégration continue : contrôles automatiques de GitHub Actions</td><td class="nw"><strong>PDF</strong></td><td>format de document imprimable</td></tr>
+    <tr><td class="nw"><strong>CLI</strong></td><td>outil en ligne de commande (ici : CLI Supabase 3.4.0)</td><td class="nw"><strong>PITR</strong></td><td>restauration de la base à un instant donné</td></tr>
+    <tr><td class="nw"><strong>CLS</strong></td><td>stabilité visuelle : somme des sauts de mise en page</td><td class="nw"><strong>PWA</strong></td><td>application web installable</td></tr>
+    <tr><td class="nw"><strong>CSP</strong></td><td>politique de sécurité du contenu (en-tête HTTP)</td><td class="nw"><strong>QR</strong></td><td>code-barres carré</td></tr>
+    <tr><td class="nw"><strong>DKIM</strong></td><td>signature des e-mails par le domaine expéditeur</td><td class="nw"><strong>RCCM</strong></td><td>registre du commerce et du crédit mobilier</td></tr>
+    <tr><td class="nw"><strong>DMARC</strong></td><td>politique du domaine pour les e-mails non authentifiés</td><td class="nw"><strong>RLS</strong></td><td>sécurité par lignes de PostgreSQL</td></tr>
+    <tr><td class="nw"><strong>DNS</strong></td><td>système des noms de domaine</td><td class="nw"><strong>RPC</strong></td><td>appel d’une fonction SQL par l’API de Supabase</td></tr>
+    <tr><td class="nw"><strong>E.164</strong></td><td>format international des numéros (indicatif du pays puis numéro)</td><td class="nw"><strong>SMS</strong></td><td>message texte de téléphone</td></tr>
+    <tr><td class="nw"><strong>e2e</strong></td><td>tests de bout en bout dans un vrai navigateur</td><td class="nw"><strong>SPF</strong></td><td>liste des serveurs autorisés à envoyer pour un domaine</td></tr>
+    <tr><td class="nw"><strong>F CFA</strong></td><td>franc CFA, monnaie de tous les montants</td><td class="nw"><strong>SSRF</strong></td><td>attaque qui fait appeler par le serveur une adresse interne</td></tr>
+    <tr><td class="nw"><strong>FCM</strong></td><td>Firebase Cloud Messaging, notifications Android</td><td class="nw"><strong>TOTP</strong></td><td>code qui change avec le temps (QR dynamique des billets, 20 s)</td></tr>
+    <tr><td class="nw"><strong>GSM-7</strong></td><td>alphabet de base des SMS : 160 caractères par message</td><td class="nw"><strong>UCS-2</strong></td><td>codage des SMS avec accents hors GSM-7 : 70 caractères</td></tr>
+    <tr><td class="nw"><strong>HMAC</strong></td><td>empreinte à clé secrète (codes OTP, jetons)</td><td class="nw"><strong>UTC</strong></td><td>temps universel ; heure de Dakar toute l’année</td></tr>
+    <tr><td class="nw"><strong>HSTS</strong></td><td>en-tête qui impose le HTTPS au navigateur</td><td class="nw"><strong>UUID</strong></td><td>identifiant unique de 128 bits</td></tr>
+    <tr><td class="nw"><strong>HTTPS</strong></td><td>protocole web chiffré</td><td class="nw"><strong>VAPID</strong></td><td>clés qui identifient le serveur auprès des services push</td></tr>
+  </tbody>
+</table>
+<h3>Termes du métier</h3>
+<p class="petit">Un seul nom pour chaque chose : <code>docs/glossaire.md</code> fait foi pour les textes des écrans.</p>
+<table class="compact">
+  <thead><tr><th class="nw">Terme</th><th>Sens</th></tr></thead>
+  <tbody>
+    <tr><td class="nw"><strong>client</strong></td><td>personne qui achète ou reçoit des billets, réserve ou commande</td></tr>
+    <tr><td class="nw"><strong>partenaire</strong></td><td>compte professionnel qui vend (événements, salles, tables, repas) ; vu du public : « organisateur »</td></tr>
+    <tr><td class="nw"><strong>contrôleur</strong></td><td>personne qui scanne les billets et tient une caisse au guichet</td></tr>
+    <tr><td class="nw"><strong>livreur</strong></td><td>membre de l’équipe d’un établissement qui remet les commandes</td></tr>
+    <tr><td class="nw"><strong>administrateur, super-administrateur</strong></td><td>équipe Event Village ; le super-administrateur seul crée des administrateurs et change les réglages</td></tr>
+    <tr><td class="nw"><strong>catégorie</strong></td><td>lot de places d’un même prix dans un événement</td></tr>
+    <tr><td class="nw"><strong>jauge</strong></td><td>nombre total de places d’un événement</td></tr>
+    <tr><td class="nw"><strong>invitation</strong></td><td>billet offert par le partenaire, envoyé à un numéro</td></tr>
+    <tr><td class="nw"><strong>transfert</strong></td><td>envoi d’un billet par son détenteur à un autre numéro</td></tr>
+    <tr><td class="nw"><strong>zone, porte</strong></td><td>espace de l’événement et point de contrôle qui y donne accès</td></tr>
+    <tr><td class="nw"><strong>composter</strong></td><td>valider un billet à une porte d’entrée : il devient « Utilisé »</td></tr>
+    <tr><td class="nw"><strong>caisse, Z de caisse</strong></td><td>session de vente au guichet d’un contrôleur ; sa clôture chiffrée</td></tr>
+    <tr><td class="nw"><strong>PIN régisseur</strong></td><td>code de l’organisateur qui autorise certains gestes au guichet</td></tr>
+    <tr><td class="nw"><strong>codes hors ligne</strong></td><td>codes du billet gardés sur le téléphone (48 h) pour entrer sans réseau</td></tr>
+    <tr><td class="nw"><strong>grand livre</strong></td><td>journal comptable inaltérable de toutes les écritures d’argent (<code>finance_ledger</code>)</td></tr>
+    <tr><td class="nw"><strong>rapprochement</strong></td><td>interrogation de SamirPay pour confirmer les paiements sans webhook</td></tr>
+    <tr><td class="nw"><strong>versement à reprendre</strong></td><td>remboursement ou retrait bloqué ou incertain, à traiter par un administrateur</td></tr>
+    <tr><td class="nw"><strong>boîte d’envoi</strong></td><td>file de toutes les notifications (<code>notification_outbox</code>)</td></tr>
+    <tr><td class="nw"><strong>cloche</strong></td><td>notification dans l’application</td></tr>
+    <tr><td class="nw"><strong>interrupteur</strong></td><td>réglage qui ouvre ou ferme un service (salles, tables, commandes)</td></tr>
+    <tr><td class="nw"><strong>mise en avant</strong></td><td>placement payant d’un événement à la une</td></tr>
+    <tr><td class="nw"><strong>manifeste</strong></td><td>liste des migrations fusionnées et de leur empreinte, jamais modifiées</td></tr>
+    <tr><td class="nw"><strong>lot</strong></td><td>unité de livraison du développement, avec son rapport et sa contre-vérification</td></tr>
+  </tbody>
+</table>
+
+<h2>Annexe D — Contacts</h2>
+<p>Le dépôt ne contient aucun contact nominatif. À compléter avec l’équipe Event Village avant la remise du document ;
+ne jamais y écrire de mot de passe ni de clé.</p>
+<table class="compact">
+  <thead><tr><th>Rôle</th><th>Nom et organisation</th><th>Moyen de contact</th></tr></thead>
+  <tbody>
+    <tr><td>Équipe Event Village (produit, décisions)</td><td class="a-confirmer">à compléter</td><td class="a-confirmer">à compléter</td></tr>
+    <tr><td>Responsable technique / développement</td><td class="a-confirmer">à compléter</td><td class="a-confirmer">à compléter</td></tr>
+    <tr><td>Hébergeur : exploitation et astreinte</td><td class="a-confirmer">à compléter</td><td class="a-confirmer">à compléter</td></tr>
+    <tr><td>Supabase : propriétaire du compte et du projet</td><td class="a-confirmer">à compléter</td><td class="a-confirmer">à compléter</td></tr>
+    <tr><td>SamirPay : support partenaires</td><td class="a-confirmer">à compléter</td><td class="a-confirmer">à compléter</td></tr>
+    <tr><td>MTarget : support SMS</td><td class="a-confirmer">à compléter</td><td class="a-confirmer">à compléter</td></tr>
+    <tr><td>Resend : propriétaire du compte</td><td class="a-confirmer">à compléter</td><td class="a-confirmer">à compléter</td></tr>
+    <tr><td>Stadia Maps : propriétaire du compte</td><td class="a-confirmer">à compléter</td><td class="a-confirmer">à compléter</td></tr>
+    <tr><td>Gestionnaire du domaine et des DNS</td><td class="a-confirmer">à compléter</td><td class="a-confirmer">à compléter</td></tr>
+    <tr><td>Juriste (textes légaux)</td><td class="a-confirmer">à compléter</td><td class="a-confirmer">à compléter</td></tr>
+    <tr><td>Délégué ou référent données personnelles</td><td class="a-confirmer">à compléter</td><td class="a-confirmer">à compléter</td></tr>
+  </tbody>
+</table>

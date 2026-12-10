@@ -1,0 +1,123 @@
+<h1>Base de données</h1>
+
+<p>La base est un PostgreSQL 17 hébergé par Supabase. Son schéma vient <strong>uniquement</strong> des 323 migrations de
+<code>supabase/migrations/</code> : aucune table, fonction ni politique ne se crée à la main dans l'éditeur SQL
+(<code>docs/passation/02-base-de-production.md</code> § 1). Les chiffres de ce chapitre sont relevés dans les migrations
+au commit <code>a8e4d1e19</code>.</p>
+
+<h2>Schémas</h2>
+<table>
+  <thead><tr><th>Schéma</th><th>Contenu</th><th>Exposé par l'API REST de Supabase ?</th></tr></thead>
+  <tbody>
+    <tr><td><code>public</code></td><td>131 tables métier, les fonctions appelées par l'application (RPC), les aides des règles RLS.</td><td>oui (avec RLS sur chaque table)</td></tr>
+    <tr><td><code>private</code></td><td>5 tables de clés et de codes (clé de connexion, codes de remise des commandes chiffrés, clé d'arrêt des campagnes) et environ 150 fonctions internes : jamais joignables par les rôles de l'API.</td><td><strong>non</strong></td></tr>
+    <tr><td><code>securite</code></td><td>une seule fonction, <code>securite.db_pre_request()</code>, appelée par l'API REST avant chaque requête : le jeton d'une
+session fermée (déconnexion, « Déconnecter tous mes appareils ») est refusé (401) sans attendre son échéance (migration
+<code>20261121000001</code>).</td><td><strong>non</strong></td></tr>
+    <tr><td><code>auth</code>, <code>storage</code>, <code>cron</code>, <code>net</code>, <code>vault</code></td><td>schémas gérés par Supabase (comptes, fichiers, tâches, appels HTTP, secrets). Des déclencheurs de garde des migrations protègent <code>auth.users</code>.</td><td><strong>non</strong> — ne jamais ajouter <code>net</code> ni <code>private</code> aux schémas exposés</td></tr>
+  </tbody>
+</table>
+<p>Réglage à vérifier dans le tableau de bord : <strong>Settings > API > Exposed schemas</strong> = <code>public</code> et
+<code>graphql_public</code> seulement.</p>
+
+<h2>Tables par domaine</h2>
+<table class="compact">
+  <thead><tr><th style="width:30mm">Domaine</th><th>Tables (schéma <code>public</code> sauf mention <code>private.</code>)</th></tr></thead>
+  <tbody>
+    <tr><td>Comptes et connexion</td><td><code>users</code>, <code>user_roles</code>, <code>account_activations</code>, <code>account_recovery_grants</code>, <code>auth_login_attempts</code>, <code>auth_write_permits</code>, <code>otp_codes</code>, <code>password_confirmations</code>, <code>password_reset_links</code>, <code>email_verifications</code>, <code>quota_counters</code>, <code>private.auth_login_key</code></td></tr>
+    <tr><td>Administration</td><td><code>admin_permissions</code>, <code>admin_devices</code>, <code>admin_session_codes</code>, <code>admin_step_up_codes</code>, <code>admin_session_activity</code>, <code>admin_backup_codes</code>, <code>admin_phone_changes</code>, <code>admin_signals</code></td></tr>
+    <tr><td>Partenaires et pages publiques</td><td><code>partners</code>, <code>partner_activities</code>, <code>partner_document_uploads</code>, <code>partner_media</code>, <code>partner_media_limits</code>, <code>partner_slug_history</code>, <code>partner_suspension_cascades</code></td></tr>
+    <tr><td>Événements</td><td><code>events</code>, <code>event_status_history</code>, <code>event_status_transitions</code>, <code>event_cancellations</code>, <code>event_start_changes</code>, <code>event_city_changes</code>, <code>event_place_notices</code>, <code>event_zones</code>, <code>event_gates</code>, <code>zone_categories</code>, <code>event_favorites</code>, <code>favorite_reminders</code>, <code>home_featured</code>, <code>poster_styles</code>, <code>public_event_state</code>, <code>place_search_cache</code>, <code>place_search_throttle</code></td></tr>
+    <tr><td>Billets et contrôle d'accès</td><td><code>ticket_categories</code>, <code>tickets</code>, <code>ticket_scans</code>, <code>ticket_transfers</code>, <code>ticket_secret_versions</code>, <code>ticket_offline_downloads</code>, <code>stock_reservations</code>, <code>public_category_stock</code>, <code>event_controllers</code>, <code>partner_controllers</code>, <code>controller_invitations</code>, <code>controller_shifts</code>, <code>event_regisseur_pins</code>, <code>scan_incidents</code>, <code>participant_exports</code></td></tr>
+    <tr><td>Paiements, grand livre, réglages</td><td><code>payments</code>, <code>payment_webhook_events</code>, <code>refunds</code>, <code>cashouts</code>, <code>withdrawals</code>, <code>finance_ledger</code>, <code>finance_debts</code>, <code>event_cash_refund_marks</code>, <code>refund_overdue_alerts</code>, <code>samirpay_balance_reads</code>, <code>platform_settings</code>, <code>platform_settings_history</code></td></tr>
+    <tr><td>Salles</td><td><code>halls</code>, <code>hall_reservations</code></td></tr>
+    <tr><td>Établissements et tables</td><td><code>venues</code>, <code>venue_opening_hours</code>, <code>venue_closures</code>, <code>restaurant_zones</code>, <code>restaurant_tables</code>, <code>table_reservations</code>, <code>event_tables</code>, <code>event_table_plans</code>, <code>event_table_bookings</code></td></tr>
+    <tr><td>Commandes</td><td><code>products</code>, <code>product_categories</code>, <code>product_options</code>, <code>product_daily_portions</code>, <code>orders</code>, <code>order_items</code>, <code>order_state_history</code>, <code>order_delivery_zones</code>, <code>order_issues</code>, <code>order_closure_keeps</code>, <code>partner_couriers</code>, <code>private.order_codes</code>, <code>private.order_code_key</code>, <code>private.order_code_enc_key</code></td></tr>
+    <tr><td>Parrainage</td><td><code>referral_config</code>, <code>referral_relationships</code>, <code>referral_code_aliases</code>, <code>referral_commissions</code>, <code>referral_commission_payouts</code></td></tr>
+    <tr><td>Abonnements</td><td><code>subscription_plans</code>, <code>subscription_plan_changes</code>, <code>partner_subscriptions</code>, <code>subscription_settings</code>, <code>subscription_trial_grants</code>, <code>subscription_reminders</code></td></tr>
+    <tr><td>Mise en avant</td><td><code>promotion_plans</code>, <code>promotion_orders</code>, <code>promotion_days</code>, <code>promotion_settings</code>, <code>promotion_reminders</code>, <code>promotion_admin_actions</code>, <code>sponsored_promotions</code></td></tr>
+    <tr><td>Avis</td><td><code>partner_reviews</code></td></tr>
+    <tr><td>Notifications</td><td><code>notifications</code> (cloche), <code>notification_outbox</code> (boîte d'envoi), <code>notification_types</code> (registre), <code>notification_preferences</code>, <code>push_subscriptions</code></td></tr>
+    <tr><td>Campagnes</td><td><code>campaigns</code>, <code>campaign_settings</code>, <code>campaign_senders</code>, <code>campaign_recipients</code>, <code>campaign_stop_codes</code>, <code>campaign_stop_events</code>, <code>campaign_partner_blocks</code>, <code>campaign_partner_quotas</code>, <code>private.campaign_stop_key</code></td></tr>
+    <tr><td>Journal, légal, signalements, conservation</td><td><code>audit_logs</code>, <code>legal_documents</code>, <code>legal_settings</code>, <code>legal_settings_history</code>, <code>legal_acceptances</code>, <code>content_reports</code>, <code>retention_purge_runs</code></td></tr>
+  </tbody>
+  <caption>136 tables au total (131 dans <code>public</code>, 5 dans <code>private</code>). Tables « d'argent », dont toute écriture est encadrée par les règles du dépôt : voir § 5.5.</caption>
+</table>
+
+<h2>Sécurité par lignes et fonctions réservées</h2>
+<ul>
+  <li><strong>RLS (row level security, sécurité par lignes) activée sur toutes les tables de <code>public</code></strong> :
+    chaque ligne n'est lisible que si une politique l'autorise pour le compte de la requête. Les rôles de l'API sont
+    <code>anon</code> (visiteur), <code>authenticated</code> (compte connecté) et <code>service_role</code> (serveur).</li>
+  <li>Les <strong>écritures par l'API REST sont fermées</strong> aux rôles <code>anon</code> et <code>authenticated</code> sur
+    les tables métier : toute écriture passe par une route du serveur, qui appelle une fonction SQL avec la clé service.
+    Aucune politique d'insertion ne subsiste sur <code>tickets</code> ni <code>payments</code>.</li>
+  <li><strong>Fonctions</strong> : le droit d'exécution est retiré par défaut à <code>PUBLIC</code>, <code>anon</code> et
+    <code>authenticated</code> ; seules une liste blanche d'aides des politiques RLS (fonctions stables, sans effet) leur
+    reste ouverte. Les fonctions métier (paiement, stock, scan, rôles, finance) ne sont exécutables que par
+    <code>service_role</code>. Toute fonction <code>SECURITY DEFINER</code> fixe son <code>search_path</code>.</li>
+  <li><strong>Déclencheurs de garde</strong> : par exemple <code>auth_users_guard_writes</code> sur <code>auth.users</code>
+    (aucun changement de mot de passe ni lien d'e-mail sans un permis à usage unique délivré par une route), gel du grand
+    livre (<code>trg_finance_ledger_frozen</code> : ni modification ni suppression d'une écriture), journal d'audit sans
+    écriture pour les rôles de l'API.</li>
+  <li>La clé <code>SUPABASE_SERVICE_ROLE_KEY</code> contourne la RLS : elle ne quitte jamais le serveur (lue seulement par
+    <code>lib/env.ts</code> et <code>lib/supabase/server.ts</code>), jamais en variable <code>NEXT_PUBLIC_*</code>.</li>
+</ul>
+<p>Le script <code>supabase/hotfix/2026-10-31-lot1a/03-verification.sql</code> contrôle ces règles en 20 lignes, toutes
+attendues à <code>OK</code> : par exemple « toutes les tables de public ont la RLS », « aucune fonction hors liste blanche
+exécutable par anon / authenticated », « toute SECURITY DEFINER a un search_path », « audit_logs : ni INSERT, ni UPDATE, ni
+DELETE pour anon / authenticated », « otp_codes : aucun privilège pour anon ni authenticated ».</p>
+
+<h2>Données de référence créées par les migrations</h2>
+<ul>
+  <li><code>platform_settings</code> : réglages de la plateforme (clés <code>finance.*</code>, <code>notif.*</code>,
+    <code>access.*</code>, <code>features.*</code>…), modifiables par le super-administrateur seulement, avec motif et
+    historique (<code>platform_settings_history</code>).</li>
+  <li><code>referral_config</code> : barèmes du parrainage ; <code>notification_types</code> : registre des notifications
+    (famille, canaux, destinataires) ; <code>subscription_plans</code> : offres Starter, Business, Premium
+    (<code>20270125000001_l13a1_offres.sql</code>) ; forfaits de mise en avant (<code>promotion_plans</code>).</li>
+  <li><code>supabase/seed.sql</code>, <code>npm run seed:test</code>, <code>seed:demo</code>, <code>seed:dev</code> : <strong>données
+    de test, jamais en production</strong> (comptes au mot de passe connu ; le garde-fou <code>tests/helpers/env.ts</code>
+    refuse toute base non locale).</li>
+</ul>
+
+<h2>Règles des migrations</h2>
+<table>
+  <thead><tr><th>Règle</th><th>Détail</th></tr></thead>
+  <tbody>
+    <tr><td>Nombre</td><td><strong>323 migrations</strong>, de <code>0001_initial_schema.sql</code> à <code>20270218000001_lnet_petits_restes.sql</code>.</td></tr>
+    <tr><td>Ordre</td><td>Appliquées dans l'ordre des noms (horodatage <code>AAAAMMJJhhmmss</code> en tête) ; les douze premières (<code>0001</code> à <code>0012</code>) passent avant toutes les autres.</td></tr>
+    <tr><td>Manifeste</td><td><code>tests/helpers/manifeste-migrations.ts</code> liste chaque migration fusionnée dans <code>main</code> avec son <strong>empreinte sha256</strong> (fins de ligne ramenées à <code>\n</code>) : 323 entrées. Un test (<code>tests/audit/lot13-0bis-manifeste.test.ts</code>) refuse tout fichier listé modifié ou retiré.</td></tr>
+    <tr><td>Immuabilité</td><td>Une migration fusionnée <strong>ne se modifie jamais</strong> et ne se défait pas : toute correction passe par une migration nouvelle.</td></tr>
+    <tr><td>Nouvelle migration</td><td>Horodatage strictement supérieur au plus grand du manifeste ; nom au motif <code>^\d{14}_[a-z0-9]+_[a-z0-9_]+\.sql$</code> ; ajout au manifeste dans le commit de fusion dans <code>main</code> (<code>CLAUDE.md</code> § 4).</td></tr>
+    <tr><td>Fonctions d'argent</td><td>Toute écriture d'une table d'argent (<code>payments</code>, <code>finance_ledger</code>, <code>refunds</code>, <code>cashouts</code>, <code>withdrawals</code>, <code>orders</code>…) ne se fait que dans une fonction inscrite au registre <code>tests/helpers/ecritures-argent.ts</code> ; une redéfinition de fonction se déclare (<code>tests/helpers/recopies-declarees.ts</code>). Règles complètes : <code>CLAUDE.md</code> § 1 à 5.</td></tr>
+    <tr><td>Planification</td><td>Les migrations n'activent ni <code>pg_cron</code> ni <code>pg_net</code> et ne planifient rien : étape à part (chapitre 9).</td></tr>
+  </tbody>
+</table>
+
+<h2>Procédure d'application</h2>
+<p>Avec le <strong>CLI Supabase 3.4.0</strong>, depuis un dossier à jour sur <code>main</code> (<code>git status</code> sans
+changement). Procédure de référence : <code>docs/deploiement-projet-neuf.md</code> § 3 septies.</p>
+<pre><code>npx -y supabase@3.4.0 config validate                 # attendu : "valid": true — sinon s'arrêter
+npx -y supabase@3.4.0 link --project-ref &lt;ref-du-projet&gt;
+npx -y supabase@3.4.0 migration list --remote          # projet neuf : colonne « Remote » vide
+npx -y supabase@3.4.0 db push --remote --dry-run       # D'ABORD : relire la liste (toutes les migrations, rien d'autre)
+npx -y supabase@3.4.0 db push --remote                 # confirmer seulement après relecture
+npx -y supabase@3.4.0 migration list --remote          # chaque ligne a désormais sa colonne « Remote »</code></pre>
+<div class="encadre">
+  <div class="titre-encadre">Trois pièges</div>
+  <ul>
+    <li><strong>Sans <code>--remote</code>, le CLI 3.x vise la base LOCALE</strong> : un <code>--dry-run</code> sans
+      <code>--remote</code> ne dit rien du projet hébergé.</li>
+    <li><code>--linked</code> fonctionne encore mais est déprécié : employer <code>--remote</code>.</li>
+    <li>Ne jamais retoucher <code>supabase/config.toml</code> ; ne jamais jouer <code>supabase/seed.sql</code> sur ce
+      projet.</li>
+  </ul>
+</div>
+<p>Ensuite, dans l'éditeur SQL du projet : exécuter <code>supabase/hotfix/2026-10-31-lot1a/03-verification.sql</code>.
+Attendu : <strong>20 lignes, toutes <code>OK</code></strong>. Une ligne <code>KO</code> : s'arrêter et la corriger avant
+toute ouverture. Vérifier aussi dans <strong>Storage</strong> les trois compartiments (<code>partner_documents</code>,
+<code>public-images</code>, <code>avatars</code>), créés par les migrations.</p>
+<p>Pour une mise à jour : lire le rapport du lot (<code>docs/&lt;lot&gt;-rapport.md</code>) qui liste ses migrations ;
+le <code>--dry-run</code> doit montrer exactement ces fichiers, dans l'ordre des noms. Les migrations s'appliquent
+<strong>avant</strong> la bascule du code (chapitre 11).</p>

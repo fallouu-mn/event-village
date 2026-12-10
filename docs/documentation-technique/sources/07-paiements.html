@@ -1,0 +1,143 @@
+<h1>Paiements et finances</h1>
+
+<div class="encadre">
+  <div class="titre-encadre">À vérifier avant toute mise en production</div>
+  <p>L'intégration suit aujourd'hui le <strong>contrat officiel SamirPay « API Partenaires v1.2 »</strong>
+  (<code>lib/samirpay/http-client.ts</code>). <strong>SamirPay annonce un changement de méthode : l'intégration devra être
+  vérifiée avec la nouvelle documentation</strong> (adresses, formats de réponse, signature des avis, retour du client), en
+  bac à sable, avant l'ouverture. Le texte de la documentation SamirPay n'est pas dans le dépôt : la nouvelle version est
+  <span class="a-confirmer">à confirmer avec l'équipe Event Village</span>. Tout l'appel réseau est isolé dans
+  <code>lib/samirpay/</code> : c'est le seul endroit à adapter.</p>
+</div>
+
+<h2>Intégration SamirPay</h2>
+<p>SamirPay est l'agrégateur qui encaisse par <strong>Wave</strong> et <strong>Orange Money</strong> et qui verse
+(remboursements, retraits). Appels faits par le serveur seulement, en-têtes <code>X-API-KEY</code> et
+<code>X-SECRET-KEY</code> (variables <code>SAMIRPAY_API_KEY</code>, <code>SAMIRPAY_SECRET_KEY</code>), chemins fixés sous
+<code>SAMIRPAY_API_URL</code> (bac à sable puis production : chapitre 11), délai maximal <code>SAMIRPAY_TIMEOUT_MS</code>.</p>
+<table>
+  <thead><tr><th>Opération</th><th>Appel (v1.2)</th><th>Usage</th></tr></thead>
+  <tbody>
+    <tr><td>Encaissement</td><td><code>POST /api/tiers/direct/initPayment</code></td><td>crée la transaction ; renvoie les liens Wave ou Orange Money (et un QR)</td></tr>
+    <tr><td>Statut</td><td><code>GET /api/tiers/payments/{transactionId}/status</code></td><td><code>PENDING</code>, <code>SUCCESS</code>, <code>FAILED</code>, <code>CANCELLED</code> ; seule preuve d'un paiement réussi</td></tr>
+    <tr><td>Versement</td><td><code>POST /api/tiers/payments/send</code></td><td>remboursements et retraits</td></tr>
+    <tr><td>Solde</td><td><code>GET /api/tiers/payments/solde</code></td><td>vérifié avant chaque versement</td></tr>
+    <tr><td>Avis de paiement (entrant)</td><td><code>POST /api/webhooks/samirpay?t=&lt;jeton&gt;</code></td><td>envoyé par SamirPay <strong>en cas de succès seulement</strong>, à l'adresse de retour transmise à chaque paiement</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>Rien à déclarer chez SamirPay</strong> pour le webhook : chaque paiement transmet son adresse de retour
+    <code>https://&lt;domaine&gt;/api/webhooks/samirpay?t=&lt;jeton du paiement&gt;</code>, construite depuis
+    <code>NEXT_PUBLIC_APP_URL</code> (d'où une adresse publique définitive en HTTPS).</li>
+  <li>En HTTPS, chaque paiement envoie aussi <code>successUrl</code> et <code>errorUrl</code> =
+    <code>&lt;NEXT_PUBLIC_APP_URL&gt;/paiement/&lt;id&gt;</code> : Wave et Orange Money ramènent le client sur la page de suivi,
+    qui lit l'issue sur le serveur (<code>lib/payments/cashin-init.ts</code>). Acceptation de ces deux champs par SamirPay :
+    à confirmer en bac à sable.</li>
+  <li><strong>Signature des avis (facultative)</strong> : si <code>SAMIRPAY_WEBHOOK_SECRET</code> est posé, l'en-tête
+    <code>X-SamirPay-Signature</code> est vérifié (HMAC-SHA256 de l'horodatage et du corps, 5 minutes d'écart au plus). Le
+    secret doit être posé <strong>des deux côtés ou d'aucun</strong> : sinon chaque avis est refusé (401,
+    <code>REJECTED_SIGNATURE</code>) et les paiements ne sont confirmés que par le rapprochement, toutes les 5 minutes.</li>
+</ul>
+
+<h2>Cycle d'un paiement</h2>
+<table>
+  <thead><tr><th style="width:28mm">Étape</th><th>Ce qui se passe</th></tr></thead>
+  <tbody>
+    <tr><td>Devis</td><td><code>POST /api/checkout/quote</code> : prix des billets, frais de service, total. Calcul refait par le serveur à l'achat (jamais repris du navigateur).</td></tr>
+    <tr><td>Création</td><td><code>POST /api/checkout</code> (billets) ou <code>POST /api/payments/create</code> (commande, salle, table, abonnement ; la mise en avant a sa propre route) : le stock est <strong>réservé</strong> pendant la durée de garde (<code>finance.payment_hold_minutes</code>, 10 minutes par défaut), le paiement est créé <code>PENDING</code> avec un jeton aléatoire dont seule l'empreinte est gardée, puis SamirPay est appelé. Un paiement reste valable 1 heure chez SamirPay.</td></tr>
+    <tr><td>Paiement</td><td>Le client valide dans Wave ou Orange Money et revient sur <code>/paiement/&lt;id&gt;</code>, qui interroge <code>GET /api/payments/&lt;id&gt;/status</code> ; cette lecture déclenche aussi un contrôle du statut chez SamirPay au plus toutes les <code>STATUS_POLL_RECONCILE_SECONDS</code>.</td></tr>
+    <tr><td>Confirmation par webhook</td><td>L'avis est <strong>enregistré avant tout traitement</strong> (<code>payment_webhook_events</code>, corps de 16 Ko au plus) ; signature éventuelle ; jeton comparé à son empreinte en temps constant ; identifiant corrélé à celui de l'initialisation ; <strong>statut redemandé à SamirPay</strong> ; seul <code>SUCCESS</code> déclenche la fonction SQL de confirmation (billets, écritures du grand livre, notifications). Réponse 200 dès l'enregistrement (<code>lib/payments/webhook.service.ts</code>).</td></tr>
+    <tr><td>Idempotence</td><td>Un avis rejoué incrémente un compteur de réception sans second effet ; la confirmation est unique (verrou et statut en base) ; les versements portent une clé d'idempotence. Un double paiement d'un même panier est remboursé.</td></tr>
+    <tr><td>Rapprochement</td><td>Tâche <code>payments-reconcile</code> toutes les 5 minutes (<strong>obligatoire</strong> : SamirPay n'avise pas des échecs) : statut de chaque paiement en attente de plus de <code>PAYMENT_RECONCILE_MIN_AGE_MINUTES</code> (2), par lots de <code>PAYMENT_RECONCILE_BATCH</code> (50) ; confirmation, échec ou annulation (stock rendu), expiration après <code>PAYMENT_PENDING_MAX_AGE_MINUTES</code> (60) ; succès tardifs acceptés pendant <code>PAYMENT_LATE_SUCCESS_WINDOW_HOURS</code> (48) ; suivi des remboursements.</td></tr>
+    <tr><td>Succès tardif sans place</td><td>Payé après la fin de la garde et plus de place : <strong>remboursement automatique</strong>.</td></tr>
+    <tr><td>Remboursement</td><td>Annulation d'un événement, d'une commande, d'une réservation, ou demande du client selon les règles : ligne <code>refunds</code>, versement <code>cashouts</code> par SamirPay. Un versement bloqué (solde, limites) ou en retard de plus de 30 minutes apparaît dans Administration > Finance > <strong>« Versements à reprendre »</strong>, avec alerte. Un versement à l'issue <strong>incertaine n'est jamais relancé automatiquement</strong> : un administrateur <code>refunds.manage</code> vérifie chez SamirPay puis « Renvoie » ou « Marque versé » avec justification.</td></tr>
+    <tr><td>Espèces au guichet</td><td>Ventes en espèces à la caisse d'un événement (contrôleur ou partenaire) ; en cas d'annulation, remboursées à la main et marquées (<code>event_cash_refund_marks</code>).</td></tr>
+  </tbody>
+</table>
+
+<h2>Frais et réglages financiers</h2>
+<p>Clés <code>finance.*</code> de <code>platform_settings</code>, modifiables par le super-administrateur (Administration >
+Réglages de la plateforme), motif obligatoire, historique. Un taux est <strong>recopié sur chaque opération</strong> au moment
+où elle naît : un changement ne touche que les opérations suivantes.</p>
+<table>
+  <thead><tr><th>Réglage</th><th class="nw">Défaut</th><th>Rôle</th></tr></thead>
+  <tbody>
+    <tr><td><code>finance.service_fee_rate</code></td><td class="nw">5 %</td><td>frais de service payés par l'acheteur (au franc CFA supérieur, par billet)</td></tr>
+    <tr><td><code>finance.aggregator_fee_rate.WAVE</code> / <code>.ORANGE_MONEY</code></td><td class="nw">1,5 % / 1,5 %</td><td>frais SamirPay sur le total payé, par opérateur</td></tr>
+    <tr><td><code>finance.cancellation_aggregator_fee_bearer</code></td><td class="nw">EVENT_VILLAGE</td><td>qui supporte les frais d'agrégateur perdus quand l'organisateur annule</td></tr>
+    <tr><td><code>finance.payout_hold_enabled</code> / <code>finance.payout_delay_hours</code></td><td class="nw">oui / 48 h</td><td>fonds de l'organisateur disponibles à la fin de l'événement plus ce délai</td></tr>
+    <tr><td><code>finance.withdrawal_fee_rate</code> / <code>finance.withdrawal_min_amount</code></td><td class="nw">1 % / 5 000 F</td><td>frais et seuil d'un retrait</td></tr>
+    <tr><td><code>finance.withdrawal_bank_enabled</code></td><td class="nw">non</td><td>retraits par virement bancaire (fermés)</td></tr>
+    <tr><td><code>finance.referral_availability_days</code></td><td class="nw">7 jours</td><td>délai avant qu'une commission soit disponible (depuis la fin de l'événement pour un billet)</td></tr>
+    <tr><td><code>finance.payment_hold_minutes</code></td><td class="nw">10 min</td><td>garde des places pendant un paiement (5 à 60)</td></tr>
+    <tr><td><code>finance.min_paid_price</code></td><td class="nw">100 F</td><td>prix minimum d'un billet payant (à ajuster au minimum d'encaissement de SamirPay)</td></tr>
+  </tbody>
+</table>
+<p class="petit">Salles, tables et commandes : aucune commission prélevée (taux à 0), frais de service de 5 % (décision
+consignée dans <code>docs/cdc-etat-des-lieux.md</code> § 4).</p>
+
+<h2>Grand livre</h2>
+<ul>
+  <li>Table <code>finance_ledger</code> : chaque mouvement d'argent est une écriture datée, avec sa date de disponibilité.
+    Les soldes sont <strong>calculés</strong> à partir des écritures, jamais stockés à part (<code>lib/finance/ledger.ts</code>).</li>
+  <li><strong>Comptes</strong> : <code>ORGANISATEUR</code> (ventes nettes du partenaire), <code>PARRAINAGE</code> (commissions),
+    <code>ABONNEMENT</code> et <code>MISE_EN_AVANT</code> (recettes d'Event Village, jamais retirables).</li>
+  <li><strong>Immuabilité</strong> : le déclencheur <code>trg_finance_ledger_frozen</code> refuse toute modification et
+    toute suppression d'une écriture : une correction est une écriture nouvelle. Un débit plus grand que le solde ouvre une
+    créance (<code>finance_debts</code>), que tout crédit suivant rembourse d'abord (<code>trg_finance_ledger_compensate</code>). Les écritures ne sont faites que par des fonctions SQL inscrites au
+    registre des écritures d'argent (<code>tests/helpers/ecritures-argent.ts</code>).</li>
+  <li>Un projet neuf démarre vide ; aucune reprise d'historique n'est prévue.</li>
+</ul>
+
+<h2>Soldes et retraits</h2>
+<ul>
+  <li>Solde d'un compte : disponible, en attente (avec la prochaine date de disponibilité), retraits en cours, créance
+    (<code>finance_debts</code> : ce qu'un partenaire ou un parrain doit encore, par exemple après une annulation), gelé
+    (événements suspendus), retirable (<code>GET /api/finance/balance</code>).</li>
+  <li><strong>Retrait</strong> par Wave ou Orange Money seulement, confirmé par un code SMS envoyé au téléphone du compte
+    (<code>POST /api/withdrawals/otp</code>, puis <code>/api/withdrawals/request</code>) ; l'écran montre le minimum, les
+    frais et le net avant d'envoyer le code. Bloqué 24 heures après un changement de numéro.</li>
+  <li>Le <strong>solde du compte SamirPay</strong> doit couvrir remboursements et retraits ; sinon le versement attend dans
+    « Versements à reprendre ».</li>
+</ul>
+
+<h2>Parrainage</h2>
+<p>Deux niveaux : N1 (le parrain direct) et N2 (le parrain du parrain). Commission calculée sur le <strong>revenu net
+d'Event Village</strong> de l'opération, pendant une durée limitée, disponible après
+<code>finance.referral_availability_days</code>, régularisée en cas d'annulation (barèmes de <code>referral_config</code>,
+<code>20261101000006_lot3_commissions.sql</code>, modifiables en base) :</p>
+<table class="compact">
+  <thead><tr><th>Parrain</th><th>Filleul</th><th class="nw">N1</th><th class="nw">N2</th><th class="nw">Durée</th></tr></thead>
+  <tbody>
+    <tr><td>Standard</td><td>client</td><td>5 %</td><td>2 %</td><td>12 mois</td></tr>
+    <tr><td>Standard</td><td>prestataire</td><td>7 %</td><td>2 %</td><td>24 mois</td></tr>
+    <tr><td>Ambassadeur</td><td>client</td><td>7 %</td><td>2 %</td><td>24 mois</td></tr>
+    <tr><td>Ambassadeur</td><td>prestataire</td><td>10 %</td><td>3 %</td><td>36 mois</td></tr>
+  </tbody>
+</table>
+<p>Liens « Inviter un client » et « Inviter un prestataire » ; auto-parrainage et comptes liés refusés. La tâche
+<code>referral-commissions</code> fait passer les commissions échues de « en attente » à « disponible ».</p>
+
+<h2>Abonnements</h2>
+<ul>
+  <li>Offres des partenaires <strong>Starter</strong>, <strong>Business</strong>, <strong>Premium</strong>, au mois ou au
+    trimestre (prix de départ 2 500 / 7 500, 5 000 / 15 000, 10 000 / 30 000 F CFA), modifiables par le super-administrateur
+    (Administration > Abonnements), prix figé dans chaque période payée (<code>docs/lot13a1-rapport.md</code>).</li>
+  <li>Essai gratuit de 60 jours (réglable, 90 jours au moins pour une partenaire fondatrice), démarré à la validation de la
+    fiche. Limites par offre (événements en ligne, produits, photos et vidéos de la page publique).</li>
+  <li>Paiement par SamirPay comme un billet (<code>POST /api/payments/create</code>), recette au compte
+    <code>ABONNEMENT</code> ; parrainage comme sur une vente.</li>
+  <li>Interrupteur <strong>« Abonnement obligatoire »</strong> coupé par défaut : sans lui, la fin de l'essai ne bloque pas
+    la publication.</li>
+</ul>
+
+<h2>Mise en avant</h2>
+<ul>
+  <li>Emplacements payants dans le bandeau de l'accueil, par forfait de jours (départ : 3, 7, 14 jours à 5 000, 10 000,
+    18 000 F CFA ; forfaits de 1 à 30 jours, six au plus), nombre d'emplacements par jour réglable (1 à 10)
+    (<code>docs/lot13b-rapport.md</code>).</li>
+  <li>Jours retenus 15 minutes pendant le paiement, sous un verrou unique : aucune sur-réservation ; confirmation seulement
+    sur succès SamirPay ; recette au compte <code>MISE_EN_AVANT</code> ; remboursement entier si l'événement est annulé,
+    retiré ou commencé.</li>
+  <li>Le super-administrateur peut offrir ou prolonger une mise en avant (motif, journal).</li>
+</ul>

@@ -1,0 +1,66 @@
+<h1>Présentation</h1>
+
+<h2>Objectif de la plateforme</h2>
+<p>Event Village est une plateforme sénégalaise de sorties : billetterie d'événements avec billets à QR (code-barres carré)
+et contrôle à l'entrée, réservation de salles de fête, réservation de tables (au restaurant et aux événements), commandes de
+repas, pages publiques des prestataires. Les paiements passent par Wave et Orange Money au travers de l'agrégateur SamirPay ;
+les SMS (messages texte) partent par MTarget, les e-mails par Resend (<code>README.md</code>).</p>
+<p>L'application est un site web unique, conçu d'abord pour le téléphone (écrans de 320 à 430 pixels de large, mais testé
+jusqu'à 1 440), installable sur l'écran d'accueil (application web dite « progressive ») et capable d'afficher les billets
+sans réseau. Il n'existe pas encore d'application de magasin (App Store, Google Play) : le chapitre 15 décrit l'approche
+recommandée.</p>
+<p>Le cahier des charges de référence est <code>docs/cdc/cahier-des-charges-v3.md</code> (version 3.0) ; son état face au
+code est relevé dans <code>docs/cdc-etat-des-lieux.md</code> (au 04/12/2026 ; plusieurs points « Prévu » de ce relevé ont été
+livrés depuis : page publique des prestataires, plats du jour, campagnes de messages).</p>
+
+<h2>Publics et rôles</h2>
+<p>Les rôles sont enregistrés en base dans <code>public.user_roles</code> et vérifiés à chaque requête : par le
+<code>middleware.ts</code> pour les espaces (<code>/admin</code>, <code>/partner</code>, <code>/controller</code>,
+<code>/scan</code>), puis par chaque route serveur. Un même compte peut cumuler plusieurs rôles (une cliente qui ouvre un
+espace professionnel garde son compte : <code>/pro/ouvrir</code>, <code>POST /api/account/activite</code>).</p>
+<table>
+  <thead><tr><th>Public</th><th>Rôle en base</th><th>Ce qu'il fait</th><th>Espace</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Client</strong></td><td><code>CLIENT</code></td><td>Découvre les sorties, achète des billets, réserve salles et tables, commande des repas, transfère ses billets, donne son avis, gère favoris et préférences.</td><td>site public, <code>/tickets</code>, <code>/profile</code>, <code>/wallet</code></td></tr>
+    <tr><td><strong>Partenaire</strong> (vu du public : « organisateur » ou « prestataire »)</td><td><code>PARTENAIRE</code></td><td>Crée et vend des événements, gère salles, établissements, tables, produits et commandes, son équipe de contrôle, sa caisse, ses retraits, ses campagnes, sa mise en avant, sa page publique <code>/p/&lt;nom&gt;</code>.</td><td><code>/partner/*</code></td></tr>
+    <tr><td><strong>Contrôleur</strong></td><td><code>CONTROLEUR</code></td><td>Scanne les billets à une porte, tient une caisse au guichet. Invité par un partenaire, il active son compte par code SMS.</td><td><code>/controller/*</code>, <code>/scan</code></td></tr>
+    <tr><td><strong>Livreur</strong></td><td>aucun rôle propre : compte invité par un partenaire (<code>partner_couriers</code>)</td><td>Voit et remet les commandes qui lui sont confiées.</td><td><code>/courier/*</code></td></tr>
+    <tr><td><strong>Administrateur</strong></td><td><code>ADMIN</code></td><td>Équipe Event Village ; n'agit que dans ses <strong>permissions</strong> (validation des partenaires et des lieux, finance, remboursements, notifications, communications…).</td><td><code>/admin/*</code></td></tr>
+    <tr><td><strong>Super-administrateur</strong></td><td><code>SUPERADMIN</code></td><td>Administrateur principal : crée les administrateurs, fixe leurs permissions, modifie les réglages de la plateforme (frais, interrupteurs, offres, informations légales).</td><td><code>/admin/*</code></td></tr>
+    <tr><td><strong>Ambassadeur</strong></td><td><code>CLIENT</code> avec <code>users.referral_status</code> = <code>AMBASSADEUR</code></td><td>Client dont le parrainage est renforcé (barème propre) ; pas d'espace à part.</td><td><code>/wallet</code></td></tr>
+  </tbody>
+</table>
+<p class="petit">Vocabulaire officiel (un seul mot par chose, à respecter dans les écrans et les messages) :
+<code>docs/glossaire.md</code>.</p>
+
+<h2>Services</h2>
+<table>
+  <thead><tr><th>Service</th><th>En bref</th><th>État à la livraison</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Billetterie</strong></td><td>Catégories de billets, gratuits ou payants, frais de service, QR changeant toutes les 20 secondes, billets hors ligne, transferts, invitations, zones et portes, caisse au guichet, annulation et remboursements.</td><td>ouvert</td></tr>
+    <tr><td><strong>Salles de fête</strong></td><td>Recherche, calendrier des disponibilités, acompte, solde, moratoire, rétractation, justificatif PDF.</td><td rowspan="3">construits, <strong>fermés par interrupteur</strong> (<code>features.halls_enabled</code>, <code>features.tables_enabled</code>, <code>features.orders_enabled</code> à <code>false</code>) : à ouvrir par le super-administrateur après recette</td></tr>
+    <tr><td><strong>Tables</strong></td><td>Réservation au restaurant (créneaux, plan de salle, acompte) et tables vendues avec un événement.</td></tr>
+    <tr><td><strong>Commandes</strong></td><td>Catalogue, plats du jour en portions, panier, livraison, retrait, sur place, paiement à la remise, livreurs.</td></tr>
+    <tr><td><strong>Parrainage</strong></td><td>Deux niveaux (N1 : filleul direct ; N2 : filleul du filleul), commissions sur le revenu net d'Event Village, disponibles après un délai.</td><td>ouvert</td></tr>
+    <tr><td><strong>Abonnements</strong></td><td>Offres Starter, Business et Premium des partenaires, au mois ou au trimestre, essai gratuit.</td><td>ouvert ; interrupteur « Abonnement obligatoire » coupé par défaut</td></tr>
+    <tr><td><strong>Mise en avant</strong></td><td>Emplacements payants dans le bandeau de l'accueil, par forfait de jours.</td><td>ouvert</td></tr>
+    <tr><td><strong>Campagnes</strong></td><td>Messages d'Event Village (SMS, e-mail) aux clients et partenaires qui l'acceptent ; messages d'un organisateur à ses clients.</td><td>ouvert</td></tr>
+    <tr><td><strong>Avis, favoris, signalements</strong></td><td>Avis vérifiés après un événement, favoris avec rappels, signalement d'un contenu.</td><td>ouvert</td></tr>
+  </tbody>
+</table>
+<p>Fermé, un service n'est ni visible ni utilisable : ses pages et ses routes répondent 404 et ses entrées disparaissent de
+la navigation ; aucune donnée n'est supprimée (<code>docs/deploiement-projet-neuf.md</code> § 4 ter). L'état des
+interrupteurs est public : <code>GET /api/features</code>.</p>
+
+<h2>Ce que l'équipe d'hébergement prend en charge</h2>
+<ul>
+  <li>le serveur Node qui exécute le site Next.js (construction, démarrage, proxy inverse, HTTPS, journaux) ;</li>
+  <li>le projet Supabase de production (base PostgreSQL, authentification, stockage), créé dans le compte du client et monté
+    uniquement par les migrations du dépôt ;</li>
+  <li>les variables d'environnement et les secrets (gestionnaire de secrets de l'hébergeur) ;</li>
+  <li>les tâches planifiées, la surveillance, les sauvegardes, les mises à jour.</li>
+</ul>
+<p>Les comptes des fournisseurs (SamirPay, MTarget, Resend, Stadia Maps) sont ouverts <strong>au nom du client</strong>
+(<code>docs/passation/04-email-et-carte.md</code>). Répartition précise des responsabilités entre l'hébergeur et Event
+Village (astreinte, accès au tableau de bord Supabase) : <span class="a-confirmer">à confirmer avec l'équipe Event
+Village</span>.</p>

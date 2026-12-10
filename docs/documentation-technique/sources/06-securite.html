@@ -1,0 +1,193 @@
+<h1>Sécurité</h1>
+
+<h2>Connexion par téléphone et code SMS</h2>
+<ul>
+  <li>Le numéro est l'identifiant principal, enregistré au format international E.164 (indicatif du pays puis numéro). L'inscription
+    se fait « numéro d'abord » : <code>POST /api/auth/register/start</code> envoie un code, <code>POST /api/auth/register</code>
+    le vérifie et crée le compte (prénom, nom, mot de passe ; e-mail facultatif). Les comptes sont créés par le serveur :
+    l'inscription publique de Supabase est coupée.</li>
+  <li>Code SMS à usage unique (OTP, <em>one-time password</em>) : <strong>6 chiffres</strong>, valable
+    <strong>10 minutes</strong>, <strong>5 essais</strong> au plus, propre à un objet (connexion, inscription, mot de passe,
+    activation de contrôleur, retrait, changement de numéro) : un code émis pour un objet n'est jamais accepté pour un autre
+    (<code>lib/auth/otp-store.ts</code>).</li>
+  <li>Le code n'est <strong>jamais stocké en clair</strong> : seule son empreinte HMAC-SHA256 (code d'authentification de
+    message à clé secrète, clé <code>OTP_HASH_SECRET</code>, liée au numéro) est en base, comparée en temps constant ; la
+    vérification, le comptage des essais et la consommation se font dans une seule transaction (fonction
+    <code>otp_check</code>).</li>
+  <li>Le texte d'un SMS n'est jamais écrit dans les journaux.</li>
+</ul>
+
+<h2>Mots de passe</h2>
+<ul>
+  <li>De <strong>10 à 64 caractères</strong>, sans règle de composition imposée ; refus des mots de passe courants (liste
+    de 10 000 mots de passe fréquents et ajouts propres au Sénégal : pays, villes, nom de l'application, suites de chiffres)
+    (<code>lib/auth/password-rules.ts</code>, <code>lib/auth/password-policy.server.ts</code>). Le minimum de 10 est aussi
+    posé dans Supabase Auth.</li>
+  <li>Hachage et vérification par Supabase Auth ; l'application ne voit jamais l'empreinte.</li>
+  <li>Changer de mot de passe ferme les autres sessions. Un changement direct en base est refusé par le déclencheur
+    <code>auth_users_guard_writes</code> sans permis à usage unique délivré par une route de l'application.</li>
+  <li>Opérations sensibles (changement de numéro, de profil, transfert de billet, actions d'administration) : mot de passe
+    saisi depuis peu (<code>POST /api/account/password-confirm</code>, valable 10 minutes pour la session).</li>
+</ul>
+
+<h2>Double vérification des administrateurs</h2>
+<p>Un compte <code>ADMIN</code> ou <code>SUPERADMIN</code> n'agit, sur toutes les routes, qu'avec
+(<code>lib/admin/step-up.ts</code>, <code>lib/auth/session.ts</code>) :</p>
+<ol>
+  <li><strong>son mot de passe</strong>, saisi pour la session depuis moins de <strong>12 heures</strong> ;</li>
+  <li><strong>le code de l'appareil</strong> : un code de 6 chiffres reçu par SMS, valable 10 minutes, exigé sur chaque
+    nouvel appareil et après 12 heures (<code>admin_devices</code>) ;</li>
+  <li>dans l'administration, le mot de passe est redemandé après <strong>30 minutes d'inactivité</strong>
+    (<code>ADMIN_IDLE_TIMEOUT_MINUTES</code>, de 5 à 240).</li>
+</ol>
+<p>Les gestes à fort enjeu (rôles, réglages, offres, mise en avant, campagnes) redemandent en plus le mot de passe et le code
+dans une fenêtre de confirmation, revérifiés en base. Le super-administrateur dispose de <strong>codes de secours</strong>
+(« J'ai perdu mon téléphone ») qui remplacent le code SMS une fois. Un rôle d'administration ne se donne qu'à un compte dont
+l'<strong>adresse e-mail est vérifiée</strong>.</p>
+
+<h2>Réinitialisation du mot de passe</h2>
+<table>
+  <thead><tr><th>Compte</th><th>Chemin</th></tr></thead>
+  <tbody>
+    <tr><td>Client, partenaire, contrôleur</td><td>Code SMS (objet « mot de passe ») ou lien envoyé par e-mail à une adresse vérifiée (<code>POST /api/auth/forgot-password</code>, puis <code>/reset-password</code>).</td></tr>
+    <tr><td><strong>Administrateur, super-administrateur</strong></td><td><strong>Lien par e-mail seulement.</strong> Aucun code SMS ne part pour ces comptes ; un code déjà émis est refusé (<code>ADMIN_EMAIL_RESET_ONLY</code>). Après le lien, le code de l'appareil reste exigé (<code>docs/ladmel-rapport.md</code>).</td></tr>
+  </tbody>
+</table>
+<p>Supabase n'envoie aucun e-mail : le lien part de l'application par Resend. Un compte créé par un administrateur reçoit un
+lien d'activation valable 24 heures (<code>/activation</code>).</p>
+
+<h2>Sessions et cookies</h2>
+<ul>
+  <li>Session Supabase dans les cookies <code>sb-&lt;ref&gt;-auth-token</code> : <code>SameSite=Lax</code>,
+    <code>Secure</code> quand <code>NEXT_PUBLIC_APP_URL</code> commence par <code>https://</code>, non <code>HttpOnly</code> (le
+    client Supabase du navigateur les lit) (<code>lib/supabase/cookie-options.ts</code>).</li>
+  <li>Jeton d'accès de <strong>600 secondes</strong>, rafraîchi par le client ; rotation des jetons de rafraîchissement
+    (réutilisation tolérée 10 secondes) (<code>supabase/config.toml</code>, à reproduire dans le tableau de bord).</li>
+  <li>Le middleware revalide la session auprès de Supabase Auth (<code>getUser</code>) puis lit les rôles en base à chaque
+    page protégée ; un compte <strong>suspendu ou supprimé</strong> est bloqué (403).</li>
+  <li>Déconnexion de cet appareil (<code>/api/auth/sign-out-here</code>) ou de tous (<code>/api/auth/sign-out-global</code>) :
+    les abonnements push du compte sont retirés ; la fonction <code>securite.db_pre_request</code> refuse aussitôt le jeton
+    d'une session fermée ; le navigateur efface les billets hors ligne, la mémoire du scanner et les brouillons.</li>
+</ul>
+
+<h2>Droits par fonction</h2>
+<p>Un administrateur n'a que les permissions que le super-administrateur lui donne (<code>admin_permissions</code>,
+<code>lib/admin/permissions.ts</code>) ; chaque route d'administration vérifie la sienne (annexe A).</p>
+<table class="compact">
+  <thead><tr><th>Permission</th><th>Ouvre</th><th>Permission</th><th>Ouvre</th></tr></thead>
+  <tbody>
+    <tr><td><code>users.read</code> / <code>users.write</code></td><td>comptes (lecture / création, suspension, anonymisation)</td><td><code>payments.read</code></td><td>finance, paiements, statistiques des commandes</td></tr>
+    <tr><td><code>partners.read</code> / <code>partners.validate</code></td><td>partenaires, validation, produits à vérifier</td><td><code>refunds.manage</code></td><td>remboursements, « Versements à reprendre », annulations de réservations</td></tr>
+    <tr><td><code>events.read</code> / <code>events.write</code></td><td>événements, statut, annulation, services</td><td><code>notifications.read</code> / <code>.write</code></td><td>journal des notifications, relance</td></tr>
+    <tr><td><code>halls.validate</code></td><td>validation des salles et des établissements</td><td><code>communications.manage</code></td><td>campagnes d'Event Village</td></tr>
+    <tr><td><code>referrals.manage</code></td><td>parrainage</td><td><code>statistics.read</code></td><td>indicateurs</td></tr>
+    <tr><td><code>settings.read</code></td><td>lecture des réglages</td><td>super-administrateur seul</td><td>administrateurs et permissions, réglages, offres, mise en avant, une de l'accueil, informations légales, journal d'audit</td></tr>
+  </tbody>
+</table>
+<p>Côté partenaires, une fiche partenaire « En attente » ou « Refusée » ne peut que lire et compléter son dossier ; seule une
+fiche « Validée » agit. Un contrôleur n'agit que sur les événements auxquels il est affecté.</p>
+
+<h2>Limites anti-abus</h2>
+<p>Chaque action coûteuse ou sensible est comptée en base (<code>quota_counters</code>, <code>lib/security/quota.ts</code>),
+par numéro, par compte, par IP (adresse réseau du client) ou globalement ; au-delà, la route répond 429 avec un délai. Les
+valeurs par défaut conviennent ; à baisser en cas d'attaque. Variables (noms seulement, valeurs par défaut commentées dans
+<code>.env.example</code>) :</p>
+<div class="colonnes-2 petit">
+  <p><strong>SMS et codes</strong> : <code>SMS_OTP_PER_PHONE_15MIN</code>, <code>SMS_OTP_PER_PHONE_DAY</code>,
+  <code>SMS_OTP_PER_IP_HOUR</code>, <code>SMS_OTP_PER_IP_DAY</code>, <code>SMS_PER_PHONE_DAY</code>,
+  <code>SMS_PER_PHONE_DAY_OPTIONAL</code>, <code>SMS_GLOBAL_DAILY_CAP</code>, <code>SMS_PER_ACCOUNT_DAY</code>,
+  <code>SMS_GLOBAL_OTP_RESERVED_PERCENT</code>, <code>SMS_OTP_NEW_NUMBER_DAILY_CAP</code>,
+  <code>VERIFY_OTP_PER_PHONE_15MIN</code>, <code>RESOLVE_PHONE_PER_IP_HOUR</code>.</p>
+  <p><strong>Connexion et compte</strong> : <code>PASSWORD_CONFIRM_PER_ACCOUNT_15MIN</code>,
+  <code>PASSWORD_LOGIN_PER_IP_HOUR</code>, <code>EMAIL_VERIFY_PER_ACCOUNT_HOUR</code>,
+  <code>EMAIL_VERIFY_PER_ADDRESS_DAY</code>, <code>PHONE_CHANGE_PER_ACCOUNT_DAY</code>,
+  <code>AVATAR_UPLOADS_PER_ACCOUNT_HOUR</code>, <code>CONTROLLER_SETUP_PER_PHONE_HOUR</code>,
+  <code>PARTNER_REGISTER_PER_IP_HOUR</code>.</p>
+  <p><strong>Achat et billets</strong> : <code>CHECKOUT_PER_USER_15MIN</code>, <code>CHECKOUT_PER_USER_DAY</code>,
+  <code>CLAIM_FREE_PER_USER_HOUR</code>, <code>TRANSFER_PER_TICKET_DAY</code>, <code>TRANSFER_PER_ACCOUNT_DAY</code>,
+  <code>INVITATION_PER_ACCOUNT_DAY</code>, <code>INVITATION_PER_EVENT_HOUR</code>, <code>INVITATION_PER_PHONE_DAY</code>,
+  <code>OFFLINE_CODES_PER_TICKET_HOUR</code>, <code>OFFLINE_CODES_PER_USER_HOUR</code>,
+  <code>LIVE_CODE_PER_USER_MIN</code>.</p>
+  <p><strong>Contrôle à l'entrée</strong> : <code>SCAN_PER_SCANNER_10S</code>, <code>SCAN_LOOKUP_PER_SCANNER_MIN</code>,
+  <code>SCAN_INCIDENT_REPORT_PER_SCANNER_MIN</code>, <code>SCAN_INCIDENT_LOG_PER_SCANNER_MIN</code>,
+  <code>GUEST_LIST_SEARCH_PER_SCANNER_HOUR</code>, <code>REGISSEUR_PIN_PER_SHIFT_15MIN</code>,
+  <code>COUNTER_RECEIPT_PER_SHIFT_DAY</code>, <code>INVITE_PER_PARTNER_HOUR</code>, <code>INVITE_PER_PHONE_DAY</code>.</p>
+  <p><strong>Divers</strong> : <code>WITHDRAWAL_REQUEST_PER_USER_HOUR</code>, <code>DOCUMENT_UPLOADS_PER_IP_HOUR</code>,
+  <code>DOCUMENT_UPLOADS_GLOBAL_DAY</code>, <code>PARTNER_IMAGE_UPLOADS_PER_ACCOUNT_HOUR</code>,
+  <code>PLACE_SEARCHES_PER_ACCOUNT_HOUR</code>, <code>PUSH_SUBSCRIBE_PER_USER_HOUR</code>,
+  <code>PUSH_TEST_PER_USER_HOUR</code>.</p>
+</div>
+<div class="encadre">
+  <div class="titre-encadre">Adresse IP du client</div>
+  <p>Les limites par IP lisent l'en-tête désigné par <code>CLIENT_IP_SOURCE</code> : <code>x-forwarded-for</code> si le
+  proxy <strong>réécrit</strong> cet en-tête (valeur posée par lui, jamais recopiée du client), sinon <code>x-real-ip</code>.
+  Une mauvaise source rend ces limites inefficaces (<code>lib/security/client-ip.ts</code>).</p>
+</div>
+
+<h2>En-têtes de sécurité</h2>
+<p>Posés par l'application (<code>next.config.mjs</code>) ; le proxy ne doit pas les doubler avec des valeurs contraires.</p>
+<table class="compact">
+  <thead><tr><th>En-tête</th><th>Valeur</th></tr></thead>
+  <tbody>
+    <tr><td><code>Strict-Transport-Security</code> (HSTS : HTTPS imposé au navigateur)</td><td><code>max-age=63072000; includeSubDomains</code> (deux ans, sous-domaines compris)</td></tr>
+    <tr><td><code>X-Frame-Options</code></td><td><code>DENY</code> (le site ne s'affiche dans aucun cadre)</td></tr>
+    <tr><td><code>X-Content-Type-Options</code></td><td><code>nosniff</code></td></tr>
+    <tr><td><code>Referrer-Policy</code></td><td><code>strict-origin-when-cross-origin</code></td></tr>
+    <tr><td><code>Permissions-Policy</code></td><td>caméra et position pour le site seul (scanner, carte) ; micro, paiement, USB refusés</td></tr>
+    <tr><td><code>Content-Security-Policy-Report-Only</code> (CSP : liste des sources autorisées)</td><td>en <strong>mode rapport seulement</strong> : rien n'est bloqué, les violations sont envoyées à <code>/api/csp-report</code>. Passage en mode bloquant : <span class="a-confirmer">à confirmer avec l'équipe Event Village</span> (prévu « pour le lot de mise en ligne » dans <code>next.config.mjs</code>).</td></tr>
+    <tr><td><code>Cache-Control</code> des routes <code>/api/*</code></td><td><code>no-store, must-revalidate</code> (jamais mis en cache par un intermédiaire)</td></tr>
+  </tbody>
+</table>
+<p><code>poweredByHeader</code> est coupé (Next ne s'annonce pas). Taille des envois de fichiers : 10 Mo au plus (pièces des
+partenaires) ; prévoir 12 Mo au proxy.</p>
+
+<h2>Codes des billets</h2>
+<ul>
+  <li>Le QR d'un billet change <strong>toutes les 20 secondes</strong> : code TOTP (mot de passe à usage unique fondé sur le
+    temps), clé propre au billet dérivée par HMAC-SHA256 de <code>TICKET_TOTP_MASTER_KEY</code> et du secret du billet ;
+    un pas d'écart toléré à la lecture (<code>lib/security/totp.ts</code>). Une capture d'écran périme en moins d'une
+    minute.</li>
+  <li><strong>Billets hors ligne</strong> : le porteur télécharge à l'avance les codes de son billet pour <strong>48 heures
+    au plus</strong> (<code>GET /api/tickets/&lt;id&gt;/offline-codes</code>, quotas par billet et par compte), gardés dans le
+    navigateur (IndexedDB, cache du service worker) et affichés sans réseau (<code>/billet/hors-ligne</code>).</li>
+  <li>Le scanner doit être <strong>en ligne</strong> : chaque entrée est validée par le serveur et la base (une seule
+    validation par billet, zone, fenêtre horaire). Un transfert, une annulation ou un remboursement change le secret du billet : les anciens codes ne passent plus (<code>ticket_secret_versions</code>).</li>
+  <li>Les PIN des régisseurs de porte sont protégés par la clé <code>REGISSEUR_PIN_KEY</code>. Changer <code>TICKET_TOTP_MASTER_KEY</code>
+    invalide les QR affichés ; changer <code>REGISSEUR_PIN_KEY</code> oblige à régénérer les PIN.</li>
+</ul>
+
+<h2>Protections en base</h2>
+<ul>
+  <li>Toute opération d'argent, de stock, de scan ou de rôle est une fonction SQL atomique (verrous, contrôles revérifiés,
+    clés d'idempotence) ; l'API ne fait jamais deux écritures séparées.</li>
+  <li>Déclencheurs de garde : écritures de <code>auth.users</code> sous permis, grand livre gelé, journal d'audit sans
+    modification, changements de rôles réservés.</li>
+  <li>Écritures REST fermées aux rôles de l'API ; fonctions métier réservées à <code>service_role</code> (chapitre 5).</li>
+</ul>
+
+<h2>Données personnelles et anonymisation</h2>
+<ul>
+  <li><strong>Région de la base</strong> : Union européenne, Irlande (<code>eu-west-1</code>) conseillée ; jamais hors de
+    l'Union européenne (la politique de confidentialité l'annonce). Hébergeur de l'application hors Sénégal et hors Union
+    européenne : à signaler à la CDP (Commission de protection des données personnelles du Sénégal) avant l'ouverture
+    (<code>docs/deploiement-projet-neuf.md</code> § 9 bis).</li>
+  <li><strong>Durées de conservation</strong> : purges automatiques de la tâche <code>retention</code> (chapitre 9),
+    compte rendu par purge dans <code>retention_purge_runs</code> (nombres seulement) ; la mise en ligne est refusée tant
+    que cette tâche n'est pas planifiée (<code>npm run verif:conservation</code>).</li>
+  <li><strong>Anonymisation</strong> d'un compte par l'administration (<code>/api/admin/users/&lt;id&gt;/anonymize</code>,
+    permission <code>users.write</code>) : données personnelles effacées par la fonction <code>account_anonymize_personal</code>,
+    adresse remplacée par une adresse technique <code>&lt;uuid&gt;@deleted.eventvillage.sn</code>, jamais destinataire.</li>
+  <li><strong>Suppression du compte par son titulaire</strong> : <strong>absente aujourd'hui</strong> (aucun écran ni route) ;
+    exigée par Apple pour l'application mobile, à construire avant la publication (chapitre 15).</li>
+  <li>Acceptations des textes légaux datées (<code>legal_acceptances</code>), versions publiées téléchargeables
+    (<code>/conditions/versions</code>) ; accord pour les messages facultatifs (chapitre 8).</li>
+  <li>Journaux : ni code à usage unique, ni texte de SMS, ni numéro de téléphone dans les journaux du serveur ; en-têtes
+    sensibles jamais enregistrés (le webhook ne garde que la présence d'une signature).</li>
+</ul>
+
+<h2>Journal des actions sensibles</h2>
+<p>Table <code>audit_logs</code> : qui, quand, quoi, motif — rôles, permissions, réglages, validations, suspensions,
+annulations, remboursements, versements, anonymisations, nomination du super-administrateur
+(<code>SUPERADMIN_BOOTSTRAP</code>). Aucune modification ni suppression possible par les rôles de l'API. Consultation :
+Administration > Journal (super-administrateur, <code>GET /api/admin/audit</code>). Les réglages ont en plus leur propre
+historique (<code>platform_settings_history</code>, <code>legal_settings_history</code>).</p>

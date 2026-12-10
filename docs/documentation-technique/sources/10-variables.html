@@ -1,0 +1,157 @@
+<h1>Variables d’environnement</h1>
+
+<p>Le fichier <code>.env.example</code> du dépôt déclare <strong>94 variables</strong> ; ce chapitre les reprend toutes, par
+<strong>nom seulement</strong>. Aucune valeur réelle n’est donnée ici : les valeurs de production sont remises à
+l’hébergeur par un canal sûr, hors de ce document (à confirmer avec l’équipe Event Village). Les valeurs par défaut
+citées sont celles du code, appliquées quand la variable est absente.</p>
+
+<div class="encadre">
+<p><strong>Règles à respecter</strong></p>
+<ul>
+  <li>Les variables <code>NEXT_PUBLIC_*</code> sont <strong>figées à la construction</strong> (<code>npm run build</code>) et
+    visibles par le navigateur : les changer impose de reconstruire. Toutes les autres sont lues au démarrage : les changer
+    impose de redémarrer.</li>
+  <li><code>OTP_HASH_SECRET</code>, <code>TICKET_TOTP_MASTER_KEY</code> et <code>REGISSEUR_PIN_KEY</code> : 32 caractères
+    au moins, <strong>différents entre eux et de tout autre secret</strong> (clé de service, clés SamirPay, clé privée
+    VAPID, <code>CRON_SECRET</code>…) : <code>lib/env.ts</code> refuse sinon. Pour <code>CRON_SECRET</code>, 32 caractères
+    aléatoires sont conseillés.</li>
+  <li>Le serveur refuse de démarrer sans les variables obligatoires (contrôle de <code>lib/env.ts</code>).</li>
+  <li>Les variables <code>EV_*</code> servent au développement local : <strong>aucune en production</strong>.</li>
+  <li>Le fichier d’environnement du serveur est lisible par le seul compte du service (droits 600) et n’est jamais
+    versionné.</li>
+</ul>
+</div>
+
+<h2>Services et adresses</h2>
+<table class="compact vars">
+  <thead><tr><th>Nom</th><th>Rôle</th><th class="nw">Obligatoire</th><th>Forme attendue (jamais une valeur réelle)</th></tr></thead>
+  <tbody>
+    <tr><td><code>NEXT_PUBLIC_SUPABASE_URL</code></td><td>adresse du projet Supabase (navigateur et serveur)</td><td class="nw">Oui</td><td>URL HTTPS <code>https://&lt;référence&gt;.supabase.co</code></td></tr>
+    <tr><td><code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code></td><td>clé publique du projet (soumise aux politiques RLS)</td><td class="nw">Oui</td><td>clé « anon » ou « publishable » du tableau de bord Supabase (Settings &gt; API)</td></tr>
+    <tr><td><code>SUPABASE_SERVICE_ROLE_KEY</code></td><td>clé de service, lue par le serveur seul (<code>lib/env.ts</code>, <code>lib/supabase/server.ts</code>) ; contourne RLS</td><td class="nw">Oui</td><td>clé « service_role » ou « secret » du même tableau de bord ; <strong>jamais</strong> exposée au navigateur</td></tr>
+    <tr><td><code>NEXT_PUBLIC_APP_URL</code></td><td>origine publique de l’application : liens des e-mails et SMS, callback SamirPay</td><td class="nw">Oui</td><td>origine HTTPS sans barre finale, <strong>27 caractères au plus</strong> (<code>lib/notifications/app-url-guard.ts</code>) : <code>https://eventvillage.net</code> passe, <code>https://www.eventvillage.net</code> est refusée</td></tr>
+    <tr><td><code>CRON_SECRET</code></td><td>secret des onze routes <code>/api/cron/*</code> (chapitre 9)</td><td class="nw">Oui, en exploitation</td><td>chaîne aléatoire (32 caractères conseillés) ; sans elle, les routes répondent 503</td></tr>
+    <tr><td><code>SAMIRPAY_API_URL</code></td><td>adresse de l’API SamirPay</td><td class="nw">Oui</td><td>bac à sable <code>https://sandbox.samirpay.com/samirpays</code> ; production <code>https://app.samirpay.com/samirpays</code></td></tr>
+    <tr><td><code>SAMIRPAY_API_KEY</code></td><td>clé de l’API (en-tête <code>X-API-KEY</code>)</td><td class="nw">Oui</td><td>fournie par SamirPay</td></tr>
+    <tr><td><code>SAMIRPAY_SECRET_KEY</code></td><td>clé secrète (en-tête <code>X-SECRET-KEY</code>)</td><td class="nw">Oui</td><td>fournie par SamirPay</td></tr>
+    <tr><td><code>SAMIRPAY_TIMEOUT_MS</code></td><td>délai maximal d’un appel SamirPay</td><td class="nw">Non</td><td>millisecondes, défaut 15000</td></tr>
+    <tr><td><code>SAMIRPAY_WEBHOOK_SECRET</code></td><td>signature des webhooks v1.2 ; posée, toute notification non signée est refusée (401)</td><td class="nw">Non</td><td>secret donné par SamirPay quand la signature est activée, 16 caractères au moins</td></tr>
+    <tr><td><code>MTARGET_USERNAME</code></td><td>identifiant du compte MTarget (SMS)</td><td class="nw">Oui — le serveur refuse de démarrer sans</td><td>fourni par MTarget</td></tr>
+    <tr><td><code>MTARGET_PASSWORD</code></td><td>mot de passe du compte MTarget</td><td class="nw">Oui</td><td>fourni par MTarget</td></tr>
+    <tr><td><code>MTARGET_SENDER</code></td><td>nom d’expéditeur des SMS</td><td class="nw">Non</td><td>nom déclaré chez MTarget ; défaut <code>EV-Village</code></td></tr>
+    <tr><td><code>MTARGET_TIMEOUT_MS</code></td><td>délai d’un appel MTarget ; au-delà, le SMS est « incertain » et jamais renvoyé</td><td class="nw">Non</td><td>millisecondes, défaut 15000</td></tr>
+    <tr><td><code>MTARGET_SERVICE_ID</code></td><td>identifiant de service MTarget</td><td class="nw">Non</td><td>sur instruction du fournisseur seulement</td></tr>
+    <tr><td><code>MTARGET_API_URL</code></td><td>adresse de l’API MTarget</td><td class="nw">Non</td><td>sur instruction du fournisseur seulement</td></tr>
+    <tr><td><code>SUPABASE_AUTH_HOOK_SECRET</code></td><td>secret du hook SMS de Supabase Auth (<code>/api/auth/sms-hook</code>)</td><td class="nw">Si le hook est activé</td><td>secret « Standard Webhooks » donné par Supabase Auth (Authentication &gt; Hooks)</td></tr>
+    <tr><td><code>SUPPORT_EMAIL</code></td><td>adresse de support montrée aux utilisateurs</td><td class="nw">Oui, à poser</td><td>adresse e-mail : <code>support@eventvillage.net</code> ; défaut du code <code>support@eventvillage.sn</code>, à remplacer</td></tr>
+    <tr><td><code>NOTIFICATION_FROM_EMAIL</code></td><td>expéditeur des e-mails</td><td class="nw">Oui, à poser</td><td>adresse d’un domaine vérifié chez Resend : <code>notifications@mail.eventvillage.net</code> ; défaut du code en <code>.sn</code>, à remplacer</td></tr>
+    <tr><td><code>RESEND_API_KEY</code></td><td>clé de Resend (e-mails) ; absente, le canal e-mail est coupé (avertissement au démarrage)</td><td class="nw">Non, mais conseillé</td><td>clé d’API fournie par Resend</td></tr>
+    <tr><td><code>VAPID_PUBLIC_KEY</code></td><td>clé publique push web, servie par <code>GET /api/push/config</code></td><td class="nw">Non — les trois ensemble ou aucune</td><td>générée par <code>npx web-push generate-vapid-keys</code></td></tr>
+    <tr><td><code>VAPID_PRIVATE_KEY</code></td><td>clé privée push web (secret)</td><td class="nw">Non — avec la précédente</td><td>même commande ; changer la paire supprime les abonnements au premier envoi</td></tr>
+    <tr><td><code>VAPID_SUBJECT</code></td><td>contact déclaré aux services push</td><td class="nw">Non — avec les deux précédentes</td><td><code>mailto:</code> suivi d’une adresse du domaine</td></tr>
+    <tr><td><code>PUSH_TIMEOUT_MS</code></td><td>délai d’un envoi push</td><td class="nw">Non</td><td>millisecondes, défaut 10000</td></tr>
+    <tr><td><code>PUSH_ENDPOINT_ALLOWED_ORIGINS</code></td><td>liste blanche des services push (protection SSRF)</td><td class="nw">Non — <strong>ne pas poser en production</strong></td><td>réservée aux tests de bout en bout</td></tr>
+  </tbody>
+</table>
+
+<h2>Secrets maison et réglages de sécurité</h2>
+<table class="compact vars">
+  <thead><tr><th>Nom</th><th>Rôle</th><th class="nw">Obligatoire</th><th>Forme attendue (jamais une valeur réelle)</th></tr></thead>
+  <tbody>
+    <tr><td><code>OTP_HASH_SECRET</code></td><td>secret HMAC des codes OTP</td><td class="nw">Oui</td><td>aléatoire, 32 caractères au moins (<code>openssl rand -hex 32</code>)</td></tr>
+    <tr><td><code>TICKET_TOTP_MASTER_KEY</code></td><td>clé maîtresse des QR dynamiques des billets ; la changer invalide les QR affichés (rafraîchis en 20 s)</td><td class="nw">Oui</td><td>idem, différente des autres</td></tr>
+    <tr><td><code>REGISSEUR_PIN_KEY</code></td><td>protection des PIN régisseur ; la changer oblige les organisateurs à régénérer leurs PIN</td><td class="nw">Oui</td><td>idem, différente des autres</td></tr>
+    <tr><td><code>ADMIN_IDLE_TIMEOUT_MINUTES</code></td><td>inactivité au-delà de laquelle l’administration redemande le mot de passe</td><td class="nw">Non</td><td>minutes, de 5 à 240, défaut 30</td></tr>
+    <tr><td><code>CLIENT_IP_SOURCE</code></td><td>en-tête qui porte l’IP du client (quotas, journal)</td><td class="nw">Non</td><td><code>x-forwarded-for</code> (défaut), <code>x-real-ip</code> ou <code>none</code> ; à régler selon le proxy (chapitre 11)</td></tr>
+  </tbody>
+</table>
+
+<h2>Paiements, cartes et recherche d’adresse</h2>
+<table class="compact vars">
+  <thead><tr><th>Nom</th><th>Rôle</th><th class="nw">Obligatoire</th><th>Forme attendue (jamais une valeur réelle)</th></tr></thead>
+  <tbody>
+    <tr><td><code>PAYMENT_RECONCILE_MIN_AGE_MINUTES</code></td><td>âge minimal d’un paiement avant interrogation de SamirPay</td><td class="nw">Non</td><td>minutes, défaut 2</td></tr>
+    <tr><td><code>PAYMENT_PENDING_MAX_AGE_MINUTES</code></td><td>au-delà, un paiement en attente expire</td><td class="nw">Non</td><td>minutes, défaut 60</td></tr>
+    <tr><td><code>PAYMENT_LATE_SUCCESS_WINDOW_HOURS</code></td><td>fenêtre de surveillance des succès tardifs</td><td class="nw">Non</td><td>heures, défaut 48</td></tr>
+    <tr><td><code>PAYMENT_RECONCILE_BATCH</code></td><td>paiements traités par passage du rapprochement</td><td class="nw">Non</td><td>nombre, défaut 50</td></tr>
+    <tr><td><code>STATUS_POLL_RECONCILE_SECONDS</code></td><td>intervalle d’interrogation de SamirPay pendant qu’un client attend</td><td class="nw">Non</td><td>secondes, défaut 5</td></tr>
+    <tr><td><code>NOMINATIM_URL</code></td><td>service de recherche d’adresse (étape « Accès » d’un événement)</td><td class="nw">Non</td><td>URL ; défaut l’instance publique d’OpenStreetMap (une requête par seconde au plus)</td></tr>
+    <tr><td><code>NOMINATIM_CONTACT</code></td><td>contact envoyé dans l’identification de l’application auprès de Nominatim</td><td class="nw">Non, conseillé</td><td>adresse e-mail joignable de l’exploitant (à confirmer avec l’équipe Event Village)</td></tr>
+    <tr><td><code>NEXT_PUBLIC_MAP_TILE_URL</code></td><td>tuiles de carte, thème clair</td><td class="nw">Non</td><td>URL de tuiles ; défaut Stadia Maps « Alidade Smooth » (autorisation par domaine, sans clé)</td></tr>
+    <tr><td><code>NEXT_PUBLIC_MAP_TILE_URL_DARK</code></td><td>tuiles de carte, thème sombre</td><td class="nw">Non</td><td>idem</td></tr>
+    <tr><td><code>NEXT_PUBLIC_MAP_TILE_ATTRIBUTION</code></td><td>mention des sources de la carte</td><td class="nw">Non</td><td>texte court</td></tr>
+  </tbody>
+</table>
+
+<h2>Quotas anti-abus</h2>
+<p>Quarante-sept quotas, tous <strong>facultatifs</strong> : sans valeur, le défaut du code s’applique. Chaque SMS est
+facturé ; ne les relever qu’en connaissance de cause. Valeur attendue : un entier positif.</p>
+<table class="compact quotas">
+  <thead><tr><th>Nom</th><th>Ce qui est compté</th><th class="nw">Défaut</th></tr></thead>
+  <tbody>
+    <tr><td><code>SMS_OTP_PER_PHONE_15MIN</code></td><td>codes SMS par numéro, par 15 minutes</td><td class="nw">3</td></tr>
+    <tr><td><code>SMS_OTP_PER_PHONE_DAY</code></td><td>codes SMS par numéro, par jour</td><td class="nw">10</td></tr>
+    <tr><td><code>SMS_OTP_PER_IP_HOUR</code></td><td>codes SMS par IP, par heure</td><td class="nw">10</td></tr>
+    <tr><td><code>SMS_OTP_PER_IP_DAY</code></td><td>codes SMS par IP, par jour</td><td class="nw">30</td></tr>
+    <tr><td><code>SMS_PER_PHONE_DAY</code></td><td>SMS hors codes par destinataire, par jour</td><td class="nw">30</td></tr>
+    <tr><td><code>SMS_PER_PHONE_DAY_OPTIONAL</code></td><td>SMS facultatifs par destinataire, par jour</td><td class="nw">30</td></tr>
+    <tr><td><code>SMS_GLOBAL_DAILY_CAP</code></td><td>plafond global de sécurité des SMS, par jour</td><td class="nw">1000</td></tr>
+    <tr><td><code>SMS_PER_ACCOUNT_DAY</code></td><td>SMS hors codes déclenchés par un même compte, par jour</td><td class="nw">30</td></tr>
+    <tr><td><code>SMS_GLOBAL_OTP_RESERVED_PERCENT</code></td><td>part du plafond global réservée aux codes (%)</td><td class="nw">30</td></tr>
+    <tr><td><code>SMS_OTP_NEW_NUMBER_DAILY_CAP</code></td><td>codes vers un numéro sans compte, par jour</td><td class="nw">90</td></tr>
+    <tr><td><code>TRANSFER_PER_TICKET_DAY</code></td><td>transferts par billet, par jour</td><td class="nw">3</td></tr>
+    <tr><td><code>TRANSFER_PER_ACCOUNT_DAY</code></td><td>transferts par compte, par jour</td><td class="nw">10</td></tr>
+    <tr><td><code>INVITATION_PER_ACCOUNT_DAY</code></td><td>numéros invités par compte, par jour</td><td class="nw">50</td></tr>
+    <tr><td><code>DOCUMENT_UPLOADS_GLOBAL_DAY</code></td><td>dépôts publics de pièces, tous visiteurs, par jour</td><td class="nw">500</td></tr>
+    <tr><td><code>PARTNER_IMAGE_UPLOADS_PER_ACCOUNT_HOUR</code></td><td>images d’une partenaire, par heure</td><td class="nw">30</td></tr>
+    <tr><td><code>PLACE_SEARCHES_PER_ACCOUNT_HOUR</code></td><td>recherches d’adresse par compte, par heure</td><td class="nw">60</td></tr>
+    <tr><td><code>SCAN_PER_SCANNER_10S</code></td><td>scans par contrôleur, par 10 secondes</td><td class="nw">30</td></tr>
+    <tr><td><code>LIVE_CODE_PER_USER_MIN</code></td><td>lectures du QR dynamique par compte, par minute</td><td class="nw">60</td></tr>
+    <tr><td><code>RESOLVE_PHONE_PER_IP_HOUR</code></td><td>vérifications de numéro par IP, par heure</td><td class="nw">30</td></tr>
+    <tr><td><code>VERIFY_OTP_PER_PHONE_15MIN</code></td><td>vérifications de code par numéro, par 15 minutes</td><td class="nw">10</td></tr>
+    <tr><td><code>CONTROLLER_SETUP_PER_PHONE_HOUR</code></td><td>activations de contrôleur par numéro, par heure</td><td class="nw">10</td></tr>
+    <tr><td><code>PARTNER_REGISTER_PER_IP_HOUR</code></td><td>inscriptions de partenaire par IP, par heure</td><td class="nw">10</td></tr>
+    <tr><td><code>INVITE_PER_PARTNER_HOUR</code></td><td>invitations de contrôleurs par partenaire, par heure</td><td class="nw">20</td></tr>
+    <tr><td><code>INVITE_PER_PHONE_DAY</code></td><td>invitations de contrôleur par numéro, par jour</td><td class="nw">3</td></tr>
+    <tr><td><code>REGISSEUR_PIN_PER_SHIFT_15MIN</code></td><td>essais de PIN régisseur par caisse, par 15 minutes</td><td class="nw">5</td></tr>
+    <tr><td><code>WITHDRAWAL_REQUEST_PER_USER_HOUR</code></td><td>demandes de retrait par compte, par heure</td><td class="nw">10</td></tr>
+    <tr><td><code>COUNTER_RECEIPT_PER_SHIFT_DAY</code></td><td>reçus SMS du guichet par caisse, par jour</td><td class="nw">500</td></tr>
+    <tr><td><code>SCAN_INCIDENT_REPORT_PER_SCANNER_MIN</code></td><td>incidents de scan déclarés par appareil, par minute</td><td class="nw">10</td></tr>
+    <tr><td><code>SCAN_INCIDENT_LOG_PER_SCANNER_MIN</code></td><td>incidents de scan écrits par le serveur, par minute</td><td class="nw">60</td></tr>
+    <tr><td><code>OFFLINE_CODES_PER_TICKET_HOUR</code></td><td>téléchargements de codes hors ligne par billet, par heure</td><td class="nw">12</td></tr>
+    <tr><td><code>OFFLINE_CODES_PER_USER_HOUR</code></td><td>téléchargements de codes hors ligne par compte, par heure</td><td class="nw">60</td></tr>
+    <tr><td><code>SCAN_LOOKUP_PER_SCANNER_MIN</code></td><td>saisies manuelles au scanner, par minute</td><td class="nw">20</td></tr>
+    <tr><td><code>DOCUMENT_UPLOADS_PER_IP_HOUR</code></td><td>dépôts publics de pièces par IP, par heure</td><td class="nw">20</td></tr>
+    <tr><td><code>INVITATION_PER_EVENT_HOUR</code></td><td>invitations par événement, par heure</td><td class="nw">50</td></tr>
+    <tr><td><code>INVITATION_PER_PHONE_DAY</code></td><td>invitations par numéro, par jour</td><td class="nw">3</td></tr>
+    <tr><td><code>GUEST_LIST_SEARCH_PER_SCANNER_HOUR</code></td><td>recherches dans la liste des invités par contrôleur, par heure</td><td class="nw">30</td></tr>
+    <tr><td><code>PHONE_CHANGE_PER_ACCOUNT_DAY</code></td><td>codes de changement de numéro par compte, par jour</td><td class="nw">5</td></tr>
+    <tr><td><code>AVATAR_UPLOADS_PER_ACCOUNT_HOUR</code></td><td>envois de photo de profil par compte, par heure</td><td class="nw">20</td></tr>
+    <tr><td><code>PUSH_SUBSCRIBE_PER_USER_HOUR</code></td><td>abonnements push par compte, par heure</td><td class="nw">20</td></tr>
+    <tr><td><code>PUSH_TEST_PER_USER_HOUR</code></td><td>notifications push d’essai par compte, par heure</td><td class="nw">5</td></tr>
+    <tr><td><code>CHECKOUT_PER_USER_15MIN</code></td><td>achats par compte, par 15 minutes</td><td class="nw">10</td></tr>
+    <tr><td><code>CHECKOUT_PER_USER_DAY</code></td><td>achats par compte, par jour</td><td class="nw">50</td></tr>
+    <tr><td><code>CLAIM_FREE_PER_USER_HOUR</code></td><td>demandes de billets gratuits par compte, par heure</td><td class="nw">20</td></tr>
+    <tr><td><code>PASSWORD_CONFIRM_PER_ACCOUNT_15MIN</code></td><td>confirmations et changements de mot de passe par compte, par 15 minutes</td><td class="nw">5</td></tr>
+    <tr><td><code>PASSWORD_LOGIN_PER_IP_HOUR</code></td><td>connexions par mot de passe par IP, par heure</td><td class="nw">30</td></tr>
+    <tr><td><code>EMAIL_VERIFY_PER_ACCOUNT_HOUR</code></td><td>liens de vérification d’e-mail par compte, par heure</td><td class="nw">3</td></tr>
+    <tr><td><code>EMAIL_VERIFY_PER_ADDRESS_DAY</code></td><td>liens de vérification par adresse, par jour</td><td class="nw">5</td></tr>
+  </tbody>
+</table>
+
+<h2>Développement local seulement</h2>
+<p>Guide : <code>docs/essai-local.md</code>. <strong>Attention</strong> : sans <code>EV_INTEGRATIONS=fake</code>,
+<code>npm run dev</code> envoie de vrais SMS et appelle le vrai SamirPay. <code>EV_ESSAI_SIMULATION</code> est posée par
+<code>npm run essai:start</code> seulement et ne s’écrit dans aucun fichier.</p>
+<table class="compact vars">
+  <thead><tr><th>Nom</th><th>Rôle</th><th class="nw">Obligatoire</th><th>Forme attendue (jamais une valeur réelle)</th></tr></thead>
+  <tbody>
+    <tr><td><code>EV_INTEGRATIONS</code></td><td><code>fake</code> : faux SamirPay et SMS simulés ; refusée hors développement et test</td><td class="nw">Non — jamais en production</td><td><code>fake</code> ou <code>real</code> (défaut)</td></tr>
+    <tr><td><code>EV_DEV_FAKE_SERVICES_URL</code></td><td>adresse du faux SamirPay local</td><td class="nw">Avec <code>fake</code></td><td>boucle locale <code>http://127.0.0.1:&lt;port&gt;/samirpay</code></td></tr>
+    <tr><td><code>EV_DEV_FAKE_PORT</code></td><td>port du faux SamirPay</td><td class="nw">Non</td><td>défaut 4010</td></tr>
+    <tr><td><code>EV_DEV_APP_PORT</code></td><td>port de l’application locale</td><td class="nw">Non</td><td>défaut 3000</td></tr>
+    <tr><td><code>EV_DEV_PROJECT_REF</code></td><td>projet d’essai visé par <code>npm run seed:dev</code></td><td class="nw">Pour <code>seed:dev</code></td><td>référence d’un projet <strong>d’essai</strong></td></tr>
+    <tr><td><code>EV_DEV_SEED_PASSWORD</code></td><td>mot de passe des comptes de démonstration</td><td class="nw">Pour <code>seed:dev</code></td><td>14 caractères, minuscule, majuscule, chiffre et signe</td></tr>
+    <tr><td><code>EV_DEV_TUNNEL_URL</code></td><td>tunnel HTTPS pour les essais au téléphone</td><td class="nw">Non</td><td>adresse du tunnel, égale à <code>NEXT_PUBLIC_APP_URL</code> pendant l’essai</td></tr>
+  </tbody>
+</table>

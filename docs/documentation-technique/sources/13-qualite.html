@@ -1,0 +1,67 @@
+<h1>Qualité et tests</h1>
+
+<p>Toute modification passe par la CI (intégration continue) GitHub Actions, fichier <code>.github/workflows/verify.yml</code>.
+Aucune fusion dans <code>main</code> sans un run vert. Les tests ne touchent <strong>jamais</strong> un projet distant :
+ils tournent sur une base Supabase locale, recréée depuis zéro par les migrations.</p>
+
+<h2>Familles de tests</h2>
+<table class="compact">
+  <thead><tr><th>Famille</th><th>Dossier</th><th class="nw">Suites</th><th>Ce qu'elle vérifie</th></tr></thead>
+  <tbody>
+    <tr><td>Parcours</td><td><code>tests/parcours</code></td><td class="nw">427</td><td>parcours métier de bout en bout côté serveur : achat, billet, scan, retrait, réservations, commandes…</td></tr>
+    <tr><td>Schéma</td><td><code>tests/schema</code></td><td class="nw">153</td><td>tables, contraintes, politiques RLS, fonctions SQL, droits</td></tr>
+    <tr><td>Audit</td><td><code>tests/audit</code></td><td class="nw">97</td><td>gardes des lots : manifeste des migrations, recopies déclarées, écritures d'argent, registres</td></tr>
+    <tr><td>Sécurité</td><td><code>tests/security</code></td><td class="nw">38</td><td>accès refusés, quotas, secrets, en-têtes</td></tr>
+    <tr><td>Authentification</td><td><code>tests/audit-auth</code></td><td class="nw">9</td><td>constats de l'audit d'authentification</td></tr>
+    <tr><td>Racine</td><td><code>tests/*.test.ts</code></td><td class="nw">8</td><td>contrat SamirPay, formatage des SMS, fondations</td></tr>
+    <tr><td><strong>Total</strong></td><td></td><td class="nw"><strong>732</strong></td><td>une suite par processus, <code>node:test</code> lancé par <code>scripts/run-tests.mjs</code></td></tr>
+    <tr><td>Navigateur (e2e)</td><td><code>e2e/</code></td><td class="nw">29 specs</td><td>Playwright 1.64.1 : connexion, captures d'écran, e-mails, fumée, terrain, application installable, déconnexion, recette, responsive, performance</td></tr>
+  </tbody>
+</table>
+<p>Règles du harnais (<code>tests/README.md</code>) : <code>tests/helpers/env.ts</code> refuse de démarrer si
+<code>NEXT_PUBLIC_SUPABASE_URL</code> n'est pas locale, si une adresse SamirPay ou MTarget sort de la machine, ou si une vraie
+clé Resend est présente ; SMS, e-mail et SamirPay passent par de faux adaptateurs (<code>tests/fakes</code>) ; aucun
+identifiant codé en dur (fixtures du seed de test).</p>
+
+<h2>Jobs de la CI</h2>
+<table class="compact">
+  <thead><tr><th>Job</th><th>Contenu</th></tr></thead>
+  <tbody>
+    <tr><td><code>mode</code></td><td>lit le message du commit : complet par défaut ; une ligne <code>ci-rapide: &lt;suites&gt;</code> passe en mode rapide</td></tr>
+    <tr><td><code>qualite</code></td><td><code>tsc --noEmit</code> (types), ESLint 9, liste des suites</td></tr>
+    <tr><td><code>tests</code> (×4)</td><td>732 suites réparties en 4 lots équilibrés par durée, chacun sur sa base Supabase locale (migrations depuis zéro, seed de test)</td></tr>
+    <tr><td><code>e2e</code></td><td>construction, budgets JavaScript (chapitre 12), e2e complet, mesure mobile (Lighthouse ≥ 90, LCP &lt; 2,5 s, CLS &lt; 0,1, toucher &lt; 200 ms), présence de <code>sharp</code> en production</td></tr>
+    <tr><td><code>responsive</code></td><td>toutes les pages de 320 à 1 440 px de large, paysage du scanner (<code>e2e/responsive.spec.ts</code>)</td></tr>
+    <tr><td><code>perf</code></td><td>mesure mobile seule (mode rapide, sur demande)</td></tr>
+    <tr><td><code>rapide</code></td><td>en mode rapide seulement : types, lint et les suites citées par le commit</td></tr>
+    <tr><td><code>verdict</code></td><td>vert seulement si tous les jobs le sont et si chaque suite a tourné une fois ; publie journaux et captures sur la branche <code>ci-results</code></td></tr>
+  </tbody>
+  <caption>Durées constatées : run complet ≈ 45 à 50 min, run rapide ≈ 5 min. Un nouveau push sur la même branche annule le run en cours (<code>concurrency: cancel-in-progress</code>).</caption>
+</table>
+<ul>
+  <li>Les branches qui déclenchent un run sont listées dans <code>on.push.branches</code> de <code>verify.yml</code>
+    (<code>main</code>, <code>lot*/**</code>, <code>fix/**</code>, <code>docs/**</code>…) ; toute demande de fusion
+    (<code>pull_request</code>) aussi.</li>
+  <li>Accessibilité : <code>@axe-core/playwright</code> 4.14.0 contrôle les captures (<code>e2e/captures.spec.ts</code>).</li>
+  <li>Résultats : lus dans les fichiers bruts de la branche <code>ci-results</code> (un dossier par run), sans la
+    rapatrier localement.</li>
+</ul>
+
+<h2>Lancer les vérifications en local</h2>
+<pre><code>npx supabase start               # Docker requis
+npx supabase db reset            # toutes les migrations depuis zéro + supabase/seed.sql
+cp .env.test.example .env.test   # puis reporter les clés locales de « npx supabase status »
+npm run seed:test                # données de test fictives (idempotent)
+npm test                         # toutes les suites
+node scripts/run-tests.mjs --filter scan          # un sous-ensemble
+npm run verify                   # typecheck, lint, test, build
+npm run e2e                      # navigateur (application et faux services démarrés)</code></pre>
+
+<h2>Règles de contribution</h2>
+<ul>
+  <li>Règles des lots de <code>CLAUDE.md</code> : registres des recopies de fonctions, des écritures d'argent, du DDL sur
+    les tables d'argent, du SQL dynamique ; une seule redéfinition d'une même fonction par lot.</li>
+  <li>Une migration nouvelle a un horodatage strictement supérieur au manifeste et entre au manifeste dans le commit de
+    fusion ; une migration listée ne change plus.</li>
+  <li>Chaque lot livre un rapport (<code>docs/&lt;lot&gt;-rapport.md</code>) et passe une contre-vérification.</li>
+</ul>

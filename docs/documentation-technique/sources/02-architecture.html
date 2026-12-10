@@ -1,0 +1,199 @@
+<h1>Architecture générale</h1>
+
+<h2>Vue d'ensemble</h2>
+<p>Un seul programme, le site <strong>Next.js</strong> exécuté par <strong>Node.js</strong>, sert à la fois les pages et
+l'API (interface de programmation : les adresses <code>/api/*</code>). Il ne garde aucun état en mémoire entre deux
+requêtes : la base de données sert de référence et de verrou, si bien que plusieurs instances derrière le proxy
+fonctionnent sans réglage (<code>docs/passation/01-deploiement-serveur.md</code> § 1). Les données, les comptes et les
+fichiers sont chez <strong>Supabase</strong> (service hébergé autour de PostgreSQL). Les services externes sont appelés par
+le serveur, sauf les tuiles de la carte et l'abonnement aux notifications push, chargés par le navigateur.</p>
+
+<figure class="schema sans-coupure">
+<svg viewBox="0 0 680 470" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Architecture d'Event Village">
+  <defs>
+    <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#111"/></marker>
+    <pattern id="hach" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#D4D4D8" stroke-width="2"/></pattern>
+  </defs>
+  <!-- Utilisateurs -->
+  <rect x="190" y="6" width="300" height="50" rx="6" fill="#fff" stroke="#111" stroke-width="1.2"/>
+  <line x1="190" y1="50" x2="490" y2="50" stroke="#F05A1A" stroke-width="3"/>
+  <text x="340" y="25" text-anchor="middle" class="sv-titre">Navigateur ou application mobile</text>
+  <text x="340" y="40" text-anchor="middle" class="sv-petit">client · partenaire · contrôleur · livreur · administration</text>
+  <!-- Proxy -->
+  <rect x="190" y="88" width="300" height="44" rx="6" fill="url(#hach)" stroke="#111" stroke-width="1"/>
+  <text x="340" y="106" text-anchor="middle" class="sv-titre">Proxy inverse (Nginx, Caddy…)</text>
+  <text x="340" y="121" text-anchor="middle" class="sv-petit">HTTPS (port 443), certificat · transmet en HTTP local (port 3000)</text>
+  <line x1="340" y1="56" x2="340" y2="86" stroke="#111" stroke-width="1.2" marker-end="url(#a1)"/>
+  <text x="348" y="75" class="sv-petit">HTTPS</text>
+  <!-- Next.js -->
+  <rect x="150" y="164" width="380" height="96" rx="6" fill="#fff" stroke="#111" stroke-width="1.6"/>
+  <line x1="150" y1="254" x2="530" y2="254" stroke="#F05A1A" stroke-width="3"/>
+  <text x="340" y="184" text-anchor="middle" class="sv-titre">Site Next.js 16.4.6 sur Node.js 22 (next start)</text>
+  <text x="340" y="201" text-anchor="middle" class="sv-txt">middleware.ts : session, rôles, espaces protégés</text>
+  <text x="340" y="216" text-anchor="middle" class="sv-txt">pages (app/**/page.tsx) · API (app/api/**/route.ts, 357 routes)</text>
+  <text x="340" y="231" text-anchor="middle" class="sv-txt">lib/ : règles métier, adaptateurs SamirPay, MTarget, Resend, push</text>
+  <text x="340" y="246" text-anchor="middle" class="sv-petit">aucun état en mémoire entre deux requêtes · plusieurs instances possibles</text>
+  <line x1="340" y1="132" x2="340" y2="162" stroke="#111" stroke-width="1.2" marker-end="url(#a1)"/>
+  <!-- Supabase -->
+  <rect x="150" y="300" width="380" height="104" rx="6" fill="#F4F4F5" stroke="#111" stroke-width="1.6"/>
+  <text x="340" y="319" text-anchor="middle" class="sv-titre">Supabase (projet du client, région Union européenne)</text>
+  <rect x="164" y="328" width="112" height="66" rx="4" fill="#fff" stroke="#111"/>
+  <text x="220" y="346" text-anchor="middle" class="sv-txt" font-weight="700">PostgreSQL 17</text>
+  <text x="220" y="360" text-anchor="middle" class="sv-petit">tables + RLS</text>
+  <text x="220" y="372" text-anchor="middle" class="sv-petit">fonctions SQL</text>
+  <text x="220" y="384" text-anchor="middle" class="sv-petit">grand livre</text>
+  <rect x="284" y="328" width="112" height="66" rx="4" fill="#fff" stroke="#111"/>
+  <text x="340" y="346" text-anchor="middle" class="sv-txt" font-weight="700">Auth</text>
+  <text x="340" y="360" text-anchor="middle" class="sv-petit">comptes, sessions</text>
+  <text x="340" y="372" text-anchor="middle" class="sv-petit">jetons de 10 min</text>
+  <text x="340" y="384" text-anchor="middle" class="sv-petit">Realtime</text>
+  <rect x="404" y="328" width="112" height="66" rx="4" fill="#fff" stroke="#111"/>
+  <text x="460" y="346" text-anchor="middle" class="sv-txt" font-weight="700">Storage · Vault</text>
+  <text x="460" y="360" text-anchor="middle" class="sv-petit">3 compartiments</text>
+  <text x="460" y="372" text-anchor="middle" class="sv-petit">pg_cron + pg_net</text>
+  <text x="460" y="384" text-anchor="middle" class="sv-petit">secrets des tâches</text>
+  <line x1="300" y1="262" x2="300" y2="298" stroke="#111" stroke-width="1.2" marker-end="url(#a1)" marker-start="url(#a1)"/>
+  <text x="294" y="284" text-anchor="end" class="sv-petit">SQL / REST (clé service)</text>
+  <!-- pg_cron -> Next -->
+  <path d="M520 360 H600 V215 H532" fill="none" stroke="#111" stroke-width="1" stroke-dasharray="5 3" marker-end="url(#a1)"/>
+  <text x="604" y="292" class="sv-petit">chaque minute :</text>
+  <text x="604" y="302" class="sv-petit">POST /api/cron/*</text>
+  <text x="604" y="312" class="sv-petit">(Authorization)</text>
+  <!-- Navigateur -> Supabase direct -->
+  <path d="M190 31 H70 V360 H148" fill="none" stroke="#111" stroke-width="1" stroke-dasharray="2 2" marker-end="url(#a1)"/>
+  <text x="74" y="200" class="sv-petit">session,</text>
+  <text x="74" y="210" class="sv-petit">temps réel,</text>
+  <text x="74" y="220" class="sv-petit">lectures RLS,</text>
+  <text x="74" y="230" class="sv-petit">images</text>
+  <!-- Externes -->
+  <g>
+    <rect x="8" y="420" width="128" height="44" rx="4" fill="#fff" stroke="#111"/>
+    <text x="72" y="438" text-anchor="middle" class="sv-txt" font-weight="700">SamirPay</text>
+    <text x="72" y="452" text-anchor="middle" class="sv-petit">Wave · Orange Money</text>
+    <rect x="144" y="420" width="96" height="44" rx="4" fill="#fff" stroke="#111"/>
+    <text x="192" y="438" text-anchor="middle" class="sv-txt" font-weight="700">MTarget</text>
+    <text x="192" y="452" text-anchor="middle" class="sv-petit">SMS</text>
+    <rect x="248" y="420" width="96" height="44" rx="4" fill="#fff" stroke="#111"/>
+    <text x="296" y="438" text-anchor="middle" class="sv-txt" font-weight="700">Resend</text>
+    <text x="296" y="452" text-anchor="middle" class="sv-petit">e-mails</text>
+    <rect x="352" y="420" width="104" height="44" rx="4" fill="#fff" stroke="#111"/>
+    <text x="404" y="438" text-anchor="middle" class="sv-txt" font-weight="700">Nominatim (OSM)</text>
+    <text x="404" y="452" text-anchor="middle" class="sv-petit">recherche d'adresse</text>
+    <rect x="464" y="420" width="100" height="44" rx="4" fill="url(#hach)" stroke="#111"/>
+    <text x="514" y="438" text-anchor="middle" class="sv-txt" font-weight="700">Push web</text>
+    <text x="514" y="452" text-anchor="middle" class="sv-petit">services des navigateurs</text>
+    <rect x="572" y="420" width="100" height="44" rx="4" fill="url(#hach)" stroke="#111"/>
+    <text x="622" y="438" text-anchor="middle" class="sv-txt" font-weight="700">Stadia Maps</text>
+    <text x="622" y="452" text-anchor="middle" class="sv-petit">tuiles (navigateur)</text>
+  </g>
+  <path d="M532 236 H545 V412" fill="none" stroke="#111" stroke-width="1"/>
+  <text x="549" y="272" class="sv-petit">appels</text>
+  <text x="549" y="282" class="sv-petit">sortants</text>
+  <text x="549" y="292" class="sv-petit">HTTPS</text>
+  <line x1="545" y1="412" x2="72" y2="412" stroke="#111" stroke-width="1"/>
+  <line x1="72" y1="412" x2="72" y2="418" stroke="#111" stroke-width="1" marker-end="url(#a1)"/>
+  <line x1="192" y1="412" x2="192" y2="418" stroke="#111" stroke-width="1" marker-end="url(#a1)"/>
+  <line x1="296" y1="412" x2="296" y2="418" stroke="#111" stroke-width="1" marker-end="url(#a1)"/>
+  <line x1="404" y1="412" x2="404" y2="418" stroke="#111" stroke-width="1" marker-end="url(#a1)"/>
+  <line x1="514" y1="412" x2="514" y2="418" stroke="#111" stroke-width="1" marker-end="url(#a1)"/>
+  <path d="M30 420 V250 H148" fill="none" stroke="#111" stroke-width="1" stroke-dasharray="5 3" marker-end="url(#a1)"/>
+  <text x="34" y="262" class="sv-petit">webhook SamirPay</text>
+</svg>
+<figcaption>Figure 1 — Architecture. Trait plein : appel ; tirets : appel entrant planifié ou webhook ; pointillés : appel direct du
+navigateur. Cases hachurées : service joint par le navigateur, sans passer par le serveur (le serveur envoie toutefois les
+notifications push aux services des navigateurs).</figcaption>
+</figure>
+
+<h2>Composants</h2>
+<table>
+  <thead><tr><th>Composant</th><th>Rôle</th><th>Où dans le dépôt</th></tr></thead>
+  <tbody>
+    <tr><td>Site Next.js</td><td>Pages rendues par le serveur (React Server Components) et par le navigateur ; routes d'API ; middleware de session et de rôles ; en-têtes de sécurité.</td><td><code>app/</code>, <code>components/</code>, <code>middleware.ts</code>, <code>next.config.mjs</code></td></tr>
+    <tr><td>Logique métier côté serveur</td><td>Services TypeScript appelés par les routes ; les opérations sensibles (argent, stock, rôles) sont des fonctions SQL appelées par RPC (appel de procédure à distance de Supabase), atomiques et revérifiées en base.</td><td><code>lib/</code>, <code>supabase/migrations/</code></td></tr>
+    <tr><td>PostgreSQL 17</td><td>136 tables, sécurité par lignes (RLS) sur toutes les tables de <code>public</code>, plus de 800 fonctions SQL, déclencheurs de garde.</td><td><code>supabase/migrations/</code> (323 fichiers)</td></tr>
+    <tr><td>Supabase Auth</td><td>Comptes, mots de passe, sessions (jeton d'accès de 600 secondes, rotation des jetons de rafraîchissement). Inscription publique coupée : les comptes sont créés par les routes du serveur.</td><td><code>supabase/config.toml</code>, <code>lib/auth/</code></td></tr>
+    <tr><td>Supabase Storage</td><td>Compartiments <code>partner_documents</code> (privé, 10 Mo), <code>public-images</code> (public, 5 Mo), <code>avatars</code> (public, 2 Mo).</td><td>créés par les migrations</td></tr>
+    <tr><td>pg_cron, pg_net, Vault</td><td>Planification des tâches : la base appelle chaque minute les routes <code>/api/cron/*</code> (chapitre 9) ; l'adresse et le secret sont lus dans Vault.</td><td><code>supabase/ops/schedule-crons.sql</code></td></tr>
+    <tr><td>Service worker</td><td>Garde la page des billets hors ligne et ses fichiers ; reçoit les notifications push.</td><td><code>public/sw.js</code>, <code>public/manifest.json</code></td></tr>
+  </tbody>
+</table>
+
+<h2>Services externes</h2>
+<table>
+  <thead><tr><th>Service</th><th>Usage</th><th>Appelé par</th><th>Si absent ou en panne</th></tr></thead>
+  <tbody>
+    <tr><td>SamirPay</td><td>Encaissement Wave et Orange Money, statut des paiements, versements (remboursements, retraits), solde.</td><td>serveur ; webhook entrant</td><td>aucun paiement ; les paiements en attente sont repris par le rapprochement</td></tr>
+    <tr><td>MTarget</td><td>SMS : codes de connexion, billets, paiements, rappels.</td><td>serveur</td><td><strong>obligatoire</strong> : le serveur refuse de démarrer sans identifiants</td></tr>
+    <tr><td>Resend</td><td>E-mails : confirmations, vérification d'adresse, mot de passe oublié, avis aux partenaires et administrateurs.</td><td>serveur</td><td>canal e-mail désactivé proprement (SMS et cloche continuent)</td></tr>
+    <tr><td>Stadia Maps</td><td>Fond de carte « Alidade Smooth » clair et sombre (<code>lib/map/tiles.ts</code>).</td><td>navigateur</td><td>la carte cède la place à la liste</td></tr>
+    <tr><td>OpenStreetMap Nominatim</td><td>Recherche d'une adresse à la création d'un événement.</td><td>serveur (cache en base)</td><td>saisie de l'adresse sans suggestion</td></tr>
+    <tr><td>Push web (VAPID)</td><td>Notifications du téléphone ou de l'ordinateur ; VAPID = identification volontaire du serveur d'application auprès des services push.</td><td>serveur vers les services des navigateurs</td><td>canal push désactivé proprement</td></tr>
+  </tbody>
+</table>
+
+<h2>Flux principal : connexion</h2>
+<p>Deux chemins : numéro (ou e-mail) et mot de passe, ou numéro et code SMS à usage unique (OTP). Les deux aboutissent à
+une session Supabase posée dans des cookies du domaine. Un administrateur doit en plus fournir, sur chaque nouvel appareil
+et toutes les 12 heures, un code reçu par SMS (chapitre 6).</p>
+<pre class="sequence" data-titre="Figure 2 — Connexion par mot de passe ou par code SMS">
+acteurs: Navigateur | Next.js (API) | Supabase Auth | Base PostgreSQL | MTarget
+1>2 POST /api/auth/login (numéro ou e-mail, mot de passe)
+2>4 limites anti-abus (quota par IP et par compte)
+2>3 vérification du mot de passe
+3->2 session (jeton d'accès 600 s, jeton de rafraîchissement)
+2->1 cookies de session (SameSite Lax, Secure en HTTPS)
+note 1-5 Autre chemin : code SMS
+1>2 POST /api/auth/resolve-phone puis POST /api/auth/send-otp
+2>4 empreinte HMAC du code (jamais le code en clair), quota
+2>5 envoi du SMS (6 chiffres)
+1>2 POST /api/auth/verify-otp (code)
+2>4 otp_check : 5 essais au plus, code consommé
+2->1 cookies de session
+note 1-3 Ensuite, chaque requête : middleware.ts relit la session (getUser) et les rôles (user_roles)
+</pre>
+
+<h2>Flux principal : achat d'un billet</h2>
+<pre class="sequence" data-titre="Figure 3 — Achat d'un billet payant">
+acteurs: Client | Next.js (API) | Base PostgreSQL | SamirPay | Wave ou Orange Money
+1>2 POST /api/checkout/quote (devis : prix, frais de service 5 %)
+1>2 POST /api/checkout (session, téléphone vérifié)
+2>3 réservation du stock (garde de 10 min) et paiement PENDING
+2>4 initPayment (montant, callBackUrl avec jeton, successUrl)
+4->2 liens de paiement
+2->1 ouverture de Wave ou d'Orange Money
+1>5 le client valide le paiement
+5->1 retour sur /paiement/<id>
+1>2 GET /api/payments/<id>/status (lecture régulière)
+note 2-4 La confirmation arrive par le webhook ou par le rapprochement (figure 4)
+2->1 billets affichés ; SMS, e-mail et cloche partent par la boîte d'envoi
+</pre>
+
+<h2>Flux principal : confirmation de paiement</h2>
+<pre class="sequence" data-titre="Figure 4 — Confirmation d'un paiement (webhook, puis rapprochement en secours)">
+acteurs: SamirPay | Next.js (API) | Base PostgreSQL | Tâche planifiée
+1>2 POST /api/webhooks/samirpay?t=<jeton>
+2>3 avis enregistré AVANT tout traitement (payment_webhook_events)
+2>2 signature vérifiée si SAMIRPAY_WEBHOOK_SECRET est posé
+2>3 jeton comparé à son empreinte, identifiant corrélé
+2>1 statut demandé à SamirPay (identifiant enregistré)
+1->2 SUCCESS
+2>3 RPC de confirmation : billets, écritures du grand livre, notifications
+2->1 200 (une seule confirmation, même si l'avis est rejoué)
+note 1-4 Si l'avis manque (échec, annulation, réseau)
+4>2 toutes les 5 min : POST /api/cron/payments-reconcile
+2>1 statut de chaque paiement en attente
+2>3 confirmation, échec (stock rendu) ou expiration
+</pre>
+
+<h2>Flux principal : scan à l'entrée</h2>
+<pre class="sequence" data-titre="Figure 5 — Scan d'un billet à la porte">
+acteurs: Téléphone du client | Téléphone du contrôleur | Next.js (API) | Base PostgreSQL
+1>1 QR recalculé toutes les 20 s (codes en ligne ou hors ligne)
+2>1 lecture du QR par la caméra
+2>3 POST /api/controller/scan (événement, porte, code)
+3>3 code vérifié : HMAC-SHA256, écart d'un pas toléré
+3>4 RPC de scan : droit du contrôleur, statut du billet, zone, fenêtre horaire
+4->3 accepté, déjà utilisé, refusé (motif)
+3->2 résultat plein écran (couleur, vibration)
+note 2-4 Le contrôleur doit être en ligne : hors ligne, aucune entrée ne peut être validée. Le billet du client, lui, s'affiche sans réseau (48 h de codes au plus).
+</pre>

@@ -1,0 +1,88 @@
+<h1>Application mobile</h1>
+
+<p>Le site est déjà conçu pour le téléphone (320 à 430 px de large, installable comme application web, billets hors ligne,
+scanner). Il n'existe <strong>pas encore</strong> d'application iOS ou Android publiée. La recommandation du dépôt
+(<code>docs/passation/05-application-mobile.md</code>) est d'<strong>emballer le site avec Capacitor</strong> (une vue web
+native qui charge le site de production, plus des greffons natifs là où la vue web ne suffit pas) plutôt que de le
+réécrire. Calendrier et équipe : à confirmer avec l'équipe Event Village.</p>
+
+<h2>Montage recommandé</h2>
+<ul>
+  <li>Projet Capacitor iOS et Android avec <code>server.url</code> = l'adresse de production
+    (<code>https://eventvillage.net</code>) : une mise à jour du site met l'application à jour sans passer par les
+    magasins.</li>
+  <li><code>server.allowNavigation</code> : le domaine de production seulement ; les autres liens s'ouvrent hors de la vue
+    web.</li>
+  <li>iOS : <strong>App-Bound Domains</strong> (<code>WKAppBoundDomains</code> dans <code>Info.plist</code>) ; sans eux, le
+    service worker ne tourne pas dans la vue web.</li>
+  <li>Une page d'erreur locale quand le téléphone est hors ligne au lancement, avec un bouton « Mes billets hors ligne ».</li>
+</ul>
+
+<h2>Session et cookies</h2>
+<p>La session vit dans les cookies <code>sb-&lt;référence&gt;-auth-token</code> (SameSite Lax, Secure, non HttpOnly). Le
+middleware et les routes <code>/api/*</code> ne lisent que les cookies. Chargé depuis son propre domaine, le site garde des
+cookies « de premier rang » ; il ne doit <strong>pas</strong> être servi depuis <code>capacitor://localhost</code>
+(cookies tiers, session perdue). À vérifier : la session survit à la fermeture de l'application et au redémarrage du
+téléphone (jeton d'accès de 10 minutes rafraîchi).</p>
+
+<h2>Paiement et liens profonds</h2>
+<ul>
+  <li>SamirPay renvoie des liens qui ouvrent Wave ou Orange Money (<code>lib/payments/cashin-init.ts</code>). La vue web doit
+    intercepter <code>wave://…</code>, <code>orangemoney://…</code>, <code>intent://…</code> et les ouvrir par le système.</li>
+  <li>Retour : le client revient sur <code>/paiement/&lt;id&gt;</code>. Pour rouvrir l'application et non le navigateur,
+    liens universels (iOS) et App Links (Android) : le site doit servir
+    <code>/.well-known/apple-app-site-association</code> et <code>/.well-known/assetlinks.json</code>
+    (<strong>absents aujourd'hui</strong>, à ajouter dans <code>public/.well-known/</code>, en
+    <code>application/json</code>, sans redirection).</li>
+  <li>Application tuée pendant le paiement : <code>/profile/payments</code> et le SMS de confirmation donnent l'issue ; le
+    rapprochement confirme en 5 minutes au plus.</li>
+</ul>
+<table class="compact">
+  <thead><tr><th>Chemin à déclarer</th><th>Écran</th></tr></thead>
+  <tbody>
+    <tr><td><code>/p/&lt;nom&gt;</code></td><td>page publique d'un prestataire (un ancien nom redirige, code 308)</td></tr>
+    <tr><td><code>/events/&lt;id&gt;</code></td><td>fiche d'un événement</td></tr>
+    <tr><td><code>/tickets/&lt;id&gt;</code>, <code>/tickets/claim/&lt;jeton&gt;</code></td><td>un billet ; billet reçu en transfert ou en invitation</td></tr>
+    <tr><td><code>/billet/hors-ligne</code></td><td>billets hors ligne</td></tr>
+    <tr><td><code>/paiement/&lt;id&gt;</code>, <code>/recu/&lt;id&gt;</code></td><td>suivi d'un paiement ; reçu</td></tr>
+    <tr><td><code>/t/&lt;code&gt;</code>, <code>/d/&lt;code&gt;</code></td><td>liens courts des SMS (réservation de table ; désabonnement d'une campagne)</td></tr>
+    <tr><td><code>/avis/&lt;billet&gt;</code></td><td>avis après un événement</td></tr>
+    <tr><td><code>/halls/reservations/&lt;id&gt;</code>, <code>/tables/reservations/&lt;id&gt;</code>, <code>/orders/&lt;id&gt;</code></td><td>réservations et commandes</td></tr>
+  </tbody>
+</table>
+
+<h2>Notifications natives</h2>
+<p>Le push web (VAPID, <code>lib/push/</code>) ne fonctionne pas dans une vue web. À construire : le greffon
+<code>@capacitor/push-notifications</code> (APNs pour iOS, Firebase Cloud Messaging pour Android) ; une table des jetons
+d'appareils (migration nouvelle, règles de <code>CLAUDE.md</code>) et une route d'enregistrement sur le modèle de
+<code>/api/push</code> ; un adaptateur qui implémente <code>PushAdapter</code> (<code>lib/integrations/types.ts</code>),
+choisi dans <code>getPushAdapter()</code> (<code>lib/integrations/registry.ts</code>). L'envoyeur de la boîte d'envoi ne
+change pas.</p>
+
+<h2>Billets hors ligne et scanner</h2>
+<ul>
+  <li>Sur le site, <code>/billet/hors-ligne</code> et les codes du billet (48 h au plus) sont gardés par le service worker
+    (cache <code>ev-hors-ligne-lot7-1</code>) et dans IndexedDB (<code>event-village-offline</code>). Sur iOS, le service
+    worker n'est pas garanti dans la vue web : <strong>copier les codes dans un stockage natif</strong> à chaque ouverture
+    de « Mes billets » avec du réseau, et les lire depuis une page locale.</li>
+  <li>Scanner : <code>BarcodeDetector</code> quand il existe, sinon <code>@zxing/browser</code> puis <code>jsqr</code>, par
+    <code>getUserMedia</code>. iOS : <code>NSCameraUsageDescription</code> ; Android : permission <code>CAMERA</code>. Si la
+    lecture est trop lente : greffon natif de lecture de codes.</li>
+  <li>Essais : billet ouvert la veille puis mode avion jusqu'au lendemain ; 50 billets scannés d'affilée en lumière faible
+    sur un Android d'entrée de gamme.</li>
+</ul>
+
+<h2>Exigences d'Apple (App Store)</h2>
+<table class="compact">
+  <thead><tr><th class="nw">Règle</th><th>Exigence</th><th>État</th></tr></thead>
+  <tbody>
+    <tr><td class="nw">4.2</td><td>fonctionnalité minimale : un site simplement emballé est refusé</td><td>notifications natives, billets hors ligne natifs et scanner justifient l'application</td></tr>
+    <tr><td class="nw">5.1.1 (v)</td><td><strong>suppression du compte depuis l'application</strong></td><td><strong>absente aujourd'hui</strong> (aucun écran ni route) ; <strong>prévue avant la publication</strong>, à décrire aussi dans la politique de confidentialité</td></tr>
+    <tr><td class="nw">3.1</td><td>achats intégrés pour les services numériques</td><td>billets d'événements réels payés par Wave et Orange Money : hors achat intégré. Abonnements des partenaires et mise en avant : site seulement ou achat intégré — décision à confirmer avec l'équipe Event Village</td></tr>
+    <tr><td class="nw">—</td><td>connexion avec Apple</td><td>non exigée (aucune connexion par un service tiers)</td></tr>
+    <tr><td class="nw">—</td><td>fiche de confidentialité de l’App Store</td><td>téléphone, e-mail, nom, historique d'achats, position approximative ; aucun pistage publicitaire</td></tr>
+    <tr><td class="nw">Revue</td><td>compte de démonstration</td><td>client, partenaire et contrôleur, sans paiement réel</td></tr>
+  </tbody>
+</table>
+<p>L'administration (<code>/admin/*</code>) reste prévue pour un ordinateur ; l'espace partenaire est utilisable dans
+l'application.</p>

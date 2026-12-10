@@ -1,0 +1,65 @@
+<h1>Performance</h1>
+
+<p>La cible est un <strong>téléphone Android moyen en 4G</strong>. Les seuils ci-dessous sont mesurés à chaque run complet de
+la CI (chapitre 13) et bloquent la fusion s'ils ne sont pas tenus.</p>
+
+<h2>Seuils mesurés</h2>
+<table class="compact">
+  <thead><tr><th>Mesure</th><th>Seuil</th><th>Comment</th></tr></thead>
+  <tbody>
+    <tr><td>Score Lighthouse mobile (performance)</td><td class="nw"><strong>≥ 90</strong></td><td>Lighthouse 13, préréglage mobile (4G lente simulée, processeur ×4), 3 passages, médiane ; pages : accueil <code>/</code>, fiche d'un événement, « Mes billets » connecté</td></tr>
+    <tr><td>LCP (affichage du plus grand élément)</td><td class="nw">&lt; 2,5 s</td><td>même mesure</td></tr>
+    <tr><td>CLS (sauts de mise en page)</td><td class="nw">&lt; 0,1</td><td>3 chargements réels, vue 390 × 844, « Slow 4G »</td></tr>
+    <tr><td>Réaction au toucher</td><td class="nw">&lt; 200 ms</td><td>touchers réels mesurés par l'API Event Timing</td></tr>
+  </tbody>
+  <caption>Source : <code>scripts/e2e/perf-mobile.mjs</code> et <code>perf-mobile-seuils.mjs</code>. Une mesure peut être faussée par la machine de la CI : on la relance avant de conclure (un point perdu sur une page non touchée est du bruit).</caption>
+</table>
+
+<h2>Budgets JavaScript</h2>
+<p>Le poids JavaScript compressé (gzip) chargé par les pages clés est plafonné par <code>scripts/js-budget.json</code>,
+contrôlé à chaque construction de la CI (<code>scripts/verify.mjs --etapes js-budget</code>). Règle : poids constaté sous
+Next 16, plus 10 000 octets par route (décision du 01/12/2026). Un budget n'est <strong>jamais relevé sans
+décision</strong>.</p>
+<table class="compact">
+  <thead><tr><th>Route</th><th class="nw">Budget (octets gzip)</th><th>Page</th></tr></thead>
+  <tbody>
+    <tr><td><code>/</code></td><td class="nw">192 591</td><td>accueil</td></tr>
+    <tr><td><code>/events/[id]</code></td><td class="nw">200 991</td><td>fiche d'un événement</td></tr>
+    <tr><td><code>/tickets</code></td><td class="nw">216 327</td><td>Mes billets</td></tr>
+    <tr><td><code>/controller/scanner</code></td><td class="nw">200 702</td><td>scanner du contrôleur</td></tr>
+    <tr><td><code>/billet/hors-ligne</code></td><td class="nw">190 972</td><td>billet sans réseau</td></tr>
+    <tr><td><code>/explore</code></td><td class="nw">203 000</td><td>Explorer (liste et carte)</td></tr>
+    <tr><td><code>/p/[nom]</code></td><td class="nw">200 991</td><td>page publique d'un prestataire</td></tr>
+  </tbody>
+</table>
+
+<h2>Mise en cache et compression</h2>
+<table class="compact">
+  <thead><tr><th>Ressources</th><th>En-tête <code>Cache-Control</code></th></tr></thead>
+  <tbody>
+    <tr><td><code>/_next/static/*</code> (fichiers à empreinte)</td><td><code>public, max-age=31536000, immutable</code> (un an)</td></tr>
+    <tr><td>images, icônes et polices (<code>ico png jpg gif svg webp avif woff woff2 ttf otf</code>)</td><td><code>public, max-age=86400, stale-while-revalidate=604800</code></td></tr>
+    <tr><td><code>/sw.js</code> (service worker)</td><td><code>no-cache</code> : toujours revalidé</td></tr>
+    <tr><td><code>/api/*</code></td><td><code>no-store, must-revalidate</code> : jamais mis en cache</td></tr>
+  </tbody>
+  <caption>Source : <code>next.config.mjs</code>, fonction <code>headers()</code>. Un CDN placé devant doit respecter ces en-têtes.</caption>
+</table>
+<ul>
+  <li><strong>Compression</strong> : faite par Next (<code>compress: true</code>). Une route ne compresse jamais elle-même sa
+    réponse ; le proxy ne recompresse pas.</li>
+  <li><strong>Images</strong> : optimiseur de Next (<code>sharp</code> obligatoire en production, contrôlé par la CI),
+    formats <code>avif</code> puis <code>webp</code>.</li>
+  <li><strong>Police</strong> : Plus Jakarta Sans servie par l'application (<code>app/fonts</code>), sans appel à un
+    service tiers.</li>
+  <li>En-tête <code>X-Powered-By</code> retiré (<code>poweredByHeader: false</code>).</li>
+</ul>
+
+<h2>Côté base</h2>
+<ul>
+  <li>Les écrans à forte lecture passent par des fonctions SQL qui rendent en un appel ce qu'il faut afficher ; l'e2e
+    <code>lecture-requetes-perf.spec.ts</code> surveille le nombre de requêtes.</li>
+  <li>Les tâches de fond traitent par lots bornés (par exemple <code>PAYMENT_RECONCILE_BATCH</code>, 50) et verrouillent
+    avec <code>FOR UPDATE SKIP LOCKED</code>.</li>
+  <li>Dimensionnement de la base (offre de calcul Supabase) selon la fréquentation attendue : à confirmer avec l'équipe
+    Event Village.</li>
+</ul>

@@ -1,0 +1,196 @@
+<h1>Installation et déploiement</h1>
+
+<p>Ce chapitre suit l'ordre d'une première mise en service. Il reprend <code>docs/passation/01-deploiement-serveur.md</code>,
+<code>02-base-de-production.md</code> et <code>04-email-et-carte.md</code>, adaptés au domaine retenu,
+<strong><code>eventvillage.net</code></strong>.</p>
+
+<div class="encadre a-confirmer">
+<p><strong>Écart à connaître.</strong> Le dépôt ne mentionne nulle part <code>eventvillage.net</code> : ses exemples et les
+valeurs par défaut du code utilisent <code>eventvillage.sn</code> (<code>SUPPORT_EMAIL</code>,
+<code>NOTIFICATION_FROM_EMAIL</code>, <code>VAPID_SUBJECT</code>). Il faut donc <strong>poser explicitement</strong> ces
+variables avec les adresses en <code>.net</code>. Le domaine <code>eventvillage.sn</code> reste réservé par le code à des
+adresses techniques factices (jamais destinataires). Adresse publique exacte (avec ou sans <code>www</code>) : à confirmer
+avec l'équipe Event Village, sachant que <code>https://www.eventvillage.net</code> (28 caractères) dépasse la limite de
+27 caractères de <code>NEXT_PUBLIC_APP_URL</code>.</p>
+</div>
+
+<h2>Prérequis du serveur</h2>
+<table class="compact">
+  <thead><tr><th>Élément</th><th>Exigence</th><th>Source</th></tr></thead>
+  <tbody>
+    <tr><td>Node.js</td><td><strong>22 LTS</strong> conseillé (minimum 20.9, champ <code>engines</code>) ; npm 10. La CI construit en Node 22.</td><td><code>package.json</code>, <code>verify.yml</code></td></tr>
+    <tr><td>Système</td><td>Linux x64 ou arm64 ; <code>sharp</code> installe le binaire de la plate-forme à <code>npm ci</code></td><td>passation 01 § 2</td></tr>
+    <tr><td>Mémoire</td><td>4 Go libres pour construire ; 1 Go suffit pour faire tourner. Sur une petite machine, construire ailleurs (même Node, même système) et copier le dossier.</td><td>passation 01 § 2</td></tr>
+    <tr><td>Disque</td><td>dossier complet avec <code>node_modules</code> et <code>.next</code>, une version par dossier ; taille à prévoir : à confirmer avec l'équipe Event Village</td><td>—</td></tr>
+    <tr><td>Domaine</td><td>HTTPS obligatoire ; <code>NEXT_PUBLIC_APP_URL</code> de 27 caractères au plus, sinon le serveur refuse de démarrer en production (les liens doivent tenir dans un seul SMS)</td><td><code>lib/notifications/app-url-guard.ts</code></td></tr>
+    <tr><td>Fuseau</td><td>aucun réglage : le code calcule l'heure de Dakar (<code>Africa/Dakar</code>, UTC+0). Laisser le serveur en UTC.</td><td>passation 01 § 2</td></tr>
+  </tbody>
+</table>
+
+<h2>Construire et démarrer</h2>
+<pre><code>git clone &lt;dépôt&gt; event-village &amp;&amp; cd event-village
+npm ci                       # installe tout, y compris de quoi construire
+cp .env.example .env.local   # puis remplir (chapitre 10) ; jamais versionné, droits 600
+npm run build                # = next build --webpack (fige les variables NEXT_PUBLIC_*)
+npm run start                # = next start, port 3000 (PORT=xxxx pour un autre)</code></pre>
+<ul>
+  <li><strong>Mode <code>standalone</code> non activé</strong> : <code>next.config.mjs</code> n'a pas
+    <code>output: 'standalone'</code>. On déploie le dossier entier (<code>node_modules</code> et <code>.next</code>
+    compris). L'activer plus tard demanderait de copier <code>public/</code> et <code>.next/static</code> à côté du serveur
+    produit, et de le tester : ce n'est pas fait.</li>
+  <li>Construction <strong>webpack</strong> obligatoire (<code>--webpack</code>) : Turbopack ignore la configuration webpack
+    du projet et casse la connexion (CLAUDE.md § 6).</li>
+  <li>Gestionnaire de processus : <code>pm2</code>, <code>systemd</code> ou un conteneur, avec redémarrage automatique.</li>
+  <li>Au démarrage, <code>lib/env.ts</code> contrôle les variables : un manque ou un secret réutilisé arrête le serveur avec
+    un message qui nomme la variable fautive.</li>
+</ul>
+
+<h2>Proxy inverse et HTTPS</h2>
+<ul>
+  <li>Le proxy termine le HTTPS et transmet à <code>http://127.0.0.1:3000</code> avec <code>Host</code>,
+    <code>X-Forwarded-For</code> et <code>X-Forwarded-Proto: https</code>.</li>
+  <li><code>CLIENT_IP_SOURCE</code> : <code>x-forwarded-for</code> si le proxy <strong>réécrit</strong> cet en-tête (valeur
+    posée par lui, non recopiée du client), sinon <code>x-real-ip</code>. Une mauvaise source rend les quotas par IP
+    inefficaces.</li>
+  <li>Taille des envois : 10 Mo (pièces des partenaires). Nginx : <code>client_max_body_size 12m;</code>.</li>
+  <li>Compression faite par Next (<code>compress: true</code>) : ne pas recompresser au proxy. L'application pose déjà HSTS
+    et les en-têtes de sécurité : ne pas les doubler avec des valeurs contraires.</li>
+  <li>Certificat : au choix de l'hébergeur (Let's Encrypt ou autre) ; renouvellement automatique à prévoir.</li>
+</ul>
+<pre><code>server {
+  listen 443 ssl http2;
+  server_name eventvillage.net;
+  # ssl_certificate / ssl_certificate_key : chemins du certificat
+  client_max_body_size 12m;
+  location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;    # réécrit, jamais recopié
+    proxy_set_header X-Forwarded-Proto https;
+  }
+}</code></pre>
+<p class="petit">Exemple indicatif (Nginx) ; la ligne <code>X-Forwarded-For $remote_addr</code> remplace la valeur envoyée
+par le client, ce qui permet <code>CLIENT_IP_SOURCE=x-forwarded-for</code>.</p>
+
+<h2>Domaine et adresses e-mail</h2>
+<table class="compact">
+  <thead><tr><th>Usage</th><th>Valeur retenue</th><th>Où la poser</th></tr></thead>
+  <tbody>
+    <tr><td>Adresse publique</td><td><code>https://eventvillage.net</code> (24 caractères)</td><td><code>NEXT_PUBLIC_APP_URL</code> ; Supabase Auth « Site URL » et « Redirect URLs »</td></tr>
+    <tr><td>Expéditeur des e-mails</td><td><code>notifications@mail.eventvillage.net</code></td><td><code>NOTIFICATION_FROM_EMAIL</code></td></tr>
+    <tr><td>Domaine d'envoi Resend</td><td><code>mail.eventvillage.net</code> (SPF, DKIM, puis DMARC)</td><td>Resend &gt; Domains, puis DNS</td></tr>
+    <tr><td>Support affiché</td><td><code>support@eventvillage.net</code> (boîte réellement lue)</td><td><code>SUPPORT_EMAIL</code></td></tr>
+    <tr><td>Contact push</td><td><code>mailto:</code> + une adresse du domaine</td><td><code>VAPID_SUBJECT</code></td></tr>
+    <tr><td>Carte</td><td>domaine de production autorisé chez Stadia Maps (aucune clé)</td><td>Stadia &gt; Manage Properties &gt; Authentication</td></tr>
+  </tbody>
+</table>
+<p>Resend : offre gratuite pour la recette (3 000 e-mails par mois, 100 par jour) ; <strong>offre Pro</strong> pour la mise
+en ligne (50 000 par mois, sans limite par jour) — choix final à confirmer avec l'équipe Event Village. DNS : recopier le
+SPF et le DKIM donnés par Resend, ajouter un DMARC <code>p=none</code> puis <code>p=quarantine</code> après deux semaines
+sans rejet légitime. Clé d'API limitée à « Sending access » sur ce domaine.</p>
+
+<h2>Projet Supabase de production</h2>
+<ol>
+  <li>Projet <strong>dans le compte du client</strong>, région <strong>Union européenne, Irlande
+    (<code>eu-west-1</code>)</strong> : la politique de confidentialité publiée l'annonce. Offre <strong>Pro</strong> au moins
+    (sauvegardes quotidiennes, pas de mise en pause) ; PITR conseillée.</li>
+  <li>Settings &gt; API &gt; Exposed schemas : <code>public</code> et <code>graphql_public</code> seulement. Aucune table,
+    fonction ni politique créée à la main.</li>
+  <li>Authentification : inscriptions publiques <strong>fermées</strong> (les comptes sont créés par l'application ; contrôle :
+    <code>signup_disabled</code>) ; fournisseur e-mail activé, « Secure password change » activé, longueur minimale 10 ;
+    fournisseur téléphone <strong>désactivé</strong> ; SMTP de Supabase : rien ; jeton d'accès 600 s, rotation des jetons
+    de rafraîchissement activée (réutilisation 10 s) ; limites de débit par défaut.</li>
+  <li>Migrations par le CLI 3.4.0, à sec d'abord (chapitre 5), puis <code>03-verification.sql</code> : 20 lignes
+    <code>OK</code>.</li>
+  <li>Compartiments de stockage créés par les migrations : <code>partner_documents</code> (privé, 10 Mo),
+    <code>public-images</code> (public, 5 Mo), <code>avatars</code> (public, 2 Mo).</li>
+  <li>Secrets Vault et <code>schedule-crons.sql</code> (chapitre 9).</li>
+  <li>Ne jamais jouer <code>supabase/seed.sql</code>, <code>npm run seed:test</code> ni <code>seed:dev</code> sur ce
+    projet (comptes de test au mot de passe connu), ni retoucher <code>supabase/config.toml</code>.</li>
+</ol>
+
+<h2>Webhook SamirPay et passage en production</h2>
+<ul>
+  <li>Rien à déclarer chez SamirPay : chaque paiement transmet son adresse de retour
+    <code>https://eventvillage.net/api/webhooks/samirpay?t=&lt;jeton du paiement&gt;</code>, d'où un
+    <code>NEXT_PUBLIC_APP_URL</code> définitif avant le premier paiement.</li>
+  <li>Signature facultative : <code>SAMIRPAY_WEBHOOK_SECRET</code> posé <strong>des deux côtés ou d'aucun</strong>, sinon
+    chaque avis est refusé (401) et seuls les passages de <code>payments-reconcile</code> confirment les paiements.</li>
+  <li>Bascule : <code>SAMIRPAY_API_URL</code> passe de <code>https://sandbox.samirpay.com/samirpays</code> à
+    <code>https://app.samirpay.com/samirpays</code>, clés de production, redémarrage. Puis un achat réel de faible montant
+    par Wave et par Orange Money, et ce contrôle (aucune ligne <code>REJECTED_SIGNATURE</code>) :
+<pre><code>select result, count(*) from payment_webhook_events
+ where first_received_at &gt; now() - interval '1 day' group by result;</code></pre></li>
+  <li>Le solde du compte SamirPay doit couvrir remboursements et retraits.</li>
+  <li><strong>SamirPay annonce un changement de méthode</strong> : l'intégration devra être vérifiée avec la nouvelle
+    documentation avant la mise en ligne (chapitre 7).</li>
+</ul>
+
+<h2>Premier super-administrateur</h2>
+<ol>
+  <li>La personne désignée crée son compte par l'inscription normale (téléphone et e-mail réels), vérifie son téléphone,
+    puis <strong>ajoute et vérifie son e-mail</strong> depuis son profil (Resend doit donc marcher). Le script refuse un
+    compte sans e-mail vérifié.</li>
+  <li>Sur un poste de confiance, avec les variables de production chargées :
+<pre><code>npx tsx scripts/bootstrap-superadmin.ts --email &lt;adresse vérifiée&gt; --operator "&lt;nom de l'opérateur&gt;"</code></pre>
+    Il refuse si un super-administrateur existe déjà (<code>--allow-existing</code> pour en ajouter un second, sciemment) et
+    journalise <code>SUPERADMIN_BOOTSTRAP</code>.</li>
+  <li>La personne se reconnecte et ouvre <code>/admin</code> ; les autres administrateurs sont ajoutés par e-mail depuis
+    Administration &gt; Utilisateurs, avec leurs permissions.</li>
+</ol>
+
+<h2>Réglages bloquants avant l'ouverture</h2>
+<ul>
+  <li><strong>Informations légales</strong> (Administration &gt; Informations légales) : raison sociale, siège, e-mail,
+    téléphone, RCCM ou NINEA, forme, capital, représentant, directeur de la publication, hébergeur (nom, adresse, téléphone,
+    pays), région de la base. Un champ vide s'affiche « [à compléter] ».</li>
+  <li>Case <strong>« Textes validés par le juriste »</strong> : seulement après relecture de
+    <code>docs/legal/changements-apres-relecture.md</code>.</li>
+  <li><code>npm run verif:mise-en-ligne</code> doit rendre le code <strong>0</strong> « Mise en ligne permise » ; le code 1
+    « MISE EN LIGNE REFUSÉE » interdit l'ouverture. <code>npm run verif:conservation</code> : code 0 « Purges planifiées ».</li>
+  <li>Prix et offres (abonnements, mise en avant), frais (chapitre 7), heures des rappels et plage de nuit (chapitre 8) :
+    valeurs à confirmer avec l'équipe Event Village.</li>
+  <li><strong>Interrupteurs</strong> (Réglages &gt; Fonctionnalités) : salles, tables, commandes, <strong>tous fermés par
+    défaut</strong> ; n'ouvrir que les services prêts.</li>
+  <li>Recette : un achat réel de faible montant, SMS et e-mail reçus, billet scanné.</li>
+</ul>
+
+<h2>Mise à jour sans coupure</h2>
+<ol>
+  <li>Lire le rapport du lot (<code>docs/*-rapport.md</code>) : migrations à appliquer, variables nouvelles.</li>
+  <li>Nouvelle version dans un <strong>nouveau dossier</strong> (<code>/opt/event-village/releases/&lt;date&gt;</code>) :
+    <code>npm ci</code>, fichier d'environnement, <code>npm run build</code>. L'ancienne version tourne pendant ce temps.</li>
+  <li>Migrations <strong>avant</strong> la bascule : elles laissent l'ancienne version marcher quelques minutes.</li>
+  <li>Bascule : lien <code>current</code> vers le nouveau dossier puis <code>pm2 reload event-village</code>, ou nouveau
+    processus sur un autre port puis bascule du proxy.</li>
+  <li>Contrôle : <code>GET /api/features</code> répond 200 ; Administration &gt; Notifications montre des envois dans la
+    minute.</li>
+</ol>
+
+<h2>Retour en arrière</h2>
+<ul>
+  <li>Repointer <code>current</code> vers le dossier précédent et recharger : moins d'une minute.</li>
+  <li><strong>Les migrations ne se défont pas</strong> : une erreur se corrige par une migration nouvelle ; jamais de
+    suppression ni de modification d'un fichier de <code>supabase/migrations</code> (manifeste, chapitre 5).</li>
+</ul>
+
+<h2>Sauvegardes</h2>
+<ul>
+  <li>Base : sauvegardes de Supabase (quotidiennes dès l'offre Pro) ; activer la PITR pour l'argent.</li>
+  <li><strong>Le stockage n'est pas dans ces sauvegardes</strong> : copier les fichiers à part chaque semaine
+    (<code>partner_documents</code> au minimum).</li>
+  <li>Faire un essai de restauration sur un projet de test avant l'ouverture. Rétention et lieu des copies : à confirmer
+    avec l'équipe Event Village.</li>
+</ul>
+
+<h2>Surveillance</h2>
+<table class="compact">
+  <thead><tr><th>Quoi</th><th>Comment</th><th>Signal d'alerte</th></tr></thead>
+  <tbody>
+    <tr><td>Santé</td><td><code>GET /api/features</code>, sans authentification ni donnée personnelle</td><td>autre que 200 ; 503 = base injoignable</td></tr>
+    <tr><td>Journaux de l'application</td><td>sortie standard (<code>pm2 logs</code>, <code>journalctl -u event-village</code>) ; lignes <code>[API …]</code>, <code>[cron …]</code>, <code>[démarrage]</code> ; garder 30 jours</td><td>erreurs répétées ; aucun code ni texte de SMS n'y figure</td></tr>
+    <tr><td>Journaux de la base</td><td>tableau de bord Supabase &gt; Logs (API, Postgres, Auth)</td><td>erreurs 5xx, lenteurs</td></tr>
+    <tr><td>Tâches planifiées</td><td><code>net._http_response</code> (chapitre 9)</td><td>codes 401, 503 ou délais</td></tr>
+    <tr><td>Métier</td><td>Administration &gt; Notifications, Finance (« Versements à reprendre »), Signalements</td><td>échecs, envois incertains, versements bloqués</td></tr>
+  </tbody>
+</table>

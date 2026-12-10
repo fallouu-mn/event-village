@@ -1,0 +1,116 @@
+<h1>Notifications</h1>
+
+<h2>Canaux</h2>
+<table>
+  <thead><tr><th>Canal</th><th>Fournisseur</th><th>Obligatoire ?</th><th>Remarques</th></tr></thead>
+  <tbody>
+    <tr><td><strong>SMS</strong></td><td>MTarget</td><td><strong>oui</strong> : le serveur refuse de démarrer sans <code>MTARGET_USERNAME</code> et <code>MTARGET_PASSWORD</code></td><td>canal indispensable : codes de connexion, billets, paiements</td></tr>
+    <tr><td><strong>E-mail</strong></td><td>Resend</td><td>non : sans <code>RESEND_API_KEY</code>, le canal est coupé (un avertissement au démarrage)</td><td>seulement vers une adresse <strong>vérifiée</strong> (sauf le lien de vérification lui-même)</td></tr>
+    <tr><td><strong>Cloche</strong> (dans l'application)</td><td>base (<code>notifications</code>)</td><td>toujours actif</td><td>centre de notifications <code>/notifications</code></td></tr>
+    <tr><td><strong>Push web</strong></td><td>services push des navigateurs (VAPID)</td><td>non : les trois variables <code>VAPID_*</code> ensemble, ou aucune</td><td>sur iPhone, seulement pour l'application installée sur l'écran d'accueil</td></tr>
+  </tbody>
+</table>
+<p>WhatsApp n'est pas un canal (décision consignée dans <code>docs/cdc-etat-des-lieux.md</code> § 4).</p>
+
+<h2>File d'envoi</h2>
+<ul>
+  <li>Chaque avis est une ligne par canal dans la <strong>boîte d'envoi</strong> <code>notification_outbox</code>, créée dans
+    la même transaction que l'événement métier (achat, annulation…). Le registre <code>notification_types</code> fixe, pour
+    chaque type, sa famille (<code>ESSENTIAL</code> indispensable ou <code>OPTIONAL</code> facultative), ses canaux et ses
+    destinataires ; les textes sont dans <code>lib/notifications/catalog.ts</code>.</li>
+  <li><strong>Envoyeur unique</strong> (<code>lib/notifications/dispatcher.ts</code>), appelé <strong>chaque minute</strong>
+    par la tâche <code>notifications-dispatch</code> : il réserve un lot (<code>FOR UPDATE SKIP LOCKED</code> : deux envoyeurs
+    ne prennent jamais la même ligne), rend les textes, envoie par les adaptateurs (cinq envois en parallèle par canal : un
+    e-mail lent ne retarde pas un SMS), marque le résultat ; au plus 10 tours et 45 secondes par passage.</li>
+  <li>Issues : <code>SENT</code> (envoyée), <code>RETRY</code> (nouvel essai prévu), <code>FAILED</code> (échec, motif),
+    <code>SKIPPED</code> (non envoyée, motif : plafond, nuit, canal non configuré, adresse non vérifiée, compte de
+    démonstration…), <code>UNCERTAIN</code> (SMS parti à l'issue inconnue : <strong>jamais renvoyé
+    automatiquement</strong>, pour ne pas doubler un SMS).</li>
+  <li>Seuls l'envoyeur et les envois immédiats (codes, invitation de contrôleur) appellent les adaptateurs ; un test le
+    vérifie. Supervision : Administration > <strong>Notifications</strong> (filtres par canal, statut, numéro ; relance
+    manuelle).</li>
+</ul>
+
+<h2>Règles d'envoi</h2>
+<table>
+  <thead><tr><th>Règle</th><th>Détail et réglage</th></tr></thead>
+  <tbody>
+    <tr><td>Nuit</td><td>Les SMS <strong>facultatifs</strong> (rappels, favoris) ne partent pas entre <code>notif.sms_quiet_start</code> et <code>notif.sms_quiet_end</code> (22 h – 8 h, heure de Dakar) : ils sont <strong>reportés</strong> au matin, pas perdus. Les SMS indispensables partent à toute heure.</td></tr>
+    <tr><td>Un seul segment GSM-7</td><td>Chaque modèle de SMS tient en <strong>160 caractères de l'alphabet GSM-7</strong> (alphabet de base des SMS : pas d'emoji ; sinon le SMS passe en UCS-2, 70 caractères, plusieurs segments facturés). Mesure : <code>smsSegments()</code>, coupe des variables : <code>smsVar()</code> (<code>lib/notifications/sms-format.ts</code>). Pour cette raison, <strong><code>NEXT_PUBLIC_APP_URL</code> fait 27 caractères au plus</strong> : le serveur refuse de démarrer en production au-delà (<code>lib/notifications/app-url-guard.ts</code>).</td></tr>
+    <tr><td>Budget des SMS facultatifs</td><td><code>notif.sms_optional_daily_cap</code> : 700 par jour de Dakar ; alerte aux administrateurs à 80 % ; au-delà, « Non envoyée », sans relance (la cloche et le push partent quand même).</td></tr>
+    <tr><td>Plafond de sécurité</td><td><code>SMS_GLOBAL_DAILY_CAP</code> (1 000 par défaut), dont <code>SMS_GLOBAL_OTP_RESERVED_PERCENT</code> (30 %) réservés aux codes ; les SMS indispensables de la boîte d'envoi n'y sont pas soumis. Règle : <code>SMS_GLOBAL_DAILY_CAP</code> × (100 − réserve) / 100 ≥ budget facultatif + invitations + codes prévus le même jour (<code>docs/deploiement-projet-neuf.md</code> § 5.5).</td></tr>
+    <tr><td>Alerte des SMS indispensables</td><td><code>notif.sms_essential_daily_alert</code> (2 000) : alerte une fois par jour, jamais de blocage.</td></tr>
+    <tr><td>Limites par destinataire</td><td><code>SMS_PER_PHONE_DAY</code>, <code>SMS_PER_PHONE_DAY_OPTIONAL</code>, <code>SMS_PER_ACCOUNT_DAY</code> (chapitre 6).</td></tr>
+    <tr><td>Consentement</td><td>Les messages <strong>facultatifs</strong> et les campagnes ne partent qu'aux comptes actifs qui ont donné leur accord (<code>users.optional_consent_at</code>, <code>GET/PUT /api/notifications/consent</code>) et selon leurs préférences par canal (<code>notification_preferences</code>, page Profil > Notifications).</td></tr>
+    <tr><td>Rappels</td><td>Veille à 10 h et 3 heures avant le début (<code>notif.reminder_*</code>) ; SMS du rappel de la veille toujours, du rappel avant le début seulement sans push remis (<code>notif.j1_sms</code>, <code>notif.h3_sms</code>) ; pas de SMS de rappel pour un porteur de billets gratuits seulement (<code>notif.free_ticket_reminder_sms</code>).</td></tr>
+  </tbody>
+</table>
+<p class="petit">Budget quotidien des SMS, plafond de sécurité et heures des rappels : <span class="a-confirmer">à confirmer avec
+l'équipe Event Village</span> d'après le budget MTarget du client (<code>docs/passation/02-base-de-production.md</code> § 4).</p>
+
+<h2>Fournisseur SMS isolé</h2>
+<p>Tout SMS passe par une façade unique, <code>mTargetService.sendSms</code> (<code>lib/sms/mtarget.service.ts</code>) :
+réservation du quota en base, puis adaptateur choisi par <code>getSmsAdapter()</code>
+(<code>lib/integrations/registry.ts</code>). Le seul fichier qui parle au réseau MTarget est
+<code>lib/sms/mtarget-http.adapter.ts</code> (numéro E.164 converti au format MTarget, délai
+<code>MTARGET_TIMEOUT_MS</code>, nom d'expéditeur <code>MTARGET_SENDER</code>).</p>
+<p><strong>Changer de fournisseur</strong> (<code>docs/passation/03-sms.md</code> § 3) :</p>
+<ol>
+  <li>créer <code>lib/sms/&lt;fournisseur&gt;-http.adapter.ts</code>, une classe qui implémente l'interface
+    <code>SmsAdapter</code> (<code>lib/integrations/types.ts</code>), sur le modèle de l'adaptateur MTarget, <strong>dans
+    <code>lib/sms/</code></strong> (un test refuse tout accès à l'adaptateur ailleurs) ;</li>
+  <li>le choisir dans <code>getSmsAdapter()</code> par une variable nouvelle (par exemple <code>SMS_PROVIDER</code>), MTarget
+    restant le défaut ;</li>
+  <li>dans <code>lib/env.ts</code>, ne rendre les identifiants MTarget obligatoires que si MTarget est choisi ; ajouter les
+    variables à <code>.env.example</code> et à <code>docs/passation/01-deploiement-serveur.md</code> (un test compare les
+    deux listes) ;</li>
+  <li>respecter les issues : <code>REJECTED</code> seulement si rien n'est certainement parti (refus explicite, erreur 4xx,
+    connexion refusée), avec <code>retryable</code> pour 429, 5xx et réseau ; délai dépassé ou réponse illisible après l'envoi :
+    <code>UNCERTAIN</code> ; jamais le texte du SMS dans un journal ;</li>
+  <li>tests de l'adaptateur sans réseau, puis essai réel vers trois opérateurs (Orange, Free, Expresso) avant la bascule ;
+    revenir en arrière = retirer la variable et redémarrer.</li>
+</ol>
+
+<h2>E-mails : Resend</h2>
+<ul>
+  <li>Envoi par <code>POST https://api.resend.com/emails</code> (<code>lib/email/resend-http.adapter.ts</code>), expéditeur
+    « Event Village &lt;<code>NOTIFICATION_FROM_EMAIL</code>&gt; », avec une clé d'idempotence : un e-mail part une seule
+    fois.</li>
+  <li><strong>Domaine vérifié</strong> chez Resend (SPF, DKIM, puis DMARC — enregistrements DNS d'authentification de
+    l'expéditeur) ; adresse d'envoi prévue : <code>notifications@mail.eventvillage.net</code> (sous-domaine d'envoi
+    <code>mail.eventvillage.net</code>). <strong>Poser <code>NOTIFICATION_FROM_EMAIL</code></strong> : sans elle, le code
+    prend <code>notifications@eventvillage.sn</code>, domaine non vérifié chez Resend. Le domaine <code>eventvillage.sn</code>
+    et ses sous-domaines sont réservés aux adresses techniques des comptes inscrits par téléphone et ne reçoivent jamais
+    rien.</li>
+  <li><strong>Quotas</strong> : offre gratuite 3 000 par mois et <strong>100 par jour</strong> (tests) ; offre Pro 50 000 par
+    mois sans limite par jour (<strong>mise en ligne</strong>) (<code>docs/passation/04-email-et-carte.md</code>). Offre
+    retenue : <span class="a-confirmer">à confirmer avec l'équipe Event Village</span>.</li>
+  <li><strong>Refus 429</strong> (limite atteinte) : l'e-mail <strong>reste en file</strong>, motif « Limite d'envoi des
+    emails atteinte : nouvel essai plus tard », et repart au délai annoncé par Resend (<code>Retry-After</code>) ; quota du
+    jour épuisé : le lendemain à 00 h 01. Ce refus <strong>n'use aucune tentative</strong> : l'e-mail n'est jamais
+    abandonné pour cette raison. Le SMS, la cloche et le push du même avis partent sans attendre.</li>
+</ul>
+
+<h2>Push web</h2>
+<p>Clés VAPID générées une fois (<code>npx web-push generate-vapid-keys --json</code>) et posées dans
+<code>VAPID_PUBLIC_KEY</code>, <code>VAPID_PRIVATE_KEY</code>, <code>VAPID_SUBJECT</code> (<code>mailto:</code> d'une adresse du
+client). Seule la clé publique est servie (<code>GET /api/push/config</code>). Changer la paire invalide tous les
+abonnements (chaque appareil se réabonne à sa prochaine ouverture) : ne le faire qu'en cas de fuite. Le push web ne
+fonctionne pas dans une vue web d'application mobile (chapitre 15).</p>
+
+<h2>Campagnes</h2>
+<ul>
+  <li><strong>Event Village</strong> (Administration > Communications, permission <code>communications.manage</code>) :
+    assistant en trois étapes (message et aperçus SMS et e-mail, destinataires et filtres, maintenant ou programmé), nombre
+    exact de destinataires par canal, coût estimé, code de sécurité, suivi (pause, reprise, annulation, envoyés,
+    désabonnements).</li>
+  <li><strong>Organisateurs</strong> (« Écrire à mes clients ») : clients des 12 derniers mois qui ont donné leur accord
+    (un nombre, jamais une liste) ; SMS seulement avec un quota accordé ; une campagne par semaine ; le super-administrateur
+    voit tout et peut suspendre.</li>
+  <li>Réglages par défaut (<code>docs/lot13f1-rapport.md</code>) : plage d'envoi 9 h – 20 h (bornée à 7 h – 22 h, heure de
+    Dakar) ; 20 F CFA le SMS ; budget SMS d'Event Village 50 000 F CFA par mois ; quota SMS des organisateurs 0 ; 2 SMS de
+    campagne au plus par numéro et par jour ; 100 messages par minute.</li>
+  <li><strong>Désabonnement en un clic</strong>, sans connexion, par un lien court signé dans chaque SMS et e-mail
+    (<code>/d/&lt;code&gt;</code>) ; modération des textes (mots interdits, domaines de liens autorisés).</li>
+  <li>Les campagnes passent par la même boîte d'envoi et les mêmes règles (consentement, nuit, plafonds).</li>
+</ul>

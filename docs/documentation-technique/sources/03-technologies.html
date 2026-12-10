@@ -1,0 +1,70 @@
+<h1>Technologies et versions</h1>
+
+<p>Versions lues le 10/12/2026 sur <code>main</code> : colonne « Déclarée » = <code>package.json</code> (le signe
+<code>^</code> admet les versions mineures suivantes), colonne « Installée » = <code>package-lock.json</code>
+(format 3), qui fixe ce que <code>npm ci</code> installe réellement. <strong>Toujours installer par
+<code>npm ci</code></strong>, jamais par <code>npm install</code> (le verrou est écrit avec npm 10 ; npm 11 lui retirerait des
+entrées).</p>
+
+<h2>Socle d'exécution</h2>
+<table>
+  <thead><tr><th>Élément</th><th class="nw">Version</th><th>Rôle et source</th></tr></thead>
+  <tbody>
+    <tr><td>Node.js</td><td class="nw">22 LTS conseillée ; 20.9.0 au minimum</td><td>Exécute le site. Minimum imposé par <code>package.json</code> → <code>engines</code> ; la CI construit et teste en Node 22 (<code>.github/workflows/verify.yml</code>).</td></tr>
+    <tr><td>npm</td><td class="nw">10</td><td>Installe les dépendances (<code>npm ci</code>) ; <code>package-lock.json</code> est régénéré avec npm 10.</td></tr>
+    <tr><td>PostgreSQL</td><td class="nw">17</td><td>Base de données de Supabase (<code>supabase/config.toml</code> → <code>[db] major_version = 17</code>).</td></tr>
+    <tr><td>Supabase CLI</td><td class="nw">3.4.0</td><td>Applique les migrations sur le projet hébergé (<code>npx -y supabase@3.4.0 …</code>) et fait tourner Supabase en local pour les tests ; version figée dans <code>verify.yml</code>.</td></tr>
+    <tr><td>Extensions PostgreSQL</td><td class="nw">celles de Supabase</td><td><code>pg_cron</code> (planificateur), <code>pg_net</code> (appels HTTP depuis la base), <code>supabase_vault</code> (secrets), activées pour la planification (chapitre 9).</td></tr>
+    <tr><td>GitHub Actions</td><td class="nw"><code>ubuntu-latest</code></td><td>Intégration continue : <code>.github/workflows/verify.yml</code> (chapitre 13).</td></tr>
+    <tr><td>Système du serveur</td><td class="nw">Linux x64 ou arm64</td><td><code>sharp</code> installe le binaire de la plate-forme ; le verrou contient les binaires Linux x64 (glibc et musl) et arm64. Ne jamais recopier le <code>node_modules</code> d'un poste Windows.</td></tr>
+  </tbody>
+</table>
+
+<h2>Dépendances de l'application (<code>dependencies</code>)</h2>
+<table>
+  <thead><tr><th>Paquet</th><th class="nw">Déclarée</th><th class="nw">Installée</th><th>Rôle dans Event Village</th></tr></thead>
+  <tbody>
+    <tr><td><code>next</code></td><td class="nw">16.4.6</td><td class="nw">16.4.6</td><td>Cadre du site : pages, routes d'API, middleware, optimisation des images. Construction <strong>webpack</strong> (<code>next build --webpack</code>, <code>next dev --webpack</code>) : Turbopack ignore la fonction <code>webpack</code> de <code>next.config.mjs</code> (<code>CLAUDE.md</code> § 6).</td></tr>
+    <tr><td><code>react</code>, <code>react-dom</code></td><td class="nw">^19.3.1</td><td class="nw">19.3.1</td><td>Interface (composants serveur et navigateur).</td></tr>
+    <tr><td><code>@supabase/supabase-js</code></td><td class="nw">^2.45.0</td><td class="nw">2.114.0</td><td>Client Supabase : base (REST et RPC), Auth, Storage, temps réel. Côté serveur avec la clé service ; côté navigateur avec la clé publique.</td></tr>
+    <tr><td><code>@supabase/ssr</code></td><td class="nw">^0.12.5</td><td class="nw">0.12.5</td><td>Session Supabase dans les cookies, lue par le middleware et les routes.</td></tr>
+    <tr><td><code>zod</code></td><td class="nw">^4.6.7</td><td class="nw">4.6.7</td><td>Validation des entrées des routes et des variables d'environnement (<code>lib/env.ts</code>, <code>lib/validations/</code>).</td></tr>
+    <tr><td><code>leaflet</code></td><td class="nw">^1.9.4</td><td class="nw">1.9.4</td><td>Carte d'Explorer, de l'accueil, des fiches et du choix du lieu (tuiles Stadia Maps).</td></tr>
+    <tr><td><code>qrcode.react</code></td><td class="nw">^4.2.0</td><td class="nw">4.2.0</td><td>Dessin du QR des billets à l'écran.</td></tr>
+    <tr><td><code>@zxing/browser</code>, <code>@zxing/library</code></td><td class="nw">^0.2.1, ^0.23.0</td><td class="nw">0.2.1, 0.23.0</td><td>Lecture des QR par la caméra quand le navigateur n'a pas <code>BarcodeDetector</code>.</td></tr>
+    <tr><td><code>jsqr</code></td><td class="nw">1.4.0</td><td class="nw">1.4.0</td><td>Second repli de lecture des QR.</td></tr>
+    <tr><td><code>web-push</code></td><td class="nw">3.6.7</td><td class="nw">3.6.7</td><td>Envoi chiffré des notifications push web (clés VAPID) ; chargé par Node tel quel (<code>serverExternalPackages</code>).</td></tr>
+    <tr><td><code>sharp</code></td><td class="nw">0.35.5</td><td class="nw">0.35.5</td><td>Images : optimisation par Next et redimensionnement des photos de profil (métadonnées retirées). <strong>Requis en production</strong> : sans son binaire, l'envoi de photo répond 500.</td></tr>
+    <tr><td><code>lucide-react</code></td><td class="nw">^0.441.0</td><td class="nw">0.441.0</td><td>Icônes.</td></tr>
+    <tr><td><code>clsx</code>, <code>tailwind-merge</code></td><td class="nw">^2.1.1, ^2.5.2</td><td class="nw">2.1.1, 2.6.1</td><td>Assemblage des classes de style.</td></tr>
+  </tbody>
+</table>
+<p class="petit">Documents PDF (billet, reçu, justificatif de salle, rapport de clôture) : <strong>aucune bibliothèque</strong>.
+Ils sont écrits par le code (<code>lib/pdf/pdf-document.ts</code> : PDF 1.4, polices Helvetica de base).
+Fichier tableur des statistiques des commandes (<code>.xlsx</code>) : écrit par le code également.</p>
+
+<h2>Outils de développement et de contrôle (<code>devDependencies</code>)</h2>
+<table>
+  <thead><tr><th>Paquet</th><th class="nw">Déclarée</th><th class="nw">Installée</th><th>Rôle</th></tr></thead>
+  <tbody>
+    <tr><td><code>typescript</code></td><td class="nw">^5</td><td class="nw">5.9.3</td><td>Langage ; contrôle des types (<code>npm run typecheck</code> = <code>tsc --noEmit</code>).</td></tr>
+    <tr><td><code>tailwindcss</code></td><td class="nw">^3.4.10</td><td class="nw">3.4.19</td><td>Styles par classes utilitaires (<code>tailwind.config.ts</code>, jetons de couleur dans <code>app/globals.css</code>, système de design <code>design-system/event-village/MASTER.md</code>).</td></tr>
+    <tr><td><code>postcss</code>, <code>autoprefixer</code></td><td class="nw">^8.5.33, ^10.4.20</td><td class="nw">8.5.33, 10.5.4</td><td>Chaîne de construction des feuilles de style (<code>postcss.config.js</code>).</td></tr>
+    <tr><td><code>eslint</code>, <code>eslint-config-next</code></td><td class="nw">^9.39.5, 16.4.6</td><td class="nw">9.39.5, 16.4.6</td><td>Analyse du code (<code>npm run lint</code>).</td></tr>
+    <tr><td><code>tsx</code></td><td class="nw">^4.23.15</td><td class="nw">4.23.15</td><td>Exécute le TypeScript des tests et des scripts (<code>node --import tsx</code>).</td></tr>
+    <tr><td>Exécuteur de tests</td><td class="nw">intégré à Node</td><td class="nw">—</td><td><code>node:test</code>, lancé suite par suite par <code>scripts/run-tests.mjs</code> (un processus par suite, garde-fou anti-base réelle chargé d'abord).</td></tr>
+    <tr><td><code>pg</code>, <code>@types/pg</code></td><td class="nw">^8.23.1</td><td class="nw">8.23.1</td><td>Accès direct à la base locale dans les tests de schéma et de sécurité.</td></tr>
+    <tr><td><code>@playwright/test</code></td><td class="nw">1.64.1</td><td class="nw">1.64.1</td><td>Tests de bout en bout dans un vrai navigateur (Chromium), captures, contrôle de l'affichage de 320 à 1 440 px ; sert aussi à fabriquer ce PDF.</td></tr>
+    <tr><td><code>@axe-core/playwright</code></td><td class="nw">4.14.0</td><td class="nw">4.14.0</td><td>Contrôle d'accessibilité automatique des pages.</td></tr>
+    <tr><td><code>lighthouse</code></td><td class="nw">13.6.0</td><td class="nw">13.6.0</td><td>Mesure de la performance mobile (seuil 90, chapitre 12).</td></tr>
+    <tr><td><code>@types/*</code></td><td class="nw">—</td><td class="nw">—</td><td>Types de <code>node</code> (^20 → 20.19.43), <code>react</code>, <code>react-dom</code>, <code>leaflet</code>, <code>web-push</code>.</td></tr>
+  </tbody>
+</table>
+<p class="petit">Le verrou marque <code>@playwright/test</code> et <code>playwright-core</code> « dev optionnels » : <code>npm ci
+--omit=dev</code> les garde (environ 19 Mo), sans que l'application les charge
+(<code>docs/deploiement-projet-neuf.md</code> § 5.6).</p>
+
+<h2>Police et identité visuelle</h2>
+<p>Police Plus Jakarta Sans auto-hébergée (<code>app/fonts/</code>, licence SIL OFL 1.1, aucun appel à un service de
+polices). Logo vectoriel : <code>public/branding/event-village-mark.svg</code>. Couleur principale : orange
+<code>#F05A1A</code> (texte et liens <code>#C2410C</code>), mode clair et mode sombre (<code>app/globals.css</code>).</p>
