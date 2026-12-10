@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { rememberListPosition, restoreListPosition } from '@/lib/ui/list-position';
+import { CARD_LINK_ATTR } from './card-attrs';
 
 /** Temps maximal pendant lequel l'écran reste figé par la transition, en attendant la fiche (jamais bloquant). */
 const MAX_FREEZE_MS = 400;
@@ -13,9 +14,6 @@ type TransitionDocument = Document & { startViewTransition?: (update: () => Prom
 export function posterTransitionName(id: string): string {
   return `ev-poster-${id}`;
 }
-
-/** Attribut posé par EventCard sur le lien de chaque carte (valeur : id de l'événement). */
-export const CARD_LINK_ATTR = 'data-ev-card-link';
 
 /**
  * Design 1b (point 4) — transition carte → fiche par l'API View Transitions du navigateur, sans bibliothèque.
