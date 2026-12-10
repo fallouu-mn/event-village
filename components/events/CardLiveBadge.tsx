@@ -4,12 +4,7 @@ import { useEffect } from 'react';
 import { isLiveAt, nextLiveChange, liveWindowFromIso } from '@/lib/events/live-status';
 import { watchLiveDots } from '@/lib/ui/live-dots';
 import { cardCountdown } from '@/lib/events/countdown';
-
-/** Attribut posé par EventCard sur le badge « En cours » (rendu masqué par le serveur). */
-export const LIVE_BADGE_ATTR = 'data-ev-live';
-
-/** Design 1d (point 4) : compte à rebours de la carte (rendu masqué et vide par le serveur, rempli à l'heure du téléphone). */
-export const CARD_COUNTDOWN_ATTR = 'data-ev-countdown';
+import { CARD_COUNTDOWN_ATTR, LIVE_BADGE_ATTR } from './card-attrs';
 
 /**
  * Design 1b (point 11) — badges « En cours » des cartes, calculés sur le téléphone par un SEUL îlot par page : chaque carte

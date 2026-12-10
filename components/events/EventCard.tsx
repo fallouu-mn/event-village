@@ -8,8 +8,7 @@ import { cardPrice, cardWhen } from '@/lib/events/catalog-display';
 import { eventImageSrc } from '@/lib/events/event-image';
 import { posterColorOrFallback } from '@/lib/events/poster-color';
 import { POSTER_FADE_ATTR } from '@/lib/ui/poster-fade';
-import { CARD_LINK_ATTR } from './CardLink';
-import { CARD_COUNTDOWN_ATTR, LIVE_BADGE_ATTR } from './CardLiveBadge';
+import { CARD_COUNTDOWN_ATTR, CARD_LINK_ATTR, LIVE_BADGE_ATTR } from './card-attrs';
 import { FavoriteHeart } from './FavoriteHeart';
 
 /**
