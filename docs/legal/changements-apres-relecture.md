@@ -71,6 +71,7 @@ du chef de projet du 29/11/2026 (questions Q1 à Q22 de `a-verifier.md`) ou d'un
 | P12 | 10 | « Event Village est réservé aux personnes de 18 ans ou plus. » | Ajout : « …, qui le confirment en cochant une case à l'inscription. » | Q7 |
 | P13 | 11, cookies | « au plus [400 jours] » | « au plus 400 jours » (durée actuelle ; le lot « Légal B » la ramène à 30 jours au plus) | Retrait des crochets |
 | P14 | 11, cookies | Nom du cookie de connexion écrit en entier (`sb-…-auth-token`) | « Cookie de connexion (`sb-…`) » | Aucun mot technique à l'écran (contrôle de la page, run 937) ; le nom exact reste dans `a-verifier.md` (K1) |
+| P15 | L'essentiel, point 5 et chapitre 7 (politique de confidentialité **v1.1**, lot 13g-1) | « Écrivez au support depuis le numéro de votre compte, ou à {{email_donnees}}. » ; délai : « Un mois au plus après votre demande. » | Ajout : suppression du compte directement depuis le profil (rubrique « Sécurité », code SMS au numéro du compte, effet immédiat et sessions fermées partout), avec ses conditions (argent retirable, retrait en cours, dette envers Event Village, événement organisé à venir) et l'avertissement sur les billets à venir ; la voie par le support (code SMS, délai d'un mois) est conservée. Le reste du texte v1.0 est inchangé. | Décision du chef de projet (lot 13g-1, 13/12/2026) ; exigence Apple 5.1.1(v) pour l'application mobile ; publiée par la migration `20270220000004_l13g1_confidentialite_v11.sql`, la v1.0 reste consultable |
 
 ## Mentions légales (`mentions-legales.md`)
 
