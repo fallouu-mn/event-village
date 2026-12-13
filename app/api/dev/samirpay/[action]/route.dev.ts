@@ -25,9 +25,10 @@ function fakePort(): number | null {
     return Number.isInteger(port) && port >= 1 && port <= 65535 ? port : null;
 }
 
-export async function POST(req: NextRequest, { params }: { params: { action: string } }): Promise<NextResponse> {
+export async function POST(req: NextRequest, { params }: { params: Promise<{ action: string }> }): Promise<NextResponse> {
     if (process.env.NODE_ENV !== 'development' || process.env.EV_INTEGRATIONS !== 'fake') return notFound();
-    const controlPath = CONTROL_PATHS.get(params.action);
+    const { action } = await params;
+    const controlPath = CONTROL_PATHS.get(action);
     if (!controlPath) return notFound();
 
     const parsed = bodySchema.safeParse(await req.json().catch(() => null));
@@ -58,7 +59,7 @@ export async function POST(req: NextRequest, { params }: { params: { action: str
         }
         return NextResponse.json({ ok: true, status: done.status ?? null });
     }
-    console.error(`[dev/samirpay] ${params.action} refusé par le faux service : HTTP ${res.status}`);
+    console.error(`[dev/samirpay] ${action} refusé par le faux service : HTTP ${res.status}`);
     if (res.status === 404) return NextResponse.json({ error: 'Paiement simulé introuvable.', code: 'TRANSACTION_NOT_FOUND' }, { status: 404 });
     if (res.status === 409) return NextResponse.json({ error: 'Ce paiement simulé est déjà traité.', code: 'TRANSACTION_ALREADY_DONE' }, { status: 409 });
     return NextResponse.json({ error: 'Action impossible, voir la console du faux service.', code: 'FAKE_SERVICE_ERROR' }, { status: 502 });
