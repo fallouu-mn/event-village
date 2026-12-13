@@ -167,7 +167,7 @@ try {
     await client.query(
         `INSERT INTO public.notification_preferences (user_id, topic, channel, enabled)
          SELECT u.id, t.topic, c.channel, true FROM unnest($1::uuid[]) AS u(id)
-          CROSS JOIN unnest(ARRAY['REMINDERS', 'EVENT_UPDATES', 'AFTER_EVENT', 'PRO_ACTIVITY', 'SALES_SUMMARY']) AS t(topic)
+          CROSS JOIN unnest(ARRAY['REMINDERS', 'EVENT_UPDATES', 'AFTER_EVENT', 'PRO_ACTIVITY', 'SALES_SUMMARY', 'EV_NEWS', 'PARTNER_NEWS']) AS t(topic)
           CROSS JOIN unnest(ARRAY['IN_APP', 'SMS', 'EMAIL', 'PUSH']) AS c(channel)
          ON CONFLICT (user_id, topic, channel) DO NOTHING`,
         [recipientIds],
