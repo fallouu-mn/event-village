@@ -25,6 +25,8 @@ const PUBLIC_PREFIXES = [
     '/icon-192x192.png',
     '/icon-512x512.png',
     '/manifest.json',
+    // Lot 13g-1 (décision 8) : documents d'association mobiles lus sans session par les magasins.
+    '/.well-known/',
     '/sw.js',
     // Lot 7 (7.0 e, D24) : icônes de l'application installable (maskable, apple-touch), servies sans session
     '/icons/',
@@ -361,9 +363,10 @@ export async function middleware(req: NextRequest) {
         return supabaseResponse;
     }
 
-    // /scan → CONTROLEUR, ADMIN, SUPERADMIN, PARTENAIRE
+    // /scan → CONTROLEUR ou PARTENAIRE propriétaire. Lot 13g-1 : un administrateur qui n'est pas
+    // contrôleur n'a plus le scanner (ni au menu, ni par l'URL) ; le support passe par les écrans admin.
     if (isScanArea) {
-        if (!hasAnyRole(roles, ['CONTROLEUR', 'ADMIN', 'SUPERADMIN', 'PARTENAIRE'])) {
+        if (!hasAnyRole(roles, ['CONTROLEUR', 'PARTENAIRE'])) {
             return redirect(redirectUrl('/?error=unauthorized_scanner', req));
         }
         return supabaseResponse;

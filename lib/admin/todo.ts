@@ -11,16 +11,27 @@ export type TodoLineKey =
     | 'to_resume'
     | 'events_to_validate'
     | 'partners_to_validate'
+    | 'halls_to_validate'
+    | 'venues_to_validate'
+    | 'reports_to_handle'
+    | 'products_to_verify'
+    | 'campaigns_running'
     | 'events_suspended'
     | 'cash_discrepancies'
     | 'failed_sends'
     | 'sms_cap'
     | 'debts';
 
-export const TODO_LINES: ReadonlyArray<{ key: TodoLineKey; permission: string }> = [
+export const TODO_LINES: ReadonlyArray<{ key: TodoLineKey; permission: string | readonly string[] }> = [
     { key: 'to_resume', permission: 'refunds.manage' },
     { key: 'events_to_validate', permission: 'events.write' },
     { key: 'partners_to_validate', permission: 'partners.validate' },
+    { key: 'halls_to_validate', permission: 'halls.validate' },
+    { key: 'venues_to_validate', permission: 'halls.validate' },
+    // Lot 13g-1 : droit composite par type de contenu (même règle que la file des signalements).
+    { key: 'reports_to_handle', permission: ['events.write', 'halls.validate', 'partners.validate'] },
+    { key: 'products_to_verify', permission: 'partners.validate' },
+    { key: 'campaigns_running', permission: 'communications.manage' },
     { key: 'events_suspended', permission: 'events.write' },
     { key: 'cash_discrepancies', permission: 'events.write' },
     { key: 'failed_sends', permission: 'notifications.write' },
@@ -28,9 +39,12 @@ export const TODO_LINES: ReadonlyArray<{ key: TodoLineKey; permission: string }>
     { key: 'debts', permission: 'payments.read' },
 ];
 
-/** Lignes ouvertes à ces droits, dans l'ordre de l'écran. */
+/** Lignes ouvertes à ces droits, dans l'ordre de l'écran (un droit suffit pour les lignes composites). */
 export function todoLinesFor(permissions: readonly string[]): TodoLineKey[] {
-    return TODO_LINES.filter((l) => permissions.includes(l.permission)).map((l) => l.key);
+    return TODO_LINES.filter((l) => {
+        const required: readonly string[] = typeof l.permission === 'string' ? [l.permission] : l.permission;
+        return required.some((p) => permissions.includes(p));
+    }).map((l) => l.key);
 }
 
 export interface TodoLine {
@@ -46,6 +60,7 @@ export interface TodoLine {
     upcoming?: number;
     events_count?: number;
     events?: Array<{ event_id: string; title: string; count: number }>;
+    scheduled?: number;
     cap?: number | null;
 }
 

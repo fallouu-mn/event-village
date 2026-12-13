@@ -11,7 +11,6 @@ import { DataList, type DataColumn } from '@/components/ui/DataList';
 import { Pagination } from '@/components/ui/Pagination';
 import { TextInput } from '@/components/ui/Field';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
-import { LiveIndicator } from '@/components/ui/LiveIndicator';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -168,7 +167,8 @@ export default function AdminEventsPage() {
 
   const refreshSilently = useCallback(() => load(true), [load]);
 
-  const { status: liveStatus } = useRealtimeRefresh({
+  // Lot 13g-1 : rechargement temps réel conservé, sans indicateur dans l'en-tête d'administration.
+  useRealtimeRefresh({
     channelKey: 'admin-evenements',
     subscriptions: [
       // Lot 6 (contrat C6) : seuls les signaux qui concernent cette file ; les alertes de la boîte d'envoi
@@ -336,7 +336,6 @@ export default function AdminEventsPage() {
       <PageHeader
         title="Événements"
         description="Examinez les soumissions des organisateurs, puis suivez chaque événement tout au long de son cycle de vie."
-        actions={<LiveIndicator status={liveStatus} />}
       />
 
       <form

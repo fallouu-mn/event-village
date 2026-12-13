@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useId, useState } from 'react';
-import { AlertOctagon, ArrowRight, Banknote, Building2, CalendarClock, CalendarX2, CheckCircle2, MessageSquareWarning, Wallet } from 'lucide-react';
+import { AlertOctagon, ArrowRight, Banknote, Building2, CalendarClock, CalendarX2, CheckCircle2, Flag, Megaphone, MessageSquareWarning, ShieldCheck, UtensilsCrossed, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { LinkButton } from '@/components/ui/LinkButton';
@@ -63,8 +63,8 @@ function MoneyCard({ money }: { money: MoneyLine }) {
                 ))}
                 {unreadable ? 'Un compteur est indisponible pour le moment.' : null}
             </p>
-            <LinkButton href="#argent-qui-attend" variant="primary" rightIcon={<ArrowRight size={16} />} className="mt-auto w-full sm:w-auto">
-                Voir l’argent qui attend
+            <LinkButton href="/admin/finance#versements-a-reprendre" variant="primary" rightIcon={<ArrowRight size={16} />} className="mt-auto w-full sm:w-auto">
+                Voir les versements à reprendre
             </LinkButton>
         </li>
     );
@@ -79,7 +79,7 @@ export const TODO_SPECS: Record<CardKey, Spec> = {
             const since = waitingFor(l.oldest_at);
             return since ? <>Le plus ancien attend depuis {since}.</> : <>Soumis par les partenaires, en attente de votre examen.</>;
         },
-        upToDate: 'Événements à valider : aucun',
+        upToDate: 'Événements à valider ',
         action: 'Examiner les événements',
         href: () => '/admin/events?status=EN_ATTENTE',
     },
@@ -89,9 +89,60 @@ export const TODO_SPECS: Record<CardKey, Spec> = {
         explain: (l) => (Number(l.resubmitted) > 0
             ? <>Dont {plural(Number(l.resubmitted), 'dossier complété', 'dossiers complétés')} après un refus.</>
             : <>Inscriptions avec leurs pièces justificatives.</>),
-        upToDate: 'Candidatures de partenaires : aucune',
+        upToDate: 'Candidatures de partenaires ',
         action: 'Examiner les candidatures',
-        href: () => '/admin/dashboard?partenaires=EN_ATTENTE#partenaires',
+        href: () => '/admin/partners?partenaires=EN_ATTENTE',
+    },
+    halls_to_validate: {
+        icon: <Building2 size={20} />,
+        title: (l) => plural(Number(l.count), 'salle à valider', 'salles à valider'),
+        explain: (l) => {
+            const since = waitingFor(l.oldest_at);
+            return since ? <>La plus ancienne attend depuis {since}.</> : <>Salles soumises par les partenaires, en attente de votre validation.</>;
+        },
+        upToDate: 'Salles à valider ',
+        action: 'Examiner les salles',
+        href: () => '/admin/halls',
+    },
+    venues_to_validate: {
+        icon: <UtensilsCrossed size={20} />,
+        title: (l) => plural(Number(l.count), 'établissement à valider', 'établissements à valider'),
+        explain: (l) => {
+            const since = waitingFor(l.oldest_at);
+            return since ? <>Le plus ancien attend depuis {since}.</> : <>Restaurants et établissements en attente de votre validation.</>;
+        },
+        upToDate: 'Établissements à valider ',
+        action: 'Examiner les établissements',
+        href: () => '/admin/venues',
+    },
+    reports_to_handle: {
+        icon: <Flag size={20} />,
+        title: (l) => plural(Number(l.count), 'signalement à traiter', 'signalements à traiter'),
+        explain: () => <>Contenus signalés par les utilisateurs, dans les fiches que vous modérez.</>,
+        upToDate: 'Signalements à traiter ',
+        action: 'Traiter les signalements',
+        href: () => '/admin/signalements?statut=NOUVEAU',
+    },
+    products_to_verify: {
+        icon: <ShieldCheck size={20} />,
+        title: (l) => plural(Number(l.count), 'produit à vérifier', 'produits à vérifier'),
+        explain: (l) => {
+            const since = waitingFor(l.oldest_at);
+            return since ? <>Le plus ancien attend depuis {since}.</> : <>Produits marqués à vérifier ou réglementés sans décision.</>;
+        },
+        upToDate: 'Produits à vérifier ',
+        action: 'Vérifier les produits',
+        href: () => '/admin/products',
+    },
+    campaigns_running: {
+        icon: <Megaphone size={20} />,
+        title: (l) => plural(Number(l.count), 'campagne en cours', 'campagnes en cours'),
+        explain: (l) => (Number(l.scheduled ?? 0) > 0
+            ? <>Dont {plural(Number(l.scheduled), 'campagne programmée', 'campagnes programmées')}.</>
+            : <>Campagnes dont l’envoi est en cours : surveillez leur fin.</>),
+        upToDate: 'Campagnes en cours ',
+        action: 'Voir les campagnes',
+        href: () => '/admin/communications',
     },
     events_suspended: {
         icon: <CalendarX2 size={20} />,
@@ -110,7 +161,7 @@ export const TODO_SPECS: Record<CardKey, Spec> = {
                 </>
             );
         },
-        upToDate: 'Événements suspendus : aucun',
+        upToDate: 'Événements suspendus ',
         action: 'Voir les événements suspendus',
         href: () => '/admin/events?status=SUSPENDU',
     },
@@ -128,7 +179,7 @@ export const TODO_SPECS: Record<CardKey, Spec> = {
                 </>
             );
         },
-        upToDate: 'Écarts de caisse à valider : aucun',
+        upToDate: 'Écarts de caisse à valider ',
         action: 'Voir la caisse',
         href: (l) => (l.events?.[0] ? `/partner/events/${l.events[0].event_id}?tab=caisse` : '/admin/events'),
     },
@@ -136,7 +187,7 @@ export const TODO_SPECS: Record<CardKey, Spec> = {
         icon: <AlertOctagon size={20} />,
         title: (l) => plural(Number(l.count), 'envoi en échec aujourd’hui', 'envois en échec aujourd’hui'),
         explain: () => <>SMS, emails ou notifications qui ne sont pas partis.</>,
-        upToDate: 'Envois en échec aujourd’hui : aucun',
+        upToDate: 'Envois en échec aujourd’hui ',
         action: 'Voir les envois en échec',
         href: () => '/admin/notifications?status=FAILED',
     },
@@ -150,7 +201,7 @@ export const TODO_SPECS: Record<CardKey, Spec> = {
     },
 };
 
-export const NOTHING_URGENT = 'Rien d’urgent aujourd’hui.';
+export const NOTHING_URGENT = 'Rien à faire pour le moment.';
 export const NO_RIGHTS_YET = 'Vous n’avez encore aucun droit : demandez-les au super-administrateur.';
 
 /**
@@ -189,12 +240,11 @@ export function TodoToday({ hasAnyRight, isSuperadmin, signal = 0 }: { hasAnyRig
     // Finition 3d (point 5) : versements à reprendre et créances réunis dans une seule ligne « Argent qui attend »
     const money = reply ? todoMoneyLine(reply) : null;
     const lines = (reply?.lines ?? []).filter((l) => !MONEY_KEYS.includes(l.key));
-    const upToDate = (reply?.upToDate ?? []).filter((k) => !MONEY_KEYS.includes(k));
     const moneyDue = money?.due === true;
 
     return (
         <section aria-labelledby={`${id}-titre`} className="flex flex-col gap-3">
-            <h2 id={`${id}-titre`} className="text-lg font-bold tracking-tight text-foreground-strong">À faire aujourd’hui</h2>
+            <h2 id={`${id}-titre`} className="text-lg font-bold tracking-tight text-foreground-strong">À faire maintenant</h2>
             {phase === 'loading' && (
                 <div role="status" aria-busy="true" aria-label="Chargement de ce qui est à faire aujourd’hui" className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                     {[0, 1, 2].map((i) => <span key={i} className="h-36 rounded-xl bg-background motion-safe:animate-pulse" />)}
@@ -231,7 +281,7 @@ export function TodoToday({ hasAnyRight, isSuperadmin, signal = 0 }: { hasAnyRig
                                         <div className="flex items-start gap-3">
                                             <span className={cn('flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl', unavailable ? 'bg-background text-muted-foreground' : 'bg-warning-soft text-warning-text')} aria-hidden="true">{s.icon}</span>
                                             <p className="min-w-0 break-words text-base font-semibold leading-snug text-foreground-strong tabular-nums">
-                                                {unavailable ? s.upToDate.split(' :')[0] : s.title(l)}
+                                                {unavailable ? s.upToDate : s.title(l)}
                                             </p>
                                         </div>
                                         <p className="text-sm leading-relaxed text-muted-foreground">{unavailable ? 'Compteur indisponible pour le moment.' : s.explain(l)}</p>
@@ -243,22 +293,7 @@ export function TodoToday({ hasAnyRight, isSuperadmin, signal = 0 }: { hasAnyRig
                             })}
                         </ul>
                     )}
-                    {(upToDate.length > 0 || (money && !moneyDue)) && (
-                        <ul className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4" aria-label="À jour">
-                            {money && !moneyDue && (
-                                <li className="flex items-center gap-2 text-sm text-foreground-strong">
-                                    <CheckCircle2 size={18} className="flex-shrink-0 text-success-text" aria-hidden="true" />
-                                    {money.title}
-                                </li>
-                            )}
-                            {upToDate.map((k) => (
-                                <li key={k} className="flex items-center gap-2 text-sm text-foreground-strong">
-                                    <CheckCircle2 size={18} className="flex-shrink-0 text-success-text" aria-hidden="true" />
-                                    {TODO_SPECS[k as CardKey].upToDate}
-                                </li>
-                            ))}
-                        </ul>
-                    )}
+                    {/* Lot 13g-1 : les lignes à jour ne sont plus listées (plus de lignes à zéro affichées). */}
                     {reply?.partial && !isSuperadmin && (
                         <p className="text-sm text-muted-foreground">
                             Vous ne voyez que ce que vos droits vous permettent de traiter.{' '}

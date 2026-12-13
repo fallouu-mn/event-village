@@ -569,4 +569,37 @@ export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
         raison: 'bouton « Signaler cette page » de /p/<nom> : la sorte PARTNER est admise, son nom lu par content_report_target_title',
         rapport: 'docs/nettoyage-passation-rapport.md',
     },
+    // ── Lot 13g-1 (administration professionnelle, séparation des rôles) ──
+    {
+        fichier: '20270220000001_l13g1_roles.sql',
+        fonction: 'public.user_roles_set',
+        ligneOrigine: "v_target := array_remove(v_target, 'CONTROLEUR');",
+        nouvelleLigne: "v_target := array_remove(array_remove(v_target, 'CONTROLEUR'), 'PARTENAIRE');",
+        raison: 'lot 13g-1 décision 1 : un compte d’administration ne devient jamais partenaire ni contrôleur, PARTENAIRE est retiré de la cible quand ADMIN ou SUPERADMIN y figure, comme CONTROLEUR déjà',
+        rapport: 'docs/lot13g1-rapport.md',
+    },
+    {
+        fichier: '20270220000002_l13g1_todo.sql',
+        fonction: 'public.admin_todo',
+        ligneOrigine: "v_known   CONSTANT text[] := ARRAY['to_resume', 'events_to_validate', 'partners_to_validate', 'events_suspended',",
+        nouvelleLigne: "v_known   CONSTANT text[] := ARRAY['to_resume', 'events_to_validate', 'partners_to_validate', 'halls_to_validate', 'venues_to_validate', 'reports_to_handle', 'products_to_verify', 'campaigns_running', 'events_suspended',",
+        raison: 'lot 13g-1 : cinq lignes ajoutées à « À faire maintenant » (salles et établissements à valider, signalements, produits à vérifier, campagnes en cours) ; les autres lignes sont recopiées telles quelles',
+        rapport: 'docs/lot13g1-rapport.md',
+    },
+    {
+        fichier: '20270220000002_l13g1_todo.sql',
+        fonction: 'public.admin_todo',
+        ligneOrigine: "RAISE EXCEPTION 'admin_todo : liste des lignes absente' USING ERRCODE = '22023';",
+        nouvelleLigne: "RAISE EXCEPTION 'Liste des lignes à faire absente.' USING ERRCODE = '22023';",
+        raison: 'lot 13g-1 : message réécrit en phrase sans identifiant technique (design1b-mots), même refus et même code SQLSTATE',
+        rapport: 'docs/lot13g1-rapport.md',
+    },
+    {
+        fichier: '20270220000002_l13g1_todo.sql',
+        fonction: 'public.admin_todo',
+        ligneOrigine: "RAISE EXCEPTION 'admin_todo : ligne inconnue (%)', array_to_string(v_lines, ', ') USING ERRCODE = '22023';",
+        nouvelleLigne: "RAISE EXCEPTION 'Ligne à faire inconnue (%).', array_to_string(v_lines, ', ') USING ERRCODE = '22023';",
+        raison: 'lot 13g-1 : message réécrit en phrase sans identifiant technique (design1b-mots), même refus et même code SQLSTATE',
+        rapport: 'docs/lot13g1-rapport.md',
+    },
 ];

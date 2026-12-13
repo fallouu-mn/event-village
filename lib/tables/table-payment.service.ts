@@ -91,6 +91,6 @@ export async function startTablePayment(params: {
         const { error: relErr } = await rpcWithRetry('payment_release', { p_payment_id: paymentId, p_status: 'FAILED', p_reason: failure?.reason ?? 'INIT_INTERNAL' });
         if (relErr) console.error(`[table-payment] paiement ${paymentId} non marqué en échec :`, relErr.message);
         if (!failure) throw err;
-        return { status: 502, body: { success: false, error: failure.message, code: failure.code, payment_id: paymentId } };
+        return { status: failure.status, body: { success: false, error: failure.message, code: failure.code, payment_id: paymentId } };
     }
 }

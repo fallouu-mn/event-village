@@ -36,7 +36,7 @@ const CATEGORY_ROUTE = '../../app/api/partner/events/[id]/categories/[categoryId
 const belowMinimum = (min: string): string => `Le prix d’un billet payant est d’au moins ${min} F CFA. Pour un billet gratuit, indiquez 0.`;
 /** Texte du contrat 4.5 (500 SamirPay à l'initialisation). */
 // Lot 9 quinquies (B1 : AUTH-06, modification signalée) : le lien de la page d'aide suit « contactez le support »
-const PROVIDER_INTERNAL_TEXT = `Le paiement n’a pas pu être lancé. Réessayez dans quelques minutes ; si le problème continue, contactez le support : ${(process.env.NEXT_PUBLIC_APP_URL ?? '').replace(/\/+$/, '')}/aide`;
+const PROVIDER_UNAVAILABLE_TEXT = 'Le paiement est momentanément indisponible, réessayez dans quelques minutes.';
 
 let partner: TestPartner;
 let draft: DraftEvent;
@@ -116,7 +116,7 @@ describe('H8 — prix minimum d’une catégorie payante (finance.min_paid_price
 });
 
 describe('H8 — erreur 500 de SamirPay à l’initialisation : message clair (B107, contrat 4.5)', () => {
-    test('4. faux « internal-error » : 502 PAYMENT_PROVIDER_INTERNAL, texte exact, paiement FAILED non définitif, un seul appel', async () => {
+    test('4. faux « internal-error » : 503 PAYMENT_PROVIDER_INTERNAL (lot 13g-1 : jamais 502), texte exact, paiement FAILED non définitif, un seul appel', async () => {
         const ev = await createSaleEvent('prix-minimum-500', [{ name: 'Standard', price: 2_000, total: 10 }]);
         const buyer = await newBuyer('prix-minimum-500');
         const before0 = initCalls().length;
@@ -127,8 +127,8 @@ describe('H8 — erreur 500 de SamirPay à l’initialisation : message clair (B
         } finally {
             setFakeMode('initMode', 'success');
         }
-        assert.equal(r.status, 502, `HTTP : ${JSON.stringify(r.body)}`);
-        assert.deepEqual({ code: r.body.code, error: r.body.error }, { code: 'PAYMENT_PROVIDER_INTERNAL', error: PROVIDER_INTERNAL_TEXT }, `message clair au client (aujourd’hui « ne répond pas ») : ${JSON.stringify(r.body)}`);
+        assert.equal(r.status, 503, `HTTP : ${JSON.stringify(r.body)}`);
+        assert.deepEqual({ code: r.body.code, error: r.body.error }, { code: 'PAYMENT_PROVIDER_INTERNAL', error: PROVIDER_UNAVAILABLE_TEXT }, `message clair au client (lot 13g-1) : ${JSON.stringify(r.body)}`);
         const calls = initCalls().slice(before0).filter((c) => c.args.telephone === buyer.phone9);
         assert.equal(calls.length, 1, 'aucune relance sur une erreur 5xx (H4)');
         const p = await paymentByOrder(calls[0].orderId);

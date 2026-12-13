@@ -127,7 +127,8 @@ describe('3. écrans : chaque confirmation dit qui est prévenu, et seulement ce
             ['app/admin/events/[id]/page.tsx', ['event_suspend', 'event_reactivate', 'event_finish', 'event_close']],
             ['components/admin/RefundsToRetry.tsx', ['cashout_mark_paid_refund', 'cashout_mark_paid_withdrawal']],
             ['components/admin/PartnerStatusDialog.tsx', ['partner_suspend', 'partner_reactivate']],
-            ['app/admin/dashboard/page.tsx', ['partner_validate', 'partner_reject']],
+            // Lot 13g-1 : les candidatures vivent dans PartnerCandidates (/admin/partners), plus sur le tableau de bord.
+            ['components/admin/PartnerCandidates.tsx', ['partner_validate', 'partner_reject']],
             ['app/admin/users/page.tsx', ['account_suspend', 'account_reactivate']],
         ];
         const faults: string[] = [];

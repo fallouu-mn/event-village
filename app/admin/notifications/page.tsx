@@ -8,7 +8,6 @@ import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { Select, TextInput } from '@/components/ui/Field';
 import { KpiCard, KpiCardSkeleton } from '@/components/ui/KpiCard';
 import { LinkButton } from '@/components/ui/LinkButton';
-import { LiveIndicator } from '@/components/ui/LiveIndicator';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { ScrollableTabs } from '@/components/ui/ScrollableTabs';
@@ -40,7 +39,7 @@ import { SERVER_TROUBLE } from '@/lib/finance/admin-client';
  *    calculé dans le navigateur, seules les comparaisons aux valeurs servies choisissent le ton.
  *  - Libellés humains (lib/notifications/outbox-labels.ts) : aucun code de statut, de canal, de type ni de motif.
  *  - Accès : permission notifications.read ; un 403 donne un état « Accès refusé » distinct de l'erreur.
- *  - En direct : un signal admin d'échec d'envoi ou de volume de SMS recharge la liste et les compteurs (filtre
+ *  - Temps réel : un signal admin d'échec d'envoi ou de volume de SMS recharge la liste et les compteurs (filtre
  *    figé par tests/parcours/notif-interface.test.ts ; les alertes du lot 7 sont aussi des lignes de la liste).
  *  - « Relancer » n'est jamais proposé ici : seulement sur le détail d'une notification en échec.
  */
@@ -328,7 +327,8 @@ export default function AdminNotificationsPage() {
     await Promise.all([loadList('silent'), loadStats()]);
   }, [loadList, loadStats]);
 
-  const { status: liveStatus } = useRealtimeRefresh({
+  // Lot 13g-1 : rechargement temps réel conservé, sans indicateur dans l'en-tête d'administration.
+  useRealtimeRefresh({
     channelKey: 'admin-notifications',
     subscriptions: [{ table: 'admin_signals', event: 'INSERT', filter: 'kind=in.(NOTIFICATION_FAILED,SMS_DAILY_THRESHOLD,SMS_OPTIONAL_80,SMS_FORECAST)' }],
     onSignal: refreshAll,
@@ -445,7 +445,6 @@ export default function AdminNotificationsPage() {
       <PageHeader
         title="Notifications"
         description="Supervision des envois : application, SMS, email et notifications push. Chiffres arrêtés à l’heure de Dakar."
-        eyebrow={<LiveIndicator status={liveStatus} />}
       />
 
       <section aria-labelledby="notif-compteurs" className="space-y-3">

@@ -85,6 +85,11 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
     HOME_FEATURED_WINDOW_SET: 'Dates d’affichage changées',
     HOME_FEATURED_REMOVED: 'Retiré de la une',
     HOME_FEATURED_AUTO_REMOVED: 'Retiré de la une automatiquement',
+    // Lot 13g-1 (outils de support)
+    SUPPORT_TICKET_SEARCH_BY_PHONE: 'Billets recherchés par téléphone (support)',
+    ADMIN_WITHDRAWALS_EXPORTED: 'Retraits exportés (support)',
+    ADMIN_COMMISSIONS_EXPORTED: 'Commissions exportées (support)',
+    ACCOUNT_DELETION: 'Compte supprimé par son titulaire',
 };
 
 export const AUDIT_OBJECT_LABELS: Readonly<Record<string, string>> = {
@@ -97,12 +102,15 @@ export const AUDIT_OBJECT_LABELS: Readonly<Record<string, string>> = {
     admin_permissions: 'Droits',
     campaigns: 'Campagne',
     home_featured: 'À la une',
+    withdrawals: 'Retrait',
+    referral_commissions: 'Commission de parrainage',
 };
 
 /** Actions proposées au filtre du journal (les plus utiles au super-administrateur), dans l'ordre de la liste. */
 export const AUDIT_ACTION_FILTER: readonly string[] = [
     'USER_STATUS_SET', 'ROLES_SET', 'UPDATE_PERMISSIONS', 'PARTNER_STATUS_SET', 'EVENT_UPDATED', 'CASHOUT_MARKED_PAID',
     'CASHOUT_NOT_SENT', 'ANONYMIZE_USER', 'UNAUTHORIZED_ACCESS_ATTEMPT',
+    'SUPPORT_TICKET_SEARCH_BY_PHONE', 'ADMIN_WITHDRAWALS_EXPORTED', 'ADMIN_COMMISSIONS_EXPORTED', 'ACCOUNT_DELETION',
 ];
 
 export function auditActionLabel(action: string | null | undefined): string {

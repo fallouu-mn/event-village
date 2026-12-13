@@ -50,7 +50,7 @@ const TablesPilotage = dynamic(() => loadEventTables().then((m) => ({ default: m
  *  - Onglets dans `?tab=` : Aperçu, Infos (finition 2a : dates, fin retenue, lieu), Ventes, Invitations (lot 9),
  *    Entrées, Équipe, Caisse, Clôture (les anciennes pages …/team et …/caisse redirigent ici).
  *  - Une seule source de vérité : les routes …/pilotage/* (RPC pilotage_*), jamais de calcul ici.
- *  - En direct : ticket_scans, scan_incidents, controller_shifts, l'historique des statuts et (lot 9 ter, R49)
+ *  - Temps réel : ticket_scans, scan_incidents, controller_shifts, l'historique des statuts et (lot 9 ter, R49)
  *    ticket_categories de CET événement (filtre event_id) déclenchent le rechargement de l'en-tête et de l'onglet
  *    affiché ; l'indicateur montre l'heure de la dernière lecture quand le canal est hors ligne.
  *  - Annulation (tâche 5.8) : « Annuler l'événement » selon can_cancel, puis avancement des remboursements.
@@ -76,9 +76,6 @@ const TABS: TabItem[] = [
 ];
 const TABLES_TAB: TabItem = { id: 'tables', label: 'Tables' };
 const TABS_PREFIX = 'pilotage';
-
-/** Événement clos : « En direct » à côté du statut se lirait comme un second statut. */
-const CLOSED_STATUSES: ReadonlySet<string> = new Set(['ANNULE', 'TERMINE']);
 
 function actionIcon(to: string): React.ReactNode {
     if (to === 'EN_ATTENTE') return <Send size={18} />;
@@ -216,10 +213,9 @@ export default function PartnerEventPilotagePage() {
                 eyebrow={
                     <>
                         <StatusBadge domain="event" status={ov.status} />
-                        {/* « Annulé » suivi de « En direct » en vert se lisait comme deux statuts contradictoires
-                            (relecture du run 77) : pour un événement clos, « En direct » n'est plus affiché ; le
-                            pilotage reste abonné, et « Connexion… » ou « Hors ligne » restent visibles. */}
-                        {!(CLOSED_STATUSES.has(ov.status) && liveStatus === 'live') && <LiveIndicator status={liveStatus} updatedTime={overview.updatedAt ? formatTime(overview.updatedAt) : null} />}
+                        {/* Lot 13g-1 : jamais le libellé temps réel dans l'espace partenaire ; seule l'heure
+                            de dernière lecture est affichée, y compris pour un événement clos. */}
+                        <LiveIndicator status={liveStatus} salesLive={false} updatedTime={overview.updatedAt ? formatTime(overview.updatedAt) : null} />
                     </>
                 }
                 title={ev.title}

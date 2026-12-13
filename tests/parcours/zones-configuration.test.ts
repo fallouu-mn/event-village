@@ -426,7 +426,7 @@ describe('9t.15 Zones : affectation de porte, droits', () => {
         const reader = await newAdmin('zones-affect', ['events.read']);
         const byReader = await assignGate(reader, ev.eventId, ctrl.userId, gateOf(ev, 'Porte Nord'));
         assert.equal(byReader.status, 403, show(byReader));
-        assert.equal(byReader.body.code, 'PERMISSION_MISSING', show(byReader));
+        assert.equal(byReader.body.code, 'ADMIN_PARTNER_READ_ONLY', show(byReader));
         assertRefusal(await assignGate(partner, ev.eventId, ctrl.userId, gateOf(other, 'Porte Nord')), 409, 'GATE_INVALID',
             'Porte inconnue : choisissez une porte de cet événement.', 'porte d’un autre événement');
         assert.equal((await controllerRow(ev.eventId, ctrl.userId)).gate_id ?? null, null, 'aucune porte posée');

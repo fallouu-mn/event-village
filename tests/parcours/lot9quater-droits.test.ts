@@ -169,11 +169,12 @@ describe('B1 — route des tarifs, services en préparation', () => {
         assert.ok(!fs.existsSync('app/api/admin/pricing/route.ts'), 'app/api/admin/pricing/route.ts existe encore');
     });
 
-    test('écran : « Services en préparation », « Pas prêt pour le public », activation en tapant ACTIVER', () => {
+    test('écran : section « Services », effets expliqués, plus de « Pas prêt » ni de mot à retaper (lot 13g-1)', () => {
         const page = fs.readFileSync('app/admin/finance-settings/page.tsx', 'utf8');
-        assert.match(page, /title:\s*'Services en préparation'/);
-        assert.match(page, /Pas prêt pour le public/);
-        assert.match(page, /activationWord\.trim\(\) !== 'ACTIVER'/);
+        assert.match(page, /title:\s*'Services'/);
+        assert.doesNotMatch(page, /Pas prêt pour le public/);
+        assert.doesNotMatch(page, /activationWord/);
+        assert.match(page, /Effet du réglage/);
     });
 });
 
@@ -224,21 +225,20 @@ describe('B3, B8 — équipe de contrôle', () => {
         assert.equal((data ?? []).length, 1, 'affectation intacte');
     });
 
-    test('B8 : un admin sans partnerId → 400, rien supprimé ; avec partnerId → seulement cet organisateur', async () => {
+    test('B8 : un admin (avec ou sans partnerId) → 403 lecture seule, rien supprimé (lot 13g-1)', async () => {
         const a = await teamOf('q-b8-a');
         const b = await teamOf('q-b8-b');
         await assignController(b.partner, a.ctrl.userId, b.eventId, false);
         const admin = await newAdminWith(['events.write'], { label: 'q-b8' });
         const none = await call('../../app/api/partner/team/all/route', authed(`/api/partner/team/all?controllerId=${a.ctrl.userId}`, 'DELETE', admin), 'DELETE');
-        assert.equal(none.status, 400, show(none));
-        assert.equal(none.body.error, 'Choisissez l’organisateur dont vous gérez l’équipe.');
+        assert.equal(none.status, 403, show(none));
+        assert.equal(none.body.code, 'ADMIN_PARTNER_READ_ONLY', show(none));
         const count = async () => (await service.from('event_controllers').select('id').eq('user_id', a.ctrl.userId)).data?.length ?? 0;
         assert.equal(await count(), 2, 'aucune affectation supprimée');
-        // Finition 1 (E-17) : motif exigé d'un admin sur l'équipe d'un organisateur (modification signalée au rapport)
         const scoped = await call('../../app/api/partner/team/all/route', authed(`/api/partner/team/all?controllerId=${a.ctrl.userId}&partnerId=${a.partner.partnerId}`, 'DELETE', admin, { reason: 'Demande de l’organisateur (test)' }), 'DELETE');
-        assert.equal(scoped.status, 200, show(scoped));
-        const { data: left } = await service.from('event_controllers').select('event_id').eq('user_id', a.ctrl.userId);
-        assert.deepEqual((left ?? []).map((x) => x.event_id), [b.eventId], 'seule l’affectation de l’autre organisateur reste');
+        assert.equal(scoped.status, 403, show(scoped));
+        assert.equal(scoped.body.code, 'ADMIN_PARTNER_READ_ONLY', show(scoped));
+        assert.equal(await count(), 2, 'les deux affectations restent après le refus');
     });
 });
 

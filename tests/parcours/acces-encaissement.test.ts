@@ -69,20 +69,22 @@ async function openCashShift(user: Buyer, eventId: string): Promise<string> {
 // ── Ouverture de caisse ───────────────────────────────────────────────────
 
 describe('Ouverture de caisse', () => {
-    test('ouverture de caisse : partenaire propriétaire et admin ouvrent leur caisse ; contrôleur sans permission espèces refusé', async () => {
+    test('ouverture de caisse : partenaire propriétaire ouvre sa caisse ; admin refusé en lecture seule (lot 13g-1) ; contrôleur sans permission espèces refusé', async () => {
         const ev3 = await createTimedEvent(partner.partnerId, 'enc-ouverture', [{ name: 'Standard', price: PRICE, total: 20 }]);
         const noCash = await newController(partner, ev3.eventId, { canAcceptCash: false, label: 'enc-sans-especes' });
         const refused = await openShift(noCash, ev3.eventId);
         assert.ok(refused.status >= 400 && refused.status < 500, `contrôleur sans permission espèces : ouverture refusée (HTTP ${refused.status} ${JSON.stringify(refused.body)})`);
         assert.equal((await openShiftsOf(noCash.userId, ev3.eventId)).length, 0, 'aucune caisse créée sans permission espèces');
 
-        for (const [label, scanner] of [['partenaire propriétaire', partner], ['admin', admin]] as Array<[string, Buyer]>) {
-            const shift = await shiftRow(await openCashShift(scanner, ev3.eventId));
-            assert.equal(shift.status, 'OUVERT', `${label} : caisse OUVERT`);
-            assert.equal(shift.controller_id, scanner.userId, `${label} : caisse à son nom`);
-            assert.equal(shift.event_id, ev3.eventId, `${label} : caisse de cet événement`);
-            assert.equal(Number(shift.expected_cash_total), 0, `${label} : caisse vide à l’ouverture`);
-        }
+        const shift = await shiftRow(await openCashShift(partner, ev3.eventId));
+        assert.equal(shift.status, 'OUVERT', 'partenaire propriétaire : caisse OUVERT');
+        assert.equal(shift.controller_id, partner.userId, 'partenaire propriétaire : caisse à son nom');
+        assert.equal(shift.event_id, ev3.eventId, 'partenaire propriétaire : caisse de cet événement');
+        assert.equal(Number(shift.expected_cash_total), 0, 'partenaire propriétaire : caisse vide à l’ouverture');
+        const byAdmin = await openShift(admin, ev3.eventId);
+        assert.equal(byAdmin.status, 403, `admin : ouverture refusée (lot 13g-1), ${JSON.stringify(byAdmin.body)}`);
+        assert.equal(byAdmin.body.code, 'ADMIN_PARTNER_READ_ONLY', JSON.stringify(byAdmin.body));
+        assert.equal((await openShiftsOf(admin.userId, ev3.eventId)).length, 0, 'admin : aucune caisse créée');
     });
 
     test('ouvertures simultanées pour le même contrôleur et le même événement : une seule caisse OUVERT', async () => {

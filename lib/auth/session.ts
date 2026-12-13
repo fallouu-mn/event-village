@@ -4,6 +4,7 @@ import { type UserRoleType } from './roles';
 import { partnerFicheRefusal } from './partner-fiche-guard';
 import { adminIdleScope, adminStepUpRefusal, isAdminAccount } from '../admin/step-up';
 import { contactSupport } from '../support-contact';
+import { adminPartnerWriteForbidden } from './admin-boundary';
 
 export interface ServerUser {
     id: string;
@@ -92,6 +93,17 @@ export async function requireActiveSession(
         const mode = adminIdleScope(new URL(req.url).pathname) ? 'ADMIN' : 'ACCOUNT';
         const stepUp = await adminStepUpRefusal(req, user.id, mode);
         if (stepUp) return { response: stepUp };
+    }
+    // Lot 13g-1 (décision 1) : après le step-up (un admin inactif reçoit d'abord le refus de session
+    // administrateur, contrat existant). Un administrateur sans fiche partenaire lit l'espace
+    // professionnel mais n'y écrit jamais hors exemptions nommées (lib/auth/admin-boundary.ts).
+    if (adminPartnerWriteForbidden({ roles: user.roles, method: req.method, pathname: new URL(req.url).pathname })) {
+        return {
+            response: NextResponse.json(
+                { error: 'Les administrateurs consultent l’espace professionnel en lecture ; les actions se font depuis l’administration.', code: 'ADMIN_PARTNER_READ_ONLY' },
+                { status: 403 },
+            ),
+        };
     }
     return { user };
 }

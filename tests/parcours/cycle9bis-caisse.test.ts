@@ -157,7 +157,7 @@ describe('R17 — clôture d’une caisse par la partenaire ou un admin events.w
         assert.match(code(SHIFT_MODALS), /\/api\/controller\/shifts\/close/, 'CloseShiftModal appelle POST /api/controller/shifts/close');
     });
 
-    test('la partenaire propriétaire ferme une caisse sans écart → 200 (témoin) ; admin events.write → 200 (témoin)', async () => {
+    test('la partenaire propriétaire ferme une caisse sans écart → 200 (témoin) ; admin events.write → 403 lecture seule (lot 13g-1)', async () => {
         const ev = await publishedEvent('caisse-cloture-ok');
         const a = await newController(partner, ev.eventId, { canAcceptCash: true, label: 'cloture-par-part' });
         const b = await newController(partner, ev.eventId, { canAcceptCash: true, label: 'cloture-par-adm' });
@@ -168,18 +168,19 @@ describe('R17 — clôture d’une caisse par la partenaire ou un admin events.w
         assert.notEqual((await shiftRow(shiftA)).status, 'OUVERT', 'caisse fermée par la partenaire');
         const writer = await newAdminWith(['events.read', 'events.write'], { label: 'caisse-ecrit' });
         const byWriter = await closeShift(writer, shiftB);
-        assert.equal(byWriter.status, 200, `clôture par un admin events.write : ${show(byWriter)}`);
-        assert.notEqual((await shiftRow(shiftB)).status, 'OUVERT', 'caisse fermée par l’admin');
+        assert.equal(byWriter.status, 403, `clôture par un admin events.write refusée (lot 13g-1) : ${show(byWriter)}`);
+        assert.equal(byWriter.body.code, 'ADMIN_PARTNER_READ_ONLY', show(byWriter));
+        assert.equal((await shiftRow(shiftB)).status, 'OUVERT', 'caisse toujours ouverte après le refus admin');
     });
 
-    test('admin sans events.write → 403 PERMISSION_MISSING, caisse toujours OUVERT', async () => {
+    test('admin sans events.write → 403 ADMIN_PARTNER_READ_ONLY, caisse toujours OUVERT', async () => {
         const ev = await publishedEvent('caisse-cloture-refus');
         const c = await newController(partner, ev.eventId, { canAcceptCash: true, label: 'cloture-refus' });
         const shiftId = await openedShift(c, ev.eventId, 'admin sans permission');
         const reader = await newAdminWith(['events.read'], { label: 'caisse-lit' });
         const res = await closeShift(reader, shiftId);
         assert.equal(res.status, 403, `admin events.read seul : 403 attendu (aujourd’hui tout admin ferme), ${show(res)}`);
-        assert.equal(res.body.code, 'PERMISSION_MISSING', show(res));
+        assert.equal(res.body.code, 'ADMIN_PARTNER_READ_ONLY', show(res));
         assert.equal((await shiftRow(shiftId)).status, 'OUVERT', 'refus : caisse toujours ouverte');
     });
 });

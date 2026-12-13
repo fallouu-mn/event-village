@@ -250,7 +250,7 @@ describe('9.0 Annulation : refus', () => {
         await assertStockExact(ev, 0, 'après la seconde annulation');
     });
 
-    test('droits : autre partenaire et client 404, admin sans events.write 403, billet intact ; admin avec events.write et SUPERADMIN 200', async () => {
+    test('droits : autre partenaire et client 404, admins en lecture seule 403 (lot 13g-1), billet intact', async () => {
         const ev = await newEvent('droits');
         const { ticketId } = await pending(ev);
         const other = await newPartner('invitations-annulation-tiers');
@@ -258,16 +258,18 @@ describe('9.0 Annulation : refus', () => {
         assertRefused(await cancelRoute(other, ev.eventId, ticketId), 404, 'EVENT_NOT_FOUND', 'autre partenaire');
         assertRefused(await cancelRoute(client, ev.eventId, ticketId), 404, 'EVENT_NOT_FOUND', 'client');
         const reader = await newAdmin('annul-lecture', ['events.read']);
-        assertRefused(await cancelRoute(reader, ev.eventId, ticketId), 403, 'FORBIDDEN', 'ADMIN sans events.write');
+        assertRefused(await cancelRoute(reader, ev.eventId, ticketId), 403, 'ADMIN_PARTNER_READ_ONLY', 'ADMIN sans events.write');
         assert.equal((await ticketRow(ticketId)).status, 'VALIDE', 'billet intact après les refus');
         await assertStockExact(ev, 1, 'après les refus');
 
         const writer = await newAdmin('annul-ecriture', ['events.write']);
-        assertCancelled(await cancelRoute(writer, ev.eventId, ticketId), 'ADMIN avec events.write');
+        assertRefused(await cancelRoute(writer, ev.eventId, ticketId), 403, 'ADMIN_PARTNER_READ_ONLY', 'ADMIN avec events.write (lot 13g-1)');
         const second = await pending(ev);
         const root = await newAdmin('annul-super', [], { role: 'SUPERADMIN' });
-        assertCancelled(await cancelRoute(root, ev.eventId, second.ticketId), 'SUPERADMIN');
-        await assertStockExact(ev, 0, 'après les deux annulations');
+        assertRefused(await cancelRoute(root, ev.eventId, second.ticketId), 403, 'ADMIN_PARTNER_READ_ONLY', 'SUPERADMIN (lot 13g-1)');
+        assert.equal((await ticketRow(ticketId)).status, 'VALIDE', 'premier billet toujours intact');
+        assert.equal((await ticketRow(second.ticketId)).status, 'VALIDE', 'second billet intact');
+        await assertStockExact(ev, 2, 'après les refus des administrateurs');
     });
 
     test('billet hors invitation ou d’un autre événement : 404 TICKET_NOT_FOUND', async () => {

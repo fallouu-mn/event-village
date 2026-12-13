@@ -28,27 +28,34 @@ export function providerInternalMessage(): string {
     return PROVIDER_INTERNAL_MESSAGE.replace('contactez le support.', contactSupport(false));
 }
 
+/** Lot 13g-1 (décision 9) : message uniforme d'un échec d'initialisation SamirPay — jamais un 502 au client. */
+export const PROVIDER_UNAVAILABLE_MESSAGE = 'Le paiement est momentanément indisponible, réessayez dans quelques minutes.';
+
 export interface InitFailure {
     /** Motif posé sur le paiement par payment_release (FAILED). */
     reason: string;
-    /** Code de la réponse 502 au client. */
+    /** Code précis conservé pour le journal et les tests ; le client ne reçoit que status + message. */
     code: string;
     message: string;
+    /** Statut HTTP rendu au client : 503 (momentanément indisponible), jamais 502 pour un refus SamirPay. */
+    status: number;
 }
 
 /**
  * Échec d'initialisation venu de SamirPay, traduit pour le client ; null pour une erreur interne (levée par
  * l'appelant). Seuls INIT_REJECTED et INIT_UNAUTHORIZED rendent le paiement définitif (payment_release, M05).
+ * Lot 13g-1 : tout échec SamirPay répond 503 avec PROVIDER_UNAVAILABLE_MESSAGE (le code précis reste interne).
  */
 export function initFailureOf(err: unknown): InitFailure | null {
     if (!isSamirPayError(err)) return null;
     if (err.httpStatus !== undefined && err.httpStatus >= 500) {
-        return { reason: 'INIT_PROVIDER_INTERNAL', code: 'PAYMENT_PROVIDER_INTERNAL', message: providerInternalMessage() };
+        return { reason: 'INIT_PROVIDER_INTERNAL', code: 'PAYMENT_PROVIDER_INTERNAL', message: PROVIDER_UNAVAILABLE_MESSAGE, status: 503 };
     }
     return {
         reason: `INIT_${err.kind}`,
         code: `PAYMENT_PROVIDER_${err.kind}`,
-        message: err.kind === 'REJECTED' ? 'Paiement refusé par l’opérateur.' : 'Le service de paiement ne répond pas : réessayez.',
+        message: PROVIDER_UNAVAILABLE_MESSAGE,
+        status: 503,
     };
 }
 

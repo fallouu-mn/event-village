@@ -185,13 +185,13 @@ describe('4.3 Compostage atomique', () => {
         assert.equal(accepted[0].method, 'QR');
     });
 
-    test('administrateur : valid par la même route', async () => {
+    test('administrateur : refusé en lecture seule, billet intact (lot 13g-1)', async () => {
         const t = tickets[3];
         const admin = await signInAs('ADMIN');
         const r = await scan(asUser(admin.userId, admin.accessToken), { eventId: evA.eventId, payload: await ticketPayload(String(t.id)) });
-        assert.equal(r.status, 200, show(r));
-        assert.equal(r.body.result, 'valid', show(r));
-        assert.equal((await ticketRow(String(t.id))).status, 'UTILISE');
+        assert.equal(r.status, 403, show(r));
+        assert.equal(r.body.code, 'ADMIN_PARTNER_READ_ONLY', show(r));
+        assert.equal((await ticketRow(String(t.id))).status, 'VALIDE');
     });
 });
 

@@ -96,6 +96,8 @@ différents (`openssl rand -hex 32`) :
 - paiement : `SAMIRPAY_WEBHOOK_SECRET` · `SAMIRPAY_TIMEOUT_MS` ;
 - carte : `NEXT_PUBLIC_MAP_TILE_URL` · `NEXT_PUBLIC_MAP_TILE_URL_DARK` · `NEXT_PUBLIC_MAP_TILE_ATTRIBUTION` ·
   `NOMINATIM_URL` · `NOMINATIM_CONTACT` ;
+- liens mobiles (lot 13g-1, document 05) : `MOBILE_APPLE_APP_ID` · `MOBILE_ANDROID_PACKAGE_NAME` ·
+  `MOBILE_ANDROID_SHA256_CERT_FINGERPRINTS` ;
 - divers : `SUPABASE_AUTH_HOOK_SECRET` (seulement si le hook SMS de Supabase Auth est activé, il ne l'est pas) ·
   `ADMIN_IDLE_TIMEOUT_MINUTES` · `CLIENT_IP_SOURCE`.
 

@@ -673,4 +673,11 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'app/avis/[ticketId]/page.tsx',
     'app/admin/avis/page.tsx',
     'app/admin/abonnements/MediaLimitsCard.tsx',
+    // Lot 13g-1 : pages de support et candidatures déplacées, suppression de compte dans le profil
+    'app/admin/partners/page.tsx',
+    'app/admin/support/page.tsx',
+    'app/admin/retraits/page.tsx',
+    'app/admin/commissions/page.tsx',
+    'components/admin/PartnerCandidates.tsx',
+    'components/profile/AccountDeletionDialog.tsx',
 ];

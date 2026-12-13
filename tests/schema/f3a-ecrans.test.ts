@@ -81,12 +81,10 @@ describe('E-06, E-30, E-38 — /admin/finance', () => {
 });
 
 describe('E-07 — accueil de l’administration', () => {
-    test('« Argent qui attend » en haut, avant « À traiter », avec un lien direct vers chaque liste', () => {
+    test('« Argent qui attend » une seule fois : carte du « À faire maintenant », plus de bloc sur l’accueil (lot 13g-1)', () => {
         const dash = code('app/admin/dashboard/page.tsx');
-        const block = dash.indexOf('<MoneyWaiting');
-        const todo = dash.indexOf('À traiter');
-        assert.ok(block >= 0, 'bloc « Argent qui attend » absent de l’accueil');
-        assert.ok(todo < 0 || block < todo, '« Argent qui attend » doit précéder « À traiter »');
+        assert.ok(!dash.includes('<MoneyWaiting'), 'bloc « Argent qui attend » encore rendu sur l’accueil (doublon)');
+        assert.ok(dash.indexOf('<TodoToday') >= 0, '« À faire maintenant » absent de l’accueil');
         const waiting = code(`${DIR}/MoneyWaiting.tsx`);
         for (const href of ['/admin/finance#versements-a-reprendre', '/admin/finance#remboursements-a-verser', '/admin/finance#creances']) {
             assert.ok(waiting.includes(href), `lien ${href} absent`);
@@ -94,11 +92,11 @@ describe('E-07 — accueil de l’administration', () => {
         assert.ok(waiting.includes('Compteur indisponible'), 'compteur illisible sans texte (jamais 0)');
     });
 
-    test('un seul revenu : « Gagné par Event Village », plus « Revenu net de la plateforme »', () => {
+    test('un seul revenu : « Frais encaissés » de la période choisie (lot 13g-1), plus « Revenu net de la plateforme »', () => {
         const dash = code('app/admin/dashboard/page.tsx');
-        assert.ok(dash.includes('Gagné par Event Village'), 'accueil sans « Gagné par Event Village »');
+        assert.ok(dash.includes('Frais encaissés'), 'accueil sans les frais encaissés de la période');
         assert.ok(!dash.includes('Revenu net de la plateforme'), 'second revenu encore affiché');
-        assert.match(dash, /earnedMonth/, 'accueil sans le gagné du mois servi par le serveur');
+        assert.match(dash, /earned/, 'accueil sans le gagné servi par le serveur');
     });
 });
 

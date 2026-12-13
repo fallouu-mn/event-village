@@ -184,17 +184,18 @@ describe('9.0 Invitations : droits (contrat 4.1, 5.1 étape 3)', () => {
         await assertNoWrite(ev, 'tiers');
     });
 
-    test('ADMIN sans events.write : 403 FORBIDDEN ; ADMIN avec events.write et SUPERADMIN : 200', async () => {
+    test('ADMIN (avec ou sans events.write) et SUPERADMIN : 403 ADMIN_PARTNER_READ_ONLY, aucun envoi (lot 13g-1)', async () => {
         const ev = await newEvent('admins');
         const readOnly = await newAdmin('inv-lecture', ['events.read']);
-        assertRefusal(await send(readOnly, ev.eventId, payload(ev, [randomSenegalPhone('76')])), 403, 'FORBIDDEN', 'ADMIN sans events.write');
+        assertRefusal(await send(readOnly, ev.eventId, payload(ev, [randomSenegalPhone('76')])), 403, 'ADMIN_PARTNER_READ_ONLY', 'ADMIN sans events.write');
         await assertNoWrite(ev, 'ADMIN sans events.write');
 
         const writer = await newAdmin('inv-ecriture', ['events.write']);
-        assert.equal((await sendOk(writer, ev, [randomSenegalPhone('76')])).body.ok, true);
+        assertRefusal(await send(writer, ev.eventId, payload(ev, [randomSenegalPhone('76')])), 403, 'ADMIN_PARTNER_READ_ONLY', 'ADMIN avec events.write (lot 13g-1 : plus d’envoi par un admin)');
+        await assertNoWrite(ev, 'ADMIN avec events.write');
         const root = await newAdmin('inv-super', [], { role: 'SUPERADMIN' });
-        assert.equal((await sendOk(root, ev, [randomSenegalPhone('76')])).body.ok, true);
-        assert.equal((await invitationTickets(ev.eventId)).length, 2, 'un billet par envoi accepté');
+        assertRefusal(await send(root, ev.eventId, payload(ev, [randomSenegalPhone('76')])), 403, 'ADMIN_PARTNER_READ_ONLY', 'SUPERADMIN (lot 13g-1)');
+        assert.equal((await invitationTickets(ev.eventId)).length, 0, 'aucun billet créé par un administrateur');
     });
 
     test('compte inactif : route 403 ACCOUNT_NOT_ACTIVE ; RPC directe ACCOUNT_NOT_ACTIVE', async () => {
@@ -562,14 +563,14 @@ describe('9.0 Invitations : audit (5.1 étape 10)', () => {
         }
     });
 
-    test('envoi par un ADMIN : rôle ADMIN au journal', async () => {
+    test('envoi par un ADMIN : refusé en lecture seule, rien au journal (lot 13g-1)', async () => {
         const ev = await newEvent('audit-admin');
         const writer = await newAdmin('inv-audit', ['events.write']);
-        await sendOk(writer, ev, [randomSenegalPhone('76')]);
+        assertRefusal(await send(writer, ev.eventId, payload(ev, [randomSenegalPhone('76')])), 403, 'ADMIN_PARTNER_READ_ONLY', 'ADMIN avec events.write');
         const { data, error } = await service.from('audit_logs').select('user_role')
             .eq('action', 'TICKET_INVITATIONS_SENT').eq('user_id', writer.userId).contains('metadata', { category_id: ev.categories[STANDARD].id });
         assert.equal(error, null, `audit : ${error?.message}`);
-        assert.deepEqual(data, [{ user_role: 'ADMIN' }], JSON.stringify(data));
+        assert.deepEqual(data, [], JSON.stringify(data));
     });
 });
 

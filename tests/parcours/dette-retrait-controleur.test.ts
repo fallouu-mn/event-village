@@ -165,25 +165,26 @@ async function assertUntouched(ctrl: Buyer, before: Trace, label: string): Promi
 // ── C3 ─────────────────────────────────────────────────────────────────────
 
 describe('C3 — retrait d’un contrôleur : retrait réel ou refus explicite', () => {
-    test('admin sans ?partnerId= → 400 PARTNER_SCOPE_REQUIRED ; rien retiré, ni SMS ni notification', async () => {
+    test('admin sans ?partnerId= → 403 lecture seule (lot 13g-1, avant le contrôle de portée) ; rien retiré, ni SMS ni notification', async () => {
         const ctrl = await newController(partnerA, evA1.eventId, { label: 'ret-admin-sans' });
         const before = await trace(ctrl);
         const res = await removeController(admin, ctrl.userId);
-        assert.equal(res.status, 400, `admin sans partnerId : ${show(res)}`);
-        assert.equal(res.body.code, 'PARTNER_SCOPE_REQUIRED', `code PARTNER_SCOPE_REQUIRED : ${show(res)}`);
+        assert.equal(res.status, 403, `admin sans partnerId : ${show(res)}`);
+        assert.equal(res.body.code, 'ADMIN_PARTNER_READ_ONLY', `code ADMIN_PARTNER_READ_ONLY : ${show(res)}`);
         await assertUntouched(ctrl, before, 'admin sans partnerId');
     });
 
-    test('admin avec ?partnerId=A → retrait réel des affectations de A seulement (celle de B reste)', async () => {
+    test('admin avec ?partnerId=A → refusé en lecture seule (lot 13g-1), les trois affectations restent', async () => {
         const ctrl = await newController(partnerA, evA1.eventId, { label: 'ret-admin-avec' });
         await assignController(partnerA, ctrl.userId, evA2.eventId, false);
         await assignController(partnerB, ctrl.userId, evB.eventId, false);
         assert.equal((await assignmentsOf(ctrl.userId)).length, 3, 'précondition : trois affectations (A1, A2, B)');
         const res = await removeController(admin, ctrl.userId, `?partnerId=${partnerA.partnerId}`);
-        assert.equal(res.status, 200, `admin avec partnerId : ${show(res)}`);
+        assert.equal(res.status, 403, `admin avec partnerId : ${show(res)}`);
+        assert.equal(res.body.code, 'ADMIN_PARTNER_READ_ONLY', show(res));
         const left = await assignmentsOf(ctrl.userId);
-        assert.deepEqual(left.map((a) => a.event_id), [evB.eventId], `seule l’affectation chez B reste : ${JSON.stringify(left)}`);
-        assert.ok((await rolesOf(ctrl.userId)).includes('CONTROLEUR'), 'rôle CONTROLEUR conservé (encore affecté chez B)');
+        assert.equal(left.length, 3, `aucune affectation retirée : ${JSON.stringify(left)}`);
+        assert.ok((await rolesOf(ctrl.userId)).includes('CONTROLEUR'), 'rôle CONTROLEUR conservé');
     });
 
     test('partenaire B qui vise le contrôleur de A → 404 CONTROLLER_NOT_IN_TEAM ; rien retiré, ni SMS ni notification', async () => {

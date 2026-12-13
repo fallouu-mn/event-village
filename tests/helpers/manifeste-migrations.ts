@@ -345,4 +345,10 @@ export const MANIFESTE_MIGRATIONS: Readonly<Record<string, string>> = {
     '20270215000003_l13e_compte_activites.sql': '9878d8ddc0642b172e21d4f7eed270bf5f3f9c33fa45bff55fc58a5744cb0dee',
     '20270215000004_l13e_photos_citees.sql': '7f621ff36c5ab16abf6993e29a6e28271c105e03376f66d1a0e12109d91fa10a',
     '20270218000001_lnet_petits_restes.sql': 'd59fdac4a268fceb8ef32c5c7a79761b8419a2e7a6f9fa4fcf890afe8d340d83',
+    // Lot 13g-1 (administration professionnelle ; fusion du 13/12/2026)
+    '20270220000001_l13g1_roles.sql': '381fd46781b23eb131e5925d1bae75f98abeac3d8786cf8ff3d96927e36d33b1',
+    '20270220000002_l13g1_todo.sql': '2abd7b80a19b930d2eb7e6986234e4391228c766dff334ada04ac0732a04cca3',
+    '20270220000003_l13g1_suppression_compte.sql': '4ebbb32fb78b2770179684eb0fa002dff0ebab40aef6fad355994696c2b61637',
+    '20270220000004_l13g1_confidentialite_v11.sql': 'bafae7af87944a56d2bf6c80eb677001e4e6ff0ccea4a4a7df85f3beb07b5735',
+    '20270220000005_l13g1_signalement_sms.sql': '06b1909f33a7be10ef3fce5f06d70cb13936f5f243bf62281d401f9ab1772ca4',
 };

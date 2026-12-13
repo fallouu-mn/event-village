@@ -1007,12 +1007,12 @@ describe('6.8 — supervision admin (L4, C6)', () => {
         assert.deepEqual(faults, [], faults.join('\n'));
     });
 
-    test('app/admin/notifications/page.tsx : PageHeader « Notifications » et LiveIndicator, KpiCard SMS, statut en ScrollableTabs, filtres, DataList, Pagination, états vide, erreur et accès refusé', () => {
+    test('app/admin/notifications/page.tsx : PageHeader « Notifications », KpiCard SMS, statut en ScrollableTabs, filtres, DataList, Pagination, états vide, erreur et accès refusé (sans LiveIndicator depuis le lot 13g-1)', () => {
         requireFile(ADMIN_NOTIFS, 'contrat L4');
         const code = codeOf(ADMIN_NOTIFS);
         const faults: string[] = [];
         if (!pageHeaderTitles(ADMIN_NOTIFS).includes('Notifications')) faults.push('aucun PageHeader de titre « Notifications »');
-        for (const c of ['LiveIndicator', 'DataList', 'Pagination', 'EmptyState', 'ErrorState', 'StatusBadge']) {
+        for (const c of ['DataList', 'Pagination', 'EmptyState', 'ErrorState', 'StatusBadge']) {
             if (jsxTags(ADMIN_NOTIFS, c).length === 0) faults.push(`<${c}> jamais rendu`);
         }
         const kpis = jsxTags(ADMIN_NOTIFS, 'KpiCard').flatMap((el) => attrTexts(el, 'label'));

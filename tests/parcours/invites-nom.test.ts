@@ -183,7 +183,7 @@ describe('9t.17 Invitations nommées : modification, liste, audits', () => {
         const reader = await newAdmin('invites-nom', ['events.read']);
         const byReader = await setGuestName(reader, ev.eventId, editableId, 'Intrus');
         assert.equal(byReader.status, 403, show(byReader));
-        assert.ok(['FORBIDDEN', 'PERMISSION_MISSING'].includes(String(byReader.body.code)), `admin sans events.write : ${show(byReader)}`);
+        assert.ok(['FORBIDDEN', 'PERMISSION_MISSING', 'ADMIN_PARTNER_READ_ONLY'].includes(String(byReader.body.code)), `admin sans events.write : ${show(byReader)}`);
         const buyer = await newBuyer('invites-nom-vente');
         const [sold] = (await buyConfirmed(buyer, ev, [[VIP, 1]])).tickets;
         const soldRes = await setGuestName(partner, ev.eventId, String(sold.id), 'Intrus');

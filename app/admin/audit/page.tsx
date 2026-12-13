@@ -6,8 +6,9 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { DataList, type DataColumn } from '@/components/ui/DataList';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
-import { Select } from '@/components/ui/Field';
+import { Select, TextInput } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
+import { Pagination } from '@/components/ui/Pagination';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { AUDIT_ACTION_FILTER, AUDIT_OBJECT_LABELS, auditActionLabel, auditActorRoleLabel, auditObjectLabel } from '@/lib/labels/audit';
@@ -54,6 +55,11 @@ export default function AdminAuditLogPage() {
   const [logs, setLogs] = useState<AuditItem[]>([]);
   const [actionFilter, setActionFilter] = useState('ALL');
   const [objectFilter, setObjectFilter] = useState('ALL');
+  const [roleFilter, setRoleFilter] = useState('ALL');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedLog, setSelectedLog] = useState<AuditItem | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -68,9 +74,12 @@ export default function AdminAuditLogPage() {
     setLoadError(false);
     setForbidden(false);
     try {
-      let url = `/api/admin/audit?limit=100`;
+      let url = `/api/admin/audit?limit=100&page=${page}`;
       if (actionFilter !== 'ALL') url += `&action=${actionFilter}`;
       if (objectFilter !== 'ALL') url += `&objectType=${objectFilter}`;
+      if (roleFilter !== 'ALL') url += `&userRole=${roleFilter}`;
+      if (fromDate) url += `&from=${fromDate}`;
+      if (toDate) url += `&to=${toDate}`;
 
       const res = await fetch(url);
       if (res.status === 403) {
@@ -80,14 +89,17 @@ export default function AdminAuditLogPage() {
       if (!res.ok) throw new Error(`lecture refusée, HTTP ${res.status}`);
       const data = await res.json();
       if (!Array.isArray(data.logs)) throw new Error('réponse sans journal');
-      if (request === lastRequest.current) setLogs(data.logs);
+      if (request === lastRequest.current) {
+        setLogs(data.logs);
+        setTotal(typeof data.total === 'number' ? data.total : data.logs.length);
+      }
     } catch (err) {
       console.error('[AdminAudit] Erreur chargement:', err);
       if (request === lastRequest.current) setLoadError(true);
     } finally {
       if (request === lastRequest.current) setIsLoading(false);
     }
-  }, [actionFilter, objectFilter]);
+  }, [actionFilter, objectFilter, roleFilter, fromDate, toDate, page]);
 
   useEffect(() => {
     fetchLogs();
@@ -143,7 +155,7 @@ export default function AdminAuditLogPage() {
     <div className="flex flex-col gap-6 pb-16">
       <PageHeader
         title="Journal"
-        description="Les actions sensibles de l’administration : qui, quand, sur quoi. Les 100 plus récentes."
+        description="Les actions sensibles de l’administration : qui, quand, sur quoi. Filtrez, puis changez de page."
         back={{ href: '/admin/dashboard', label: 'Accueil de l’administration' }}
         actions={!forbidden ? (
           <Button
@@ -173,7 +185,7 @@ export default function AdminAuditLogPage() {
               id={`${fieldId}-action`}
               label="Action"
               value={actionFilter}
-              onChange={(e) => setActionFilter(e.target.value)}
+              onChange={(e) => { setActionFilter(e.target.value); setPage(1); }}
               options={[{ value: 'ALL', label: 'Toutes les actions' }, ...AUDIT_ACTION_FILTER.map((a) => ({ value: a, label: auditActionLabel(a) }))]}
               fieldClassName="md:w-72"
             />
@@ -181,14 +193,39 @@ export default function AdminAuditLogPage() {
               id={`${fieldId}-objet`}
               label="Objet"
               value={objectFilter}
-              onChange={(e) => setObjectFilter(e.target.value)}
+              onChange={(e) => { setObjectFilter(e.target.value); setPage(1); }}
               options={[{ value: 'ALL', label: 'Tous les objets' }, ...Object.keys(AUDIT_OBJECT_LABELS).map((o) => ({ value: o, label: auditObjectLabel(o) }))]}
               fieldClassName="md:w-64"
             />
+            <Select
+              id={`${fieldId}-role`}
+              label="Rôle à l’action"
+              value={roleFilter}
+              onChange={(e) => { setRoleFilter(e.target.value); setPage(1); }}
+              options={[{ value: 'ALL', label: 'Tous les rôles' }, ...Object.entries(ACTOR_ROLE_LABELS).map(([value, label]) => ({ value, label }))]}
+              fieldClassName="md:w-56"
+            />
+            <TextInput
+              id={`${fieldId}-from`}
+              label="Du"
+              type="date"
+              value={fromDate}
+              onChange={(e) => { setFromDate(e.target.value); setPage(1); }}
+              fieldClassName="md:w-44"
+            />
+            <TextInput
+              id={`${fieldId}-to`}
+              label="Au"
+              type="date"
+              value={toDate}
+              min={fromDate || undefined}
+              onChange={(e) => { setToDate(e.target.value); setPage(1); }}
+              fieldClassName="md:w-44"
+            />
             {!loadError && !isLoading && (
               <p className="text-sm text-muted-foreground md:ml-auto md:pb-3" aria-live="polite">
-                <span className="font-semibold tabular-nums text-foreground-strong">{formatInteger(logs.length)}</span>{' '}
-                {logs.length > 1 ? 'entrées' : 'entrée'}
+                <span className="font-semibold tabular-nums text-foreground-strong">{formatInteger(total)}</span>{' '}
+                {total > 1 ? 'entrées' : 'entrée'}
               </p>
             )}
           </Card>
@@ -207,15 +244,18 @@ export default function AdminAuditLogPage() {
               isRetrying={isLoading}
             />
           ) : (
-            <DataList
-              items={logs}
-              columns={columns}
-              getKey={(log) => log.id}
-              caption="Journal des actions"
-              renderCard={renderCard}
-              breakpoint="xl"
-              empty={<EmptyState icon={<Activity size={28} />} title="Aucune entrée" description="Aucune action ne correspond à ces filtres." />}
-            />
+            <>
+              <DataList
+                items={logs}
+                columns={columns}
+                getKey={(log) => log.id}
+                caption="Journal des actions"
+                renderCard={renderCard}
+                breakpoint="xl"
+                empty={<EmptyState icon={<Activity size={28} />} title="Aucune entrée" description="Aucune action ne correspond à ces filtres." />}
+              />
+              <Pagination page={page} pageSize={100} total={total} onPageChange={setPage} ariaLabel="Pages du journal" isLoading={isLoading} />
+            </>
           )}
         </>
       )}

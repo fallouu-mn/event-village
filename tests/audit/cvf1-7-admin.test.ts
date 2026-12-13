@@ -177,7 +177,7 @@ describe('e. ADMIN events.write avec le code : motif exigé et journalisé', () 
         await assertNothingChanged('motifs refusés');
     });
 
-    test('motif valable : l’action passe et le motif est inscrit au journal', async () => {
+    test('motif valable : refusé en lecture seule avant tout contrôle (lot 13g-1), rien au journal', async () => {
         // Objets neufs : l'essai précédent a pu en modifier (c'est alors lui qui échoue)
         const c2 = await newController(P, ev.eventId, { label: 'cvf1-adm-c2' });
         const h3 = await newBuyer('cvf1-adm-h3', { firstName: 'Admin', lastName: 'Valable' });
@@ -190,16 +190,13 @@ describe('e. ADMIN events.write avec le code : motif exigé et journalisé', () 
             token: writer.accessToken, path: `/api/partner/team/controller/${c2.userId}?partnerId=${P.partnerId}`, params: { controllerId: c2.userId }, body: { reason: REASON },
         });
         console.log(`[CVF1-7] motif valable : réglages → ${show(settings)} ; annulation → ${show(cancel)} ; retrait → ${show(removal)}`);
-        assert.equal(settings.status, 200, show(settings));
-        assert.equal(cancel.status, 200, show(cancel));
-        assert.equal(removal.status, 200, show(removal));
+        for (const [label, res] of [['réglages', settings], ['annulation', cancel], ['retrait', removal]] as const) {
+            assert.equal(res.status, 403, `${label} : ${show(res)}`);
+            assert.equal(res.body.code, 'ADMIN_PARTNER_READ_ONLY', `${label} : ${show(res)}`);
+        }
         const { data: logs, error } = await service.from('audit_logs').select('action, user_role, metadata').eq('user_id', writer.userId);
         assert.equal(error, null, `journal : ${error?.message}`);
-        console.log(`[CVF1-7] journal de l'admin : ${JSON.stringify((logs ?? []).map((l) => [l.action, l.user_role, String((l.metadata as Row | null)?.reason ?? '').slice(0, 60)]))}`);
         const withReason = (logs ?? []).filter((l) => JSON.stringify(l.metadata ?? {}).includes(REASON));
-        for (const action of ['CONTROLLER_SETTINGS_SET', 'CONTROLLER_INVITATION_CANCELLED']) {
-            assert.ok(withReason.some((l) => l.action === action), `${action} sans le motif au journal`);
-        }
-        assert.ok(withReason.length >= 3, `motif journalisé pour ${withReason.length} action(s) sur 3 (réglages, annulation, retrait)`);
+        assert.deepEqual(withReason, [], 'aucun motif journalisé : les trois actions sont refusées avant écriture (lot 13g-1)');
     });
 });

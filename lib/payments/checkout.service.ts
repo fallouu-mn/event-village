@@ -351,6 +351,6 @@ export async function startTicketCheckout(params: {
         if (relErr) console.error(`[checkout] libération des réservations du paiement ${paymentId} impossible :`, relErr.message);
         console.error(`[checkout] cashin refusé pour le paiement ${paymentId} (${reason}) :`, err instanceof Error ? err.message : String(err));
         if (!failure) throw err;
-        return { status: 502, body: { error: failure.message, code: failure.code, payment_id: paymentId } };
+        return { status: failure.status, body: { error: failure.message, code: failure.code, payment_id: paymentId } };
     }
 }

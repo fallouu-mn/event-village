@@ -3368,6 +3368,15 @@ const CATALOG = {
         sms: (d, ctx) => adminMoneySms(d, ctx),
         sample: { resume_count: 2, uncertain_count: 1, duplicate_count: 1, debt_count: 1 },
     }),
+    // Lot 13g-1 (décision 9) : SMS groupé (au plus un par 30 minutes et par administrateur, reporté la nuit)
+    // quand des contenus sont signalés ; la cloche ADMIN_CONTENT_REPORTED part toujours par signalement.
+    ADMIN_CONTENT_REPORTED_SMS: define('ADMIN_CONTENT_REPORTED_SMS', {
+        label: 'SMS aux administrateurs : signalements à traiter', channels: ['SMS'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', inAppType: null,
+        night: 'DEFER',
+        link: () => '/admin/signalements',
+        sms: (d, ctx) => adminReportSms(d, ctx),
+        sample: { report_count: 2 },
+    }),
     // Lot 9 quinquies (A1 : AUTH-01) : 10e échec de mot de passe en 15 minutes, une fois par jour. SMS de la consigne
     // ramené à 160 septets avec l'URL de 27 caractères : « plusieurs connexions ont échoué » (au lieu de « plusieurs
     // essais de connexion ont échoué », 169 septets, deux segments).
@@ -3690,6 +3699,7 @@ const CATALOG = {
     OTP_PASSWORD_RESET: defineSync('OTP_PASSWORD_RESET', 'Code de réinitialisation du mot de passe'),
     OTP_WITHDRAWAL: defineSync('OTP_WITHDRAWAL', 'Code de confirmation d’un retrait'),
     OTP_PHONE_CHANGE: defineSync('OTP_PHONE_CHANGE', 'Code de changement de numéro'),
+    OTP_ACCOUNT_DELETION: defineSync('OTP_ACCOUNT_DELETION', 'Code de suppression du compte'),
     OTP_AUTH_HOOK: defineSync('OTP_AUTH_HOOK', 'Code de connexion (envoyé à la connexion)'),
     CONTROLLER_INVITE: defineSync('CONTROLLER_INVITE', 'Invitation d’un contrôleur'),
     // Lot 9 quinquies (A2, A3)
@@ -3759,6 +3769,14 @@ export function adminMoneySms(d: object, ctx: RenderContext): string {
     const detailed = `${SMS_PREFIX}argent à vérifier : ${parts.join(', ')}. ${link}`;
     if (smsSegments(detailed).segments <= 1) return detailed;
     return `${SMS_PREFIX}argent à vérifier : ${resume + uncertain + duplicate + debt} éléments. ${link}`;
+}
+
+/** Lot 13g-1 : SMS groupé des signalements — le compteur fusionne les signalements de la fenêtre. */
+export function adminReportSms(d: object, ctx: RenderContext): string {
+    const reports = optNum(d, 'report_count') ?? 0;
+    if (reports <= 0) throw new TemplateDataError('report_count', 'signalements à zéro : rien à signaler');
+    const link = appLink(ctx, '/admin/signalements');
+    return `${SMS_PREFIX}${plural(reports, 'nouveau signalement à traiter', 'nouveaux signalements à traiter')}. ${link}`;
 }
 
 /** Lot 11a : nom de l'établissement entre guillemets, sinon « votre établissement ». */
@@ -4105,6 +4123,8 @@ export function renderSyncSms(type: SyncType, data: { code?: string; firstName?:
             return `${SMS_PREFIX}votre code est ${code}. Ne le donnez à personne. Valable 10 minutes.`;
         case 'OTP_WITHDRAWAL':
             return `${SMS_PREFIX}votre code de retrait est ${code}. Valable 10 minutes. Ne le donnez à personne.`;
+        case 'OTP_ACCOUNT_DELETION':
+            return `${SMS_PREFIX}votre code de suppression de compte est ${code}. Ne le donnez à personne. Valable 10 minutes.`;
         case 'OTP_PASSWORD_RESET':
             return `${SMS_PREFIX}votre code de réinitialisation est ${code}. Ne le donnez à personne. Valable 10 minutes.`;
         // Lot 9 quinquies (A3 : AUTH-05) : texte du chef de projet

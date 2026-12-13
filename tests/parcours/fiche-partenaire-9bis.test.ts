@@ -195,14 +195,15 @@ describe('R6, R55 — écrans (contrôles statiques)', () => {
     });
 
     test('« Valider » et « Refuser » seulement pour un dossier EN_ATTENTE ; lien profond dossier=', () => {
-        const dash = readSource('app/admin/dashboard/page.tsx');
+        // Lot 13g-1 : les candidatures vivent sur /admin/partners (composant PartnerCandidates), plus sur le tableau de bord.
+        const dash = readSource('components/admin/PartnerCandidates.tsx');
         assert.ok(/status\s*===\s*['"]EN_ATTENTE['"]/.test(dash.code), 'R55 : « Valider » et « Refuser » non conditionnés par status === \'EN_ATTENTE\'');
-        assert.ok(/\.get\(\s*['"]dossier['"]\s*\)/.test(dash.code), 'R6 : lien profond ?dossier=<partnerId> non lu par le tableau de bord (searchParams.get(« dossier »))');
+        assert.ok(/\.get\(\s*['"]dossier['"]\s*\)/.test(dash.code), 'R6 : lien profond ?dossier=<partnerId> non lu par la page des partenaires (searchParams.get(« dossier »))');
     });
 
-    test('/admin/users : « Voir la fiche partenaire » vers /admin/dashboard?partenaires=ALL&dossier=', () => {
+    test('/admin/users : « Voir la fiche partenaire » vers /admin/partners?partenaires=ALL&dossier=', () => {
         const users = readSource('app/admin/users/page.tsx');
         assert.ok(users.strings.some((x) => x.includes('Voir la fiche partenaire')), 'R6 : « Voir la fiche partenaire » absent de /admin/users');
-        assert.ok(users.strings.some((x) => x.includes('/admin/dashboard') && x.includes('dossier=')), 'R6 : lien vers la fiche (/admin/dashboard?partenaires=ALL&dossier=) absent');
+        assert.ok(users.strings.some((x) => x.includes('/admin/partners') && x.includes('dossier=')), 'R6 : lien vers la fiche (/admin/partners?partenaires=ALL&dossier=) absent');
     });
 });

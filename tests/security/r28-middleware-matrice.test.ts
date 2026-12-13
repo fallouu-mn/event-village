@@ -43,13 +43,14 @@ const MATRIX: Record<Role, Record<ProtectedPath, string>> = {
         '/admin/dashboard': ERR_ADMIN, '/admin/referral': ERR_ADMIN, '/partner/dashboard': ERR_PARTNER,
         '/partner/scan': PASS, '/scan': PASS, '/controller/scanner': PASS,
     },
+    // Lot 13g-1 : un administrateur qui n'est pas contrôleur n'a plus le scanner (ni /scan, ni /partner/scan).
     ADMIN: {
         '/admin/dashboard': PASS, '/admin/referral': PASS, '/partner/dashboard': PASS,
-        '/partner/scan': PASS, '/scan': PASS, '/controller/scanner': PASS,
+        '/partner/scan': ERR_SCANNER, '/scan': ERR_SCANNER, '/controller/scanner': PASS,
     },
     SUPERADMIN: {
         '/admin/dashboard': PASS, '/admin/referral': PASS, '/partner/dashboard': PASS,
-        '/partner/scan': PASS, '/scan': PASS, '/controller/scanner': PASS,
+        '/partner/scan': ERR_SCANNER, '/scan': ERR_SCANNER, '/controller/scanner': PASS,
     },
 };
 

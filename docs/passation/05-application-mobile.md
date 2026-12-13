@@ -34,9 +34,11 @@ le serveur (session requise).
 - [ ] Intercepter dans la vue web les liens `wave://…`, `orangemoney://…`, `intent://…` (et les `https://` de
       paiement) et les ouvrir par le système (`App.openUrl` / `Browser.open`), sinon rien ne se passe.
 - [ ] **Retour dans l'application** : liens universels (iOS) et App Links (Android) sur `/paiement/*`, pour que
-      `https://<domaine>/paiement/<id>` rouvre l'application et non le navigateur. Il faut **servir deux fichiers que le
-      site n'a pas encore** : `/.well-known/apple-app-site-association` et `/.well-known/assetlinks.json` (à ajouter
-      dans `public/.well-known/`, servis en `application/json`, sans redirection).
+      `https://<domaine>/paiement/<id>` rouvre l'application et non le navigateur. Le site sert déjà les deux fichiers
+      (lot 13g-1) : `/.well-known/apple-app-site-association` et `/.well-known/assetlinks.json`, construits à chaque
+      requête depuis les variables d'environnement `MOBILE_APPLE_APP_ID`, `MOBILE_ANDROID_PACKAGE_NAME` et
+      `MOBILE_ANDROID_SHA256_CERT_FINGERPRINTS` (404 tant qu'elles sont absentes ou invalides). Reste à renseigner
+      ces variables avec les identifiants fournis par le développeur mobile.
 - [ ] Si le retour échoue (application tuée pendant le paiement) : à la réouverture, `/profile/payments` et la
       confirmation par SMS donnent l'issue ; le rapprochement confirme le paiement en 5 minutes au plus.
 - [ ] Essai réel : un paiement Wave et un Orange Money, application en arrière-plan puis tuée pendant le paiement.
@@ -79,7 +81,8 @@ Le scanner (`/controller/scanner`, `/scan`, caisse) lit les QR avec `BarcodeDete
 
 ## 7. Liens qui ouvrent l'application
 
-Mêmes fichiers `.well-known` que la section 3, avec ces chemins :
+Mêmes fichiers `.well-known` que la section 3. Les chemins effectivement associés côté iOS sont ceux de
+`APPLE_DEEP_LINK_PATHS` (`lib/mobile/deep-links.ts`) ; le tableau ci-dessous est la cible complète :
 
 | Chemin | Écran |
 |---|---|
@@ -96,8 +99,11 @@ Mêmes fichiers `.well-known` que la section 3, avec ces chemins :
 
 - [ ] **4.2, fonctionnalité minimale** : un simple site emballé est refusé. Les sections 4, 5 et 6 (notifications
       natives, billets hors ligne natifs, scanner) sont ce qui justifie l'application.
-- [ ] **5.1.1 (v), suppression du compte depuis l'application : ABSENTE aujourd'hui** (aucun écran ni route). À
-      construire avant la soumission (et à décrire dans la politique de confidentialité).
+- [x] **5.1.1 (v), suppression du compte : faite côté site (lot 13g-1)** : Profil → Sécurité → « Supprimer mon
+      compte », code SMS au numéro du compte, conditions affichées (argent retirable, retrait en cours, dette,
+      événement organisé à venir), avertissement sur les billets à venir, anonymisation existante et fermeture de
+      toutes les sessions. Politique de confidentialité v1.1 publiée par migration. Reste à vérifier le parcours
+      dans la vue web de l'application avant soumission.
 - [ ] **3.1, achats** : les billets d'événements réels sont des services consommés hors de l'application, payés par
       Wave et Orange Money sans achat intégré d'Apple. **Les abonnements des partenaires et la mise en avant** sont des
       services numériques : soit ils restent payables sur le site seulement (masqués dans l'application iOS), soit ils

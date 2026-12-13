@@ -178,10 +178,10 @@ describe('R51 — écrans (contrôles statiques)', () => {
         assert.ok(/admin_permissions/.test(src), 'R51 : AuthProvider ne lit pas admin_permissions');
     });
 
-    test('boutons conditionnés par hasPermission : /admin/users (users.write), /admin/dashboard (partners.validate, partners.suspend), fiche événement', () => {
+    test('boutons conditionnés par hasPermission : /admin/users (users.write), candidatures sur /admin/partners (partners.validate, partners.suspend, lot 13g-1), fiche événement', () => {
         const expectations: Array<[string, string[]]> = [
             ['app/admin/users/page.tsx', ['users.write']],
-            ['app/admin/dashboard/page.tsx', ['partners.validate', 'partners.suspend']],
+            ['components/admin/PartnerCandidates.tsx', ['partners.validate', 'partners.suspend']],
             ['app/admin/events/[id]/page.tsx', []],
         ];
         for (const [rel, perms] of expectations) {

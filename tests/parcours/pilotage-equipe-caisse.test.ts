@@ -109,18 +109,17 @@ describe('PATCH /api/partner/team/assignments/[id] { canAcceptCash }', () => {
         assert.equal(row.can_accept_cash, true, 'onglet Équipe : permission espèces de C4 mise à jour');
     });
 
-    test('partenaire B : 404 sans effet ; admin sans permission : 403 PERMISSION_MISSING ; corps invalide : 400 ; affectation inconnue : 404 ; admin events.write : accepté (lot 9 bis, R2)', async () => {
+    test('partenaire B : 404 sans effet ; admins en lecture seule : 403 ADMIN_PARTNER_READ_ONLY (lot 13g-1) ; corps invalide : 400 ; affectation inconnue : 404', async () => {
         assert.equal(await cashPermission(ds.eventId, ds.c4.userId), true, 'garde-fou : permission accordée par le test précédent');
         const byB = await patchAssignment(partnerB, ds.assignments.c4, { canAcceptCash: false });
         assert.equal(byB.status, 404, `partenaire B : 404 attendu, ${show(byB)}`);
         assert.ok(!JSON.stringify(byB.body).includes(ds.c4.lastName), `partenaire B : aucune donnée de l’affectation : ${show(byB)}`);
         assert.equal(await cashPermission(ds.eventId, ds.c4.userId), true, 'partenaire B : affectation inchangée');
 
-        // Lot 9 bis (R2, T31, règle changée par la consigne 11) : l'admin sans permission est refusé en 403 PERMISSION_MISSING
-        // (avant : tout admin refusé, OWNER_ONLY) ; l'admin events.write est accepté, en fin de test.
+        // Lot 13g-1 : les administrateurs sont en lecture seule sur l'équipe, avec ou sans events.write.
         const byAdmin = await patchAssignment(admin, ds.assignments.c4, { canAcceptCash: false });
         assert.equal(byAdmin.status, 403, `admin sans permission : 403 attendu, ${show(byAdmin)}`);
-        assert.equal(byAdmin.body.code, 'PERMISSION_MISSING', `admin sans permission : code du refus, ${show(byAdmin)}`);
+        assert.equal(byAdmin.body.code, 'ADMIN_PARTNER_READ_ONLY', `admin sans permission : code du refus, ${show(byAdmin)}`);
         assert.equal(await cashPermission(ds.eventId, ds.c4.userId), true, 'admin : affectation inchangée');
 
         const invalid = await patchAssignment(ds.partner, ds.assignments.c4, { canAcceptCash: 'oui' });
@@ -131,10 +130,11 @@ describe('PATCH /api/partner/team/assignments/[id] { canAcceptCash }', () => {
         const unknown = await patchAssignment(ds.partner, randomUUID(), { canAcceptCash: false });
         assert.equal(unknown.status, 404, `affectation inconnue : 404 attendu, ${show(unknown)}`);
 
-        // Finition 1 (E-17) : motif exigé d'un admin sur l'équipe d'un organisateur (signalé au rapport)
+        // Lot 13g-1 : même refus pour l'admin events.write, motif ou non — l'affectation ne change pas.
         const byWriter = await patchAssignment(adminWriter, ds.assignments.c4, { canAcceptCash: false, reason: 'Demande de l’organisateur (test)' });
-        assert.equal(byWriter.status, 200, `R2 : admin events.write → 200 attendu, ${show(byWriter)}`);
-        assert.equal(await cashPermission(ds.eventId, ds.c4.userId), false, 'admin events.write : permission espèces de C4 retirée');
+        assert.equal(byWriter.status, 403, `R2 : admin events.write refusé (lot 13g-1), ${show(byWriter)}`);
+        assert.equal(byWriter.body.code, 'ADMIN_PARTNER_READ_ONLY', `admin events.write : code du refus, ${show(byWriter)}`);
+        assert.equal(await cashPermission(ds.eventId, ds.c4.userId), true, 'admin events.write : permission espèces de C4 inchangée');
         assert.equal(await cashPermission(otherEvent.eventId, ds.c4.userId), false, 'admin events.write : l’autre affectation de C4 reste inchangée');
     });
 });

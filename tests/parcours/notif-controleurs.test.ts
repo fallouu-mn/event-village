@@ -313,7 +313,7 @@ describe('6.6 Contrôleur — retrait d’affectation (J2.4, I4)', () => {
 // ── 3. Caisse fermée par un tiers ──────────────────────────────────────────
 
 describe('6.6 Contrôleur — caisse fermée par un tiers (shift_close, J2.1)', () => {
-    test('fermée par le partenaire ou par un admin : SHIFT_CLOSED_BY_OTHER (in-app, push) au contrôleur ; fermée par lui-même : rien', async () => {
+    test('fermée par le partenaire : SHIFT_CLOSED_BY_OTHER (in-app, push) au contrôleur ; fermée par un admin : refusée (lot 13g-1) ; fermée par lui-même : rien', async () => {
         const ev = await ctrlEvent('Caisse', 1);
         const cashiers: Array<{ ctrl: Buyer; shiftId: string; expected: number }> = [];
         for (const label of ['caisse-part', 'caisse-admin', 'caisse-soi']) {
@@ -331,16 +331,16 @@ describe('6.6 Contrôleur — caisse fermée par un tiers (shift_close, J2.1)', 
         const r1 = await close(partner, cashiers[0]);
         assert.equal(r1.status, 200, `fermeture par le partenaire : ${show(r1)}`);
         const r2 = await close(admin, cashiers[1]);
-        assert.equal(r2.status, 200, `fermeture par un admin : ${show(r2)}`);
+        assert.equal(r2.status, 403, `fermeture par un admin refusée (lot 13g-1) : ${show(r2)}`);
+        assert.equal(r2.body.code, 'ADMIN_PARTNER_READ_ONLY', show(r2));
         const r3 = await close(cashiers[2].ctrl, cashiers[2]);
         assert.equal(r3.status, 200, `fermeture par le contrôleur : ${show(r3)}`);
 
         const byPartner = await groupRows('SHIFT_CLOSED_BY_OTHER', `SHIFT_CLOSED_BY_OTHER:${cashiers[0].shiftId}`, ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], /* finition 4 : + SMS (signalé) */ cashiers[0].ctrl.userId);
-        const byAdmin = await groupRows('SHIFT_CLOSED_BY_OTHER', `SHIFT_CLOSED_BY_OTHER:${cashiers[1].shiftId}`, ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], cashiers[1].ctrl.userId);
+        assert.deepEqual(await outboxRows({ type: 'SHIFT_CLOSED_BY_OTHER', keyPrefix: `SHIFT_CLOSED_BY_OTHER:${cashiers[1].shiftId}:` }), [], 'fermeture refusée à l’admin : aucun avis (lot 13g-1)');
         assert.deepEqual(await outboxRows({ type: 'SHIFT_CLOSED_BY_OTHER', keyPrefix: `SHIFT_CLOSED_BY_OTHER:${cashiers[2].shiftId}:` }), [], 'fermée par le contrôleur lui-même : aucun avis');
-        const sent = await deliver([...byPartner, ...byAdmin]);
+        const sent = await deliver(byPartner);
         await assertInApp(sent.filter((r) => r.recipient_user_id === cashiers[0].ctrl.userId), { userId: cashiers[0].ctrl.userId, title: 'Caisse fermée', contains: [ev.title, 'organisateur'] });
-        await assertInApp(sent.filter((r) => r.recipient_user_id === cashiers[1].ctrl.userId), { userId: cashiers[1].ctrl.userId, title: 'Caisse fermée', contains: [ev.title, 'administration'] });
     });
 });
 

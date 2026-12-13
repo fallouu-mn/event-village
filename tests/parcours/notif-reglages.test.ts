@@ -409,10 +409,11 @@ describe('6.5 Route /api/admin/finance-settings et refus de /api/admin/pricing (
             assert.match(entry[1], /kind:\s*['"]boolean['"]/, `${key} : interrupteur affiché en booléen`);
             assert.match(entry[1], /label:\s*['"`][^'"`]{3,}['"`]/, `${key} : libellé`);
         }
-        // Lot 9 quater (B1 : E-08) : la section des interrupteurs features.* devient « Services en préparation » (modification signalée)
-        assert.match(page, /prefix:\s*['"]features\.['"]\s*,\s*title:\s*['"]Services en préparation['"]/, 'section « Services en préparation » (préfixe features.)');
-        assert.match(page, /Pas prêt pour le public/, 'mention « Pas prêt pour le public »');
-        assert.match(page, /ACTIVER/, 'activation en tapant ACTIVER');
+        // Lot 13g-1 : section « Services », effets expliqués dans la confirmation ; plus de « Pas prêt » ni de mot à retaper.
+        assert.match(page, /prefix:\s*['"]features\.['"]\s*,\s*title:\s*['"]Services['"]/, 'section « Services » (préfixe features.)');
+        assert.doesNotMatch(page, /Pas prêt pour le public/, 'mention « Pas prêt pour le public » encore présente');
+        assert.doesNotMatch(page, /ACTIVER/, 'mot à retaper encore présent');
+        assert.match(page, /Effet du réglage/, 'effets du réglage expliqués');
         assert.match(page, /prefix:\s*['"]notif\.['"]\s*,\s*title:\s*['"]Notifications['"][^}]*icon:\s*Bell\b/, 'section « Notifications » (préfixe notif., icône Bell)');
         assert.match(page, /import\s*\{[^}]*\bBell\b[^}]*\}\s*from\s*['"]lucide-react['"]/, 'icône Bell importée de lucide-react');
     });

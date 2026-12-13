@@ -64,7 +64,9 @@ export type SyncType = 'OTP_LOGIN' | 'OTP_REGISTER' | 'OTP_PASSWORD_RESET' | 'OT
     /** Finition 3d (point 2a) : code au nouveau numéro d'un administrateur, à dicter au Superadmin. */
     | 'OTP_ADMIN_PHONE'
     /** Lot 12a : code de remise d'une commande (retrait, livraison, nouveau code), envoyé tout de suite, jamais stocké. */
-    | 'ORDER_HANDOVER_CODE';
+    | 'ORDER_HANDOVER_CODE'
+    /** Lot 13g-1 : code de suppression du compte, envoyé tout de suite, jamais stocké. */
+    | 'OTP_ACCOUNT_DELETION';
 
 /** Lot 9 bis (11.1 N26) : email synchrone, journal seulement ; le jeton du lien n'est jamais stocké. */
 export type EmailSyncType = 'EMAIL_VERIFICATION';
@@ -329,6 +331,7 @@ export interface TemplateData {
     OTP_ADMIN: { purpose?: string };
     OTP_ADMIN_PHONE: { purpose?: string };
     ORDER_HANDOVER_CODE: { purpose?: string };
+    OTP_ACCOUNT_DELETION: { purpose?: string };
 
     // ── Lot 9 bis (contrat 11.1, N1 à N26) ──
     REFUND_DELAYED: OptionalEventData & { cashout_id: string; amount: number };
@@ -429,6 +432,7 @@ export interface TemplateData {
     // ── Lot « Avis », phase 2 (2d, migration 20261230000004) ──
     /** B9 : SMS regroupé « argent à vérifier » (compteurs par nature, refs = alertes déjà comptées). */
     ADMIN_MONEY_SMS: { resume_count?: number; uncertain_count?: number; duplicate_count?: number; debt_count?: number; refs?: string[] };
+    ADMIN_CONTENT_REPORTED_SMS: { report_count?: number; refs?: string[] };
     // ── Lot « Avis », phase 2 (2f, 2g, D8 ; migration 20261230000005) ──
     /** Lot 13c-1 : kind PROVIDER pour une prestataire inscrite avec le lien « Inviter un prestataire » ; sinon aucune donnée. */
     REFERRAL_SIGNUP: { kind?: 'PROVIDER' };

@@ -8,13 +8,14 @@ import { inspect } from './helpers/db';
 import { NOTIFICATION_CATALOG } from '../lib/notifications/catalog';
 
 test('1. SÉCURITÉ KYC & VISUALISATION DOCUMENTS : Présence des boutons d\'action et URLs signées', () => {
-    const dashboardPath = path.resolve(process.cwd(), 'app/admin/dashboard/page.tsx');
+    // Lot 13g-1 : la fiche partenaire (et ses pièces KYC) vit dans PartnerCandidates (/admin/partners).
+    const dashboardPath = path.resolve(process.cwd(), 'components/admin/PartnerCandidates.tsx');
     const dashboardContent = fs.readFileSync(dashboardPath, 'utf8');
 
     // Vérifier l'appel à /api/partner/documents/signed-url
     assert.ok(
         dashboardContent.includes('/api/partner/documents/signed-url'),
-        'Le dashboard doit appeler /api/partner/documents/signed-url pour la génération d\'URLs signées'
+        'La fiche partenaire doit appeler /api/partner/documents/signed-url pour la génération d\'URLs signées'
     );
 
     // Vérifier l'ouverture sécurisée en nouvel onglet

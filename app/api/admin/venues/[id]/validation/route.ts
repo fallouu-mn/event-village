@@ -31,8 +31,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         if (typeof body?.decision !== 'string' || !DECISIONS.has(body.decision)) {
             return NextResponse.json({ error: ASK }, { status: 400 });
         }
+        // Lot 13g-1 (décision 9) : motif obligatoire dès la route pour refuser ou suspendre (5 caractères, comme en base).
+        const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+        if ((body.decision === 'REFUSER' || body.decision === 'SUSPENDRE') && reason.length < 5) {
+            return NextResponse.json({ error: 'Indiquez le motif du refus ou de la suspension (5 caractères au moins).', code: 'REASON_REQUIRED' }, { status: 400 });
+        }
         const { data, error } = await getServiceRoleClient().rpc('venue_validation_decide', {
-            p: { actor_id: auth.user!.id, venue_id: id, decision: body.decision, reason: typeof body.reason === 'string' ? body.reason : null },
+            p: { actor_id: auth.user!.id, venue_id: id, decision: body.decision, reason: reason || null },
         });
         if (error) throw new Error(`venue_validation_decide : ${error.message}`);
         const r = data as Record<string, unknown>;

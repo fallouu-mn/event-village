@@ -1,4 +1,4 @@
-import { Activity, Award, BellRing, Building2, Calendar, CreditCard, DollarSign, FileText, Flag, KeyRound, LayoutDashboard, Megaphone, QrCode, Scale, Settings2, ShieldCheck, ShoppingBag, Sparkles, Users } from 'lucide-react';
+import { Activity, Award, Banknote, BellRing, Building2, Calendar, CreditCard, DollarSign, FileText, Flag, HandCoins, KeyRound, LayoutDashboard, Megaphone, Scale, Settings2, ShieldCheck, ShoppingBag, Sparkles, Ticket, Users } from 'lucide-react';
 import type { NavItem } from './AppLayout';
 
 export interface AdminNav {
@@ -13,7 +13,8 @@ export interface AdminNav {
 /**
  * Finition 3b (E-34) — menu de l'administration selon les droits servis par /api/auth/me (`hasPermission` : lignes d'un
  * ADMIN, toutes pour un SUPERADMIN). Chargé à la demande par AppLayout (`import('./admin-nav')`) : rien de ce module
- * n'alourdit les pages publiques. « Scanner » seulement avec access.operate ; « Réglages » avec settings.read ; « Mes
+ * n'alourdit les pages publiques. Plus de « Scanner » pour un administrateur (lot 13g-1 : un compte admin
+ * n'est pas contrôleur) ; « Réglages » avec settings.read ; « Mes
  * droits » pour un ADMIN ; plus de « Tarification » (retirée). Finition 3d (point 2) : « Sécurité du compte » (codes de
  * secours, son numéro) pour un SUPERADMIN. Design 1b : « À la une » (événements en tête de l'accueil) pour un
  * SUPERADMIN. Le menu n'est qu'un confort : chaque page et chaque route refusent toujours côté serveur sans le droit (tests/parcours/f3b-securite.test.ts).
@@ -30,6 +31,8 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
       label: 'Gestion',
       items: [
         ...(can('events.read') ? [{ name: 'Événements', href: '/admin/events', icon: Calendar }] : []),
+        ...(can('partners.read') ? [{ name: 'Partenaires', href: '/admin/partners', icon: Building2 }] : []),
+        ...(can('payments.read') ? [{ name: 'Support billets', href: '/admin/support', icon: Ticket }] : []),
         ...(can('users.read') ? [{ name: 'Comptes', href: '/admin/users', icon: Users }] : []),
         ...(can('events.read') ? [{ name: 'Catalogues et services', href: '/admin/services', icon: Building2 }] : []),
         // Lot 10b (point 4) : file de validation des salles
@@ -47,6 +50,7 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
       label: 'Finances',
       items: [
         ...(finance ? [{ name: 'Finance', href: '/admin/finance', icon: DollarSign }] : []),
+        ...(finance ? [{ name: 'Retraits', href: '/admin/retraits', icon: Banknote }] : []),
         // Lot 13a-1 : offres et abonnements des professionnels (super-administrateur)
         ...(isSuperAdmin ? [{ name: 'Abonnements', href: '/admin/abonnements', icon: CreditCard }] : []),
         // Lot 13b : mise en avant payante (durées, prix, emplacements, gestes) — super-administrateur
@@ -57,6 +61,7 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
       label: 'Engagement',
       items: [
         ...(referral ? [{ name: 'Parrainage', href: '/admin/referral', icon: Award }] : []),
+        ...(can('payments.read') || can('referrals.manage') ? [{ name: 'Commissions', href: '/admin/commissions', icon: HandCoins }] : []),
         ...(can('communications.manage') ? [{ name: 'Campagnes', href: '/admin/communications', icon: Megaphone }] : []),
         ...(isSuperAdmin ? [{ name: 'À la une', href: '/admin/a-la-une', icon: Sparkles }] : []),
       ],
@@ -69,7 +74,6 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
         ...(can('settings.read') ? [{ name: 'Informations légales', href: '/admin/informations-legales', icon: Scale }] : []),
         ...(isSuperAdmin ? [{ name: 'Journal d’audit', href: '/admin/audit', icon: FileText }] : []),
         ...(can('notifications.read') ? [{ name: 'Notifications', href: '/admin/notifications', icon: BellRing }] : []),
-        ...(can('access.operate') ? [{ name: 'Scanner', href: '/scan', icon: QrCode }] : []),
         ...(isAdminOnly ? [{ name: 'Mes droits', href: '/admin/mes-droits', icon: KeyRound }] : []),
         ...(isSuperAdmin ? [{ name: 'Sécurité du compte', href: '/admin/securite', icon: ShieldCheck }] : []),
       ],
@@ -78,6 +82,7 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
 
   const proItems: NavItem[] = [{ name: 'Administration', href: '/admin/dashboard', icon: LayoutDashboard }];
   if (can('events.read')) proItems.push({ name: 'Événements à valider', href: '/admin/events', icon: Calendar });
+  if (can('partners.read')) proItems.push({ name: 'Partenaires', href: '/admin/partners', icon: Building2 });
   if (can('users.read')) proItems.push({ name: 'Comptes et administrateurs', href: '/admin/users', icon: Users });
   if (can('events.read')) proItems.push({ name: 'Catalogues et services', href: '/admin/services', icon: Building2 });
   if (can('halls.validate')) proItems.push({ name: 'Salles à valider', href: '/admin/halls', icon: Building2 });
@@ -92,7 +97,6 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
   if (can('settings.read')) proItems.push({ name: 'Informations légales', href: '/admin/informations-legales', icon: Scale });
   if (isSuperAdmin) proItems.push({ name: 'Journal d’audit', href: '/admin/audit', icon: Activity });
   if (can('notifications.read')) proItems.push({ name: 'Notifications', href: '/admin/notifications', icon: BellRing });
-  if (can('access.operate')) proItems.push({ name: 'Scanner de contrôle', href: '/scan', icon: QrCode });
   if (isAdminOnly) proItems.push({ name: 'Mes droits', href: '/admin/mes-droits', icon: KeyRound });
   if (isSuperAdmin) proItems.push({ name: 'Sécurité du compte', href: '/admin/securite', icon: ShieldCheck });
 
