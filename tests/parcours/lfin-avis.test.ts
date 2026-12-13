@@ -39,7 +39,10 @@ before(async () => {
 after(async () => {
     // Lot UX-A (composition des lots CI) : les commandes fixtures ci-dessous sont supprimées pour ne pas
     // polluer les invariants globaux des suites voisines du même lot (lignes et paiements absents).
-    if (fixtureOrders.length) await service.from('orders').delete().in('id', fixtureOrders);
+    if (fixtureOrders.length) {
+        const { error } = await service.from('orders').delete().in('id', fixtureOrders);
+        assert.equal(error, null, `nettoyage des commandes fixtures : ${error?.message}`);
+    }
     await restoreTables();
     await restoreHalls();
 });
