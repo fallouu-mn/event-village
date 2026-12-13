@@ -29,6 +29,7 @@ import {
   Menu,
   Search,
   Megaphone,
+  Star,
   Store,
   type LucideIcon,
 } from 'lucide-react';
@@ -228,6 +229,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
     { name: 'Abonnement', href: '/partner/subscription', icon: Briefcase },
     // Lot 13e (B.6) : page publique du prestataire (/p/<nom-court>), aperçu en direct
     { name: 'Ma page publique', href: '/partner/page-publique', icon: Store },
+    { name: 'Avis clients', href: '/partner/avis', icon: Star },
     { name: 'Profil partenaire', href: '/partner/profile', icon: User },
   ];
   const partnerMobileItems: NavItem[] = [

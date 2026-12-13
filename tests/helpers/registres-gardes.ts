@@ -141,6 +141,21 @@ export const REDEFINITIONS_ARGENT: readonly RedefinitionArgent[] = [
 export const ALTER_FUNCTIONS: readonly AlterDeclare[] = [];
 
 export const TABLES_CLASSEES: readonly TableClassee[] = [
+    // ── Lot « Finitions » ──
+    {
+        fichier: '20270224000001_lfin_avis_schema.sql',
+        table: 'public.venue_reviews',
+        argent: false,
+        raison: 'avis vérifiés des salles et des établissements (note, texte, source honorée) ; aucun montant, RLS active, fermée à anon et authenticated',
+        rapport: 'docs/finitions-rapport.md',
+    },
+    {
+        fichier: '20270224000001_lfin_avis_schema.sql',
+        table: 'public.review_replies',
+        argent: false,
+        raison: 'réponse publique du prestataire à un avis (texte, délai de 48 heures, masquage admin) ; aucun montant, RLS active, fermée à anon et authenticated',
+        rapport: 'docs/finitions-rapport.md',
+    },
     // ── Lot 13c-1, classée par le lot 13-0 bis ──
     {
         fichier: L13C1_CODES,

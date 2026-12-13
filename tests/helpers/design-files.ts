@@ -681,4 +681,9 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'app/admin/commissions/page.tsx',
     'components/admin/PartnerCandidates.tsx',
     'components/profile/AccountDeletionDialog.tsx',
+    // Lot « Finitions » : avis de lieux, réponse du prestataire, rangée de catégories, bilan de mise en avant
+    'app/_accueil/CategoryRow.tsx',
+    'app/avis-lieu/[kind]/[id]/page.tsx',
+    'app/partner/avis/page.tsx',
+    'components/venue-reviews/VenueReviewsSection.tsx',
 ];

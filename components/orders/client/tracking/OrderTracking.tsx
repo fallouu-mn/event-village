@@ -214,6 +214,8 @@ export function OrderTracking({ orderId, intent = null }: { orderId: string; int
         <div className="mx-auto max-w-5xl space-y-6 pb-24 lg:pb-12">
             <LinkButton href="/orders" variant="ghost" size="sm" leftIcon={<ArrowLeft size={18} />} className="-ml-3">Mes commandes</LinkButton>
 
+            {o.state === 'REMISE' && <LinkButton href={`/avis-lieu/COMMANDE/${orderId}`}>Donner mon avis sur l’établissement</LinkButton>}
+
             <header className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={stateTone(o.state)} size="sm">{stateText}</Badge>

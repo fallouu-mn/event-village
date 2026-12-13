@@ -448,6 +448,10 @@ export interface TemplateData {
     /** D1 : target = TICKET | ORDER | HALL_RESERVATION | TABLE_RESERVATION | SUBSCRIPTION ; données de l'objet payé. */
     PAYMENT_NOT_COMPLETED: Partial<EventData> & { payment_id: string; target: string; amount: number; order_id?: string; order_number?: string; reservation_id?: string };
     ACCOUNT_ANONYMIZATION_NOTICE: Record<string, never>;
+    // Lot « Finitions » : invitation à donner un avis après une visite honorée, et réponse du prestataire à un avis
+    // (cloche et push seulement) ; source_kind = SALLE | TABLE | COMMANDE ; kind = SALLE | ETABLISSEMENT | EVENEMENT.
+    VENUE_REVIEW_INVITE: { source_kind: string; source_id: string; place_name: string; hall_id?: string | null; venue_id?: string | null; partner_slug?: string | null };
+    REVIEW_REPLY_RECEIVED: { review_id: string; kind: string; place_name: string; hall_id?: string | null; venue_id?: string | null; partner_slug?: string | null };
 }
 
 export type NotificationType = keyof TemplateData;

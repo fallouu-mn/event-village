@@ -45,7 +45,7 @@ function fakeService(status: number, body: Record<string, unknown>): void {
 function post(action: string, transactionId: string): Promise<Response> {
     return POST(new NextRequest(`http://127.0.0.1:3000/api/dev/samirpay/${action}`, {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ transactionId }),
-    }), { params: { action } });
+    }), { params: Promise.resolve({ action }) });
 }
 
 beforeEach(() => {

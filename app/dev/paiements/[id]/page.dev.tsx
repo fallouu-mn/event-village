@@ -122,10 +122,11 @@ async function decidePayment(id: string, decision: FakePaymentDecision): Promise
 
 const Notice = () => <StatusBanner tone="warning" title="Paiement simulé : aucun argent réel" />;
 
-export default async function FakePaymentPage({ params }: { params: { id: string } }) {
+export default async function FakePaymentPage({ params }: { params: Promise<{ id: string }> }) {
   if (!devModeActive()) notFound();
+  const { id } = await params;
   const payments = await readFakePayments();
-  const payment = payments?.find((p) => p.id === params.id);
+  const payment = payments?.find((p) => p.id === id);
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4">

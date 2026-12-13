@@ -533,6 +533,10 @@ export const RESPONSIVE_EXCLUSIONS: Readonly<Record<string, string>> = {
     // Lot 12e-1 : statistiques de la partenaire derrière l'interrupteur des commandes, contrôlées (390 et 1 440 px, 0 défaut
     // bloquant) et capturées en clair et en sombre, avec ses propres données (commandes étalées sur 30 jours, plats, livreur)
     '/partner/orders/stats': 'statistiques des commandes de la partenaire (vue d’ensemble, plats, heures de pointe, livreurs) : contrôlées et capturées par e2e/lot12e1.responsive.spec.ts',
+    // Lot « Finitions » : écrans de saisie d’avis derrière la session (mêmes gabarits que la page d’avis d’événement
+    // et les pages partenaires contrôlées), les données étant celles du compte client ou de la fiche du prestataire
+    '/avis-lieu/[kind]/[id]': 'donner un avis sur une salle ou un établissement (session client, réservation ou commande honorée à fabriquer) : même gabarit que /avis/[ticketId]',
+    '/partner/avis': 'avis clients de la partenaire (session partenaire) : liste et réponse, mêmes composants que les pages partenaires contrôlées',
 };
 
 /** Contexte : caméra simulée posée avant le chargement (scanner démarré). */

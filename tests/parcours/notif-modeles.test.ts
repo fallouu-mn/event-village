@@ -401,6 +401,9 @@ const EXPECTED: ExpectedType[] = [...lot9bisExpected(), ...lot9terExpected(), ..
     ess('CONTENT_REPORT_RECEIVED', [I, M], 'CLIENT', 'A', 'ALERT', ['/aide#signaler'], 'Signalement reçu'),
     sync('OTP_AUTH_HOOK'),
     sync('CONTROLLER_INVITE'),
+    // Lot « Finitions » : invitation à donner un avis et réponse du prestataire (cloche et push seulement)
+    opt('VENUE_REVIEW_INVITE', 'AFTER_EVENT', [I, P], 'CLIENT', 'VENUE_REVIEW', ['/avis-lieu/TABLE/:source'], 'Votre avis compte'),
+    opt('REVIEW_REPLY_RECEIVED', 'AFTER_EVENT', [I, P], 'CLIENT', 'REVIEW_REPLY', ['/tables/:venue'], 'Réponse à votre avis'),
 ];
 
 const EXPECTED_BY_TYPE = new Map(EXPECTED.map((e) => [e.type, e]));
@@ -681,7 +684,7 @@ describe('6.3 Catalogue : registre SQL = catalogue TS = table G2 (contrat C1, G1
                 continue;
             }
             // Finition 5 : identifiants des liens d'objets (:ticket, :transfer, :cashout, :partner, :invitation, :reservation) pris dans le sample
-            const allowed = exp.links.map((l) => l.replace(/:(event|outbox|ticket|transfer|cashout|partner|invitation|reservation|booking)\b/g, (_m, k: string) => String(e.sample[`${k}_id`])));
+            const allowed = exp.links.map((l) => l.replace(/:(event|outbox|ticket|transfer|cashout|partner|invitation|reservation|booking|source|review|venue|hall)\b/g, (_m, k: string) => String(e.sample[`${k}_id`])));
             if (!allowed.includes(link)) issues.push(`${exp.type} : lien ${link}, attendu ${allowed.join(' ou ')}`);
         }
         assert.deepEqual(issues, [], issues.join('\n'));
