@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -79,6 +79,15 @@ const ExploreCalendar = dynamic(() => import('@/components/explore/lazy').then((
   ssr: false,
   loading: () => <ViewSkeleton label="Chargement du calendrier…" />,
 });
+
+// Rendu côté client seulement : faux au rendu serveur et à l'hydratation, vrai ensuite (même patron que
+// components/ui/Modal.tsx). Le champ de recherche d'Explorer est monté sous cette condition : la copie rendue
+// par le serveur (segment différé du flux, <div hidden id="S:…"> jusqu'à sa révélation) ne porte alors aucun
+// champ, et le rendu de React avant cette révélation ne peut pas en créer un second à côté d'elle.
+const noopSubscribe = (): (() => void) => () => {};
+function useIsClient(): boolean {
+  return useSyncExternalStore(noopSubscribe, () => true, () => false);
+}
 
 const tabId = (mode: ExploreMode): string => `${TABS_PREFIX}-onglet-${mode}`;
 const tabPanelId = (mode: ExploreMode): string => `${TABS_PREFIX}-panneau-${mode}`;
@@ -204,6 +213,7 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
   dishResults?: React.ReactNode;
 }) {
   const router = useRouter();
+  const isClient = useIsClient();
   const [isPending, startTransition] = useTransition();
   const serverKey = filtersKey(filters);
   /** Lot Carte B : vue choisie (aussitôt à l'écran, l'adresse suit). */
@@ -378,21 +388,26 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
 
       <section aria-label="Recherche et filtres" className="space-y-4">
         <div className="relative">
-          <TextInput
-            label="Rechercher un événement"
-            hideLabel
-            type="search"
-            inputMode="search"
-            enterKeyHint="search"
-            autoComplete="off"
-            maxLength={120}
-            placeholder="Titre, lieu, organisateur…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') rememberQuery(); }}
-            onBlur={rememberQuery}
-            className="min-h-12 pl-11"
-          />
+          {isClient ? (
+            <TextInput
+              label="Rechercher un événement"
+              hideLabel
+              type="search"
+              inputMode="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              maxLength={120}
+              placeholder="Titre, lieu, organisateur…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') rememberQuery(); }}
+              onBlur={rememberQuery}
+              className="min-h-12 pl-11"
+            />
+          ) : (
+            // Place du champ avant son montage (même hauteur : aucun saut) ; aucun champ dans la copie du serveur.
+            <div aria-hidden="true" className="min-h-12 rounded-xl border border-input bg-card" />
+          )}
           <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         </div>
 
