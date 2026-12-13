@@ -554,7 +554,7 @@ describe('6.5 Rappel H-3 : au début moins le nombre d’heures réglé (contrat
         const qSms = await freshRow(qRows.SMS.id);
         assertStatus(qSms, 'SENT', null, 'SMS du porteur sans appareil');
         assert.ok(qSms.provider_message_id, 'identifiant du fournisseur');
-        assert.deepEqual(remindersSmsTo(noPush.phoneE164, qMark, /Ouvrez le billet/), [h3Sms(ev)], 'un seul SMS de H-3, texte exact (G3)');
+        assert.deepEqual(remindersSmsTo(noPush.phoneE164, qMark, /Ouvrez votre billet/), [h3Sms(ev)], 'un seul SMS de H-3, texte exact (G3)');
     });
 });
 

@@ -513,7 +513,7 @@ function defineCampaign<T extends 'CAMPAIGN_EV' | 'CAMPAIGN_PARTNER'>(
             appUrl: ctx.appUrl,
             heading: title,
             paragraphs: campaignParagraphs(campaignContent(d)),
-            cta: { label: 'Ouvrir Event Village', path: '/notifications' },
+            cta: { label: 'Voir mes notifications', path: '/notifications' }, // lot UX-A (E2) : nommé par le fait, comme les autres e-mails
             footnote,
             unsubscribeLink: stopLink(ctx.appUrl, campaignStopCode(d)),
         });

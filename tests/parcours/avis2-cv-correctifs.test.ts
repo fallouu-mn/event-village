@@ -119,13 +119,13 @@ describe('T2 — échec devenu définitif : le SMS part, une seule fois, avec le
         await fail();
         assert.equal((await outboxRows({ type: 'PAYMENT_NOT_COMPLETED', userId: buyer.userId })).length, rows.length, 'second échec du panier : aucune ligne de plus');
         await dispatchAt(addMinutes(at, 5), { ids: rows.map((r) => r.id) });
-        const got = smsTo(buyer.phoneE164, mark).filter((m) => /paiement non abouti/.test(m.message));
+        const got = smsTo(buyer.phoneE164, mark).filter((m) => /échoué, rien n'a été débité/.test(m.message)); // lot UX-A : le SMS dit le montant échoué
         assert.equal(got.length, 1, `une seule fois : ${JSON.stringify(got.map((m) => m.message))}`);
         const bell = renderNotification('PAYMENT_NOT_COMPLETED', 'IN_APP', rows.find((r) => r.channel === 'IN_APP')!.template_data, CTX);
         const link = bell.channel === 'IN_APP' ? bell.actionUrl : '';
         assert.equal(link, `/events/${ev.eventId}`, 'la cloche mène à l’événement');
         assert.ok(got[0].message.endsWith(link), `même lien que la cloche (${link}) : « ${got[0].message} »`);
-        assert.match(got[0].message, /^Event Village : paiement non abouti, rien n'a été débité\. Réessayez : /);
+        assert.match(got[0].message, /^Event Village : paiement de .* échoué, rien n'a été débité\. Réessayez : /);
     });
 });
 

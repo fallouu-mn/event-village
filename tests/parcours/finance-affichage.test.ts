@@ -131,7 +131,7 @@ describe('Devis serveur : POST /api/checkout/quote', () => {
 });
 
 describe('Confirmation : SMS et PDF du billet', () => {
-    test('SMS de confirmation d’achat : frais de service et total payé', async () => {
+    test('SMS de confirmation d’achat : date et total payé (frais en cloche, e-mail et PDF)', async () => { // lot UX-A (§4.2) : le SMS garde date et total, les frais restent dans la cloche, l’e-mail et le reçu
         const b = await newBuyer('affichage-sms');
         const sms = getFakes().sms;
         const before0 = sms.messagesTo(b.phoneE164).length;
@@ -141,8 +141,8 @@ describe('Confirmation : SMS et PDF du billet', () => {
         const received = sms.messagesTo(b.phoneE164).slice(before0).filter((m) => /achat|billet/i.test(m.message));
         assert.ok(received.length >= 1, 'SMS de confirmation envoyé à l’acheteur');
         const text = received[received.length - 1].message;
-        assert.match(text, /frais de service/i, `SMS sans les frais de service : « ${text} »`);
-        assert.match(text, /total/i, `SMS sans le total payé : « ${text} »`);
+        assert.match(text, /total payé/i, `SMS sans le total payé : « ${text} »`);
+        assert.match(text, /le \d{1,2} \w+\. à \d{2}:\d{2}/, `SMS sans la date de l’événement : « ${text} »`);
         assert.match(text, money(1050), `SMS sans le montant total 1 050 : « ${text} »`);
     });
 

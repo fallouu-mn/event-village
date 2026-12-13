@@ -1135,7 +1135,7 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['ADMIN_PERMISSIONS_CHANGED', { added: ['halls.validate', 'events.write'], removed: ['users.write'] }, [],
                 `Event Village : vos permissions ont changé : 2 ajouté(s), 1 retiré(s). Détail : ${U}/admin/mes-droits`],
             ['ADMIN_PERMISSIONS_ALERT', {}, [],
-                `Event Village : Moussa Diop a changé les permissions de Ndeye Administ... (1 ajouté(s), 1 retiré(s)). Voir : ${U}/admin/users`],
+                `Event Village : Moussa Diop a changé les permissions de Ndeye Administr... (1 ajouté(s), 1 retiré(s)). Voir : ${U}/admin/users`],
             // Finition 4 (décision du client du 19/11) : textes exacts des SMS nouveaux et des variantes (ajout signalé au rapport)
             ['CONTROLLER_EVENT_STATUS', {}, [],
                 `Event Village : Gala de la Teranga est suspendu : le scan des billets est fermé jusqu'à nouvel avis.`],
@@ -1323,7 +1323,7 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
                 "Event Village : commande CMD-261205-A1B2 à retirer chez Chez Fatou avant le 6 déc. à 12:45, sinon close sans remboursement."],
             ["ORDER_NOT_COLLECTED", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000}, [],
                 "Event Village : commande CMD-261205-A1B2 non retirée à temps chez Chez Fatou : close, sans remboursement."],
-            ["ORDER_NEW", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000}, [],
+            ["ORDER_NEW", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000, "balance_due": 0}, [],
                 "Event Village : nouvelle commande CMD-261205-A1B2 (livraison). Répondez avant 12:15, sinon annulée."],
             ["ORDER_NEW", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000, "balance_due": 875000}, [],
                 "Event Village : nouvelle commande CMD-261205-A1B2 (livraison), à encaisser à la remise : 875 000 F CFA. Répondez avant 12:15, sinon annulée."],
@@ -1412,7 +1412,7 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
         // Lot 9 quinquies (C1 : AUTH-10, modification signalée) : « Ne le donnez à personne. »
         // Lot UX-A (§4.2) : chaque usage a son texte — au SMS seul, on sait pourquoi le code arrive.
         const otps = [
-            ['OTP_LOGIN', 'connexion', 96],
+            ['OTP_LOGIN', 'de connexion', 96],
             ['OTP_REGISTER', "d'inscription", 97],
             ['OTP_PHONE_CHANGE', 'pour changer de numéro', 106],
             ['OTP_AUTH_HOOK', 'de confirmation', 99],
@@ -1597,7 +1597,11 @@ const LOT9BIS_SMS_PATTERNS: Record<string, RegExp[]> = {
         fixedText('Event Village : {titre} est terminé et {n} caisses restent ouvertes. Fermez-les dans le pilotage : {url}/partner/events'),
     ],
     TRANSFER_REVOKED: [fixedText('Event Village : le billet {titre} qui vous était transféré a été remboursé à son acheteur. Le transfert est annulé.')],
-    CONTROLLER_INVITATION: [fixedText('Event Village : {société} vous invite à scanner les billets de {titre}. Répondez sur {url}/invitations')],
+    CONTROLLER_INVITATION: [
+        fixedText('Event Village : invitation à scanner {titre} le {date}. Avant le {limite} : {url}/invitations'),
+        fixedText('Event Village : invitation à scanner {titre} le {date}, et 1 autre. Avant le {limite} : {url}/invitations'),
+        fixedText('Event Village : invitation à scanner {titre} le {date}, et {n} autres. Avant le {limite} : {url}/invitations'),
+    ], // lot UX-A (§4.2) : date de l’événement et date limite dans le SMS
     EVENT_CANCELLED_BY_ADMIN: [fixedText('Event Village : {titre} annulé par l\'administration. Motif : {avis public}. {url}/partner/events')],
     CONTROLLER_EVENT_CANCELLED: [fixedText('Event Village : {titre} du {date} est annulé. Votre affectation à l\'entrée est retirée.')],
     CONTROLLER_EVENT_CHANGED: [
@@ -1915,14 +1919,14 @@ describe('Lot 9 ter : textes exacts des types nouveaux et des parties nouvelles 
         assert.equal(content({ changes: ['PRICE'], old_price: 10000, new_price: 15000 }),
             `« Gala Dakar » de Sabar Events : nouveau prix pour « VIP » (${fcfa(15000)} au lieu de ${fcfa(10000)}) après validation. Vérifiez la fiche.`, 'PRICE');
         const channels: Array<[boolean, boolean, string]> = [
-            [true, true, 'en ligne et au guichet'], [true, false, 'en ligne seulement'], [false, true, 'au guichet seulement'], [false, false, 'aucun canal'],
+            [true, true, 'en ligne et au guichet'], [true, false, 'en ligne seulement'], [false, true, 'au guichet seulement'], [false, false, 'aucune vente'], // lot UX-A : vente, pas canal
         ];
         for (const [online, counter, label] of channels) {
             assert.equal(content({ changes: ['CHANNELS'], sale_online: online, sale_counter: counter }),
-                `« Gala Dakar » de Sabar Events : canaux de vente de « VIP » changés (${label}) après validation. Vérifiez la fiche.`, `CHANNELS ${online}/${counter}`);
+                `« Gala Dakar » de Sabar Events : vente de « VIP » changée (${label}) après validation. Vérifiez la fiche.`, `CHANNELS ${online}/${counter}`);
         }
         assert.equal(content({ changes: ['PRICE', 'CHANNELS'], old_price: 10000, new_price: 15000, sale_online: true, sale_counter: false }),
-            `« Gala Dakar » de Sabar Events : nouveau prix pour « VIP » (${fcfa(15000)} au lieu de ${fcfa(10000)}), canaux de vente de « VIP » changés (en ligne seulement) après validation. Vérifiez la fiche.`,
+            `« Gala Dakar » de Sabar Events : nouveau prix pour « VIP » (${fcfa(15000)} au lieu de ${fcfa(10000)}), vente de « VIP » changée (en ligne seulement) après validation. Vérifiez la fiche.`,
             'PRICE et CHANNELS : une alerte, deux parties');
     });
 });

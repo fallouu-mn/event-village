@@ -61,7 +61,7 @@ function BottomNavView({ items, activeHref }: { items: BottomNavItem[]; activeHr
               <span className="relative inline-flex">
                 <Icon size={18} aria-hidden="true" />
                 {typeof item.count === 'number' && item.count > 0 ? (
-                  <span aria-hidden="true" className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold leading-none text-white ring-2 ring-nav-bar">
+                  <span aria-hidden="true" className="absolute -right-2 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-sm font-bold leading-none text-white ring-2 ring-nav-bar">
                     {item.count > 99 ? '99+' : item.count}
                   </span>
                 ) : item.dot && (

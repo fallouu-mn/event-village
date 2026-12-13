@@ -211,7 +211,7 @@ describe('R73 — CONTROLLER_ASSIGNED et CONTROLLER_UNASSIGNED : « et 1 autre. 
 
     test('deux affectations : « , et 1 autre. » (aujourd’hui « et 1 autres »)', () => {
         const assigned = entry('CONTROLLER_ASSIGNED').sms!(twoEvents(entry('CONTROLLER_ASSIGNED')), CTX);
-        assert.ok(assigned.endsWith(`, et 1 autre. ${APP_URL}/login`), `CONTROLLER_ASSIGNED : ${assigned}`);
+        assert.ok(assigned.endsWith(`et 1 autre. Espèces : oui. ${APP_URL}/login`), `CONTROLLER_ASSIGNED : ${assigned}`); // lot UX-A : espèces dans le SMS
         const unassigned = entry('CONTROLLER_UNASSIGNED').sms!(twoEvents(entry('CONTROLLER_UNASSIGNED')), CTX);
         assert.ok(unassigned.endsWith(' est retirée, et 1 autre.'), `CONTROLLER_UNASSIGNED : ${unassigned}`);
     });
