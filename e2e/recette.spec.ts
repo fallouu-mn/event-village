@@ -567,7 +567,7 @@ test('acte 4 [client] : découverte, fiche, refus direct, inscription depuis l�
 
     await test.step('visiteur : recherche, ville, fiche avec programme et infos pratiques (A15), catégories hors ligne absentes', async () => {
         await client.goto('/explore');
-        await client.getByLabel(/^rechercher un événement/i).fill(r.e1.title);
+        await client.getByLabel(/^rechercher un événement/i).first().fill(r.e1.title); // lot UX-A : champ présent aussi dans le tiroir mobile, premier visible
         await client.getByLabel(/^ville/i).selectOption({ label: 'Dakar' });
         await expect(client.getByRole('link', { name: /Nuit du Sabar/ }), 'recherche : un autre événement de Dakar disparaît').toHaveCount(0);
         // Design 1b : catalogue d'Explorer en cache 60 s (servi périmé une fois puis renouvelé) : l'événement publié à l'acte
