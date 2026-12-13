@@ -264,7 +264,16 @@ try {
                     actor_id: adminId, campaign_id: campaign.campaign_id, mode: 'NOW',
                     session_id: sessionId, device_key: deviceKey,
                 })]);
-                if (confirmed.rows[0].result?.ok === true) campaignId = campaign.campaign_id;
+                if (confirmed.rows[0].result?.ok === true) {
+                    campaignId = campaign.campaign_id;
+                    const frozen = await client.query(
+                        "SELECT channel, status, count(*)::int AS n FROM public.campaign_recipients WHERE campaign_id = $1 GROUP BY channel, status ORDER BY channel, status",
+                        [campaignId],
+                    );
+                    const settings = await client.query('SELECT batch_per_minute, sms_monthly_budget, sms_unit_cost FROM public.campaign_settings WHERE id');
+                    console.log('[charge-seed] campagne confirmée :', JSON.stringify(confirmed.rows[0].result),
+                        'destinataires gelés :', JSON.stringify(frozen.rows), 'réglages :', JSON.stringify(settings.rows[0]));
+                }
                 else console.warn('[charge-seed] campagne non confirmée :', JSON.stringify(confirmed.rows[0].result));
             } else {
                 console.warn('[charge-seed] campagne non enregistrée :', JSON.stringify(campaign));
