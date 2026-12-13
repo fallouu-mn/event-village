@@ -55,7 +55,26 @@ async function checkLayout(page: Page, width: number, phone: boolean, label: str
     expect(r.blocking, `${label} : défauts bloquants\n${r.blocking.join('\n')}`).toEqual([]);
 }
 
-async function themedContext(browser: Browser, testInfo: TestInfo, scheme: 'light' | 'dark', storageState?: string): Promise<BrowserContext> {
+type SessionState = Awaited<ReturnType<BrowserContext['storageState']>>;
+
+/**
+ * Une connexion par compte et par spec (runs 722 et 1133 : la route compte les essais par adresse IP, 30 par
+ * heure partagées avec la phase de connexion et les specs lot11cb, lot12c et cvcb ; la seconde connexion de
+ * l'organisatrice ou du contrôleur, au thème sombre, tombait sur LOGIN_RATE_LIMITED). La session ouverte au
+ * premier thème est reprise par le second, thème de chaque contexte toujours posé par themedContext.
+ */
+let ownerSession: SessionState | null = null;
+let controllerSession: SessionState | null = null;
+
+/** Session seulement : le thème est posé par chaque contexte (cookie et stockage), jamais repris d'un autre. */
+function sessionOnly(state: SessionState): SessionState {
+    return {
+        cookies: state.cookies.filter((c) => c.name !== 'ev-theme'),
+        origins: state.origins.map((o) => ({ ...o, localStorage: o.localStorage.filter((l) => l.name !== 'ev-theme') })),
+    };
+}
+
+async function themedContext(browser: Browser, testInfo: TestInfo, scheme: 'light' | 'dark', storageState?: string | SessionState): Promise<BrowserContext> {
     const context = await browser.newContext({ ...projectContextOptions(testInfo), colorScheme: scheme, ...(storageState ? { storageState } : {}) });
     await context.addInitScript((value: string) => {
         try { window.localStorage.setItem('ev-theme', value); } catch { /* document opaque */ }
@@ -206,8 +225,11 @@ for (const theme of THEMES) {
         const owner = readDemoIds().accounts.organisateur3;
 
         // ── Organisatrice : éditeur, plan, jauge, vue client, type figé, pilotage, porte ───────────────────────────
-        const org = await themedContext(browser, testInfo, theme.scheme);
-        await login(org, owner.email);
+        const org = await themedContext(browser, testInfo, theme.scheme, ownerSession ?? undefined);
+        if (!ownerSession) {
+            await login(org, owner.email);
+            ownerSession = sessionOnly(await org.storageState());
+        }
         const page = await org.newPage();
         for (const w of WIDTHS) {
             await page.setViewportSize({ width: w.width, height: w.height });
@@ -276,8 +298,11 @@ for (const theme of THEMES) {
         await org.close();
 
         // ── Contrôleur : porte, badge du scanner (réponse du scan imposée, caméra simulée) ───────────────────────────
-        const ctl = await themedContext(browser, testInfo, theme.scheme);
-        await login(ctl, data.controller.email);
+        const ctl = await themedContext(browser, testInfo, theme.scheme, controllerSession ?? undefined);
+        if (!controllerSession) {
+            await login(ctl, data.controller.email);
+            controllerSession = sessionOnly(await ctl.storageState());
+        }
         await ctl.addInitScript(installFakeCamera, { mode: 'barcode-detector' as const });
         const cpage = await ctl.newPage();
         for (const w of WIDTHS) {

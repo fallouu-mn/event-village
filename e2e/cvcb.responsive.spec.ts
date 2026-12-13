@@ -98,12 +98,24 @@ async function ficheHtml(request: APIRequestContext, id: string): Promise<string
     return res.text();
 }
 
+type ApiSessionState = Awaited<ReturnType<APIRequestContext['storageState']>>;
+
+/**
+ * Session API de la partenaire « organisateur3 » (vraie route de connexion), ouverte UNE fois pour tout le spec :
+ * la route compte les essais par adresse IP (30 par heure partagées avec la phase de connexion et les specs
+ * lot11cb, lot11cc et lot12c ; runs 722 et 1133). Les contextes suivants reprennent ses cookies enregistrés.
+ */
+let organisateur3Session: ApiSessionState | null = null;
+
 /** Session API de la partenaire « organisateur3 » (vraie route de connexion). */
 async function organisateur3(): Promise<{ api: APIRequestContext; userId: string; partnerId: string }> {
     const acc = readDemoIds().accounts.organisateur3;
-    const api = await pwRequest.newContext({ baseURL: APP_URL });
-    const res = await api.post('/api/auth/login', { data: { identifier: acc.email, password: TEST_PASSWORD } });
-    expect(res.status(), `connexion d’organisateur3 : ${await res.text()}`).toBe(200);
+    const api = await pwRequest.newContext({ baseURL: APP_URL, ...(organisateur3Session ? { storageState: organisateur3Session } : {}) });
+    if (!organisateur3Session) {
+        const res = await api.post('/api/auth/login', { data: { identifier: acc.email, password: TEST_PASSWORD } });
+        expect(res.status(), `connexion d’organisateur3 : ${await res.text()}`).toBe(200);
+        organisateur3Session = await api.storageState();
+    }
     const { data, error } = await serviceClient().from('partners').select('id').eq('user_id', acc.userId).single();
     if (error || !data) throw new Error(`[cvcb] partenaire d’organisateur3 : ${error?.message ?? 'introuvable'}`);
     return { api, userId: acc.userId, partnerId: String(data.id) };
