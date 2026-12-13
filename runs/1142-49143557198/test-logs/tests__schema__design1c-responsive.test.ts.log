@@ -1,0 +1,535 @@
+TAP version 13
+# Subtest: design 1c — contrôle responsive : largeurs et captures
+    # Subtest: six largeurs, du plus petit téléphone à l’ordinateur
+    ok 1 - six largeurs, du plus petit téléphone à l’ordinateur
+      ---
+      duration_ms: 1.001603
+      type: 'test'
+      ...
+    # Subtest: captures à 360, 768 et 1440 px, en clair et en sombre
+    ok 2 - captures à 360, 768 et 1440 px, en clair et en sombre
+      ---
+      duration_ms: 0.377579
+      type: 'test'
+      ...
+    # Subtest: scanner : portrait et paysage
+    ok 3 - scanner : portrait et paysage
+      ---
+      duration_ms: 0.245194
+      type: 'test'
+      ...
+    1..3
+ok 1 - design 1c — contrôle responsive : largeurs et captures
+  ---
+  duration_ms: 2.295138
+  type: 'suite'
+  ...
+# Subtest: design 1c — contrôle responsive : toutes les pages
+    # Subtest: chaque route de app/ est contrôlée ou exclue avec sa raison
+    ok 1 - chaque route de app/ est contrôlée ou exclue avec sa raison
+      ---
+      duration_ms: 11.506309
+      type: 'test'
+      ...
+    # Subtest: les quatre espaces sont couverts (publiques, organisatrice, administration, scanner)
+    ok 2 - les quatre espaces sont couverts (publiques, organisatrice, administration, scanner)
+      ---
+      duration_ms: 8.335654
+      type: 'test'
+      ...
+    # Subtest: identifiants uniques (noms des captures et des résultats)
+    ok 3 - identifiants uniques (noms des captures et des résultats)
+      ---
+      duration_ms: 0.398109
+      type: 'test'
+      ...
+    1..3
+ok 2 - design 1c — contrôle responsive : toutes les pages
+  ---
+  duration_ms: 20.482772
+  type: 'suite'
+  ...
+# Subtest: design 1c — contrôles bloquants
+    # Subtest: défilement, texte hors écran, coupé ou tronqué, chevauchements, tableaux sur téléphone
+    ok 1 - défilement, texte hors écran, coupé ou tronqué, chevauchements, tableaux sur téléphone
+      ---
+      duration_ms: 0.221287
+      type: 'test'
+      ...
+    # Subtest: cibles de 44 px et textes de 14 px : contrôles communs de checks.ts à chaque largeur
+    not ok 2 - cibles de 44 px et textes de 14 px : contrôles communs de checks.ts à chaque largeur
+      ---
+      duration_ms: 2.997148
+      type: 'test'
+      location: '/home/runner/work/event-village/event-village/tests/schema/design1c-responsive.test.ts:2:6527'
+      failureType: 'testCodeFailure'
+      error: |-
+        The input did not match the regular expression /await runPageChecks\(page, \{ mobile: false, axe: false \}\)/. Input:
+        
+        '/**\n' +
+          " * Design 1c (point 1) — contrôles de mise en page d'une largeur donnée (e2e/responsive.spec.ts).\n" +
+          ' *\n' +
+          ' * Bloquants, à chaque largeur :\n' +
+          ' *  - défilement horizontal de la page (largeur du document > largeur de la fenêtre) ;\n' +
+          " *  - texte hors de l'écran (à gauche ou à droite de la fenêtre, hors d'une zone qui défile en largeur exprès) ;\n" +
+          " *  - texte coupé : dépassant d'un conteneur qui masque son débordement (overflow hidden ou clip), y compris tronqué par\n" +
+          ' *    des points de suspension ou par un nombre de lignes, sauf si le texte entier est donné au même endroit (attribut\n' +
+          " *    title ou aria-label de l'élément ou de son lien, de son bouton) ;\n" +
+          " *  - chevauchement : deux textes différents (aucun des deux dans l'autre) qui se recouvrent, dans la même couche\n" +
+          " *    (page, ou même élément fixe ou collant : une barre fixe passe au-dessus du contenu qui défile, c'est voulu) ;\n" +
+          ' *  - tableau affiché sur téléphone (≤ 390 px) : des cartes sont attendues (DataList) ;\n' +
+          ' *  - et les contrôles communs de checks.ts (runPageChecks, sans axe) : cibles < 44 px, textes < 14 px hors mentions et\n' +
+          ' *    légendes, mots et codes techniques, « § ».\n' +
+          ' */\n' +
+          "import type { Page } from '@playwright/test';\n" +
+          "import { runPageChecks } from './checks';\n" +
+          '\n' +
+          'export interface LayoutReport {\n' +
+          '    scrollWidth: number;\n' +
+          '    viewportWidth: number;\n' +
+          '    offscreen: string[];\n' +
+          '    clipped: string[];\n' +
+          '    truncated: string[];\n' +
+          '    overlaps: string[];\n' +
+          '    tables: string[];\n' +
+          '}\n' +
+          '\n' +
+          'interface LayoutArg {\n' +
+          '    phone: boolean;\n' +
+          '}\n' +
+          '\n' +
+          '/** Sérialisée vers la page : aucune référence extérieure. */\n' +
+          'function inspectLayout(arg: LayoutArg): LayoutReport {\n' +
+          '    const vw = document.documentElement.clientWidth;\n' +
+          "    const skip = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'OPTION']);\n" +
+          '    const visible = (el: Element): boolean => {\n' +
+          '        const withApi = el as Element & { checkVisibility?: (o?: Record<string, boolean>) => boolean };\n' +
+          "        if (typeof withApi.checkVisibility === 'function') return withApi.checkVisibility({ visibilityProperty: true, opacityProperty: true });\n" +
+          '        const r = el.getBoundingClientRect();\n' +
+          '        return r.width > 0 && r.height > 0;\n' +
+          '    };\n' +
+          '    const label = (el: Element, text: string): string => {\n' +
+          '        const tag = el.tagName.toLowerCase();\n' +
+          "        const cls = Array.from(el.classList).filter((c) => !c.includes(':')).slice(0, 2).join('.');\n" +
+          "        return `${tag}${cls ? `.${cls}` : ''} « ${text.replace(/\\s+/g, ' ').trim().slice(0, 50)} »`;\n" +
+          '    };\n' +
+          "    // Élément masqué pour les lecteurs d'écran seulement (sr-only : 1 px, clip) : jamais contrôlé\n" +
+          '    const srOnly = (el: Element): boolean => {\n' +
+          '        for (let cur: Element | null = el; cur && cur !== document.body; cur = cur.parentElement) {\n' +
+          '            const s = getComputedStyle(cur);\n' +
+          "            if (s.position === 'absolute' && (s.clip === 'rect(0px, 0px, 0px, 0px)' || s.clipPath === 'inset(50%)')) return true;\n" +
+          '            const r = cur.getBoundingClientRect();\n' +
+          "            if (r.width <= 1 && r.height <= 1 && s.overflow === 'hidden') return true;\n" +
+          '        }\n' +
+          '        return false;\n' +
+          '    };\n' +
+          '    // Couche : premier ancêtre fixe ou collant (ou la page)\n' +
+          '    const layerOf = (el: Element): Element | null => {\n' +
+          '        for (let cur: Element | null = el; cur && cur !== document.body; cur = cur.parentElement) {\n' +
+          '            const p = getComputedStyle(cur).position;\n' +
+          "            if (p === 'fixed' || p === 'sticky') return cur;\n" +
+          '        }\n' +
+          '        return null;\n' +
+          '    };\n' +
+          '    // Zone qui défile en largeur exprès (onglets, puces, carrousels) : ses débordements ne sont pas des défauts\n' +
+          '    const inHorizontalScroller = (el: Element): boolean => {\n' +
+          '        for (let cur: Element | null = el.parentElement; cur && cur !== document.body; cur = cur.parentElement) {\n' +
+          '            const s = getComputedStyle(cur);\n' +
+          "            if ((s.overflowX === 'auto' || s.overflowX === 'scroll') && cur.scrollWidth > cur.clientWidth + 1) return true;\n" +
+          '        }\n' +
+          '        return false;\n' +
+          '    };\n' +
+          '    const fullTextGiven = (el: Element, text: string): boolean => {\n' +
+          "        const want = text.replace(/\\s+/g, ' ').trim();\n" +
+          '        for (let cur: Element | null = el; cur && cur !== document.body; cur = cur.parentElement) {\n' +
+          "            for (const attr of ['title', 'aria-label']) {\n" +
+          '                const v = cur.getAttribute(attr);\n' +
+          "                if (v && v.replace(/\\s+/g, ' ').includes(want)) return true;\n" +
+          '            }\n' +
+          "            if (cur.tagName === 'A' || cur.tagName === 'BUTTON') break;\n" +
+          '        }\n' +
+          '        return false;\n' +
+          '    };\n' +
+          '\n' +
+          '    const offscreen: string[] = [];\n' +
+          '    const clipped: string[] = [];\n' +
+          '    const truncated: string[] = [];\n' +
+          '    const items: Array<{ el: Element; layer: Element | null; r: DOMRect }> = [];\n' +
+          '    const seenClip = new Set<Element>();\n' +
+          '\n' +
+          '    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);\n' +
+          '    for (let node = walker.nextNode(); node; node = walker.nextNode()) {\n' +
+          '        const el = node.parentElement;\n' +
+          "        const text = node.nodeValue ?? '';\n" +
+          '        if (!el || !text.trim() || skip.has(el.tagName) || !visible(el) || srOnly(el)) continue;\n' +
+          "        // Décor doublé pour les lecteurs d'écran (aria-hidden) : son texte visible est contrôlé comme les autres\n" +
+          '\n' +
+          '        const range = document.createRange();\n' +
+          '        range.selectNodeContents(node);\n' +
+          '        const rects = Array.from(range.getClientRects()).filter((r) => r.width > 1 && r.height > 1);\n' +
+          '        if (rects.length === 0) continue;\n' +
+          '        const scroller = inHorizontalScroller(el);\n' +
+          '        for (const r of rects) {\n' +
+          '            if (!scroller && (r.right > vw + 1 || r.left < -1)) {\n' +
+          '                offscreen.push(`${label(el, text)} de ${Math.round(r.left)} à ${Math.round(r.right)} px (fenêtre ${vw} px)`);\n' +
+          '                break;\n' +
+          '            }\n' +
+          '        }\n' +
+          '        // Coupé par un conteneur qui masque son débordement\n' +
+          '        if (!seenClip.has(el)) {\n' +
+          "            // Lot 12b (modification signalée au rapport du lot) : au-delà d'un conteneur qui défile en hauteur (corps d'une\n" +
+          "            // fenêtre, panneau collant), un texte sous la ligne de flottaison s'atteint en faisant défiler : il n'est pas\n" +
+          '            // « coupé » par les ancêtres qui masquent leur débordement (la fenêtre elle-même). Le contrôle en largeur ne\n' +
+          '            // change pas.\n' +
+          '            let scrolledY = false;\n' +
+          '            for (let cur: Element | null = el; cur && cur !== document.body; cur = cur.parentElement) {\n' +
+          '                const s = getComputedStyle(cur);\n' +
+          "                if (cur !== el && (s.overflowY === 'auto' || s.overflowY === 'scroll') && cur.scrollHeight > cur.clientHeight + 1) scrolledY = true;\n" +
+          "                const hidesX = s.overflowX === 'hidden' || s.overflowX === 'clip';\n" +
+          "                const hidesY = !scrolledY && (s.overflowY === 'hidden' || s.overflowY === 'clip');\n" +
+          '                if (!hidesX && !hidesY) continue;\n' +
+          '                const box = cur.getBoundingClientRect();\n' +
+          "                // Conteneur hors d'usage (fermé à 0 px : accordéon replié, animation) : déjà invisible\n" +
+          '                if (box.width < 2 || box.height < 2) break;\n' +
+          '                const out = rects.some((r) => (hidesX && (r.right > box.right + 1 || r.left < box.left - 1))\n' +
+          '                    || (hidesY && (r.bottom > box.bottom + 1 || r.top < box.top - 1)));\n' +
+          "                const ellipsis = s.textOverflow === 'ellipsis' && cur.scrollWidth > cur.clientWidth + 1;\n" +
+          "                const clamp = (s.webkitLineClamp && s.webkitLineClamp !== 'none') && cur.scrollHeight > cur.clientHeight + 1;\n" +
+          '                if (ellipsis || clamp) {\n' +
+          '                    if (!fullTextGiven(cur, text) && !fullTextGiven(el, text)) {\n' +
+          "                        truncated.push(`${label(cur, cur.textContent ?? text)} (${ellipsis ? 'points de suspension' : 'lignes limitées'}, texte entier absent)`);\n" +
+          '                    }\n' +
+          '                    seenClip.add(el);\n' +
+          '                    break;\n' +
+          '                }\n' +
+          '                if (out && !inHorizontalScroller(cur)) {\n' +
+          "                    clipped.push(`${label(el, text)} dépasse de ${label(cur, '').replace(/ « » ?$/, '')}`);\n" +
+          '                    seenClip.add(el);\n' +
+          '                    break;\n' +
+          '                }\n' +
+          '            }\n' +
+          '        }\n' +
+          '        const layer = layerOf(el);\n' +
+          '        for (const r of rects) items.push({ el, layer, r });\n' +
+          '    }\n' +
+          '\n' +
+          "    // Chevauchements : textes d'éléments différents, même couche, recouvrement réel (> 2 px dans les deux sens)\n" +
+          '    const overlaps: string[] = [];\n' +
+          '    const seenPair = new Set<string>();\n' +
+          '    items.sort((a, b) => a.r.top - b.r.top);\n' +
+          '    for (let i = 0; i < items.length && overlaps.length < 12; i++) {\n' +
+          '        const a = items[i];\n' +
+          '        for (let j = i + 1; j < items.length; j++) {\n' +
+          '            const b = items[j];\n' +
+          '            if (b.r.top >= a.r.bottom - 2) break;\n' +
+          '            if (a.el === b.el || a.layer !== b.layer || a.el.contains(b.el) || b.el.contains(a.el)) continue;\n' +
+          '            const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);\n' +
+          '            const h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);\n' +
+          '            if (w <= 2 || h <= 2) continue;\n' +
+          "            const key = `${label(a.el, a.el.textContent ?? '')}|${label(b.el, b.el.textContent ?? '')}`;\n" +
+          '            if (seenPair.has(key)) continue;\n' +
+          '            seenPair.add(key);\n' +
+          "            overlaps.push(`${label(a.el, a.el.textContent ?? '')} sur ${label(b.el, b.el.textContent ?? '')} (${Math.round(w)}×${Math.round(h)} px)`);\n" +
+          '            if (overlaps.length >= 12) break;\n' +
+          '        }\n' +
+          '    }\n' +
+          '\n' +
+          '    const tables: string[] = [];\n' +
+          '    if (arg.phone) {\n' +
+          `        for (const t of Array.from(document.querySelectorAll('table, [role="table"], [role="grid"]'))) {\n` +
+          '            if (!visible(t) || srOnly(t)) continue;\n' +
+          '            const r = t.getBoundingClientRect();\n' +
+          '            if (r.width < 2 || r.height < 2) continue;\n' +
+          "            const cap = t.querySelector('caption')?.textContent ?? t.getAttribute('aria-label') ?? '';\n" +
+          "            tables.push(`tableau « ${cap.trim().slice(0, 50) || 'sans légende'} » (${Math.round(r.width)} px)`);\n" +
+          '        }\n' +
+          '    }\n' +
+          '\n' +
+          '    return {\n' +
+          '        scrollWidth: Math.max(document.documentElement.scrollWidth, document.body ? document.body.scrollWidth : 0),\n'... 2299 more characters
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual: |-
+        /**
+         * Design 1c (point 1) — contrôles de mise en page d'une largeur donnée (e2e/responsive.spec.ts).
+         *
+         * Bloquants, à chaque largeur :
+         *  - défilement horizontal de la page (largeur du document > largeur de la fenêtre) ;
+         *  - texte hors de l'écran (à gauche ou à droite de la fenêtre, hors d'une zone qui défile en largeur exprès) ;
+         *  - texte coupé : dépassant d'un conteneur qui masque son débordement (overflow hidden ou clip), y compris tronqué par
+         *    des points de suspension ou par un nombre de lignes, sauf si le texte entier est donné au même endroit (attribut
+         *    title ou aria-label de l'élément ou de son lien, de son bouton) ;
+         *  - chevauchement : deux textes différents (aucun des deux dans l'autre) qui se recouvrent, dans la même couche
+         *    (page, ou même élément fixe ou collant : une barre fixe passe au-dessus du contenu qui défile, c'est voulu) ;
+         *  - tableau affiché sur téléphone (≤ 390 px) : des cartes sont attendues (DataList) ;
+         *  - et les contrôles communs de checks.ts (runPageChecks, sans axe) : cibles < 44 px, textes < 14 px hors mentions et
+         *    légendes, mots et codes techniques, « § ».
+         */
+        import type { Page } from '@playwright/test';
+        import { runPageChecks } from './checks';
+        
+        export interface LayoutReport {
+            scrollWidth: number;
+            viewportWidth: number;
+            offscreen: string[];
+            clipped: string[];
+            truncated: string[];
+            overlaps: string[];
+            tables: string[];
+        }
+        
+        interface LayoutArg {
+            phone: boolean;
+        }
+        
+        /** Sérialisée vers la page : aucune référence extérieure. */
+        function inspectLayout(arg: LayoutArg): LayoutReport {
+            const vw = document.documentElement.clientWidth;
+            const skip = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'OPTION']);
+            const visible = (el: Element): boolean => {
+                const withApi = el as Element & { checkVisibility?: (o?: Record<string, boolean>) => boolean };
+                if (typeof withApi.checkVisibility === 'function') return withApi.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+                const r = el.getBoundingClientRect();
+                return r.width > 0 && r.height > 0;
+            };
+            const label = (el: Element, text: string): string => {
+                const tag = el.tagName.toLowerCase();
+                const cls = Array.from(el.classList).filter((c) => !c.includes(':')).slice(0, 2).join('.');
+                return `${tag}${cls ? `.${cls}` : ''} « ${text.replace(/\s+/g, ' ').trim().slice(0, 50)} »`;
+            };
+            // Élément masqué pour les lecteurs d'écran seulement (sr-only : 1 px, clip) : jamais contrôlé
+            const srOnly = (el: Element): boolean => {
+                for (let cur: Element | null = el; cur && cur !== document.body; cur = cur.parentElement) {
+                    const s = getComputedStyle(cur);
+                    if (s.position === 'absolute' && (s.clip === 'rect(0px, 0px, 0px, 0px)' || s.clipPath === 'inset(50%)')) return true;
+                    const r = cur.getBoundingClientRect();
+                    if (r.width <= 1 && r.height <= 1 && s.overflow === 'hidden') return true;
+                }
+                return false;
+            };
+            // Couche : premier ancêtre fixe ou collant (ou la page)
+            const layerOf = (el: Element): Element | null => {
+                for (let cur: Element | null = el; cur && cur !== document.body; cur = cur.parentElement) {
+                    const p = getComputedStyle(cur).position;
+                    if (p === 'fixed' || p === 'sticky') return cur;
+                }
+                return null;
+            };
+            // Zone qui défile en largeur exprès (onglets, puces, carrousels) : ses débordements ne sont pas des défauts
+            const inHorizontalScroller = (el: Element): boolean => {
+                for (let cur: Element | null = el.parentElement; cur && cur !== document.body; cur = cur.parentElement) {
+                    const s = getComputedStyle(cur);
+                    if ((s.overflowX === 'auto' || s.overflowX === 'scroll') && cur.scrollWidth > cur.clientWidth + 1) return true;
+                }
+                return false;
+            };
+            const fullTextGiven = (el: Element, text: string): boolean => {
+                const want = text.replace(/\s+/g, ' ').trim();
+                for (let cur: Element | null = el; cur && cur !== document.body; cur = cur.parentElement) {
+                    for (const attr of ['title', 'aria-label']) {
+                        const v = cur.getAttribute(attr);
+                        if (v && v.replace(/\s+/g, ' ').includes(want)) return true;
+                    }
+                    if (cur.tagName === 'A' || cur.tagName === 'BUTTON') break;
+                }
+                return false;
+            };
+        
+            const offscreen: string[] = [];
+            const clipped: string[] = [];
+            const truncated: string[] = [];
+            const items: Array<{ el: Element; layer: Element | null; r: DOMRect }> = [];
+            const seenClip = new Set<Element>();
+        
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                const el = node.parentElement;
+                const text = node.nodeValue ?? '';
+                if (!el || !text.trim() || skip.has(el.tagName) || !visible(el) || srOnly(el)) continue;
+                // Décor doublé pour les lecteurs d'écran (aria-hidden) : son texte visible est contrôlé comme les autres
+        
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                const rects = Array.from(range.getClientRects()).filter((r) => r.width > 1 && r.height > 1);
+                if (rects.length === 0) continue;
+                const scroller = inHorizontalScroller(el);
+                for (const r of rects) {
+                    if (!scroller && (r.right > vw + 1 || r.left < -1)) {
+                        offscreen.push(`${label(el, text)} de ${Math.round(r.left)} à ${Math.round(r.right)} px (fenêtre ${vw} px)`);
+                        break;
+                    }
+                }
+                // Coupé par un conteneur qui masque son débordement
+                if (!seenClip.has(el)) {
+                    // Lot 12b (modification signalée au rapport du lot) : au-delà d'un conteneur qui défile en hauteur (corps d'une
+                    // fenêtre, panneau collant), un texte sous la ligne de flottaison s'atteint en faisant défiler : il n'est pas
+                    // « coupé » par les ancêtres qui masquent leur débordement (la fenêtre elle-même). Le contrôle en largeur ne
+                    // change pas.
+                    let scrolledY = false;
+                    for (let cur: Element | null = el; cur && cur !== document.body; cur = cur.parentElement) {
+                        const s = getComputedStyle(cur);
+                        if (cur !== el && (s.overflowY === 'auto' || s.overflowY === 'scroll') && cur.scrollHeight > cur.clientHeight + 1) scrolledY = true;
+                        const hidesX = s.overflowX === 'hidden' || s.overflowX === 'clip';
+                        const hidesY = !scrolledY && (s.overflowY === 'hidden' || s.overflowY === 'clip');
+                        if (!hidesX && !hidesY) continue;
+                        const box = cur.getBoundingClientRect();
+                        // Conteneur hors d'usage (fermé à 0 px : accordéon replié, animation) : déjà invisible
+                        if (box.width < 2 || box.height < 2) break;
+                        const out = rects.some((r) => (hidesX && (r.right > box.right + 1 || r.left < box.left - 1))
+                            || (hidesY && (r.bottom > box.bottom + 1 || r.top < box.top - 1)));
+                        const ellipsis = s.textOverflow === 'ellipsis' && cur.scrollWidth > cur.clientWidth + 1;
+                        const clamp = (s.webkitLineClamp && s.webkitLineClamp !== 'none') && cur.scrollHeight > cur.clientHeight + 1;
+                        if (ellipsis || clamp) {
+                            if (!fullTextGiven(cur, text) && !fullTextGiven(el, text)) {
+                                truncated.push(`${label(cur, cur.textContent ?? text)} (${ellipsis ? 'points de suspension' : 'lignes limitées'}, texte entier absent)`);
+                            }
+                            seenClip.add(el);
+                            break;
+                        }
+                        if (out && !inHorizontalScroller(cur)) {
+                            clipped.push(`${label(el, text)} dépasse de ${label(cur, '').replace(/ « » ?$/, '')}`);
+                            seenClip.add(el);
+                            break;
+                        }
+                    }
+                }
+                const layer = layerOf(el);
+                for (const r of rects) items.push({ el, layer, r });
+            }
+        
+            // Chevauchements : textes d'éléments différents, même couche, recouvrement réel (> 2 px dans les deux sens)
+            const overlaps: string[] = [];
+            const seenPair = new Set<string>();
+            items.sort((a, b) => a.r.top - b.r.top);
+            for (let i = 0; i < items.length && overlaps.length < 12; i++) {
+                const a = items[i];
+                for (let j = i + 1; j < items.length; j++) {
+                    const b = items[j];
+                    if (b.r.top >= a.r.bottom - 2) break;
+                    if (a.el === b.el || a.layer !== b.layer || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+                    const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+                    const h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+                    if (w <= 2 || h <= 2) continue;
+                    const key = `${label(a.el, a.el.textContent ?? '')}|${label(b.el, b.el.textContent ?? '')}`;
+                    if (seenPair.has(key)) continue;
+                    seenPair.add(key);
+                    overlaps.push(`${label(a.el, a.el.textContent ?? '')} sur ${label(b.el, b.el.textContent ?? '')} (${Math.round(w)}×${Math.round(h)} px)`);
+                    if (overlaps.length >= 12) break;
+                }
+            }
+        
+            const tables: string[] = [];
+            if (arg.phone) {
+                for (const t of Array.from(document.querySelectorAll('table, [role="table"], [role="grid"]'))) {
+                    if (!visible(t) || srOnly(t)) continue;
+                    const r = t.getBoundingClientRect();
+                    if (r.width < 2 || r.height < 2) continue;
+                    const cap = t.querySelector('caption')?.textContent ?? t.getAttribute('aria-label') ?? '';
+                    tables.push(`tableau « ${cap.trim().slice(0, 50) || 'sans légende'} » (${Math.round(r.width)} px)`);
+                }
+            }
+        
+            return {
+                scrollWidth: Math.max(document.documentElement.scrollWidth, document.body ? document.body.scrollWidth : 0),
+                viewportWidth: vw,
+                offscreen: offscreen.slice(0, 12),
+                clipped: clipped.slice(0, 12),
+                truncated: truncated.slice(0, 12),
+                overlaps,
+                tables,
+            };
+        }
+        
+        export interface ResponsiveCheckResult {
+            blocking: string[];
+            warnings: string[];
+            layout: LayoutReport;
+        }
+        
+        /** Contrôles d'une largeur (page déjà chargée et stable). */
+        export async function runResponsiveChecks(page: Page, opts: { width: number; phone: boolean; references?: readonly RegExp[] }): Promise<ResponsiveCheckResult> {
+            await page.evaluate('window.__name = window.__name || function (f) { return f; };');
+            // Sections hors écran en content-visibility: auto (accueil, design 1b) : sans mise en page réelle, leurs textes
+            // donnaient de faux chevauchements (run 434). Rendu forcé le temps du contrôle, puis deux images d'affichage.
+            await page.addStyleTag({ content: '*{content-visibility:visible!important}' });
+            await page.evaluate(() => new Promise<void>((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => resolve())); }));
+            const layout = await page.evaluate(inspectLayout, { phone: opts.phone });
+            const blocking: string[] = [];
+            const at = `${opts.width} px`;
+            if (layout.scrollWidth > layout.viewportWidth + 1) {
+                blocking.push(`${at} : défilement horizontal (largeur du document ${layout.scrollWidth} px, fenêtre ${layout.viewportWidth} px)`);
+            }
+            if (layout.offscreen.length > 0) blocking.push(`${at} : texte hors de l’écran : ${layout.offscreen.join(' ; ')}`);
+            if (layout.clipped.length > 0) blocking.push(`${at} : texte coupé : ${layout.clipped.join(' ; ')}`);
+            if (layout.truncated.length > 0) blocking.push(`${at} : texte tronqué sans le texte entier : ${layout.truncated.join(' ; ')}`);
+            if (layout.overlaps.length > 0) blocking.push(`${at} : textes qui se chevauchent : ${layout.overlaps.join(' ; ')}`);
+            if (layout.tables.length > 0) blocking.push(`${at} : tableau sur téléphone (cartes attendues) : ${layout.tables.join(' ; ')}`);
+            const common = await runPageChecks(page, { mobile: false, axe: false, references: opts.references });
+            blocking.push(...common.blocking.map((b) => `${at} : ${b}`));
+            return { blocking, warnings: common.warnings.map((w) => `${at} : ${w}`), layout };
+        }
+        
+      operator: 'match'
+      stack: |-
+        TestContext.<anonymous> (/home/runner/work/event-village/event-village/tests/schema/design1c-responsive.test.ts:120:16)
+        Test.runInAsyncScope (node:async_hooks:214:14)
+        Test.run (node:internal/test_runner/test:1047:25)
+        Suite.processPendingSubtests (node:internal/test_runner/test:744:18)
+        Test.postRun (node:internal/test_runner/test:1173:19)
+        Test.run (node:internal/test_runner/test:1101:12)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1442:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: chaque défaut fait échouer le test de la page
+    ok 3 - chaque défaut fait échouer le test de la page
+      ---
+      duration_ms: 0.259334
+      type: 'test'
+      ...
+    1..3
+not ok 3 - design 1c — contrôles bloquants
+  ---
+  duration_ms: 3.843571
+  type: 'suite'
+  location: '/home/runner/work/event-village/event-village/tests/schema/design1c-responsive.test.ts:2:6014'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: design 1c — contrôle responsive en CI
+    # Subtest: job « responsive » : run complet, ou mode rapide avec « ci-responsive: oui »
+    ok 1 - job « responsive » : run complet, ou mode rapide avec « ci-responsive: oui »
+      ---
+      duration_ms: 0.247516
+      type: 'test'
+      ...
+    # Subtest: requis par le verdict
+    ok 2 - requis par le verdict
+      ---
+      duration_ms: 0.185595
+      type: 'test'
+      ...
+    # Subtest: jamais dans le job e2e : phase hors des phases par défaut
+    ok 3 - jamais dans le job e2e : phase hors des phases par défaut
+      ---
+      duration_ms: 0.20931
+      type: 'test'
+      ...
+    1..3
+ok 4 - design 1c — contrôle responsive en CI
+  ---
+  duration_ms: 0.738774
+  type: 'suite'
+  ...
+1..4
+# tests 12
+# suites 4
+# pass 11
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 82.126205
