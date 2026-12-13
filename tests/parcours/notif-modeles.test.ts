@@ -1207,6 +1207,9 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
                 `Event Village : 2 nouveaux signalements à traiter. ${U}/admin/signalements`],
             ['ADMIN_CONTENT_REPORTED_SMS', {report_count: 1}, [],
                 `Event Village : 1 nouveau signalement à traiter. ${U}/admin/signalements`],
+            // Lot « Préparation de la production » (ajout signalé au rapport) : SMS groupé de pic d'erreurs
+            ['ADMIN_APP_ERROR_SPIKE', {}, [],
+                `Event Village : pic d'erreurs en production : 20 occurrences en 10 minutes. ${U}/admin/erreurs`],
             ['ADMIN_REVIEW_SMS', {partner_count: 0, event_count: 0, product_count: 3}, ['company'],
                 `Event Village : 3 produit(s) attendent votre validation : ${U}/admin/dashboard`],
             ['ADMIN_REVIEW_SMS', {partner_count: 2, event_count: 0, product_count: 1}, ['company'],
@@ -1750,6 +1753,10 @@ function avisPhase2Expected(): ExpectedType[] {
         // sujets facultatifs propres, quatre canaux, titre choisi par l'émetteur (celui de l'échantillon), lien vers la cloche
         opt('CAMPAIGN_EV', 'EV_NEWS', [I, P, M, S], 'ANY', 'COMMUNICATION', ['/notifications'], 'Les soirées de décembre sont ouvertes'),
         opt('CAMPAIGN_PARTNER', 'PARTNER_NEWS', [I, P, M, S], 'CLIENT', 'PARTNER_MESSAGE', ['/notifications'], 'Les soirées de décembre sont ouvertes'),
+        // Lot « Préparation de la production » (migration 20270226000001, ajout signalé au rapport) :
+        // erreur nouvelle ou seuil franchi (cloche + e-mail) et SMS groupé de pic (SMS seul)
+        ess('ADMIN_APP_ERROR', [I, M], 'ADMIN', 'B', 'APP_ERROR_ALERT', ['/admin/erreurs#erreur-e1b3d5f7-9a2c-4e6b-8d4f-1a3c5e7b9d71'], 'Erreur en production'),
+        ess('ADMIN_APP_ERROR_SPIKE', [S], 'ADMIN', 'B', null, ['/admin/erreurs#erreur-e1b3d5f7-9a2c-4e6b-8d4f-1a3c5e7b9d71'], null),
     ];
 }
 

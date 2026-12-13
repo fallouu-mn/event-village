@@ -392,6 +392,7 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     // Design 1c (administration) : comptes, journal, parrainage passés aux jetons de la charte
     'app/admin/users/page.tsx',
     'app/admin/audit/page.tsx',
+    'app/admin/erreurs/page.tsx',
     'app/admin/referral/page.tsx',
     // Design 1d : vitrine (cartes d'affiche, fiche immersive, comptes à rebours, favoris, recherche, pastilles)
     'components/event-page/Countdowns.tsx',

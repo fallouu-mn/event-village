@@ -78,6 +78,8 @@ export const NOTIFICATION_TYPE_META: Readonly<Record<string, NotificationTypeMet
     CONTROLLER: { label: 'Contrôle d’accès', category: 'event' },
     ADMIN_REVIEW: { label: 'À valider', category: 'alert' },
     NOTIFICATION_ALERT: { label: 'Envoi en échec', category: 'alert' },
+    // Lot « Préparation de la production » : erreur applicative nouvelle, seuil franchi ou pic
+    APP_ERROR_ALERT: { label: 'Erreur en production', category: 'alert' },
     SMS_DAILY_THRESHOLD: { label: 'Volume de SMS', category: 'alert' },
     PROMOTION: { label: 'Mise en avant', category: 'event' },
     // Finition 4 : merci du lendemain (ENTRY_THANKS)

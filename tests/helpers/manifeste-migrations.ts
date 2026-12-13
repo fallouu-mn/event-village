@@ -355,4 +355,6 @@ export const MANIFESTE_MIGRATIONS: Readonly<Record<string, string>> = {
     '20270224000001_lfin_avis_schema.sql': '65931e4f548444b2d3e55e5fc81f069600d51b15f78cb060a856234e56aa6758',
     '20270224000002_lfin_avis_fonctions.sql': '326dda149959feb759a3c9f00eda44444779310c1268fb369ad78b24d2c70bac',
     '20270224000003_lfin_bilan_mise_en_avant.sql': 'ce1561f67edb048a7273151735f244ea58534867d3c9d9032662c6f79e5c5525',
+    // Lot « Préparation de la production » (charge, suivi des erreurs, CSP ; fusion du 13/12/2026)
+    '20270226000001_lprod_erreurs.sql': '0748a6375c7160af2c6835e3d70fa67c6b2ac1d06429ba243ffe571e43835617',
 };

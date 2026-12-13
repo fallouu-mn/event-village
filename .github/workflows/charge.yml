@@ -1,0 +1,166 @@
+name: charge
+
+# Lot « Préparation de la production » (décision 1) : test de charge rejouable.
+# workflow_dispatch, ou push sur prod/**. Pile locale jetable (Supabase locale
+# depuis zéro, graine de test, graine de charge), application en production
+# (next start) pointée sur les FAUX SamirPay/SMS, puis scripts/loadtest/run.mjs.
+# Les résultats (.loadtest/results.json) et les journaux sont publiés en artefact.
+# Ce workflow ne remplace pas verify.yml : il mesure la charge, il ne verrouille pas le merge.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'prod/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: charge-prod
+  cancel-in-progress: false
+
+jobs:
+  charge:
+    name: charge (a, b, c, d)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+
+      - name: Démarrer Supabase local en arrière-plan
+        run: |
+          nohup bash scripts/ci-supabase-start.sh /tmp/supabase-start.log > /dev/null 2>&1 &
+          echo "supabase start lancé en arrière-plan"
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Attendre Supabase local
+        run: |
+          for i in $(seq 1 300); do
+            [ -f /tmp/supabase-start.log.code ] && break
+            sleep 2
+          done
+          tail -n 40 /tmp/supabase-start.log
+          if [ "$(cat /tmp/supabase-start.log.code 2>/dev/null)" != "0" ]; then echo "Supabase local n'a pas démarré"; exit 1; fi
+
+      - name: Générer .env.test depuis l'instance locale
+        run: |
+          set -euo pipefail
+          supabase status -o env > /tmp/supabase.env
+          set -a; . /tmp/supabase.env; set +a
+          ANON="${ANON_KEY:-${PUBLISHABLE_KEY:-}}"
+          SERVICE="${SERVICE_ROLE_KEY:-${SECRET_KEY:-}}"
+          if [ -z "$API_URL" ] || [ -z "$ANON" ] || [ -z "$SERVICE" ] || [ -z "$DB_URL" ]; then
+            echo "Impossible de lire API_URL / ANON_KEY / SERVICE_ROLE_KEY / DB_URL depuis supabase status"; exit 1
+          fi
+          sed -e "s#^NEXT_PUBLIC_SUPABASE_URL=.*#NEXT_PUBLIC_SUPABASE_URL=${API_URL}#" \
+              -e "s#^NEXT_PUBLIC_SUPABASE_ANON_KEY=.*#NEXT_PUBLIC_SUPABASE_ANON_KEY=${ANON}#" \
+              -e "s#^SUPABASE_SERVICE_ROLE_KEY=.*#SUPABASE_SERVICE_ROLE_KEY=${SERVICE}#" \
+              -e "s#^SUPABASE_DB_URL=.*#SUPABASE_DB_URL=${DB_URL}#" \
+              .env.test.example > .env.test
+
+      - name: Générer .env.e2e (faux services, secrets du run)
+        run: |
+          set -euo pipefail
+          gen() { openssl rand -hex 32; }
+          SP_KEY="$(gen)"; SP_SECRET="$(gen)"; HOOK_SECRET="$(gen)"; CRON_SECRET_E2E="$(gen)"
+          OTP_SECRET="$(gen)"; TOTP_KEY="$(gen)"; PIN_KEY="$(gen)"
+          for v in "$SP_KEY" "$SP_SECRET" "$HOOK_SECRET" "$CRON_SECRET_E2E" "$OTP_SECRET" "$TOTP_KEY" "$PIN_KEY"; do echo "::add-mask::${v}"; done
+          cp .env.test .env.e2e
+          {
+            echo "NEXT_PUBLIC_APP_URL=http://localhost:3000"
+            echo "E2E_APP_PORT=3000"
+            echo "E2E_FAKE_SERVICES_PORT=4010"
+            echo "E2E_FAKE_SERVICES_URL=http://127.0.0.1:4010"
+            echo "SAMIRPAY_API_URL=http://127.0.0.1:4010/samirpay"
+            echo "SAMIRPAY_API_KEY=${SP_KEY}"
+            echo "SAMIRPAY_SECRET_KEY=${SP_SECRET}"
+            echo "SAMIRPAY_TIMEOUT_MS=5000"
+            echo "MTARGET_API_URL=http://127.0.0.1:4010/mtarget/messages"
+            echo "MTARGET_USERNAME=e2e-charge"
+            echo "MTARGET_PASSWORD=${SP_SECRET}"
+            echo "MTARGET_SENDER=EVE2E"
+            echo "RESEND_API_KEY="
+            echo "NOTIFICATION_FROM_EMAIL=notifications@e2e.eventvillage.local"
+            echo "SUPPORT_EMAIL=support@e2e.eventvillage.local"
+            echo "SUPABASE_AUTH_HOOK_SECRET=${HOOK_SECRET}"
+            echo "CRON_SECRET=${CRON_SECRET_E2E}"
+            echo "OTP_HASH_SECRET=${OTP_SECRET}"
+            echo "TICKET_TOTP_MASTER_KEY=${TOTP_KEY}"
+            echo "REGISSEUR_PIN_KEY=${PIN_KEY}"
+            echo "NOMINATIM_URL=http://127.0.0.1:9"
+            echo "NOMINATIM_CONTACT=essai@e2e.eventvillage.local"
+            echo "ADMIN_IDLE_TIMEOUT_MINUTES=240"
+            echo "EV_INTEGRATIONS="
+            echo "SCAN_PER_SCANNER_10S=60"
+          } >> .env.e2e
+
+      - name: Base propre (db reset) puis graine de test
+        run: |
+          set -o pipefail
+          supabase db reset 2>&1 | tee /tmp/db-reset.log
+          npm run seed:test 2>&1 | tee /tmp/seed.log
+
+      - name: Graine de charge (200 acheteurs, 10 contrôleurs, 5 000 destinataires, campagne)
+        env:
+          EV_LOAD_ENV_FILE: .env.e2e
+        run: |
+          set -o pipefail
+          node scripts/loadtest/seed-charge.mjs 2>&1 | tee /tmp/seed-charge.log
+
+      - name: Build de production (environnement e2e)
+        run: |
+          set -euo pipefail
+          set -a; . ./.env.e2e; set +a
+          npm run build 2>&1 | tee /tmp/build.log
+
+      - name: Démarrer les faux services et l'application
+        run: |
+          nohup node scripts/e2e/fake-services.mjs > /tmp/fake-services.log 2>&1 &
+          nohup node scripts/e2e/start-app.mjs > /tmp/next-start.log 2>&1 &
+          for i in $(seq 1 90); do
+            if curl -sf http://127.0.0.1:4010/__test/health > /dev/null 2>&1 && curl -sf -o /dev/null http://localhost:3000/login 2>/dev/null; then
+              echo "faux services et application prêts"; break
+            fi
+            sleep 2
+            if [ "$i" = "90" ]; then echo "démarrage trop lent"; tail -n 60 /tmp/fake-services.log /tmp/next-start.log; exit 1; fi
+          done
+          tail -n 20 /tmp/fake-services.log /tmp/next-start.log
+
+      - name: Test de charge (scénarios a, b, c, d)
+        run: |
+          set -o pipefail
+          node scripts/loadtest/run.mjs 2>&1 | tee /tmp/charge.log
+
+      - name: Journaux en cas d'échec
+        if: failure()
+        run: |
+          tail -n 120 /tmp/charge.log /tmp/next-start.log /tmp/fake-services.log 2>/dev/null || true
+
+      - name: Publier les résultats
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: charge-results
+          path: |
+            .loadtest/results.json
+            /tmp/build.log
+            /tmp/charge.log
+            /tmp/next-start.log
+            /tmp/fake-services.log
+            /tmp/seed-charge.log
+          if-no-files-found: warn

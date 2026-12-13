@@ -21,7 +21,7 @@ function imgSrcWith(env: { light?: string; dark?: string }): string[] {
     const script = `const m = await import(${JSON.stringify(pathToFileURL(path.join(ROOT, 'next.config.mjs')).href)});`
         + `const rules = await m.default('phase-production-build').headers();`
         + `const all = rules.find((r) => r.source === '/(.*)');`
-        + `const csp = all.headers.find((h) => h.key === 'Content-Security-Policy-Report-Only').value;`
+        + `const csp = all.headers.find((h) => h.key === 'Content-Security-Policy').value;`
         + `process.stdout.write(JSON.stringify(csp.split('; ').find((d) => d.startsWith('img-src ')).split(' ').slice(1)));`;
     const childEnv: NodeJS.ProcessEnv = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '' };
     delete childEnv.NEXT_PUBLIC_MAP_TILE_URL;

@@ -23,11 +23,12 @@ function pathOf(v: unknown): string {
 }
 
 /**
- * POST /api/csp-report — lot 9 quater (F4 : AUD-11). Reçoit les rapports de la CSP en mode rapport seulement
- * (`Content-Security-Policy-Report-Only`, next.config.mjs) et journalise chaque violation distincte une fois par
- * processus, ligne `[CSP-REPORT] {directive} {adresse bloquée} {page}` : relevées dans next-start.log de la CI pour le
- * rapport, avant la CSP bloquante du lot de mise en ligne. Publique (le navigateur l'appelle sans session), corps de
- * 8 Ko au plus, toujours 204, rien n'est stocké en base.
+ * POST /api/csp-report — lot 9 quater (F4 : AUD-11). Reçoit les rapports de la CSP (`report-uri`,
+ * next.config.mjs) et journalise chaque violation distincte une fois par
+ * processus, ligne `[CSP-REPORT] {directive} {adresse bloquée} {page}` : relevées dans next-start.log de la CI.
+ * Lot « Préparation de la production » : la politique est devenue bloquante ; la route continue de
+ * rapporter ce que les navigateurs refusent (surveillance après mise en ligne). Publique (le navigateur
+ * l'appelle sans session), corps de 8 Ko au plus, toujours 204, rien n'est stocké en base.
  */
 export async function POST(req: NextRequest) {
     const announced = Number(req.headers.get('content-length') ?? '');

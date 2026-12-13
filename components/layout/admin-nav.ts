@@ -73,6 +73,8 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
         // Lot « Légal A » : informations légales et textes légaux (écriture : super-administrateur)
         ...(can('settings.read') ? [{ name: 'Informations légales', href: '/admin/informations-legales', icon: Scale }] : []),
         ...(isSuperAdmin ? [{ name: 'Journal d’audit', href: '/admin/audit', icon: FileText }] : []),
+        // Lot « Préparation de la production » : erreurs du serveur et des navigateurs (super-administrateur)
+        ...(isSuperAdmin ? [{ name: 'Erreurs', href: '/admin/erreurs', icon: Activity }] : []),
         ...(can('notifications.read') ? [{ name: 'Notifications', href: '/admin/notifications', icon: BellRing }] : []),
         ...(isAdminOnly ? [{ name: 'Mes droits', href: '/admin/mes-droits', icon: KeyRound }] : []),
         ...(isSuperAdmin ? [{ name: 'Sécurité du compte', href: '/admin/securite', icon: ShieldCheck }] : []),
@@ -96,6 +98,7 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
   if (can('settings.read')) proItems.push({ name: 'Réglages de la plateforme', href: '/admin/finance-settings', icon: Settings2 });
   if (can('settings.read')) proItems.push({ name: 'Informations légales', href: '/admin/informations-legales', icon: Scale });
   if (isSuperAdmin) proItems.push({ name: 'Journal d’audit', href: '/admin/audit', icon: Activity });
+  if (isSuperAdmin) proItems.push({ name: 'Erreurs en production', href: '/admin/erreurs', icon: Activity });
   if (can('notifications.read')) proItems.push({ name: 'Notifications', href: '/admin/notifications', icon: BellRing });
   if (isAdminOnly) proItems.push({ name: 'Mes droits', href: '/admin/mes-droits', icon: KeyRound });
   if (isSuperAdmin) proItems.push({ name: 'Sécurité du compte', href: '/admin/securite', icon: ShieldCheck });

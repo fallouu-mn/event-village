@@ -11,6 +11,7 @@ import { THEME_BOOT_SCRIPT } from '@/lib/theme';
 import { POSTER_FADE_BOOT_SCRIPT } from '@/lib/ui/poster-fade';
 import { NavigationProgressDifferee } from '@/components/ui/NavigationProgressDifferee';
 import { SIDEBAR_BOOT_SCRIPT } from '@/components/layout/sidebar-state';
+import { CLIENT_ERROR_BOOT_SCRIPT } from '@/lib/observability/client-error-boot';
 
 // Plus Jakarta Sans auto-hébergée (police variable, sous-ensemble latin, graisses 200-800).
 // Source : @fontsource-variable/plus-jakarta-sans@5.3.0, licence SIL OFL 1.1 (app/fonts/OFL-PlusJakartaSans.txt).
@@ -89,6 +90,9 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: POSTER_FADE_BOOT_SCRIPT }} />
         {/* Design 1e (point 3) : barre latérale repliée ou non, posée avant le premier affichage (aucun saut) */}
         <script dangerouslySetInnerHTML={{ __html: SIDEBAR_BOOT_SCRIPT }} />
+        {/* Lot « Préparation de la production » : les erreurs du navigateur sont rapportées (script inline,
+            aucun morceau JavaScript ajouté aux pages budgétées ; le serveur assainit et applique un quota) */}
+        <script dangerouslySetInnerHTML={{ __html: CLIENT_ERROR_BOOT_SCRIPT }} />
       </head>
       <body className="min-h-screen antialiased font-sans" suppressHydrationWarning>
         <AuthProvider>

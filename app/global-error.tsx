@@ -32,6 +32,19 @@ export default function GlobalError({
 }) {
   useEffect(() => {
     console.error('[global-error]', error.digest ?? 'sans empreinte');
+    // Lot « Préparation de la production » : le layout est remplacé, donc pas de rapporteur du layout ;
+    // envoi direct (le serveur assainit et applique le quota). Aucun affichage supplémentaire.
+    try {
+      const body = JSON.stringify({
+        name: (error.name || 'Erreur').slice(0, 80),
+        message: (error.message || 'Erreur globale').slice(0, 500),
+        path: window.location.pathname,
+      });
+      if (navigator.sendBeacon) navigator.sendBeacon('/api/client-error', new Blob([body], { type: 'application/json' }));
+      else void fetch('/api/client-error', { method: 'POST', body, headers: { 'Content-Type': 'application/json' }, keepalive: true }).catch(() => undefined);
+    } catch {
+      // Le suivi des erreurs ne doit jamais gêner la page d'erreur.
+    }
   }, [error]);
 
   return (

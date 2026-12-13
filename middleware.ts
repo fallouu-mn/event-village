@@ -18,6 +18,8 @@ const PUBLIC_PREFIXES = [
     '/api/cron',
     // Lot 9 quater (F4 : AUD-11) : rapports de violation de la CSP (mode rapport seulement), envoyés par le navigateur
     '/api/csp-report',
+    // Lot « Préparation de la production » : erreurs des navigateurs, sans session (quota anti-abus dans la route)
+    '/api/client-error',
     // Lot « Légal A » : téléchargement des versions publiées des textes légaux (textes publics, GET seulement)
     '/api/legal/',
     '/branding',

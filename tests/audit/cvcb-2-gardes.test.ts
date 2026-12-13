@@ -250,7 +250,7 @@ describe('G3 — politique de sécurité du contenu : images', () => {
         for (const env of cases) {
             const script = `const m = await import(${JSON.stringify(pathToFileURL(path.join(ROOT, 'next.config.mjs')).href)});`
                 + "const h = await m.default('phase-production-build').headers();"
-                + "const v = h.flatMap((r) => r.headers).find((x) => x.key === 'Content-Security-Policy-Report-Only').value;"
+                + "const v = h.flatMap((r) => r.headers).find((x) => x.key === 'Content-Security-Policy').value;"
                 + "process.stdout.write(v.split('; ').find((d) => d.startsWith('img-src ')));";
             const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
                 cwd: ROOT, encoding: 'utf8',

@@ -87,6 +87,10 @@ différents (`openssl rand -hex 32`) :
 
 **Obligatoire en exploitation** : `CRON_SECRET` (sans elle, les tâches planifiées reçoivent 503).
 
+**Suivi des erreurs** : `SENTRY_DSN` est facultatif — sans elle, les erreurs du serveur et des
+navigateurs sont gardées en base par l'application (`/admin/erreurs`, super-administrateur) ;
+elle sert de point d'entrée si un service externe est branché un jour (lot « Préparation de la production »).
+
 **Services facultatifs** (le service s'éteint proprement sans elles) :
 
 - e-mails : `RESEND_API_KEY` · `NOTIFICATION_FROM_EMAIL` · `SUPPORT_EMAIL` (document 04) ;

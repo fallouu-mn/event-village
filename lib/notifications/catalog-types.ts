@@ -312,6 +312,10 @@ export interface TemplateData {
     ADMIN_WITHDRAWAL_REJECTED: { cashout_id: string; amount: number; not_paid?: boolean };
     ADMIN_FINANCE_DEBT: { debt_id: string; amount: number; debt: number; account_kind: AccountKind | string; entry_type?: string };
     ADMIN_NOTIFICATION_FAILED: { outbox_id: string; failed_type: string; channel: Channel | string; reason?: string; attempts?: number };
+    /** Lot « Préparation de la production » : erreur nouvelle ou seuil franchi (cloche + e-mail, jamais de SMS). */
+    ADMIN_APP_ERROR: { group_id: string; source: string; error_name: string; count: number; path?: string | null };
+    /** Lot « Préparation de la production » : pic d'erreurs (SMS seul, un par pic et par administrateur). */
+    ADMIN_APP_ERROR_SPIKE: { group_id: string; error_name: string; count: number };
     ADMIN_SMS_DAILY_THRESHOLD: { day: string; count: number; threshold: number };
     ADMIN_SMS_CAP_GLOBAL: { day?: string; cap: number };
     ADMIN_SMS_CAP_NON_OTP: { day?: string; cap: number; limit: number };

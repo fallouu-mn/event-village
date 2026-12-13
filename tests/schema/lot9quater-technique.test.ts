@@ -2,8 +2,10 @@
  * Lot 9 quater — technique, sans base (F3 : AUD-39 ; F4 : AUD-11).
  *  F3 : en production réelle, PUSH_ENDPOINT_ALLOWED_ORIGINS refuse http et les hôtes locaux (règle et contrôle du
  *       démarrage) ; les essais (production, services locaux) gardent leur service push local.
- *  F4 : HSTS, Permissions-Policy et CSP en mode rapport seulement posées sur toutes les pages ; /api/csp-report
- *       journalise une violation distincte une fois, répond 204, refuse un corps de plus de 8 Ko.
+ *  F4 : HSTS, Permissions-Policy et CSP posées sur toutes les pages — en mode rapport seulement à
+ *       l'origine, bloquante depuis le lot « Préparation de la production » (même liste, violation
+ *       toujours rapportée) ; /api/csp-report journalise une violation distincte une fois, répond 204,
+ *       refuse un corps de plus de 8 Ko.
  * Rouge avant correctif : ni pushOriginsStartupProblem, ni en-têtes, ni route de rapport.
  */
 import '../helpers/env';
@@ -26,7 +28,7 @@ describe('F3 — origines push en production', () => {
 });
 
 describe('F4 — en-têtes de sécurité', () => {
-    test('HSTS, Permissions-Policy et CSP en mode rapport seulement sur toutes les pages', async () => {
+    test('HSTS, Permissions-Policy et CSP sur toutes les pages — bloquante depuis le lot « Préparation de la production »', async () => {
         const factory = (await import('../../next.config.mjs')).default as (phase: string) => { headers: () => Promise<Array<{ source: string; headers: Array<{ key: string; value: string }> }>> };
         const config = factory('phase-production-build');
         const all = (await config.headers()).find((h) => h.source === '/(.*)');
@@ -35,9 +37,9 @@ describe('F4 — en-têtes de sécurité', () => {
         assert.match(String(byKey.get('Strict-Transport-Security')), /max-age=63072000; includeSubDomains/);
         assert.match(String(byKey.get('Permissions-Policy')), /camera=\(self\)/);
         assert.match(String(byKey.get('Permissions-Policy')), /microphone=\(\)/);
-        const csp = String(byKey.get('Content-Security-Policy-Report-Only'));
-        for (const d of ["default-src 'self'", "frame-ancestors 'none'", "object-src 'none'", 'report-uri /api/csp-report']) assert.ok(csp.includes(d), `${d} dans la CSP`);
-        assert.equal(byKey.has('Content-Security-Policy'), false, 'aucune CSP bloquante dans ce lot');
+        const csp = String(byKey.get('Content-Security-Policy'));
+        for (const d of ["default-src 'self'", "frame-ancestors 'none'", "object-src 'none'", "media-src 'self' blob: data:", 'report-uri /api/csp-report']) assert.ok(csp.includes(d), `${d} dans la CSP`);
+        assert.equal(byKey.has('Content-Security-Policy-Report-Only'), false, 'plus de mode rapport seul : la politique bloque et rapporte');
     });
 
     test('/api/csp-report : 204, violation journalisée une fois, corps trop gros refusé', async () => {

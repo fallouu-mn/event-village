@@ -77,7 +77,7 @@ describe('B1 — fond de carte Stadia', () => {
     test('CSP : images limitées (plus de « https: » entier), hôte des tuiles choisi ajouté', async () => {
         const factory = (await import('../../next.config.mjs')).default as (phase: string) => { headers: () => Promise<Array<{ source: string; headers: Array<{ key: string; value: string }> }>> };
         const all = (await factory('phase-production-build').headers()).find((h) => h.source === '/(.*)');
-        const csp = String(all?.headers.find((h) => h.key === 'Content-Security-Policy-Report-Only')?.value);
+        const csp = String(all?.headers.find((h) => h.key === 'Content-Security-Policy')?.value);
         const img = csp.split('; ').find((d) => d.startsWith('img-src ')) ?? '';
         const sources = img.split(' ').slice(1);
         assert.ok(!sources.includes('https:'), `img-src : ${img}`);
