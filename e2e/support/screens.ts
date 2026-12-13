@@ -1907,7 +1907,7 @@ export const SCREENS: readonly Screen[] = [
             await dialog.getByRole('radio', { name: /^administrateur/i }).check();
             await dialog.getByLabel(/^motif/i).fill('Rejoint l’équipe Event Village');
             await dialog.getByRole('button', { name: /^passer en administrateur$/i }).click();
-            const rights = anyDialog(page, /^droits de mamadou kébé/i);
+            const rights = anyDialog(page, /^permissions de mamadou kébé/i); // lot UX-A : permissions (glossaire)
             await expect(rights).toBeVisible({ timeout: 30_000 });
             await rights.getByRole('button', { name: /^validation$/i }).click();
             await expect(rights.getByRole('checkbox', { name: /^gérer les événements/i })).toBeChecked();
@@ -2629,7 +2629,7 @@ export const SCREENS: readonly Screen[] = [
         id: 'mes-billets-recus-refuser', titre: 'Mes billets — Reçus : confirmation « Refuser » d’un transfert entrant', role: 'client', needsIds: true,
         path: () => '/tickets?tab=recus',
         ready: async ({ page }) => {
-            await expect(page.getByRole('tab', { name: /^reçus/i })).toHaveAttribute('aria-selected', 'true');
+            await expect(page.getByRole('tab', { name: /^billets reçus/i })).toHaveAttribute('aria-selected', 'true'); // lot UX-A : onglet « Billets reçus »
             await expect(page.getByRole('button', { name: /^accepter le billet$/i }).first()).toBeVisible();
         },
         actions: async ({ page }) => {

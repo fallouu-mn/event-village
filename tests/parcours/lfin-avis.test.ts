@@ -37,6 +37,9 @@ before(async () => {
 });
 
 after(async () => {
+    // Lot UX-A (composition des lots CI) : les commandes fixtures ci-dessous sont supprimées pour ne pas
+    // polluer les invariants globaux des suites voisines du même lot (lignes et paiements absents).
+    if (fixtureOrders.length) await service.from('orders').delete().in('id', fixtureOrders);
     await restoreTables();
     await restoreHalls();
 });
@@ -85,6 +88,9 @@ async function tableReservation(state: 'ARRIVEE' | 'ABSENT' | 'CONFIRMEE', daysA
     return { venueId: fx.venueId, reservationId: fx.reservationId };
 }
 
+/** Commandes fixtures de la suite, supprimées en after() (setup minimal pour l’éligibilité, sans lignes ni paiement). */
+const fixtureOrders: string[] = [];
+
 /** Commande remise (ou non) d'un établissement, écrite avec le drapeau des fonctions en base. */
 async function orderFixture(state: 'REMISE' | 'EN_PREPARATION'): Promise<{ venueId: string; orderId: string }> {
     const venueId = await newVenue(owner);
@@ -101,6 +107,7 @@ async function orderFixture(state: 'REMISE' | 'EN_PREPARATION'): Promise<{ venue
              RETURNING id`,
             [`CMD-LFIN-${randomUUID().slice(0, 8)}`, client.userId, owner.partnerId, venueId, state]);
         await c.commit();
+        fixtureOrders.push(String(rows[0].id));
         return { venueId, orderId: String(rows[0].id) };
     } finally {
         await c.close();

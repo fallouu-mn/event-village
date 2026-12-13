@@ -1042,9 +1042,9 @@ test('acte 9 [partenaire] [client] [contrôleur] : invitation d’un numéro san
 
         // Lot 9 bis (R45, A10) : sans onglet demandé, Mes billets ouvre « Reçus » quand un billet attend
         await invitee.goto('/tickets');
-        await expect(invitee.getByRole('tab', { name: /^reçus/i }), '« Reçus » ouvert d’office (R45)').toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
+        await expect(invitee.getByRole('tab', { name: /^billets reçus/i }), '« Billets reçus » ouvert d’office (R45)').toHaveAttribute('aria-selected', 'true', { timeout: 30_000 }); // lot UX-A : onglet « Billets reçus »
         const offer = invitee.locator('li, article, section').filter({ hasText: r.e1.title }).filter({ has: invitee.getByRole('button', { name: /^accepter le billet$/i }) }).last();
-        await expect(offer, 'invitation dans l’onglet Reçus').toBeVisible({ timeout: 30_000 });
+        await expect(offer, 'invitation dans l’onglet Billets reçus').toBeVisible({ timeout: 30_000 });
         // Design 1b (point 8, run 385) : expéditeur d'une invitation écrit « Invitation de l’organisateur » partout côté client
         // (senderLine, components/tickets/wallet.ts : seule source), au lieu de « l’organisateur de l’événement »
         await expect(offer, 'expéditeur affiché').toContainText(/Invitation de l.organisateur/i);
