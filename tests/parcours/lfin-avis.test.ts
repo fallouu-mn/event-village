@@ -37,12 +37,6 @@ before(async () => {
 });
 
 after(async () => {
-    // Lot UX-A (composition des lots CI) : les commandes fixtures ci-dessous sont supprimées pour ne pas
-    // polluer les invariants globaux des suites voisines du même lot (lignes et paiements absents).
-    if (fixtureOrders.length) {
-        const { error } = await service.from('orders').delete().in('id', fixtureOrders);
-        assert.equal(error, null, `nettoyage des commandes fixtures : ${error?.message}`);
-    }
     await restoreTables();
     await restoreHalls();
 });
@@ -91,10 +85,9 @@ async function tableReservation(state: 'ARRIVEE' | 'ABSENT' | 'CONFIRMEE', daysA
     return { venueId: fx.venueId, reservationId: fx.reservationId };
 }
 
-/** Commandes fixtures de la suite, supprimées en after() (setup minimal pour l’éligibilité, sans lignes ni paiement). */
-const fixtureOrders: string[] = [];
-
-/** Commande remise (ou non) d'un établissement, écrite avec le drapeau des fonctions en base. */
+/** Commande remise (ou non) d'un établissement, écrite avec le drapeau des fonctions en base.
+ *  Lot UX-A : ligne, paiement et écriture VENTE cohérents (les invariants globaux des suites voisines
+ *  du même lot lisent ces commandes ; une commande sans lignes ni paiement les ferait échouer). */
 async function orderFixture(state: 'REMISE' | 'EN_PREPARATION'): Promise<{ venueId: string; orderId: string }> {
     const venueId = await newVenue(owner);
     const c = await openConcurrentClient({ applicationName: 'ev-test-lfin' });
@@ -109,9 +102,26 @@ async function orderFixture(state: 'REMISE' | 'EN_PREPARATION'): Promise<{ venue
                  CASE WHEN $5 = 'REMISE' THEN now() - interval '2 days' END)
              RETURNING id`,
             [`CMD-LFIN-${randomUUID().slice(0, 8)}`, client.userId, owner.partnerId, venueId, state]);
+        const orderId = String(rows[0].id);
+        const { rows: prods } = await c.query<{ id: string }>(
+            `INSERT INTO public.products (partner_id, venue_id, name, price, status)
+             VALUES ($1::uuid, $2::uuid, 'Plat fixture lfin', 5000, 'DISPONIBLE') RETURNING id`,
+            [owner.partnerId, venueId]);
+        await c.query(
+            `INSERT INTO public.order_items (order_id, product_id, product_name, quantity, unit_price, total_price, base_price)
+             VALUES ($1::uuid, $2::uuid, 'Plat fixture lfin', 1, 5000, 5000, 5000)`,
+            [orderId, String(prods[0].id)]);
+        const paymentId = randomUUID();
+        await c.query(
+            `INSERT INTO public.payments (id, transaction_id, client_id, partner_id, order_id, payment_target, amount, facial_amount, status, paid_at, created_at, partner_payout_amount, metadata)
+             VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5::uuid, 'ORDER', 5000, 5000, 'SUCCESS', now() - interval '2 days', now() - interval '2 days', 5000, '{}'::jsonb)`,
+            [paymentId, `LFIN-PAY-${orderId}`, client.userId, owner.partnerId, orderId]);
+        await c.query(
+            `INSERT INTO public.finance_ledger (owner_id, account_kind, partner_id, entry_type, amount, available_at, payment_id, source_key, created_at)
+             VALUES ($1::uuid, 'ORGANISATEUR', $2::uuid, 'VENTE', 5000, now() - interval '1 day', $3::uuid, $4, now() - interval '2 days')`,
+            [owner.userId, owner.partnerId, paymentId, `VENTE-${paymentId}`]);
         await c.commit();
-        fixtureOrders.push(String(rows[0].id));
-        return { venueId, orderId: String(rows[0].id) };
+        return { venueId, orderId };
     } finally {
         await c.close();
     }
