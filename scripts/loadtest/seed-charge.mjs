@@ -191,7 +191,7 @@ try {
     // Événement commencé il y a une heure (portes ouvertes), fin dans trois heures :
     // ventes et scans au régime de la représentation, comme le scénario de porte.
     await client.query(
-        "UPDATE public.events SET start_date = (now() - interval '1 hour')::date, start_time = to_char(now() - interval '1 hour', 'HH24:MI'), end_date = (now() + interval '3 hours')::date, end_time = to_char(now() + interval '3 hours', 'HH24:MI') WHERE id = $1",
+        "UPDATE public.events SET start_date = (now() - interval '1 hour')::date, start_time = to_char(now() - interval '1 hour', 'HH24:MI')::time, end_date = (now() + interval '3 hours')::date, end_time = to_char(now() + interval '3 hours', 'HH24:MI')::time WHERE id = $1",
         [eventId],
     );
 
