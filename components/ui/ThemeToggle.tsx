@@ -12,6 +12,18 @@ type TransitionDocument = Document & {
 const ICON_TRANSITION_NAME = 'ev-theme-icon';
 /** Classe posée sur <html> pendant le changement : durée du fondu propre au changement de couleurs (app/globals.css). */
 const SWITCHING_CLASS = 'ev-theme-switching';
+/** Lot « Finitions » : classe du cercle qui s'étend depuis le bouton (View Transitions), quand l'appareil le permet. */
+const CIRCLE_CLASS = 'ev-theme-circle';
+
+/**
+ * Appareil assez puissant pour le cercle : au moins 4 cœurs, et au moins 4 Go de mémoire quand elle est connue
+ * (absente sur certains navigateurs : les cœurs suffisent alors). Sinon le fondu actuel reste utilisé.
+ */
+export function themeCircleCapable(nav: { hardwareConcurrency?: number; deviceMemory?: number }): boolean {
+  const cores = nav.hardwareConcurrency ?? 0;
+  const memory = nav.deviceMemory ?? 0;
+  return cores >= 4 && (memory === 0 || memory >= 4);
+}
 
 /**
  * Bouton « Mode d'affichage » de l'en-tête et du menu « Mon compte » (relecture des captures du run 50 : cible de
@@ -41,11 +53,28 @@ export const ThemeToggle: React.FC<{ className?: string }> = ({ className }) => 
     const root = document.documentElement;
     const icon = e.currentTarget.querySelector<HTMLElement>('[data-ev-theme-icon]');
     root.classList.add(SWITCHING_CLASS);
+    // Lot « Finitions » : la nouvelle couleur s'étend en cercle depuis le bouton, seulement si View Transitions
+    // est là (gardé ci-dessus), que « réduire les animations » est absent (idem) et que l'appareil est assez
+    // puissant ; sinon le fondu de 250 ms ci-dessous. L'éclipse de l'icône ne change pas.
+    const useCircle = themeCircleCapable(navigator);
+    if (useCircle) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      const r = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+      root.style.setProperty('--ev-theme-x', `${x}px`);
+      root.style.setProperty('--ev-theme-y', `${y}px`);
+      root.style.setProperty('--ev-theme-r', `${Math.ceil(r)}px`);
+      root.classList.add(CIRCLE_CLASS);
+    }
     if (icon) icon.style.viewTransitionName = ICON_TRANSITION_NAME;
     // toggleTheme pose la classe `dark` sur <html> sans attendre React (ThemeProvider, apply) : la mise à jour est synchrone
     const transition = doc.startViewTransition(() => toggleTheme());
     void transition.finished.finally(() => {
-      root.classList.remove(SWITCHING_CLASS);
+      root.classList.remove(SWITCHING_CLASS, CIRCLE_CLASS);
+      root.style.removeProperty('--ev-theme-x');
+      root.style.removeProperty('--ev-theme-y');
+      root.style.removeProperty('--ev-theme-r');
       if (icon) icon.style.viewTransitionName = '';
     });
   };

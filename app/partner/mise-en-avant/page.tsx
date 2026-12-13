@@ -20,6 +20,7 @@ export default function PartnerPromotionsPage() {
     const { data, error, loading, reload } = useServerData<PromotionPartnerBody>('/api/partner/promotions');
     const orders = data?.orders ?? [];
     const titles = new Map(orders.map((o) => [o.eventId, o.eventTitle]));
+    const salesByOrder = new Map((data?.salesReport ?? []).map((s) => [s.orderId, s]));
 
     return (
         <div className="mx-auto max-w-4xl space-y-8 py-6 pb-24">
@@ -75,6 +76,11 @@ export default function PartnerPromotionsPage() {
                                                 {o.extraDays > 0 && <> · dont {daysLabel(o.extraDays)} offert{o.extraDays > 1 ? 's' : ''}</>}
                                             </p>
                                             <Badge variant={o.tone} size="sm">{o.offered ? 'Offerte' : o.statusLabel}</Badge>
+                                            {salesByOrder.has(o.id) && (
+                                                <p className="text-sm tabular-nums text-muted-foreground">
+                                                    {`Pendant votre mise en avant : ${salesByOrder.get(o.id)!.ticketsDuring} billet${salesByOrder.get(o.id)!.ticketsDuring > 1 ? 's' : ''}, ${formatFcfa(salesByOrder.get(o.id)!.amountDuring)} de ventes. Sur la même durée avant : ${salesByOrder.get(o.id)!.ticketsBefore} billet${salesByOrder.get(o.id)!.ticketsBefore > 1 ? 's' : ''}, ${formatFcfa(salesByOrder.get(o.id)!.amountBefore)}.`}
+                                                </p>
+                                            )}
                                         </div>
                                         <div className="flex items-center gap-3">
                                             <span className="text-base font-bold tabular-nums text-foreground-strong">{o.offered ? 'Offerte' : formatFcfa(o.amount)}</span>

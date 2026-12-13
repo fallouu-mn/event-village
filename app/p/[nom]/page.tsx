@@ -99,12 +99,12 @@ const CHIP_LINK = 'ev-press inline-flex min-h-11 items-center rounded-full px-3 
 export default async function PartnerPublicPage(props: { params: Promise<{ nom: string }> }) {
     const { nom } = await props.params;
     const page = await pageOf(nom);
-    const { partner, events, halls, venues, reviews, photos, videos, flags } = page;
+    const { partner, events, halls, venues, reviews, venueReviews, photos, videos, flags } = page;
     const sections = [
         events.length > 0 && { id: 'evenements', label: 'Événements' },
         halls.length > 0 && { id: 'salles', label: 'Salles' },
         venues.length > 0 && { id: 'restaurant', label: 'Restaurant' },
-        reviews.count > 0 && { id: 'avis', label: 'Avis' },
+        (reviews.count > 0 || venueReviews.count > 0) && { id: 'avis', label: 'Avis' },
         photos.length + videos.length > 0 && { id: 'photos', label: videos.length > 0 && photos.length === 0 ? 'Vidéos' : 'Photos' },
     ].filter((s): s is { id: string; label: string } => !!s);
 
@@ -210,32 +210,82 @@ export default async function PartnerPublicPage(props: { params: Promise<{ nom: 
                 </Section>
             )}
 
-            {reviews.count > 0 && reviews.average !== null && (
+            {(reviews.count > 0 || venueReviews.count > 0) && (
                 <Section id="avis" title="Avis">
-                    <div className="flex items-center gap-4 rounded-xl border border-border bg-card p-4">
-                        <p className="text-4xl font-bold tabular-nums text-foreground-strong">{ratingText(reviews.average)}</p>
-                        <div className="space-y-1">
-                            <Stars rating={Math.round(reviews.average)} size={18} />
-                            <p className="text-sm tabular-nums text-muted-foreground">
-                                {reviews.count > 1 ? `${reviews.count} avis de clients venus à un événement` : '1 avis d’un client venu à un événement'}
-                            </p>
-                        </div>
-                    </div>
-                    <ul className="space-y-3">
-                        {reviews.latest.map((r) => (
-                            <li key={r.id} className="space-y-2 rounded-xl border border-border bg-card p-4">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <p className="font-semibold text-foreground-strong">{r.author}</p>
-                                    <Stars rating={r.rating} />
+                    {reviews.count > 0 && reviews.average !== null && (
+                        <>
+                            <div className="flex items-center gap-4 rounded-xl border border-border bg-card p-4">
+                                <p className="text-4xl font-bold tabular-nums text-foreground-strong">{ratingText(reviews.average)}</p>
+                                <div className="space-y-1">
+                                    <Stars rating={Math.round(reviews.average)} size={18} />
+                                    <p className="text-sm tabular-nums text-muted-foreground">
+                                        {reviews.count > 1 ? `${reviews.count} avis de clients venus à un événement` : '1 avis d’un client venu à un événement'}
+                                    </p>
                                 </div>
-                                {r.comment && <p className="whitespace-pre-line break-words text-base text-foreground">{r.comment}</p>}
-                                <p className="text-sm text-muted-foreground">
-                                    {r.eventTitle ? `${r.eventTitle} · ` : ''}
-                                    <time dateTime={r.createdAt}>{formatDate(r.createdAt)}</time>
-                                </p>
-                            </li>
-                        ))}
-                    </ul>
+                            </div>
+                            <ul className="space-y-3">
+                                {reviews.latest.map((r) => (
+                                    <li key={r.id} className="space-y-2 rounded-xl border border-border bg-card p-4">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <p className="font-semibold text-foreground-strong">{r.author}</p>
+                                            <Stars rating={r.rating} />
+                                        </div>
+                                        {r.comment && <p className="whitespace-pre-line break-words text-base text-foreground">{r.comment}</p>}
+                                        <p className="text-sm text-muted-foreground">
+                                            {r.eventTitle ? `${r.eventTitle} · ` : ''}
+                                            <time dateTime={r.createdAt}>{formatDate(r.createdAt)}</time>
+                                        </p>
+                                        {r.reply && (
+                                            <div className="space-y-1 rounded-lg bg-muted/60 p-3">
+                                                <p className="text-sm font-semibold text-foreground-strong">{`Réponse de ${partner.name}`}</p>
+                                                <p className="whitespace-pre-line break-words text-base text-foreground">{r.reply.body}</p>
+                                                <p className="text-sm text-muted-foreground">
+                                                    <time dateTime={r.reply.createdAt}>{formatDate(r.reply.createdAt)}</time>
+                                                </p>
+                                            </div>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        </>
+                    )}
+                    {venueReviews.count > 0 && venueReviews.average !== null && (
+                        <>
+                            <div className="flex items-center gap-4 rounded-xl border border-border bg-card p-4">
+                                <p className="text-4xl font-bold tabular-nums text-foreground-strong">{ratingText(venueReviews.average)}</p>
+                                <div className="space-y-1">
+                                    <Stars rating={Math.round(venueReviews.average)} size={18} />
+                                    <p className="text-sm tabular-nums text-muted-foreground">
+                                        {venueReviews.count > 1 ? `${venueReviews.count} avis de clients venus dans ses lieux` : '1 avis d’un client venu dans ses lieux'}
+                                    </p>
+                                </div>
+                            </div>
+                            <ul className="space-y-3">
+                                {venueReviews.latest.map((r) => (
+                                    <li key={r.id} className="space-y-2 rounded-xl border border-border bg-card p-4">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <p className="font-semibold text-foreground-strong">{r.author}</p>
+                                            <Stars rating={r.rating} />
+                                        </div>
+                                        {r.comment && <p className="whitespace-pre-line break-words text-base text-foreground">{r.comment}</p>}
+                                        <p className="text-sm text-muted-foreground">
+                                            {r.placeName ? `${r.placeName} · ` : ''}
+                                            <time dateTime={r.createdAt}>{formatDate(r.createdAt)}</time>
+                                        </p>
+                                        {r.reply && (
+                                            <div className="space-y-1 rounded-lg bg-muted/60 p-3">
+                                                <p className="text-sm font-semibold text-foreground-strong">{`Réponse de ${partner.name}`}</p>
+                                                <p className="whitespace-pre-line break-words text-base text-foreground">{r.reply.body}</p>
+                                                <p className="text-sm text-muted-foreground">
+                                                    <time dateTime={r.reply.createdAt}>{formatDate(r.reply.createdAt)}</time>
+                                                </p>
+                                            </div>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        </>
+                    )}
                 </Section>
             )}
 

@@ -16,6 +16,7 @@ import { publicVenue, type PublicVenue } from '@/lib/tables/queries';
 import { venueTakesOrders } from '@/lib/orders/menu.server';
 import { WEEKDAYS, dakarToday, fcfaText } from '@/lib/tables/views';
 import { reportHref } from '@/lib/legal/reports';
+import { VenueReviewsSection } from '@/components/venue-reviews/VenueReviewsSection';
 
 /**
  * Lot 11b (écrans du client) : fiche publique d'un établissement (publicVenue de lib/tables/queries, même lecture que
@@ -237,6 +238,8 @@ export default async function VenuePage({ params }: { params: Promise<{ id: stri
                             )}
                         </Section>
                     )}
+
+                    <VenueReviewsSection venueId={venue.id} partnerName={venue.partnerName} />
 
                     <Section title="Bon à savoir" id="etab-regles">
                         <ul className="space-y-4 rounded-2xl border border-border bg-card p-5">

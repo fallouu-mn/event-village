@@ -351,4 +351,8 @@ export const MANIFESTE_MIGRATIONS: Readonly<Record<string, string>> = {
     '20270220000003_l13g1_suppression_compte.sql': '4ebbb32fb78b2770179684eb0fa002dff0ebab40aef6fad355994696c2b61637',
     '20270220000004_l13g1_confidentialite_v11.sql': 'bafae7af87944a56d2bf6c80eb677001e4e6ff0ccea4a4a7df85f3beb07b5735',
     '20270220000005_l13g1_signalement_sms.sql': '06b1909f33a7be10ef3fce5f06d70cb13936f5f243bf62281d401f9ab1772ca4',
+    // Lot « Finitions » (avis de lieux, réponses, bilan de mise en avant, catégories, effet du thème ; fusion du 13/12/2026)
+    '20270224000001_lfin_avis_schema.sql': '65931e4f548444b2d3e55e5fc81f069600d51b15f78cb060a856234e56aa6758',
+    '20270224000002_lfin_avis_fonctions.sql': '326dda149959feb759a3c9f00eda44444779310c1268fb369ad78b24d2c70bac',
+    '20270224000003_lfin_bilan_mise_en_avant.sql': 'ce1561f67edb048a7273151735f244ea58534867d3c9d9032662c6f79e5c5525',
 };

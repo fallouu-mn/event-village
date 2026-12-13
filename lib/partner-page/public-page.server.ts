@@ -3,6 +3,7 @@ import { getFeatureFlags, type FeatureFlags } from '@/lib/features/flags';
 import { readPartnerCatalogEvents } from '@/lib/events/catalog-read.server';
 import type { CatalogEventDto } from '@/lib/events/catalog.server';
 import { invalidationSafeCache } from '@/lib/cache/invalidation-safe-cache.server';
+import { partnerReviewReplies, venueReviewsSummary, type VenueReviewReply, type VenueReviewsSummary } from '@/lib/venue-reviews/server';
 
 /**
  * Lot 13e (B.2, B.3) — page publique d'un prestataire, lue par le serveur (rôle de service).
@@ -15,7 +16,7 @@ import { invalidationSafeCache } from '@/lib/cache/invalidation-safe-cache.serve
 
 export interface PublicPartnerPhoto { id: string; url: string; caption: string | null }
 export interface PublicPartnerVideo { id: string; provider: string; url: string; ref: string; caption: string | null }
-export interface PublicPartnerReview { id: string; rating: number; comment: string | null; createdAt: string; author: string; eventTitle: string }
+export interface PublicPartnerReview { id: string; rating: number; comment: string | null; createdAt: string; author: string; eventTitle: string; reply: VenueReviewReply | null }
 export interface PublicPartnerHall { id: string; name: string; city: string | null; capacity: number; pricePerDay: number; photo: string | null }
 export interface PublicPartnerVenue { id: string; name: string; city: string | null; kind: string; photo: string | null; hours: Array<{ weekday: number; opensAt: string; closesAt: string }> }
 
@@ -28,6 +29,8 @@ export interface PublicPartnerPage {
     photos: PublicPartnerPhoto[];
     videos: PublicPartnerVideo[];
     reviews: { count: number; average: number | null; latest: PublicPartnerReview[] };
+    /** Lot « Finitions » : avis vérifiés des salles et établissements du prestataire (même cache 60 s que la page). */
+    venueReviews: VenueReviewsSummary;
     events: CatalogEventDto[];
     halls: PublicPartnerHall[];
     venues: PublicPartnerVenue[];
@@ -97,12 +100,16 @@ async function readPage(slug: string): Promise<PublicPartnerLookup> {
     const p = (core.partner ?? {}) as Row;
     const partnerId = String(p.id);
     const flags = await getFeatureFlags();
-    const [events, halls, venues] = await Promise.all([
+    const reviewsRow = (core.reviews ?? {}) as Row;
+    const latestRows = rows(reviewsRow.latest);
+    const [events, halls, venues, venueReviews, replies] = await Promise.all([
         readPartnerCatalogEvents(partnerId),
         flags.halls ? readHalls(partnerId) : Promise.resolve([]),
         flags.tables || flags.orders ? readVenues(partnerId) : Promise.resolve([]),
+        venueReviewsSummary({ partnerId, limit: 5 }),
+        partnerReviewReplies(latestRows.map((r) => String(r.id))),
     ]);
-    const reviews = (core.reviews ?? {}) as Row;
+    const reviews = reviewsRow;
     return {
         status: 'FOUND',
         page: {
@@ -117,11 +124,13 @@ async function readPage(slug: string): Promise<PublicPartnerLookup> {
             reviews: {
                 count: num(reviews.count),
                 average: reviews.average === null || reviews.average === undefined ? null : num(reviews.average),
-                latest: rows(reviews.latest).map((r) => ({
+                latest: latestRows.map((r) => ({
                     id: String(r.id), rating: num(r.rating), comment: str(r.comment), createdAt: String(r.created_at),
                     author: String(r.author ?? 'Client'), eventTitle: String(r.event_title ?? ''),
+                    reply: replies[String(r.id)] ?? null,
                 })),
             },
+            venueReviews,
             events, halls, venues,
             flags: { halls: flags.halls, tables: flags.tables, orders: flags.orders },
         },

@@ -263,7 +263,9 @@ const OPTIONAL_WITH_EMAIL = ['EVENT_SUSPENDED_HOLDER', 'EVENT_REACTIVATED_HOLDER
  */
 // Lot « theme/animation » (exception signalée au rapport) : rappels des favoris, petite étape de la règle du 27/11 (cloche et
 // notification du téléphone, ni SMS ni e-mail : consigne du lot)
-const G50_EXCLUDED = new Set(['NEW_ORDER', 'FAVORITE_TOMORROW', 'FAVORITE_FEW_LEFT']);
+// Lot « Finitions » (exception signalée au rapport) : invitation à donner un avis et réponse du prestataire,
+// cloche et notification du téléphone seulement, ni SMS ni e-mail (décisions 1 et 2 de Fallou)
+const G50_EXCLUDED = new Set(['NEW_ORDER', 'FAVORITE_TOMORROW', 'FAVORITE_FEW_LEFT', 'VENUE_REVIEW_INVITE', 'REVIEW_REPLY_RECEIVED']);
 
 /** Préférence posée par la route, comme l'écran (200 exigé). */
 async function setPreference(user: Buyer, topic: string, channel: string, enabled: boolean): Promise<void> {

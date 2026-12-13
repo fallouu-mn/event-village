@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireActiveSession, serverIsPartner } from '@/lib/auth/session';
-import { promotionPartnerBody } from '@/lib/promotions/mise-en-avant-view';
+import { promotionPartnerBody, promotionSalesReport } from '@/lib/promotions/mise-en-avant-view';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -32,6 +32,16 @@ export async function GET(request: NextRequest) {
             return NextResponse.json({ error: 'Profil organisateur introuvable.', code: 'PARTNER_NOT_FOUND' }, { status: 404 });
         }
         const body = promotionPartnerBody(v);
+        // Lot « Finitions » : bilan des mises en avant en cours ou terminées (lecture seule, même durée avant).
+        if (eventParam === null) {
+            try {
+                const { data: report, error: reportError } = await getServiceRoleClient().rpc('promotion_sales_report', { p: { user_id: user.id } });
+                if (reportError) console.error('[GET /api/partner/promotions] bilan :', reportError.message);
+                else body.salesReport = promotionSalesReport(report as Record<string, unknown> | null);
+            } catch (err) {
+                console.error('[GET /api/partner/promotions] bilan :', err instanceof Error ? err.message : String(err));
+            }
+        }
         if (eventParam !== null && body.event === null) {
             return NextResponse.json({ error: 'Événement introuvable.', code: 'EVENT_NOT_FOUND' }, { status: 404 });
         }

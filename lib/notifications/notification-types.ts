@@ -85,6 +85,9 @@ export const NOTIFICATION_TYPE_META: Readonly<Record<string, NotificationTypeMet
     // Lot « Avis », phase 2 : retrait demandé (accusé, A2), bienvenue après l'inscription (A10)
     WITHDRAWAL_REQUESTED: { label: 'Retrait demandé', category: 'payment' },
     WELCOME: { label: 'Bienvenue', category: 'account' },
+    // Lot « Finitions » : avis de lieu et réponse du prestataire
+    VENUE_REVIEW: { label: 'Votre avis', category: 'order' },
+    REVIEW_REPLY: { label: 'Réponse à votre avis', category: 'order' },
 };
 
 /** Catégorie connue (filtre `?category=` de GET /api/notifications, onglets de la page). */
