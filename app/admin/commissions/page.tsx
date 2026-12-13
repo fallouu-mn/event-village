@@ -104,16 +104,25 @@ export default function AdminCommissionsPage() {
     { key: 'referred', header: 'Filleul', render: (c) => c.referredName },
     { key: 'generation', header: 'Génération', render: (c) => `${c.generation} · ${c.type}` },
     { key: 'amount', header: 'Montant', align: 'right', render: (c) => <span className="font-semibold tabular-nums text-foreground-strong">{formatFcfaPrecise(c.amount)}</span> },
-    { key: 'status', header: 'Statut', render: (c) => STATUS_LABELS[c.status] ?? c.status },
+    {
+      key: 'status', header: 'Statut',
+      render: (c) => {
+        const statusLabel = STATUS_LABELS[c.status] ?? 'Statut inconnu';
+        return statusLabel;
+      },
+    },
   ];
 
-  const renderCard = (c: CommissionItem) => (
-    <div className="flex flex-col gap-1 text-sm">
-      <p className="font-semibold text-foreground-strong">{c.sponsorName} <span className="font-normal text-muted-foreground">· {c.sponsorPhone}</span></p>
-      <p className="text-muted-foreground">Pour {c.referredName} · {c.generation} · {formatDateTime(c.createdAt)}</p>
-      <p className="tabular-nums"><span className="font-semibold text-foreground-strong">{formatFcfaPrecise(c.amount)}</span> · {STATUS_LABELS[c.status] ?? c.status}</p>
-    </div>
-  );
+  const renderCard = (c: CommissionItem) => {
+    const statusLabel = STATUS_LABELS[c.status] ?? 'Statut inconnu';
+    return (
+      <div className="flex flex-col gap-1 text-sm">
+        <p className="font-semibold text-foreground-strong">{c.sponsorName} <span className="font-normal text-muted-foreground">· {c.sponsorPhone}</span></p>
+        <p className="text-muted-foreground">Pour {c.referredName} · {c.generation} · {formatDateTime(c.createdAt)}</p>
+        <p className="tabular-nums"><span className="font-semibold text-foreground-strong">{formatFcfaPrecise(c.amount)}</span> · {statusLabel}</p>
+      </div>
+    );
+  };
 
   return (
     <div className="flex flex-col gap-6 pb-16">

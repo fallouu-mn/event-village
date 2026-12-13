@@ -393,6 +393,7 @@ const EXPECTED: ExpectedType[] = [...lot9bisExpected(), ...lot9terExpected(), ..
     sync('OTP_PASSWORD_RESET'),
     sync('OTP_WITHDRAWAL'),
     sync('OTP_PHONE_CHANGE'), // lot 9, tâche 9.2
+    sync('OTP_ACCOUNT_DELETION'), // lot 13g-1 (migration 20270220000003) : code de suppression du compte
     // Lot « Légal A » (ajouts signalés au rapport) : remboursement non versé à 10 jours (Q9), signalement d'un contenu et
     // accusé de réception (G28)
     ess('ADMIN_REFUND_OVERDUE', [I, P, M], 'ADMIN', 'B', 'CASHOUT_ALERT', ['/admin/finance#remboursements-a-verser'], 'Remboursement en retard', 'refunds.manage'),
@@ -1198,6 +1199,11 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
                 `Event Village : argent à vérifier : 2 versements à reprendre, 1 incertain, 1 double paiement, 1 créance. ${U}/admin/finance`],
             ['ADMIN_MONEY_SMS', {resume_count: 0, uncertain_count: 3, duplicate_count: 0, debt_count: 0}, [],
                 `Event Village : argent à vérifier : 3 incertains. ${U}/admin/finance`],
+            // Lot 13g-1 (ajout signalé au rapport) : SMS groupé des signalements, compteur au singulier et au pluriel
+            ['ADMIN_CONTENT_REPORTED_SMS', {}, [],
+                `Event Village : 2 nouveaux signalements à traiter. ${U}/admin/signalements`],
+            ['ADMIN_CONTENT_REPORTED_SMS', {report_count: 1}, [],
+                `Event Village : 1 nouveau signalement à traiter. ${U}/admin/signalements`],
             ['ADMIN_REVIEW_SMS', {partner_count: 0, event_count: 0, product_count: 3}, ['company'],
                 `Event Village : 3 produit(s) attendent votre validation : ${U}/admin/dashboard`],
             ['ADMIN_REVIEW_SMS', {partner_count: 2, event_count: 0, product_count: 1}, ['company'],

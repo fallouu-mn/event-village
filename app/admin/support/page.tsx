@@ -152,18 +152,21 @@ export default function AdminSupportPage() {
                   <EmptyState icon={<Ticket size={28} />} title="Aucun billet" description="Ce compte n'a encore acheté aucun billet." />
                 ) : (
                   <ul className="flex flex-col gap-2">
-                    {result.tickets.map((t) => (
-                      <li key={t.id} className="rounded-xl border border-border bg-card p-4 text-sm">
-                        <p className="font-semibold text-foreground-strong">{t.eventTitle}</p>
-                        <p className="mt-0.5 text-muted-foreground">
-                          {[t.eventDate, t.eventCity, t.categoryName].filter(Boolean).join(' · ')}
-                        </p>
-                        <p className="mt-1 tabular-nums text-muted-foreground">
-                          Billet {t.ticketNumber || '—'} · {TICKET_STATUS_LABELS[t.status] ?? t.status} · acheté le {formatDateTime(t.createdAt)}
-                        </p>
-                        <p className="text-muted-foreground">{t.buyerName} · {t.buyerPhone}</p>
-                      </li>
-                    ))}
+                    {result.tickets.map((t) => {
+                      const statusLabel = TICKET_STATUS_LABELS[t.status] ?? 'Statut inconnu';
+                      return (
+                        <li key={t.id} className="rounded-xl border border-border bg-card p-4 text-sm">
+                          <p className="font-semibold text-foreground-strong">{t.eventTitle}</p>
+                          <p className="mt-0.5 text-muted-foreground">
+                            {[t.eventDate, t.eventCity, t.categoryName].filter(Boolean).join(' · ')}
+                          </p>
+                          <p className="mt-1 tabular-nums text-muted-foreground">
+                            Billet {t.ticketNumber || '—'} · {statusLabel} · acheté le {formatDateTime(t.createdAt)}
+                          </p>
+                          <p className="text-muted-foreground">{t.buyerName} · {t.buyerPhone}</p>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
                 {result.totalTickets > result.tickets.length && (

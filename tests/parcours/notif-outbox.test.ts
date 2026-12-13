@@ -259,6 +259,7 @@ const EXPECTED_REGISTRY: RegistryRow[] = [
     sync('OTP_PASSWORD_RESET'),
     sync('OTP_WITHDRAWAL'),
     sync('OTP_PHONE_CHANGE'), // lot 9, tâche 9.2 (migration 20261108000004)
+    sync('OTP_ACCOUNT_DELETION'), // lot 13g-1 (migration 20270220000003) : code de suppression du compte
     sync('OTP_AUTH_HOOK'),
     sync('CONTROLLER_INVITE'),
     // Lot 9 bis (T52, contrat 11.1 N1 à N26) : types nouveaux.

@@ -1163,7 +1163,7 @@ test('acte 8 [admin] : supervision et relance d’une notification, remboursemen
             .last();
         await expect(row.getByRole('button', { name: /^suspendre$/i }), 'aucune suspension d’une partenaire depuis la liste des comptes').toHaveCount(0);
         await row.getByRole('link', { name: /^voir la fiche partenaire$/i }).click();
-        await superadmin.waitForURL(/\/admin\/dashboard\?.*dossier=/);
+        await superadmin.waitForURL(/\/admin\/partners\?.*dossier=/);
         const dossier = superadmin.getByRole('dialog', { name: /^dossier du partenaire/i });
         await expect(dossier, 'fiche de P1 ouverte par le lien profond').toBeVisible({ timeout: 30_000 });
         await dossier.getByRole('button', { name: /^suspendre$/i }).click();
