@@ -77,7 +77,7 @@ export default function PartnerPromotionsPage() {
                                             </p>
                                             <Badge variant={o.tone} size="sm">{o.offered ? 'Offerte' : o.statusLabel}</Badge>
                                             {salesByOrder.has(o.id) && (
-                                                <p className="text-sm text-muted-foreground">
+                                                <p className="text-sm tabular-nums text-muted-foreground">
                                                     {`Pendant votre mise en avant : ${salesByOrder.get(o.id)!.ticketsDuring} billet${salesByOrder.get(o.id)!.ticketsDuring > 1 ? 's' : ''}, ${formatFcfa(salesByOrder.get(o.id)!.amountDuring)} de ventes. Sur la même durée avant : ${salesByOrder.get(o.id)!.ticketsBefore} billet${salesByOrder.get(o.id)!.ticketsBefore > 1 ? 's' : ''}, ${formatFcfa(salesByOrder.get(o.id)!.amountBefore)}.`}
                                                 </p>
                                             )}

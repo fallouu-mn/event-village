@@ -368,6 +368,9 @@ const EXPECTED_REGISTRY: RegistryRow[] = [
     opt('CAMPAIGN_PARTNER', 'PARTNER_NEWS', [I, S, M, P], 'CLIENT'),
     sync('OTP_ADMIN_PHONE'),
     sync('ORDER_HANDOVER_CODE'), // lot 12a (ajout signalé)
+    // Lot « Finitions » (migration 20270224000001, ajout signalé au rapport) : invitation à donner un avis et réponse du prestataire, cloche et push seulement
+    opt('VENUE_REVIEW_INVITE', 'AFTER_EVENT', [I, P], 'CLIENT'),
+    opt('REVIEW_REPLY_RECEIVED', 'AFTER_EVENT', [I, P], 'CLIENT'),
 ];
 
 const LOT6_TABLES = ['notification_outbox', 'notification_types', 'notification_preferences', 'push_subscriptions'] as const;

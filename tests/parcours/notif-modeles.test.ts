@@ -402,8 +402,8 @@ const EXPECTED: ExpectedType[] = [...lot9bisExpected(), ...lot9terExpected(), ..
     sync('OTP_AUTH_HOOK'),
     sync('CONTROLLER_INVITE'),
     // Lot « Finitions » : invitation à donner un avis et réponse du prestataire (cloche et push seulement)
-    ess('VENUE_REVIEW_INVITE', [I, P], 'CLIENT', 'B', 'VENUE_REVIEW', ['/avis-lieu/TABLE/:source'], 'Votre avis compte'),
-    ess('REVIEW_REPLY_RECEIVED', [I, P], 'CLIENT', 'B', 'REVIEW_REPLY', ['/tables/:venue'], 'Réponse à votre avis'),
+    opt('VENUE_REVIEW_INVITE', 'AFTER_EVENT', [I, P], 'CLIENT', 'VENUE_REVIEW', ['/avis-lieu/TABLE/:source'], 'Votre avis compte'),
+    opt('REVIEW_REPLY_RECEIVED', 'AFTER_EVENT', [I, P], 'CLIENT', 'REVIEW_REPLY', ['/tables/:venue'], 'Réponse à votre avis'),
 ];
 
 const EXPECTED_BY_TYPE = new Map(EXPECTED.map((e) => [e.type, e]));

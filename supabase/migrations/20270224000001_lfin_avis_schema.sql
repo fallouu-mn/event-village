@@ -70,8 +70,8 @@ COMMENT ON TABLE public.review_replies IS
     'Lot Finitions : réponse publique du prestataire à un avis (événement ou lieu), une seule par avis, modifiable 48 heures, masquable par l''administration.';
 
 -- ── Avis de notification : invitation à donner un avis et réponse à un avis (cloche et push seulement) ──
-INSERT INTO public.notification_types (type, family, topic, channels, audience, suspended_policy, sync_only, admin_permission)
+INSERT INTO public.notification_types (type, family, topic, channels, audience, suspended_policy, sync_only, admin_permission, night_policy)
 VALUES
-    ('VENUE_REVIEW_INVITE', 'ESSENTIAL', NULL, ARRAY['IN_APP', 'PUSH'], 'CLIENT', 'BLOCK', FALSE, NULL),
-    ('REVIEW_REPLY_RECEIVED', 'ESSENTIAL', NULL, ARRAY['IN_APP', 'PUSH'], 'CLIENT', 'BLOCK', FALSE, NULL)
+    ('VENUE_REVIEW_INVITE', 'OPTIONAL', 'AFTER_EVENT', ARRAY['IN_APP', 'PUSH'], 'CLIENT', 'BLOCK', FALSE, NULL, 'DEFER'),
+    ('REVIEW_REPLY_RECEIVED', 'OPTIONAL', 'AFTER_EVENT', ARRAY['IN_APP', 'PUSH'], 'CLIENT', 'BLOCK', FALSE, NULL, 'DEFER')
 ON CONFLICT (type) DO NOTHING;

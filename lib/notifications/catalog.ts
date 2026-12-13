@@ -3713,7 +3713,7 @@ const CATALOG = {
     EMAIL_VERIFICATION: defineSyncEmail('EMAIL_VERIFICATION', 'Vérification de l’adresse email'),
     // Lot « Finitions » : invitation à donner son avis après l'événement (cloche et push seulement, jamais de SMS ni d'e-mail).
     VENUE_REVIEW_INVITE: define('VENUE_REVIEW_INVITE', {
-        label: 'Donner votre avis', channels: ['IN_APP', 'PUSH'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', inAppType: 'VENUE_REVIEW',
+        label: 'Donner votre avis', family: 'OPTIONAL', topic: 'AFTER_EVENT', channels: ['IN_APP', 'PUSH'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', inAppType: 'VENUE_REVIEW',
         link: (d) => `/avis-lieu/${text(d, 'source_kind')}/${ident(d, 'source_id')}`,
         inApp: (d) => ({
             title: 'Votre avis compte',
@@ -3723,7 +3723,7 @@ const CATALOG = {
     }),
     // Lot « Finitions » : le prestataire a répondu à l'avis du client (cloche et push seulement).
     REVIEW_REPLY_RECEIVED: define('REVIEW_REPLY_RECEIVED', {
-        label: 'Réponse à votre avis', channels: ['IN_APP', 'PUSH'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', inAppType: 'REVIEW_REPLY',
+        label: 'Réponse à votre avis', family: 'OPTIONAL', topic: 'AFTER_EVENT', channels: ['IN_APP', 'PUSH'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', inAppType: 'REVIEW_REPLY',
         link: (d) => {
             const kind = optText(d, 'kind');
             if (kind === 'SALLE' && optText(d, 'hall_id')) return `/halls/${ident(d, 'hall_id')}`;

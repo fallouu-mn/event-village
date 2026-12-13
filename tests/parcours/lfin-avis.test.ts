@@ -297,32 +297,40 @@ describe('F. bilan de mise en avant, au franc près', () => {
         }).select('id').single();
         assert.equal(orderErr, null, `mise en avant : ${orderErr?.message}`);
 
+        const ticketIds: string[] = [];
         const ticket = async (dayOffset: number, price: number, status = 'VALIDE', channel: string = 'ONLINE'): Promise<void> => {
             const at = new Date(Date.now() + dayOffset * 86_400_000);
-            const { error } = await service.from('tickets').insert({
+            const { data, error } = await service.from('tickets').insert({
                 event_id: ev.eventId, category_id: categoryId, user_id: client.userId,
                 ticket_number: `LFIN-${randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase()}`,
                 qr_code: `EV-LFIN-${randomUUID().replace(/-/g, '')}`,
                 price, status, sale_channel: channel, created_at: at.toISOString(),
-            });
+            }).select('id').single();
             assert.equal(error, null, `billet : ${error?.message}`);
+            ticketIds.push(String(data!.id));
         };
-        await ticket(-10, 1000);
-        await ticket(-9, 2500);
-        await ticket(-9, 9999, 'REMBOURSE'); // remboursé : exclu
-        await ticket(-8, 7777, 'VALIDE', 'INVITATION'); // invitation : exclue des ventes
-        await ticket(-12, 1000);
-        await ticket(-20, 5000); // hors des deux périodes
+        try {
+            await ticket(-10, 1000);
+            await ticket(-9, 2500);
+            await ticket(-9, 9999, 'REMBOURSE'); // remboursé : exclu
+            await ticket(-8, 7777, 'VALIDE', 'INVITATION'); // invitation : exclue des ventes
+            await ticket(-12, 1000);
+            await ticket(-20, 5000); // hors des deux périodes
 
-        const report = await rpc('promotion_sales_report', { user_id: owner.userId });
-        assert.equal(report.ok, true, JSON.stringify(report));
-        const item = (report.items as Row[]).find((x) => x.order_id === String(order!.id));
-        assert.ok(item, `bilan de la commande présent : ${JSON.stringify(report.items)}`);
-        assert.deepEqual(
-            [item.tickets_during, Number(item.amount_during), item.tickets_before, Number(item.amount_before)],
-            [2, 3500, 1, 1000],
-            JSON.stringify(item),
-        );
+            const report = await rpc('promotion_sales_report', { user_id: owner.userId });
+            assert.equal(report.ok, true, JSON.stringify(report));
+            const item = (report.items as Row[]).find((x) => x.order_id === String(order!.id));
+            assert.ok(item, `bilan de la commande présent : ${JSON.stringify(report.items)}`);
+            assert.deepEqual(
+                [item.tickets_during, Number(item.amount_during), item.tickets_before, Number(item.amount_before)],
+                [2, 3500, 1, 1000],
+                JSON.stringify(item),
+            );
+        } finally {
+            // Billets sans paiement : retirés avant la fin de la suite, sinon les invariants des suites suivantes du même lot les verraient.
+            if (ticketIds.length > 0) await service.from('tickets').delete().in('id', ticketIds);
+            await service.from('promotion_orders').delete().eq('id', String(order!.id));
+        }
 
         const stranger = await rpc('promotion_sales_report', { user_id: autre.userId });
         assert.equal(stranger.ok, false, 'un compte sans fiche partenaire ne reçoit aucun bilan');

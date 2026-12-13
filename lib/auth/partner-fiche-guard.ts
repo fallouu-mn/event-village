@@ -128,6 +128,8 @@ export function partnerEventWrite(method: string, pathname: string): boolean {
         // Lot 13e : une fiche SUSPENDU ne modifie plus sa page publique (nom court, informations, photos, vidéos), qui ne
         // s'affiche plus (404) ; la base refuse aussi l'ajout de photos et de vidéos (partner_media_add)
         || path === '/api/partner/page' || path.startsWith('/api/partner/page/')
+        // Lot « Finitions » : une fiche SUSPENDU ne répond plus aux avis (page publique fermée ; la base exige VALIDE : review_reply_submit)
+        || path === '/api/partner/reviews' || path.startsWith('/api/partner/reviews/')
         // Lot 12a : commandes, produits, livreurs et réglages de vente d'un établissement (fiche SUSPENDU = lecture seule ;
         // les fonctions en base refusent aussi : order_partner_action, order_venue_settings_set, order_courier_*)
         || isOrderServiceWrite(path);
@@ -189,7 +191,7 @@ export async function partnerFicheRefusal(user: { id: string; roles: readonly st
     if (read.status === 'SUSPENDU' && partnerEventWrite(method, pathname) && !OWN_SUSPENDED_CHECK.includes(routeKey(method, pathname))) {
         const text = pathname.startsWith('/api/partner/halls') ? PARTNER_SUSPENDED_HALLS_TEXT
             : pathname.startsWith('/api/partner/venues') || pathname.startsWith('/api/partner/tables') ? PARTNER_SUSPENDED_TABLES_TEXT
-                : pathname.startsWith('/api/partner/page') ? PARTNER_SUSPENDED_PAGE_TEXT
+                : pathname.startsWith('/api/partner/page') || pathname.startsWith('/api/partner/reviews') ? PARTNER_SUSPENDED_PAGE_TEXT
                     : PARTNER_SUSPENDED_TEXT;
         return partnerSuspendedResponse(text);
     }
