@@ -26,8 +26,8 @@ const ENTRIES = Object.entries(NOTIFICATION_CATALOG as unknown as Record<string,
 
 /** Types dont le lien ne porte pas d'identifiant alors que l'avis en a un : raison de chacun (tableau du rapport, § 4). */
 const SANS_OBJET: Record<string, string> = {
-    TRANSFER_CANCELLED: 'transfert retiré par l’expéditeur : plus rien à ouvrir, onglet « Reçus »',
-    TRANSFER_REVOKED: 'transfert retiré : plus rien à ouvrir, onglet « Reçus »',
+    TRANSFER_CANCELLED: 'transfert retiré par l’expéditeur : plus rien à ouvrir, onglet « Billets reçus »',
+    TRANSFER_REVOKED: 'transfert retiré : plus rien à ouvrir, onglet « Billets reçus »',
     TRANSFER_CLAIMED_SENDER: 'le billet a quitté le compte de l’expéditeur : billets restants',
     PARTNER_REGISTERED_ACK: 'l’objet est le compte partenaire lui-même : son tableau de bord',
     PARTNER_VALIDATED: 'l’objet est le compte partenaire lui-même : son tableau de bord',
@@ -36,7 +36,7 @@ const SANS_OBJET: Record<string, string> = {
     PARTNER_REACTIVATED: 'l’objet est le compte partenaire lui-même : son tableau de bord',
     TRIAL_STARTED: 'l’objet est le compte partenaire lui-même : son tableau de bord',
     SUBSCRIPTION_ACTIVATED: 'l’objet est l’abonnement du compte : sa page',
-    PAYMENT_SUCCESS: 'paiement d’une commande : pages de commande du lot 12b (service fermé), liste des commandes',
+    // Lot UX-A : PAYMENT_SUCCESS n’est plus en exception — sans cible propre, son lien est la page du paiement (avec son identifiant).
     CONTROLLER_ASSIGNED: 'le scanner ouvre lui-même l’événement du poste affecté',
     // Lot 13f-1 (ajout signalé au rapport) : une campagne n'a pas de page pour la personne qui la reçoit ; la cloche garde le message
     CAMPAIGN_EV: 'message de campagne : aucune page propre au destinataire, la cloche garde le message',
@@ -48,7 +48,7 @@ const SANS_OBJET: Record<string, string> = {
     CONTROLLER_EVENT_CHANGED: 'le scanner ouvre lui-même l’événement du poste affecté',
     CONTROLLER_EVENT_STATUS: 'le scanner ouvre lui-même l’événement du poste affecté',
     ORDER_COURIER_CANCELLED: 'course retirée au livreur : plus rien à ouvrir (pages du lot 12b)',
-    ADMIN_PERMISSIONS_CHANGED: 'l’objet est la page « Mes droits » de l’administrateur',
+    ADMIN_PERMISSIONS_CHANGED: 'l’objet est la page « Mes permissions » de l’administrateur',
     ADMIN_PERMISSIONS_ALERT: 'liste des administrateurs (aucune fiche par compte ; après-lancement)',
     ADMIN_REFUND_TO_RETRY: 'file « Versements à reprendre » des finances (aucune fiche par versement ; après-lancement)',
     ADMIN_DUPLICATE_PAYMENT: 'file « Remboursements à verser » (aucune fiche par paiement ; après-lancement)',

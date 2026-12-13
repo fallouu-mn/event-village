@@ -340,7 +340,7 @@ export default function AdminUsersManagementPage() {
       // Fenêtre « mot de passe et code » fermée sans valider : droits inchangés
       if (saved === null) return;
 
-      toast.success(`Droits de ${selectedAdmin.first_name} ${selectedAdmin.last_name} enregistrés. Effet immédiat : il voit ses nouveaux écrans en rechargeant la page.`);
+      toast.success(`Permissions de ${selectedAdmin.first_name} ${selectedAdmin.last_name} enregistrées. Effet immédiat : il voit ses nouveaux écrans en rechargeant la page.`);
       setIsPermModalOpen(false);
     } catch (err: unknown) {
       toast.error(errorMessage(err, 'Échec de l’enregistrement des permissions.'));
@@ -389,7 +389,7 @@ export default function AdminUsersManagementPage() {
     <div className="flex flex-col gap-6 pb-16">
       <PageHeader
         title="Comptes et administrateurs"
-        description="Créez un compte, donnez ses droits à un administrateur, suspendez ou supprimez un compte."
+        description="Créez un compte, donnez ses permissions à un administrateur, suspendez ou supprimez un compte."
         back={{ href: '/admin/dashboard', label: 'Accueil de l’administration' }}
         actions={(
           <>
@@ -692,22 +692,22 @@ export default function AdminUsersManagementPage() {
         <Modal
           isOpen={isPermModalOpen}
           onClose={() => setIsPermModalOpen(false)}
-          title={`Droits de ${selectedAdmin.first_name} ${selectedAdmin.last_name}`}
+          title={`Permissions de ${selectedAdmin.first_name} ${selectedAdmin.last_name}`}
           subtitle="Effet immédiat ; la personne voit ses nouveaux écrans en rechargeant la page. Elle n’est pas prévenue."
           icon={<Key size={20} />}
           maxWidth="lg"
         >
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Partez d’un profil prêt, puis ajustez les cases. Un droit qui modifie amène toujours le droit de voir.
+              Partez d’un profil prêt, puis ajustez les cases. Une permission qui modifie amène toujours la permission de voir.
             </p>
 
             {permsState === 'loading' && (
               <p role="status" className="py-6 text-center text-sm text-muted-foreground">Chargement…</p>
             )}
             {permsState === 'error' && (
-              <StatusBanner tone="danger" announce="alert" title="Droits illisibles">
-                Droits illisibles : fermez et rouvrez.
+              <StatusBanner tone="danger" announce="alert" title="Permissions illisibles">
+                Permissions illisibles : fermez et rouvrez.
               </StatusBanner>
             )}
             {permsState === 'ready' && (
@@ -726,7 +726,7 @@ export default function AdminUsersManagementPage() {
                   </Button>
                 ))}
                 <Button type="button" variant="ghost" size="sm" onClick={() => setAdminPermissions([])}>
-                  Aucun droit
+                  Aucune permission
                 </Button>
               </div>
               <div className="max-h-[50vh] space-y-4 overflow-y-auto pr-1">
@@ -770,7 +770,7 @@ export default function AdminUsersManagementPage() {
                 disabled={permsState !== 'ready'}
                 leftIcon={<ShieldCheck size={16} aria-hidden="true" />}
               >
-                Enregistrer les droits
+                Enregistrer les permissions
               </Button>
             </div>
           </div>

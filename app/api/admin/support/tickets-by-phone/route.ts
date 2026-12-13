@@ -4,6 +4,7 @@ import { verifyAdminAuth } from '@/lib/admin/admin-auth';
 import { AdminService } from '@/lib/admin/admin.service';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { maskPhone, normalizePayerPhone } from '@/lib/payments/payer-phone';
+import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
 import { supportPersonDisplay } from '@/lib/admin/support-money';
 
 export const dynamic = 'force-dynamic';
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest) {
 
     const digits = normalizePayerPhone(req.nextUrl.searchParams.get('phone') ?? '');
     if (!digits) {
-        return NextResponse.json({ error: 'Numéro mobile sénégalais attendu (9 chiffres).', code: 'INVALID_PHONE' }, { status: 400, headers: NO_STORE });
+        return NextResponse.json({ error: INVALID_SN_PHONE_MESSAGE, code: 'INVALID_PHONE' }, { status: 400, headers: NO_STORE });
     }
 
     try {

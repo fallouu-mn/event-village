@@ -142,7 +142,7 @@ describe('R37 — un client existant invité comme contrôleur doit accepter lui
         await dispatchAt(new Date(), { ids: [sms[0].id] });
         const sent = smsTo(client.phoneE164, mark).map((m) => m.message);
         assert.equal(sent.length, 1, `SMS remis : ${JSON.stringify(sent)}`);
-        assert.match(sent[0], /^Event Village : .+ vous invite à scanner les billets de .+\. Répondez sur /, `texte (11.1 N12) : ${sent[0]}`);
+        assert.match(sent[0], /^Event Village : invitation à scanner .+ le .+\. Avant le .+ : /, `texte (11.1 N12 ; lot UX-A : date et limite dans le SMS) : ${sent[0]}`);
         assert.ok(sent[0].endsWith(`${appUrl}/invitations`), `lien vers /invitations : ${sent[0]}`);
         assert.ok(sent[0].length <= 160, `un segment GSM-7 : ${sent[0].length} caractères`);
 

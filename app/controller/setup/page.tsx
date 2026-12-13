@@ -13,6 +13,7 @@ import { cn } from '@/components/ui/cn';
 import { OtpInput } from '@/components/auth/OtpInput';
 import { loadBrowserClient } from '@/lib/supabase/browser';
 import { normalizePhoneNumber } from '@/lib/validations/auth';
+import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
 import { obviousPasswordReason, PASSWORD_CRITERIA_LABELS, PASSWORD_HINT, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/auth/password-rules';
 
 /**
@@ -108,7 +109,7 @@ export default function ControllerSetupPage({ searchParams: searchParamsPromise 
         setError(null);
         const normalizedPhone = normalizePhoneNumber(phone.trim());
         if (!normalizedPhone) {
-            setError('Indiquez le numéro qui a reçu l’invitation.');
+            setError(INVALID_SN_PHONE_MESSAGE);
             return;
         }
         if (otp.length !== 6) {

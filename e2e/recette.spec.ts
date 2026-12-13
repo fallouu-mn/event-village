@@ -444,7 +444,7 @@ test('acte 2 [partenaire] [admin] : inscription avec pièces, validation, E1 et 
         await partner.getByLabel(/heure de fin/i).fill(e.time);
         await partner.getByLabel(/^lieu/i).fill('Corniche de Ngor');
         await partner.getByLabel(/^ville/i).selectOption({ label: 'Dakar' });
-        await partner.getByLabel(/capacité/i).fill('100');
+        await partner.getByLabel(/jauge/i).fill('100'); // lot UX-A : « Jauge » (glossaire)
         const upload = partner.waitForResponse((res) => res.url().includes('/api/partner/upload') && res.request().method() === 'POST');
         await partner.getByLabel(/affiche/i).setInputFiles({ name: 'affiche-recette.png', mimeType: 'image/png', buffer: await posterPng(partner, 'Nuit de Ngor', `${s.date} · ${s.time}`) });
         expect((await upload).ok(), 'téléversement de l’affiche').toBe(true);
@@ -855,8 +855,8 @@ test('acte 6 [partenaire] : pilotage, rapport de clôture, export, retrait, remb
         await expect(kpi(partner.getByRole('tabpanel'), /^caisses clôturées/i)).toContainText(/(^|\D)1(\D|$)/);
         // Lot 9 bis (R50, B66) : ventes par canal comptées par le serveur ; au guichet, le billet « Sur place » de l'acte 5
         await openTab(partner, /^ventes/i);
-        await expect(partner.getByRole('heading', { name: /^par canal$/i }), 'section « Par canal »').toBeVisible();
-        const counter = partner.getByRole('table', { name: /^ventes par canal$/i }).getByRole('row').filter({ hasText: /^\s*au guichet/i });
+        await expect(partner.getByRole('heading', { name: /^par origine$/i }), 'section « Par origine »').toBeVisible(); // lot UX-A : origine (glossaire)
+        const counter = partner.getByRole('table', { name: /^ventes par origine$/i }).getByRole('row').filter({ hasText: /^\s*au guichet/i });
         await expect(counter, 'ligne « Au guichet » : 1 billet, 5 000 F CFA').toContainText(/au guichet\s+1\s+5\s000\sF\sCFA/i, { useInnerText: true });
     });
 
@@ -1388,7 +1388,7 @@ test('acte 10 [partenaire] [contrôleur] [client] : grande soirée, deux zones, 
         await quantity.fill('2'); // brouillon rendu à sa valeur : la page se quitte sans garde
 
         await partner.goto(editUrl);
-        const capacity = partner.getByLabel(/^capacité totale/i);
+        const capacity = partner.getByLabel(/^jauge/i); // lot UX-A : « Jauge » (glossaire)
         await expect(capacity, 'jauge lue').toHaveValue('27');
         await capacity.fill('29');
         await expectRoute(partner, 'PUT', `/api/partner/events/${eventId}`, () => partner.getByRole('button', { name: /^enregistrer les modifications$/i }).click(), 200, 'jauge portée à 29');

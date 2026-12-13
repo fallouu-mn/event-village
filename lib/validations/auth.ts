@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { obviousPasswordReason, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PASSWORD_TOO_COMMON, PASSWORD_TOO_LONG, PASSWORD_TOO_SHORT } from '@/lib/auth/password-rules';
 import { TECHNICAL_EMAIL_RE } from '@/lib/notifications/channels';
+import { INVALID_SN_PHONE_MESSAGE } from './phone-message';
+
+export { INVALID_SN_PHONE_MESSAGE };
 
 /** Lot 9 bis (B100) : refus d'une adresse du domaine technique, à l'inscription comme au profil. */
 export const RESERVED_EMAIL_MESSAGE = 'Cette adresse est réservée. Saisissez votre propre adresse email.';
-
-/** Lot 9 bis (R76, glossaire) : un seul texte pour un numéro invalide, importé par les écrans et les routes. */
-export const INVALID_SN_PHONE_MESSAGE = 'Numéro de mobile sénégalais invalide. Exemple : 77 123 45 67.';
 
 /**
  * Normalise un numéro de téléphone sénégalais vers le format E.164 (+221XXXXXXXXX)

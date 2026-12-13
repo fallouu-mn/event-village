@@ -149,11 +149,18 @@ describe('R73 — envois synchrones : préfixe « Event Village : », GSM-7 de b
     });
 
     test('codes de vérification (M11 à M14) et de réinitialisation (M15) : textes exacts de la section 11', () => {
-        for (const type of ['OTP_LOGIN', 'OTP_REGISTER', 'OTP_PHONE_CHANGE', 'OTP_AUTH_HOOK'] as const) {
+        // Lot UX-A (§4.2) : chaque usage a son texte (connexion, inscription, changement de numéro, confirmation du hook).
+        const otps = [
+            ['OTP_LOGIN', 'de connexion', 96],
+            ['OTP_REGISTER', "d'inscription", 97],
+            ['OTP_PHONE_CHANGE', 'pour changer de numéro', 106],
+            ['OTP_AUTH_HOOK', 'de confirmation', 99],
+        ] as const;
+        for (const [type, usage, length] of otps) {
             const text = renderSyncSms(type, { code: CODE });
             // Lot 9 quinquies (C1 : AUTH-10, modification signalée) : « Ne le donnez à personne. »
-            assert.equal(text, `Event Village : votre code est ${CODE}. Ne le donnez à personne. Valable 10 minutes.`, `${type} (M11 à M14, C1)`);
-            assert.deepEqual(measure(text), { encoding: 'GSM7', length: 83, segments: 1 }, `${type} : 83 septets`);
+            assert.equal(text, `Event Village : votre code ${usage} est ${CODE}. Ne le donnez à personne. Valable 10 minutes.`, `${type} (M11 à M14, C1 ; texte dédié lot UX-A)`);
+            assert.deepEqual(measure(text), { encoding: 'GSM7', length, segments: 1 }, `${type} : ${length} septets`);
         }
         const reset = renderSyncSms('OTP_PASSWORD_RESET', { code: CODE });
         assert.equal(reset, `Event Village : votre code de réinitialisation est ${CODE}. Ne le donnez à personne. Valable 10 minutes.`, 'OTP_PASSWORD_RESET (M15, C1)');

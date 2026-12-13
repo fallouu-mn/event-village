@@ -46,8 +46,8 @@ type RoleCard = 'CLIENT' | 'CONTROLEUR' | 'ADMIN' | 'SUPERADMIN';
 const CARDS: ReadonlyArray<{ role: RoleCard; label: string; sentence: string }> = [
     { role: 'CLIENT', label: 'Client', sentence: 'Achète des billets, sans accès professionnel.' },
     { role: 'CONTROLEUR', label: 'Contrôleur', sentence: 'Scanne les billets des événements où un partenaire l’affecte.' },
-    { role: 'ADMIN', label: 'Administrateur', sentence: 'Agit selon les droits que vous lui donnez.' },
-    { role: 'SUPERADMIN', label: 'Super-administrateur', sentence: 'Tous les droits, dont les réglages et la création d’administrateurs.' },
+    { role: 'ADMIN', label: 'Administrateur', sentence: 'Agit selon les permissions que vous lui donnez.' },
+    { role: 'SUPERADMIN', label: 'Super-administrateur', sentence: 'Toutes les permissions, dont les réglages et la création d’administrateurs.' },
 ];
 
 export function roleLevelOf(role: string): RoleLevel {
@@ -78,13 +78,13 @@ function isPromotion(from: RoleLevel, card: RoleCard): boolean {
  */
 export function roleChangeEffect(from: RoleLevel, to: RoleLevel, self: boolean): string {
     if (from === 'CLIENT' && to === 'ADMIN') {
-        return 'Il ouvre l’administration sans aucun droit : vous lui donnez ses droits juste après. S’il contrôle des entrées, il quitte les équipes de contrôle (vous le confirmerez). Personne n’est prévenu.';
+        return 'Il ouvre l’administration sans aucune permission : vous lui donnez ses permissions juste après. S’il contrôle des entrées, il quitte les équipes de contrôle (vous le confirmerez). Personne n’est prévenu.';
     }
     if (from === 'ADMIN' && to === 'CLIENT') {
-        return 'Il perd l’administration : ses droits sont retirés et il est déconnecté de tous ses appareils. Personne n’est prévenu.';
+        return 'Il perd l’administration : ses permissions sont retirées et il est déconnecté de tous ses appareils. Personne n’est prévenu.';
     }
     if (from === 'ADMIN' && to === 'SUPERADMIN') {
-        return 'Il aura tous les droits, dont les réglages et les rôles. Chaque super-administrateur reçoit un SMS d’alerte.';
+        return 'Il aura toutes les permissions, dont les réglages et les rôles. Chaque super-administrateur reçoit un SMS d’alerte.';
     }
     return self
         ? 'Vous gardez l’administration sans aucun droit, vous êtes déconnecté de tous vos appareils et vos codes de secours sont annulés. Personne n’est prévenu.'

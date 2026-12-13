@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { zodTypeErrors } from '@/lib/validations/zod-messages';
 import { toSenegaleseE164 } from './auth';
+import { INVALID_SN_PHONE_MESSAGE } from './phone-message';
 import { contactInfoMessage, hasContactInfo } from '@/lib/validations/contact-info';
 
 /**
@@ -38,7 +39,7 @@ const GuestNameSchema = z.string(zodTypeErrors({ required: 'Nom de l’invité m
     .transform((name) => (name === '' ? null : name))
     .nullable();
 
-const PhonesSchema = z.array(z.string(zodTypeErrors({ invalid: 'Numéro de téléphone invalide.' })), zodTypeErrors({ required: PHONES_REQUIRED, invalid: PHONES_REQUIRED }))
+const PhonesSchema = z.array(z.string(zodTypeErrors({ invalid: INVALID_SN_PHONE_MESSAGE })), zodTypeErrors({ required: PHONES_REQUIRED, invalid: PHONES_REQUIRED }))
     .min(1, PHONES_REQUIRED)
     .max(MAX_INVITATION_PHONES, `${MAX_INVITATION_PHONES} numéros au plus par envoi.`)
     .transform((phones, ctx) => {
@@ -46,7 +47,7 @@ const PhonesSchema = z.array(z.string(zodTypeErrors({ invalid: 'Numéro de tél�
         for (let index = 0; index < phones.length; index += 1) {
             const phone = toSenegaleseE164(phones[index]);
             if (!phone) {
-                ctx.addIssue({ code: z.ZodIssueCode.custom, path: [index], message: 'Numéro de téléphone sénégalais invalide.' });
+                ctx.addIssue({ code: z.ZodIssueCode.custom, path: [index], message: INVALID_SN_PHONE_MESSAGE });
                 return z.NEVER;
             }
             if (normalized.includes(phone)) {

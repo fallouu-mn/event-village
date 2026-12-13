@@ -104,7 +104,7 @@ export const toastMessages = {
   finance: {
     withdrawalSuccess: (amount?: number) =>
       amount
-        ? `Votre demande de retrait de ${amount.toLocaleString('fr-FR')} FCFA a été transmise à notre service financier.`
+        ? `Votre demande de retrait de ${amount.toLocaleString('fr-FR')} F CFA a été transmise à notre service financier.`
         : 'Votre demande de retrait a été transmise avec succès à notre service financier.',
     withdrawalError: 'Votre demande de retrait n\'a pas pu être traitée. Veuillez vérifier votre solde disponible.',
     loadError: 'Impossible d\'actualiser vos données financières.',

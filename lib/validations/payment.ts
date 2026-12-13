@@ -59,11 +59,11 @@ export type SamirPayWebhookInput = z.infer<typeof SamirPayWebhookSchema>;
 
 /**
  * Schéma de validation d'une demande de retrait (Cashout) vers Wave / Orange Money.
- * Seuil minimum : 5 000 FCFA conformément au Cahier des Charges V3.0.
+ * Seuil minimum : 5 000 F CFA conformément au Cahier des Charges V3.0.
  */
 export const RequestWithdrawalSchema = z.object({
     amount: z.number(zodTypeErrors({ required: 'Le montant du retrait est requis.', invalid: 'Le montant doit être un nombre.' })).min(5000, {
-        message: 'Le montant minimum de retrait est de 5 000 FCFA.',
+        message: 'Le montant minimum de retrait est de 5 000 F CFA.',
     }),
     operatorName: z.enum(['WAVE', 'ORANGE_MONEY'], zodTypeErrors({ required: 'Choisissez Wave ou Orange Money.', invalid: 'Choisissez Wave ou Orange Money.' })),
     phoneNumber: z.string().min(8, {

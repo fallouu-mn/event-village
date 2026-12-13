@@ -202,7 +202,7 @@ export const TODO_SPECS: Record<CardKey, Spec> = {
 };
 
 export const NOTHING_URGENT = 'Rien à faire pour le moment.';
-export const NO_RIGHTS_YET = 'Vous n’avez encore aucun droit : demandez-les au super-administrateur.';
+export const NO_RIGHTS_YET = 'Vous n’avez encore aucune permission : demandez-la au super-administrateur.';
 
 /**
  * Finition 3b (E-29) — « À faire aujourd'hui », en tête de l'accueil de l'administration : une carte par ligne à traiter
@@ -259,7 +259,7 @@ export function TodoToday({ hasAnyRight, isSuperadmin, signal = 0 }: { hasAnyRig
             {phase === 'ready' && allowed.length === 0 && (
                 <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
                     <p className="text-sm text-foreground-strong">{hasAnyRight ? 'Aucune des files à traiter ne vous est ouverte.' : NO_RIGHTS_YET}</p>
-                    <LinkButton href="/admin/mes-droits" variant="secondary" size="sm" rightIcon={<ArrowRight size={16} />}>Voir mes droits</LinkButton>
+                    <LinkButton href="/admin/mes-droits" variant="secondary" size="sm" rightIcon={<ArrowRight size={16} />}>Voir mes permissions</LinkButton>
                 </div>
             )}
             {phase === 'ready' && allowed.length > 0 && (
@@ -296,8 +296,8 @@ export function TodoToday({ hasAnyRight, isSuperadmin, signal = 0 }: { hasAnyRig
                     {/* Lot 13g-1 : les lignes à jour ne sont plus listées (plus de lignes à zéro affichées). */}
                     {reply?.partial && !isSuperadmin && (
                         <p className="text-sm text-muted-foreground">
-                            Vous ne voyez que ce que vos droits vous permettent de traiter.{' '}
-                            <Link href="/admin/mes-droits" className="inline-flex min-h-11 items-center font-semibold text-primary-text underline-offset-2 hover:underline">Voir mes droits</Link>
+                            Vous ne voyez que ce que vos permissions vous permettent de traiter.{' '}
+                            <Link href="/admin/mes-droits" className="inline-flex min-h-11 items-center font-semibold text-primary-text underline-offset-2 hover:underline">Voir mes permissions</Link>
                         </p>
                     )}
                 </>

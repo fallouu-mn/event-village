@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { phoneStorageForms, toSenegaleseE164 } from '@/lib/validations/auth';
+import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
 import { ServerPasswordSchema } from '@/lib/auth/password-policy.server'; // lot 9 quinquies (A7)
 import { grantAuthWritePermit } from '@/lib/auth/auth-permits';
 import { CONTROLLER_ACTIVATION_KEY, isControllerActivationPending } from '@/lib/auth/controller-activation';
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest) {
         // Lot 1C.1 : numéro mobile sénégalais E.164 exigé, recherche en égalité exacte.
         const e164 = toSenegaleseE164(phone);
         if (!e164) {
-            return NextResponse.json({ error: 'Numéro de téléphone sénégalais invalide.', code: 'INVALID_PHONE' }, { status: 400 });
+            return NextResponse.json({ error: INVALID_SN_PHONE_MESSAGE, code: 'INVALID_PHONE' }, { status: 400 });
         }
         const normalizedPhone = e164;
         const supabase        = getServiceRoleClient();

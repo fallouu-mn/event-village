@@ -215,7 +215,7 @@ export default function PromoteEventPage() {
                                         >
                                             <span className="text-sm font-bold text-foreground-strong">{p.label}</span>
                                             <span className="col-start-2 row-span-2 row-start-1 whitespace-nowrap text-xl font-extrabold tabular-nums text-foreground-strong sm:text-2xl lg:text-xl xl:text-2xl">{formatFcfa(p.price)}</span>
-                                            <small className="text-caption tabular-nums text-muted-foreground">{p.label === daysLabel(p.days) ? '' : `${daysLabel(p.days)} · `}{formatInteger(Math.round(p.price / p.days))} F par jour</small>
+                                            <small className="text-caption tabular-nums text-muted-foreground">{p.label === daysLabel(p.days) ? '' : `${daysLabel(p.days)} · `}{formatInteger(Math.round(p.price / p.days))} F CFA par jour</small>
                                         </button>
                                     );
                                 })}

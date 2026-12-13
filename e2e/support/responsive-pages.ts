@@ -340,7 +340,7 @@ const PUBLIQUES: Array<Omit<ResponsivePage, 'groupe'>> = [
     P({ id: 'profil', titre: 'Profil', role: 'client', path: () => '/profile' }),
     P({ id: 'profil-paiements', titre: 'Mes paiements', role: 'client', path: () => '/profile/payments' }),
     P({ id: 'profil-notifications', titre: 'Réglages des notifications', role: 'client', path: () => '/profile/notifications' }),
-    P({ id: 'profil-soirees', titre: 'Mes soirées', role: 'client', path: () => '/profile/soirees' }),
+    P({ id: 'profil-soirees', titre: 'Mes événements', role: 'client', path: () => '/profile/soirees' }),
     // Design 1d (point 8) : Mes favoris
     P({ id: 'profil-favoris', titre: 'Mes favoris', role: 'client', path: () => '/profile/favoris' }),
     // Lot 10b : notification de la réservation de salle du seed, lien vers une page fermée (HALL_RESERVATION_PREFETCH)
@@ -444,7 +444,7 @@ const ADMINISTRATION: Array<Omit<ResponsivePage, 'groupe'>> = [
     P({ id: 'adm-avis', titre: 'Avis', role: 'fumee-superadmin', path: () => '/admin/avis' }),
     // Lot 13b : mise en avant (forfaits, emplacements, offrir, prolonger, planning)
     P({ id: 'adm-mise-en-avant', titre: 'Mise en avant', role: 'fumee-superadmin', path: () => '/admin/mise-en-avant' }),
-    P({ id: 'adm-mes-droits', titre: 'Mes droits', role: 'admin', path: () => '/admin/mes-droits' }),
+    P({ id: 'adm-mes-droits', titre: 'Mes permissions', role: 'admin', path: () => '/admin/mes-droits' }),
     // Lot 10b : validation des salles (app/admin/halls ne dépend pas de l'interrupteur)
     P({ id: 'adm-salles', titre: 'Salles à valider', role: 'fumee-superadmin', path: () => '/admin/halls', ready: adminHallsReady }),
     P({ id: 'adm-salle', titre: 'Fiche d’une salle en attente de validation', role: 'fumee-superadmin', needsIds: true, path: (i) => `/admin/halls/${hallOf(i, 'enAttente').id}`, ready: hallTitle('enAttente') }),

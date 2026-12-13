@@ -9,7 +9,8 @@
  * Règles :
  *  - in-app, push, email : variables NON tronquées, dates et montants de lib/format.ts (heure de Dakar,
  *    insécable U+00A0) ; push = titre in-app et contenu in-app tronqué à 160 caractères ; email = sujet
- *    « {titre} — Event Village », contenu in-app échappé, bouton « Ouvrir Event Village », pied de
+ *    « {titre} — Event Village », contenu in-app échappé, bouton nommé par la destination du lien
+ *    (lot UX-A, E2 ; « Ouvrir Event Village » seulement sans destination connue), pied de
  *    désabonnement pour les seules familles optionnelles ; lot 7 (7.9, D93) : PURCHASE_CONFIRMED,
  *    FREE_TICKETS_CONFIRMED et TRANSFER_RECEIVED ajoutent leurs blocs (faits, numéros figés à l'émission,
  *    phrases obligatoires) et le bouton « Voir mes billets » ;
@@ -187,6 +188,41 @@ function money(d: object, key: string): string {
     return formatFcfa(num(d, key));
 }
 
+/** Lot UX-A (E1) : phrase honnête des emails de remboursement en attente — aucun délai fiable n'est réglé côté client. */
+const REFUND_CONFIRM_SENTENCE = "Dès que l’opérateur aura confirmé, le remboursement sera versé sur votre compte.";
+
+/** Lot UX-A (E2) : bouton d'email nommé par la destination du lien (jamais un libellé générique quand elle est connue). */
+function emailCtaLabel(path: string): string {
+    if (path.startsWith('/tickets')) return 'Voir mes billets';
+    if (path.startsWith('/halls/reservations')) return 'Voir ma réservation';
+    if (path.startsWith('/partner/halls')) return 'Voir mes salles';
+    if (path.startsWith('/halls/')) return 'Voir la salle';
+    if (path.startsWith('/tables/reservations')) return 'Voir ma réservation';
+    if (path.startsWith('/partner/tables')) return 'Voir la réservation';
+    if (path.startsWith('/tables/')) return 'Voir l’établissement';
+    if (path.startsWith('/partner/orders')) return 'Voir la commande';
+    if (path.startsWith('/courier/orders')) return 'Voir la commande';
+    if (path.startsWith('/orders')) return 'Voir ma commande';
+    if (path.startsWith('/wallet')) return 'Voir mon portefeuille';
+    if (path.startsWith('/partner/finance')) return 'Voir mes finances';
+    if (path.startsWith('/partner/subscription')) return 'Voir mon abonnement';
+    if (path.startsWith('/partner/mise-en-avant')) return 'Voir mes mises en avant';
+    if (path.startsWith('/partner/events')) return 'Voir mes événements';
+    if (path.startsWith('/partner/dashboard')) return 'Voir mon tableau de bord';
+    if (path.startsWith('/partner/team')) return 'Voir mon équipe';
+    if (path.startsWith('/partner/stats')) return 'Voir mes statistiques';
+    if (path.startsWith('/partner')) return 'Voir mon espace partenaire';
+    if (path.startsWith('/notifications')) return 'Voir mes notifications';
+    if (path.startsWith('/invitations')) return 'Voir l’invitation';
+    if (path.startsWith('/controller')) return 'Ouvrir le scanner';
+    if (path.startsWith('/events/')) return 'Voir l’événement';
+    if (path.startsWith('/explore')) return 'Explorer les événements';
+    if (path.startsWith('/paiement/')) return 'Voir le paiement';
+    if (path.startsWith('/profile')) return 'Voir mon profil';
+    if (path.startsWith('/aide')) return 'Ouvrir l’aide';
+    return 'Ouvrir Event Village';
+}
+
 /** Design 1c : écart de caisse en mots : « Il manque 2 500 F CFA. », « 2 500 F CFA de trop. », « Aucun écart. ». */
 function cashGapText(n: number, fmt: (amount: number) => string): string {
     if (n < 0) return `Il manque ${fmt(Math.abs(n))}.`;
@@ -227,6 +263,26 @@ function cashoutKindLabel(value: unknown): string {
 function blockedReasonLabel(value: string): string {
     if (BLOCKED_REASON_LABELS[value]) return BLOCKED_REASON_LABELS[value];
     return /^[A-Z][A-Z0-9_]*$/.test(value) ? 'informations du bénéficiaire incomplètes' : value;
+}
+
+/** Lot UX-A (§4.2) : motif court du SMS de refus de retrait (les libellés longs ci-dessus ne tiendraient pas en un segment). */
+const SMS_BLOCKED_REASON_LABELS: Readonly<Record<string, string>> = {
+    LIMITE_COMPTE: 'limite du compte atteinte',
+    ACCOUNT_SUSPENDED: 'compte suspendu',
+    SOLDE_INSUFFISANT: 'solde insuffisant',
+    OPERATOR_UNKNOWN: 'opérateur inconnu',
+    PHONE_UNKNOWN: 'numéro inconnu',
+    NAME_UNKNOWN: 'nom incomplet',
+    SIMULATED: 'opération simulée',
+};
+
+/** Motif du SMS de refus : libellé court d'un code connu, texte libre borné, sinon rien (jamais un motif inventé). */
+function smsBlockedReason(d: object): string | null {
+    const reason = optText(d, 'blocked_reason');
+    if (!reason) return null;
+    const short = SMS_BLOCKED_REASON_LABELS[reason];
+    if (short) return short;
+    return /^[A-Z][A-Z0-9_]*$/.test(reason) ? null : smsVar(reason, 25);
 }
 
 // ── Modèle ─────────────────────────────────────────────────────────────────
@@ -293,7 +349,8 @@ interface EmailBlocks {
     facts?: readonly EmailFact[];
     list?: EmailList;
     notice?: readonly string[];
-    ctaLabel: string;
+    /** Lot UX-A (E2) : facultatif — sans lui, le bouton est nommé par la destination du lien. */
+    ctaLabel?: string;
     footnote?: string;
 }
 
@@ -351,7 +408,7 @@ function define<T extends NotificationType>(type: T, spec: Spec<TemplateData[T]>
                 facts: blocks?.facts,
                 list: blocks?.list,
                 notice: blocks?.notice,
-                cta: { label: blocks?.ctaLabel ?? 'Ouvrir Event Village', path: spec.link!(d) },
+                cta: { label: blocks?.ctaLabel ?? emailCtaLabel(spec.link!(d)), path: spec.link!(d) },
                 footnote: blocks?.footnote,
                 unsubscribeTopic: family === 'OPTIONAL' ? topic : null,
             });
@@ -525,6 +582,8 @@ export function personShortName(full: string): string {
 function paymentRetryPath(d: object): string {
     switch (optText(d, 'target')) {
         case 'TICKET': return optText(d, 'event_id') ? `/events/${ident(d, 'event_id')}` : '/explore';
+        // Lot UX-A (§4.4) : table d'événement achetée depuis la fiche de l'événement, comme les billets
+        case 'EVENT_TABLE': return optText(d, 'event_id') ? `/events/${ident(d, 'event_id')}` : '/tickets';
         case 'ORDER': return '/orders';
         case 'HALL_RESERVATION': return '/halls/reservations';
         case 'TABLE_RESERVATION': return '/tables/reservations';
@@ -537,6 +596,7 @@ function paymentRetryPath(d: object): string {
 function paymentNotCompletedText(d: object): string {
     switch (optText(d, 'target')) {
         case 'TICKET': return `Le paiement pour ${q(text(d, 'title'))} n'a pas abouti. Rien n'a été débité et les places ne sont plus réservées. Vous pouvez réessayer.`;
+        case 'EVENT_TABLE': return optText(d, 'title') ? `Le paiement de votre table pour ${q(text(d, 'title'))} n'a pas abouti. Rien n'a été débité et la table n'est pas réservée. Vous pouvez réessayer.` : 'Le paiement de votre table n\'a pas abouti. Rien n\'a été débité et la table n\'est pas réservée. Vous pouvez réessayer.';
         case 'ORDER': {
             const number = optText(d, 'order_number');
             return `Le paiement ${number ? `de la commande ${number}` : 'de votre commande'} n'a pas abouti. Rien n'a été débité. Vous pouvez réessayer.`;
@@ -550,14 +610,40 @@ function paymentNotCompletedText(d: object): string {
 }
 function paymentNotCompletedSms(d: object): string {
     switch (optText(d, 'target')) {
-        case 'ORDER': return optText(d, 'order_number') ? `pour la commande ${smsVar(text(d, 'order_number'), 20)}` : 'pour votre commande';
-        case 'HALL_RESERVATION': return 'pour votre réservation de salle';
-        case 'TABLE_RESERVATION': return 'pour votre réservation de table';
+        case 'ORDER': return optText(d, 'order_number') ? `pour la commande ${smsVar(text(d, 'order_number'), 17)}` : 'pour votre commande';
+        case 'EVENT_TABLE': return 'pour votre table';
+        case 'HALL_RESERVATION': return 'pour la réservation';
+        case 'TABLE_RESERVATION': return 'pour votre table';
         case 'SUBSCRIPTION': return 'pour votre abonnement';
-        case 'PROMOTION': return 'pour votre mise en avant';
-        default: return 'de votre paiement';
+        case 'PROMOTION': return 'pour la mise en avant';
+        default: return '';
     }
 }
+/** Lot UX-A (§4.3) : lien de PAYMENT_SUCCESS selon la cible ; page du paiement quand la cible n'a pas de page propre. */
+function paymentSuccessPath(d: object): string {
+    switch (field(d, 'payment_target')) {
+        case 'SUBSCRIPTION': return '/partner/subscription';
+        case 'PROMOTION': return '/partner/mise-en-avant';
+        case 'ORDER': return '/orders';
+        case 'HALL_RESERVATION': return '/halls/reservations';
+        case 'TABLE_RESERVATION': return '/tables/reservations';
+        default: return optText(d, 'payment_id') ? `/paiement/${ident(d, 'payment_id')}` : '/orders';
+    }
+}
+
+function paymentSuccessSms(d: object, ctx: RenderContext): string {
+    const sum = smsAmount(num(d, 'amount'));
+    const link = appLink(ctx, paymentSuccessPath(d));
+    switch (field(d, 'payment_target')) {
+        case 'SUBSCRIPTION': return `${SMS_PREFIX}paiement de ${sum} confirmé pour votre abonnement. Merci. ${link}`;
+        case 'PROMOTION': return `${SMS_PREFIX}paiement de ${sum} confirmé pour votre mise en avant. Merci. ${link}`;
+        case 'ORDER': return `${SMS_PREFIX}paiement de ${sum} confirmé pour votre commande. Merci. ${link}`;
+        case 'HALL_RESERVATION': return `${SMS_PREFIX}paiement de ${sum} confirmé pour votre réservation de salle. Merci. ${link}`;
+        case 'TABLE_RESERVATION': return `${SMS_PREFIX}paiement de ${sum} confirmé pour votre réservation de table. Merci. ${link}`;
+        default: return `${SMS_PREFIX}paiement de ${sum} confirmé. Merci. ${link}`;
+    }
+}
+
 /** Finition 5 : les billets du compte pour un événement (achat, invitation, rappel, annulation, remboursement) ; sans
  * événement dans les données (ligne ancienne), l'historique : un lien ne fait jamais échouer l'envoi d'un avis. */
 const eventTicketsPath = (d: object): string => (optText(d, 'event_id') ? `/tickets/${ident(d, 'event_id')}` : '/tickets?tab=historique');
@@ -766,7 +852,7 @@ function saleChannelsLabel(d: object): string {
     if (online && counter) return 'en ligne et au guichet';
     if (online) return 'en ligne seulement';
     if (counter) return 'au guichet seulement';
-    return 'aucun canal';
+    return 'aucune vente';
 }
 
 /** N21 : liste des changements après validation, jamais un code ; lot 9 ter (M1) : parties PRICE et CHANNELS. */
@@ -786,7 +872,7 @@ function adminChangeList(d: object): string {
         } else if (change === 'PRICE') {
             parts.push(`nouveau prix pour ${q(text(d, 'category'))} (${money(d, 'new_price')} au lieu de ${money(d, 'old_price')})`);
         } else if (change === 'CHANNELS') {
-            parts.push(`canaux de vente de ${q(text(d, 'category'))} changés (${saleChannelsLabel(d)})`);
+            parts.push(`vente de ${q(text(d, 'category'))} changée (${saleChannelsLabel(d)})`);
         } else throw new TemplateDataError('changes', `contient un changement inconnu (${JSON.stringify(change)})`);
     }
     if (parts.length === 0) throw new TemplateDataError('changes', 'vide');
@@ -897,9 +983,10 @@ const CATALOG = {
             title: 'Achat confirmé',
             content: `${plural(count(d, 'ticket_count'), 'billet', 'billets')} pour ${q(text(d, 'title'))} le ${formatDateTime(iso(d, 'start_at'))}. Total payé : ${money(d, 'total')}. Vos billets sont dans Mes billets.`,
         }),
-        // Lot 7 (7.9, D95) : titre ramené de 20 à 19 septets, pour un segment au pire cas (999 billets, frais
-        // 999 999 F, total 9 999 999 F, URL de 27 caractères : 160 septets) ; aucun numéro ni mention ajoutée.
-        sms: (d, ctx) => `${SMS_PREFIX}achat confirmé, ${plural(count(d, 'ticket_count'), 'billet', 'billets')} ${endWithPeriod(smsVar(text(d, 'title'), 19))} Frais de service ${smsAmount(num(d, 'service_fee'))}, total payé ${smsAmount(num(d, 'total'))}. ${appLink(ctx, '/tickets')}`,
+        // Lot UX-A (audit §4.2) : la date entre dans le SMS (il se suffit seul) et les frais sortent du SMS
+        // (ils restent dans la cloche et l'email) ; jamais plus de 160 septets au pire cas (999 billets,
+        // titre 20, date courte la plus longue, total 9 999 999 F CFA, URL de 27 caractères + /tickets).
+        sms: (d, ctx) => `${SMS_PREFIX}achat confirmé, ${plural(count(d, 'ticket_count'), 'billet', 'billets')} pour ${smsVar(text(d, 'title'), 20)} le ${smsShortDateTime(iso(d, 'start_at'))}. Total payé ${smsAmount(num(d, 'total'))} : ${appLink(ctx, '/tickets')}`,
         // Lot 7 (7.9, contrat 19.4) : événement, date, lieu, billets par catégorie, montant payé, numéros, P1 à P3.
         emailBlocks: (d) => confirmationBlocks([
             ...eventFacts(d),
@@ -936,7 +1023,7 @@ const CATALOG = {
     }),
     COUNTER_RECEIPT: define('COUNTER_RECEIPT', {
         label: 'Reçu de vente au guichet', channels: ['SMS'], audience: 'ANY', suspendedPolicy: 'ALLOW', inAppType: null, link: null,
-        sms: (d) => `${SMS_PREFIX}achat au guichet pour ${smsVar(text(d, 'title'), 30)}, ${plural(count(d, 'ticket_count'), 'billet', 'billets')}, ${smsAmount(num(d, 'amount'))}. Entrée validée. Réf. ${endWithPeriod(smsVar(text(d, 'reference'), 12))}`,
+        sms: (d) => `${SMS_PREFIX}${plural(count(d, 'ticket_count'), 'billet acheté', 'billets achetés')} au guichet pour ${smsVar(text(d, 'title'), 25)}, ${smsAmount(num(d, 'amount'))}. Présentez ce numéro à l'entrée. Réf. ${endWithPeriod(smsVar(text(d, 'reference'), 12))}`,
         sample: { ...SAMPLE_EVENT, payment_id: SAMPLE_ID.payment, ticket_count: 2, amount: 10_000, reference: '1F6E2B9C' },
     }),
     // Lot 9 (9.0, L10) : SMS au numéro invité, lien vers Mes billets dans le texte. Pire cas (10 invitations,
@@ -967,7 +1054,7 @@ const CATALOG = {
         label: 'Transfert annulé', channels: ['SMS', 'IN_APP', 'PUSH', 'EMAIL'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', inAppType: 'TICKET_TRANSFER',
         link: () => '/tickets?tab=recus',
         inApp: (d) => ({ title: 'Transfert annulé', content: `Le transfert du billet pour ${q(text(d, 'title'))} a été annulé par son propriétaire.` }),
-        sms: (d) => `${SMS_PREFIX}le transfert du billet ${smsVar(text(d, 'title'), 30)} a été annulé par son propriétaire.`,
+        sms: (d, ctx) => `${SMS_PREFIX}le billet pour ${smsVar(text(d, 'title'), 28)} ne vous sera pas transféré. Voir vos billets : ${appLink(ctx, '/tickets?tab=recus')}`,
         sample: { ...SAMPLE_EVENT, transfer_id: SAMPLE_ID.transfer, ticket_id: SAMPLE_ID.ticket },
     }),
     TRANSFER_EXPIRED: define('TRANSFER_EXPIRED', {
@@ -1052,7 +1139,7 @@ const CATALOG = {
             // Lot 9 bis (11.2 M2, R12, R23) : numéro seul (aucun compte), SMS sans lien.
             if (optText(d, 'recipient_kind') === 'PHONE') {
                 if (mode === 'ORGANIZER') return `${head} Remboursement par l'organisateur.`;
-                if (mode === 'NONE') return `${head} Le billet qui vous était destiné n'est plus valable.`;
+                if (mode === 'NONE') return `${head} Ce billet n'est plus valable.`;
                 throw new TemplateDataError('refund_mode', 'inconnu pour un numéro seul (ORGANIZER ou NONE attendu)');
             }
             if (mode === 'AUTO') return `${head} Remboursement automatique en cours. ${tickets}`;
@@ -1061,6 +1148,9 @@ const CATALOG = {
             if (mode === 'NONE') return `${head} Détails : ${tickets}`;
             throw new TemplateDataError('refund_mode', 'inconnu');
         },
+        // Lot UX-A (E1) : phrase de délai honnête dans l'email quand un remboursement opérateur suit ;
+        // remboursement par l'organisateur ou aucun remboursement : rien à promettre.
+        emailBlocks: (d) => ({ footnote: (field(d, 'refund_mode') === 'AUTO' || field(d, 'refund_mode') === 'TRANSFERRED') ? REFUND_CONFIRM_SENTENCE : undefined }),
         sample: { ...SAMPLE_EVENT, public_notice: 'Intempéries annoncées sur Dakar.', refund_mode: 'AUTO' },
     }),
     EVENT_SUSPENDED_HOLDER: define('EVENT_SUSPENDED_HOLDER', {
@@ -1070,7 +1160,7 @@ const CATALOG = {
         // Avis phase 2 (2b, A1) : titulaire d'une table sans billet → « Ma table » (myTablePath retombe sur « Mes billets » sinon)
         inAppType: 'EVENT_STATUS', link: myTablePath, // carte B3 (25/11) : « Mes billets », la fiche suspendue est neutre
         inApp: (d) => ({ title: 'Événement suspendu', content: `${q(text(d, 'title'))} est suspendu pour le moment. Vos billets restent valables, vous serez prévenu de la suite.` }),
-        sms: (d) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 30)} est suspendu pour le moment. Vos billets restent valables, vous serez prévenu de la suite.`,
+        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 28)} est suspendu. Vos billets restent valables, vous serez prévenu de la suite. ${appLink(ctx, '/tickets')}`,
         sample: { ...SAMPLE_EVENT },
     }),
     EVENT_REACTIVATED_HOLDER: define('EVENT_REACTIVATED_HOLDER', {
@@ -1110,7 +1200,7 @@ const CATALOG = {
             // Lot 7 (D33) : le billet reste présentable sans réseau (7.1) ; lien et SMS inchangés.
             content: `${q(text(d, 'title'))} commence à ${formatTime(iso(d, 'start_at'))} (${text(d, 'location')}). Ouvrez votre billet dans l'application avant d'arriver : il restera disponible sans réseau.`,
         }),
-        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 15)} à ${smsTime(iso(d, 'start_at'))}. Ouvrez le billet : QR changé toutes les 20 s. ${appLink(ctx, '/tickets')}${optionalStop(ctx)}`,
+        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 18)} commence à ${smsTime(iso(d, 'start_at'))}. Ouvrez votre billet sans réseau : ${appLink(ctx, '/tickets')}${optionalStop(ctx)}`,
         sample: { ...SAMPLE_EVENT, sms_policy: 'IF_NO_PUSH' },
     }),
     REFUND_REQUESTED: define('REFUND_REQUESTED', {
@@ -1135,8 +1225,9 @@ const CATALOG = {
                 const who = by === 'ADMIN' ? 'l\'équipe Event Village' : 'l\'organisateur';
                 return `${SMS_PREFIX}billet ${smsVar(text(d, 'title'), 25)} annulé par ${who} : remboursement de ${smsAmount(num(d, 'amount'))} en cours sur votre compte ${operatorLabel(field(d, 'operator'))}.`;
             }
-            return `${SMS_PREFIX}le remboursement de votre billet ${smsVar(text(d, 'title'), 30)} (${smsAmount(num(d, 'amount'))}) est en cours.`;
+            return `${SMS_PREFIX}remboursement de ${smsAmount(num(d, 'amount'))} en cours sur votre compte ${operatorLabel(field(d, 'operator'))} pour ${endWithPeriod(smsVar(text(d, 'title'), 20))} Vous serez prévenu quand il sera versé.`;
         },
+        emailBlocks: () => ({ footnote: REFUND_CONFIRM_SENTENCE }),
         sample: { ...SAMPLE_EVENT, cashout_id: SAMPLE_ID.cashout, amount: 5_000, operator: 'ORANGE_MONEY', by: 'ORGANIZER' },
     }),
     REFUND_PAID: define('REFUND_PAID', {
@@ -1220,8 +1311,7 @@ const CATALOG = {
                     'Publier l’événement : il est alors en vente.',
                 ],
             },
-            // Bouton générique (contrat G4, notif-modeles) : il mène au lien du type, la fiche de l'événement
-            ctaLabel: 'Ouvrir Event Village',
+            // Lot UX-A (E2) : plus de bouton générique — nommé par le lien (fiche partenaire de l'événement).
         }),
         sample: { ...SAMPLE_EVENT },
     }),
@@ -1332,9 +1422,15 @@ const CATALOG = {
         inApp: (d) => (field(d, 'not_paid') === true
             ? { title: 'Retrait non versé', content: `Votre retrait de ${money(d, 'amount')} n'a pas été versé. Le montant est revenu sur votre solde : vous pouvez demander un nouveau retrait.` }
             : { title: 'Retrait refusé', content: `Votre retrait de ${money(d, 'amount')} a été refusé par l'opérateur. Le montant est revenu sur votre solde.` }),
-        sms: (d) => (field(d, 'not_paid') === true
-            ? `${SMS_PREFIX}votre retrait de ${smsAmount(num(d, 'amount'))} n'a pas été versé. Le montant est revenu sur votre solde.`
-            : `${SMS_PREFIX}votre retrait de ${smsAmount(num(d, 'amount'))} a été refusé par l'opérateur. Le montant est revenu sur votre solde.`),
+        // Lot UX-A (§4.2) : le motif court voyage dans les données (blocked_reason du versement) ; sans motif
+        // lisible, la phrase « refusé par l'opérateur » reste, jamais un motif inventé.
+        sms: (d) => {
+            if (field(d, 'not_paid') === true) return `${SMS_PREFIX}votre retrait de ${smsAmount(num(d, 'amount'))} n'a pas été versé. Le montant est revenu sur votre solde.`;
+            const motif = smsBlockedReason(d);
+            return motif
+                ? `${SMS_PREFIX}retrait de ${smsAmount(num(d, 'amount'))} refusé (${motif}). Le montant est revenu sur votre solde. Vérifiez votre numéro puis réessayez.`
+                : `${SMS_PREFIX}votre retrait de ${smsAmount(num(d, 'amount'))} a été refusé par l'opérateur. Le montant est revenu sur votre solde. Vérifiez votre numéro puis réessayez.`;
+        },
         sample: { ...SAMPLE_MONEY },
     }),
     WITHDRAWAL_UNCERTAIN: define('WITHDRAWAL_UNCERTAIN', {
@@ -1419,7 +1515,7 @@ const CATALOG = {
     SUBSCRIPTION_ACTIVATED: define('SUBSCRIPTION_ACTIVATED', {
         label: 'Abonnement activé', channels: ['IN_APP', 'EMAIL', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'ALLOW', inAppType: 'SUBSCRIPTION_ACTIVATED',
         link: () => '/partner/subscription',
-        inApp: (d) => ({ title: 'Abonnement activé', content: `Votre pack ${q(text(d, 'plan'))} est activé pour ${count(d, 'days')} jours.` }),
+        inApp: (d) => ({ title: 'Abonnement activé', content: `Votre offre ${q(text(d, 'plan'))} est activée pour ${count(d, 'days')} jours.` }),
         sample: { partner_id: SAMPLE_ID.partner, plan_id: 'pro', plan: 'Pro', days: 30 },
     }),
     // Lot 13a-1 : rappels avant la fin (J-7, J-3) et à la fin de l'essai ou de l'offre. Étapes importantes (quatre canaux),
@@ -1475,11 +1571,11 @@ const CATALOG = {
             title: 'Votre offre est terminée',
             content: freeOffer(d)
                 ? `Votre offre ${q(text(d, 'plan'))} est terminée. Vous publiez toujours librement ; renouvelez-la quand vous le souhaitez pour retrouver ses avantages.`
-                : `Votre offre ${q(text(d, 'plan'))} est arrivée à son terme. Vos ventes en cours continuent normalement ; renouvelez-la pour mettre en ligne de nouvelles offres.`,
+                : `Votre offre ${q(text(d, 'plan'))} est arrivée à son terme. Vos ventes en cours continuent normalement ; renouvelez-la pour publier de nouveaux événements et produits.`,
         }),
         sms: (d, ctx) => freeOffer(d)
             ? `${SMS_PREFIX}votre offre ${smsVar(text(d, 'plan'), 20)} est terminée. Vous publiez librement. Renouvelez-la : ${appLink(ctx, '/partner/subscription')}`
-            : `${SMS_PREFIX}votre offre ${smsVar(text(d, 'plan'), 20)} est terminée. Vos ventes en cours continuent. Renouvelez-la : ${appLink(ctx, '/partner/subscription')}`,
+            : `${SMS_PREFIX}offre ${smsVar(text(d, 'plan'), 12)} terminée. Plus de publication d'événement ni de produit. Renouvelez : ${appLink(ctx, '/partner/subscription')}`,
         sample: { ends_at: '2026-12-31T20:00:00Z', days: 0, plan: 'Business' },
     }),
     // Lot 13b : fin d'une mise en avant sur l'accueil (promotion_daily) : la veille du dernier jour, puis à la fin ; à
@@ -1538,14 +1634,12 @@ const CATALOG = {
         // « confirmé » plutôt que « reçu » : le « ç » est hors GSM-7 et ferait passer le SMS en deux segments)
         label: 'Paiement confirmé', channels: ['IN_APP', 'EMAIL', 'PUSH', 'SMS'], audience: 'CLIENT', suspendedPolicy: 'ALLOW', inAppType: 'PAYMENT_SUCCESS',
         // Lot 13b : mise en avant payée → écran des mises en avant de la fiche
-        link: (d) => (field(d, 'payment_target') === 'SUBSCRIPTION' ? '/partner/subscription'
-            : field(d, 'payment_target') === 'PROMOTION' ? '/partner/mise-en-avant' : '/orders'),
+        // Lot UX-A (§4.3, avant lancement) : le trigger ne met plus ce type en file quand un avis métier
+        // annonce déjà le même paiement (salle, table, premier paiement de commande) ; le lien suit la
+        // cible pour les paiements qui le gardent, et la page du paiement pour les autres cibles.
+        link: (d) => paymentSuccessPath(d),
         inApp: (d) => ({ title: 'Paiement confirmé', content: `Votre paiement de ${money(d, 'amount')} a été validé.` }),
-        sms: (d, ctx) => (field(d, 'payment_target') === 'SUBSCRIPTION'
-            ? `${SMS_PREFIX}paiement de ${smsAmount(num(d, 'amount'))} confirmé pour votre abonnement. Merci. ${appLink(ctx, '/partner/subscription')}`
-            : field(d, 'payment_target') === 'PROMOTION'
-            ? `${SMS_PREFIX}paiement de ${smsAmount(num(d, 'amount'))} confirmé pour votre mise en avant. Merci. ${appLink(ctx, '/partner/mise-en-avant')}`
-            : `${SMS_PREFIX}paiement de ${smsAmount(num(d, 'amount'))} confirmé. Merci. ${appLink(ctx, '/orders')}`),
+        sms: (d, ctx) => paymentSuccessSms(d, ctx),
         sample: { payment_id: SAMPLE_ID.payment, amount: 15_000 },
     }),
     // Lot 10a : parcours de réservation d'une salle (avis mis en file par hall_reserve, hall_payment_confirm,
@@ -1559,7 +1653,7 @@ const CATALOG = {
             title: 'Réservation demandée',
             content: `Votre demande pour ${hallName(d)} ${hallPeriod(d)} est enregistrée. Payez ${money(d, 'amount_due')} avant ${formatTime(iso(d, 'hold_expires_at'))} pour garder la date : sans paiement, elle sera libérée.`,
         }),
-        sms: (d) => `${SMS_PREFIX}réservation demandée : ${smsVar(text(d, 'hall_name'), 25)}, ${dot(smsHallPeriod(d))} Payez ${smsAmount(num(d, 'amount_due'))} avant ${smsTime(iso(d, 'hold_expires_at'))} pour garder la date.`,
+        sms: (d, ctx) => `${SMS_PREFIX}réservation demandée : ${smsVar(text(d, 'hall_name'), 25)}, ${dot(smsDay(iso(d, 'start_date')))} Payez ${smsAmount(num(d, 'amount_due'))} avant ${smsTime(iso(d, 'hold_expires_at'))} : ${appLink(ctx, '/halls/reservations')}`,
         sample: { ...HALL_SAMPLE_DATA, paid_amount: 0, amount_due: 126000, hold_expires_at: '2026-11-20T14:32:00Z', full_payment_required: false },
     }),
     HALL_RESERVATION_REQUESTED: define('HALL_RESERVATION_REQUESTED', {
@@ -1611,7 +1705,7 @@ const CATALOG = {
             title: 'Solde à payer',
             content: `Il reste ${money(d, 'balance_amount')} à payer pour votre réservation de ${hallName(d)} ${hallPeriod(d)}, au plus tard le ${formatDate(iso(d, 'balance_due_at'))}. Sans paiement, la réservation sera annulée.`,
         }),
-        sms: (d) => `${SMS_PREFIX}il reste ${smsAmount(num(d, 'balance_amount'))} à payer pour ${smsVar(text(d, 'hall_name'), 25)} avant le ${dot(smsDay(iso(d, 'balance_due_at')))} Sans paiement, la réservation sera annulée.`,
+        sms: (d, ctx) => `${SMS_PREFIX}reste ${smsAmount(num(d, 'balance_amount'))} à payer pour ${smsVar(text(d, 'hall_name'), 23)} avant le ${dot(smsDay(iso(d, 'balance_due_at')))} Sinon annulée : ${appLink(ctx, '/halls/reservations')}`,
         sample: { ...HALL_SAMPLE_DATA, balance_amount: 294000, balance_due_at: '2026-11-28T00:00:00Z', step: 'J10' },
     }),
     HALL_PAYMENT_DEADLINE_PASSED: define('HALL_PAYMENT_DEADLINE_PASSED', {
@@ -1644,6 +1738,7 @@ const CATALOG = {
             }
             return `${SMS_PREFIX}réservation annulée : ${dot(name)} ${smsHallRefund(d)}`;
         },
+        emailBlocks: (d) => ({ footnote: num(d, 'refund_amount') > 0 ? REFUND_CONFIRM_SENTENCE : undefined }),
         sample: { ...HALL_SAMPLE_DATA, origin: 'SALLE', refund_amount: 126000, refund_percent: 100, reason: 'Travaux imprévus dans la salle.' },
     }),
     HALL_RESERVATION_CANCELLED_PRO: define('HALL_RESERVATION_CANCELLED_PRO', {
@@ -1884,7 +1979,7 @@ const CATALOG = {
             title: 'Votre table vous attend',
             content: `Votre table chez ${venueName(d)} vous attend ${tablePeriod(d)} pour ${guestsText(d)}, gardée jusqu’à ${hm(text(d, 'held_until'))}. Dites-le à l’établissement : « J’arrive » ou « Annuler » depuis votre réservation.`,
         }),
-        sms: (d, ctx) => `${SMS_PREFIX}table chez ${smsVar(text(d, 'venue_name'), 13)} à ${text(d, 'time')}, gardée jusqu'à ${hm(text(d, 'held_until'))}. Réponse : ${tableSmsLink(d, ctx)}${optionalStop(ctx)}`,
+        sms: (d, ctx) => `${SMS_PREFIX}table chez ${smsVar(text(d, 'venue_name'), 12)} ${smsTablePeriod(d)}, gardée jusqu'à ${text(d, 'held_until')}. ${tableSmsLink(d, ctx)}${optionalStop(ctx)}`,
         sample: TABLE_SAMPLE_DATA,
     }),
     TABLE_CLIENT_COMING: define('TABLE_CLIENT_COMING', {
@@ -2025,7 +2120,8 @@ const CATALOG = {
             const main = mainAssignment(d);
             if (!main.start_at) throw new TemplateDataError('start_at');
             const entry = optText(d, 'entry_point');
-            const body = `affectation à l'entrée de ${smsVar(main.title, 25)}, ${smsDateTime(main.start_at)}${entry ? `, point ${smsVar(entry, 12)}` : ''}${othersClause(main.others)}`;
+            // Lot UX-A (§4.2) : l'autorisation d'encaisser des espèces entre dans le SMS d'affectation.
+            const body = `affectation à l'entrée de ${smsVar(main.title, 19)}, ${smsShortDateTime(main.start_at)}${entry ? `, point ${smsVar(entry, 10)}` : ''}${othersClause(main.others)}. Espèces : ${bool(d, 'can_accept_cash') ? 'oui' : 'non'}`;
             return `${SMS_PREFIX}${endWithPeriod(body)} ${appLink(ctx, '/login')}`;
         },
         sample: {
@@ -2174,7 +2270,13 @@ const CATALOG = {
         },
         sms: (d) => {
             const mode = text(d, 'mode');
-            if (mode === 'RETRAIT') return `${SMS_PREFIX}votre commande ${orderRef(d)} vous attend chez ${endWithPeriod(smsVar(text(d, 'venue_name'), 28))} Le code de retrait arrive par SMS.`;
+            // Lot UX-A (§4.2) : au retrait avec un reste à payer, le montant dû entre dans le SMS seul.
+            if (mode === 'RETRAIT') {
+                const due = num(d, 'balance_due');
+                return due > 0
+                    ? `${SMS_PREFIX}votre commande ${orderRef(d)} vous attend. Reste à payer sur place : ${smsAmount(due)}. Le code arrive par SMS.`
+                    : `${SMS_PREFIX}votre commande ${orderRef(d)} vous attend chez ${endWithPeriod(smsVar(text(d, 'venue_name'), 28))} Le code de retrait arrive par SMS.`;
+            }
             if (mode === 'SUR_PLACE') return `${SMS_PREFIX}votre commande ${orderRef(d)} est terminée : elle vous est servie dans un instant.`;
             return `${SMS_PREFIX}votre commande ${orderRef(d)} est terminée chez ${smsVar(text(d, 'venue_name'), 28)}, le livreur part dans un instant.`;
         },
@@ -2285,7 +2387,15 @@ const CATALOG = {
                 content: `Commande ${orderRef(d)} chez ${venueName(d)} : ${plural(n, 'article', 'articles')}, ${money(d, 'goods_total')}. ${orderModeText(d)}.${balance} Acceptez-la ou refusez-la avant ${formatTime(iso(d, 'response_due_at'))} ; sans réponse, elle est annulée et le client remboursé.`,
             };
         },
-        sms: (d) => `${SMS_PREFIX}nouvelle commande ${orderRef(d)} : ${plural(count(d, 'items_count'), 'article', 'articles')}, ${smsAmount(num(d, 'goods_total'))}. Répondez avant ${smsTime(iso(d, 'response_due_at'))}, sinon elle sera annulée.`,
+        // Lot UX-A (§4.2) : le mode et le montant à encaisser à la remise entrent dans le SMS du partenaire ;
+        // sans reste à payer, aucune phrase d'encaissement (jamais un montant inventé).
+        sms: (d) => {
+            const mode = text(d, 'mode');
+            const how = mode === 'LIVRAISON' ? 'livraison' : mode === 'SUR_PLACE' ? 'sur place' : 'retrait';
+            const due = num(d, 'balance_due');
+            const collect = due > 0 ? `, à encaisser à la remise : ${smsAmount(due)}` : '';
+            return `${SMS_PREFIX}nouvelle commande ${orderRef(d)} (${how})${collect}. Répondez avant ${smsTime(iso(d, 'response_due_at'))}, sinon annulée.`;
+        },
         sample: { ...ORDER_SAMPLE_DATA, recipient_role: 'OWNER', balance_due: 875_000 },
     }),
     ORDER_CANCELLED_PRO: define('ORDER_CANCELLED_PRO', {
@@ -2702,9 +2812,9 @@ const CATALOG = {
     // super-administrateur (admin_permissions_set) : l'administrateur est prévenu, les autres super-administrateurs
     // reçoivent une alerte (4 canaux).
     ADMIN_PERMISSIONS_CHANGED: define('ADMIN_PERMISSIONS_CHANGED', {
-        label: 'Droits d’administration modifiés', channels: ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', inAppType: 'ADMIN_REVIEW',
+        label: 'Permissions modifiées', channels: ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', inAppType: 'ADMIN_REVIEW',
         link: () => '/admin/mes-droits',
-        inApp: (d) => ({ title: 'Vos droits ont changé', content: rightsSentences(d) }),
+        inApp: (d) => ({ title: 'Vos permissions ont changé', content: rightsSentences(d) }),
         sms: (d, ctx) => {
             const added = codes(d, 'added');
             const removed = codes(d, 'removed');
@@ -2712,18 +2822,23 @@ const CATALOG = {
                 const one = added[0] ?? removed[0];
                 return `${SMS_PREFIX}vous ${added.length ? 'pouvez maintenant' : 'ne pouvez plus'} ${smsVar(rightPhrase(one), 95)}.`;
             }
-            return `${SMS_PREFIX}vos droits d'administration ont changé : ${added.length} ajouté(s), ${removed.length} retiré(s). Détail : ${appLink(ctx, '/admin/mes-droits')}`;
+            return `${SMS_PREFIX}vos permissions ont changé : ${added.length} ajouté(s), ${removed.length} retiré(s). Détail : ${appLink(ctx, '/admin/mes-droits')}`;
         },
         sample: { admin_id: SAMPLE_ID.partner, added: ['halls.validate'], removed: [], target_name: 'Ndeye Administratrice', actor_name: 'Moussa Diop' },
     }),
     ADMIN_PERMISSIONS_ALERT: define('ADMIN_PERMISSIONS_ALERT', {
-        label: 'Droits d’un administrateur modifiés (super-administrateurs)', channels: ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', inAppType: 'ADMIN_REVIEW',
+        label: 'Permissions d’un administrateur modifiées (super-administrateurs)', channels: ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', inAppType: 'ADMIN_REVIEW',
         link: () => '/admin/users',
         inApp: (d) => ({
-            title: 'Droits d’un administrateur modifiés',
-            content: `${optText(d, 'actor_name') ?? 'Un super-administrateur'} a modifié les droits de ${optText(d, 'target_name') ?? 'un administrateur'}. ${rightsSentences(d, true)}`,
+            title: 'Permissions d’un administrateur modifiées',
+            content: `${optText(d, 'actor_name') ?? 'Un super-administrateur'} a modifié les permissions de ${optText(d, 'target_name') ?? 'un administrateur'}. ${rightsSentences(d, true)}`,
         }),
-        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(optText(d, 'actor_name') ?? 'Un super-admin', 20)} a modifié les droits de ${smsVar(optText(d, 'target_name') ?? 'un admin', 20)} (${codes(d, 'added').length} ajouté(s), ${codes(d, 'removed').length} retiré(s)). Vérifiez : ${appLink(ctx, '/admin/users')}`,
+        // Lot UX-A (§2) : « Super-administrateur » (glossaire), jamais tronqué par smsVar quand il est le repli.
+        sms: (d, ctx) => {
+            const actor = optText(d, 'actor_name');
+            const target = optText(d, 'target_name');
+            return `${SMS_PREFIX}${actor ? smsVar(actor, 18) : 'Un super-administrateur'} a changé les permissions de ${target ? smsVar(target, 18) : 'un administrateur'} (${codes(d, 'added').length} ajouté(s), ${codes(d, 'removed').length} retiré(s)). Voir : ${appLink(ctx, '/admin/users')}`;
+        },
         sample: { admin_id: SAMPLE_ID.partner, added: ['halls.validate'], removed: ['events.write'], target_name: 'Ndeye Administratrice', actor_name: 'Moussa Diop' },
     }),
     ADMIN_PARTNER_REGISTERED: define('ADMIN_PARTNER_REGISTERED', {
@@ -2925,6 +3040,7 @@ const CATALOG = {
             const title = optText(d, 'title');
             return `${SMS_PREFIX}remboursement de ${smsAmount(num(d, 'amount'))} retardé${title ? ` ("${smsVar(title, 30)}")` : ''}. L'équipe Event Village s'en occupe, aucune action de votre part.`;
         },
+        emailBlocks: () => ({ footnote: REFUND_CONFIRM_SENTENCE }),
         sample: { ...SAMPLE_EVENT, cashout_id: SAMPLE_ID.cashout, amount: 10_200 },
     }),
     // N2 (R1, R10) : retrait bloqué ou en retard ; le montant reste réservé.
@@ -3092,10 +3208,13 @@ const CATALOG = {
                 content: `${company} vous invite à contrôler l'entrée de ${q(main.title)}${more}. Répondez avant le ${formatDateTime(iso(d, 'expires_at'))}.`,
             };
         },
+        // Lot UX-A (§4.2) : la date de l'événement et la date limite de réponse entrent dans le SMS ;
+        // le nom de la partenaire reste sur la page d'invitation (le lien y mène).
         sms: (d, ctx) => {
             const main = mainAssignment(d);
-            const body = `${smsVar(text(d, 'company'), 18)} vous invite à scanner les billets de ${smsVar(main.title, 18)}${othersClause(main.others)}`;
-            return `${SMS_PREFIX}${endWithPeriod(body)} Répondez sur ${appLink(ctx, '/invitations')}`;
+            if (!main.start_at) throw new TemplateDataError('start_at');
+            const body = `invitation à scanner ${smsVar(main.title, 18)} le ${smsShortDateTime(main.start_at)}${othersClause(main.others)}`;
+            return `${SMS_PREFIX}${endWithPeriod(body)} Avant le ${smsShortDateTime(iso(d, 'expires_at'))} : ${appLink(ctx, '/invitations')}`;
         },
         sample: {
             invitation_id: SAMPLE_ID.invitation, company: 'Sabar Events', expires_at: '2026-11-12T18:30:00.000Z',
@@ -3702,9 +3821,18 @@ const CATALOG = {
         link: paymentRetryPath,
         inApp: (d) => ({ title: 'Paiement non abouti', content: paymentNotCompletedText(d) }),
         // Lot 9 bis (R74) : une valeur tronquée finit par « ... », jamais « .... »
-        sms: (d, ctx) => (optText(d, 'target') === 'TICKET'
-            ? `${SMS_PREFIX}paiement non abouti, rien n'a été débité. Réessayez : ${appLink(ctx, paymentRetryPath(d))}`
-            : `${SMS_PREFIX}${endWithPeriod(`paiement non abouti ${paymentNotCompletedSms(d)}`)} Rien n'a été débité. Réessayez : ${appLink(ctx, paymentRetryPath(d))}`),
+        // Lot UX-A (§4.2) : le montant cru perdu entre dans le SMS quand l'émetteur le fournit (toujours,
+        // depuis le trigger) ; sans montant dans les données, l'ancienne phrase sans montant reste.
+        sms: (d, ctx) => {
+            const amount = optNum(d, 'amount');
+            const sum = amount !== null ? ` de ${smsAmount(amount)}` : '';
+            const link = appLink(ctx, paymentRetryPath(d));
+            if (optText(d, 'target') === 'TICKET' || optText(d, 'target') === 'EVENT_TABLE') return `${SMS_PREFIX}paiement${sum} échoué, rien n'a été débité. Réessayez : ${link}`;
+            const what = paymentNotCompletedSms(d);
+            return what
+                ? `${SMS_PREFIX}paiement${sum} ${what} échoué. Rien n'a été débité. Réessayez : ${link}`
+                : `${SMS_PREFIX}paiement${sum} échoué. Rien n'a été débité. Réessayez : ${link}`;
+        },
         sample: { ...SAMPLE_EVENT, payment_id: SAMPLE_ID.payment, target: 'TICKET', amount: 15_000 },
     }),
     // D8 : juste avant l'anonymisation d'un compte par l'équipe (SMS et email, envoyés tout de suite ; aucune cloche : le compte
@@ -3835,7 +3963,8 @@ export function adminAppErrorSpikeSms(d: object, ctx: RenderContext): string {
     const occurrences = optNum(d, 'count') ?? 0;
     if (occurrences <= 0) throw new TemplateDataError('count', 'occurrences à zéro : rien à signaler');
     const link = appLink(ctx, '/admin/erreurs');
-    return `${SMS_PREFIX}pic d'erreurs en production : ${formatInteger(occurrences)} occurrences en 10 minutes. ${link}`;
+    // Lot UX-A (§4.2) : compteur SMS à espace simple — formatInteger (insécable U+00A0) basculait en UCS-2 dès 1 000.
+    return `${SMS_PREFIX}pic d'erreurs en production : ${smsCount(occurrences)} occurrences en 10 minutes. ${link}`;
 }
 
 /** Lot 11a : nom de l'établissement entre guillemets, sinon « votre établissement ». */
@@ -4063,7 +4192,7 @@ function rightsSentences(d: object, third = false): string {
     const can = third ? 'Peut maintenant' : 'Vous pouvez maintenant';
     const cannot = third ? 'Ne peut plus' : 'Vous ne pouvez plus';
     const lines = [...codes(d, 'added').map((c) => `${can} ${rightPhrase(c)}.`), ...codes(d, 'removed').map((c) => `${cannot} ${rightPhrase(c)}.`)];
-    return lines.length > 0 ? lines.join(' ') : 'Vos droits ont été revus.';
+    return lines.length > 0 ? lines.join(' ') : 'Vos permissions ont été revues.';
 }
 
 function smsHallRefund(d: object): string {
@@ -4174,12 +4303,16 @@ export function renderSyncSms(type: SyncType, data: { code?: string; firstName?:
     const code = typeof data?.code === 'string' ? data.code.trim() : '';
     if (!/^\d{4,8}$/.test(code)) throw new TemplateDataError('code', 'absent ou illisible');
     switch (type) {
+        // Lot UX-A (§4.2) : chaque usage a son texte — au SMS seul, on sait pourquoi le code arrive.
         case 'OTP_LOGIN':
+            return `${SMS_PREFIX}votre code de connexion est ${code}. Ne le donnez à personne. Valable 10 minutes.`;
         case 'OTP_REGISTER':
+            return `${SMS_PREFIX}votre code d'inscription est ${code}. Ne le donnez à personne. Valable 10 minutes.`;
         case 'OTP_PHONE_CHANGE':
+            return `${SMS_PREFIX}votre code pour changer de numéro est ${code}. Ne le donnez à personne. Valable 10 minutes.`;
         case 'OTP_AUTH_HOOK':
-            // Lot 9 quinquies (C1 : AUTH-10) : « Ne le donnez à personne. » (texte du chef de projet)
-            return `${SMS_PREFIX}votre code est ${code}. Ne le donnez à personne. Valable 10 minutes.`;
+            // Le hook Supabase ne dit pas l'usage (connexion ou confirmation) : « code de confirmation » les couvre.
+            return `${SMS_PREFIX}votre code de confirmation est ${code}. Ne le donnez à personne. Valable 10 minutes.`;
         case 'OTP_WITHDRAWAL':
             return `${SMS_PREFIX}votre code de retrait est ${code}. Valable 10 minutes. Ne le donnez à personne.`;
         case 'OTP_ACCOUNT_DELETION':

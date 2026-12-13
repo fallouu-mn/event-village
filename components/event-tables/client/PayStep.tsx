@@ -11,6 +11,7 @@ import { OperatorLogo } from '@/components/payment/OperatorLogo';
 import { SwipeToPay } from '@/components/payment/SwipeToPay';
 import { swipeBlockReason } from '@/lib/ui/swipe-to-pay';
 import { normalizePayerPhone } from '@/lib/payments/payer-phone';
+import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
 import { readPaymentPreference, savePaymentPreference } from '@/lib/device/device-prefs';
 import {
     formatLocalPhone,
@@ -125,7 +126,7 @@ export function PayStep({
 
     const [legalState, setLegalState] = useState<PaymentLegalState>({ ready: false, legal: null });
     const payerPhone = normalizePayerPhone(phone);
-    const phoneError = rejected ?? (touched ? (phone.trim() === '' ? 'Le numéro du payeur est obligatoire.' : !payerPhone ? 'Numéro invalide : mobile sénégalais de 9 chiffres commençant par 70, 75, 76, 77 ou 78.' : null) : null);
+    const phoneError = rejected ?? (touched ? (phone.trim() === '' ? 'Le numéro du payeur est obligatoire.' : !payerPhone ? INVALID_SN_PHONE_MESSAGE : null) : null);
     const label = operator ? operatorLabel(operator) : null;
 
     const submit = async () => {

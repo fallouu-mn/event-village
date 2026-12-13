@@ -410,10 +410,10 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
     { name: 'Accueil', href: '/', icon: Home },
     { name: 'Explorer', href: '/explore', icon: Compass },
     { name: 'Mes billets', short: 'Billets', href: '/tickets', icon: Ticket },
-    // Accueil A (questions Q3 et Q4 de l'état des lieux) : « Avis » se lisait « opinion », « Porte-feuille » tenait sur deux
-    // lignes ; « Alertes » et « Gains » (portefeuille de parrainage) tiennent sur une ligne dès 320 px
-    { name: 'Notifications', short: 'Alertes', href: '/notifications', icon: Bell, dot: isUserLoggedIn && unreadCount > 0 },
-    { name: 'Portefeuille', short: 'Gains', href: '/wallet', icon: Wallet },
+    // Lot UX-A (§2 point 6) : un seul nom par destination dans la barre du bas (« Notifications » comme la
+    // page, « Portefeuille » comme son titre court) et le nombre de non-lues comme sur la cloche.
+    { name: 'Notifications', href: '/notifications', icon: Bell, count: isUserLoggedIn ? unreadCount : 0 },
+    { name: 'Portefeuille', href: '/wallet', icon: Wallet },
   ];
 
   const mobileItems: BottomNavItem[] = canShowRoleNav && isPartnerRoute && isPartner

@@ -18,6 +18,7 @@ import { buyConfirmed, createPartnerEvent, newPartner } from './finance-helpers'
 import { cart, checkout, createSaleEvent, deliverWebhook, newBuyer, paymentById, pollStatus, providerSays, service } from './paiement-helpers';
 import { dakarAt, dakarDay, markEmailVerified, outboxRows, smsMark, smsTo, emailsTo, type OutboxRow } from './notif-helpers';
 import { renderNotification } from '../../lib/notifications/catalog';
+import { smsAmount } from '../../lib/notifications/sms-format';
 
 const CTX = { appUrl: 'https://app.eventvillage.sn' };
 const channels = (rows: OutboxRow[]): string[] => rows.map((r) => r.channel).sort();
@@ -136,7 +137,7 @@ describe('2g — paiement non abouti', () => {
         }
         const sms = renderNotification('PAYMENT_NOT_COMPLETED', 'SMS', rows.find((r) => r.channel === 'SMS')!.template_data, CTX);
         // Correctifs après contre-vérification du lot « Avis », phase 2 (modification signalée au rapport) : observation 4, même lien que la cloche (avant : /tickets)
-        assert.equal(sms.channel === 'SMS' && sms.text, `Event Village : paiement non abouti, rien n'a été débité. Réessayez : https://app.eventvillage.sn/events/${ev.eventId}`);
+        assert.equal(sms.channel === 'SMS' && sms.text, `Event Village : paiement de ${smsAmount(Number(rows.find((r) => r.channel === 'SMS')!.template_data.amount))} échoué, rien n'a été débité. Réessayez : https://app.eventvillage.sn/events/${ev.eventId}`); // lot UX-A : le montant cru perdu entre dans le SMS
         const app = renderNotification('PAYMENT_NOT_COMPLETED', 'IN_APP', rows.find((r) => r.channel === 'IN_APP')!.template_data, CTX);
         assert.equal(app.channel === 'IN_APP' && app.actionUrl, `/events/${ev.eventId}`, 'la cloche mène à l’événement');
 

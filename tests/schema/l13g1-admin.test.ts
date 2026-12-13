@@ -252,10 +252,10 @@ describe('13g-1 décision 6 — outils de support', () => {
   test('exports CSV : en-têtes, BOM et échappement', () => {
     const w = withdrawalsCsv([{ createdAt: '2026-12-01', accountKind: 'Organisateur', ownerName: 'Awa; D.', ownerPhone: '77*****67', grossAmount: 10000, feeAmount: 100, netAmount: 9900, status: 'Versé' }]);
     assert.equal(w.charCodeAt(0), 0xFEFF);
-    assert.match(w, /Net versé \(FCFA\)/);
+    assert.match(w, /Net versé \(F CFA\)/);
     assert.match(w, /"Awa; D\."/);
     const c = commissionsCsv([{ createdAt: '2026-12-01', sponsorName: 'Awa D.', referredName: 'Moussa', generation: 'N1', type: 'CLIENT', amount: 250, status: 'Versée' }]);
-    assert.match(c, /Commission|Montant \(FCFA\)/);
+    assert.match(c, /Commission|Montant \(F CFA\)/);
     assert.match(c, /Moussa/);
   });
 

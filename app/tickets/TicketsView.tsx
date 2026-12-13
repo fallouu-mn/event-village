@@ -440,7 +440,7 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
     { id: 'a-venir', label: 'À venir' },
     { id: 'tous', label: 'Tous mes billets' },
     { id: 'historique', label: 'Historique' },
-    { id: 'recus', label: 'Reçus', ...(incomingPhase === 'ready' && incoming.items.length > 0 ? { count: incoming.items.length } : {}) },
+    { id: 'recus', label: 'Billets reçus', ...(incomingPhase === 'ready' && incoming.items.length > 0 ? { count: incoming.items.length } : {}) },
     ...(hasTables || tab === 'tables' ? [{ id: 'tables', label: 'Tables' }] : []),
   ], [incomingPhase, incoming.items.length, hasTables, tab]);
 

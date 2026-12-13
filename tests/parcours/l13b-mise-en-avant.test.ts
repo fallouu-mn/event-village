@@ -239,6 +239,11 @@ describe('C. aucun emplacement sans succès confirmé chez SamirPay', () => {
         assert.equal(order.status, 'LIBEREE', 'commande libérée après l’échec');
         assert.deepEqual(await daysOf(String(order.id)), [], 'jours rendus');
         assert.deepEqual(await ledgerOf(pending.id), [], 'aucune écriture');
+        // Lot UX-A (§4.4) : l’échec d’un paiement de mise en avant prévient enfin le payeur.
+        const failed = await outboxRows({ type: 'PAYMENT_NOT_COMPLETED', userId: p.userId });
+        const mine = failed.filter((r) => String((r.template_data as Record<string, unknown>).payment_id) === pending.id);
+        assert.ok(mine.length > 0, 'avis d’échec de paiement de mise en avant mis en file');
+        assert.ok(mine.every((r) => (r.template_data as Record<string, unknown>).target === 'PROMOTION'), `cible PROMOTION dans les données : ${JSON.stringify(mine.map((r) => r.template_data))}`);
     });
 });
 

@@ -281,7 +281,7 @@ function j1Sms(ev: ReminderEvent): string {
     return `Event Village : rappel, ${smsVar(ev.title, 20)} demain à ${hhmm(ev.startAt)}, ${loc.endsWith('...') ? loc : `${loc}.`} Billets : ${APP_URL}/tickets STOP ${APP_URL}/s`;
 }
 function h3Sms(ev: ReminderEvent): string {
-    return `Event Village : ${smsVar(ev.title, 15)} à ${hhmm(ev.startAt)}. Ouvrez le billet : QR changé toutes les 20 s. ${APP_URL}/tickets STOP ${APP_URL}/s`; // lot « Légal B »
+    return `Event Village : ${smsVar(ev.title, 18)} commence à ${hhmm(ev.startAt)}. Ouvrez votre billet sans réseau : ${APP_URL}/tickets STOP ${APP_URL}/s`; // lot « Légal B » ; lot UX-A (§4.2) : le rappel dit l'heure de début et le mode sans réseau
 }
 function controllerSms(ev: ReminderEvent, point: string | null, cash: boolean): string {
     // Lot « Légal B » (G16, modification signalée) : texte raccourci, moyen d'arrêt du SMS facultatif

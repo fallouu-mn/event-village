@@ -580,7 +580,7 @@ describe('6.6 Partenaire — argent (trg_cashouts_notify, contrat J2.2)', () => 
         const fmt = await smsFormat();
         const mark = smsMark(partner.phoneE164);
         const sent = await deliver(rows, new Date());
-        assertSms(sent, partner.phoneE164, mark, `Event Village : votre retrait de ${fmt.smsAmount(Number(c.amount))} a été refusé par l'opérateur. Le montant est revenu sur votre solde.`);
+        assertSms(sent, partner.phoneE164, mark, `Event Village : votre retrait de ${fmt.smsAmount(Number(c.amount))} a été refusé par l'opérateur. Le montant est revenu sur votre solde. Vérifiez votre numéro puis réessayez.`); // lot UX-A (§4.2) : l'action entre dans le SMS
         await assertInApp(sent, { userId: partner.userId, title: 'Retrait refusé', contains: ['solde'], actionUrl: `/partner/finance/retraits/${c.id}` }); // finition 5 : page du retrait (modification signalée)
     });
 

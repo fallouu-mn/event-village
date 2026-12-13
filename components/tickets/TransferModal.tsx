@@ -10,6 +10,7 @@ import { StatusBanner } from '@/components/ui/StatusBanner';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { formatDateTime } from '@/lib/format';
+import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
 import { deleteOfflineLots } from '@/lib/tickets/offline-store';
 import { siteUrl, transferMessage, transferWhatsappUrl } from '@/components/tickets/transfer-whatsapp';
 
@@ -142,7 +143,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, t
       return;
     }
     if (!looksLikePhone(value)) {
-      setFieldError('Numéro invalide : saisissez un numéro de téléphone (par exemple 77 123 45 67).');
+      setFieldError(INVALID_SN_PHONE_MESSAGE);
       return;
     }
     setFieldError(null);

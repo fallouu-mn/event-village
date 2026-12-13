@@ -164,8 +164,8 @@ export function PhoneVerifyDialog({ isOpen, onClose, phone, onVerified }: PhoneV
           </StatusBanner>
         ) : (
           <>
-            <p className="text-sm leading-relaxed text-fg">
-              Nous envoyons un code à 6 chiffres au <strong className="font-semibold tabular-nums">{phone}</strong>. Une fois le numéro confirmé, les billets qui vous ont été transférés s’affichent dans l’onglet « Reçus ».
+            <p className="text-sm leading-relaxed text-foreground-strong">
+              Nous envoyons un code à 6 chiffres au <strong className="font-semibold tabular-nums">{phone}</strong>. Une fois le numéro confirmé, les billets qui vous ont été transférés s’affichent dans l’onglet « Billets reçus ».
             </p>
             {info && !error && <StatusBanner tone="info" title={info} />}
             {step === 'code' && (

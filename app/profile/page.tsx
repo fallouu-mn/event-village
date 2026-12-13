@@ -234,7 +234,7 @@ export default function ProfilePage() {
   if (roles.includes('CONTROLEUR')) {
     shortcuts.push({
       href: '/profile/soirees',
-      title: 'Mes soirées',
+      title: 'Mes événements',
       description: 'Les événements que vous avez contrôlés : vos entrées et votre caisse',
       icon: CalendarCheck,
       tone: 'neutral',
