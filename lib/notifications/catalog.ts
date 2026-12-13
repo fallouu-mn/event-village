@@ -2827,19 +2827,21 @@ const CATALOG = {
         inApp: (d) => {
             const source = text(d, 'source') === 'CLIENT' ? 'dans un navigateur' : 'côté serveur';
             const path = optText(d, 'path');
+            const occurrences = count(d, 'count');
+            const nature = occurrences === 1 ? 'Nouvelle erreur' : 'Erreur répétée';
             return {
                 title: 'Erreur en production',
-                content: `Nouvelle erreur ${source} : ${text(d, 'error_name')} (${formatInteger(count(d, 'count'))} occurrence(s)${path ? `, dernière fois sur ${path}` : ''}). Ouvrez le suivi des erreurs pour le détail.`,
+                content: `${nature} ${source} : ${text(d, 'error_name')} (${formatInteger(occurrences)} occurrence(s)${path ? `, dernière fois sur ${path}` : ''}). Ouvrez le suivi des erreurs pour le détail.`,
             };
         },
-        sample: { group_id: SAMPLE_ID.outbox, source: 'SERVER', error_name: 'TypeError', count: 1, path: '/events/exemple' },
+        sample: { group_id: SAMPLE_ID.outbox, source: 'SERVER', error_name: 'Panne de chargement', count: 1, path: '/events/exemple' },
     }),
     ADMIN_APP_ERROR_SPIKE: define('ADMIN_APP_ERROR_SPIKE', {
         label: 'Pic d’erreurs en production', channels: ['SMS'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', inAppType: null,
         night: 'DEFER',
         link: (d) => `/admin/erreurs#erreur-${ident(d, 'group_id')}`,
         sms: (d, ctx) => adminAppErrorSpikeSms(d, ctx),
-        sample: { group_id: SAMPLE_ID.outbox, error_name: 'TypeError', count: 20 },
+        sample: { group_id: SAMPLE_ID.outbox, error_name: 'Panne de chargement', count: 20 },
     }),
     // Lot 9 bis (11.2 M6, R31) : réémis par notification_daily_checks, compte les SMS indispensables du jour.
     ADMIN_SMS_DAILY_THRESHOLD: define('ADMIN_SMS_DAILY_THRESHOLD', {

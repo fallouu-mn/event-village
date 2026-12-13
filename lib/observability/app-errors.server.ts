@@ -15,7 +15,6 @@
  * ajoutée ; si `SENTRY_DSN` est un jour défini, c'est cette fonction qui
  * appellera le SDK correspondant — rien d'autre n'est à changer.
  */
-import { createHash } from 'node:crypto';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 
 export type AppErrorSource = 'SERVER' | 'CLIENT';
@@ -100,9 +99,26 @@ export function sanitizeErrorPath(raw: unknown): string | null {
     return path === '' || path === '/' ? path || '/' : path;
 }
 
-/** Empreinte de regroupement : même nom + même message assaini + même source = même type. */
+/**
+ * Empreinte de regroupement : même nom + même message assaini + même source = même type.
+ * Hachage synchrone sans `node:crypto` (ce module est aussi lu par le graphe
+ * d'instrumentation, compilé pour l'edge où le schéma `node:` n'est pas servi) :
+ * huit passages FNV-1a 32 bits sur les octets UTF-8, graines différentes —
+ * l'empreinte ne sert qu'à regrouper, jamais à signer.
+ */
+function fnv1a32(bytes: Uint8Array, seed: number): string {
+    let hash = seed >>> 0;
+    for (const byte of bytes) {
+        hash ^= byte;
+        hash = Math.imul(hash, 16777619) >>> 0;
+    }
+    return hash.toString(16).padStart(8, '0');
+}
+
 export function errorFingerprint(source: AppErrorSource, name: string, message: string): string {
-    return createHash('sha256').update(`${source}\n${name}\n${message}`).digest('hex');
+    const bytes = new TextEncoder().encode(`${source}\n${name}\n${message}`);
+    const seeds = [0x811c9dc5, 0x01000193, 0x27d4eb2f, 0x9e3779b9, 0x85ebca6b, 0xc2b2ae35, 0x165667b1, 0xd3a2646c];
+    return seeds.map((seed) => fnv1a32(bytes, seed)).join('').slice(0, 64);
 }
 
 // Déduplication en mémoire par processus : la même erreur répétée dans la

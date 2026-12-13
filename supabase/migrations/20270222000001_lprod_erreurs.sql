@@ -15,7 +15,7 @@
 --    compteur en une seule écriture), puis alerte les administrateurs par la
 --    boîte d'envoi existante (public.notif_enqueue) :
 --      - erreur nouvelle (compteur à 1) ou seuil franchi (20, 40, 60…,
---        une alerte de seuil par heure au plus) : ADMIN_APP_ERROR
+--        chaque seuil alerté une seule fois) : ADMIN_APP_ERROR
 --        (cloche + e-mail, jamais de SMS) ;
 --      - pic (20 occurrences en 10 minutes, un SMS par heure au plus par
 --        groupe) : ADMIN_APP_ERROR_SPIKE (SMS seul, c'est le SMS « groupé »
@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS public.app_error_groups (
     first_seen_at   timestamptz NOT NULL DEFAULT now(),
     last_seen_at    timestamptz NOT NULL DEFAULT now(),
     last_alerted_at timestamptz,
+    threshold_alerted_count bigint NOT NULL DEFAULT 0,
     spike_alerted_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS app_error_groups_last_seen_idx ON public.app_error_groups (last_seen_at DESC);
@@ -108,7 +109,7 @@ BEGIN
         SET count = public.app_error_groups.count + 1,
             last_seen_at = now(),
             path = COALESCE(EXCLUDED.path, public.app_error_groups.path)
-    RETURNING id, count, source, error_name, path, last_alerted_at, spike_alerted_at INTO v_group;
+    RETURNING id, count, source, error_name, path, last_alerted_at, threshold_alerted_count, spike_alerted_at INTO v_group;
 
     INSERT INTO public.app_error_events (group_id, path) VALUES (v_group.id, v_path);
 
@@ -116,13 +117,17 @@ BEGIN
         v_alert := true;
         v_reason := 'NEW';
     ELSIF v_group.count >= 20 AND v_group.count % 20 = 0
-          AND (v_group.last_alerted_at IS NULL OR v_group.last_alerted_at < now() - interval '1 hour') THEN
+          AND v_group.threshold_alerted_count < v_group.count THEN
         v_alert := true;
         v_reason := 'SEUIL' || v_group.count::text;
     END IF;
 
     IF v_alert THEN
-        UPDATE public.app_error_groups SET last_alerted_at = now() WHERE id = v_group.id;
+        UPDATE public.app_error_groups
+           SET last_alerted_at = now(),
+               threshold_alerted_count = CASE WHEN v_reason LIKE 'SEUIL%' THEN v_group.count
+                                              ELSE threshold_alerted_count END
+         WHERE id = v_group.id;
         FOR v_admin IN SELECT x.admin_id FROM public.notif_admin_recipients(NULL) AS x(admin_id) LOOP
             PERFORM public.notif_enqueue(jsonb_build_object(
                 'type', 'ADMIN_APP_ERROR',

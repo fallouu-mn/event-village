@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { DataList, type DataColumn } from '@/components/ui/DataList';
+import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { formatDateTime, formatInteger } from '@/lib/format';
@@ -25,6 +27,7 @@ interface AppErrorGroup {
  * sont ceux déjà assainis à l'enregistrement : jamais de numéro, d'e-mail,
  * de code ni de jeton. Une erreur nouvelle ou un seuil franchi a déjà
  * alerté les administrateurs (cloche et e-mail ; SMS seulement en pic).
+ * Chaque ligne porte l'ancre `erreur-<groupe>` visée par les liens des avis.
  */
 export default function AdminErreursPage() {
   const [groups, setGroups] = useState<AppErrorGroup[]>([]);
@@ -56,6 +59,39 @@ export default function AdminErreursPage() {
     void load();
   }, [load]);
 
+  const columns: DataColumn<AppErrorGroup>[] = [
+    {
+      key: 'source',
+      header: 'Source',
+      render: (group) => (
+        <span id={`erreur-${group.id}`} className="block scroll-mt-24">
+          {group.source === 'CLIENT' ? 'Navigateur' : 'Serveur'}
+        </span>
+      ),
+    },
+    {
+      key: 'erreur',
+      header: 'Erreur',
+      render: (group) => (
+        <span>
+          <span className="font-semibold">{group.error_name}</span>
+          <span className="block">{group.message}</span>
+          {group.path ? <span className="block opacity-70">{group.path}</span> : null}
+        </span>
+      ),
+    },
+    {
+      key: 'occurrences',
+      header: 'Occurrences',
+      render: (group) => <span className="tabular-nums">{formatInteger(group.count)}</span>,
+    },
+    {
+      key: 'derniere',
+      header: 'Dernière apparition',
+      render: (group) => <span className="tabular-nums">{formatDateTime(group.last_seen_at)}</span>,
+    },
+  ];
+
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
       <PageHeader
@@ -72,44 +108,19 @@ export default function AdminErreursPage() {
           <p>Le suivi des erreurs est réservé au super-administrateur.</p>
         </Card>
       ) : loadError ? (
-        <Card>
-          <p>Le suivi des erreurs est momentanément indisponible. Réessayez dans un instant.</p>
-        </Card>
+        <ErrorState onRetry={() => void load()} />
       ) : isLoading ? (
         <Skeleton />
       ) : groups.length === 0 ? (
-        <Card>
-          <p>Aucune erreur enregistrée pour le moment.</p>
-        </Card>
+        <EmptyState title="Aucune erreur enregistrée" description="Aucune erreur n'a été remontée pour le moment." />
       ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr>
-                  <th scope="col" className="px-3 py-2">Source</th>
-                  <th scope="col" className="px-3 py-2">Erreur</th>
-                  <th scope="col" className="px-3 py-2">Occurrences</th>
-                  <th scope="col" className="px-3 py-2">Dernière apparition</th>
-                </tr>
-              </thead>
-              <tbody>
-                {groups.map((group) => (
-                  <tr key={group.id} id={`erreur-${group.id}`} className="scroll-mt-24 border-t">
-                    <td className="px-3 py-2">{group.source === 'CLIENT' ? 'Navigateur' : 'Serveur'}</td>
-                    <td className="px-3 py-2">
-                      <span className="font-medium">{group.error_name}</span>
-                      <span className="block">{group.message}</span>
-                      {group.path ? <span className="block opacity-70">{group.path}</span> : null}
-                    </td>
-                    <td className="px-3 py-2">{formatInteger(group.count)}</td>
-                    <td className="px-3 py-2">{formatDateTime(group.last_seen_at)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <DataList
+          items={groups}
+          columns={columns}
+          getKey={(group) => group.id}
+          caption="Erreurs regroupées par type"
+          breakpoint="xl"
+        />
       )}
     </main>
   );
