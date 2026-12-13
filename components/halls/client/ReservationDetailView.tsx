@@ -21,6 +21,7 @@ import { useRouter } from 'next/navigation';
 import { AlarmClock, CalendarDays, Download, MapPin, ReceiptText, ShieldCheck, Undo2, Wallet } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { LinkButton } from '@/components/ui/LinkButton';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBanner } from '@/components/ui/StatusBanner';
@@ -210,6 +211,9 @@ export function ReservationDetailView({ reservation: r }: { reservation: ClientR
                 <StatusBanner tone="neutral" title={`Réservation annulée le ${dakarDate(r.cancelledAt)}`}>
                     {r.cancelReason ? `Motif : ${r.cancelReason}` : 'Les remboursements dus sont indiqués plus bas.'}
                 </StatusBanner>
+            )}
+            {(r.state === 'ACOMPTE_PAYE' || r.state === 'PAYEE') && (
+                <LinkButton href={`/avis-lieu/SALLE/${r.id}`}>Donner mon avis sur la salle</LinkButton>
             )}
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

@@ -149,6 +149,10 @@ export function ReservationDetail({ reservation: r, reminder }: { reservation: C
                 </section>
             )}
 
+            {r.state === 'ARRIVEE' && (
+                <LinkButton href={`/avis-lieu/TABLE/${r.id}`}>Donner mon avis sur l’établissement</LinkButton>
+            )}
+
             {r.live && r.upcoming && !showReminder && <ReservationDeadline r={r} now={now} size="md" />}
 
             {r.state === 'EN_ATTENTE_PAIEMENT' && !r.canPay && (now === null || !r.holdExpiresAt || Date.parse(r.holdExpiresAt) > now) && (

@@ -3711,6 +3711,32 @@ const CATALOG = {
     ORDER_HANDOVER_CODE: defineSync('ORDER_HANDOVER_CODE', 'Code de remise d’une commande'),
     // N26 (tâche 48) : lien de vérification d'une adresse email, seul envoi vers une adresse non vérifiée.
     EMAIL_VERIFICATION: defineSyncEmail('EMAIL_VERIFICATION', 'Vérification de l’adresse email'),
+    // Lot « Finitions » : invitation à donner son avis après l'événement (cloche et push seulement, jamais de SMS ni d'e-mail).
+    VENUE_REVIEW_INVITE: define('VENUE_REVIEW_INVITE', {
+        label: 'Donner votre avis', channels: ['IN_APP', 'PUSH'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', inAppType: 'VENUE_REVIEW',
+        link: (d) => `/avis-lieu/${text(d, 'source_kind')}/${ident(d, 'source_id')}`,
+        inApp: (d) => ({
+            title: 'Votre avis compte',
+            content: `Comment s'est passée votre visite à ${q(text(d, 'place_name'))} ? Donnez votre avis : il aide d'autres personnes à choisir.`,
+        }),
+        sample: { source_kind: 'TABLE', source_id: SAMPLE_ID.reservation, place_name: 'Le Grand Bleu', venue_id: SAMPLE_ID.reservation, partner_slug: 'le-grand-bleu' },
+    }),
+    // Lot « Finitions » : le prestataire a répondu à l'avis du client (cloche et push seulement).
+    REVIEW_REPLY_RECEIVED: define('REVIEW_REPLY_RECEIVED', {
+        label: 'Réponse à votre avis', channels: ['IN_APP', 'PUSH'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', inAppType: 'REVIEW_REPLY',
+        link: (d) => {
+            const kind = optText(d, 'kind');
+            if (kind === 'SALLE' && optText(d, 'hall_id')) return `/halls/${ident(d, 'hall_id')}`;
+            if (kind === 'ETABLISSEMENT' && optText(d, 'venue_id')) return `/tables/${ident(d, 'venue_id')}`;
+            const slug = optText(d, 'partner_slug');
+            return slug && /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(slug) ? `/p/${slug}#avis` : '/notifications';
+        },
+        inApp: (d) => ({
+            title: 'Réponse à votre avis',
+            content: `Le prestataire de ${q(text(d, 'place_name'))} a répondu à votre avis. Il s'affiche sous votre avis.`,
+        }),
+        sample: { review_id: SAMPLE_ID.reservation, kind: 'ETABLISSEMENT', place_name: 'Le Grand Bleu', venue_id: SAMPLE_ID.reservation, partner_slug: 'le-grand-bleu' },
+    }),
 } satisfies { readonly [T in NotificationType]: NotificationTemplate<TemplateData[T]> };
 
 /**

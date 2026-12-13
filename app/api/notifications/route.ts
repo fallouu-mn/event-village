@@ -95,6 +95,15 @@ export async function GET(req: NextRequest) {
     const query = parseQuery(new URL(req.url));
     if (query instanceof NextResponse) return query;
 
+    // Lot « Finitions » : invitations à donner un avis après coup (cloche et push, idempotentes par réservation
+    // ou commande). Best-effort : un échec ne cache pas les notifications déjà là.
+    try {
+        const { error: inviteError } = await getServiceRoleClient().rpc('venue_review_invite_enqueue', { p: { user_id: session.user.id } });
+        if (inviteError) console.error('[API GET /api/notifications] venue_review_invite_enqueue :', inviteError.message);
+    } catch (err) {
+        console.error('[API GET /api/notifications] invitations d’avis :', err instanceof Error ? err.message : String(err));
+    }
+
     const { data, error } = await getServiceRoleClient().rpc('notifications_page', {
         p: {
             user_id: session.user.id,

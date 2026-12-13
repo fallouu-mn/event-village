@@ -15,6 +15,7 @@ import { countText } from '@/components/halls/client/format';
 import { publicHall, type PublicHall } from '@/lib/halls/queries';
 import { fcfaText } from '@/lib/halls/views';
 import { reportHref } from '@/lib/legal/reports';
+import { VenueReviewsSection } from '@/components/venue-reviews/VenueReviewsSection';
 
 /**
  * Lot 10b (point 2) : fiche publique d'une salle (publicHall de lib/halls/queries, même lecture que GET /api/halls/[id]).
@@ -159,6 +160,8 @@ export default async function HallPage({ params }: { params: Promise<{ id: strin
                             )}
                         </Section>
                     )}
+
+                    <VenueReviewsSection hallId={hall.id} partnerName={hall.partnerName} />
 
                     <Section title="Paiement et annulation" id="salle-conditions">
                         <div className="space-y-4 rounded-xl border border-border bg-card p-5">

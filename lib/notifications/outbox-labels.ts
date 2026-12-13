@@ -366,6 +366,8 @@ export const OUTBOX_TYPE_LABELS: Readonly<Record<string, string>> = {
     ADMIN_PHONE_CONFIRMED: 'Numéro d’un administrateur confirmé (nouveau numéro)',
     OTP_ADMIN_PHONE: 'Code au nouveau numéro d’un administrateur',
     ORDER_HANDOVER_CODE: 'Code de remise d’une commande',
+    VENUE_REVIEW_INVITE: 'Invitation à donner un avis',
+    REVIEW_REPLY_RECEIVED: 'Réponse à votre avis',
 };
 
 export function outboxStatusLabel(status: string): string {

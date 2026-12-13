@@ -38,6 +38,15 @@ export interface PromotionEventView {
     extendFrom: string | null;
     calendar: PromotionDayView[];
 }
+/** Lot « Finitions » : bilan d'une mise en avant (pendant la période vs même durée avant), sans promesse de cause. */
+export interface PromotionSalesView {
+    orderId: string;
+    ticketsDuring: number;
+    amountDuring: number;
+    ticketsBefore: number;
+    amountBefore: number;
+}
+
 export interface PromotionPartnerBody {
     today: string;
     maxSlots: number;
@@ -45,6 +54,19 @@ export interface PromotionPartnerBody {
     orders: PromotionOrderView[];
     running: PromotionRunningView[];
     event: PromotionEventView | null;
+    salesReport: PromotionSalesView[];
+}
+
+/** Mise en forme des lignes de promotion_sales_report (montants au franc près, lus en base). */
+export function promotionSalesReport(v: Record<string, unknown> | null): PromotionSalesView[] {
+    if (!v || v.ok !== true) return [];
+    return arr(v.items).map((x) => ({
+        orderId: str(x.order_id),
+        ticketsDuring: num(x.tickets_during),
+        amountDuring: num(x.amount_during),
+        ticketsBefore: num(x.tickets_before),
+        amountBefore: num(x.amount_before),
+    }));
 }
 
 /** Explication de chaque état d'un jour du calendrier (affichée sous le calendrier et lue par les lecteurs d'écran). */
@@ -119,6 +141,7 @@ export function promotionPartnerBody(v: Record<string, unknown>): PromotionPartn
             extendFrom: ev.extend_from ? day(ev.extend_from) : null,
             calendar: arr(ev.calendar).map((c) => ({ day: day(c.day), state: (['LIBRE', 'COMPLET', 'DEJA', 'APRES'].includes(str(c.state)) ? str(c.state) : 'COMPLET') as DayState })),
         } : null,
+        salesReport: [],
     };
 }
 

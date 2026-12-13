@@ -2,6 +2,7 @@ import React, { Suspense } from 'react';
 import Form from 'next/form';
 import Link from 'next/link';
 import { ArrowRight, BadgeCheck, Building2, Gift, LifeBuoy, MessageSquareText, Search, Ticket, Undo2 } from 'lucide-react';
+import { CategoryRow } from '@/app/_accueil/CategoryRow';
 import { HomeBanner } from '@/app/_accueil/HomeBanner';
 import { HomeDoors } from '@/app/_accueil/HomeDoors';
 import { HomeLive } from '@/app/_accueil/HomeLive';
@@ -133,6 +134,8 @@ export default async function HomePage() {
           confiance (un seul bloc : écarts resserrés) */}
       <div className="space-y-6 sm:space-y-8">
         <HomeBanner slides={banner} />
+
+        <CategoryRow categories={data?.sections.byCategory ?? []} />
 
         <section aria-labelledby="accueil-titre" className={cn(banner.length === 0 && 'pt-2 sm:pt-6')}>
           <h1 id="accueil-titre" className="max-w-3xl text-balance text-2xl font-extrabold leading-tight tracking-tight text-foreground-strong sm:text-4xl lg:text-5xl lg:leading-[1.1]">
