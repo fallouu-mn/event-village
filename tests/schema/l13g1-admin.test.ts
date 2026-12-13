@@ -163,9 +163,9 @@ describe('13g-1 décision 1 — séparation des rôles (règle pure)', () => {
     assert.ok(!nav.includes("href: '/scan'"), 'plus d’entrée Scanner dans le menu admin');
     assert.match(read('middleware.ts'), /CONTROLEUR', 'PARTENAIRE'/);
     const rolesMigration = read('supabase/migrations/20270220000001_l13g1_roles.sql');
-    // Pas de trigger sur user_roles : il cassait les promotions contrôleur→admin (nettoyage transactionnel
-    // existant) — la séparation passe par user_roles_set ci-dessus ; seul le trigger fiche partenaire reste.
-    assert.ok(!rolesMigration.includes('l13g1_user_roles_separation'));
+    // Garde en base en AFTER nommé zzz_ : elle passe après la promotion existante (nettoyage
+    // transactionnel contrôleur→admin), qui reste prouvée par cvf1c-t1-promotion/affectations.
+    assert.match(rolesMigration, /CREATE TRIGGER zzz_l13g1_user_roles_separation\s+AFTER INSERT OR UPDATE OF user_id, role/);
     assert.match(rolesMigration, /l13g1_partners_no_admin_fiche/);
     assert.match(rolesMigration, /array_remove\(array_remove\(v_target, 'CONTROLEUR'\), 'PARTENAIRE'\)/);
     assert.match(read('tests/helpers/recopies-declarees.ts'), /20270220000001_l13g1_roles\.sql/);
