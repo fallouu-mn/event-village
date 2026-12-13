@@ -93,9 +93,9 @@ async function orderFixture(state: 'REMISE' | 'EN_PREPARATION'): Promise<{ venue
         await c.query(`SELECT set_config('event_village.order_flow', 'on', true)`);
         const { rows } = await c.query<{ id: string }>(
             `INSERT INTO public.orders (order_number, client_id, partner_id, venue_id, subtotal, goods_total, items_amount,
-                 total_amount, paid_amount, balance_amount, payment_type, payment_status, delivery_mode, scheduled_for,
+                 total_amount, paid_amount, paid_goods, balance_amount, payment_type, payment_status, delivery_mode, scheduled_for,
                  order_state, handed_over_at, closed_at)
-             VALUES ($1, $2::uuid, $3::uuid, $4::uuid, 5000, 5000, 5000, 5000, 5000, 0, 'INTEGRAL', 'SUCCESS', 'RETRAIT',
+             VALUES ($1, $2::uuid, $3::uuid, $4::uuid, 5000, 5000, 5000, 5000, 5000, 5000, 0, 'INTEGRAL', 'SUCCESS', 'RETRAIT',
                  now() - interval '2 days', $5, CASE WHEN $5 = 'REMISE' THEN now() - interval '2 days' END,
                  CASE WHEN $5 = 'REMISE' THEN now() - interval '2 days' END)
              RETURNING id`,
@@ -233,7 +233,7 @@ describe('D. masquage par l’administration', () => {
         assert.equal(reply.ok, true, JSON.stringify(reply));
 
         const admin = await superadminId();
-        const noReason = await rpc('admin_venue_review_hide', { actor_id: admin, review_id: reviewId, hidden: true, reason: 'court' });
+        const noReason = await rpc('admin_venue_review_hide', { actor_id: admin, review_id: reviewId, hidden: true, reason: 'non' });
         assert.deepEqual([noReason.ok, noReason.code], [false, 'REASON_REQUIRED'], JSON.stringify(noReason));
         const forbidden = await rpc('admin_venue_review_hide', { actor_id: client.userId, review_id: reviewId, hidden: true, reason: 'motif tout à fait valide' });
         assert.deepEqual([forbidden.ok, forbidden.code], [false, 'FORBIDDEN'], JSON.stringify(forbidden));
@@ -297,7 +297,7 @@ describe('F. bilan de mise en avant, au franc près', () => {
         }).select('id').single();
         assert.equal(orderErr, null, `mise en avant : ${orderErr?.message}`);
 
-        const ticket = async (dayOffset: number, price: number, status = 'VALIDE', channel: string | null = null): Promise<void> => {
+        const ticket = async (dayOffset: number, price: number, status = 'VALIDE', channel: string = 'ONLINE'): Promise<void> => {
             const at = new Date(Date.now() + dayOffset * 86_400_000);
             const { error } = await service.from('tickets').insert({
                 event_id: ev.eventId, category_id: categoryId, user_id: client.userId,
