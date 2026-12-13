@@ -114,12 +114,9 @@ async function orderFixture(state: 'REMISE' | 'EN_PREPARATION'): Promise<{ venue
         const paymentId = randomUUID();
         await c.query(
             `INSERT INTO public.payments (id, transaction_id, client_id, partner_id, order_id, payment_target, amount, facial_amount, status, paid_at, created_at, partner_payout_amount, metadata)
-             VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5::uuid, 'ORDER', 5000, 5000, 'SUCCESS', now() - interval '2 days', now() - interval '2 days', 5000, '{}'::jsonb)`,
+             VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5::uuid, 'ORDER', 5000, 5000, 'SUCCESS', now() - interval '2 days', now() - interval '2 days', 0, '{}'::jsonb)`, // reversement à 0 : aucune écriture VENTE attendue par les invariants
             [paymentId, `LFIN-PAY-${orderId}`, client.userId, owner.partnerId, orderId]);
-        await c.query(
-            `INSERT INTO public.finance_ledger (owner_id, account_kind, partner_id, entry_type, amount, available_at, payment_id, source_key, created_at)
-             VALUES ($1::uuid, 'ORGANISATEUR', $2::uuid, 'VENTE', 5000, now() - interval '1 day', $3::uuid, $4, now() - interval '2 days')`,
-            [owner.userId, owner.partnerId, paymentId, `VENTE-${paymentId}`]);
+        // Pas d'écriture VENTE manuelle : le déclencheur du grand livre la crée à la confirmation du paiement.
         await c.commit();
         return { venueId, orderId };
     } finally {
