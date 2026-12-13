@@ -8,6 +8,10 @@
  *     contrôle responsive et les captures ; aucun nouveau suppressHydrationWarning.
  *  3. Carte d'Explorer : lieu « Aller à » choisi avant la création de la carte gardé et appliqué ; état de la carte exposé.
  *  4. Scanner : reprise de session décidée avant l'affichage (useLayoutEffect), contrôleur et partenaire.
+ *  5. Explorer : le champ « Rechercher un événement » est monté après l'hydratation (useIsClient), la copie du
+ *     serveur (segment différé du flux) ne porte aucun champ ; preuve continue dans
+ *     e2e/explorer-recherche.responsive.spec.ts. Connexions des specs responsive : une par compte et par spec
+ *     (quota par adresse IP de la route de connexion, runs 722 et 1133).
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -72,6 +76,28 @@ describe('stabilité — hydratation', () => {
         assert.match(ci, /grep -qE '\^ci-hydratation:\[\[:space:\]\]\*stress\[\[:space:\]\]\*\$'/);
         assert.match(ci, /EV_HYDRATATION_STRESS: \$\{\{ needs\.mode\.outputs\.hydratation \}\}/);
         assert.match(spec, /\^Rechercher un événement\$/, 'Explorer : un seul champ de recherche');
+    });
+
+    test('Explorer : le champ de recherche est monté après l’hydratation, la copie du serveur n’en porte aucun', () => {
+        const view = read('app/explore/ExploreView.tsx');
+        assert.match(view, /function useIsClient\(\): boolean \{\n\s*return useSyncExternalStore\(noopSubscribe, \(\) => true, \(\) => false\);/);
+        assert.match(view, /const isClient = useIsClient\(\);/);
+        assert.match(view, /\{isClient \? \(\n\s*<TextInput\n\s*label="Rechercher un événement"/, 'champ seulement après l’hydratation');
+        assert.doesNotMatch(view, /suppressHydrationWarning/);
+        const spec = read('e2e/explorer-recherche.responsive.spec.ts');
+        assert.match(spec, /new MutationObserver\(count\)\.observe\(document,/, 'comptage continu du document');
+        assert.match(spec, /toBeLessThanOrEqual\(1\)/, 'deux champs coexistants = échec');
+        assert.match(spec, /LATE_PAGE_CHUNK/, 'fenêtre élargie par des morceaux retardés');
+    });
+
+    test('connexions des specs responsive : une par compte et par spec (lot11cc et cvcb, quota IP 30/h)', () => {
+        const l11cc = read('e2e/lot11cc.responsive.spec.ts');
+        assert.match(l11cc, /if \(!ownerSession\) \{\n\s*await login\(org, owner\.email\);/);
+        assert.match(l11cc, /if \(!controllerSession\) \{\n\s*await login\(ctl, data\.controller\.email\);/);
+        assert.equal((l11cc.match(/await login\(/g) ?? []).length, 2, 'lot11cc : organisatrice et contrôleur, une connexion chacun');
+        const cvcb = read('e2e/cvcb.responsive.spec.ts');
+        assert.match(cvcb, /if \(!organisateur3Session\) \{\n\s*const res = await api\.post\('\/api\/auth\/login'/);
+        assert.equal((cvcb.match(/\/api\/auth\/login/g) ?? []).length, 1, 'cvcb : organisateur3, une connexion');
     });
 });
 
