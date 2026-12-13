@@ -301,6 +301,8 @@ export const OUTBOX_TYPE_LABELS: Readonly<Record<string, string>> = {
     ADMIN_WITHDRAWAL_REJECTED: "Retrait refusé par l'opérateur ou constaté non versé",
     ADMIN_FINANCE_DEBT: 'Créance sur un compte',
     ADMIN_NOTIFICATION_FAILED: 'Notification en échec',
+    ADMIN_APP_ERROR: 'Erreur en production',
+    ADMIN_APP_ERROR_SPIKE: 'Pic d’erreurs en production',
     ADMIN_SMS_DAILY_THRESHOLD: 'Volume de SMS indispensables élevé',
     ADMIN_SMS_CAP_GLOBAL: 'Plafond de SMS atteint',
     ADMIN_SMS_CAP_NON_OTP: 'Quota de SMS hors codes atteint',

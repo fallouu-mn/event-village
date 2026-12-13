@@ -37,3 +37,23 @@ export async function register() {
         process.exit(1);
     }
 }
+
+/**
+ * Lot « Préparation de la production » : chaque erreur non rattrapée du serveur
+ * (route ou rendu) est enregistrée, assainie, dans le suivi des erreurs
+ * (`app_error_record`) — jamais l'inverse : un échec du suivi ne change ni la
+ * réponse ni le journal de Next, qui garde son propre relevé.
+ */
+export async function onRequestError(
+    err: unknown,
+    request: { path: string; method: string },
+    _context: { routerKind: string; routePath: string; routeType: string },
+) {
+    try {
+        const { recordAppError } = await import('./lib/observability/app-errors.server');
+        const error = err instanceof Error ? err : new Error(String(err));
+        await recordAppError({ source: 'SERVER', name: error.name, message: error.message, path: request.path });
+    } catch {
+        // Le suivi ne doit jamais empêcher la réponse d'erreur de partir.
+    }
+}

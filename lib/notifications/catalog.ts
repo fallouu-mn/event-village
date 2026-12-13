@@ -2818,6 +2818,29 @@ const CATALOG = {
         },
         sample: { outbox_id: SAMPLE_ID.outbox, failed_type: 'PURCHASE_CONFIRMED', channel: 'SMS', reason: 'SMS_REJECTED', attempts: 5 },
     }),
+    // Lot « Préparation de la production » : erreur nouvelle ou seuil franchi — cloche et e-mail aux
+    // administrateurs, jamais de SMS (le SMS est réservé au pic, ADMIN_APP_ERROR_SPIKE ci-dessous).
+    ADMIN_APP_ERROR: define('ADMIN_APP_ERROR', {
+        label: 'Erreur en production', channels: ['IN_APP', 'EMAIL'], night: 'DEFER',
+        audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: null, inAppType: 'APP_ERROR_ALERT',
+        link: (d) => `/admin/erreurs#erreur-${ident(d, 'group_id')}`,
+        inApp: (d) => {
+            const source = text(d, 'source') === 'CLIENT' ? 'dans un navigateur' : 'côté serveur';
+            const path = optText(d, 'path');
+            return {
+                title: 'Erreur en production',
+                content: `Nouvelle erreur ${source} : ${text(d, 'error_name')} (${formatInteger(count(d, 'count'))} occurrence(s)${path ? `, dernière fois sur ${path}` : ''}). Ouvrez le suivi des erreurs pour le détail.`,
+            };
+        },
+        sample: { group_id: SAMPLE_ID.outbox, source: 'SERVER', error_name: 'TypeError', count: 1, path: '/events/exemple' },
+    }),
+    ADMIN_APP_ERROR_SPIKE: define('ADMIN_APP_ERROR_SPIKE', {
+        label: 'Pic d’erreurs en production', channels: ['SMS'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', inAppType: null,
+        night: 'DEFER',
+        link: (d) => `/admin/erreurs#erreur-${ident(d, 'group_id')}`,
+        sms: (d, ctx) => adminAppErrorSpikeSms(d, ctx),
+        sample: { group_id: SAMPLE_ID.outbox, error_name: 'TypeError', count: 20 },
+    }),
     // Lot 9 bis (11.2 M6, R31) : réémis par notification_daily_checks, compte les SMS indispensables du jour.
     ADMIN_SMS_DAILY_THRESHOLD: define('ADMIN_SMS_DAILY_THRESHOLD', {
         label: 'Volume de SMS indispensables élevé', channels: ['IN_APP', 'EMAIL', 'PUSH'], night: 'DEFER', // avis phase 2 (2a, B11) : + notification, reportée la nuit
@@ -3777,6 +3800,14 @@ export function adminReportSms(d: object, ctx: RenderContext): string {
     if (reports <= 0) throw new TemplateDataError('report_count', 'signalements à zéro : rien à signaler');
     const link = appLink(ctx, '/admin/signalements');
     return `${SMS_PREFIX}${plural(reports, 'nouveau signalement à traiter', 'nouveaux signalements à traiter')}. ${link}`;
+}
+
+/** Lot « Préparation de la production » : SMS de pic d'erreurs — un seul SMS par pic et par administrateur. */
+export function adminAppErrorSpikeSms(d: object, ctx: RenderContext): string {
+    const occurrences = optNum(d, 'count') ?? 0;
+    if (occurrences <= 0) throw new TemplateDataError('count', 'occurrences à zéro : rien à signaler');
+    const link = appLink(ctx, '/admin/erreurs');
+    return `${SMS_PREFIX}pic d'erreurs en production : ${formatInteger(occurrences)} occurrences en 10 minutes. ${link}`;
 }
 
 /** Lot 11a : nom de l'établissement entre guillemets, sinon « votre établissement ». */

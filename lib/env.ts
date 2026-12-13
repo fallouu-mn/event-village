@@ -103,7 +103,9 @@ const serverEnvSchema = z.object({
     PAYMENT_RECONCILE_BATCH: limit(50),
     // Lot 4 : quotas en base (lib/security/quota.ts), toutes les tentatives comptées, refus si la garde
     // ne répond pas. Fenêtres fixes : 10 s, minute, 15 min, heure, jour.
-    SCAN_PER_SCANNER_10S: limit(30), // scans par scanneur (contrôleur, partenaire, admin)
+    // Lot « Préparation de la production » : 60 par 10 s — la porte doit absorber 5 billets par
+    // seconde et par contrôleur (50 par 10 s) sans refus au scénario de charge ; réglable par variable.
+    SCAN_PER_SCANNER_10S: limit(60), // scans par scanneur (contrôleur, partenaire, admin)
     LIVE_CODE_PER_USER_MIN: limit(60), // codes dynamiques demandés par compte
     RESOLVE_PHONE_PER_IP_HOUR: limit(30), // résolutions numéro → compte, par IP
     VERIFY_OTP_PER_PHONE_15MIN: limit(10), // vérifications de code OTP, par numéro

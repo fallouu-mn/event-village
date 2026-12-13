@@ -20,6 +20,10 @@ export default function Error({
 
   useEffect(() => {
     console.error('[AppError]', error.digest ? `empreinte ${error.digest}` : 'sans empreinte');
+    // Lot « Préparation de la production » : l'erreur de frontière est aussi rapportée au suivi
+    // (le rapporteur du layout, quand il est là ; le serveur assainit et applique le quota).
+    const report = (window as unknown as { __evClientError?: (name: string, message: string) => void }).__evClientError;
+    report?.(error.name || 'Erreur', error.message || 'Erreur de page');
     setOffline(typeof navigator !== 'undefined' && navigator.onLine === false);
   }, [error]);
 

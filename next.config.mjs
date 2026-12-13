@@ -116,12 +116,21 @@ function mapTileOrigins(env = { light: process.env.NEXT_PUBLIC_MAP_TILE_URL, dar
  */
 const IMG_SOURCES = ["'self'", 'data:', 'blob:', SUPABASE_ORIGIN, 'https://images.unsplash.com', 'https://plus.unsplash.com', ...mapTileOrigins()]
   .filter(Boolean);
-const CSP_REPORT_ONLY = [
+// Lot « Préparation de la production » (décision 3) : la politique relevée en mode rapport
+// (lot 9 quater, F4) passe en bloquant, avec la même liste minimale de sources — relevé statique
+// des origines externes du code (tuiles Stadia, stockage Supabase, images de démonstration,
+// lecteurs vidéo des prestataires) et e2e complet du run de ce lot. Aucun nonce par requête :
+// les pages restent statiques ; les scripts et styles inline de Next et des scripts de démarrage
+// imposent 'unsafe-inline', et tout le reste (origines externes, objets, cadres, bases) est fermé.
+// Les violations restantes sont toujours rapportées à /api/csp-report (report-uri ci-dessous).
+const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   `img-src ${IMG_SOURCES.join(' ')}`,
   "font-src 'self' data:",
+  // Caméra du scanner : aperçu en flux local (blob:) et aucun fichier média distant
+  "media-src 'self' blob: data:",
   `connect-src 'self' ${SUPABASE_ORIGIN} ${SUPABASE_WS}`.trim(),
   "worker-src 'self'",
   "manifest-src 'self'",
@@ -273,11 +282,11 @@ const nextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           // Lot 9 quater (F4 : AUD-11) : HSTS (deux ans, sous-domaines), fonctions du navigateur limitées (caméra du
-          // scanner et position de la carte pour le site seul), CSP en mode rapport seulement (violations envoyées à
-          // /api/csp-report et relevées dans next-start.log de la CI) ; la CSP bloquante est pour le lot de mise en ligne.
+          // scanner et position de la carte pour le site seul). Lot « Préparation de la production » : CSP bloquante
+          // (les violations restent rapportées à /api/csp-report et relevées dans next-start.log de la CI).
           { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
           { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(self), payment=(), usb=(), interest-cohort=()' },
-          { key: 'Content-Security-Policy-Report-Only', value: CSP_REPORT_ONLY },
+          { key: 'Content-Security-Policy', value: CSP },
         ],
       },
     ];
