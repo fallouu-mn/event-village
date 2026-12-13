@@ -66,8 +66,7 @@ for (const [label, raw] of [['NEXT_PUBLIC_SUPABASE_URL', supabaseUrl], ['SUPABAS
 }
 if (!serviceKey || !dbUrl) fail('SUPABASE_SERVICE_ROLE_KEY ou SUPABASE_DB_URL absente.');
 
-const client = new pg.Client({ connectionString: dbUrl });
-await client.connect();
+const client = new pg.Pool({ connectionString: dbUrl, max: 10 });
 
 async function authAdminCreateUser({ email, phone, firstName, lastName }) {
     const res = await fetch(`${supabaseUrl.replace(/\/+$/, '')}/auth/v1/admin/users`, {
@@ -99,12 +98,13 @@ async function mapLimit(items, limit, fn) {
 
 try {
     const eventRes = await client.query(
-        "SELECT id, partner_id FROM public.events WHERE slug = $1 AND status::text = 'PUBLIE'",
+        "SELECT e.id, e.partner_id, p.user_id AS partner_user_id FROM public.events e JOIN public.partners p ON p.id = e.partner_id WHERE e.slug = $1 AND e.status::text = 'PUBLIE'",
         [EVENT_SLUG],
     );
     if (eventRes.rowCount !== 1) fail(`événement de graine « ${EVENT_SLUG} » introuvable ou non publié : lancez « npm run seed:test » d'abord.`);
     const eventId = eventRes.rows[0].id;
     const partnerId = eventRes.rows[0].partner_id;
+    const partnerUserId = eventRes.rows[0].partner_user_id;
     const categoryRes = await client.query(
         "SELECT id, sold_quantity FROM public.ticket_categories WHERE event_id = $1 AND name = 'Standard'",
         [eventId],
@@ -137,7 +137,7 @@ try {
         await client.query("INSERT INTO public.user_roles (user_id, role) VALUES ($1, 'CONTROLEUR'::public.user_role) ON CONFLICT (user_id, role) DO NOTHING", [id]);
         await client.query('INSERT INTO public.partner_controllers (partner_id, user_id) VALUES ($1, $2) ON CONFLICT (partner_id, user_id) DO NOTHING', [partnerId, id]);
         await client.query('INSERT INTO public.event_controllers (event_id, user_id, can_accept_cash, created_by) VALUES ($1, $2, false, $3) ON CONFLICT (event_id, user_id) DO NOTHING',
-            [eventId, id, partnerId]);
+            [eventId, id, partnerUserId]);
         return { id, email };
     });
 

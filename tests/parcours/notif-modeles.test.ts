@@ -1204,6 +1204,9 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
                 `Event Village : 2 nouveaux signalements à traiter. ${U}/admin/signalements`],
             ['ADMIN_CONTENT_REPORTED_SMS', {report_count: 1}, [],
                 `Event Village : 1 nouveau signalement à traiter. ${U}/admin/signalements`],
+            // Lot « Préparation de la production » (ajout signalé au rapport) : SMS groupé de pic d'erreurs
+            ['ADMIN_APP_ERROR_SPIKE', {}, [],
+                `Event Village : pic d'erreurs en production : 20 occurrences en 10 minutes. ${U}/admin/erreurs`],
             ['ADMIN_REVIEW_SMS', {partner_count: 0, event_count: 0, product_count: 3}, ['company'],
                 `Event Village : 3 produit(s) attendent votre validation : ${U}/admin/dashboard`],
             ['ADMIN_REVIEW_SMS', {partner_count: 2, event_count: 0, product_count: 1}, ['company'],
