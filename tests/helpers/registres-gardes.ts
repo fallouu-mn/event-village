@@ -58,7 +58,7 @@ const R_13A1 = 'docs/lot13a1-rapport.md';
 const L13B_MISE = '20270206000002_l13b_mise_en_avant.sql';
 const L13B_DIFFUSION = '20270206000003_l13b_diffusion_admin.sql';
 const R_13B = 'docs/lot13b-rapport.md';
-const LPROD_ERREURS = '20270222000001_lprod_erreurs.sql';
+const LPROD_ERREURS = '20270226000001_lprod_erreurs.sql';
 const R_LPROD = 'docs/prepa-prod-rapport.md';
 
 export const REDEFINITIONS_ARGENT: readonly RedefinitionArgent[] = [

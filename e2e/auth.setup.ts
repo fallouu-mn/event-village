@@ -10,9 +10,10 @@
  */
 import fs from 'node:fs';
 import { test as setup, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { FIXTURE_USERS } from '../tests/helpers/fixture-data';
 import { AUTH_DIR, ROLES, storageStatePath, TEST_PASSWORD } from './support/accounts';
 import { prepareContext } from './support/fixtures';
-import { fakeSmsTo } from './support/parcours';
+import { fakeSmsTo, fillOtp, smsCode } from './support/parcours';
 import { serviceClient, userIdByEmail } from './support/service';
 
 /**
@@ -70,3 +71,85 @@ for (const role of ROLES) {
         await context.storageState({ path: storageStatePath(role.key) });
     });
 }
+
+/**
+ * Lot « Préparation de la production » (condition de fusion) : la CSP bloquante rapporte une
+ * violation `script-src eval` sur /login. Ce test capture les violations ET la pile des appels
+ * `eval`/`Function` (enveloppés avant tout script de page), puis prouve que la connexion par mot
+ * de passe ET par code SMS aboutit sous la politique bloquante — si l'`eval` bloqué vient d'une
+ * bibliothèque tolérante (repli prévu), la connexion le prouve ; la pile journalisée nomme l'appelant.
+ */
+setup('connexion : mot de passe et code SMS sous CSP bloquante (violation eval identifiée)', async ({ context }, testInfo) => {
+    await prepareContext(context, 'clair');
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+        const w = window as unknown as {
+            __cspViolations: Array<Record<string, string | number>>;
+            __evalStacks: string[];
+        };
+        w.__cspViolations = [];
+        w.__evalStacks = [];
+        document.addEventListener('securitypolicyviolation', (event) => {
+            const e = event as SecurityPolicyViolationEvent;
+            w.__cspViolations.push({
+                directive: e.effectiveDirective,
+                blockedURI: e.blockedURI,
+                documentURI: e.documentURI,
+                sourceFile: e.sourceFile,
+                lineNumber: e.lineNumber,
+                columnNumber: e.columnNumber,
+                sample: e.sample,
+            });
+        });
+        const originalEval = window.eval;
+        window.eval = ((code: string) => {
+            w.__evalStacks.push(`eval: ${new Error('eval').stack ?? ''}`);
+            return originalEval(code);
+        }) as typeof window.eval;
+        const OriginalFunction = window.Function;
+        window.Function = function (this: unknown, ...args: unknown[]): unknown {
+            w.__evalStacks.push(`Function: ${new Error('Function').stack ?? ''}`);
+            return Reflect.construct(OriginalFunction, args);
+        } as unknown as typeof window.Function;
+    });
+
+    const email = FIXTURE_USERS.CLIENT.email;
+    const phone = FIXTURE_USERS.CLIENT.phone;
+    const response = await page.goto('/login');
+    const headers = response?.headers() ?? {};
+    expect(headers['content-security-policy'], 'CSP bloquante posée sur /login').toContain("script-src 'self'");
+    expect(headers['content-security-policy-report-only'], 'plus de mode rapport seul').toBeUndefined();
+
+    // Connexion par mot de passe sous CSP bloquante.
+    const identifiant = await field(page, testInfo, /e-?mail ou téléphone/i, page.getByPlaceholder(/client@email\.com/i), 'Email ou Téléphone');
+    await identifiant.fill(email);
+    await page.getByLabel(/^mot de passe$/i).fill(TEST_PASSWORD);
+    await page.getByRole('button', { name: /^se connecter$/i }).click();
+    await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 30_000 });
+    await expect.poll(() => new URL(page.url()).pathname, { message: 'arrivée après connexion par mot de passe' }).toBe('/');
+
+    // Déconnexion complète (cookies de session + stockage), puis connexion par code SMS.
+    await context.clearCookies();
+    await page.evaluate(() => { window.localStorage.clear(); window.sessionStorage.clear(); });
+    await page.goto('/login');
+    await page.getByRole('button', { name: /^code sms$/i }).click();
+    const seen = new Set((await fakeSmsTo(phone)).map((m) => m.ticket));
+    await page.getByLabel(/numéro de téléphone \(sénégal\)/i).fill(phone);
+    await page.getByRole('button', { name: /recevoir le code sms/i }).click();
+    await fillOtp(page, await smsCode(phone, seen, 'code de connexion SMS'));
+    await page.getByRole('button', { name: /valider et se connecter/i }).click();
+    await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 30_000 });
+    await expect.poll(() => new URL(page.url()).pathname, { message: 'arrivée après connexion par code SMS' }).toBe('/');
+
+    const probe = await page.evaluate(() => {
+        const w = window as unknown as { __cspViolations?: unknown[]; __evalStacks?: string[] };
+        return { violations: w.__cspViolations ?? [], stacks: w.__evalStacks ?? [] };
+    });
+    console.log(`[CSP-EVAL] violations : ${JSON.stringify(probe.violations)}`);
+    for (const stack of probe.stacks.slice(0, 6)) console.log(`[CSP-EVAL] pile : ${stack.split('\n').slice(0, 6).join(' | ')}`);
+    testInfo.annotations.push({
+        type: 'csp-eval',
+        description: `violations=${JSON.stringify(probe.violations)} piles=${probe.stacks.length}`,
+    });
+    expect(probe.stacks.length + probe.violations.length, 'au moins une trace de l’eval rapporté (pile ou violation)').toBeGreaterThan(0);
+});

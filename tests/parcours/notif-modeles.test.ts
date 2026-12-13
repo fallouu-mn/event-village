@@ -1753,7 +1753,7 @@ function avisPhase2Expected(): ExpectedType[] {
         // sujets facultatifs propres, quatre canaux, titre choisi par l'émetteur (celui de l'échantillon), lien vers la cloche
         opt('CAMPAIGN_EV', 'EV_NEWS', [I, P, M, S], 'ANY', 'COMMUNICATION', ['/notifications'], 'Les soirées de décembre sont ouvertes'),
         opt('CAMPAIGN_PARTNER', 'PARTNER_NEWS', [I, P, M, S], 'CLIENT', 'PARTNER_MESSAGE', ['/notifications'], 'Les soirées de décembre sont ouvertes'),
-        // Lot « Préparation de la production » (migration 20270222000001, ajout signalé au rapport) :
+        // Lot « Préparation de la production » (migration 20270226000001, ajout signalé au rapport) :
         // erreur nouvelle ou seuil franchi (cloche + e-mail) et SMS groupé de pic (SMS seul)
         ess('ADMIN_APP_ERROR', [I, M], 'ADMIN', 'B', 'APP_ERROR_ALERT', ['/admin/erreurs#erreur-e1b3d5f7-9a2c-4e6b-8d4f-1a3c5e7b9d71'], 'Erreur en production'),
         ess('ADMIN_APP_ERROR_SPIKE', [S], 'ADMIN', 'B', null, ['/admin/erreurs#erreur-e1b3d5f7-9a2c-4e6b-8d4f-1a3c5e7b9d71'], null),

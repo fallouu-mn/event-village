@@ -6,7 +6,7 @@
  * assainissement (jamais de numéro, d'e-mail, de code ni de jeton : voir
  * `sanitizeErrorMessage` / `sanitizeErrorPath`), empreinte de regroupement
  * (source + nom + message assaini), puis enregistrement en base par la RPC
- * `app_error_record` (migration 20270222000001), qui compte, groupe et alerte
+ * `app_error_record` (migration 20270226000001), qui compte, groupe et alerte
  * les administrateurs par la boîte d'envoi existante. Aucun échec ici ne
  * remonte à l'appelant : une panne du suivi ne doit jamais casser une page.
  *
