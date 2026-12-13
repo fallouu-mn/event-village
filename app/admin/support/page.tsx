@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { permissionMissingMessage } from '@/lib/admin/permission-labels';
+import { errorMessage as apiErrorMessage } from '@/components/partner/fetch-json';
 import { formatDateTime } from '@/lib/format';
 
 interface SupportUser {
@@ -74,7 +75,7 @@ export default function AdminSupportPage() {
       setSearchedPhone(phone.trim());
     } catch (err) {
       setResult(null);
-      setErrorMessage(err instanceof Error ? err.message : 'Recherche impossible pour le moment.');
+      setErrorMessage(apiErrorMessage(err, 'Recherche impossible pour le moment.'));
     } finally {
       setPhase('idle');
     }

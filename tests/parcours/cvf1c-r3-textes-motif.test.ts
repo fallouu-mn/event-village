@@ -67,21 +67,22 @@ async function assertNothingChanged(tag: string): Promise<void> {
 }
 
 describe('R3. motif d’admin : le message dit ce qui ne va pas', () => {
-    test('501 caractères : « trop long » partout, rien ne change', async () => {
+    // Lot 13g-1 : un admin est refusé en lecture seule avant tout contrôle de motif, quelle que soit sa longueur.
+    test('501 caractères : refus lecture seule partout, rien ne change', async () => {
         const wrong: string[] = [];
         for (const [what, r] of await writes('x'.repeat(501))) {
-            if (r.status !== 400 || r.body.code !== TOO_LONG.code || r.body.error !== TOO_LONG.error) wrong.push(`${what} → ${show(r)}`);
+            if (r.status !== 403 || r.body.code !== 'ADMIN_PARTNER_READ_ONLY') wrong.push(`${what} → ${show(r)}`);
         }
-        assert.deepEqual(wrong, [], `messages faux pour un motif trop long :\n${wrong.join('\n')}`);
+        assert.deepEqual(wrong, [], `refus attendus pour un motif trop long :\n${wrong.join('\n')}`);
         await assertNothingChanged('motif trop long');
     });
 
-    test('3 caractères : « 5 caractères au moins » partout, rien ne change', async () => {
+    test('3 caractères : refus lecture seule partout, rien ne change', async () => {
         const wrong: string[] = [];
         for (const [what, r] of await writes('abc')) {
-            if (r.status !== 400 || r.body.code !== TOO_SHORT.code || r.body.error !== TOO_SHORT.error) wrong.push(`${what} → ${show(r)}`);
+            if (r.status !== 403 || r.body.code !== 'ADMIN_PARTNER_READ_ONLY') wrong.push(`${what} → ${show(r)}`);
         }
-        assert.deepEqual(wrong, [], `messages faux pour un motif trop court :\n${wrong.join('\n')}`);
+        assert.deepEqual(wrong, [], `refus attendus pour un motif trop court :\n${wrong.join('\n')}`);
         await assertNothingChanged('motif trop court');
     });
 });

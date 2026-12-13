@@ -32,11 +32,11 @@ DECLARE
     v_perms   text[];
 BEGIN
     IF p IS NULL OR jsonb_typeof(p->'lines') <> 'array' THEN
-        RAISE EXCEPTION 'admin_todo : liste des lignes absente' USING ERRCODE = '22023';
+        RAISE EXCEPTION 'Liste des lignes à faire absente.' USING ERRCODE = '22023';
     END IF;
     SELECT COALESCE(array_agg(DISTINCT x), ARRAY[]::text[]) INTO v_lines FROM jsonb_array_elements_text(p->'lines') x;
     IF NOT (v_lines <@ v_known) THEN
-        RAISE EXCEPTION 'admin_todo : ligne inconnue (%)', array_to_string(v_lines, ', ') USING ERRCODE = '22023';
+        RAISE EXCEPTION 'Ligne à faire inconnue (%).', array_to_string(v_lines, ', ') USING ERRCODE = '22023';
     END IF;
     v_now   := COALESCE(NULLIF(p->>'now', '')::timestamptz, now());
     v_today := (v_now AT TIME ZONE 'Africa/Dakar')::date;
@@ -79,8 +79,8 @@ BEGIN
                   FROM public.content_reports r
                  WHERE r.status = 'NOUVEAU'
                    AND ((r.target_type = 'EVENT' AND 'events.write' = ANY (v_perms))
-                     OR (r.target_type IN ('HALL', 'VENUE') AND 'halls.validate' = ANY (v_perms))
-                     OR (r.target_type IN ('PRODUCT', 'PARTNER') AND 'partners.validate' = ANY (v_perms)));
+                     OR (r.target_type = ANY (ARRAY['HALL', 'VENUE']) AND 'halls.validate' = ANY (v_perms))
+                     OR (r.target_type = ANY (ARRAY['PRODUCT', 'PARTNER']) AND 'partners.validate' = ANY (v_perms)));
                 v_out := v_out || jsonb_build_object(v_line, jsonb_build_object('count', v_n));
             WHEN 'products_to_verify' THEN
                 SELECT count(*), min(COALESCE(review_requested_at, created_at)) INTO v_n, v_oldest

@@ -122,8 +122,6 @@ describe('13g-1 décision 1 — séparation des rôles (règle pure)', () => {
   test('écritures interdites à un admin seul dans l’espace partenaire et au contrôleur', () => {
     const forbidden: Array<[string, string]> = [
       ['POST', '/api/partner/events'],
-      ['PUT', '/api/partner/events/11111111-1111-1111-1111-111111111111'],
-      ['DELETE', '/api/partner/events/11111111-1111-1111-1111-111111111111'],
       ['POST', '/api/partner/events/11111111-1111-1111-1111-111111111111/invitations'],
       ['POST', '/api/partner/team/invitations'],
       ['PATCH', '/api/partner/team/assignments/11111111-1111-1111-1111-111111111111'],
@@ -132,7 +130,6 @@ describe('13g-1 décision 1 — séparation des rôles (règle pure)', () => {
       ['POST', '/api/controller/counter-sale'],
       ['POST', '/api/controller/counter-sale/quote'],
       ['POST', '/api/controller/shifts/open'],
-      ['POST', '/api/partner/events/11111111-1111-1111-1111-111111111111/zones'],
     ];
     for (const [method, pathname] of forbidden) {
       assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method, pathname }), true, `${method} ${pathname}`);
@@ -145,6 +142,14 @@ describe('13g-1 décision 1 — séparation des rôles (règle pure)', () => {
     assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'GET', pathname: '/api/controller/scans' }), false);
     assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'POST', pathname: '/api/partner/events/11111111-1111-1111-1111-111111111111/participants-export' }), false);
     assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'POST', pathname: '/api/partner/events/11111111-1111-1111-1111-111111111111/tickets/22222222-2222-2222-2222-222222222222/refund' }), false);
+    // Verbes d'administration autorisés, déjà filtrés par events.write dans leurs routes (run CI 49048187850).
+    assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'POST', pathname: '/api/partner/events/11111111-1111-1111-1111-111111111111/transition' }), false);
+    assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'POST', pathname: '/api/partner/events/11111111-1111-1111-1111-111111111111/cancel' }), false);
+    assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'POST', pathname: '/api/partner/shifts/11111111-1111-1111-1111-111111111111/validate-discrepancy' }), false);
+    // Contenu déjà refusé par le service (ADMIN_CANNOT_EDIT conservé) : exemptions de code, pas d'ouverture.
+    assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'PUT', pathname: '/api/partner/events/11111111-1111-1111-1111-111111111111' }), false);
+    assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'DELETE', pathname: '/api/partner/events/11111111-1111-1111-1111-111111111111' }), false);
+    assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'PUT', pathname: '/api/partner/events/11111111-1111-1111-1111-111111111111/zones' }), false);
     assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'PATCH', pathname: '/api/controller/profile' }), false);
     assert.equal(adminPartnerWriteForbidden({ roles: partner, method: 'POST', pathname: '/api/partner/events' }), false);
     assert.equal(adminPartnerWriteForbidden({ roles: client, method: 'POST', pathname: '/api/partner/events' }), false);
@@ -158,7 +163,9 @@ describe('13g-1 décision 1 — séparation des rôles (règle pure)', () => {
     assert.ok(!nav.includes("href: '/scan'"), 'plus d’entrée Scanner dans le menu admin');
     assert.match(read('middleware.ts'), /CONTROLEUR', 'PARTENAIRE'/);
     const rolesMigration = read('supabase/migrations/20270220000001_l13g1_roles.sql');
-    assert.match(rolesMigration, /l13g1_user_roles_separation/);
+    // Pas de trigger sur user_roles : il cassait les promotions contrôleur→admin (nettoyage transactionnel
+    // existant) — la séparation passe par user_roles_set ci-dessus ; seul le trigger fiche partenaire reste.
+    assert.ok(!rolesMigration.includes('l13g1_user_roles_separation'));
     assert.match(rolesMigration, /l13g1_partners_no_admin_fiche/);
     assert.match(rolesMigration, /array_remove\(array_remove\(v_target, 'CONTROLEUR'\), 'PARTENAIRE'\)/);
     assert.match(read('tests/helpers/recopies-declarees.ts'), /20270220000001_l13g1_roles\.sql/);

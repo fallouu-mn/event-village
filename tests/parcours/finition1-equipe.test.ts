@@ -371,25 +371,26 @@ describe('E-17 — droits de l’admin sur l’équipe', () => {
         assert.equal((await teamGet(writer.accessToken, `?eventId=${evFree.eventId}`)).partner_id, partner.partnerId);
     });
 
-    test('events.write : motif exigé puis journalisé ; events.read : écriture refusée', async () => {
+    test('lot 13g-1 : les écritures d’équipe et d’invitation d’un admin sont refusées en lecture seule', async () => {
         const holder = await newBuyer('f1-admin-inv');
         const id = await inviteExisting([evFree.eventId], holder);
         const ro = await invitationAction('cancel', reader.accessToken, id, { reason: 'Demande de l’organisateur par téléphone' });
         assert.equal(ro.status, 403, show(ro));
+        assert.equal(ro.body.code, 'ADMIN_PARTNER_READ_ONLY', show(ro));
         const noReason = await invitationAction('cancel', writer.accessToken, id);
-        assert.equal(noReason.status, 400, show(noReason));
-        assert.equal(noReason.body.code, 'REASON_REQUIRED');
+        assert.equal(noReason.status, 403, show(noReason));
+        assert.equal(noReason.body.code, 'ADMIN_PARTNER_READ_ONLY', show(noReason));
         const ok = await invitationAction('cancel', writer.accessToken, id, { reason: 'Demande de l’organisateur par téléphone' });
-        assert.equal(ok.status, 200, show(ok));
-        const { data: audit } = await service.from('audit_logs').select('user_role, metadata').eq('action', 'CONTROLLER_INVITATION_CANCELLED').eq('object_id', id).single();
-        assert.equal(audit!.user_role, 'ADMIN');
-        assert.equal((audit!.metadata as Row).reason, 'Demande de l’organisateur par téléphone');
+        assert.equal(ok.status, 403, show(ok));
+        assert.equal(ok.body.code, 'ADMIN_PARTNER_READ_ONLY', show(ok));
+        const { data: audit } = await service.from('audit_logs').select('user_role, metadata').eq('action', 'CONTROLLER_INVITATION_CANCELLED').eq('object_id', id);
+        assert.deepEqual(audit, [], 'aucune annulation journalisée pour un admin (lot 13g-1)');
 
         const c = await newController(partner, evFree.eventId, { label: 'f1-admin-reg' });
         const noMotif = await settings(writer.accessToken, { eventId: evFree.eventId, controllerId: c.userId, entryPoint: 'Guichet', canAcceptCash: true });
-        assert.equal(noMotif.status, 400, show(noMotif));
+        assert.equal(noMotif.status, 403, show(noMotif));
         const withMotif = await settings(writer.accessToken, { eventId: evFree.eventId, controllerId: c.userId, entryPoint: 'Guichet', canAcceptCash: true, reason: 'Renfort au guichet demandé par l’organisateur' });
-        assert.equal(withMotif.status, 200, show(withMotif));
+        assert.equal(withMotif.status, 403, show(withMotif));
         const denied = await settings(reader.accessToken, { eventId: evFree.eventId, controllerId: c.userId, entryPoint: 'X', canAcceptCash: false, reason: 'Essai sans la permission' });
         assert.equal(denied.status, 403, show(denied));
     });

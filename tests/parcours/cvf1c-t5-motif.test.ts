@@ -45,22 +45,24 @@ function assertTooLong(r: Reply, what: string): void {
 }
 
 describe('T5 a. actions sur une invitation, par la route', () => {
-    test('501 caractères : refus exact, rien ne change ; 500 caractères : accepté', async () => {
+    test('lot 13g-1 : un admin est refusé en lecture seule avant tout contrôle de motif, rien ne change', async () => {
         const h = await newBuyer('cvf1c-t5-h', { firstName: 'Khady', lastName: 'Invitee' });
         const id = await inviteExisting(P, [ev.eventId], h);
         const h2 = await newBuyer('cvf1c-t5-h2', { firstName: 'Khady', lastName: 'Echue' });
         const expired = await inviteExisting(P, [ev.eventId], h2);
         await expireInvitation(expired);
         const long = 'x'.repeat(501);
-        assertTooLong(await action('resend', id, long), 'renvoyer');
-        assertTooLong(await action('cancel', id, long), 'annuler');
-        assertTooLong(await action('clear', expired, long), 'effacer');
+        for (const [what, r] of [['renvoyer', await action('resend', id, long)], ['annuler', await action('cancel', id, long)], ['effacer', await action('clear', expired, long)]] as Array<[string, Reply]>) {
+            assert.equal(r.status, 403, `${what} : statut (${show(r)})`);
+            assert.equal(r.body.code, 'ADMIN_PARTNER_READ_ONLY', `${what} : code (${show(r)})`);
+        }
         const row = await invitationRow(id);
         assert.equal(row.status, 'PENDING', `invitation passée à ${String(row.status)}`);
         assert.equal(Number(row.send_count), 1, 'invitation renvoyée');
         assert.equal((await invitationRow(expired)).cleared_at, null, 'invitation échue effacée');
         const ok = await action('cancel', id, 'y'.repeat(500));
-        assert.equal(ok.status, 200, `motif de 500 caractères : ${show(ok)}`);
+        assert.equal(ok.status, 403, `motif de 500 caractères refusé aussi (lot 13g-1) : ${show(ok)}`);
+        assert.equal(ok.body.code, 'ADMIN_PARTNER_READ_ONLY', show(ok));
     });
 });
 

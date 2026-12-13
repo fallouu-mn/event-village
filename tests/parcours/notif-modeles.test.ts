@@ -525,6 +525,8 @@ function variants(type: string, base: Data): Data[] {
     // Lot « Avis », phase 2 (2d, ajout signalé) : argent à vérifier, quatre parties au pire cas, puis une seule
     if (type === 'ADMIN_MONEY_SMS') return [dataFrom(base, { resume_count: 99, uncertain_count: 99, duplicate_count: 99, debt_count: 99 }),
         dataFrom(base, { resume_count: 999, uncertain_count: 999, duplicate_count: 999, debt_count: 999 }), dataFrom(base, { resume_count: 99, uncertain_count: 0, duplicate_count: 0, debt_count: 0 })];
+    // Lot 13g-1 (ajout signalé) : SMS groupé des signalements, compteur seul puis au pire cas
+    if (type === 'ADMIN_CONTENT_REPORTED_SMS') return [dataFrom(base, { report_count: 1 }), dataFrom(base, { report_count: 99 }), dataFrom(base, { report_count: 999 })];
     return type === 'ADMIN_EVENT_CHANGED' ? adminChangeVariants(base) : [base]; // lot 9 ter (B.7 T-B3) : parties PRICE et CHANNELS
 }
 
@@ -1713,6 +1715,8 @@ function avisPhase2Expected(): ExpectedType[] {
         ess('ACCOUNT_WELCOME', [I, P], 'CLIENT', 'B', 'WELCOME', ['/'], 'Bienvenue sur Event Village'),
         // 2d (migration 20261230000004) : SMS regroupé « argent à vérifier » des administrateurs (SMS seul, comme ADMIN_REVIEW_SMS)
         ess('ADMIN_MONEY_SMS', [S], 'ADMIN', 'B', null, ['/admin/finance'], null),
+        // Lot 13g-1 (ajout signalé au rapport) : SMS groupé des signalements de contenu (SMS seul, comme ADMIN_MONEY_SMS)
+        ess('ADMIN_CONTENT_REPORTED_SMS', [S], 'ADMIN', 'B', null, ['/admin/signalements'], null),
         // 2f, 2g, D8 (migration 20261230000005) : parrainage (D2), paiement non abouti (D1, sans email), avis avant l'anonymisation (D8)
         ess('REFERRAL_SIGNUP', [I, P], 'CLIENT', 'B', 'REFERRAL', ['/wallet'], 'Nouveau filleul'),
         ess('REFERRAL_EARNED', [I, P], 'CLIENT', 'B', 'REFERRAL', ['/wallet'], 'Commissions de la veille'),

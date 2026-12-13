@@ -305,14 +305,13 @@ describe('C2 — clôture de caisse par la route', () => {
         assert.equal(s.closedBy, partner.userId, 'closed_by = partenaire propriétaire');
     });
 
-    test('un admin clôture avec écart justifié et PIN : 200, closed_by = admin', async () => {
+    test('un admin ne clôture pas une caisse : 403 lecture seule, caisse toujours ouverte (lot 13g-1)', async () => {
         const c = await newCashier('cl-par-admin');
         const res = await closeByRoute(admin, { shiftId: c.shiftId, declaredCashTotal: c.expected + 1000, justification: JUSTIFICATION, regisseurPin: pin });
-        assert.equal(res.status, 200, `clôture par un admin : ${show(res)}`);
+        assert.equal(res.status, 403, `clôture par un admin refusée : ${show(res)}`);
+        assert.equal(res.body.code, 'ADMIN_PARTNER_READ_ONLY', show(res));
         const s = await closedState(c.shiftId);
-        assert.equal(s.status, 'CLOTURE', 'caisse CLOTURE');
-        assert.equal(s.difference, 1000, 'écart = déclaré − attendu');
-        assert.equal(s.closedBy, admin.userId, 'closed_by = admin');
+        assert.equal(s.status, 'OUVERT', 'caisse toujours OUVERT après le refus');
     });
 
     test('garde-fou : le contrôleur d’une autre caisse du même événement est refusé (403 ou 404), caisse OUVERT', async () => {

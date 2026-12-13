@@ -259,7 +259,7 @@ export default function AdminDashboardPage() {
                         />
                       ))}
                     </div>
-                    <div className="flex items-center justify-between gap-3 text-xs tabular-nums text-muted-foreground">
+                    <div className="flex items-center justify-between gap-3 text-sm tabular-nums text-muted-foreground">
                       <span>{salesByDay[0].day}</span>
                       <span className="font-semibold text-foreground-strong">{formatInteger(salesTotal)} billet(s)</span>
                       <span>{salesByDay[salesByDay.length - 1].day}</span>

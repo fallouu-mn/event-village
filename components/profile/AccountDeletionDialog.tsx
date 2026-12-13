@@ -47,7 +47,7 @@ export function AccountDeletionDialog({ isOpen, onClose, onDeleted }: AccountDel
       setStatus(next);
       setPhase(next.canDelete ? 'ready' : 'blocked');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Vérification impossible pour le moment.');
+      setError(errorMessage(err, 'Vérification impossible pour le moment.'));
       setPhase('blocked');
     }
   };
@@ -157,7 +157,7 @@ export function AccountDeletionDialog({ isOpen, onClose, onDeleted }: AccountDel
             {needsAcknowledgement && (
               <>
                 <StatusBanner tone="warning" title="Billets à venir">
-                  Vous avez encore {formatInteger(upcomingCount)} billet{upcomingCount > 1 ? 's' : ''} à venir. Après la suppression,
+                  Vous avez encore <span className="tabular-nums">{formatInteger(upcomingCount)}</span> billet{upcomingCount > 1 ? 's' : ''} à venir. Après la suppression,
                   vous ne pourrez plus les utiliser depuis ce compte.
                 </StatusBanner>
                 <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-sm text-foreground-strong">

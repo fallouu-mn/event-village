@@ -586,4 +586,20 @@ export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
         raison: 'lot 13g-1 : cinq lignes ajoutées à « À faire maintenant » (salles et établissements à valider, signalements, produits à vérifier, campagnes en cours) ; les autres lignes sont recopiées telles quelles',
         rapport: 'docs/lot13g1-rapport.md',
     },
+    {
+        fichier: '20270220000002_l13g1_todo.sql',
+        fonction: 'public.admin_todo',
+        ligneOrigine: "RAISE EXCEPTION 'admin_todo : liste des lignes absente' USING ERRCODE = '22023';",
+        nouvelleLigne: "RAISE EXCEPTION 'Liste des lignes à faire absente.' USING ERRCODE = '22023';",
+        raison: 'lot 13g-1 : message réécrit en phrase sans identifiant technique (design1b-mots), même refus et même code SQLSTATE',
+        rapport: 'docs/lot13g1-rapport.md',
+    },
+    {
+        fichier: '20270220000002_l13g1_todo.sql',
+        fonction: 'public.admin_todo',
+        ligneOrigine: "RAISE EXCEPTION 'admin_todo : ligne inconnue (%)', array_to_string(v_lines, ', ') USING ERRCODE = '22023';",
+        nouvelleLigne: "RAISE EXCEPTION 'Ligne à faire inconnue (%).', array_to_string(v_lines, ', ') USING ERRCODE = '22023';",
+        raison: 'lot 13g-1 : message réécrit en phrase sans identifiant technique (design1b-mots), même refus et même code SQLSTATE',
+        rapport: 'docs/lot13g1-rapport.md',
+    },
 ];

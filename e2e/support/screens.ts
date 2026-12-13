@@ -1796,30 +1796,30 @@ export const SCREENS: readonly Screen[] = [
         },
     },
     {
-        id: 'admin-accueil-argent-qui-attend', titre: 'Administration — accueil : « Argent qui attend » en tête (liens directs vers la page Finance)',
+        id: 'admin-accueil-argent-qui-attend', titre: 'Administration — accueil : l’argent qui attend dans « À faire maintenant » (lien vers la page Finance, lot 13g-1)',
         role: 'fumee-superadmin', needsIds: false, path: () => '/admin/dashboard',
-        stubResponses: [F3A_WAITING],
+        stubResponses: [F3B_TODO, F3A_WAITING],
         ready: async ({ page }) => {
-            await expect(page.getByRole('heading', { name: /^argent qui attend$/i })).toBeVisible();
-            await expect(page.getByRole('link', { name: /^traiter les versements/i })).toBeVisible();
+            await expect(page.getByRole('heading', { name: /^à faire maintenant$/i })).toBeVisible({ timeout: 30_000 });
+            await expect(page.getByRole('link', { name: /^voir les versements à reprendre/i })).toBeVisible();
         },
     },
     // ── Finition 3b : accueil, menu et droits, réglages, création d'un administrateur ──
     {
-        id: 'admin-accueil-a-faire', titre: 'Administration — accueil : « À faire aujourd’hui » en tête (une carte par file, « À jour »)',
+        id: 'admin-accueil-a-faire', titre: 'Administration — accueil : « À faire maintenant » en tête (une carte par file à traiter, lot 13g-1)',
         role: 'fumee-superadmin', needsIds: false, path: () => '/admin/dashboard',
         stubResponses: [F3B_TODO, F3A_WAITING],
         ready: async ({ page }) => {
-            await expect(page.getByRole('heading', { name: /^à faire aujourd[’']hui$/i })).toBeVisible({ timeout: 30_000 });
+            await expect(page.getByRole('heading', { name: /^à faire maintenant$/i })).toBeVisible({ timeout: 30_000 });
             await expect(page.getByRole('link', { name: /^examiner les événements/i })).toBeVisible();
         },
     },
     {
-        id: 'admin-accueil-rien-a-faire', titre: 'Administration — accueil : « Rien d’urgent aujourd’hui. »',
+        id: 'admin-accueil-rien-a-faire', titre: 'Administration — accueil : « Rien à faire pour le moment. » (lot 13g-1)',
         role: 'fumee-superadmin', needsIds: false, path: () => '/admin/dashboard', views: ['mobile-clair', 'ordinateur-sombre'],
         stubResponses: [F3B_TODO_EMPTY, F3A_WAITING],
         ready: async ({ page }) => {
-            await expect(page.getByText(/^rien d[’']urgent aujourd[’']hui\.$/i)).toBeVisible({ timeout: 30_000 });
+            await expect(page.getByText(/^rien à faire pour le moment\.$/i)).toBeVisible({ timeout: 30_000 });
         },
     },
     {
@@ -1837,7 +1837,7 @@ export const SCREENS: readonly Screen[] = [
         role: 'fumee-superadmin', needsIds: false, path: () => '/admin/dashboard', views: MOBILE_VIEWS,
         stubResponses: [F3B_LIMITED_ADMIN_ME, F3B_TODO_LIMITED],
         ready: async ({ page }) => {
-            await expect(page.getByRole('heading', { name: /^à faire aujourd[’']hui$/i })).toBeVisible({ timeout: 30_000 });
+            await expect(page.getByRole('heading', { name: /^à faire maintenant$/i })).toBeVisible({ timeout: 30_000 });
         },
         actions: async ({ page }) => {
             await page.getByRole('button', { name: /^ouvrir le menu$/i }).click();
@@ -2558,7 +2558,7 @@ export const SCREENS: readonly Screen[] = [
     },
     {
         id: 'admin-fiche-partenaire-suspendre', titre: 'Administration — fiche d’un partenaire validé : boîte « Suspendre » (motif)', role: 'fumee-superadmin', needsIds: true,
-        path: (i) => `/admin/dashboard?partenaires=ALL&dossier=${encodeURIComponent(partnerIdOf(i, 'organisateur'))}`,
+        path: (i) => `/admin/partners?partenaires=ALL&dossier=${encodeURIComponent(partnerIdOf(i, 'organisateur'))}`,
         ready: async ({ page }) => {
             await expect(page.getByRole('dialog', { name: /^dossier du partenaire/i }), 'fiche ouverte par le lien profond ?dossier= (R6)').toBeVisible({ timeout: 30_000 });
         },

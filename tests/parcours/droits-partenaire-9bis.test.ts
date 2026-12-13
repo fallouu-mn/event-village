@@ -155,6 +155,8 @@ interface Matrix {
     altAdminCodes?: string[];
     /** Partenaire B agit sur sa propre équipe : 200 admis, sans effet sur A ni donnée de A. */
     bOwnScope?: boolean;
+    /** Lot 13g-1 : admin (même muni de la permission) et SUPERADMIN refusés en lecture seule sur cette écriture. */
+    adminReadOnly?: boolean;
     /** Appel et contrôle de l'admin autorisé, puis du SUPERADMIN. */
     byAllowed: Call;
     checkAllowed: (res: RouteResult) => Promise<void>;
@@ -187,7 +189,7 @@ async function expectAdminRefusal(m: Matrix, admin: TestAdmin, who: string): Pro
     const res = await m.refused(admin.accessToken);
     const what = `${m.name}, ${who}`;
     assert.equal(res.status, 403, `R2 : ${what} → 403 attendu, ${show(res)}`);
-    const codes = ['PERMISSION_MISSING', ...(m.altAdminCodes ?? [])];
+    const codes = m.adminReadOnly ? ['ADMIN_PARTNER_READ_ONLY'] : ['PERMISSION_MISSING', ...(m.altAdminCodes ?? [])];
     assert.ok(codes.includes(String(res.body.code)), `${what} : code ${codes.join(' ou ')} attendu, ${show(res)}`);
     if (res.body.code === 'PERMISSION_MISSING') assert.equal(res.body.permission, m.permission, `${what} : permission manquante nommée (contrat 4.2), ${show(res)}`);
     for (const key of DATA_KEYS) assert.equal(res.body[key], undefined, `${what} : aucune donnée (${key}) dans un refus, ${show(res)}`);
@@ -200,6 +202,17 @@ async function runMatrix(m: Matrix): Promise<void> {
     await expectRefusal(m, partnerB.accessToken, m.bOwnScope ? 'partenaire B (sa propre équipe)' : 'partenaire B', m.bOwnScope ? [200, 403, 404] : [403, 404]);
     await expectAdminRefusal(m, bare, 'ADMIN sans permission');
     await expectAdminRefusal(m, m.other, `ADMIN muni d’autres permissions (${m.other.permissions.join(', ')})`);
+    if (m.adminReadOnly) {
+        // Lot 13g-1 : ni l'admin muni de la permission ni le SUPERADMIN n'écrivent sur cette route.
+        for (const [callAdmin, token, who] of [[m.byAllowed, m.allowed.accessToken, `ADMIN ${m.allowed.permissions.join(' + ')}`], [m.bySuper, superadmin.accessToken, 'SUPERADMIN']] as const) {
+            const before = JSON.stringify(await m.state());
+            const res = await callAdmin(token);
+            assert.equal(res.status, 403, `${m.name}, ${who} en lecture seule : ${show(res)}`);
+            assert.equal(res.body.code, 'ADMIN_PARTNER_READ_ONLY', `${m.name}, ${who} en lecture seule : ${show(res)}`);
+            assert.equal(JSON.stringify(await m.state()), before, `${m.name}, ${who} : aucun effet attendu`);
+        }
+        return;
+    }
     const expected = m.successStatus ?? 200;
     const ok = await m.byAllowed(m.allowed.accessToken);
     assert.equal(ok.status, expected, `${m.name}, ADMIN ${m.allowed.permissions.join(' + ')} : ${show(ok)}`);
@@ -385,7 +398,7 @@ describe('R2 — écritures réservées à la propriétaire ou à un admin event
             last = row;
         };
         await runMatrix({
-            name: 'POST …/regisseur-pin', permission: 'events.write', allowed: await adminWith(['events.write']),
+            name: 'POST …/regisseur-pin', permission: 'events.write', adminReadOnly: true, allowed: await adminWith(['events.write']),
             other: await adminWith(['events.read', 'refunds.manage', 'partners.read']), refused: gen,
             state: async () => { last = await pinRow(evA.eventId); return last; },
             byAllowed: gen, checkAllowed: check, bySuper: gen, checkSuper: check,
@@ -399,7 +412,7 @@ describe('R2 — écritures réservées à la propriétaire ou à un admin event
         const a2 = await assignmentId(evA.eventId, c2.userId);
         const del = (id: string): Call => (t) => call('team/[eventId]', 'DELETE', `/api/partner/team/${evA.eventId}?assignmentId=${id}`, t, { eventId: evA.eventId }, { reason: ADMIN_REASON });
         await runMatrix({
-            name: 'DELETE /api/partner/team/[eventId]', permission: 'events.write', allowed: await adminWith(['events.write']),
+            name: 'DELETE /api/partner/team/[eventId]', permission: 'events.write', adminReadOnly: true, allowed: await adminWith(['events.write']),
             other: await adminWith(['events.read', 'refunds.manage', 'partners.read']), refused: del(a1),
             state: () => assignmentOf(evA.eventId, c1.userId),
             byAllowed: del(a1), checkAllowed: async () => assert.equal(await assignmentOf(evA.eventId, c1.userId), null, 'affectation retirée par l’admin events.write'),
@@ -413,7 +426,7 @@ describe('R2 — écritures réservées à la propriétaire ou à un admin event
         // Lot 9 quater (B8 : N-01) : un admin nomme l'organisateur (partnerId), ignoré pour une partenaire (modification signalée)
         const del = (u: Buyer): Call => (t) => call('team/all', 'DELETE', `/api/partner/team/all?controllerId=${u.userId}&partnerId=${partnerA.partnerId}`, t, {}, { reason: ADMIN_REASON });
         await runMatrix({
-            name: 'DELETE /api/partner/team/all', permission: 'events.write', allowed: await adminWith(['events.write']),
+            name: 'DELETE /api/partner/team/all', permission: 'events.write', adminReadOnly: true, allowed: await adminWith(['events.write']),
             other: await adminWith(['events.read', 'refunds.manage', 'partners.read']), refused: del(c1), bOwnScope: true,
             state: () => assignmentOf(evA.eventId, c1.userId),
             byAllowed: del(c1), checkAllowed: async () => assert.equal(await assignmentOf(evA.eventId, c1.userId), null, 'retiré par l’admin events.write'),
@@ -427,7 +440,7 @@ describe('R2 — écritures réservées à la propriétaire ou à un admin event
             controller_id: ctrl.userId, assignments: [{ event_id: evA.eventId, can_accept_cash: cash }], reason: ADMIN_REASON,
         });
         await runMatrix({
-            name: 'PATCH /api/partner/team/assignments', permission: 'events.write', allowed: await adminWith(['events.write']),
+            name: 'PATCH /api/partner/team/assignments', permission: 'events.write', adminReadOnly: true, allowed: await adminWith(['events.write']),
             other: await adminWith(['events.read', 'refunds.manage', 'partners.read']), refused: sync(true), bOwnScope: true,
             state: () => assignmentOf(evA.eventId, ctrl.userId),
             byAllowed: sync(true), checkAllowed: async () => assert.equal((await assignmentOf(evA.eventId, ctrl.userId))?.can_accept_cash, true, 'droit d’encaisser accordé par l’admin events.write'),
@@ -440,7 +453,7 @@ describe('R2 — écritures réservées à la propriétaire ou à un admin event
         const id = await assignmentId(evA.eventId, ctrl.userId);
         const set = (cash: boolean): Call => (t) => call('team/assignments/[id]', 'PATCH', `/api/partner/team/assignments/${id}`, t, { id }, { canAcceptCash: cash, reason: ADMIN_REASON });
         await runMatrix({
-            name: 'PATCH /api/partner/team/assignments/[id]', permission: 'events.write', allowed: await adminWith(['events.write']),
+            name: 'PATCH /api/partner/team/assignments/[id]', permission: 'events.write', adminReadOnly: true, allowed: await adminWith(['events.write']),
             other: await adminWith(['events.read', 'refunds.manage', 'partners.read']), refused: set(true),
             state: () => assignmentOf(evA.eventId, ctrl.userId),
             byAllowed: set(true), checkAllowed: async () => assert.equal((await assignmentOf(evA.eventId, ctrl.userId))?.can_accept_cash, true, 'accordé par l’admin events.write'),
@@ -453,7 +466,7 @@ describe('R2 — écritures réservées à la propriétaire ou à un admin event
         const c2 = await newController(partnerA, evA.eventId, { label: 'dp9-equipe-2' });
         const del = (u: Buyer): Call => (t) => call('team/controller/[controllerId]', 'DELETE', `/api/partner/team/controller/${u.userId}?partnerId=${partnerA.partnerId}`, t, { controllerId: u.userId }, { reason: ADMIN_REASON });
         await runMatrix({
-            name: 'DELETE /api/partner/team/controller/[controllerId]', permission: 'events.write', allowed: await adminWith(['events.write']),
+            name: 'DELETE /api/partner/team/controller/[controllerId]', permission: 'events.write', adminReadOnly: true, allowed: await adminWith(['events.write']),
             other: await adminWith(['events.read', 'refunds.manage', 'partners.read']), refused: del(c1),
             state: () => assignmentOf(evA.eventId, c1.userId),
             byAllowed: del(c1), checkAllowed: async () => assert.equal(await assignmentOf(evA.eventId, c1.userId), null, 'retiré de l’équipe de A par l’admin events.write'),
@@ -467,7 +480,7 @@ describe('R2 — écritures réservées à la propriétaire ou à un admin event
             controllerId: ctrl.userId, eventId: evA.eventId, entryPoint, reason: ADMIN_REASON,
         });
         await runMatrix({
-            name: 'PATCH /api/partner/team/entry-point', permission: 'events.write', allowed: await adminWith(['events.write']),
+            name: 'PATCH /api/partner/team/entry-point', permission: 'events.write', adminReadOnly: true, allowed: await adminWith(['events.write']),
             other: await adminWith(['events.read', 'refunds.manage', 'partners.read']), refused: set('Porte refusée'),
             state: () => assignmentOf(evA.eventId, ctrl.userId),
             byAllowed: set('Porte Nord'), checkAllowed: async () => assert.equal((await assignmentOf(evA.eventId, ctrl.userId))?.entry_point, 'Porte Nord', 'posé par l’admin events.write'),
@@ -495,7 +508,7 @@ describe('R2 — écritures réservées à la propriétaire ou à un admin event
             assert.ok(await assignmentOf(evA.eventId, String(data.id)), `${who} : contrôleur affecté à l’événement de A`);
         };
         await runMatrix({
-            name: 'POST /api/partner/team/invite', permission: 'events.write', allowed: await adminWith(['events.write']),
+            name: 'POST /api/partner/team/invite', permission: 'events.write', adminReadOnly: true, allowed: await adminWith(['events.write']),
             other: await adminWith(['events.read', 'refunds.manage', 'partners.read']), refused, successStatus: 201,
             // Chaque refus vise un numéro neuf : aucun compte et aucun SMS pour l'ensemble des numéros refusés (comptage par numéro).
             state: async () => ({ users: await usersWithPhone(refusedPhones), sms: smsTo(refusedPhones) }),

@@ -5,10 +5,12 @@
 --    Une seule ligne change : quand la cible contient ADMIN ou SUPERADMIN, PARTENAIRE est retiré de la
 --    cible au même titre que CONTROLEUR (ligne déclarée dans tests/helpers/recopies-declarees.ts).
 --    Toutes les autres lignes sont recopiées telles quelles, dans le même ordre.
--- 2. Triggers de refus en base pour les insertions directes de rôles (chemins qui n'appellent pas
---    user_roles_set) et pour la création d'une fiche partenaire sur un compte d'administration.
---    Les comptes qui cumulent déjà aujourd'hui ne sont pas modifiés par cette migration : ils sont
---    relevés dans docs/lot13g1-rapport.md et corrigés à part.
+-- 2. Trigger de refus en base pour la création d'une fiche partenaire sur un compte d'administration.
+--    Pas de trigger sur user_roles : la promotion d'un contrôleur en administrateur doit rester
+--    possible (controller_staff_promotion_apply retire ses affectations dans la même transaction,
+--    avant l'insertion du rôle) ; la séparation passe donc par user_roles_set ci-dessus, seul
+--    chemin d'attribution de rôles. Les comptes qui cumulent déjà aujourd'hui ne sont pas
+--    modifiés par cette migration : ils sont relevés dans docs/lot13g1-rapport.md et corrigés à part.
 
 CREATE OR REPLACE FUNCTION public.user_roles_set(p jsonb)
 RETURNS jsonb
@@ -137,42 +139,7 @@ $$;
 REVOKE ALL ON FUNCTION public.user_roles_set(jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.user_roles_set(jsonb) TO service_role;
 
--- ── 2. Refus en base : ADMIN/SUPERADMIN contre PARTENAIRE/CONTROLEUR ────────
-CREATE OR REPLACE FUNCTION public.l13g1_user_roles_separation_guard()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-    v_admin    boolean;
-    v_business boolean;
-BEGIN
-    v_admin := NEW.role::text IN ('ADMIN', 'SUPERADMIN') OR EXISTS (
-        SELECT 1 FROM public.user_roles r
-         WHERE r.user_id = NEW.user_id AND r.role IN ('ADMIN', 'SUPERADMIN')
-           AND NOT (TG_OP = 'UPDATE' AND r.user_id = OLD.user_id AND r.role = OLD.role));
-    v_business := NEW.role::text IN ('PARTENAIRE', 'CONTROLEUR') OR EXISTS (
-        SELECT 1 FROM public.user_roles r
-         WHERE r.user_id = NEW.user_id AND r.role IN ('PARTENAIRE', 'CONTROLEUR')
-           AND NOT (TG_OP = 'UPDATE' AND r.user_id = OLD.user_id AND r.role = OLD.role));
-    IF v_admin AND v_business THEN
-        RAISE EXCEPTION 'Un compte administrateur ne peut pas aussi être partenaire ou contrôleur (lot 13g-1).'
-            USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END;
-$$;
-
-REVOKE ALL ON FUNCTION public.l13g1_user_roles_separation_guard() FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.l13g1_user_roles_separation_guard() TO service_role;
-
-DROP TRIGGER IF EXISTS l13g1_user_roles_separation ON public.user_roles;
-CREATE TRIGGER l13g1_user_roles_separation
-    BEFORE INSERT OR UPDATE OF user_id, role ON public.user_roles
-    FOR EACH ROW EXECUTE FUNCTION public.l13g1_user_roles_separation_guard();
-
--- ── 3. Refus en base : pas de fiche partenaire pour un compte d'administration ──
+-- ── 2. Refus en base : pas de fiche partenaire pour un compte d'administration ──
 CREATE OR REPLACE FUNCTION public.l13g1_partner_fiche_no_admin_guard()
 RETURNS trigger
 LANGUAGE plpgsql

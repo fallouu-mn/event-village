@@ -8,11 +8,19 @@
  * contrôleur, pas de caisse (guichet, shifts), pas de modification de contenu.
  *
  * Exemptions explicites (lectures déguisées en POST, ou écriture admin déjà gardée par permission
- * et motif dans sa route) :
+ * et motif dans sa route, ou refus spécifique déjà rendu par le service) :
  *  - POST …/participants-export : lecture des ventes avec journalisation des contacts ;
  *  - POST …/tickets/<id>/refund : l'admin y est déjà filtré par refunds.manage et un motif
  *    obligatoire (requireEventAccess + zod de la route) — aucun équivalent /api/admin ne lance
  *    un remboursement de billet ;
+ *  - POST …/transition et …/cancel : les verbes d'administration autorisés (valider, suspendre,
+ *    terminer, annuler) ; la route y filtre déjà l'admin par events.write (requireEventAccess)
+ *    et la base refuse les transitions interdites — l'écran d'administration équivalent existe
+ *    aussi sous /api/admin/events/* ;
+ *  - POST …/shifts/<id>/validate-discrepancy : valider un écart de caisse déjà gardé par
+ *    events.write dans la route (ce n'est pas vendre ni ouvrir/fermer une caisse) ;
+ *  - PUT/DELETE …/events/<id> et PUT …/zones : le service refuse déjà l'admin par
+ *    ADMIN_CANNOT_EDIT — l'exemption garde ce code précis (refus inchangé, message juste) ;
  *  - PATCH /api/controller/profile : le compte propre de l'administrateur (mot de passe), pas
  *    des données de partenaire.
  */
@@ -22,6 +30,12 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const WRITE_EXEMPTIONS: ReadonlyArray<{ method: string; pattern: RegExp }> = [
     { method: 'POST', pattern: /^\/api\/partner\/events\/[^/]+\/participants-export$/ },
     { method: 'POST', pattern: /^\/api\/partner\/events\/[^/]+\/tickets\/[^/]+\/refund$/ },
+    { method: 'POST', pattern: /^\/api\/partner\/events\/[^/]+\/transition$/ },
+    { method: 'POST', pattern: /^\/api\/partner\/events\/[^/]+\/cancel$/ },
+    { method: 'POST', pattern: /^\/api\/partner\/shifts\/[^/]+\/validate-discrepancy$/ },
+    { method: 'PUT', pattern: /^\/api\/partner\/events\/[^/]+$/ },
+    { method: 'DELETE', pattern: /^\/api\/partner\/events\/[^/]+$/ },
+    { method: 'PUT', pattern: /^\/api\/partner\/events\/[^/]+\/zones$/ },
     { method: 'PATCH', pattern: /^\/api\/controller\/profile$/ },
 ];
 

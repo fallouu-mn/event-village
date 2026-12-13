@@ -81,17 +81,6 @@ export async function requireActiveSession(
             ),
         };
     }
-    // Lot 13g-1 (décision 1) : un administrateur sans fiche partenaire lit l'espace professionnel mais
-    // n'y écrit jamais (ses actions passent par /api/admin/*). Avant la garde de fiche et le step-up :
-    // le refus ne doit pas exiger un code d'appareil.
-    if (adminPartnerWriteForbidden({ roles: user.roles, method: req.method, pathname: new URL(req.url).pathname })) {
-        return {
-            response: NextResponse.json(
-                { error: 'Les administrateurs consultent l’espace professionnel en lecture ; les actions se font depuis l’administration.', code: 'ADMIN_PARTNER_READ_ONLY' },
-                { status: 403 },
-            ),
-        };
-    }
     // Lot 9 quinquies (A9) : une partenaire n'agit que si sa FICHE le permet (VALIDE ; EN_ATTENTE et REJETE : lectures et
     // complément de dossier seulement), sur toutes les routes /api/partner/* et le scan de ses événements.
     const ficheRefusal = await partnerFicheRefusal(user, req.method, new URL(req.url).pathname);
@@ -104,6 +93,17 @@ export async function requireActiveSession(
         const mode = adminIdleScope(new URL(req.url).pathname) ? 'ADMIN' : 'ACCOUNT';
         const stepUp = await adminStepUpRefusal(req, user.id, mode);
         if (stepUp) return { response: stepUp };
+    }
+    // Lot 13g-1 (décision 1) : après le step-up (un admin inactif reçoit d'abord le refus de session
+    // administrateur, contrat existant). Un administrateur sans fiche partenaire lit l'espace
+    // professionnel mais n'y écrit jamais hors exemptions nommées (lib/auth/admin-boundary.ts).
+    if (adminPartnerWriteForbidden({ roles: user.roles, method: req.method, pathname: new URL(req.url).pathname })) {
+        return {
+            response: NextResponse.json(
+                { error: 'Les administrateurs consultent l’espace professionnel en lecture ; les actions se font depuis l’administration.', code: 'ADMIN_PARTNER_READ_ONLY' },
+                { status: 403 },
+            ),
+        };
     }
     return { user };
 }

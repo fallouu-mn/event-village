@@ -337,6 +337,8 @@ const EXPECTED_REGISTRY: RegistryRow[] = [
     ess('ACCOUNT_WELCOME', [I, P], 'CLIENT', 'B'),
     // Lot « Avis », phase 2 (2d, migration 20261230000004) : SMS regroupé « argent à vérifier » (ajout signalé)
     ess('ADMIN_MONEY_SMS', [S], 'ADMIN', 'B'),
+    // Lot 13g-1 (ajout signalé au rapport) : SMS groupé des signalements de contenu
+    ess('ADMIN_CONTENT_REPORTED_SMS', [S], 'ADMIN', 'B'),
     // Lot « Avis », phase 2 (2f, 2g, D8 ; migration 20261230000005) : types nouveaux (ajout signalé)
     ess('REFERRAL_SIGNUP', [I, P], 'CLIENT', 'B'),
     ess('REFERRAL_EARNED', [I, P], 'CLIENT', 'B'),

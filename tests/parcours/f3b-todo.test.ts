@@ -57,12 +57,17 @@ async function todo(admin: TestAdmin): Promise<TodoReply> {
 }
 
 describe('GET /api/admin/todo — une ligne seulement pour qui peut agir', () => {
-    test('le module décrit les huit lignes et le droit d’agir de chacune', async () => {
-        const mod = (await importModule('../../lib/admin/todo')) as { TODO_LINES: Array<{ key: string; permission: string }> };
+    test('le module décrit les treize lignes et le droit d’agir de chacune (lot 13g-1)', async () => {
+        const mod = (await importModule('../../lib/admin/todo')) as { TODO_LINES: Array<{ key: string; permission: string | string[] }> };
         assert.deepEqual(mod.TODO_LINES.map((l) => [l.key, l.permission]), [
             ['to_resume', 'refunds.manage'],
             ['events_to_validate', 'events.write'],
             ['partners_to_validate', 'partners.validate'],
+            ['halls_to_validate', 'halls.validate'],
+            ['venues_to_validate', 'halls.validate'],
+            ['reports_to_handle', ['events.write', 'halls.validate', 'partners.validate']],
+            ['products_to_verify', 'partners.validate'],
+            ['campaigns_running', 'communications.manage'],
             ['events_suspended', 'events.write'],
             ['cash_discrepancies', 'events.write'],
             ['failed_sends', 'notifications.write'],
@@ -83,14 +88,14 @@ describe('GET /api/admin/todo — une ligne seulement pour qui peut agir', () =>
         for (const l of r.lines) assert.equal(l.key, 'sms_cap', `ligne montrée sans le droit d’agir : ${JSON.stringify(l)}`);
     });
 
-    test('events.write : événements à valider, suspendus et écarts de caisse, rien d’autre', async () => {
+    test('events.write : événements à valider, signalements modérables, suspendus et écarts de caisse, rien d’autre (lot 13g-1)', async () => {
         const r = await todo(moderator);
-        assert.deepEqual(r.allowed, ['events_to_validate', 'events_suspended', 'cash_discrepancies']);
+        assert.deepEqual(r.allowed, ['events_to_validate', 'reports_to_handle', 'events_suspended', 'cash_discrepancies']);
         assert.equal(r.partial, true);
         for (const k of [...r.lines.map((l) => l.key), ...r.upToDate]) assert.ok(r.allowed.includes(k), `ligne hors droits : ${k}`);
     });
 
-    test('SUPERADMIN : les huit lignes, chaque compteur égal au recalcul indépendant', async () => {
+    test('SUPERADMIN : les treize lignes, chaque compteur égal au recalcul indépendant', async () => {
         const r = await todo(superadmin);
         assert.deepEqual(r.allowed, [...ALL_TODO_LINES]);
         assert.equal(r.partial, false);

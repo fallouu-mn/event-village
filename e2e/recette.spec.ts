@@ -406,7 +406,7 @@ test('acte 2 [partenaire] [admin] : inscription avec pièces, validation, E1 et 
     });
 
     await test.step('validation par le SUPERADMIN, après consultation d’une pièce', async () => {
-        await admin.goto('/admin/dashboard');
+        await admin.goto('/admin/partners');
         await openTab(admin, /^en attente/i);
         const row = admin.locator('tr').filter({ hasText: r.p1.company });
         await row.getByRole('button', { name: /^dossier$/i }).click();

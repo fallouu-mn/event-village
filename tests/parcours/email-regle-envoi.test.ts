@@ -79,6 +79,8 @@ const G49_EXCLUDED = new Set(['PUSH_TEST', 'COUNTER_RECEIPT', 'ADMIN_REVIEW_SMS'
     'PARTNER_RESUBMITTED_ACK', 'SHIFT_DISCREPANCY_VALIDATED', 'CONTROLLER_POST_CHANGED', 'ACCOUNT_WELCOME',
     // 2d : SMS regroupé des administrateurs, comme ADMIN_REVIEW_SMS (chaque alerte a déjà son email)
     'ADMIN_MONEY_SMS',
+    // Lot 13g-1 : SMS groupé des signalements, qui double ADMIN_CONTENT_REPORTED (déjà email)
+    'ADMIN_CONTENT_REPORTED_SMS',
     // 2f : petites étapes du parrainage (décision D2) ; 2g : paiement non abouti sans email (décision D1)
     'REFERRAL_SIGNUP', 'REFERRAL_EARNED', 'PAYMENT_NOT_COMPLETED',
     // Lot 12d

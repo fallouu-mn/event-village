@@ -432,6 +432,11 @@ const ADMINISTRATION: Array<Omit<ResponsivePage, 'groupe'>> = [
     P({ id: 'adm-services', titre: 'Services', role: 'fumee-superadmin', path: () => '/admin/services' }),
     P({ id: 'adm-securite', titre: 'Sécurité', role: 'fumee-superadmin', path: () => '/admin/securite' }),
     P({ id: 'adm-a-la-une', titre: 'À la une', role: 'fumee-superadmin', path: () => '/admin/a-la-une' }),
+    // Lot 13g-1 : candidatures sur leur page, outils de support, retraits et commissions
+    P({ id: 'adm-partenaires', titre: 'Partenaires', role: 'fumee-superadmin', path: () => '/admin/partners' }),
+    P({ id: 'adm-support', titre: 'Support billets', role: 'fumee-superadmin', path: () => '/admin/support' }),
+    P({ id: 'adm-retraits', titre: 'Retraits', role: 'fumee-superadmin', path: () => '/admin/retraits' }),
+    P({ id: 'adm-commissions', titre: 'Commissions', role: 'fumee-superadmin', path: () => '/admin/commissions' }),
     // Lot 13a-1 : offres et abonnements (super-administrateur)
     P({ id: 'adm-abonnements', titre: 'Abonnements', role: 'fumee-superadmin', path: () => '/admin/abonnements' }),
     // Lot 13e : avis vérifiés des pages publiques (masquer, réafficher)

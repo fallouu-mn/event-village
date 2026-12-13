@@ -181,6 +181,8 @@ const SYNC_ROUTES: Readonly<Record<string, { method: 'sendOtp' | 'sendController
     // Lot 12a (ajout signalé au rapport) : code de remise d'une commande, envoyé tout de suite au client par le module commun
     // des routes de la partenaire, du livreur et du client (journal ORDER_HANDOVER_CODE sans le code)
     'lib/orders/booking.ts': { method: 'sendOrderCode', why: "code de remise d'une commande (jamais stocké en clair)" },
+    // Lot 13g-1 (ajout signalé au rapport) : code de suppression du compte, au numéro du compte
+    'app/api/account/deletion/otp/route.ts': { method: 'sendOtp', why: 'code de suppression du compte (lot 13g-1)' },
 };
 
 function fullyWhitelisted(file: string): boolean {

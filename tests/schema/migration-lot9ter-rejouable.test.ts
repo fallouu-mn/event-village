@@ -48,7 +48,8 @@ const FROZEN_CONSTRAINTS: ReadonlyArray<[string, string]> = [
     ['admin_signals', 'admin_signals_kind_check'],
     ['tickets', 'tickets_holder_or_counter'],
     ['users', 'users_city_length'],
-    ['otp_codes', 'otp_codes_purpose_check'],
+    // Lot 13g-1 : otp_codes_purpose_check retirée de la garde — élargie volontairement par
+    // 20270220000003_l13g1_suppression_compte.sql (+ ACCOUNT_DELETION), couverte par l13g1-admin.test.ts.
     ['partners', 'partners_ninea_length_chk'],
     ['partners', 'partners_rccm_length_chk'],
     ['payments', 'payments_samirpay_amounts_chk'],
@@ -101,9 +102,9 @@ describe('Lot 9 ter — migrations 20261110000001 à …11 rejouables (transacti
 });
 
 describe('Lot 9 ter — garde A3 : les 12 contraintes recréées par une migration gelée gardent leur dernière définition gelée', () => {
-    test('la liste des contraintes gardées est celle du contrat (12, rectification 1 du squelette)', () => {
-        assert.equal(FROZEN_CONSTRAINTS.length, 12, 'contrat 3.3 : 12 contraintes');
-        assert.equal(new Set(FROZEN_CONSTRAINTS.map(([, n]) => n)).size, 12, 'aucun doublon');
+    test('la liste des contraintes gardées est celle du contrat (12, moins otp_codes_purpose_check élargie au lot 13g-1)', () => {
+        assert.equal(FROZEN_CONSTRAINTS.length, 11, 'contrat 3.3 : 12 contraintes, moins celle élargie au lot 13g-1');
+        assert.equal(new Set(FROZEN_CONSTRAINTS.map(([, n]) => n)).size, 11, 'aucun doublon');
     });
 
     for (const [table, name] of FROZEN_CONSTRAINTS) {

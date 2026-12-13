@@ -174,7 +174,12 @@ describe('A13 — GET /api/admin/audit : filtres et champs de §134', () => {
     test('ALL n’est pas un filtre ; une valeur inconnue ne rend rien ; limit coupe aux plus récentes', async () => {
         assert.deepEqual(logIds(await audit(token, `?action=ALL&objectType=${OBJECT_B}&userRole=ALL`)), [ids.second]);
         assert.deepEqual(logIds(await audit(token, `?action=TEST_INCONNUE_${RUN}`)), []);
-        assert.deepEqual(logIds(await audit(token, `?action=${ACTION}&limit=2`)), [ids.third, ids.second]);
+        // Lot 13g-1 : `total` est le total réel filtré (3), `logs` reste coupé par limit (2 plus récentes).
+        const limited = await audit(token, `?action=${ACTION}&limit=2`);
+        assert.equal(limited.status, 200, `limit : ${show(limited)}`);
+        assert.deepEqual((limited.body.logs as Row[]).map((l) => String(l.id)), [ids.third, ids.second]);
+        assert.equal(limited.body.total, 3, `total réel avec limit : ${show(limited)}`);
+        assert.equal(limited.body.page, 1, `page avec limit : ${show(limited)}`);
     });
 
     test('chaque ligne porte utilisateur, rôle, date et heure, action, objet, ancienne et nouvelle valeur', async () => {

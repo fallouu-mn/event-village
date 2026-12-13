@@ -48,7 +48,8 @@ describe('Lot « Légal A » — migrations', () => {
             return { before, after: await snap() };
         });
         assert.deepEqual(out.after, out.before);
-        assert.deepEqual(out.before.map((r) => [r.kind, r.version]), [['CONDITIONS', '1.0'], ['CONFIDENTIALITE', '1.0'], ['MENTIONS', '1.0']]);
+        // Lot 13g-1 : la confidentialité est aussi publiée en v1.1 (suppression du compte) ; les textes 1.0 restent intacts.
+        assert.deepEqual(out.before.map((r) => [r.kind, r.version]), [['CONDITIONS', '1.0'], ['CONFIDENTIALITE', '1.0'], ['CONFIDENTIALITE', '1.1'], ['MENTIONS', '1.0']]);
     });
 
     test('droits : nouvelles fonctions publiques au rôle de service seul ; private à personne ; tables fermées', async () => {

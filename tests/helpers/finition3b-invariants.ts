@@ -17,12 +17,14 @@ import type { RecetteViolation } from './recette-invariants';
 
 export type Finition3bViolation = RecetteViolation;
 
-export const ALL_TODO_LINES = ['to_resume', 'events_to_validate', 'partners_to_validate', 'events_suspended',
+// Lot 13g-1 : cinq lignes ajoutées (ordre de lib/admin/todo.ts TODO_LINES).
+export const ALL_TODO_LINES = ['to_resume', 'events_to_validate', 'partners_to_validate', 'halls_to_validate', 'venues_to_validate',
+    'reports_to_handle', 'products_to_verify', 'campaigns_running', 'events_suspended',
     'cash_discrepancies', 'failed_sends', 'sms_cap', 'debts'] as const;
 
 /** Une seule instruction : admin_todo et le recalcul indépendant voient le même instantané et le même now(). */
 export const FINITION3B_TODO_ORACLE_SQL = `
-WITH t AS (SELECT public.admin_todo(jsonb_build_object('lines', to_jsonb($1::text[]))) -> 'lines' AS l),
+WITH t AS (SELECT public.admin_todo(jsonb_build_object('lines', to_jsonb($1::text[]), 'permissions', to_jsonb(ARRAY['events.write', 'halls.validate', 'partners.validate']))) -> 'lines' AS l),
 day AS (SELECT ((now() AT TIME ZONE 'Africa/Dakar')::date)::timestamp AT TIME ZONE 'Africa/Dakar' AS start),
 o AS (
     SELECT (SELECT count(*) FROM public.events e WHERE e.status::text = 'EN_ATTENTE') AS events_to_validate,
@@ -42,6 +44,12 @@ o AS (
                AND s.discrepancy_validated_at IS NULL) AS cash_events,
            (SELECT count(*) FROM public.notification_outbox n, day
              WHERE n.status = 'FAILED' AND COALESCE(n.finished_at, n.created_at) >= day.start) AS failed,
+           (SELECT count(*) FROM public.halls WHERE validation_status = 'EN_ATTENTE_VALIDATION') AS halls_pending,
+           (SELECT count(*) FROM public.venues WHERE validation_status = 'EN_ATTENTE_VALIDATION') AS venues_pending,
+           (SELECT count(*) FROM public.content_reports r WHERE r.status = 'NOUVEAU') AS reports_pending,
+           (SELECT count(*) FROM public.products WHERE archived_at IS NULL AND (review_state::text = 'A_VERIFIER' OR (is_regulated IS TRUE AND regulated_admin IS NULL))) AS products_verify,
+           (SELECT count(*) FROM public.campaigns WHERE status = 'RUNNING') AS campaigns_running,
+           (SELECT count(*) FROM public.campaigns WHERE status = 'SCHEDULED') AS campaigns_scheduled,
            (SELECT count(*) FROM public.finance_debts d WHERE d.remaining > 0) AS debts,
            (SELECT COALESCE(sum(d.remaining), 0) FROM public.finance_debts d WHERE d.remaining > 0) AS debts_amount,
            (SELECT (ps.value->>'value')::integer FROM public.platform_settings ps WHERE ps.key = 'notif.sms_optional_daily_cap') AS cap
@@ -62,6 +70,17 @@ SELECT * FROM (
       FROM t, o WHERE (t.l->'cash_discrepancies'->>'count')::bigint IS DISTINCT FROM o.cash
                    OR (t.l->'cash_discrepancies'->>'events_count')::bigint IS DISTINCT FROM o.cash_events
                    OR jsonb_array_length(t.l->'cash_discrepancies'->'events') <> LEAST(o.cash_events, 3)
+    UNION ALL SELECT 'h1', 'salles à valider', format('%s ≠ %s', t.l->'halls_to_validate'->>'count', o.halls_pending)
+      FROM t, o WHERE (t.l->'halls_to_validate'->>'count')::bigint IS DISTINCT FROM o.halls_pending
+    UNION ALL SELECT 'h1', 'établissements à valider', format('%s ≠ %s', t.l->'venues_to_validate'->>'count', o.venues_pending)
+      FROM t, o WHERE (t.l->'venues_to_validate'->>'count')::bigint IS DISTINCT FROM o.venues_pending
+    UNION ALL SELECT 'h1', 'signalements à traiter', format('%s ≠ %s', t.l->'reports_to_handle'->>'count', o.reports_pending)
+      FROM t, o WHERE (t.l->'reports_to_handle'->>'count')::bigint IS DISTINCT FROM o.reports_pending
+    UNION ALL SELECT 'h1', 'produits à vérifier', format('%s ≠ %s', t.l->'products_to_verify'->>'count', o.products_verify)
+      FROM t, o WHERE (t.l->'products_to_verify'->>'count')::bigint IS DISTINCT FROM o.products_verify
+    UNION ALL SELECT 'h1', 'campagnes en cours', format('%s (programmées %s) ≠ %s (programmées %s)', t.l->'campaigns_running'->>'count', t.l->'campaigns_running'->>'scheduled', o.campaigns_running, o.campaigns_scheduled)
+      FROM t, o WHERE (t.l->'campaigns_running'->>'count')::bigint IS DISTINCT FROM o.campaigns_running
+                   OR (t.l->'campaigns_running'->>'scheduled')::bigint IS DISTINCT FROM o.campaigns_scheduled
     UNION ALL SELECT 'h1', 'envois en échec', format('%s ≠ %s', t.l->'failed_sends'->>'count', o.failed)
       FROM t, o WHERE (t.l->'failed_sends'->>'count')::bigint IS DISTINCT FROM o.failed
     UNION ALL SELECT 'h1', 'créances', format('%s (%s) ≠ %s (%s)', t.l->'debts'->>'count', t.l->'debts'->>'amount', o.debts, o.debts_amount)
