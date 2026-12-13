@@ -346,6 +346,7 @@ async function scenarioCampaign(cronSecret, deadlineMs) {
     let sent = 0;
     let retried = 0;
     let failed = 0;
+    let lastProgressAt = Date.now();
     const started = Date.now();
     while (Date.now() - started < deadlineMs) {
         const t0 = Date.now();
@@ -358,11 +359,16 @@ async function scenarioCampaign(cronSecret, deadlineMs) {
         calls += 1;
         if (!res || res.status >= 500) { errors += 1; break; }
         const body = await res.json().catch(() => ({}));
+        const before = sent;
         sent += Number(body.sent ?? 0);
         retried += Number(body.retried ?? 0);
         failed += Number(body.failed ?? 0);
+        if (sent > before) lastProgressAt = Date.now();
         if (sent >= config.recipients) break;
-        if (Number(body.claimed ?? 0) === 0 && calls > 2) break;
+        // La mise en file des campagnes est cadencée : un passage sans réservation n'est
+        // pas une fin — on ne s'arrête sans progrès qu'après 60 secondes pleines.
+        if (calls > 5 && Date.now() - lastProgressAt > 60_000) break;
+        await sleep(500);
     }
     return {
         scenario: 'd',

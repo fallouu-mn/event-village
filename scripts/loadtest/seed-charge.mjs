@@ -209,6 +209,10 @@ try {
         );
     }
 
+    // Rythme de mise en file des campagnes relevé au maximum de graine (2000/min au lieu
+    // du défaut produit 100/min) : le scénario mesure le débit d'envoi, pas l'attente de la cadence.
+    await client.query('UPDATE public.campaign_settings SET batch_per_minute = 2000 WHERE id').catch(() => undefined);
+
     // Campagne de charge : créée et confirmée par les RPC (session administrateur de graine
     // locale posée comme dans les aides de test), pour que le script n'ait qu'à déclencher
     // les passages de dispatch pendant le scénario d'achat.

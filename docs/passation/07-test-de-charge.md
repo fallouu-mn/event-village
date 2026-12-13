@@ -81,5 +81,18 @@ une campagne confirmée (SMS). Elle **refuse toute base non locale** sans `EV_LO
 
 ## Résultats
 
-À compléter après chaque run de référence (date, machine, artefact) : voir
-`docs/prepa-prod-rapport.md` pour le run du lot et ses chiffres.
+Run de référence du lot « Préparation de la production » (workflow `charge`, run 5,
+13/12/2026, pile locale jetable sur runner CI partagé — ordres de grandeur) :
+
+- **(a)** 900 requêtes, 0 erreur 5xx ; médiane 1 057 ms, p95 2 696 ms (accueil 996/2 696 ms,
+  Explorer 1 306/3 500 ms, fiche 593/2 692 ms).
+- **(b)** 200 achats simultanés pour 50 places : 50 créés, 50 confirmés au faux SamirPay,
+  150 refus `INSUFFICIENT_STOCK`, **survente 0, doubles confirmations 0**, 0 erreur ;
+  checkout médiane 2 141 ms, p95 3 201 ms.
+- **(c)** 500 scans (10 contrôleurs × 5/s × 10 s) : 500 valides, 0 limité ;
+  médiane 144 ms, p95 171 ms.
+- **(d)** voir le rapport du lot (`docs/prepa-prod-rapport.md`) : la campagne ne part
+  qu'entre 9 h et 20 h (heure de Dakar), la graine et le run doivent tomber dans cette fenêtre.
+
+Les latences CI incluent un runner partagé et une Supabase locale : elles servent à trouver
+verrous et erreurs, pas à fixer les seuils de préproduction (section « Seuils visés »).
