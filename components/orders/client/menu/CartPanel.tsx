@@ -186,6 +186,13 @@ export function CartPanel(props: CartPanelProps) {
                 </ul>
             )}
 
+            {/* Lot UX-B : sans mode de remise, « Finaliser » reste désactivé — la raison est écrite ici. */}
+            {menu.ordering.modes.length === 0 && (
+                <StatusBanner tone="warning" title="Aucun mode de remise pour le moment">
+                    Cet établissement ne propose ni livraison, ni retrait, ni sur place pour le moment : vous ne pouvez pas encore finaliser cette commande.
+                </StatusBanner>
+            )}
+
             {menu.ordering.modes.length > 0 && (
                 <fieldset className="space-y-2">
                     <legend className="mb-2 text-base font-semibold text-foreground-strong">Comment ?</legend>

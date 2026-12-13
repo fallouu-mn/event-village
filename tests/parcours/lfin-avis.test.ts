@@ -27,6 +27,9 @@ let restoreTables: () => Promise<void>;
 let owner: TestPartner;
 let client: Buyer;
 let autre: Buyer;
+/** Lot UX-B (correctif d'isolation) : commandes fixtures créées par cette suite, supprimées à la fin — sinon elles
+ *  faussent l'invariant global (o1/o2) des suites suivantes du même lot, dont le rejouable lot 12a. */
+const fixtureOrderIds: string[] = [];
 
 before(async () => {
     restoreHalls = await openHallsService();
@@ -37,6 +40,10 @@ before(async () => {
 });
 
 after(async () => {
+    if (fixtureOrderIds.length > 0) {
+        const { error } = await service.from('orders').delete().in('id', fixtureOrderIds);
+        if (error) console.warn('[lfin-avis] commandes fixtures non supprimées :', error.message);
+    }
     await restoreTables();
     await restoreHalls();
 });
@@ -118,6 +125,7 @@ async function orderFixture(state: 'REMISE' | 'EN_PREPARATION'): Promise<{ venue
             [paymentId, `LFIN-PAY-${orderId}`, client.userId, owner.partnerId, orderId]);
         // Pas d'écriture VENTE manuelle : le déclencheur du grand livre la crée à la confirmation du paiement.
         await c.commit();
+        fixtureOrderIds.push(orderId);
         return { venueId, orderId };
     } finally {
         await c.close();

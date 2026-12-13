@@ -17,10 +17,11 @@
  * ordinaire. Jetons repeints aux noms de la charte (alias exacts : rendu identique).
  */
 import {
-    AlertTriangle, Banknote, CheckCircle2, Clock, Keyboard, ScanLine, ServerCrash, ShieldAlert, ShieldCheck, Signpost, WifiOff,
+    AlertTriangle, Banknote, CheckCircle2, Clock, Keyboard, LifeBuoy, ScanLine, ServerCrash, ShieldAlert, ShieldCheck, Signpost, WifiOff,
     XCircle, type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/components/ui/cn';
+import { LinkButton } from '@/components/ui/LinkButton';
 import { formatTime } from '@/lib/format';
 import { gatePhrase, NOT_PROCESSED_DETAIL } from '@/lib/scan/scan-result';
 import { isTechnicalOutcome, titleFor, toneFor, type ScanOutcome, type ScanTone } from './scan-client';
@@ -108,6 +109,12 @@ export function ScanResultPanel({ outcome, title, recoveredAt }: ScanResultPanel
                         <p className={cn('text-sm', classes.body)}>
                             Incident technique : le billet n’est pas en cause. Ne refusez pas le spectateur pour ce motif, réessayez.
                         </p>
+                    )}
+                    {/* Lot UX-B : un refus à la porte dit où trouver de l’aide, sans quitter le résultat des yeux. */}
+                    {tone === 'danger' && (
+                        <LinkButton href="/aide" variant="ghost" size="sm" className="self-start" leftIcon={<LifeBuoy size={16} aria-hidden="true" />}>
+                            Aide et contact
+                        </LinkButton>
                     )}
                     {outcome.table && (
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 self-stretch rounded-xl border-4 border-foreground-strong bg-card px-3 py-2 text-foreground-strong" data-scan-table="">

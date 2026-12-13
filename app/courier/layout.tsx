@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { notFound } from 'next/navigation';
+import { ServiceSoonContent } from '@/components/ui/SpecialPage';
 import { getFeatureFlags } from '@/lib/features/flags';
 
 export const dynamic = 'force-dynamic';
@@ -11,6 +11,6 @@ export const dynamic = 'force-dynamic';
  */
 export default async function CourierFeatureGuardLayout({ children }: { children: ReactNode }) {
     const flags = await getFeatureFlags();
-    if (!flags.orders) notFound();
+    if (!flags.orders) return <ServiceSoonContent />;
     return <>{children}</>;
 }

@@ -903,9 +903,9 @@ const TicketCardView: React.FC<TicketCardProps> = ({
           isLoading={isDownloadingPdf}
           disabled={!showCode || isTransferLocked}
           leftIcon={<Download size={16} aria-hidden="true" />}
-          aria-label="Télécharger le billet en PDF"
+          aria-label="Télécharger le billet en PDF — sans QR code : à l’entrée, présentez le numéro du billet et une pièce d’identité"
         >
-          PDF
+          PDF sans QR
         </Button>
 
         {/* Design 1d (point 7) : « Ajouter à mon agenda » (.ics ou Google Agenda), heure de Dakar */}

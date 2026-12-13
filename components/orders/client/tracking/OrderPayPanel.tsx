@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { Check, Clock, Timer } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { Check, Clock, LogIn, Timer } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { StatusBanner } from '@/components/ui/StatusBanner';
@@ -101,6 +101,7 @@ export function OrderPayPanel({ orderId, part, amount, onPriceChanged, onClose }
 }) {
     const uid = useId();
     const router = useRouter();
+    const pathname = usePathname();
     const { profile } = useAuth();
     const attempt = useIdempotencyKey();
     const [operator, setOperator] = useState<SamirPayOperatorName | null>(null);
@@ -218,6 +219,11 @@ export function OrderPayPanel({ orderId, part, amount, onPriceChanged, onClose }
                             Suivre le paiement
                         </LinkButton>
                     )}
+                    {failure.httpStatus === 401 && (
+                        <LinkButton href={`/login?redirect=${encodeURIComponent(pathname ?? '/orders')}`} variant="secondary" size="sm" className="mt-2" leftIcon={<LogIn size={16} />}>
+                            Se reconnecter — votre commande et votre panier sont gardés
+                        </LinkButton>
+                    )}
                 </StatusBanner>
             )}
 
@@ -291,6 +297,7 @@ export function OrderPayPanel({ orderId, part, amount, onPriceChanged, onClose }
                 reste hors frais est écrit plus haut, la barre ne montre pas de montant (total exact chez l'opérateur). */}
             <SwipeToPay
                 amount={part === 'PREMIER' ? amount : null}
+                amountLabel={part === 'SOLDE' ? `Reste ${formatFcfa(amount)} + frais` : null}
                 operatorLabel={label}
                 busy={busy}
                 failed={failure !== null}

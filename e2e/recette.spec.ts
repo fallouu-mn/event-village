@@ -687,7 +687,12 @@ test('acte 4 [client] : découverte, fiche, refus direct, inscription depuis l�
         // Lot 9 bis (R57, B35) : sans mot de passe saisi depuis moins de 10 min, refus, boîte « mot de passe », puis le
         // même transfert repart ; les saisies de C1 sont effacées d'abord pour que l'étape ne dépende pas de l'heure
         await clearPasswordConfirmations(r.c1.userId);
-        const refused = await expectRoute(client, 'POST', `/api/tickets/${r.tickets.std2}/transfer`, () => dialog.getByRole('button', { name: /^envoyer le billet$/i }).click(), 403, 'transfert sans mot de passe récent');
+        const refused = await expectRoute(client, 'POST', `/api/tickets/${r.tickets.std2}/transfer`, async () => {
+            // Lot UX-B : vérification du numéro destinataire, puis confirmation explicite de l’envoi
+            await dialog.getByRole('button', { name: /^vérifier le numéro$/i }).click();
+            await expect(dialog.getByText(/Vous envoyez ce billet au/)).toBeVisible();
+            await dialog.getByRole('button', { name: /^confirmer et envoyer le billet$/i }).click();
+        }, 403, 'transfert sans mot de passe récent');
         expect(refused.code, 'refus du transfert (R57)').toBe('PASSWORD_CONFIRMATION_REQUIRED');
         const confirmBox = client.getByRole('dialog', { name: /^confirmez votre mot de passe$/i });
         await expect(confirmBox, 'boîte « mot de passe » ouverte par le refus').toBeVisible();

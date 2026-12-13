@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { notFound } from 'next/navigation';
+import { ServiceSoonContent } from '@/components/ui/SpecialPage';
 import { getFeatureFlags } from '@/lib/features/flags';
 
 export const dynamic = 'force-dynamic';
@@ -10,6 +10,6 @@ export const dynamic = 'force-dynamic';
  */
 export default async function FeatureGuardLayout({ children }: { children: ReactNode }) {
     const flags = await getFeatureFlags();
-    if (!flags.tables) notFound();
+    if (!flags.tables) return <ServiceSoonContent />;
     return <>{children}</>;
 }

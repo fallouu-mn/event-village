@@ -118,7 +118,7 @@ export const TODO_SPECS: Record<CardKey, Spec> = {
     reports_to_handle: {
         icon: <Flag size={20} />,
         title: (l) => plural(Number(l.count), 'signalement à traiter', 'signalements à traiter'),
-        explain: () => <>Contenus signalés par les utilisateurs, dans les fiches que vous modérez.</>,
+        explain: () => <>Contenus signalés par les clients, dans les fiches que vous modérez.</>,
         upToDate: 'Signalements à traiter ',
         action: 'Traiter les signalements',
         href: () => '/admin/signalements?statut=NOUVEAU',

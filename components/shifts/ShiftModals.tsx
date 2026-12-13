@@ -260,7 +260,7 @@ export function CloseShiftModal({ isOpen, onClose, shift, onShiftClosed, byOrgan
             )}
         >
             <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-                <dl className="flex flex-col gap-1.5 rounded-2xl border border-border bg-muted p-4 text-sm">
+                <dl className="flex flex-col gap-1.5 rounded-2xl border border-border bg-muted p-4 text-base">
                     <div className="flex justify-between gap-3">
                         <dt className="text-muted-foreground">Fonds de caisse</dt>
                         <dd className="font-semibold text-foreground-strong tabular-nums">{formatFcfa(Number(shift.opening_float_amount))}</dd>
@@ -354,7 +354,7 @@ export function CashSummaryModal({ isOpen, onClose, summary }: CashSummaryModalP
                 </div>
             )}
         >
-            <dl className="flex flex-col gap-1.5 rounded-2xl border border-border bg-muted p-4 text-sm">
+            <dl className="flex flex-col gap-1.5 rounded-2xl border border-border bg-muted p-4 text-base">
                 {rows.map(([label, value]) => (
                     <div key={label} className="flex justify-between gap-3">
                         <dt className="text-muted-foreground">{label}</dt>

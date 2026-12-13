@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useId, useState } from 'react';
-import { Banknote, Bell, Calendar, CalendarCheck, Check, Eye, EyeOff, KeyRound, MapPin, Phone, ShieldCheck, X } from 'lucide-react';
+import { Banknote, Bell, Calendar, CalendarCheck, Check, DoorOpen, Eye, EyeOff, KeyRound, MapPin, Phone, ShieldCheck, X } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
@@ -102,6 +102,8 @@ export default function ControllerProfilePage() {
     const uid = useId();
 
     const [data, setData] = useState<{ profile: ControllerProfile; assignments: Assignment[] } | null>(null);
+    /** Lot UX-B : porte/zone par affectation (lue via la route des affectations du scanner, affichage seulement). */
+    const [gateLabels, setGateLabels] = useState<Record<string, string>>({});
     const [loadError, setLoadError] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
@@ -129,6 +131,28 @@ export default function ControllerProfilePage() {
             }
             setData(parsed);
             setLoadError(null);
+            // Porte/zone courantes par affectation : même lecture que le scanner ; un échec laisse simplement la ligne absente.
+            void fetch('/api/controller/assignments', { cache: 'no-store' })
+                .then(async (res) => {
+                    if (!res.ok) return;
+                    const body = await readJson(res, 'affectations (porte/zone)');
+                    if (!isRecord(body) || !Array.isArray(body.assignments)) return;
+                    const labels: Record<string, string> = {};
+                    for (const raw of body.assignments) {
+                        if (!isRecord(raw) || typeof raw.id !== 'string') continue;
+                        const gate = isRecord(raw.gate) ? raw.gate : null;
+                        const zone = isRecord(gate?.zone) ? gate.zone : null;
+                        const gateName = strOrNull(gate?.name);
+                        const zoneName = strOrNull(zone?.name);
+                        const entry = strOrNull(raw.entry_point);
+                        const label = gateName ? `Porte ${gateName}${zoneName ? ` · zone ${zoneName}` : ''}` : entry ? `Porte ${entry}` : null;
+                        if (label) labels[raw.id] = label;
+                    }
+                    setGateLabels(labels);
+                })
+                .catch((err: unknown) => {
+                    console.warn('[profil contrôleur] porte/zone non lues :', err instanceof Error ? err.message : String(err));
+                });
         } catch (err) {
             console.error('[profil contrôleur] lecture injoignable :', err instanceof Error ? err.message : String(err));
             setLoadError('Connexion impossible : vérifiez votre réseau, puis réessayez.');
@@ -241,7 +265,7 @@ export default function ControllerProfilePage() {
                 Préférences de notification
             </LinkButton>
 
-            {/* Finition 1 (complément 13) : historique des soirées, en lecture seule, même sans contrôle ouvert */}
+            {/* Finition 1 (complément 13) : historique des contrôles, en lecture seule, même sans contrôle ouvert */}
             <LinkButton href="/profile/soirees" variant="secondary" fullWidth leftIcon={<CalendarCheck size={18} aria-hidden="true" />}>
                 Mes événements
             </LinkButton>
@@ -273,6 +297,12 @@ export default function ControllerProfilePage() {
                                         <span className="flex items-center gap-1.5">
                                             <MapPin size={16} aria-hidden="true" />
                                             {a.location}
+                                        </span>
+                                    )}
+                                    {gateLabels[a.id] && (
+                                        <span className="flex items-center gap-1.5">
+                                            <DoorOpen size={16} aria-hidden="true" />
+                                            {gateLabels[a.id]}
                                         </span>
                                     )}
                                 </div>

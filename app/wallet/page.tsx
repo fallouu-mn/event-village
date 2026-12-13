@@ -792,7 +792,7 @@ export default function WalletPage() {
                 className={cn(inputClass(Boolean(errors.phone)), 'tabular-nums tracking-wide')}
               />
               <p id={ids.phoneHelp} className={helpClass(Boolean(errors.phone))}>
-                {errors.phone ?? 'Mobile sénégalais de 9 chiffres. Le code de confirmation part au numéro de votre compte.'}
+                {errors.phone ?? 'Mobile sénégalais de 9 chiffres. Le code de confirmation part au numéro de votre compte — pas au numéro qui reçoit le retrait.'}
               </p>
             </div>
 

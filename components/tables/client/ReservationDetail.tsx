@@ -250,7 +250,7 @@ export function ReservationDetail({ reservation: r, reminder }: { reservation: C
                     <aside className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-5 shadow-sm lg:sticky lg:top-20 lg:self-start" aria-label="Actions">
                         {r.canPay && (
                             <>
-                                <TablePayButton reservationId={r.id} venueName={r.venueName} depositAmount={r.depositAmount} />
+                                <TablePayButton reservationId={r.id} venueName={r.venueName} depositAmount={r.depositAmount} totalAmount={r.totalAmount} />
                                 <p className="text-sm text-muted-foreground">{`Total à payer, frais compris : ${fcfaText(r.totalAmount)}. Paiement par Wave ou Orange Money.`}</p>
                             </>
                         )}

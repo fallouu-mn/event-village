@@ -201,7 +201,7 @@ export default async function HomePage() {
                   )}
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold leading-snug text-foreground-strong">{item.title}</span>
-                    <span className="mt-0.5 hidden text-sm leading-snug text-muted-foreground sm:block">{item.text}</span>
+                    <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{item.text}</span>
                   </span>
                 </>
               );

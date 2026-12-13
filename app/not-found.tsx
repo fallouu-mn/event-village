@@ -1,6 +1,6 @@
 'use client';
 
-import { Home } from 'lucide-react';
+import { Home, LifeBuoy } from 'lucide-react';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { SPECIAL_TEXTS, SpecialPage } from '@/components/ui/SpecialPage';
 
@@ -29,6 +29,9 @@ export default function NotFound() {
           </LinkButton>
           <LinkButton href="/explore" variant="secondary">
             {t.explore}
+          </LinkButton>
+          <LinkButton href="/aide" variant="ghost" leftIcon={<LifeBuoy size={18} />}>
+            Aide et contact
           </LinkButton>
         </>
       )}

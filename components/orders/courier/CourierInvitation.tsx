@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Bike, CheckCircle2, LogIn, Store, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { formatDateTime } from '@/lib/format';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -32,6 +34,8 @@ export function CourierInvitation({ invitationId }: { invitationId: string }) {
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState<'accept' | 'decline' | null>(null);
+    /** Lot UX-B : « Refuser » demande confirmation avant l’envoi qui écarte l’invitation. */
+    const [declineAsk, setDeclineAsk] = useState(false);
     const [actionError, setActionError] = useState<string | null>(null);
     const [done, setDone] = useState<string | null>(null);
 
@@ -120,6 +124,14 @@ export function CourierInvitation({ invitationId }: { invitationId: string }) {
                 <p className="mt-2 text-base text-foreground-strong">
                     Vous verrez seulement les livraisons qui vous sont confiées : le quartier, puis l’adresse et le numéro du client une fois en route.
                 </p>
+                {/* Lot UX-B : seules « conditions » connues du serveur — établissement, lieux et date d’invitation
+                    sont dits avant de choisir ; aucun montant ni horaire n’est servi au livreur à ce stade. */}
+                {inv.invitedAt && (
+                    <p className="mt-3 text-sm text-muted-foreground">
+                        Invitation reçue le{' '}
+                        <time dateTime={inv.invitedAt}>{formatDateTime(inv.invitedAt)}</time>
+                    </p>
+                )}
                 {inv.venues.length > 0 && (
                     <ul className="mt-4 w-full space-y-2 text-left" aria-label="Établissements">
                         {inv.venues.map((v) => (
@@ -139,7 +151,7 @@ export function CourierInvitation({ invitationId }: { invitationId: string }) {
                     <Button variant="gradient" fullWidth onClick={() => void answer(true)} isLoading={busy === 'accept'} disabled={busy !== null} leftIcon={<CheckCircle2 size={22} />}>
                         Accepter
                     </Button>
-                    <Button variant="outline" size="lg" fullWidth className="min-h-14 text-lg" onClick={() => void answer(false)} isLoading={busy === 'decline'} disabled={busy !== null} leftIcon={<XCircle size={22} />}>
+                    <Button variant="outline" size="lg" fullWidth className="min-h-14 text-lg" onClick={() => setDeclineAsk(true)} isLoading={busy === 'decline'} disabled={busy !== null} leftIcon={<XCircle size={22} />}>
                         Refuser
                     </Button>
                 </div>
@@ -152,6 +164,21 @@ export function CourierInvitation({ invitationId }: { invitationId: string }) {
             {inv.status !== 'PENDING' && (
                 <LinkButton href={COURIER_PATHS.home} variant="secondary" size="lg" fullWidth className="min-h-14 text-lg">Mes livraisons</LinkButton>
             )}
+
+            <ConfirmDialog
+                isOpen={declineAsk}
+                onClose={() => setDeclineAsk(false)}
+                onConfirm={() => {
+                    setDeclineAsk(false);
+                    void answer(false);
+                }}
+                title="Refuser cette invitation ?"
+                variant="danger"
+                confirmLabel="Refuser"
+                cancelLabel="Garder l’invitation"
+                isLoading={busy === 'decline'}
+                message={`Vous ne livrerez pas pour ${inv.partnerName}. L’établissement peut vous en envoyer une nouvelle.`}
+            />
         </div>
     );
 }

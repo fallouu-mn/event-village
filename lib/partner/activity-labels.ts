@@ -46,6 +46,16 @@ const ACTIVITY_SERVICE: Readonly<Record<string, (f: ActivityServiceFlags) => boo
     ETABLISSEMENT_ALIMENTAIRE: (f) => f.orders,
 };
 
+/**
+ * Lot UX-B : l’activité dépend-elle d’un service fermé (interrupteur lu) ? Sert la mention « service pas encore
+ * ouvert » à l’inscription — l’activité reste sélectionnable (elle décrit la structure, voir ci-dessus).
+ */
+export function activityServiceClosed(type: string, flags: ActivityServiceFlags | null): boolean {
+    if (!flags) return false;
+    const service = ACTIVITY_SERVICE[type];
+    return service ? !service(flags) : false;
+}
+
 const ALWAYS_FIRST = ['ORGANISATEUR', 'PRESTATAIRE'] as const;
 const SERVICE_ACTIVITIES = ['SALLE', 'RESTAURANT', 'TRAITEUR', 'PATISSERIE', 'ETABLISSEMENT_ALIMENTAIRE'] as const;
 const ALWAYS_LAST = ['AUTRE'] as const;

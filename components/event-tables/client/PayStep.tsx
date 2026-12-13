@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, Check, Clock } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { ArrowLeft, Check, Clock, LogIn } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { StatusBanner } from '@/components/ui/StatusBanner';
@@ -96,6 +97,7 @@ export function PayStep({
     onPriceChanged: () => void;
 }) {
     const uid = useId();
+    const pathname = usePathname();
     const { profile } = useAuth();
     const attempt = useIdempotencyKey();
     const [phone, setPhone] = useState('');
@@ -207,6 +209,11 @@ export function PayStep({
                     {failure.pendingStatusPath && (
                         <LinkButton href={failure.pendingStatusPath} variant="secondary" size="sm" className="mt-2" leftIcon={<Clock size={16} />}>
                             Suivre le paiement
+                        </LinkButton>
+                    )}
+                    {failure.httpStatus === 401 && (
+                        <LinkButton href={`/login?redirect=${encodeURIComponent(pathname ?? '/')}`} variant="secondary" size="sm" className="mt-2" leftIcon={<LogIn size={16} />}>
+                            Se reconnecter — votre choix de table est gardé
                         </LinkButton>
                     )}
                 </StatusBanner>

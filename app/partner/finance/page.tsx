@@ -18,6 +18,7 @@
  */
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
     ArrowDownLeft,
     ArrowUpRight,
@@ -78,6 +79,9 @@ interface Balance {
     minimum: number;
     /** Réglage finance.withdrawal_fee_rate, servi par le serveur (en %). */
     feeRate: number;
+    /** Lot UX-B : réglages du délai de garde, servis par le serveur (null = illisibles, phrase générique). */
+    payoutHoldEnabled: boolean | null;
+    payoutDelayHours: number | null;
 }
 
 /** Devis d'un retrait : estimation avant le code, puis devis du serveur (réponse de POST /api/withdrawals/otp). */
@@ -210,10 +214,36 @@ function parseAccount(body: unknown): AccountView | null {
             frozen,
             minimum,
             feeRate,
+            payoutHoldEnabled: body.payout_hold_enabled === true || body.payout_hold_enabled === false ? body.payout_hold_enabled : null,
+            payoutDelayHours: readAmount(body.payout_delay_hours),
         },
         history,
         withdrawals,
     };
+}
+
+/**
+ * Lot UX-B : délai de garde chiffré sur l'écran « En attente » — réglages servis par le serveur
+ * (finance.payout_hold_enabled / finance.payout_delay_hours), jamais une durée inventée ici. La date exacte
+ * déjà servie (next_available_at) reste la vérité quand des ventes attendent.
+ */
+function holdDelayHint(balance: Balance): string {
+    if (balance.pending > 0 && balance.nextAvailableAt) {
+        return `Prochaine disponibilité : ${formatDateTime(balance.nextAvailableAt)}.`;
+    }
+    if (balance.payoutHoldEnabled === false) {
+        return 'Les ventes deviennent disponibles dès la confirmation du paiement.';
+    }
+    if (balance.payoutHoldEnabled === true && balance.payoutDelayHours !== null) {
+        const h = balance.payoutDelayHours;
+        if (h <= 0) return 'Les ventes deviennent disponibles dès la fin de l’événement.';
+        if (h % 24 === 0) {
+            const days = h / 24;
+            return `Les ventes deviennent disponibles ${days} jour${days > 1 ? 's' : ''} après la fin de l’événement.`;
+        }
+        return `Les ventes deviennent disponibles ${h} h après la fin de l’événement.`;
+    }
+    return 'Les ventes deviennent disponibles après la fin de l’événement et le délai de garde.';
 }
 
 /** Devis de la réponse de POST /api/withdrawals/otp (`quote.fee_amount`, `quote.net_amount`), ou null. */
@@ -599,9 +629,7 @@ export default function PartnerFinancePage() {
                                 <KpiCard
                                     label="En attente"
                                     value={formatFcfa(balance.pending)}
-                                    hint={balance.pending > 0 && balance.nextAvailableAt
-                                        ? `Prochaine disponibilité : ${formatDateTime(balance.nextAvailableAt)}.`
-                                        : 'Les ventes deviennent disponibles après la fin de l’événement et le délai de garde.'}
+                                    hint={holdDelayHint(balance)}
                                     tone="warning"
                                     icon={<Hourglass size={18} />}
                                 />
@@ -930,7 +958,14 @@ export default function PartnerFinancePage() {
                                                 <> · traité le <time dateTime={w.processedAt} className="text-sm">{formatDateTime(w.processedAt)}</time></>
                                             )}
                                         </p>
-                                        {w.delayed && <p className="text-sm text-warning-text">{WITHDRAWAL_DELAYED_TEXT}</p>}
+                                        {w.delayed && (
+                                            <p className="text-sm text-warning-text">
+                                                {WITHDRAWAL_DELAYED_TEXT} Vous n’avez rien à faire : un message vous prévient dès le versement.{' '}
+                                                <Link href="/aide" className="inline-flex min-h-11 items-center align-middle font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                                                    Aide et contact
+                                                </Link>
+                                            </p>
+                                        )}
                                         {w.effectiveStatus === 'REJECTED' && w.rejectionReason && (
                                             <p className="text-sm text-danger-text">Motif : {w.rejectionReason}</p>
                                         )}

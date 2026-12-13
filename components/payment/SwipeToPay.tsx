@@ -13,6 +13,8 @@
  *  - Clavier : la poignée prend le focus ; Entrée ou Espace valident, la flèche droite avance, la flèche gauche ramène.
  *    Lecteurs d'écran : bouton « Payer 15 000 francs avec Wave » ; leur activation vaut le geste complet.
  *  - Toucher sans glisser : trois appuis rapprochés (un tiers chacun) ; jamais un appui seul (lib/ui/swipe-to-pay.ts).
+ *  - Lot UX-B : bouton visible « Confirmer le paiement » sous la barre — même porte (garde anti-double, raison de
+ *    blocage), pour qui ne devine pas le geste ; le glissement reste le chemin principal.
  *  - Verrouillée après validation : un second geste est ignoré tant que le paiement n'a pas répondu. Échec : la poignée
  *    revient au début, un message court invite à recommencer.
  *  - Grisée, avec sa raison écrite dessous, tant que le paiement n'est pas possible (opérateur à choisir…).
@@ -23,6 +25,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ArrowRight, ChevronsRight, Info, Loader2, RotateCcw } from 'lucide-react';
 import { cn } from '@/components/ui/cn';
+import { Button } from '@/components/ui/Button';
 import { formatFcfa } from '@/lib/format';
 import { lightVibration } from '@/lib/ui/haptics';
 import {
@@ -40,6 +43,11 @@ import {
 export interface SwipeToPayProps {
     /** Montant affiché sous « Glisser pour payer » et dit aux lecteurs d'écran ; null : aucun montant connu ici. */
     amount: number | null;
+    /**
+     * Texte affiché sous « Glisser pour payer » quand `amount` est null (solde de commande : reste connu, frais en
+     * plus calculés ensuite par le serveur — jamais présentés comme le total exact).
+     */
+    amountLabel?: string | null;
     /** Opérateur choisi (« Wave », « Orange Money ») : nom du bouton pour les lecteurs d'écran. */
     operatorLabel?: string | null;
     /** Lance le paiement (l'ancien clic sur « Payer ») ; la barre reste verrouillée jusqu'à sa fin. */
@@ -71,6 +79,7 @@ function reducedMotion(): boolean {
 
 export function SwipeToPay({
     amount,
+    amountLabel = null,
     operatorLabel = null,
     onConfirm,
     busy = false,
@@ -305,6 +314,7 @@ export function SwipeToPay({
                     >
                         <span className="text-base font-bold">Glisser pour payer</span>
                         {amount !== null && <span className={cn('text-sm font-semibold tabular-nums', !blocked && 'opacity-80')}>{formatFcfa(amount)}</span>}
+                        {amount === null && amountLabel && <span className={cn('text-sm font-semibold tabular-nums', !blocked && 'opacity-80')}>{amountLabel}</span>}
                     </span>
                 )}
 
@@ -345,8 +355,14 @@ export function SwipeToPay({
                 </button>
             </div>
 
+            {!locked && (
+                <Button type="button" variant="secondary" fullWidth className="mt-2" disabled={blocked} onClick={confirm} data-testid="confirmer-paiement">
+                    Confirmer le paiement
+                </Button>
+            )}
+
             <span id={hintId} className="sr-only">
-                Faites glisser la flèche jusqu’au bout, touchez-la trois fois, ou appuyez sur Entrée.
+                Faites glisser la flèche jusqu’au bout, touchez-la trois fois, utilisez le bouton « Confirmer le paiement », ou appuyez sur Entrée.
             </span>
             {blocked && (
                 <p id={reasonId} className="mt-2 flex items-start justify-center gap-2 text-center text-sm text-muted-foreground">
@@ -357,7 +373,7 @@ export function SwipeToPay({
             {failed && !locked && !blocked && (
                 <p role="status" className="mt-2 flex items-start justify-center gap-2 text-center text-sm text-foreground">
                     <RotateCcw size={16} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-primary-text" />
-                    <span>Le paiement n’est pas parti. Lisez le message plus haut, puis glissez de nouveau.</span>
+                    <span>Le paiement n’est pas parti. Lisez le message plus haut, puis réessayez.</span>
                 </p>
             )}
         </div>

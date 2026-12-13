@@ -433,6 +433,12 @@ export function BookingPanel({ venue, today }: { venue: BookingVenue; today: str
                 ) : (
                     <p className="text-base font-bold text-foreground-strong">Gratuit : rien à payer pour réserver.</p>
                 )}
+                {/* Lot UX-B : règle d’annulation avant de réserver (déjà sur la fiche, répétée ici dans le devis). */}
+                <p className="mt-2 text-sm text-foreground">
+                    {deposit
+                        ? `Annulation gratuite jusqu’à ${venue.rules.cancelFreeHours} h avant l’heure : l’acompte vous est rendu en entier. Après, il est gardé par l’établissement. Cet acompte, frais de service compris, est le seul paiement demandé ici pour réserver.`
+                        : 'Réservation sans acompte : vous pouvez l’annuler jusqu’à l’heure prévue, sans frais.'}
+                </p>
             </div>
 
             {reserveError && (

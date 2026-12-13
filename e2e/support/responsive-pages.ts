@@ -53,6 +53,8 @@ export interface ResponsivePage {
     paysage?: boolean;
     /** Statut HTTP attendu du document (404 de la page introuvable). */
     expectStatus?: number;
+    /** Références légitimes à ne pas lire comme des valeurs techniques (même mécanisme que les captures, lot UX-B : référence de paiement). */
+    references?: readonly RegExp[];
     /** Requêtes en échec attendues (404 d'une page introuvable). */
     allowFailures?: RegExp[];
     /**
@@ -333,7 +335,7 @@ const PUBLIQUES: Array<Omit<ResponsivePage, 'groupe'>> = [
     P({ id: 'hors-ligne', titre: 'Page hors ligne', role: 'anonyme', path: () => '/hors-ligne' }),
     P({ id: 'mes-billets', titre: 'Mes billets', role: 'client', path: () => '/tickets?tab=a-venir' }),
     P({ id: 'billet-hors-ligne', titre: 'Billet hors ligne', role: 'client', needsIds: true, path: (i) => `/billet/hors-ligne?id=${encodeURIComponent(ids(i).tickets.clientVeille)}`, ready: async (page) => { await expect(page.locator('main').first()).toBeVisible(); } }),
-    P({ id: 'paiement', titre: 'Suivi d’un paiement', role: 'client', needsIds: true, path: (i) => `/paiement/${ids(i).payments.pending}` }),
+    P({ id: 'paiement', titre: 'Suivi d’un paiement', role: 'client', needsIds: true, references: [/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/], path: (i) => `/paiement/${ids(i).payments.pending}` }),
     // Finition 5 (point 2) : pages d'arrivée des avis (un billet du compte ; objet absent, d'autrui ou deviné)
     P({ id: 'billet-arrivee-avis', titre: 'Mon billet (arrivée d’un avis)', role: 'client', needsIds: true, path: (i) => `/tickets/${ids(i).tickets.clientValide}` }),
     P({ id: 'retrait-plus-disponible', titre: 'Retrait plus disponible (portefeuille)', role: 'client', path: () => `/wallet/retraits/${OBJET_ABSENT}`, ready: pagePlusDisponible }),

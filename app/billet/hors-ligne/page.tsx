@@ -123,8 +123,8 @@ export default function OfflineTicketPage() {
               <section className="space-y-3 rounded-3xl border border-border bg-card p-5">
                 <OfflineStatusBadge state="offline_missing" />
                 <p className="text-sm text-muted-foreground">
-                  Pour l’avoir sans réseau, ouvrez Mes billets avec du réseau avant d’arriver : le billet s’enregistre tout
-                  seul sur ce téléphone, dès la veille de l’événement.
+                  Pour l’avoir sans réseau, ouvrez Mes billets avec du réseau pendant la fenêtre prévue : le billet
+                  s’enregistre tout seul sur ce téléphone à partir de 24 h avant le début de l’événement, avant d’arriver.
                 </p>
               </section>
             )}

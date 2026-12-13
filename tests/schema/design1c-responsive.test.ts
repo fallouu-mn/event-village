@@ -117,7 +117,7 @@ describe('design 1c — contrôles bloquants', () => {
     });
 
     test('cibles de 44 px et textes de 14 px : contrôles communs de checks.ts à chaque largeur', () => {
-        assert.match(src, /await runPageChecks\(page, \{ mobile: false, axe: false \}\)/);
+        assert.match(src, /await runPageChecks\(page, \{ mobile: false, axe: false(?:, references: opts\.references)? \}\)/);
         const checks = read('e2e/support/checks.ts');
         assert.match(checks, /if \(r\.width < 44 \|\| r\.height < 44\)/);
         assert.match(checks, /if \(size < 14\) smallTexts\.push/);

@@ -436,13 +436,15 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
   }, [tickets]);
   const openTable = useCallback((bookingId: string) => { setTableFocus(bookingId); setTab('tables'); }, [setTab]);
 
+  // Lot UX-B : compteurs par onglet quand ils sont fiables — « à venir » dès la liste chargée ; « tous » et
+  // « historique » seulement avec la liste complète (avant, leurs chiffres seraient faux).
   const tabItems = useMemo(() => [
-    { id: 'a-venir', label: 'À venir' },
-    { id: 'tous', label: 'Tous mes billets' },
-    { id: 'historique', label: 'Historique' },
+    { id: 'a-venir', label: 'À venir', ...(phase === 'ready' ? { count: tickets.filter(isActiveUpcoming).length } : {}) },
+    { id: 'tous', label: 'Tous mes billets', ...(complete ? { count: tickets.length } : {}) },
+    { id: 'historique', label: 'Historique', ...(complete ? { count: tickets.filter((t) => !isActiveUpcoming(t)).length } : {}) },
     { id: 'recus', label: 'Billets reçus', ...(incomingPhase === 'ready' && incoming.items.length > 0 ? { count: incoming.items.length } : {}) },
     ...(hasTables || tab === 'tables' ? [{ id: 'tables', label: 'Tables' }] : []),
-  ], [incomingPhase, incoming.items.length, hasTables, tab]);
+  ], [phase, tickets, complete, incomingPhase, incoming.items.length, hasTables, tab]);
 
   if (!isAuthLoading && !isAuthenticated) {
     return (

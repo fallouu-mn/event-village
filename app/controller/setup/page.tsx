@@ -108,7 +108,7 @@ export default function ControllerSetupPage({ searchParams: searchParamsPromise 
         e.preventDefault();
         setError(null);
         const normalizedPhone = normalizePhoneNumber(phone.trim());
-        if (!normalizedPhone) {
+        if (!normalizedPhone || !/^\+221\d{9}$/.test(normalizedPhone)) {
             setError(INVALID_SN_PHONE_MESSAGE);
             return;
         }
@@ -138,8 +138,10 @@ export default function ControllerSetupPage({ searchParams: searchParamsPromise 
                     router.push('/login?message=already_configured');
                     return;
                 }
-                // Les messages de la route sont rédigés en français par le serveur (jamais une erreur de la base).
-                setError(typeof data.error === 'string' && data.error ? data.error : `Activation impossible (erreur ${res.status}). Réessayez.`);
+                // Les messages de la route sont rédigés en français par le serveur (jamais une erreur de la base, ni de code HTTP brut).
+                setError(typeof data.error === 'string' && data.error ? data.error : res.status >= 500
+                    ? 'Activation momentanément impossible : réessayez dans un instant. Si le code ne vient pas, demandez une nouvelle invitation à votre organisateur, ou ouvrez l’aide ci-dessous.'
+                    : 'Activation impossible pour le moment. Vérifiez le numéro, le code reçu par SMS et le mot de passe, puis réessayez.');
                 return;
             }
 
@@ -270,6 +272,7 @@ export default function ControllerSetupPage({ searchParams: searchParamsPromise 
                 <div className="flex flex-wrap items-center justify-center gap-x-2 text-sm text-muted-foreground">
                     <span>Compte déjà activé ?</span>
                     <LinkButton href="/login" variant="ghost" size="sm">Se connecter</LinkButton>
+                    <LinkButton href="/aide" variant="ghost" size="sm">Aide et contact</LinkButton>
                 </div>
             </div>
         </div>

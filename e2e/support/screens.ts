@@ -826,10 +826,11 @@ function delayedWithdrawalBalance(account: 'ORGANISATEUR' | 'PARRAINAGE'): Recor
 /** Badge « Retardé » et phrase des deux écrans de retraits (0.9). */
 async function delayedWithdrawalReady(page: Page): Promise<void> {
     await expect(page.getByText('Retardé', { exact: true }).filter({ visible: true }).first(), 'badge « Retardé » (delayed servi par le serveur)').toBeVisible();
-    const phrase = page.getByText('Retardé : l’équipe Event Village s’en occupe.', { exact: true }).filter({ visible: true }).first();
+    // Lot UX-B : aux finances, la phrase continue (« Vous n’avez rien à faire… » + lien d’aide) — début de phrase épinglé.
+    const phrase = page.getByText(/Retardé : l’équipe Event Village s’en occupe\./).filter({ visible: true }).first();
     await expect(phrase).toBeVisible();
-    // Design 1c (E-03, N-02) : un retrait retardé n'est jamais dit « Versé » ; son montant est « Montant envoyé : … »
-    await expect(page.getByText(/^Montant envoyé : 5\s940\sF\sCFA · frais : 60\sF\sCFA$/).filter({ visible: true }).first(), 'retrait retardé : « Montant envoyé »').toBeVisible();
+    // Design 1c (E-03, N-02) + lot UX-B : un retrait retardé n'est jamais dit « Versé » ni « envoyé » ; son montant est « Montant que vous recevrez : … »
+    await expect(page.getByText(/^Montant que vous recevrez : 5\s940\sF\sCFA · frais : 60\sF\sCFA$/).filter({ visible: true }).first(), 'retrait retardé : « Montant que vous recevrez »').toBeVisible();
     await expect(page.getByText(/^Versé/).filter({ visible: true }), 'retrait retardé : aucun « Versé »').toHaveCount(0);
     await revealCenter(phrase);
 }
@@ -2336,6 +2337,8 @@ export const SCREENS: readonly Screen[] = [
     },
     {
         id: 'paiement-attente', titre: 'Paiement — en attente de validation chez l’opérateur', role: 'client', needsIds: true,
+        // Lot UX-B : la référence de paiement entière est affichée copiable — référence légitime, pas une valeur technique.
+        references: [/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/],
         path: (i) => `/paiement/${ids(i).payments.pending}`,
         ready: async ({ page }) => {
             await expect(page.locator('#payment-status-title')).toBeVisible({ timeout: 30_000 });
@@ -2343,6 +2346,7 @@ export const SCREENS: readonly Screen[] = [
     },
     {
         id: 'paiement-succes', titre: 'Paiement — confirmé (billets émis, redirection annulable)', role: 'client', needsIds: true,
+        references: [/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/],
         path: (i) => `/paiement/${ids(i).payments.success}`, slowTimers: { minDelayMs: 1000, factor: 100 },
         ready: async ({ page }) => {
             await expect(page.locator('#payment-status-title')).toHaveText(/paiement confirmé/i, { timeout: 30_000 });
@@ -2358,6 +2362,7 @@ export const SCREENS: readonly Screen[] = [
     // réglage et prouve qu'il n'y a alors aucun confetti, seulement le message.
     {
         id: 'paiement-succes-joie', titre: 'Paiement — confirmé sous les yeux : explosion de joie (« C’est réservé ! »)', role: 'client', needsIds: true,
+        references: [/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/],
         path: (i) => `/paiement/${ids(i).payments.success}`, slowTimers: { minDelayMs: 1000, factor: 100 },
         beforeLoad: async ({ page, context }) => {
             await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -2381,6 +2386,7 @@ export const SCREENS: readonly Screen[] = [
     },
     {
         id: 'paiement-succes-joie-reduit', titre: 'Paiement — confirmé sous les yeux, « réduire les animations » : message seul, aucun confetti', role: 'client', needsIds: true,
+        references: [/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/],
         path: (i) => `/paiement/${ids(i).payments.success}`, slowTimers: { minDelayMs: 1000, factor: 100 },
         beforeLoad: async ({ context }) => { await context.addInitScript(setJoyRelay); },
         ready: async ({ page }) => {
@@ -2391,6 +2397,7 @@ export const SCREENS: readonly Screen[] = [
     },
     {
         id: 'paiement-echec', titre: 'Paiement — refusé (Réessayer le paiement)', role: 'client', needsIds: true,
+        references: [/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/],
         path: (i) => `/paiement/${ids(i).payments.failed}`,
         ready: async ({ page }) => {
             await expect(page.locator('#payment-status-title')).toHaveText(/n.a pas abouti/i, { timeout: 30_000 });
@@ -2425,14 +2432,14 @@ export const SCREENS: readonly Screen[] = [
     },
     // ── Lot 7 : pages masquées par les interrupteurs (7.3, D55) ─────────────
     {
-        id: 'page-masquee-salles', titre: 'Salles de fête masquées (interrupteur fermé) : page introuvable propre', role: 'anonyme', needsIds: false, path: () => '/halls',
-        expectStatus: 404, allowFailures: [/\/halls(\?.*)?$/],
-        ready: async ({ page }) => { await expectHeading(page, /^page introuvable$/i); },
+        id: 'page-masquee-salles', titre: 'Salles de fête (interrupteur fermé) : « Ce service ouvre bientôt »', role: 'anonyme', needsIds: false, path: () => '/halls',
+        expectStatus: 200, allowFailures: [/\/halls(\?.*)?$/],
+        ready: async ({ page }) => { await expectHeading(page, /^ce service ouvre bientôt$/i); },
     },
     {
-        id: 'page-masquee-commandes', titre: 'Commandes masquées (trois interrupteurs fermés) : page introuvable propre', role: 'client', needsIds: true, path: () => '/orders',
-        expectStatus: 404, allowFailures: [/\/orders(\?.*)?$/],
-        ready: async ({ page }) => { await expectHeading(page, /^page introuvable$/i); },
+        id: 'page-masquee-commandes', titre: 'Commandes (trois interrupteurs fermés) : « Ce service ouvre bientôt »', role: 'client', needsIds: true, path: () => '/orders',
+        expectStatus: 200, allowFailures: [/\/orders(\?.*)?$/],
+        ready: async ({ page }) => { await expectHeading(page, /^ce service ouvre bientôt$/i); },
     },
     // ── Lot 7 : restes d'interface du lot 6 (7.0 f, E1) ─────────────────────
     {
@@ -2447,7 +2454,7 @@ export const SCREENS: readonly Screen[] = [
     {
         // Finition 1 (complément 13) : historique des soirées du contrôleur, depuis son profil (réponse imposée : trois
         // soirées types, caisse clôturée, écart en attente, événement annulé sans caisse)
-        id: 'controleur-soirees', titre: 'Mes soirées du contrôleur (entrées et caisse, lecture seule)', role: 'controleur', needsIds: true,
+        id: 'controleur-soirees', titre: 'Historique des contrôles du contrôleur (entrées et caisse, lecture seule)', role: 'controleur', needsIds: true,
         path: () => '/profile/soirees',
         stubResponses: [{
             url: /\/api\/account\/evenings(\?|$)/, method: 'GET', status: 200, body: { items: [
@@ -2609,7 +2616,10 @@ export const SCREENS: readonly Screen[] = [
             const transfer = page.getByRole('dialog', { name: /^transférer ce billet$/i });
             await expect(transfer).toBeVisible();
             await transfer.getByLabel(/^numéro de téléphone du destinataire/i).fill('771234567');
-            await transfer.getByRole('button', { name: /^envoyer le billet$/i }).click();
+            await transfer.getByRole('button', { name: /^vérifier le numéro$/i }).click();
+            // Lot UX-B : écran de vérification du numéro destinataire avant l’envoi qui verrouille 48 h
+            await expect(transfer.getByText(/Vous envoyez ce billet au/)).toBeVisible();
+            await transfer.getByRole('button', { name: /^confirmer et envoyer le billet$/i }).click();
             const confirm = anyDialog(page, /mot de passe/i);
             await expect(confirm, 'boîte « mot de passe » ouverte par PASSWORD_CONFIRMATION_REQUIRED (R57)').toBeVisible();
             await expect(confirm.locator('input[type="password"]'), 'un seul champ : le mot de passe du compte').toHaveCount(1);

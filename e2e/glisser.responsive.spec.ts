@@ -84,7 +84,9 @@ async function openPayment(page: Page, eventId: string, payer: string): Promise<
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     const bar = dialog.getByTestId('glisser-payer');
-    const handle = bar.getByRole('button');
+    // Lot UX-B : la barre contient aussi le bouton de secours « Confirmer le paiement », et le nom de la poignée devient
+    // « Paiement en cours » quand elle est verrouillée — la classe du composant désigne la même poignée dans tous les états.
+    const handle = bar.locator('button.ev-swipe-knob');
     await expect(handle).toBeVisible();
     await dialog.getByLabel(/numéro/i).fill(payer);
     return { dialog, bar, handle };

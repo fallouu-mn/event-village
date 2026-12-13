@@ -48,7 +48,7 @@ export function offlineStateText(state: OfflineIndicatorState, availableFrom?: s
     case 'not_yet':
       return availableFrom
         ? `Disponible sans réseau à partir du ${formatDateTime(availableFrom).replace(' à ', ' à ')}`
-        : 'Disponible sans réseau la veille de l’événement';
+        : 'Disponible sans réseau à partir de 24 h avant le début de l’événement';
     case 'offline_missing':
       return 'Ce billet n’est pas enregistré sur ce téléphone. Reconnectez-vous au réseau, ou présentez votre numéro de billet et votre pièce d’identité au contrôle.';
     case 'expired':

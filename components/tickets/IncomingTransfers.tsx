@@ -255,11 +255,15 @@ export function IncomingTransfers({ phase, data, error, onRetry, isRetrying = fa
           isRetrying={isRetrying}
         />
       ) : data.items.length === 0 ? (
-        <EmptyState
-          icon={<Gift size={28} />}
-          title="Aucun billet reçu en attente"
-          description="Quand quelqu’un vous transfère un billet ou vous invite, vous recevez un SMS et il apparaît ici."
-        />
+        // Lot UX-B : numéro non confirmé → le bandeau ci-dessus dit déjà « un billet vous attend peut-être » ;
+        // l’état vide « aucun billet » ne s’affiche pas en même temps (messages contradictoires).
+        data.phoneVerificationRequired ? null : (
+          <EmptyState
+            icon={<Gift size={28} />}
+            title="Aucun billet reçu en attente"
+            description="Quand quelqu’un vous transfère un billet ou vous invite, vous recevez un SMS et il apparaît ici."
+          />
+        )
       ) : (
         <ul className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
           {data.items.map((t) => {

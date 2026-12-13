@@ -14,7 +14,7 @@ import { OtpInput } from '@/components/auth/OtpInput';
 import { PasswordStrengthChecklist } from '@/components/auth/PasswordStrengthChecklist';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { PartnerActivityTypes, RegisterPartnerFieldsSchema, normalizePhoneNumber } from '@/lib/validations/auth';
-import { orderedPartnerActivities, partnerActivityLabel } from '@/lib/partner/activity-labels';
+import { activityServiceClosed, orderedPartnerActivities, partnerActivityLabel } from '@/lib/partner/activity-labels';
 import { useFeatureFlags } from '@/lib/features/client';
 import { formatDelayWords, retryAfterOf } from '@/lib/format-delay';
 import { InviteCodeField } from '@/components/referral/InviteCodeField';
@@ -108,7 +108,8 @@ function errorText(body: Record<string, unknown>, fallback: string): string {
 export default function PartnerRegisterPage() {
   const { isAuthenticated, signOut } = useAuth();
   // Design 1c : « Organisation d’événements » d'abord, les activités d'un service fermé en fin de liste
-  const activityChoices = orderedPartnerActivities(PartnerActivityTypes, useFeatureFlags());
+  const featureFlags = useFeatureFlags();
+  const activityChoices = orderedPartnerActivities(PartnerActivityTypes, featureFlags);
 
   const [companyName, setCompanyName] = useState('');
   const [commercialName, setCommercialName] = useState('');
@@ -590,7 +591,12 @@ export default function PartnerRegisterPage() {
                         selected ? 'border-primary-text bg-primary-soft text-foreground-strong' : 'border-border bg-muted text-foreground-strong hover:border-primary-text',
                       )}
                     >
-                      <span>{partnerActivityLabel(type)}</span>
+                      <span>
+                        <span className="block">{partnerActivityLabel(type)}</span>
+                        {activityServiceClosed(type, featureFlags) && (
+                          <span className="block text-sm font-medium text-muted-foreground">Service pas encore ouvert</span>
+                        )}
+                      </span>
                       <span
                         aria-hidden="true"
                         className={cn('flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border', selected ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-card')}

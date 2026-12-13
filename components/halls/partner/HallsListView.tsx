@@ -19,6 +19,7 @@ import { LinkButton } from '@/components/ui/LinkButton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { useServerData } from '@/components/partner/useServerData';
+import { useFeatureFlags } from '@/lib/features/client';
 import { fcfaText } from '@/lib/halls/views';
 import { formatInteger } from '@/lib/format';
 import { HallListSkeleton } from './HallSkeletons';
@@ -132,6 +133,9 @@ function HallCard({ hall, first, actions }: { hall: PartnerHallRow; first: boole
 export function HallsListView() {
     const { data, error, loading, refreshing, reload } = useServerData<{ halls: PartnerHallRow[] }>('/api/partner/halls');
     const actions = useHallActions({ onChanged: () => void reload() });
+    // Lot UX-B : service fermé → pas de lien vers la création (page « ouvre bientôt »), mention à la place.
+    const flags = useFeatureFlags();
+    const hallsOpen = flags?.halls === true;
 
     if (loading && !data) {
         return (
@@ -155,10 +159,20 @@ export function HallsListView() {
                 actions={(
                     <>
                         <LinkButton href="/partner/halls/recettes" variant="secondary" leftIcon={<Wallet size={18} />}>Recettes</LinkButton>
-                        <LinkButton href="/partner/halls/new" leftIcon={<Plus size={18} />}>Ajouter une salle</LinkButton>
+                        {flags === null ? null : hallsOpen ? (
+                            <LinkButton href="/partner/halls/new" leftIcon={<Plus size={18} />}>Ajouter une salle</LinkButton>
+                        ) : (
+                            <Button variant="secondary" disabled leftIcon={<Plus size={18} />}>Ajouter une salle</Button>
+                        )}
                     </>
                 )}
             />
+
+            {flags !== null && !hallsOpen && (
+                <StatusBanner tone="info" title="Service des salles pas encore ouvert" className="mb-4">
+                    Vous pouvez consulter vos salles existantes, mais pas encore en ajouter une.
+                </StatusBanner>
+            )}
 
             {actions.banner}
 
@@ -173,9 +187,10 @@ export function HallsListView() {
                 <EmptyState
                     icon={<Building2 size={28} />}
                     title="Aucune salle pour le moment"
-                    description="Ajoutez votre première salle : elle sera vérifiée par l’équipe d’Event Village avant d’être visible des clients."
-                    actionLabel="Ajouter une salle"
-                    actionHref="/partner/halls/new"
+                    description={flags !== null && !hallsOpen
+                        ? 'Le service des salles n’est pas encore ouvert : vous ne pouvez pas encore ajouter de salle. Revenez bientôt.'
+                        : 'Ajoutez votre première salle : elle sera vérifiée par l’équipe d’Event Village avant d’être visible des clients.'}
+                    {...(hallsOpen ? { actionLabel: 'Ajouter une salle', actionHref: '/partner/halls/new' } : {})}
                 />
             ) : (
                 <div className="flex flex-col gap-4">

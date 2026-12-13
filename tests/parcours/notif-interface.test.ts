@@ -879,7 +879,7 @@ describe('6.4 — page « Préférences de notification » (H4)', () => {
 // ── 6.7 — transferts reçus, vers un numéro seulement (B5, amendement 2) ─────
 
 describe('6.7 — Mes billets « Reçus », vérification du numéro, transfert vers un numéro (B5, amendement 2)', () => {
-    test('app/tickets/page.tsx : onglet « Reçus » (?tab=recus) qui rend IncomingTransfers, lecture de /api/tickets/transfers/incoming', () => {
+    test('app/tickets/page.tsx : onglet « Billets reçus » (?tab=recus) qui rend IncomingTransfers, lecture de /api/tickets/transfers/incoming', () => {
         const faults: string[] = [];
         const code = codeOf(TICKETS_PAGE);
         if (!/["']recus["']/.test(code)) faults.push('onglet d\'identifiant « recus » absent');
