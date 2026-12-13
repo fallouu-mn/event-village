@@ -16,5 +16,5 @@ Idée 3 : note moyenne des salles et établissements dans les cartes de recherch
 À essayer — 1 : terminez une réservation de table (venue), ouvrez-la, « Donner mon avis », puis répondez-y depuis « Avis clients » : le client reçoit la réponse.
 À essayer — 2 : sur l’accueil, faites défiler la rangée de catégories et touchez « Concerts » : Explorer arrive filtré.
 À essayer — 3 : touchez le bouton de thème : la nouvelle couleur s’étend en cercle depuis le bouton (désactivé en « réduire les animations »).
-Tests : `tests/schema/lfin-finitions.test.ts` (catégories vides, thème, catalogue) et `tests/parcours/lfin-avis.test.ts` (refus, réponse 48 h, masquage, bilan au franc, invitation).
-Limite connue : sans tâche planifiée nouvelle, l’invitation part à la prochaine ouverture de la cloche du client (idempotente, jamais en double).
+Tests : `tests/schema/lfin-finitions.test.ts` (catégories vides, thème, catalogue) et `tests/parcours/lfin-avis.test.ts` (refus, réponse 48 h, masquage, bilan au franc, invitation) ; runs 49069709778 (rapide), 49070879021 et 49075168645 (complets, budget épuisé : voir limite ci-dessous).
+Limites : invitation à la prochaine ouverture de la cloche (idempotente) ; dernier complet rouge sur G.50 (corrigé après, exception signalée) et un doublon de champ de recherche à Explorer en e2e recette (code inchangé, vert au run précédent) — le run de fusion tranchera, pas de fusion sans feu vert.
