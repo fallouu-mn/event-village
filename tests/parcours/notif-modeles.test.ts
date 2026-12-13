@@ -256,7 +256,7 @@ const EXPECTED: ExpectedType[] = [...lot9bisExpected(), ...lot9terExpected(), ..
     ess('SUBSCRIPTION_ACTIVATED', [I, M, P], 'PARTNER', 'A', 'SUBSCRIPTION_ACTIVATED', ['/partner/subscription'], 'Abonnement activé'), // G.49
     // Lot 8, tâche 8.2 m (contrat 10.1) : le lien suit la cible du paiement, voir « PAYMENT_SUCCESS : lien selon la cible ».
     // avis phase 2 (2a, modification signalée) : + SMS (B5)
-    ess('PAYMENT_SUCCESS', [I, M, P, S], 'CLIENT', 'A', 'PAYMENT_SUCCESS', ['/orders', '/partner/subscription'], 'Paiement confirmé'), // G.49
+    ess('PAYMENT_SUCCESS', [I, M, P, S], 'CLIENT', 'A', 'PAYMENT_SUCCESS', ['/paiement/:payment', '/partner/subscription'], 'Paiement confirmé'), // G.49 ; lot UX-A : sans cible propre, lien = page du paiement
     // Lot 10a (migration 20261122000007, modification signalée au rapport) : parcours de réservation d'une salle ; SMS
     // pour la confirmation, le rappel du solde, le délai dépassé, l'annulation et le remboursement seulement.
     // Lot 10b (migration 20261126000003, modification signalée au rapport) : 4 canaux à chaque étape ; liens vers la
@@ -277,8 +277,8 @@ const EXPECTED: ExpectedType[] = [...lot9bisExpected(), ...lot9terExpected(), ..
     ess('ADMIN_HALL_SUBMITTED', [I, P, M], 'ADMIN', 'B', 'ADMIN_REVIEW', ['/admin/halls/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Salle à valider', 'halls.validate'),
     ess('ADMIN_HALL_CHANGED', [I, P, M], 'ADMIN', 'B', 'ADMIN_REVIEW', ['/admin/halls/a3c5e7b9-1d2f-4a6c-8e4b-5f7a9c1e3d59'], 'Salle modifiée', 'halls.validate'),
     // Contre-vérification du lot 10b (ajout signalé) : droits d'un administrateur donnés ou retirés
-    ess('ADMIN_PERMISSIONS_CHANGED', [I, P, M, S], 'ADMIN', 'B', 'ADMIN_REVIEW', ['/admin/mes-droits'], 'Vos droits ont changé'),
-    ess('ADMIN_PERMISSIONS_ALERT', [I, P, M, S], 'ADMIN', 'B', 'ADMIN_REVIEW', ['/admin/users'], 'Droits d’un administrateur modifiés'),
+    ess('ADMIN_PERMISSIONS_CHANGED', [I, P, M, S], 'ADMIN', 'B', 'ADMIN_REVIEW', ['/admin/mes-droits'], 'Vos permissions ont changé'),
+    ess('ADMIN_PERMISSIONS_ALERT', [I, P, M, S], 'ADMIN', 'B', 'ADMIN_REVIEW', ['/admin/users'], 'Permissions d’un administrateur modifiées'),
     // Lot 11a (migration 20261123000108, ajout signalé au rapport) : parcours de réservation d'une table, 4 canaux à chaque étape
     // Lot 11b (modification signalée au rapport) : chaque avis d'une table mène à la réservation (client ou
     // établissement), la décision à la fiche de l'établissement ; deux types ajoutés ; titre du rappel
@@ -431,6 +431,38 @@ const CONFIRMATION_PHRASES = [
     'Ouvrez votre billet avec du réseau avant d\'arriver : il restera disponible même sans connexion.',
     'En cas de problème à l\'entrée, présentez le numéro de votre billet et une pièce d\'identité : le contrôleur peut l\'enregistrer à la main.',
 ] as const;
+
+/** Lot UX-A (E2) : bouton d'email nommé par la destination du lien — même table que le catalogue (emailCtaLabel). */
+function expectedCtaLabel(path: string): string {
+    if (path.startsWith('/tickets')) return 'Voir mes billets';
+    if (path.startsWith('/halls/reservations')) return 'Voir ma réservation';
+    if (path.startsWith('/partner/halls')) return 'Voir mes salles';
+    if (path.startsWith('/halls/')) return 'Voir la salle';
+    if (path.startsWith('/tables/reservations')) return 'Voir ma réservation';
+    if (path.startsWith('/partner/tables')) return 'Voir la réservation';
+    if (path.startsWith('/tables/')) return 'Voir l’établissement';
+    if (path.startsWith('/partner/orders')) return 'Voir la commande';
+    if (path.startsWith('/courier/orders')) return 'Voir la commande';
+    if (path.startsWith('/orders')) return 'Voir ma commande';
+    if (path.startsWith('/wallet')) return 'Voir mon portefeuille';
+    if (path.startsWith('/partner/finance')) return 'Voir mes finances';
+    if (path.startsWith('/partner/subscription')) return 'Voir mon abonnement';
+    if (path.startsWith('/partner/mise-en-avant')) return 'Voir mes mises en avant';
+    if (path.startsWith('/partner/events')) return 'Voir mes événements';
+    if (path.startsWith('/partner/dashboard')) return 'Voir mon tableau de bord';
+    if (path.startsWith('/partner/team')) return 'Voir mon équipe';
+    if (path.startsWith('/partner/stats')) return 'Voir mes statistiques';
+    if (path.startsWith('/partner')) return 'Voir mon espace partenaire';
+    if (path.startsWith('/notifications')) return 'Voir mes notifications';
+    if (path.startsWith('/invitations')) return 'Voir l’invitation';
+    if (path.startsWith('/controller')) return 'Ouvrir le scanner';
+    if (path.startsWith('/events/')) return 'Voir l’événement';
+    if (path.startsWith('/explore')) return 'Explorer les événements';
+    if (path.startsWith('/paiement/')) return 'Voir le paiement';
+    if (path.startsWith('/profile')) return 'Voir mon profil';
+    if (path.startsWith('/aide')) return 'Ouvrir l’aide';
+    return 'Ouvrir Event Village';
+}
 
 // ── Contexte et données ────────────────────────────────────────────────────
 
@@ -684,7 +716,7 @@ describe('6.3 Catalogue : registre SQL = catalogue TS = table G2 (contrat C1, G1
                 continue;
             }
             // Finition 5 : identifiants des liens d'objets (:ticket, :transfer, :cashout, :partner, :invitation, :reservation) pris dans le sample
-            const allowed = exp.links.map((l) => l.replace(/:(event|outbox|ticket|transfer|cashout|partner|invitation|reservation|booking|source|review|venue|hall)\b/g, (_m, k: string) => String(e.sample[`${k}_id`])));
+            const allowed = exp.links.map((l) => l.replace(/:(event|outbox|ticket|transfer|cashout|partner|invitation|reservation|booking|source|review|venue|hall|payment)\b/g, (_m, k: string) => String(e.sample[`${k}_id`])));
             if (!allowed.includes(link)) issues.push(`${exp.type} : lien ${link}, attendu ${allowed.join(' ou ')}`);
         }
         assert.deepEqual(issues, [], issues.join('\n'));
@@ -699,14 +731,14 @@ describe('6.3 Catalogue : registre SQL = catalogue TS = table G2 (contrat C1, G1
         assert.equal(rendered.actionUrl, '/partner/subscription', `renderNotification (IN_APP) : ${JSON.stringify(rendered)}`);
     });
 
-    test('témoin PAYMENT_SUCCESS : /orders pour les autres cibles et pour une ligne déjà en file, sans la clé (lecture tolérante, L57)', async () => {
+    test('PAYMENT_SUCCESS (lot UX-A) : lien selon la cible ; sans cible, la page du paiement', async () => {
         const e = await entry('PAYMENT_SUCCESS');
-        for (const target of ['ORDER', 'HALL_RESERVATION', 'TABLE_RESERVATION']) {
-            assert.equal(e.link(dataFrom(e.sample, { payment_target: target })), '/orders', `lien pour payment_target = ${target}`);
-        }
+        assert.equal(e.link(dataFrom(e.sample, { payment_target: 'ORDER' })), '/orders', 'lien pour payment_target = ORDER');
+        assert.equal(e.link(dataFrom(e.sample, { payment_target: 'HALL_RESERVATION' })), '/halls/reservations', 'lien pour payment_target = HALL_RESERVATION');
+        assert.equal(e.link(dataFrom(e.sample, { payment_target: 'TABLE_RESERVATION' })), '/tables/reservations', 'lien pour payment_target = TABLE_RESERVATION');
         const queued = dataFrom(e.sample, {}, ['payment_target']);
         assert.ok(!('payment_target' in queued), 'ligne d\'avant la migration : données sans payment_target');
-        assert.equal(e.link(queued), '/orders', 'ligne déjà en file : aucune levée, lien inchangé');
+        assert.equal(e.link(queued), `/paiement/${e.sample.payment_id}`, 'ligne déjà en file : page du paiement, aucune levée');
     });
 });
 
@@ -795,7 +827,7 @@ describe('6.3 Catalogue : in-app, push et email (contrat G4, F3)', () => {
                 for (const phrase of CONFIRMATION_PHRASES) {
                     if (!norm(mail.text).includes(phrase)) issues.push(`${exp.type} : phrase obligatoire absente de la version texte : « ${phrase} »`);
                 }
-            } else if (!mail.html.includes('Ouvrir Event Village')) issues.push(`${exp.type} : bouton « Ouvrir Event Village » absent`);
+            } else if (!mail.html.includes(`>${expectedCtaLabel(link)}</a>`)) issues.push(`${exp.type} : bouton « ${expectedCtaLabel(link)} » absent (lot UX-A, E2)`);
             if (!mail.html.includes(`href="${APP_URL}${link.replace(/&/g, '&amp;')}"`) && !mail.html.includes(`href="${APP_URL}${link}"`)) {
                 issues.push(`${exp.type} : bouton sans lien ${APP_URL}${link}`);
             }
@@ -887,20 +919,20 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
         const ev = SHORT_EVENT;
         const cases: Array<[string, Data, string[], string]> = [
             ['PURCHASE_CONFIRMED', { ...ev, ticket_count: 1, service_fee: 50, total: 5050 }, [],
-                `Event Village : achat confirmé, 1 billet Gala Dakar. Frais de service 50 F CFA, total payé 5 050 F CFA. ${U}/tickets`],
+                `Event Village : achat confirmé, 1 billet pour Gala Dakar le 14 nov. à 20:00. Total payé 5 050 F CFA : ${U}/tickets`],
             ['PURCHASE_CONFIRMED', { ...ev, ticket_count: 3, service_fee: 150, total: 15150 }, [],
-                `Event Village : achat confirmé, 3 billets Gala Dakar. Frais de service 150 F CFA, total payé 15 150 F CFA. ${U}/tickets`],
+                `Event Village : achat confirmé, 3 billets pour Gala Dakar le 14 nov. à 20:00. Total payé 15 150 F CFA : ${U}/tickets`],
             ['FREE_TICKETS_CONFIRMED', { ...ev, ticket_count: 1 }, [],
                 `Event Village : 1 billet gratuit pour Gala Dakar le sam. 14 nov. à 20:00. Vos billets : ${U}/tickets`],
             ['FREE_TICKETS_CONFIRMED', { ...ev, ticket_count: 2 }, [],
                 `Event Village : 2 billets gratuits pour Gala Dakar le sam. 14 nov. à 20:00. Vos billets : ${U}/tickets`],
             ['COUNTER_RECEIPT', { ...ev, ticket_count: 2, amount: 10000, reference: 'AB12CD34' }, [],
-                'Event Village : achat au guichet pour Gala Dakar, 2 billets, 10 000 F CFA. Entrée validée. Réf. AB12CD34.'],
+                'Event Village : 2 billets achetés au guichet pour Gala Dakar, 10 000 F CFA. Présentez ce numéro à l\'entrée. Réf. AB12CD34.'],
             ['INVITATION_RECEIVED', { ...ev, ticket_count: 1 }, [], `Event Village : 1 invitation pour Gala Dakar le sam. 14 nov. à 20:00. Connectez-vous avec ce numéro : ${U}/tickets`],
             ['INVITATION_RECEIVED', { ...ev, ticket_count: 3 }, [], `Event Village : 3 invitations pour Gala Dakar le sam. 14 nov. à 20:00. Connectez-vous avec ce numéro : ${U}/tickets`],
             ['TRANSFER_OFFERED', { ...ev, expires_at: '2026-11-12T18:30:00.000Z' }, [],
                 `Event Village : un billet Gala Dakar vous est transféré. Connectez-vous avec ce numéro avant le 12 nov. à 18:30 : ${U}/tickets`],
-            ['TRANSFER_CANCELLED', ev, [], 'Event Village : le transfert du billet Gala Dakar a été annulé par son propriétaire.'],
+            ['TRANSFER_CANCELLED', ev, [], `Event Village : le billet pour Gala Dakar ne vous sera pas transféré. Voir vos billets : ${U}/tickets?tab=recus`],
             ['EVENT_CANCELLED', { ...ev, refund_mode: 'AUTO' }, [],
                 `Event Village : Gala Dakar du sam. 14 nov. à 20:00 est annulé. Remboursement automatique en cours. ${U}/tickets`],
             ['EVENT_CANCELLED', { ...ev, refund_mode: 'ORGANIZER' }, [],
@@ -913,7 +945,7 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['EVENT_CANCELLED', { ...ev, refund_mode: 'ORGANIZER', recipient_kind: 'PHONE' }, [],
                 'Event Village : Gala Dakar du sam. 14 nov. à 20:00 est annulé. Remboursement par l\'organisateur.'],
             ['EVENT_CANCELLED', { ...ev, refund_mode: 'NONE', recipient_kind: 'PHONE' }, [],
-                'Event Village : Gala Dakar du sam. 14 nov. à 20:00 est annulé. Le billet qui vous était destiné n\'est plus valable.'],
+                'Event Village : Gala Dakar du sam. 14 nov. à 20:00 est annulé. Ce billet n\'est plus valable.'],
             ['EVENT_CHANGED', { ...ev, changed_fields: ['start_date', 'start_time'], new_start_at: '2026-11-21T21:00:00.000Z' }, ['new_end_at', 'new_location', 'new_address', 'old_title'],
                 `Event Village : Gala Dakar change de date : sam. 21 nov. à 21:00. Vos billets restent valables. ${U}/tickets`],
             ['EVENT_CHANGED', { ...ev, changed_fields: ['end_date', 'end_time'], new_end_at: '2026-11-15T02:00:00.000Z' }, ['new_start_at', 'new_location', 'new_address', 'old_title'],
@@ -923,7 +955,7 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['EVENT_CHANGED', { ...ev, changed_fields: ['start_date', 'location'], new_start_at: '2026-11-21T21:00:00.000Z', new_location: 'Place du Souvenir' }, ['new_end_at', 'new_address', 'old_title'],
                 `Event Village : Gala Dakar change : sam. 21 nov. à 21:00, Place du Souvenir. Billets toujours valables. ${U}/tickets`],
             ['REMINDER_J1', ev, [], `Event Village : rappel, Gala Dakar demain à 20:00, CICAD. Billets : ${U}/tickets STOP ${U}/s`], // lot « Légal B » (G16, modification signalée) : moyen d’arrêt des SMS facultatifs
-            ['REMINDER_H3', ev, [], `Event Village : Gala Dakar à 20:00. Ouvrez le billet : QR changé toutes les 20 s. ${U}/tickets STOP ${U}/s`],
+            ['REMINDER_H3', ev, [], `Event Village : Gala Dakar commence à 20:00. Ouvrez votre billet sans réseau : ${U}/tickets STOP ${U}/s`],
             ['REFUND_PAID', { ...ev, amount: 5000, operator: 'WAVE' }, [], 'Event Village : remboursement de 5 000 F CFA versé sur votre compte Wave (Gala Dakar).'],
             ['REFUND_PAID', { amount: 5000, operator: 'ORANGE_MONEY' }, NO_EVENT_KEYS, 'Event Village : remboursement de 5 000 F CFA versé sur votre compte Orange Money.'],
             // Lot 9 quinquies (B1 : AUTH-06, modification signalée) : contact par la page d'aide ; « Mot de passe oublié »
@@ -944,7 +976,7 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
                 `Event Village : caisse de Fatou S. fermée (Gala Dakar). 1 000 F CFA de trop. ${U}/partner/events`], // avis phase 2 (2h, C1, décision D3 ; modification signalée) : prénom et initiale, avant « Fatou Sow »
             ['WITHDRAWAL_PAID', { amount: 25000, operator: 'WAVE' }, [], 'Event Village : votre retrait de 25 000 F CFA a été versé sur votre compte Wave.'],
             ['WITHDRAWAL_REJECTED', { amount: 25000, operator: 'WAVE' }, [],
-                'Event Village : votre retrait de 25 000 F CFA a été refusé par l\'opérateur. Le montant est revenu sur votre solde.'],
+                'Event Village : votre retrait de 25 000 F CFA a été refusé par l\'opérateur. Le montant est revenu sur votre solde. Vérifiez votre numéro puis réessayez.'],
             ['WITHDRAWAL_UNCERTAIN', { amount: 25000, operator: 'ORANGE_MONEY' }, [],
                 'Event Village : votre retrait de 25 000 F CFA est en vérification auprès de l\'opérateur. Aucune action de votre part.'],
             ['PARTNER_VALIDATED', { company: 'Sabar Events' }, [], `Event Village : votre compte partenaire Sabar Events est validé. Connectez-vous : ${U}/login`],
@@ -953,8 +985,8 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['PARTNER_SUSPENDED', { reason: 'Fraude signalee' }, [], `Event Village : votre compte partenaire est suspendu. Motif : Fraude signalee. Aide : ${U}/aide`],
             ['PARTNER_REACTIVATED', {}, [], `Event Village : votre compte partenaire est réactivé. Connectez-vous : ${U}/login`],
             // Lot 9 bis (R31, T51) : TRIAL_STARTED n'a plus de SMS, son texte exact est retiré (couverture par type SMS ci-dessous).
-            ['CONTROLLER_ASSIGNED', { ...ev, entry_point: null }, ['events'], `Event Village : affectation à l'entrée de Gala Dakar, sam. 14 nov. à 20:00. ${U}/login`],
-            ['CONTROLLER_ASSIGNED', { ...ev, entry_point: 'Porte B' }, ['events'], `Event Village : affectation à l'entrée de Gala Dakar, sam. 14 nov. à 20:00, point Porte B. ${U}/login`],
+            ['CONTROLLER_ASSIGNED', { ...ev, entry_point: null, can_accept_cash: false }, ['events'], `Event Village : affectation à l'entrée de Gala Dakar, 14 nov. à 20:00. Espèces : non. ${U}/login`],
+            ['CONTROLLER_ASSIGNED', { ...ev, entry_point: 'Porte B', can_accept_cash: true }, ['events'], `Event Village : affectation à l'entrée de Gala Dakar, 14 nov. à 20:00, point Porte B. Espèces : oui. ${U}/login`],
             ['CONTROLLER_UNASSIGNED', ev, ['events'], 'Event Village : votre affectation à l\'entrée de Gala Dakar est retirée.'],
             ['CONTROLLER_REMINDER', { ...ev, entry_point: 'Porte B', can_accept_cash: true }, [],
                 `Event Village : demain Gala Dakar à 20:00, point Porte B, espèces oui. ${U}/login STOP ${U}/s`],
@@ -999,7 +1031,7 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['HALL_RESERVATION_CONFIRMED', {}, ['balance_amount', 'balance_due_at'],
                 'Event Village : réservation confirmée et payée : Salle des fetes de Ngor, du 5 déc. au 6 déc. Merci !'],
             ['HALL_BALANCE_REMINDER', {}, [],
-                'Event Village : il reste 294 000 F CFA à payer pour Salle des fetes de Ngor avant le 28 nov. Sans paiement, la réservation sera annulée.'],
+                `Event Village : reste 294 000 F CFA à payer pour Salle des fetes de Ngor avant le 28 nov. Sinon annulée : ${U}/halls/reservations`],
             ['HALL_PAYMENT_DEADLINE_PASSED', {}, [],
                 'Event Village : délai de paiement dépassé, réservation annulée : Salle des fetes de Ngor. Remboursement de 63 000 F CFA en cours.'],
             ['HALL_PAYMENT_DEADLINE_PASSED', { refund_amount: 0 }, [],
@@ -1040,7 +1072,7 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['TABLE_PAYMENT_REFUNDED', {}, [],
                 `Event Village : paiement de 21 000 F CFA pour Le Grand Bleu non utilisé, remboursé sur Orange Money. ${U}/t/k7m2p9x`],
             ['TABLE_REMINDER', {}, [],
-                `Event Village : table chez Le Grand Bleu à 20:00, gardée jusqu'à 20 h 30. Réponse : ${U}/t/k7m2p9x STOP ${U}/s`],
+                `Event Village : table chez Le Grand... le 5 déc. à 20:00, gardée jusqu'à 20:30. ${U}/t/k7m2p9x STOP ${U}/s`], // lot UX-A : jour ajouté, marge du lot 11b gardée
             ['TABLE_CLIENT_COMING', {}, [],
                 `Event Village : le client de 4 pers. à 20:00, table 12, confirme sa venue chez Le Grand Bleu. ${U}/t/k7m2p9x`],
             ['TABLE_REFUND_PAID', {}, [],
@@ -1066,7 +1098,7 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
                 `Event Village : 1 établissement(s) attendent votre validation : ${U}/admin/dashboard`],
             // Lot 10b (migration 20261126000003) : SMS ajoutés au parcours des salles, texte exact (exemples du catalogue). Ajout signalé.
             ['HALL_RESERVATION_PENDING', {}, [],
-                'Event Village : réservation demandée : Salle des fetes de Ngor, du 5 déc. au 6 déc. Payez 126 000 F CFA avant 14:32 pour garder la date.'],
+                `Event Village : réservation demandée : Salle des fetes de Ngor, 5 déc. Payez 126 000 F CFA avant 14:32 : ${U}/halls/reservations`],
             ['HALL_RESERVATION_REQUESTED', {}, [],
                 'Event Village : nouvelle réservation de Salle des fetes de Ngor, du 5 déc. au 6 déc. Acompte payé : 126 000 F CFA.'],
             ['HALL_RESERVATION_REQUESTED', { paid_amount: 420000 }, [],
@@ -1101,9 +1133,9 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['ADMIN_PERMISSIONS_CHANGED', { added: [], removed: ['halls.validate'] }, [],
                 'Event Village : vous ne pouvez plus valider les salles et les établissements.'],
             ['ADMIN_PERMISSIONS_CHANGED', { added: ['halls.validate', 'events.write'], removed: ['users.write'] }, [],
-                `Event Village : vos droits d'administration ont changé : 2 ajouté(s), 1 retiré(s). Détail : ${U}/admin/mes-droits`],
+                `Event Village : vos permissions ont changé : 2 ajouté(s), 1 retiré(s). Détail : ${U}/admin/mes-droits`],
             ['ADMIN_PERMISSIONS_ALERT', {}, [],
-                `Event Village : Moussa Diop a modifié les droits de Ndeye Administrat... (1 ajouté(s), 1 retiré(s)). Vérifiez : ${U}/admin/users`],
+                `Event Village : Moussa Diop a changé les permissions de Ndeye Administr... (1 ajouté(s), 1 retiré(s)). Voir : ${U}/admin/users`],
             // Finition 4 (décision du client du 19/11) : textes exacts des SMS nouveaux et des variantes (ajout signalé au rapport)
             ['CONTROLLER_EVENT_STATUS', {}, [],
                 `Event Village : Gala de la Teranga est suspendu : le scan des billets est fermé jusqu'à nouvel avis.`],
@@ -1150,7 +1182,7 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['PAYMENT_SUCCESS', {payment_target: 'SUBSCRIPTION'}, [],
                 `Event Village : paiement de 15 000 F CFA confirmé pour votre abonnement. Merci. ${U}/partner/subscription`],
             ['PAYMENT_SUCCESS', {}, [],
-                `Event Village : paiement de 15 000 F CFA confirmé. Merci. ${U}/orders`],
+                `Event Village : paiement de 15 000 F CFA confirmé. Merci. ${U}/paiement/1f6e2b9c-7d3a-4c8e-9b21-0a5d3e7f8c42`],
             ['ORDER_COURIER_INVITED', {partner_name: 'Chez Fatou'}, [],
                 `Event Village : Chez Fatou vous invite à livrer ses commandes. Répondez : ${U}/courier/invitations`],
             // 2f, 2g, D8 : SMS nouveaux
@@ -1159,15 +1191,15 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             // Correctifs après contre-vérification du lot « Avis », phase 2 (modification signalée au rapport) : observation 4, même lien que la cloche
             // (page de l'événement) ; le nom de l'événement laisse la place au lien
             ['PAYMENT_NOT_COMPLETED', {}, [],
-                `Event Village : paiement non abouti, rien n'a été débité. Réessayez : ${U}/events/${EVENT_ID}`],
+                `Event Village : paiement de 15 000 F CFA échoué, rien n'a été débité. Réessayez : ${U}/events/${EVENT_ID}`],
             ['PAYMENT_NOT_COMPLETED', {target: 'ORDER', order_id: '7b0c6a52-3f1e-4d2a-9c11-5e8f2a4b6c01', order_number: 'CMD-261205-A1B2'}, NO_EVENT_KEYS,
-                `Event Village : paiement non abouti pour la commande CMD-261205-A1B2. Rien n'a été débité. Réessayez : ${U}/orders`],
+                `Event Village : paiement de 15 000 F CFA pour la commande CMD-261205-A1B2 échoué. Rien n'a été débité. Réessayez : ${U}/orders`],
             ['PAYMENT_NOT_COMPLETED', {target: 'HALL_RESERVATION'}, NO_EVENT_KEYS,
-                `Event Village : paiement non abouti pour votre réservation de salle. Rien n'a été débité. Réessayez : ${U}/halls/reservations`],
+                `Event Village : paiement de 15 000 F CFA pour la réservation échoué. Rien n'a été débité. Réessayez : ${U}/halls/reservations`],
             ['PAYMENT_NOT_COMPLETED', {target: 'TABLE_RESERVATION'}, NO_EVENT_KEYS,
-                `Event Village : paiement non abouti pour votre réservation de table. Rien n'a été débité. Réessayez : ${U}/tables/reservations`],
+                `Event Village : paiement de 15 000 F CFA pour votre table échoué. Rien n'a été débité. Réessayez : ${U}/tables/reservations`],
             ['PAYMENT_NOT_COMPLETED', {target: 'SUBSCRIPTION'}, NO_EVENT_KEYS,
-                `Event Village : paiement non abouti pour votre abonnement. Rien n'a été débité. Réessayez : ${U}/partner/subscription`],
+                `Event Village : paiement de 15 000 F CFA pour votre abonnement échoué. Rien n'a été débité. Réessayez : ${U}/partner/subscription`],
             // Lot 13a-1 (ajout signalé au rapport) : rappels de fin d'essai et de fin d'offre
             ['SUBSCRIPTION_TRIAL_ENDING', {}, [],
                 `Event Village : votre essai gratuit se termine le 31 déc. Choisissez une offre pour continuer : ${U}/partner/subscription`],
@@ -1176,7 +1208,7 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['SUBSCRIPTION_EXPIRING', {}, [],
                 `Event Village : votre offre Business se termine le 31 déc. Renouvelez-la pour continuer : ${U}/partner/subscription`],
             ['SUBSCRIPTION_EXPIRED', {}, [],
-                `Event Village : votre offre Business est terminée. Vos ventes en cours continuent. Renouvelez-la : ${U}/partner/subscription`],
+                `Event Village : offre Business terminée. Plus de publication d'événement ni de produit. Renouvelez : ${U}/partner/subscription`],
             // Ajustements du cahier (ajout signalé au rapport) : abonnement facultatif → invitation douce, jamais plus longue
             ['SUBSCRIPTION_TRIAL_ENDING', {required: false}, [],
                 `Event Village : votre essai gratuit se termine le 31 déc. Rien ne change, voyez nos offres : ${U}/partner/subscription`],
@@ -1194,7 +1226,9 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['PAYMENT_SUCCESS', {payment_target: 'PROMOTION'}, [],
                 `Event Village : paiement de 15 000 F CFA confirmé pour votre mise en avant. Merci. ${U}/partner/mise-en-avant`],
             ['PAYMENT_NOT_COMPLETED', {target: 'PROMOTION'}, NO_EVENT_KEYS,
-                `Event Village : paiement non abouti pour votre mise en avant. Rien n'a été débité. Réessayez : ${U}/partner/mise-en-avant`],
+                `Event Village : paiement de 15 000 F CFA pour la mise en avant échoué. Rien n'a été débité. Réessayez : ${U}/partner/mise-en-avant`],
+            ['PAYMENT_NOT_COMPLETED', {target: 'EVENT_TABLE'}, [],
+                `Event Village : paiement de 15 000 F CFA échoué, rien n'a été débité. Réessayez : ${U}/events/${EVENT_ID}`], // lot UX-A (§4.4)
             ['ACCOUNT_ANONYMIZATION_NOTICE', {}, [],
                 `Event Village : votre compte est supprimé par l'équipe, vos informations personnelles sont effacées. Une question : ${U}/aide`],
             // 2d : SMS regroupés des administrateurs (B8, B9)
@@ -1223,7 +1257,7 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['TRANSFER_RECIPIENT_CHANGED', {}, [],
                 `Event Village : transfert du billet Gala de la Teranga annulé, le destinataire a changé de numéro. Il vous revient : ${U}/tickets`],
             ['EVENT_SUSPENDED_HOLDER', {}, [],
-                `Event Village : Gala de la Teranga est suspendu pour le moment. Vos billets restent valables, vous serez prévenu de la suite.`],
+                `Event Village : Gala de la Teranga est suspendu. Vos billets restent valables, vous serez prévenu de la suite. ${U}/tickets`],
             ['EVENT_REACTIVATED_HOLDER', {}, [],
                 `Event Village : Gala de la Teranga reprend comme prévu. Vos billets restent valables. STOP ${U}/s`],
             ['REFUND_REQUESTED', {}, [],
@@ -1231,7 +1265,7 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['REFUND_REQUESTED', {by: 'ADMIN'}, [],
                 `Event Village : billet Gala de la Teranga annulé par l'équipe Event Village : remboursement de 5 000 F CFA en cours sur votre compte Orange Money.`],
             ['REFUND_REQUESTED', {by: 'CLIENT'}, [],
-                `Event Village : le remboursement de votre billet Gala de la Teranga (5 000 F CFA) est en cours.`],
+                `Event Village : remboursement de 5 000 F CFA en cours sur votre compte Orange Money pour Gala de la Teranga. Vous serez prévenu quand il sera versé.`],
             ['EVENT_PUBLISHED_BY_ADMIN', {}, [],
                 `Event Village : Gala de la Teranga a été publié par l'administration. ${U}/partner/events`],
             ['CANCEL_REFUNDS_DONE', {}, [],
@@ -1258,7 +1292,7 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ["ORDER_PREPARING", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000}, [],
                 "Event Village : commande CMD-261205-A1B2 en préparation chez Chez Fatou. Prévue vers 12:45."],
             ["ORDER_READY", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000, "mode": "RETRAIT"}, [],
-                "Event Village : votre commande CMD-261205-A1B2 vous attend chez Chez Fatou. Le code de retrait arrive par SMS."],
+                "Event Village : votre commande CMD-261205-A1B2 vous attend. Reste à payer sur place : 875 000 F CFA. Le code arrive par SMS."],
             ["ORDER_READY", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000, "mode": "LIVRAISON"}, [],
                 "Event Village : votre commande CMD-261205-A1B2 est terminée chez Chez Fatou, le livreur part dans un instant."],
             ["ORDER_READY", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000, "mode": "SUR_PLACE"}, [],
@@ -1289,8 +1323,10 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
                 "Event Village : commande CMD-261205-A1B2 à retirer chez Chez Fatou avant le 6 déc. à 12:45, sinon close sans remboursement."],
             ["ORDER_NOT_COLLECTED", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000}, [],
                 "Event Village : commande CMD-261205-A1B2 non retirée à temps chez Chez Fatou : close, sans remboursement."],
-            ["ORDER_NEW", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000}, [],
-                "Event Village : nouvelle commande CMD-261205-A1B2 : 2 articles, 5 000 F CFA. Répondez avant 12:15, sinon elle sera annulée."],
+            ["ORDER_NEW", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000, "balance_due": 0}, [],
+                "Event Village : nouvelle commande CMD-261205-A1B2 (livraison). Répondez avant 12:15, sinon annulée."],
+            ["ORDER_NEW", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000, "balance_due": 875000}, [],
+                "Event Village : nouvelle commande CMD-261205-A1B2 (livraison), à encaisser à la remise : 875 000 F CFA. Répondez avant 12:15, sinon annulée."],
             ["ORDER_CANCELLED_PRO", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000, "origin": "CLIENT"}, [],
                 "Event Village : commande CMD-261205-A1B2 annulée par le client. Ne la préparez pas."],
             ["ORDER_CANCELLED_PRO", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000, "origin": "EVENT_VILLAGE"}, [],
@@ -1374,11 +1410,17 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
         const { renderSyncSms } = await catalogModule();
         const code = '483920';
         // Lot 9 quinquies (C1 : AUTH-10, modification signalée) : « Ne le donnez à personne. »
-        const otp = `Event Village : votre code est ${code}. Ne le donnez à personne. Valable 10 minutes.`;
-        for (const type of ['OTP_LOGIN', 'OTP_REGISTER', 'OTP_AUTH_HOOK', 'OTP_PHONE_CHANGE']) {
+        // Lot UX-A (§4.2) : chaque usage a son texte — au SMS seul, on sait pourquoi le code arrive.
+        const otps = [
+            ['OTP_LOGIN', 'de connexion', 96],
+            ['OTP_REGISTER', "d'inscription", 97],
+            ['OTP_PHONE_CHANGE', 'pour changer de numéro', 106],
+            ['OTP_AUTH_HOOK', 'de confirmation', 99],
+        ] as const;
+        for (const [type, usage, length] of otps) {
             const text = renderSyncSms(type, { code });
-            assert.equal(text, otp, `${type} : texte du contrat (11.2 M11 à M14)`);
-            assert.deepEqual(measureSms(text), { encoding: 'GSM7', length: 83, segments: 1 }, `${type} : un SMS GSM-7`);
+            assert.equal(text, `Event Village : votre code ${usage} est ${code}. Ne le donnez à personne. Valable 10 minutes.`, `${type} : texte dédié à l’usage (lot UX-A)`);
+            assert.deepEqual(measureSms(text), { encoding: 'GSM7', length, segments: 1 }, `${type} : un SMS GSM-7`);
         }
         const withdrawal = renderSyncSms('OTP_WITHDRAWAL', { code });
         assert.equal(withdrawal, `Event Village : votre code de retrait est ${code}. Valable 10 minutes. Ne le donnez à personne.`, 'OTP_WITHDRAWAL : texte dédié (11.2 M16, R107)');
@@ -1555,7 +1597,11 @@ const LOT9BIS_SMS_PATTERNS: Record<string, RegExp[]> = {
         fixedText('Event Village : {titre} est terminé et {n} caisses restent ouvertes. Fermez-les dans le pilotage : {url}/partner/events'),
     ],
     TRANSFER_REVOKED: [fixedText('Event Village : le billet {titre} qui vous était transféré a été remboursé à son acheteur. Le transfert est annulé.')],
-    CONTROLLER_INVITATION: [fixedText('Event Village : {société} vous invite à scanner les billets de {titre}. Répondez sur {url}/invitations')],
+    CONTROLLER_INVITATION: [
+        fixedText('Event Village : invitation à scanner {titre} le {date}. Avant le {limite} : {url}/invitations'),
+        fixedText('Event Village : invitation à scanner {titre} le {date}, et 1 autre. Avant le {limite} : {url}/invitations'),
+        fixedText('Event Village : invitation à scanner {titre} le {date}, et {n} autres. Avant le {limite} : {url}/invitations'),
+    ], // lot UX-A (§4.2) : date de l’événement et date limite dans le SMS
     EVENT_CANCELLED_BY_ADMIN: [fixedText('Event Village : {titre} annulé par l\'administration. Motif : {avis public}. {url}/partner/events')],
     CONTROLLER_EVENT_CANCELLED: [fixedText('Event Village : {titre} du {date} est annulé. Votre affectation à l\'entrée est retirée.')],
     CONTROLLER_EVENT_CHANGED: [
@@ -1873,14 +1919,14 @@ describe('Lot 9 ter : textes exacts des types nouveaux et des parties nouvelles 
         assert.equal(content({ changes: ['PRICE'], old_price: 10000, new_price: 15000 }),
             `« Gala Dakar » de Sabar Events : nouveau prix pour « VIP » (${fcfa(15000)} au lieu de ${fcfa(10000)}) après validation. Vérifiez la fiche.`, 'PRICE');
         const channels: Array<[boolean, boolean, string]> = [
-            [true, true, 'en ligne et au guichet'], [true, false, 'en ligne seulement'], [false, true, 'au guichet seulement'], [false, false, 'aucun canal'],
+            [true, true, 'en ligne et au guichet'], [true, false, 'en ligne seulement'], [false, true, 'au guichet seulement'], [false, false, 'aucune vente'], // lot UX-A : vente, pas canal
         ];
         for (const [online, counter, label] of channels) {
             assert.equal(content({ changes: ['CHANNELS'], sale_online: online, sale_counter: counter }),
-                `« Gala Dakar » de Sabar Events : canaux de vente de « VIP » changés (${label}) après validation. Vérifiez la fiche.`, `CHANNELS ${online}/${counter}`);
+                `« Gala Dakar » de Sabar Events : vente de « VIP » changée (${label}) après validation. Vérifiez la fiche.`, `CHANNELS ${online}/${counter}`);
         }
         assert.equal(content({ changes: ['PRICE', 'CHANNELS'], old_price: 10000, new_price: 15000, sale_online: true, sale_counter: false }),
-            `« Gala Dakar » de Sabar Events : nouveau prix pour « VIP » (${fcfa(15000)} au lieu de ${fcfa(10000)}), canaux de vente de « VIP » changés (en ligne seulement) après validation. Vérifiez la fiche.`,
+            `« Gala Dakar » de Sabar Events : nouveau prix pour « VIP » (${fcfa(15000)} au lieu de ${fcfa(10000)}), vente de « VIP » changée (en ligne seulement) après validation. Vérifiez la fiche.`,
             'PRICE et CHANNELS : une alerte, deux parties');
     });
 });

@@ -58,6 +58,7 @@ import {
   useIdempotencyKey,
 } from '@/lib/payments/payment-client';
 import { maskPhone, normalizePayerPhone } from '@/lib/payments/payer-phone';
+import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
 import { SAMIRPAY_OPERATORS, type SamirPayOperatorName } from '@/lib/samirpay/types';
 import { OperatorLogo } from '@/components/payment/OperatorLogo';
 import { isWithdrawalPaid, withdrawalAmountLine } from '@/lib/finance/withdrawal-text';
@@ -477,7 +478,7 @@ export default function WalletPage() {
   const validate = (): boolean => {
     const next: FieldErrors = {};
     if (!operator) next.operator = 'Choisissez Wave ou Orange Money.';
-    if (!payoutPhone) next.phone = 'Numéro invalide : mobile sénégalais de 9 chiffres commençant par 70, 75, 76, 77 ou 78.';
+    if (!payoutPhone) next.phone = INVALID_SN_PHONE_MESSAGE;
     if (amountValue === null || amountValue <= 0) next.amount = 'Indiquez un montant entier en francs CFA.';
     else if (balance && amountValue < balance.minimum) next.amount = `Le minimum de retrait est de ${formatFcfa(balance.minimum)}.`;
     else if (balance && amountValue > balance.withdrawable) {

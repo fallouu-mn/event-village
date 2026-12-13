@@ -371,7 +371,7 @@ export default function PartnerDashboardPage() {
         },
         {
             key: 'sold',
-            header: 'Vendus / capacité',
+            header: 'Vendus / jauge',
             align: 'right',
             render: (ev) => (
                 <div className="flex flex-col tabular-nums">

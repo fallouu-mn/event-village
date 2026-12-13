@@ -16,6 +16,7 @@ import { reserveSms } from '@/lib/sms/sms-guard';
 import { smsRefusalResponse } from '@/lib/sms/sms-http';
 import { PhoneChangeStartSchema } from '@/lib/validations/account';
 import { phoneStorageForms } from '@/lib/validations/auth';
+import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,7 +48,7 @@ async function handle(req: NextRequest): Promise<NextResponse> {
     const parsed = PhoneChangeStartSchema.safeParse(body);
     if (!parsed.success) {
         const issue = parsed.error.issues[0];
-        return NextResponse.json({ error: issue?.message ?? 'Numéro invalide.', code: 'INVALID_FIELD', field: issue?.path[0] ?? null }, { status: 400 });
+        return NextResponse.json({ error: issue?.message ?? INVALID_SN_PHONE_MESSAGE, code: 'INVALID_FIELD', field: issue?.path[0] ?? null }, { status: 400 });
     }
     const { phone } = parsed.data;
 

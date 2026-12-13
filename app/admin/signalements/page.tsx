@@ -17,7 +17,7 @@ import { REPORT_REASON_LABEL, REPORT_TARGET_LABEL, type ReportReason, type Repor
 /**
  * Lot « Légal A » (G28) — file des signalements de contenus. Chaque administrateur voit les sortes de fiches qu'il modère
  * (événements : events.write ; salles et établissements : halls.validate ; plats : partners.validate ; le
- * super-administrateur : tout). La suite donnée (« Traité » : contenu retiré ou corrigé ; « Rejeté ») est motivée.
+ * super-administrateur : tout). La suite donnée (« Traité » : contenu retiré ou corrigé ; « Refusé ») est motivée.
  */
 
 interface Report {
@@ -37,7 +37,7 @@ interface Report {
 const TABS = [
     { id: 'NOUVEAU', label: 'À traiter' },
     { id: 'TRAITE', label: 'Traités' },
-    { id: 'REJETE', label: 'Rejetés' },
+    { id: 'REJETE', label: 'Refusés' },
 ];
 
 function targetHref(r: Report): string | null {
@@ -71,7 +71,7 @@ export default function SignalementsPage() {
 
     return (
         <div className="mx-auto w-full max-w-4xl space-y-6">
-            <PageHeader title="Signalements" description="Fiches signalées par les utilisateurs. Retirez vite un contenu manifestement illégal." />
+            <PageHeader title="Signalements" description="Fiches signalées par les clients. Retirez vite un contenu manifestement illégal." />
             <Tabs tabs={TABS} value={tab} onChange={setTab} ariaLabel="Signalements par état" />
             {error ? (
                 <ErrorState title="Signalements indisponibles" description={error} onRetry={() => void load(tab)} />
@@ -95,7 +95,7 @@ export default function SignalementsPage() {
                                     </div>
                                     {r.status === 'NOUVEAU' && (
                                         <div className="flex flex-wrap gap-2">
-                                            <Button variant="secondary" onClick={() => setDeciding({ report: r, status: 'REJETE' })}>Rejeter</Button>
+                                            <Button variant="secondary" onClick={() => setDeciding({ report: r, status: 'REJETE' })}>Refuser</Button>
                                             <Button onClick={() => setDeciding({ report: r, status: 'TRAITE' })}>Marquer traité</Button>
                                         </div>
                                     )}
@@ -110,11 +110,11 @@ export default function SignalementsPage() {
             <ReasonDialog
                 isOpen={deciding !== null}
                 onClose={() => setDeciding(null)}
-                title={deciding?.status === 'TRAITE' ? 'Signalement traité' : 'Rejeter le signalement'}
+                title={deciding?.status === 'TRAITE' ? 'Signalement traité' : 'Refuser le signalement'}
                 description={deciding?.status === 'TRAITE' ? 'Dites ce qui a été fait : contenu retiré, fiche corrigée, partenaire prévenu…' : 'Dites pourquoi le contenu reste en ligne.'}
                 label="Suite donnée"
                 minLength={5}
-                confirmLabel={deciding?.status === 'TRAITE' ? 'Marquer traité' : 'Rejeter'}
+                confirmLabel={deciding?.status === 'TRAITE' ? 'Marquer traité' : 'Refuser'}
                 variant={deciding?.status === 'REJETE' ? 'danger' : 'primary'}
                 isLoading={busy}
                 onConfirm={async (note) => {
@@ -122,7 +122,7 @@ export default function SignalementsPage() {
                     setBusy(true);
                     try {
                         await sendJson('/api/admin/reports', 'PATCH', { id: deciding.report.id, status: deciding.status, note });
-                        toast.success(deciding.status === 'TRAITE' ? 'Signalement marqué traité.' : 'Signalement rejeté.');
+                        toast.success(deciding.status === 'TRAITE' ? 'Signalement marqué traité.' : 'Signalement refusé.');
                         setDeciding(null);
                         await load(tab);
                     } catch (err) {

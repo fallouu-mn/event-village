@@ -36,7 +36,7 @@ export const PERMISSION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     'partners.read': 'Voir les candidatures et les dossiers des partenaires : pièces, NINEA, contacts.',
     'partners.validate': 'Valider, refuser ou réactiver un partenaire. Le partenaire en est prévenu.',
     'halls.validate': 'Valider, refuser, suspendre ou réactiver une salle de fête ou un établissement de tables. La partenaire en est prévenue.',
-    'partners.suspend': 'Suspendre un partenaire. Attention : seul le super-administrateur peut le faire, ce droit ne suffit pas à un administrateur.',
+    'partners.suspend': 'Suspendre un partenaire. Attention : seul le super-administrateur peut le faire, cette permission ne suffit pas à un administrateur.',
     'events.read': 'Voir les événements, leur pilotage, leurs équipes, leurs caisses et les catalogues.',
     'events.write': 'Valider, refuser, suspendre, réactiver, clore ou annuler un événement ; valider un écart de caisse.',
     'payments.read': 'Voir la finance : ce que gagne Event Village, ce qui est dû, les paiements et les créances.',

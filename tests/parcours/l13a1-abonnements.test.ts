@@ -33,7 +33,7 @@ import { callRoute, confirmIdentity, show } from './f3d-helpers';
 
 type Row = Record<string, unknown>;
 const DAY = 86_400_000;
-const ENDED_TEXT = 'Votre offre Event Village est arrivée à son terme : renouvelez-la depuis « Mon abonnement » pour mettre en ligne de nouvelles offres. Vos ventes en cours continuent.';
+const ENDED_TEXT = 'Votre offre Event Village est arrivée à son terme : renouvelez-la depuis « Mon abonnement » pour publier de nouveaux événements et produits. Vos ventes en cours continuent.'; // lot UX-A (point 15) : plus de « nouvelles offres »
 
 const plans: Record<'P1' | 'P2' | 'LIMIT', { id: string; code: string }> = {} as never;
 

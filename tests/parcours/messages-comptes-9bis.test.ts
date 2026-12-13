@@ -224,7 +224,7 @@ describe('9b.34 R23 : destinataire d\'un transfert révoqué par l\'annulation p
             `une ligne SMS au numéro du destinataire du transfert révoqué : ${describeRows(rows)}`);
         await flushNotifications({ eventIds: [ev.eventId] });
         assert.deepEqual(smsTo(recipient, mark).map((m) => m.message),
-            [`Event Village : ${ev.title} du ${date} est annulé. Le billet qui vous était destiné n'est plus valable.`],
+            [`Event Village : ${ev.title} du ${date} est annulé. Ce billet n'est plus valable.`], // lot UX-A (§4.2)
             'un SMS au destinataire, texte exact (11.2 M2, numéro seul NONE)');
     });
 });

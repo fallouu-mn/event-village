@@ -255,7 +255,7 @@ describe('9t.18 T1 — tableau de bord des entrées (pilotage_entries)', () => {
         }
     });
 
-    test('une seule règle d’origine : by_origin.expected égale le tableau « Par canal » des ventes', async () => {
+    test('une seule règle d’origine : by_origin.expected égale le tableau « Par origine » des ventes', async () => {
         const z = await montageZ();
         const pairs: Array<[string, string]> = [['ONLINE', 'ONLINE'], ['FREE', 'ONLINE_FREE'], ['COUNTER', 'COUNTER'], ['INVITATION', 'INVITATION']];
         for (const [what, partner, eventId] of [['jeu sans zone', known.partner, known.eventId], ['montage Z', z.partner, z.ev.eventId]] as Array<[string, TestPartner, string]>) {

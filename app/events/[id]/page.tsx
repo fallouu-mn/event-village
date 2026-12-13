@@ -398,7 +398,7 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-sm text-muted-foreground">{organizerSlug ? 'Proposé par' : 'Organisateur'}</p>
+                <p className="text-sm text-muted-foreground">Organisateur</p>
                 <p className="break-words text-base font-bold text-foreground-strong">{event.organizer.name}</p>
               </div>
               {/* Lot 13e (B.5) : page publique de l'organisateur, si sa fiche est validée */}

@@ -160,8 +160,8 @@ describe('3. fenêtre « Changer le rôle »', () => {
         for (const [label, sentence] of [
             ['Client', 'Achète des billets, sans accès professionnel.'],
             ['Contrôleur', 'Scanne les billets des événements où un partenaire l’affecte.'],
-            ['Administrateur', 'Agit selon les droits que vous lui donnez.'],
-            ['Super-administrateur', 'Tous les droits, dont les réglages et la création d’administrateurs.'],
+            ['Administrateur', 'Agit selon les permissions que vous lui donnez.'],
+            ['Super-administrateur', 'Toutes les permissions, dont les réglages et la création d’administrateurs.'],
         ]) {
             assert.ok(dlg.includes(`label: '${label}', sentence: '${sentence}'`), `carte « ${label} » absente ou sans sa phrase`);
         }

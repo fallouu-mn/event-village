@@ -1,0 +1,24 @@
+# Lot UX-A — les mots et les messages (audit UX, décisions de Fallou 1 à 5)
+Base `origin/main` e2a3595dab, branche `ux/mots-messages` ; `docs/audit-ux.md` repris de `audit/ux` et commité en tête de branche.
+Chaque constat a été revérifié sur main avant correction ; adaptations et écarts ci-dessous. Aucune fusion sans feu vert.
+
+## SMS (§4.2 : 17 réécritures, chacune ≤ 160 au pire cas mesuré)
+Achat avec date et total, guichet (« Présentez ce numéro »), transfert annulé avec lien, suspension avec lien, remboursement demandé avec montant/opérateur/suite, paiement non abouti avec le montant de l’émetteur (toutes cibles), salles avec lien réservations, commande prête et nouvelle commande (reste à payer, mode, à encaisser), retrait refusé (motif codé + action), offre terminée (blocage dit), invitation contrôleur (date et limite), affectation (espèces oui/non), rappel de table (jour ajouté), rappel H-3, annulation restée « Ce billet n’est plus valable » en numéro seul.
+Codes distincts par usage (connexion, inscription, changement de numéro, confirmation du hook) ; suppression du compte déjà distincte, inchangée. Pic d’erreurs : compteur SMS à espace simple, plus de bascule UCS-2 dès 1 000 occurrences.
+Adaptations au pire cas réel (URL de 27 + chemin, montants de 9 999 999 F CFA) : formulations raccourcies et bornes ajustées, jamais de montant ni de date inventés ; délai de remboursement non promis sur EVENT_CANCELLED AUTO (aucun délai fiable dans les données).
+
+## Vocabulaire unique (§2 points 2, 3, 6, 15 et §3 classés A)
+F CFA (toast de retrait, exports admin, minimums, prix par jour) ; jauge et « Quantités mises en vente » (tableau de bord, formulaire, clôture, PDF, jauge des tables, en-tête admin ex-« Quota ») ; origine (pilotage des ventes, invitations) ; catégorie (prix verrouillé, accueil ; « Organisateur » partout sur la fiche) ; refusé (signalements et route) ; permissions (admin, menu « Mes permissions », rôles, todo) ; Mes événements ; offre (plus de « pack ») ; Super-administrateur (SMS d’alerte) ; Solde disponible (profil) ; Billets reçus (onglet et mentions) ; barre du bas à un seul nom (Notifications, Portefeuille) avec badge en nombre comme la cloche (§2 point 6).
+Texte unique « Numéro de mobile sénégalais invalide. Exemple : 77 123 45 67. » partout où un mobile est refusé (22 fichiers) via `INVALID_SN_PHONE_MESSAGE`, déplacée dans `lib/validations/phone-message.ts` (module sans schéma pour les bundles client, ré-exportée par `auth.ts`) ; garde étendue dans `textes-techniques-9bis`.
+
+## E-mails (§4.5)
+E1 : phrase honnête « Dès que l’opérateur aura confirmé… » dans les e-mails de remboursement/annulation en attente (annulation d’événement en remboursement automatique, remboursement demandé ou retardé, salle remboursée) ; aucun délai chiffré promis, aucun réglage fiable côté client n’existe.
+E2 : bouton d’e-mail nommé par le fait d’après le lien (« Voir mes billets », « Voir ma réservation », « Voir mon retrait »…), « Ouvrir Event Village » seulement sans destination connue ; EVENT_VALIDATED perd son bouton générique explicite.
+E3 : ligne « E-mail non vérifié » visible au profil quand le compte n’a aucune adresse réelle (inscrit par téléphone) : les e-mails ne partent pas, l’adresse se saisit au-dessus.
+
+## Doublons et trous (§4.3 première ligne, §4.4 première ligne)
+`PAYMENT_SUCCESS` supprimé par `public.notif_payments_other_success` quand l’avis métier annonce déjà le même paiement au même moment (salle, table, premier paiement de commande) ; gardé pour l’abonnement (SMS unique de l’activation), la mise en avant (aucun avis au paiement) et le solde de commande (aucun avis métier), avec lien juste par cible (page du paiement sinon).
+Échec de paiement : `private.notif_payment_not_completed` et `private.payment_cart_key` préviennent le payeur pour PROMOTION ; les tables d’événement sont nommées EVENT_TABLE dans l’avis. `public.notif_cashouts_notify` met le motif codé dans l’avis de refus de retrait ; `public.content_report_handle` dit « Refusé ».
+Migration `20270301000001_uxa_mots_messages.sql` : recopies de `public.notif_payments_other_success`, `private.payment_cart_key`, `private.notif_payment_not_completed`, `public.notif_cashouts_notify`, `public.content_report_handle`, `private.subscription_offer_guard`, déclarées dans `tests/helpers/recopies-declarees.ts` ; aucune écriture d’argent touchée, privilèges inchangés.
+Écartés : messages SQL « capacité totale » des grosses fonctions l11c (recopies disproportionnées, déjà au glossaire §6) ; reste du §4.3 après lancement (non touché) ; badge du §2 point 6 fait (nombre), pas seulement renommé.
+Vérification : lint et typecheck verts en local, suites statiques recalées (catalogue, pire cas SMS, vocabulaire, gardes de registres) ; preuve finale = run complet CI de la branche.

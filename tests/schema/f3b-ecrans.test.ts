@@ -46,7 +46,7 @@ describe('1. E-29 — « À faire aujourd’hui » en tête de l’accueil', () 
         const c = code(TODO);
         assert.match(c, /'\/api\/admin\/todo'/, 'GET /api/admin/todo non lu');
         assert.ok(norm(c).includes(norm('Rien à faire pour le moment.')), '« Rien à faire pour le moment. » absent');
-        assert.ok(norm(c).includes(norm("Vous n'avez encore aucun droit : demandez-les au super-administrateur.")), 'texte « aucun droit » absent');
+        assert.ok(norm(c).includes(norm("Vous n'avez encore aucune permission : demandez-la au super-administrateur.")), 'texte « aucune permission » absent');
         assert.ok(c.includes('Compteur indisponible pour le moment.'), '« Compteur indisponible » absent');
         assert.match(c, /\/admin\/mes-droits/, 'lien « Voir mes droits » absent');
         for (const key of ['to_resume', 'events_to_validate', 'partners_to_validate', 'halls_to_validate', 'venues_to_validate', 'reports_to_handle', 'products_to_verify', 'campaigns_running', 'events_suspended', 'cash_discrepancies', 'failed_sends', 'sms_cap', 'debts']) {
@@ -155,7 +155,7 @@ describe('2. E-34 — menu et barre du bas selon les droits ; « Mes droits »',
 
     test('page « Mes droits » : ce que l’admin peut faire et ne pas faire, en phrases ; texte exact sans aucun droit', () => {
         const page = code('app/admin/mes-droits/page.tsx');
-        assert.ok(norm(page).includes(norm("Vous n'avez encore aucun droit : demandez-les au super-administrateur.")), 'texte « aucun droit » absent');
+        assert.ok(norm(page).includes(norm("Vous n'avez encore aucune permission : demandez-la au super-administrateur.")), 'texte « aucune permission » absent');
         for (const t of ['Vous pouvez', 'Vous ne pouvez pas']) assert.ok(page.includes(t), `rubrique « ${t} » absente`);
         assert.match(page, /permissionDescription\(/, 'chaque droit sans sa phrase');
         assert.ok(MIGRATED_DESIGN_FILES.includes('app/admin/mes-droits/page.tsx'), 'page absente de la liste du système de design');
@@ -237,14 +237,14 @@ describe('4. E-36 — créer un administrateur enchaîne sur ses droits ; profil
         assert.match(page, /<fieldset\b/, 'groupes de droits sans fieldset');
         assert.match(page, /<legend\b/, 'groupes de droits sans légende');
         assert.match(page, /permissionDescription\(/, 'droits sans leur phrase');
-        assert.match(page, /Droits de \$\{/, 'titre « Droits de … » absent');
+        assert.match(page, /Permissions de \$\{/, 'titre « Permissions de … » absent');
     });
 
     test('texte de création réécrit : lien d’activation par SMS valable 24 heures, aucun droit tant qu’on ne lui en donne pas', () => {
         const page = norm(code(USERS_PAGE));
         assert.ok(page.includes(norm('Le titulaire reçoit par SMS un lien d’activation valable 24 heures pour choisir son mot de passe.')), 'phrase du lien d’activation absente');
         // Lot « administrateurs par e-mail » (modification signalée) : la phrase « aucun droit » est dite à la nomination
-        assert.ok(norm(code('components/admin/RoleChangeDialog.tsx')).includes(norm('Il ouvre l’administration sans aucun droit : vous lui donnez ses droits juste après.')), 'phrase « aucun droit » absente');
+        assert.ok(norm(code('components/admin/RoleChangeDialog.tsx')).includes(norm('Il ouvre l’administration sans aucune permission : vous lui donnez ses permissions juste après.')), 'phrase « aucune permission » absente');
         for (const jargon of ['Permissions Granulaires', 'Console Superadmin HQ', 'RBAC', 'Accès maître absolu HQ', 'Routage :', 'CLIENT STANDARD', 'Créer un Compte Métier']) {
             assert.ok(!page.includes(jargon), `jargon encore à l’écran : « ${jargon} »`);
         }

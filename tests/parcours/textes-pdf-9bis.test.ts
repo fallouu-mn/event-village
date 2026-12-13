@@ -65,12 +65,12 @@ describe('R77 — PDF du billet : textes fixes accentués (WinAnsi)', () => {
 });
 
 describe('R77 — rapport de clôture : textes fixes accentués (WinAnsi)', () => {
-    test('« Édité le », « Capacité »', async () => {
+    test('« Édité le », « Quantités mises en vente »', async () => { // lot UX-A : quantités mises en vente (glossaire)
         const res = await closingPdfRoute(jsonRequest(`/api/partner/reports/closing/pdf?eventId=${ev.eventId}`, 'GET', partner.accessToken));
         const text = await pdfText(res, 'rapport de clôture');
         assert.ok(text.includes(`CLOTURE-${ev.eventId.slice(0, 8).toUpperCase()}`), 'témoin : la référence CLOTURE- se lit dans le PDF');
-        const missing = ['\xC9dit\xE9 le', 'Capacit\xE9'].filter((t) => !text.includes(t));
-        assert.deepEqual(missing, [], 'textes accentués absents (aujourd’hui « Edite le: », « Capacite: »)');
+        const missing = ['\xC9dit\xE9 le', 'Quantit\xE9s mises en vente'].filter((t) => !text.includes(t));
+        assert.deepEqual(missing, [], 'textes accentués absents (aujourd’hui « Edite le: », « Quantites mises en vente »)');
         assert.ok(!text.includes('Edite le:') && !text.includes('Capacite:'), 'anciens textes sans accent encore présents');
     });
 });

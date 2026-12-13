@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { RegisterWithCodeSchema, toSenegaleseE164 } from '@/lib/validations/auth';
+import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
 import { serverPasswordRuleMessage } from '@/lib/auth/password-policy.server';
 import { otpFailureMessage, verifyStoredOtp } from '@/lib/auth/otp-store';
 import { findExistingAccount } from '@/lib/auth/existing-account';
@@ -110,7 +111,7 @@ export async function POST(req: NextRequest) {
     }
     const phone = toSenegaleseE164(rawPhone);
     if (!phone) {
-        return NextResponse.json({ error: 'Numéro de téléphone sénégalais invalide.', code: 'INVALID_PHONE' }, { status: 400 });
+        return NextResponse.json({ error: INVALID_SN_PHONE_MESSAGE, code: 'INVALID_PHONE' }, { status: 400 });
     }
 
     // Lot « Légal A » (G2) : la version montrée doit être celle en vigueur (avant tout effet : aucun code consommé)

@@ -5,6 +5,7 @@ import { otpFailureMessage, verifyStoredOtp } from '@/lib/auth/otp-store';
 import { getServerEnv } from '@/lib/env';
 import { reserveQuota } from '@/lib/security/quota';
 import { normalizePayerPhone } from '@/lib/payments/payer-phone';
+import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
 import { WithdrawalService } from '@/lib/payments/withdrawal.service';
 import { normalizePhoneNumber } from '@/lib/validations/auth';
 
@@ -76,8 +77,11 @@ export async function POST(req: NextRequest) {
     let phoneNumber: string | null = null;
     if (input.method === 'MOBILE_MONEY') {
         phoneNumber = normalizePayerPhone(input.phoneNumber ?? '');
-        if (!input.operator || !phoneNumber) {
-            return NextResponse.json({ error: 'Choisissez Wave ou Orange Money et un numéro mobile sénégalais (9 chiffres).', code: 'INVALID_DESTINATION' }, { status: 400 });
+        if (!phoneNumber) {
+            return NextResponse.json({ error: INVALID_SN_PHONE_MESSAGE, code: 'INVALID_DESTINATION' }, { status: 400 });
+        }
+        if (!input.operator) {
+            return NextResponse.json({ error: 'Choisissez Wave ou Orange Money.', code: 'INVALID_DESTINATION' }, { status: 400 });
         }
     }
     if (!session.user.phone) {

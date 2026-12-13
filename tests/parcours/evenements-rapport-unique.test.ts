@@ -174,7 +174,7 @@ describe('9t.12 b (R106) : un seul rapport de clôture', () => {
         const res = await handler(jsonRequest(`/api/partner/reports/closing/pdf?eventId=${ev.eventId}`, 'GET', partner.accessToken));
         assert.equal(res.status, 200, `PDF : HTTP ${res.status}`);
         const text = Buffer.from(await res.arrayBuffer()).toString('latin1');
-        for (const label of ['Billets vendus (hors invitations)', 'Invitations', 'Capacit\xE9 mise en vente', 'Entr\xE9es (dont guichet)', 'Refus au contr\xF4le', 'Rapport de cl\xF4ture', 'CLOTURE-']) {
+        for (const label of ['Billets vendus (hors invitations)', 'Invitations', 'Quantit\xE9s mises en vente', 'Entr\xE9es (dont guichet)', 'Refus au contr\xF4le', 'Rapport de cl\xF4ture', 'CLOTURE-']) { // lot UX-A : quantités mises en vente
             assert.ok(text.includes(label), `PDF : libellé « ${label} » absent`);
         }
     });

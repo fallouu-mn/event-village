@@ -210,7 +210,7 @@ describe('9t.9 (R93) : écrans de modification', () => {
         const body = /function\s+hasSales\s*\([^)]*\)[^{]*\{([\s\S]*?)\n\}/.exec(ticketing);
         assert.ok(body, `${TICKETING} : fonction hasSales`);
         assert.match(body[1], /\bhas_sales\b/, `hasSales lit has_sales (edit_locks.categories) : ${body[1].trim()}`);
-        assert.ok(ticketing.includes('Prix verrouillé : des billets ont déjà été émis pour cette catégorie. Créez une autre catégorie pour un nouveau tarif.'),
+        assert.ok(ticketing.includes('Prix verrouillé : des billets ont déjà été émis pour cette catégorie. Créez une autre catégorie pour une nouvelle catégorie.'),
             `${TICKETING} : texte du prix verrouillé sans vente comptée (B.5 point 6)`);
     });
 

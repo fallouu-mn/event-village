@@ -45,7 +45,7 @@ function logDetail(err: unknown): string {
  * tout autre texte de la base reste au journal. Les services enveloppent l'erreur de la base dans la leur : le texte est
  * cherché dans le détail complet.
  */
-export const SUBSCRIPTION_ENDED_TEXT = 'Votre offre Event Village est arrivée à son terme : renouvelez-la depuis « Mon abonnement » pour mettre en ligne de nouvelles offres. Vos ventes en cours continuent.';
+export const SUBSCRIPTION_ENDED_TEXT = 'Votre offre Event Village est arrivée à son terme : renouvelez-la depuis « Mon abonnement » pour publier de nouveaux événements et produits. Vos ventes en cours continuent.';
 const SUBSCRIPTION_LIMIT_RE = /Votre offre [^\n"\\]{2,40} permet \d{1,6} (?:événements? en ligne|produits? en vente) à la fois\. Passez à une offre supérieure depuis « Mon abonnement », ou retirez-en un\./;
 
 export function subscriptionRefusal(err: unknown): { message: string; code: 'SUBSCRIPTION_REQUIRED' | 'SUBSCRIPTION_LIMIT' } | null {

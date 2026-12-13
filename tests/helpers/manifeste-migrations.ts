@@ -357,4 +357,6 @@ export const MANIFESTE_MIGRATIONS: Readonly<Record<string, string>> = {
     '20270224000003_lfin_bilan_mise_en_avant.sql': 'ce1561f67edb048a7273151735f244ea58534867d3c9d9032662c6f79e5c5525',
     // Lot « Préparation de la production » (charge, suivi des erreurs, CSP ; fusion du 13/12/2026)
     '20270226000001_lprod_erreurs.sql': '0748a6375c7160af2c6835e3d70fa67c6b2ac1d06429ba243ffe571e43835617',
+    // Lot UX-A (les mots et les messages ; fusion du 13/12/2026)
+    '20270301000001_uxa_mots_messages.sql': '44d6883894d75b7b5a50d65156c1d9306cfbe3721fcde9d8e141e3c2e8e48db5',
 };

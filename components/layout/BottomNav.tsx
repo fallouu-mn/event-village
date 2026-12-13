@@ -12,6 +12,8 @@ export interface BottomNavItem {
   icon: LucideIcon;
   /** Point « du nouveau » (notifications non lues), annoncé dans le nom accessible. */
   dot?: boolean;
+  /** Lot UX-A (§2 point 6) : nombre de non-lues, comme la cloche (même information partout) ; prime sur le point. */
+  count?: number;
 }
 
 /**
@@ -21,8 +23,8 @@ export interface BottomNavItem {
  *    de l'onglet actif en #1A1A1A sur l'orange (5,12:1) ;
  *  - la pastille part dès le toucher (onglet visé), sans attendre la fin de la navigation ;
  *  - hauteur fixe (onglets de 48 px, barre de 64 px avec sa marge) : un libellé sur deux lignes ne la grandit pas, la barre
- *    d'achat de la fiche se cale dessus (run 537) ; cibles de 44 px au moins, libellés entiers (Accueil A : libellés courts
- *    « Alertes » et « Gains », sur une ligne) ;
+ *    d'achat de la fiche se cale dessus (run 537) ; cibles de 44 px au moins, libellés entiers sur une ligne
+ *    (lot UX-A : un seul nom par destination — « Notifications » et « Portefeuille », plus de « Alertes » ni « Gains ») ;
  *  - zone sûre de l'iPhone : marge du bas = max(8 px, env(safe-area-inset-bottom)) (.ev-bottom-nav, app/globals.css) ;
  *  - rien de plus au premier affichage : aucune mesure de la page, aucun effet coûteux (une position en pourcentage).
  */
@@ -58,14 +60,20 @@ function BottomNavView({ items, activeHref }: { items: BottomNavItem[]; activeHr
             >
               <span className="relative inline-flex">
                 <Icon size={18} aria-hidden="true" />
-                {item.dot && (
+                {typeof item.count === 'number' && item.count > 0 ? (
+                  <span aria-hidden="true" className="absolute -right-2 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-sm font-bold leading-none text-white ring-2 ring-nav-bar">
+                    {item.count > 99 ? '99+' : item.count}
+                  </span>
+                ) : item.dot && (
                   <span aria-hidden="true" className="absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-danger ring-2 ring-nav-bar" />
                 )}
               </span>
               {/* Design 1c (point 1) : libellé entier, au besoin sur deux lignes (aucun texte tronqué à 320 px) */}
               <small className="text-caption max-w-full text-center font-semibold leading-[1.1] [overflow-wrap:anywhere]">
                 {item.short ?? item.name}
-                {item.dot && <span className="sr-only"> (nouvelles notifications)</span>}
+                {typeof item.count === 'number' && item.count > 0 ? (
+                  <span className="sr-only"> ({item.count} nouvelle{item.count > 1 ? 's' : ''} notification{item.count > 1 ? 's' : ''})</span>
+                ) : item.dot && <span className="sr-only"> (nouvelles notifications)</span>}
               </small>
             </Link>
           );
@@ -81,5 +89,5 @@ function BottomNavView({ items, activeHref }: { items: BottomNavItem[]; activeHr
  */
 const sameBar = (a: { items: BottomNavItem[]; activeHref: string | null }, b: { items: BottomNavItem[]; activeHref: string | null }): boolean =>
   a.activeHref === b.activeHref && a.items.length === b.items.length
-  && a.items.every((x, i) => x.href === b.items[i].href && x.name === b.items[i].name && x.short === b.items[i].short && x.icon === b.items[i].icon && Boolean(x.dot) === Boolean(b.items[i].dot));
+  && a.items.every((x, i) => x.href === b.items[i].href && x.name === b.items[i].name && x.short === b.items[i].short && x.icon === b.items[i].icon && Boolean(x.dot) === Boolean(b.items[i].dot) && (x.count ?? 0) === (b.items[i].count ?? 0));
 export const BottomNav = React.memo(BottomNavView, sameBar);

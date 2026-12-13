@@ -78,18 +78,18 @@ describe('design 1e — barre du bas (< 1024 px)', () => {
         assert.match(src, /\[overflow-wrap:anywhere\]/);
         assert.doesNotMatch(src, /truncate/);
     });
-    test('point « du nouveau » sur Notifications, lu dans le compteur de la cloche (aucun appel de plus), annoncé', () => {
+    test('nombre de non-lues sur Notifications, lu dans le compteur de la cloche (aucun appel de plus), annoncé', () => {
         const layout = read('components/layout/AppLayout.tsx');
-        // Accueil A : libellé court « Avis » devenu « Alertes » (attente modifiée, signalée au rapport docs/accueil-a-rapport.md)
-        assert.match(layout, /\{ name: 'Notifications', short: 'Alertes', href: '\/notifications', icon: Bell, dot: isUserLoggedIn && unreadCount > 0 \}/);
+        // Lot UX-A (§2 point 6) : un seul nom par destination et le nombre comme la cloche (plus de « Alertes » ni de point seul)
+        assert.match(layout, /\{ name: 'Notifications', href: '\/notifications', icon: Bell, count: isUserLoggedIn \? unreadCount : 0 \}/);
         assert.match(layout, /const unreadCount = useUnreadCount\(\);/);
         assert.match(src, /<span className="sr-only"> \(nouvelles notifications\)<\/span>/);
         assert.match(read('components/notifications/NotificationBell.tsx'), /publishUnread\(isUserLoggedIn \? unreadCount : 0\)/);
         assert.doesNotMatch(read('components/notifications/unread-store.ts'), /fetch\(/);
     });
-    test('Accueil A : libellés « Alertes » et « Gains » sur une ligne, plus de « Avis » ni de « Porte-feuille »', () => {
+    test('Lot UX-A : « Portefeuille » sans le court « Gains », plus de « Avis », « Alertes » ni « Porte-feuille »', () => {
         const layout = read('components/layout/AppLayout.tsx');
-        assert.match(layout, /\{ name: 'Portefeuille', short: 'Gains', href: '\/wallet', icon: Wallet \}/);
+        assert.match(layout, /\{ name: 'Portefeuille', href: '\/wallet', icon: Wallet \}/);
         assert.doesNotMatch(layout, /short: 'Avis'|short: 'Porte/);
         assert.doesNotMatch(src, /Porte-feuille/);
     });

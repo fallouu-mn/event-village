@@ -48,7 +48,7 @@ export interface WithdrawalExportRow {
 /** Export des retraits (mêmes lignes que l'écran, déjà masquées selon les droits). */
 export function withdrawalsCsv(rows: WithdrawalExportRow[]): string {
     return buildCsv(
-        ['Date', 'Compte', 'Bénéficiaire', 'Téléphone', 'Montant brut (FCFA)', 'Frais (FCFA)', 'Net versé (FCFA)', 'Statut'],
+        ['Date', 'Compte', 'Bénéficiaire', 'Téléphone', 'Montant brut (F CFA)', 'Frais (F CFA)', 'Net versé (F CFA)', 'Statut'],
         rows.map((r) => [r.createdAt, r.accountKind, r.ownerName, r.ownerPhone, r.grossAmount, r.feeAmount, r.netAmount, r.status]),
     );
 }
@@ -66,7 +66,7 @@ export interface CommissionExportRow {
 /** Export des commissions de parrainage (mêmes lignes que l'écran). */
 export function commissionsCsv(rows: CommissionExportRow[]): string {
     return buildCsv(
-        ['Date', 'Parrain', 'Filleul', 'Génération', 'Type', 'Montant (FCFA)', 'Statut'],
+        ['Date', 'Parrain', 'Filleul', 'Génération', 'Type', 'Montant (F CFA)', 'Statut'],
         rows.map((r) => [r.createdAt, r.sponsorName, r.referredName, r.generation, r.type, r.amount, r.status]),
     );
 }

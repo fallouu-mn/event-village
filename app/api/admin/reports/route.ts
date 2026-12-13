@@ -82,7 +82,7 @@ export async function PATCH(req: NextRequest) {
         return NextResponse.json({ error: 'Demande illisible. Rechargez la page, puis réessayez.' }, { status: 400 });
     }
     const parsed = PatchSchema.safeParse(body);
-    if (!parsed.success) return NextResponse.json({ error: 'Choisissez « Traité » ou « Rejeté » et indiquez la suite donnée (5 caractères au moins).' }, { status: 400 });
+    if (!parsed.success) return NextResponse.json({ error: 'Choisissez « Traité » ou « Refusé » et indiquez la suite donnée (5 caractères au moins).' }, { status: 400 });
     const { data, error } = await rpcWithRetry<{ ok: boolean; code?: string; message?: string }>('content_report_handle', {
         p_actor: auth.user!.id, p_report: parsed.data.id, p_status: parsed.data.status, p_note: parsed.data.note,
     });

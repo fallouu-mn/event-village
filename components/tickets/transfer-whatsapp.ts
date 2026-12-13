@@ -36,7 +36,7 @@ export interface TransferWhatsapp {
 /** Message envoyé au destinataire : où récupérer le billet et jusqu'à quand. */
 export function transferMessage({ eventTitle, expiresAt, site }: Omit<TransferWhatsapp, 'phone'>): string {
   const deadline = expiresAt && !Number.isNaN(Date.parse(expiresAt)) ? ` avant le ${formatDateTime(expiresAt)}` : '';
-  return `Bonjour, je vous ai transféré un billet pour « ${eventTitle} » sur Event Village. Connectez-vous avec ce numéro, puis ouvrez Mes billets, onglet Reçus, pour l’accepter${deadline} : ${site}/tickets?tab=recus`;
+  return `Bonjour, je vous ai transféré un billet pour « ${eventTitle} » sur Event Village. Connectez-vous avec ce numéro, puis ouvrez Mes billets, onglet Billets reçus, pour l’accepter${deadline} : ${site}/tickets?tab=recus`;
 }
 
 /** Lien « Prévenir par WhatsApp » vers le numéro du destinataire, ou null si ce numéro est inconnu (repli « Partager »). */

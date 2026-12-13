@@ -117,16 +117,17 @@ describe('8.2 m — PAYMENT_SUCCESS : le lien suit la cible du paiement (contrat
             `le déclencheur transmet la cible : ${JSON.stringify(rows[0].template_data)}`);
     });
 
-    test('témoin : une ligne déjà en file, sans payment_target, part toujours et garde /orders (lecture tolérante, L57)', async () => {
+    test('témoin : une ligne déjà en file, sans payment_target, part toujours vers la page du paiement (lecture tolérante, L57)', async () => {
         const due = new Date(Date.now() - 1000).toISOString();
+        const pid = randomUUID();
         const row = await insertOutboxRow({
             type: 'PAYMENT_SUCCESS', family: 'ESSENTIAL', channel: 'IN_APP', recipient_user_id: subscriber.userId,
-            template_data: { payment_id: randomUUID(), amount: 15_000 }, due_at: due, next_attempt_at: due,
+            template_data: { payment_id: pid, amount: 15_000 }, due_at: due, next_attempt_at: due,
         });
         const n = await deliver(row);
         assert.deepEqual(
             { type: n.type, content: n.content, actionUrl: n.metadata?.actionUrl },
-            { type: 'PAYMENT_SUCCESS', content: `Votre paiement de ${formatFcfa(15_000)} a été validé.`, actionUrl: '/orders' },
-            'ligne d’avant la migration : aucun échec de modèle, lien inchangé');
+            { type: 'PAYMENT_SUCCESS', content: `Votre paiement de ${formatFcfa(15_000)} a été validé.`, actionUrl: `/paiement/${pid}` },
+            'ligne d’avant la migration : aucun échec de modèle, lien = page du paiement (lot UX-A)');
     });
 });

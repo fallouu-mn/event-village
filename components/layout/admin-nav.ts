@@ -76,7 +76,7 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
         // Lot « Préparation de la production » : erreurs du serveur et des navigateurs (super-administrateur)
         ...(isSuperAdmin ? [{ name: 'Erreurs', href: '/admin/erreurs', icon: Activity }] : []),
         ...(can('notifications.read') ? [{ name: 'Notifications', href: '/admin/notifications', icon: BellRing }] : []),
-        ...(isAdminOnly ? [{ name: 'Mes droits', href: '/admin/mes-droits', icon: KeyRound }] : []),
+        ...(isAdminOnly ? [{ name: 'Mes permissions', href: '/admin/mes-droits', icon: KeyRound }] : []),
         ...(isSuperAdmin ? [{ name: 'Sécurité du compte', href: '/admin/securite', icon: ShieldCheck }] : []),
       ],
     },
@@ -100,7 +100,7 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
   if (isSuperAdmin) proItems.push({ name: 'Journal d’audit', href: '/admin/audit', icon: Activity });
   if (isSuperAdmin) proItems.push({ name: 'Erreurs en production', href: '/admin/erreurs', icon: Activity });
   if (can('notifications.read')) proItems.push({ name: 'Notifications', href: '/admin/notifications', icon: BellRing });
-  if (isAdminOnly) proItems.push({ name: 'Mes droits', href: '/admin/mes-droits', icon: KeyRound });
+  if (isAdminOnly) proItems.push({ name: 'Mes permissions', href: '/admin/mes-droits', icon: KeyRound });
   if (isSuperAdmin) proItems.push({ name: 'Sécurité du compte', href: '/admin/securite', icon: ShieldCheck });
 
   // Barre du bas : une entrée par écran ; chaque case suit le droit de sa page.

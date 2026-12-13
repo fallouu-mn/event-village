@@ -149,14 +149,41 @@ describe('R76 — un seul nom par objet (docs/glossaire.md)', () => {
         'components/profile/PhoneChangeDialog.tsx',
         'app/api/partner/team/invite/route.ts',
         'app/forgot-password/page.tsx',
+        // Lot UX-A : le texte unique du glossaire §4 partout où un numéro de mobile est refusé.
+        'components/payment/PaymentModal.tsx',
+        'components/tickets/TransferModal.tsx',
+        'components/event-tables/client/PayStep.tsx',
+        'components/orders/client/tracking/OrderPayPanel.tsx',
+        'app/wallet/page.tsx',
+        'app/partner/finance/page.tsx',
+        'components/partner/pilotage/InvitationsTab.tsx',
+        'app/controller/setup/page.tsx',
+        'app/api/controller/setup/route.ts',
+        'app/api/controller/counter-sale/route.ts',
+        'app/api/tickets/[id]/transfer/route.ts',
+        'app/api/auth/send-otp/route.ts',
+        'app/api/auth/register/route.ts',
+        'app/api/account/phone/start/route.ts',
+        'app/register/page.tsx',
+        'lib/validations/account.ts',
+        'lib/validations/invitation.ts',
+        'components/orders/partner/orders/CouriersView.tsx',
+        'app/api/admin/support/tickets-by-phone/route.ts',
+        'app/api/partner/profile/route.ts',
+        'app/api/withdrawals/request/route.ts',
     ];
 
-    test('numéro invalide : une seule constante INVALID_SN_PHONE_MESSAGE dans lib/validations/auth.ts', () => {
-        const src = norm(read('lib/validations/auth.ts'));
+    test('numéro invalide : une seule constante INVALID_SN_PHONE_MESSAGE (module propre, ré-exportée par auth.ts)', () => {
+        // Lot UX-A : la constante vit dans lib/validations/phone-message.ts (module sans schéma zod, pour les
+        // écrans client) ; auth.ts la ré-exporte pour ses usages existants — une seule définition, un seul texte.
+        const src = norm(read('lib/validations/phone-message.ts'));
         const m = /export const INVALID_SN_PHONE_MESSAGE\s*=\s*'([^']*)'/.exec(src);
-        assert.ok(m, 'lib/validations/auth.ts : export const INVALID_SN_PHONE_MESSAGE absent');
+        assert.ok(m, 'lib/validations/phone-message.ts : export const INVALID_SN_PHONE_MESSAGE absent');
         assert.equal(m[1], 'Numéro de mobile sénégalais invalide. Exemple : 77 123 45 67.', 'texte retenu par le glossaire (D-txt 3)');
-        assert.ok(!/message:\s*'Numéro de téléphone sénégalais invalide \(ex/.test(src), 'lib/validations/auth.ts:49 : ancien texte encore écrit');
+        const auth = norm(read('lib/validations/auth.ts'));
+        assert.match(auth, /export \{ INVALID_SN_PHONE_MESSAGE \}/, 'auth.ts : la constante n’est plus ré-exportée');
+        assert.ok(!/export const INVALID_SN_PHONE_MESSAGE/.test(auth), 'auth.ts : seconde définition de la constante');
+        assert.ok(!/message:\s*'Numéro de téléphone sénégalais invalide \(ex/.test(auth), 'lib/validations/auth.ts:49 : ancien texte encore écrit');
     });
 
     for (const file of PHONE_FILES) {

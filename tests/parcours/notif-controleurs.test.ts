@@ -114,8 +114,9 @@ async function ctrlEvent(label: string, startsInHours = 72): Promise<CtrlEvent> 
 
 async function smsDateTime(): Promise<(iso: string) => string> {
     const mod = await loadLotModule('../../lib/notifications/sms-format', 'formats SMS (contrat F2.2)');
-    assert.equal(typeof mod.smsDateTime, 'function', 'lib/notifications/sms-format.ts : smsDateTime non exporté');
-    return mod.smsDateTime as (iso: string) => string;
+    // Lot UX-A (§4.2) : le SMS d'affectation date en forme courte (smsShortDateTime) pour garder la mention des espèces.
+    assert.equal(typeof mod.smsShortDateTime, 'function', 'lib/notifications/sms-format.ts : smsShortDateTime non exporté');
+    return mod.smsShortDateTime as (iso: string) => string;
 }
 
 async function groupRows(type: string, group: string, channels: OutboxChannel[], recipient: string): Promise<OutboxRow[]> {
@@ -200,8 +201,8 @@ describe('6.6 Contrôleur — affectation (trg_event_controllers_notify, J2.4)',
         const sent = await deliver([...perAssignment, sms]);
         const dh = (await smsDateTime())(ev.startAtIso);
         assert.equal(byChannel(sent, 'SMS').status, 'SENT', `SMS d'affectation SENT (${byChannel(sent, 'SMS').reason})`);
-        assert.deepEqual(smsMessages(ctrl.phoneE164, mark), [`Event Village : affectation à l'entrée de ${ev.title}, ${dh}, point ${ENTRY}. ${APP_URL}/login`],
-            'un SMS au texte exact (G3)');
+        assert.deepEqual(smsMessages(ctrl.phoneE164, mark), [`Event Village : affectation à l'entrée de ${ev.title}, ${dh}, point ${ENTRY}. Espèces : oui. ${APP_URL}/login`],
+            'un SMS au texte exact (G3 ; lot UX-A : espèces dans le SMS)');
         await assertInApp(sent, { userId: ctrl.userId, title: 'Nouvelle affectation', contains: [ev.title, ENTRY, 'Encaissement des espèces autorisé'] });
     });
 
@@ -225,7 +226,7 @@ describe('6.6 Contrôleur — affectation (trg_event_controllers_notify, J2.4)',
         assert.deepEqual(eventsOf(sms).map((e) => String(e.event_id)).sort(), evs.map((e) => e.eventId).sort(), 'SMS agrégé : les trois événements');
         await deliver([...rows, sms]);
         const fmt = await smsDateTime();
-        const candidates = evs.map((e) => `Event Village : affectation à l'entrée de ${e.title}, ${fmt(e.startAtIso)}, et 2 autres. ${APP_URL}/login`);
+        const candidates = evs.map((e) => `Event Village : affectation à l'entrée de ${e.title}, ${fmt(e.startAtIso)}, et 2 autres. Espèces : non. ${APP_URL}/login`); // lot UX-A : espèces dans le SMS
         const got = smsMessages(ctrl.phoneE164, mark);
         assert.equal(got.length, 1, `un seul SMS pour trois affectations (décision 20) : ${JSON.stringify(got)}`);
         assert.ok(candidates.includes(got[0]), `texte du SMS agrégé : « ${got[0]} » (attendu l'un de ${JSON.stringify(candidates)})`);

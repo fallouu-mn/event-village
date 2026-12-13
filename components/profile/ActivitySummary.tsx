@@ -69,11 +69,11 @@ export function ActivitySummary() {
                 <Figure label="Cette année" value={formatFcfa(activity.spentYear)} hint="dépensés" />
                 <Figure className="col-span-2" label="Sorties cette année"
                     value={outings === 0 ? 'Pas encore de sortie' : `${formatInteger(outings)} sortie${outings > 1 ? 's' : ''}`}
-                    hint={outings === 0 ? 'Votre première soirée vous attend.' : undefined} />
+                    hint={outings === 0 ? 'Votre premier événement vous attend.' : undefined} />
                 {hasCommissions && (
                     <>
                         <Figure label="Commissions gagnées" value={formatFcfa(activity.commissionsEarned)} />
-                        <Figure label="Disponibles" value={formatFcfa(activity.commissionsAvailable)} hint="à retirer" />
+                        <Figure label="Solde disponible" value={formatFcfa(activity.commissionsAvailable)} />
                     </>
                 )}
             </dl>

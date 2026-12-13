@@ -7,6 +7,7 @@ import { ownEventFicheRefusal } from '@/lib/auth/partner-fiche-guard';
 import { rpcWithRetry } from '@/lib/payments/rpc';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { toSenegaleseE164 } from '@/lib/validations/auth';
+import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
 import { gateOut, readEventGates } from '../gate-info';
 
 export const dynamic = 'force-dynamic';
@@ -181,7 +182,7 @@ export async function POST(req: NextRequest) {
     if (parsed.data.buyerPhone) {
         buyerE164 = toSenegaleseE164(parsed.data.buyerPhone);
         if (!buyerE164) {
-            return NextResponse.json({ error: 'Numéro de l’acheteur invalide : mobile sénégalais attendu.', code: 'INVALID_PHONE' }, { status: 400 });
+            return NextResponse.json({ error: INVALID_SN_PHONE_MESSAGE, code: 'INVALID_PHONE' }, { status: 400 });
         }
     }
 

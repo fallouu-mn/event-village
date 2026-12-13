@@ -117,7 +117,7 @@ export function EventReview({ data, missing, canSend, onEdit, onFix }: EventRevi
                     ['Début', orNone(data.start)],
                     ['Fin', orNone(data.end)],
                     ['Lieu', `${orNone(data.location)}, ${orNone(data.city)}`],
-                    ['Capacité', data.capacity === null ? 'Non précisée' : <span className="tabular-nums">{`${formatInteger(data.capacity)} places`}</span>],
+                    ['Jauge', data.capacity === null ? 'Non précisée' : <span className="tabular-nums">{`${formatInteger(data.capacity)} places`}</span>],
                     ['Affiche', data.hasPoster ? 'Déposée' : 'Aucune affiche'],
                 ]} />
             </Section>
