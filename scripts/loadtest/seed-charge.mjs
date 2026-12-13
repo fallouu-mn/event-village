@@ -162,7 +162,8 @@ try {
     );
     const recipientIds = recipients.rows.map((r) => r.id);
     if (recipientIds.length < RECIPIENTS) fail(`destinataires créés : ${recipientIds.length} sur ${RECIPIENTS} attendus.`);
-    await client.query('UPDATE public.users SET optional_consent_at = now() WHERE id = ANY($1::uuid[])', [recipientIds]);
+    // Numéro vérifié requis : l'audience SMS des campagnes n'inclut que les numéros prouvés.
+    await client.query('UPDATE public.users SET optional_consent_at = now(), phone_verified_at = now() WHERE id = ANY($1::uuid[])', [recipientIds]);
     await client.query(
         `INSERT INTO public.notification_preferences (user_id, topic, channel, enabled)
          SELECT u.id, t.topic, c.channel, true FROM unnest($1::uuid[]) AS u(id)
@@ -211,7 +212,7 @@ try {
 
     // Rythme de mise en file des campagnes relevé au maximum de graine (2000/min au lieu
     // du défaut produit 100/min) : le scénario mesure le débit d'envoi, pas l'attente de la cadence.
-    await client.query('UPDATE public.campaign_settings SET batch_per_minute = 2000 WHERE id').catch(() => undefined);
+    await client.query('UPDATE public.campaign_settings SET batch_per_minute = 2000, sms_monthly_budget = 1000000 WHERE id').catch(() => undefined);
 
     // Campagne de charge : créée et confirmée par les RPC (session administrateur de graine
     // locale posée comme dans les aides de test), pour que le script n'ait qu'à déclencher
