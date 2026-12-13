@@ -160,6 +160,11 @@ export function PartnerCampaignComposer({ preview, draft, onDone, onCancel }: {
                         <ShieldCheck className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary-text" aria-hidden="true" />
                         Seuls vos clients des 12 derniers mois qui ont accepté de recevoir vos messages les reçoivent. Leur liste reste privée, et chacun peut arrêter en un clic.
                     </p>
+                    {reached === 0 && (
+                        <StatusBanner tone="warning" title="Aucun client atteint pour le moment">
+                            Aucun de vos clients des 12 derniers mois n’a accepté vos messages sur les canaux choisis. Vous pourrez écrire dès qu’un client vous en aura donné l’accord ; votre brouillon reste enregistrable.
+                        </StatusBanner>
+                    )}
                     {smsOver && (
                         <StatusBanner tone="danger" title="Pas assez de SMS">
                             {`Ce message demande ${formatInteger(smsCount)} SMS ; il vous en reste ${formatInteger(preview.sms.left)} ce mois. Retirez le SMS pour continuer.`}
@@ -170,6 +175,11 @@ export function PartnerCampaignComposer({ preview, draft, onDone, onCancel }: {
 
             {step === 2 && (
                 <div className="space-y-4">
+                    {reached === 0 && (
+                        <StatusBanner tone="warning" title="Aucun destinataire">
+                            Aucun de vos clients n’a accepté vos messages sur les canaux choisis : l’envoi est impossible pour le moment.
+                        </StatusBanner>
+                    )}
                     {weeklyLeft === 0 ? (
                         <StatusBanner tone="warning" title="Limite de la semaine atteinte">
                             {preview.weekly?.next_at ? `Vous pourrez envoyer un nouveau message à partir du ${formatDateTime(preview.weekly.next_at)}.` : 'Vous pourrez envoyer un nouveau message la semaine prochaine.'}

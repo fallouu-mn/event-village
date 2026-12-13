@@ -170,7 +170,8 @@ const WHEN_EMPTY: Record<CatalogWhen, { title: string; description: string; acti
 };
 
 const SORT_OPTIONS = [
-  { value: 'date', label: 'Date la plus proche' },
+  // Lot UX-B : libellé court — « Date la plus proche » était tronqué dans la case sur petit téléphone.
+  { value: 'date', label: 'Date' },
   { value: 'prix', label: 'Prix croissant' },
 ];
 
@@ -421,7 +422,7 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
         </div>
 
 
-        <div className="grid grid-cols-2 gap-3 sm:max-w-xl">
+        <div className="grid grid-cols-1 gap-3 sm:max-w-xl sm:grid-cols-2">
           <Select
             label="Ville"
             value={selectedCity}

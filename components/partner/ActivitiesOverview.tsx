@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Building2, Calendar, CalendarClock, Plus, Utensils, Wallet, type LucideIcon } from 'lucide-react';
 import { LinkButton } from '@/components/ui/LinkButton';
+import { ErrorState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useServerData } from '@/components/partner/useServerData';
 import { formatDate, formatFcfa, formatInteger } from '@/lib/format';
 import { useFeatureFlags } from '@/lib/features/client';
 import { spaceHome, spaceLabel, writeActiveSpace, type PartnerSpace } from '@/lib/partner/activity-spaces';
@@ -25,25 +26,9 @@ const ICONS: Record<PartnerSpace, LucideIcon> = { EVENEMENTS: Calendar, SALLES: 
 
 export function ActivitiesOverview() {
     const flags = useFeatureFlags();
-    const [data, setData] = useState<Overview | null>(null);
-    const [failed, setFailed] = useState(false);
-
-    useEffect(() => {
-        let alive = true;
-        fetch('/api/partner/overview', { cache: 'no-store' })
-            .then(async (res) => {
-                if (!res.ok) throw new Error('réponse en échec');
-                const body = (await res.json()) as Overview;
-                if (alive) setData(body);
-            })
-            .catch((err: unknown) => {
-                console.error('[toutes mes activités] lecture impossible :', err instanceof Error ? err.message : String(err));
-                if (alive) setFailed(true);
-            });
-        return () => { alive = false; };
-    }, []);
-
-    if (failed) return null;
+    // Lot UX-B : même lecteur que les autres listes partenaire — un échec s’affiche avec « Réessayer »,
+    // il ne fait plus disparaître le bloc en silence.
+    const { data, error, refreshing, reload } = useServerData<Overview>('/api/partner/overview');
     const open = { tables: flags?.tables === true, orders: flags?.orders === true };
 
     return (
@@ -54,7 +39,14 @@ export function ActivitiesOverview() {
                     Ajouter une activité
                 </LinkButton>
             </div>
-            {!data ? (
+            {error && !data ? (
+                <ErrorState
+                    title="Toutes mes activités indisponibles"
+                    description={error}
+                    onRetry={() => void reload()}
+                    isRetrying={refreshing}
+                />
+            ) : !data ? (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     <Skeleton className="h-32 rounded-xl" />
                     <Skeleton className="h-32 rounded-xl" />
@@ -64,26 +56,45 @@ export function ActivitiesOverview() {
                     <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         {data.spaces.map((s) => {
                             const Icon = ICONS[s.key];
+                            // Lot UX-B : restaurant dont tables et commandes sont fermés — carte non cliquable,
+                            // le service pas encore ouvert est dit au lieu de mener à une page « bientôt » / 404.
+                            const restaurantClosed = s.key === 'RESTAURANT' && flags !== null && !open.tables && !open.orders;
+                            const card = (
+                                <>
+                                    <span className="flex items-center gap-3">
+                                        <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-text" aria-hidden="true">
+                                            <Icon size={20} />
+                                        </span>
+                                        <span className="min-w-0 flex-1 text-base font-bold text-foreground-strong">{spaceLabel(s.key, data.activities)}</span>
+                                        {!restaurantClosed && <ArrowRight size={18} aria-hidden="true" className="flex-shrink-0 text-muted-foreground transition-transform duration-fast ease-standard group-hover:translate-x-0.5" />}
+                                    </span>
+                                    <span className="space-y-0.5">
+                                        <span className="block text-sm text-muted-foreground">Ventes du mois</span>
+                                        <span className="block text-xl font-bold tabular-nums text-foreground-strong">{formatFcfa(s.sales)}</span>
+                                        <span className="block text-sm tabular-nums text-muted-foreground">{`${formatInteger(s.count)} ${s.count > 1 ? 'ventes' : 'vente'}`}</span>
+                                    </span>
+                                    {restaurantClosed && (
+                                        <span className="inline-flex w-fit rounded-full bg-muted px-2.5 py-1 text-sm font-semibold text-muted-foreground">
+                                            Service pas encore ouvert
+                                        </span>
+                                    )}
+                                </>
+                            );
                             return (
                                 <li key={s.key}>
-                                    <Link
-                                        href={spaceHome(s.key, open)}
-                                        onClick={() => writeActiveSpace(s.key)}
-                                        className="group flex h-full flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-sm transition-shadow duration-fast ease-standard hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                    >
-                                        <span className="flex items-center gap-3">
-                                            <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-text" aria-hidden="true">
-                                                <Icon size={20} />
-                                            </span>
-                                            <span className="min-w-0 flex-1 text-base font-bold text-foreground-strong">{spaceLabel(s.key, data.activities)}</span>
-                                            <ArrowRight size={18} aria-hidden="true" className="flex-shrink-0 text-muted-foreground transition-transform duration-fast ease-standard group-hover:translate-x-0.5" />
-                                        </span>
-                                        <span className="space-y-0.5">
-                                            <span className="block text-sm text-muted-foreground">Ventes du mois</span>
-                                            <span className="block text-xl font-bold tabular-nums text-foreground-strong">{formatFcfa(s.sales)}</span>
-                                            <span className="block text-sm tabular-nums text-muted-foreground">{`${formatInteger(s.count)} ${s.count > 1 ? 'ventes' : 'vente'}`}</span>
-                                        </span>
-                                    </Link>
+                                    {restaurantClosed ? (
+                                        <div className="flex h-full flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-sm" aria-label={`${spaceLabel(s.key, data.activities)} : service pas encore ouvert`}>
+                                            {card}
+                                        </div>
+                                    ) : (
+                                        <Link
+                                            href={spaceHome(s.key, open)}
+                                            onClick={() => writeActiveSpace(s.key)}
+                                            className="group flex h-full flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-sm transition-shadow duration-fast ease-standard hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        >
+                                            {card}
+                                        </Link>
+                                    )}
                                 </li>
                             );
                         })}

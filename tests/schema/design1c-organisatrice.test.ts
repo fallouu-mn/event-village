@@ -181,7 +181,8 @@ describe('design 1c organisatrice — retraits', () => {
             const line = plain(withdrawalAmountLine({ ...base, status, delayed: false }));
             assert.equal(line, 'Montant envoyé : 5 940 F CFA · frais : 60 F CFA', status);
         }
-        // Retardé : jamais « Versé », même si un statut payé était servi
+        // Retardé : jamais « Versé », même si un statut payé était servi ; le montant est dit « que vous recevrez » (lot UX-B)
+        assert.equal(plain(withdrawalAmountLine({ ...base, status: 'PROCESSING', delayed: true })), 'Montant que vous recevrez : 5 940 F CFA · frais : 60 F CFA');
         assert.doesNotMatch(withdrawalAmountLine({ ...base, status: 'PAID', delayed: true }), /^Versé/);
         assert.doesNotMatch(withdrawalAmountLine({ ...base, status: 'PROCESSING', delayed: true }), /^Versé/);
         for (const status of ['REJECTED', 'CANCELLED']) assert.doesNotMatch(withdrawalAmountLine({ ...base, status, delayed: false }), /Versé|envoyé/, status);

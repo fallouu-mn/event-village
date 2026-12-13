@@ -30,8 +30,10 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Copy,
   ExternalLink,
   Hourglass,
+  LifeBuoy,
   LogIn,
   QrCode,
   RefreshCw,
@@ -296,7 +298,7 @@ function describeStatus(p: PaymentStatusView, ctx: { expired: boolean; stale: bo
         chip: null,
         tone: 'failed',
         title: 'Le paiement n’a pas abouti',
-        description: `${label ?? 'L’opérateur'} n’a pas confirmé le paiement de ${amount}. Vous pouvez réessayer ; si votre compte a tout de même été débité, contactez le support (page Aide : /aide) avec la référence ci-\u2060dessous.`,
+        description: `${label ?? 'L’opérateur'} n’a pas confirmé le paiement de ${amount}. Vous pouvez réessayer ; si votre compte a tout de même été débité, contactez le support avec le bouton ci-dessous et la référence copiable.`,
         icon: XCircle,
       };
     case 'CANCELLED':
@@ -352,7 +354,7 @@ function describeStatus(p: PaymentStatusView, ctx: { expired: boolean; stale: bo
         chip: null,
         tone: 'unknown',
         title: 'Statut à vérifier',
-        description: 'Le statut de ce paiement n’a pas pu être interprété. Si la situation persiste, contactez le support (page Aide : /aide) avec la référence ci-\u2060dessous.',
+        description: 'Le statut de ce paiement n’a pas pu être interprété. Si la situation persiste, contactez le support avec le bouton ci-dessous et la référence copiable.',
         icon: AlertTriangle,
       };
   }
@@ -1010,9 +1012,27 @@ export default function PaymentStatusPage(props: { params: Promise<{ id: string 
                 </dd>
               </div>
             )}
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-muted-foreground">Référence</dt>
-              <dd className="font-semibold tabular-nums tracking-wide text-foreground-strong">{payment.paymentId.slice(0, 8).toUpperCase()}</dd>
+            <div className="flex items-start justify-between gap-3">
+              <dt className="pt-2 text-muted-foreground">Référence</dt>
+              <dd className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+                <code className="select-all break-all text-right text-sm font-semibold tabular-nums tracking-wide text-foreground-strong">{payment.paymentId}</code>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  leftIcon={<Copy size={16} aria-hidden="true" />}
+                  aria-label="Copier la référence du paiement"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(payment.paymentId);
+                      toast.success('Référence copiée.');
+                    } catch {
+                      toast.error('Copie impossible : touchez la référence pour la sélectionner, puis copiez-la.');
+                    }
+                  }}
+                >
+                  Copier
+                </Button>
+              </dd>
             </div>
           </dl>
 
@@ -1077,6 +1097,9 @@ export default function PaymentStatusPage(props: { params: Promise<{ id: string 
                     Réessayer le paiement
                   </LinkButton>
                 )}
+                <LinkButton href="/aide" variant={canRetry ? 'secondary' : 'primary'} fullWidth leftIcon={<LifeBuoy size={16} aria-hidden="true" />}>
+                  Contacter le support
+                </LinkButton>
                 {payment.targetType === 'TICKET' || payment.targetType === null ? (
                   <LinkButton href="/tickets" variant={canRetry ? 'secondary' : 'primary'} fullWidth>
                     Mes billets
@@ -1091,9 +1114,14 @@ export default function PaymentStatusPage(props: { params: Promise<{ id: string 
             ) : null}
 
             {meta.tone === 'unknown' && (
-              <Button variant="secondary" fullWidth leftIcon={<RefreshCw size={16} />} onClick={refresh}>
-                Actualiser le statut
-              </Button>
+              <>
+                <Button variant="secondary" fullWidth leftIcon={<RefreshCw size={16} />} onClick={refresh}>
+                  Actualiser le statut
+                </Button>
+                <LinkButton href="/aide" variant="secondary" fullWidth leftIcon={<LifeBuoy size={16} aria-hidden="true" />}>
+                  Contacter le support
+                </LinkButton>
+              </>
             )}
           </div>
         </div>

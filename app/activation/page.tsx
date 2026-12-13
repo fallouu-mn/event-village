@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useState } from 'react';
-import { Eye, EyeOff, KeyRound, LogIn } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, LifeBuoy, LogIn } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
@@ -38,6 +38,7 @@ export default function ActivationPage() {
   const [phase, setPhase] = useState<Phase>('ready');
   const [message, setMessage] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -62,7 +63,7 @@ export default function ActivationPage() {
       return;
     }
     if (password !== confirm) {
-      setFieldError('Les deux mots de passe ne correspondent pas.');
+      setConfirmError('Les deux mots de passe ne correspondent pas.');
       return;
     }
     setPhase('sending');
@@ -103,7 +104,7 @@ export default function ActivationPage() {
           className="pb-0 sm:pb-0"
         />
 
-        <div className="space-y-5 rounded-3xl border border-border bg-surface p-5 shadow-sm sm:p-8">
+        <div className="space-y-5 rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-8">
           {phase === 'done' && (
             <StatusBanner tone="success" title="Compte activé">{message}</StatusBanner>
           )}
@@ -147,7 +148,8 @@ export default function ActivationPage() {
                 autoComplete="new-password"
                 required
                 value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
+                onChange={(e) => { setConfirm(e.target.value); if (confirmError) setConfirmError(null); }}
+                error={confirm.length > 0 && confirm !== password ? 'Les deux mots de passe ne correspondent pas.' : confirmError ?? undefined}
               />
               <Button type="submit" variant="primary" size="lg" fullWidth isLoading={phase === 'sending'} disabled={!token} leftIcon={<KeyRound size={18} />}>
                 Activer mon compte
@@ -158,6 +160,11 @@ export default function ActivationPage() {
           {(phase === 'done' || phase === 'refused' || missing) && (
             <LinkButton id="activation-suite" href="/login" variant={phase === 'done' ? 'primary' : 'secondary'} size="lg" fullWidth leftIcon={<LogIn size={18} />}>
               Aller à la connexion
+            </LinkButton>
+          )}
+          {(phase === 'refused' || missing) && (
+            <LinkButton href="/aide" variant="ghost" fullWidth leftIcon={<LifeBuoy size={18} />}>
+              Aide et contact
             </LinkButton>
           )}
         </div>

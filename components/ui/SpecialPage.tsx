@@ -1,12 +1,12 @@
 import React from 'react';
-import { Compass, Home, RotateCcw, Ticket, TriangleAlert, WifiOff } from 'lucide-react';
+import { Compass, Home, LifeBuoy, RotateCcw, Ticket, TriangleAlert, WifiOff } from 'lucide-react';
 import { Button } from './Button';
 import { LinkButton } from './LinkButton';
 
 /**
  * Design 1a (point 6) — pages spéciales au style du projet : page introuvable, erreur, hors ligne.
  *
- * Même gabarit pour les trois : pastille d'icône, titre (un seul h1), une phrase, une ou deux actions. SÉCURITÉ : aucune de
+ * Même gabarit pour les pages spéciales : pastille d'icône, titre (un seul h1), une phrase, une ou deux actions. SÉCURITÉ : aucune de
  * ces pages n'affiche de donnée personnelle ni le détail d'une erreur (message, pile, empreinte, adresse demandée) ; aucun
  * mot technique (ni « 404 », ni « erreur serveur »). Textes de la consigne du design 1a, exacts.
  */
@@ -27,6 +27,13 @@ export const SPECIAL_TEXTS = {
     title: 'Vous n’avez pas de réseau.',
     message: 'Vos billets restent disponibles.',
     tickets: 'Mes billets',
+  },
+  /** Lot UX-B : service fermé par son interrupteur — vraie page expliquée, pas un 404 générique ou un lien cassé. */
+  serviceSoon: {
+    title: 'Ce service ouvre bientôt',
+    message: 'Ce service n’est pas encore ouvert. Revenez bientôt — ou parcourez les événements en attendant.',
+    home: 'Retour à l’accueil',
+    help: 'Aide et contact',
   },
 } as const;
 
@@ -78,6 +85,23 @@ export function NotFoundContent() {
   );
 }
 
+export function ServiceSoonContent() {
+  const t = SPECIAL_TEXTS.serviceSoon;
+  return (
+    <SpecialPage
+      tone="neutral"
+      title={t.title}
+      message={t.message}
+      actions={(
+        <>
+          <LinkButton href="/" leftIcon={<Home size={18} />}>{t.home}</LinkButton>
+          <LinkButton href="/aide" variant="secondary">{t.help}</LinkButton>
+        </>
+      )}
+    />
+  );
+}
+
 export function OfflineContent() {
   const t = SPECIAL_TEXTS.offline;
   return (
@@ -104,6 +128,7 @@ export function ErrorContent({ retry }: { retry: () => void }) {
         <>
           <Button onClick={retry} leftIcon={<RotateCcw size={16} />}>{t.retry}</Button>
           <LinkButton href="/" variant="secondary" leftIcon={<Home size={16} />}>{t.home}</LinkButton>
+          <LinkButton href="/aide" variant="ghost" leftIcon={<LifeBuoy size={16} />}>Aide et contact</LinkButton>
         </>
       )}
     />

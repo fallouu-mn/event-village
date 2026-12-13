@@ -195,6 +195,7 @@ export function AccountDeletionDialog({ isOpen, onClose, onDeleted }: AccountDel
             <OtpInput value={code} onChange={setCode} disabled={isBusy} hasError={!!error} />
             {error && <StatusBanner tone="danger" title="Suppression impossible">{error}</StatusBanner>}
             <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+              <Button variant="ghost" onClick={() => void sendCode()} disabled={isBusy} className="flex-1 sm:flex-none">Renvoyer le code</Button>
               <Button variant="secondary" onClick={onClose} disabled={isBusy} className="flex-1 sm:flex-none">Annuler</Button>
               <Button
                 variant="danger"

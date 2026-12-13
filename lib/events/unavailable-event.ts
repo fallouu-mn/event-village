@@ -8,7 +8,8 @@
  */
 export const UNAVAILABLE_EVENT_TITLE = 'Cet événement n’est plus disponible';
 // Espaces insécables avant « ? » et autour de « Mes billets » : jamais coupés en fin de ligne (carte B3, 25/11)
-export const UNAVAILABLE_EVENT_MESSAGE = 'Vous avez un billet ? Retrouvez-le dans « Mes billets ».';
+export const UNAVAILABLE_EVENT_MESSAGE =
+    'Vous avez un billet ? Retrouvez-le dans « Mes billets ». Vos billets ne sont pas annulés : ils restent valables si l’événement reprend. En cas d’annulation, vous serez remboursé automatiquement.';
 
 export interface UnavailableEventView {
     id: string;

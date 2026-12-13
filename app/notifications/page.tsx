@@ -30,7 +30,7 @@ import { cn } from '@/components/ui/cn';
 import { TONE_ICON, type Tone } from '@/components/ui/tones';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh';
-import { formatDateTime, toDate } from '@/lib/format';
+import { formatRelativeDayTime } from '@/lib/format';
 import { internalActionUrl } from '@/lib/notifications/action-url';
 import {
   NOTIFICATION_CATEGORIES,
@@ -142,17 +142,9 @@ async function readNotifications(tab: TabKey, page: number): Promise<LoadResult>
   };
 }
 
-/** « À l’instant », « Il y a 12 min », « Il y a 3 h », « Hier », puis la date et l'heure à Dakar. */
+/** Date courte de liste (lib/format) : « Aujourd’hui 07:15 », « Hier 07:15 », puis la date complète à Dakar. */
 function relativeTime(iso: string, now: number): string {
-  const date = toDate(iso);
-  if (!date) return formatDateTime(iso);
-  const diffMin = Math.floor((now - date.getTime()) / 60_000);
-  if (diffMin < 1) return 'À l’instant';
-  if (diffMin < 60) return `Il y a ${diffMin} min`;
-  const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `Il y a ${diffHours} h`;
-  if (diffHours < 48) return 'Hier';
-  return formatDateTime(date);
+  return formatRelativeDayTime(iso, now);
 }
 
 function NotificationSkeleton() {

@@ -687,7 +687,12 @@ test('acte 4 [client] : découverte, fiche, refus direct, inscription depuis l�
         // Lot 9 bis (R57, B35) : sans mot de passe saisi depuis moins de 10 min, refus, boîte « mot de passe », puis le
         // même transfert repart ; les saisies de C1 sont effacées d'abord pour que l'étape ne dépende pas de l'heure
         await clearPasswordConfirmations(r.c1.userId);
-        const refused = await expectRoute(client, 'POST', `/api/tickets/${r.tickets.std2}/transfer`, () => dialog.getByRole('button', { name: /^envoyer le billet$/i }).click(), 403, 'transfert sans mot de passe récent');
+        const refused = await expectRoute(client, 'POST', `/api/tickets/${r.tickets.std2}/transfer`, async () => {
+            // Lot UX-B : vérification du numéro destinataire, puis confirmation explicite de l’envoi
+            await dialog.getByRole('button', { name: /^vérifier le numéro$/i }).click();
+            await expect(dialog.getByText(/Vous envoyez ce billet au/)).toBeVisible();
+            await dialog.getByRole('button', { name: /^confirmer et envoyer le billet$/i }).click();
+        }, 403, 'transfert sans mot de passe récent');
         expect(refused.code, 'refus du transfert (R57)').toBe('PASSWORD_CONFIRMATION_REQUIRED');
         const confirmBox = client.getByRole('dialog', { name: /^confirmez votre mot de passe$/i });
         await expect(confirmBox, 'boîte « mot de passe » ouverte par le refus').toBeVisible();
@@ -1042,7 +1047,7 @@ test('acte 9 [partenaire] [client] [contrôleur] : invitation d’un numéro san
 
         // Lot 9 bis (R45, A10) : sans onglet demandé, Mes billets ouvre « Reçus » quand un billet attend
         await invitee.goto('/tickets');
-        await expect(invitee.getByRole('tab', { name: /^reçus/i }), '« Reçus » ouvert d’office (R45)').toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
+        await expect(invitee.getByRole('tab', { name: /^billets reçus/i }), '« Billets reçus » ouvert d’office (R45)').toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
         const offer = invitee.locator('li, article, section').filter({ hasText: r.e1.title }).filter({ has: invitee.getByRole('button', { name: /^accepter le billet$/i }) }).last();
         await expect(offer, 'invitation dans l’onglet Reçus').toBeVisible({ timeout: 30_000 });
         // Design 1b (point 8, run 385) : expéditeur d'une invitation écrit « Invitation de l’organisateur » partout côté client

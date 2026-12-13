@@ -154,6 +154,7 @@ export function HallBookingPanel({ hall, today }: { hall: { id: string; name: st
         if (readTerms.current !== null && readTerms.current !== q.cancellation) setAccepted(false);
         readTerms.current = q.cancellation;
     }, [q]);
+    const unitPrice = mode === 'HEURE' ? hall.pricePerHour : hall.pricePerDay;
     const oneShot = q ? singlePayment(q) : false;
     const part: 'ACOMPTE' | 'INTEGRAL' = q && (oneShot || payAll) ? 'INTEGRAL' : 'ACOMPTE';
     const canReserve = upToDate && accepted && !submitting && !created;
@@ -234,6 +235,7 @@ export function HallBookingPanel({ hall, today }: { hall: { id: string; name: st
                         targetId={created.id}
                         part={created.part}
                         amountFormatted={fcfaText(created.amount)}
+                        payableAmount={created.amount}
                     />
                 )}
             </div>
@@ -300,6 +302,12 @@ export function HallBookingPanel({ hall, today }: { hall: { id: string; name: st
                 {!quoteKey && (
                     <p className="rounded-xl border border-dashed border-border bg-muted p-4 text-sm text-muted-foreground">
                         {mode === 'HEURE' && date && !time ? 'Choisissez l’heure de début pour voir le prix exact.' : 'Choisissez une date pour voir le prix exact, l’acompte et les conditions.'}
+                        {/* Lot UX-B : estimation du prix de base dès le choix fait (aucun total inventé : frais en plus). */}
+                        {date && unitPrice !== null && !(mode === 'HEURE' && !time) && (
+                            <span className="mt-1 block font-semibold text-foreground-strong">
+                                {`Estimation avant frais : ${unitsText(mode, units)} × ${fcfaText(unitPrice)} = ${fcfaText(units * unitPrice)} — frais de service en plus, total exact ci-dessous après lecture du prix.`}
+                            </span>
+                        )}
                     </p>
                 )}
                 {quoteKey && !q && !refusal && (
@@ -399,6 +407,7 @@ export function HallBookingPanel({ hall, today }: { hall: { id: string; name: st
                 </Button>
                 {q && !accepted && <p className="text-sm text-muted-foreground">Cochez « J’ai lu les conditions d’annulation » pour continuer.</p>}
                 {q && accepted && !authLoading && !user && <p className="text-sm text-muted-foreground">Vous allez vous connecter ; votre choix sera gardé.</p>}
+                {q && <p className="text-sm text-muted-foreground">Ensuite, au paiement, vous accepterez les conditions générales.</p>}
                 <p className="text-sm text-muted-foreground">{`Après la réservation, la date vous est gardée ${minutesText(hall.holdMinutes)}, le temps de payer par Wave ou Orange Money.`}</p>
             </div>
         </div>

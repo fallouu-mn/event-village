@@ -27,6 +27,7 @@ import {
 } from '@/lib/payments/payment-client';
 import { formatDateTime, formatFcfa } from '@/lib/format';
 import { isUnavailableEventBody } from '@/lib/events/unavailable-event';
+import { TICKET_REFUND_LINE } from '@/lib/legal/payment-terms';
 import {
   fromPriceLabel,
   nextSaleBoundary,
@@ -660,6 +661,7 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
                     <div className="min-w-0 flex-1">
                       <h3 className="break-words text-base font-semibold text-foreground-strong">{cat.name}</h3>
                       <p className="text-lg font-bold tabular-nums text-foreground-strong">{priceLabel(cat.price)}</p>
+                      {cat.price > 0 && <p className="text-sm text-muted-foreground">Frais de service en plus</p>}
                       {!event.banner && <p className={cn('mt-0.5 text-sm font-medium', AVAILABILITY_TEXT[avail.tone])}>{avail.label}</p>}
                       {/* Design 1d (point 4) : fin des ventes en ligne proche (48 h au plus), à l'heure du téléphone */}
                       {canBuy && cat.saleEnd && <SaleCloseCountdown saleEnd={cat.saleEnd} className="mt-1 text-sm font-semibold text-warning-text" />}
@@ -789,6 +791,12 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
               <ShieldCheck size={16} className="flex-shrink-0 text-success-text" aria-hidden="true" />
               Billet avec QR code dans Mes billets, dès le paiement
             </p>
+            {!refund && (
+              <p className="flex items-start justify-center gap-2 text-center text-sm text-muted-foreground">
+                <Undo2 size={16} className="mt-0.5 flex-shrink-0 text-success-text" aria-hidden="true" />
+                <span>Remboursement : {TICKET_REFUND_LINE}</span>
+              </p>
+            )}
           </div>
         )}
 
@@ -825,7 +833,11 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
                     ? 'Suivez-le ou annulez-le'
                     : barKind === 'counter'
                       ? 'Billets au guichet sur place'
-                      : fromPrice ?? 'Billets en vente'}
+                      : fromPrice
+                        ? categories.some((c) => (c.price || 0) > 0)
+                          ? `${fromPrice} · frais en plus`
+                          : fromPrice
+                        : 'Billets en vente'}
               </p>
             </div>
             {barKind === 'choose' && (
@@ -869,6 +881,7 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
             setIsPaymentOpen(false);
             router.push(TICKETS_AFTER_PURCHASE);
           }}
+          onReconnectSave={() => saveCart(eventId, cart)}
         />
       )}
     </>

@@ -553,7 +553,7 @@ export const CameraQrScanner: React.FC<CameraQrScannerProps> = ({
               </button>
             )}
             <div className="absolute inset-x-3 bottom-3 z-20 flex items-center justify-between gap-2">
-              <span className="flex min-h-9 items-center gap-1.5 rounded-full bg-scan-tech-bg px-3 text-sm font-semibold text-scan-tech-fg">
+              <span className="flex min-h-11 items-center gap-1.5 rounded-full bg-scan-tech-bg px-3 text-sm font-semibold text-scan-tech-fg">
                 {paused ? <PauseCircle size={16} aria-hidden="true" /> : <Camera size={16} aria-hidden="true" />}
                 {paused ? 'Détection en pause' : 'Présentez le QR'}
               </span>

@@ -22,7 +22,7 @@ import { Badge } from '@/components/ui/Badge';
 import { IconButton } from '@/components/ui/IconButton';
 import { cn } from '@/components/ui/cn';
 import { TONE_ICON, type Tone } from '@/components/ui/tones';
-import { formatShortDate, toDate } from '@/lib/format';
+import { formatRelativeDayTime } from '@/lib/format';
 import { notificationTypeMeta, type NotificationCategory } from '@/lib/notifications/notification-types';
 import type { BellFilter, InAppNotification } from '@/components/notifications/NotificationBell';
 
@@ -37,20 +37,9 @@ const CATEGORY_ICON: Record<NotificationCategory, { icon: React.ElementType; ton
     info: { icon: Info, tone: 'neutral' },
 };
 
-/** Date relative courte : « À l’instant », « Il y a 5 min », « Hier »… puis la date à Dakar. Date illisible : « — ». */
+/** Date courte de liste (lib/format) : « Aujourd’hui 07:15 », « Hier 07:15 »… Date illisible : « — ». */
 function formatRelativeTime(isoDate: string): string {
-    const date = toDate(isoDate);
-    if (!date) return formatShortDate(null);
-    const diffMs = Date.now() - date.getTime();
-    const diffMin = Math.floor(diffMs / (1000 * 60));
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-    if (diffMin < 1) return 'À l’instant';
-    if (diffMin < 60) return `Il y a ${diffMin} min`;
-    if (diffHours < 24) return `Il y a ${diffHours} h`;
-    if (diffDays === 1) return 'Hier';
-    if (diffDays < 7) return `Il y a ${diffDays} j`;
-    return formatShortDate(date);
+    return formatRelativeDayTime(isoDate);
 }
 
 /** Jour civil à Dakar (AAAA-MM-JJ) d'un instant. */
@@ -256,7 +245,7 @@ export default function NotificationPanel(p: NotificationPanelProps) {
                                                             </span>
                                                         )}
                                                         {notif.content && notif.content !== notif.title && (
-                                                            <span className="line-clamp-3 text-sm text-muted-foreground">{notif.content}</span>
+                                                            <span className="text-sm text-muted-foreground">{notif.content}</span>
                                                         )}
                                                         {notif.actionUrl && (
                                                             <span className="inline-flex items-center gap-1 pt-1 text-sm font-semibold text-primary-text">

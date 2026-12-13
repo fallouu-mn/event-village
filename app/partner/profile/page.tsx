@@ -293,7 +293,7 @@ export default function PartnerProfilePage() {
               inputMode="tel"
               autoComplete="tel"
               placeholder="77 123 45 67"
-              hint="Numéro mobile sénégalais, affiché aux clients et aux organisateurs."
+              hint="Numéro mobile sénégalais. Il n’est jamais affiché : pour apparaître sur votre page publique, indiquez un numéro professionnel dans « Ma page publique »."
               value={form.phone}
               onChange={(e) => setField('phone', e.target.value)}
               error={errorFor('phone')}

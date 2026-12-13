@@ -96,7 +96,7 @@ export function PaymentTerms({ service, id, venue, paysLater, onChange }: {
                         className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-input accent-primary"
                         data-testid="accept-conditions"
                     />
-                    <span>J’accepte les <a href="/conditions" target="_blank" rel="noopener" className="font-semibold text-primary-text underline underline-offset-4">conditions générales</a> (version {ctx.conditionsVersion}).</span>
+                    <span>J’accepte les conditions générales (version {ctx.conditionsVersion}, lien « Voir les conditions » ci-dessus).</span>
                 </label>
             )}
             {needNw && (

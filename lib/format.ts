@@ -83,6 +83,27 @@ export function formatTime(input: DateInput): string {
 }
 
 /**
+ * Lot UX-B — date courte pour les listes (cloche, notifications) : « À l’instant », « Il y a 12 min »,
+ * « Aujourd’hui 07:15 », « Hier 07:15 », « Demain 07:15 », puis la date complète à Dakar. Les jours civils
+ * sont ceux de Dakar (UTC+0, comme TIME_FORMAT). Valeur illisible ou « maintenant » illisible : « — » / date complète.
+ */
+export function formatRelativeDayTime(input: DateInput, nowInput: DateInput = new Date()): string {
+    const d = toDate(input);
+    if (!d) return MISSING_VALUE;
+    const now = toDate(nowInput);
+    if (!now) return formatDateTime(d);
+    const diffMs = now.getTime() - d.getTime();
+    if (diffMs >= 0 && diffMs < 60_000) return 'À l’instant';
+    if (diffMs >= 60_000 && diffMs < 3_600_000) return `Il y a ${Math.floor(diffMs / 60_000)} min`;
+    const dayOf = (x: Date): number => Math.floor(Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), x.getUTCDate()) / 86_400_000);
+    const dayDiff = dayOf(d) - dayOf(now);
+    if (dayDiff === 0) return `Aujourd’hui ${TIME_FORMAT(d)}`;
+    if (dayDiff === 1) return `Demain ${TIME_FORMAT(d)}`;
+    if (dayDiff === -1) return `Hier ${TIME_FORMAT(d)}`;
+    return formatDateTime(d);
+}
+
+/**
  * Date et heure d'un événement à partir des colonnes `start_date` (« AAAA-MM-JJ ») et `start_time`
  * (« HH:mm » ou « HH:mm:ss »), déjà exprimées à Dakar : « sam. 15 nov. 2026 à 20:00 ». Sans heure
  * valide : la date seule.

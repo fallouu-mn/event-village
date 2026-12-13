@@ -1034,12 +1034,14 @@ export default function ControllerScannerPage() {
     const cameraPaused = stage !== 'idle' || modalOpen || guestOpen;
     // Lot 9 ter : liste des invités à une porte d'entrée, ou sans zone (le serveur décide de tout le reste)
     const guestList = selected.gate?.zone.kind !== 'CONTROLE';
-    const tabs = [
+    // Lot UX-B : l’onglet Guichet est toujours visible ; désactivé avec son motif quand l’affectation ou la
+    // plateforme ne permet pas l’encaissement (au lieu d’un onglet absent sans explication).
+    const tabs: Array<{ id: string; label: string; disabled?: boolean }> = [
         { id: 'controle', label: 'Contrôle' },
-        ...(showCounter ? [{ id: 'guichet', label: 'Guichet' }] : []),
+        { id: 'guichet', label: 'Guichet', disabled: !showCounter },
         ...(canCashTab ? [{ id: 'caisse', label: 'Caisse' }] : []),
     ];
-    const currentArea: Area = tabs.some((t) => t.id === area) ? area : 'controle';
+    const currentArea: Area = tabs.some((t) => t.id === area && !t.disabled) ? area : 'controle';
 
     // Verdict arrivé avant le plein écran (préchargé au montage ; seulement sur un réseau très lent) : écran neutre sur
     // l'image, jamais un verdict (la vibration est déjà donnée) ; le plein écran le remplace dès son arrivée
@@ -1221,9 +1223,10 @@ export default function ControllerScannerPage() {
     // Durée du plein écran : entrée validée = préférence de l'appareil ; résultat
     // d'un scan repris au retour dans l'application (A10), verdict retrouvé ou scan non traité = attend un toucher (le
     // contrôleur revient et doit le voir ; un scan non traité se perdrait en 3 s alors que le billet reste à rescanner)
+    // Lot UX-B : avec une consigne d’entrée à lire, le verdict accepté reste affiché au moins 5 s.
     const overlayDuration = !outcome ? 0
         : shown?.resumed ? 0
-        : categoryFor(outcome) === 'accepte' ? autoReturnMs
+        : categoryFor(outcome) === 'accepte' ? (outcome.ticket?.entry_instruction ? Math.max(autoReturnMs, 5000) : autoReturnMs)
         : REFUSAL_RETURN_MS;
     const areaContent = (
         <>
@@ -1258,7 +1261,7 @@ export default function ControllerScannerPage() {
             {!online && (
                 <div data-scan-state="offline">
                     <StatusBanner tone="danger" title="Hors ligne : aucune entrée ne peut être validée" announce="alert">
-                        Faites patienter, passez sur le routeur de secours, puis reprenez.
+                        Faites patienter : si le routeur de secours ne suffit pas, appelez l’organisateur.
                     </StatusBanner>
                 </div>
             )}
@@ -1266,6 +1269,13 @@ export default function ControllerScannerPage() {
             {tabs.length > 1 && tabsUi ? (
                 <>
                     <tabsUi.Tabs tabs={tabs} value={currentArea} onChange={(id) => setArea(id as Area)} ariaLabel="Espace du contrôleur" idPrefix="scanner" />
+                    {!showCounter && (
+                        <p role="status" className="text-sm text-muted-foreground">
+                            {canCash
+                                ? 'La vente au guichet est désactivée pour la plateforme.'
+                                : 'Votre affectation n’autorise pas l’encaissement d’espèces : le guichet est fermé pour vous.'}
+                        </p>
+                    )}
                     <tabsUi.TabPanel idPrefix="scanner" tabIdValue={currentArea}>
                         {areaContent}
                     </tabsUi.TabPanel>

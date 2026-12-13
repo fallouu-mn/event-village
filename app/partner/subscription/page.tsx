@@ -267,6 +267,9 @@ export default function PartnerSubscriptionPage() {
                             </ul>
                         )}
                         <p className="text-sm text-muted-foreground">
+                            Sans renouvellement automatique : l’offre dure la période payée. Pour continuer, renouvelez avant la fin ; pour arrêter, ne renouvelez pas — aucun prélèvement automatique n’aura lieu.
+                        </p>
+                        <p className="text-sm text-muted-foreground">
                             Une offre inférieure prend effet à la fin de votre période en cours. Un paiement ne se rembourse pas, sauf s’il est fait en double.
                         </p>
                     </section>

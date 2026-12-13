@@ -10,6 +10,7 @@ import { StatusBanner } from '@/components/ui/StatusBanner';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { formatDateTime } from '@/lib/format';
+import { INVALID_SN_PHONE_MESSAGE, formatSnPhone, normalizePhoneNumber } from '@/lib/validations/auth';
 import { deleteOfflineLots } from '@/lib/tickets/offline-store';
 import { siteUrl, transferMessage, transferWhatsappUrl } from '@/components/tickets/transfer-whatsapp';
 
@@ -75,9 +76,16 @@ const NETWORK_MESSAGE = 'Connexion impossible : vérifiez votre réseau, puis r�
 /** Code du refus « mot de passe récent exigé » (lib/auth/password-confirm.ts). */
 const PASSWORD_CONFIRMATION_REQUIRED = 'PASSWORD_CONFIRMATION_REQUIRED';
 
-/** Contrôle de forme seulement (8 à 15 chiffres, indicatif facultatif) ; la validation fait foi côté serveur. */
-function looksLikePhone(value: string): boolean {
-  return /^\+?\d{8,15}$/.test(value.replace(/[\s\-().]/g, ''));
+/**
+ * Lot UX-B : même règle que le serveur du transfert (+221 suivi de 9 chiffres, `lib/tickets/ticket-transfer.service.ts`) —
+ * un numéro étranger est refusé ici avec le texte unique du glossaire, pas après un envoi qui attend.
+ */
+function looksLikeSenegalesePhone(value: string): boolean {
+  return /^\+221\d{9}$/.test(normalizePhoneNumber(value));
+}
+
+function displayRecipient(value: string): string {
+  return formatSnPhone(normalizePhoneNumber(value)) ?? value;
 }
 
 export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, ticket, onTransferSuccess, onOpenExplainer, initialRecipient, guestName }) => {
@@ -89,6 +97,8 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, t
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [success, setSuccess] = useState<TransferSuccess | null>(null);
+  /** Lot UX-B : écran de vérification du numéro avant l’envoi qui verrouille le billet 48 h. */
+  const [step, setStep] = useState<'form' | 'confirm'>('form');
   /** Numéro du transfert refusé faute de mot de passe récent : la boîte « mot de passe » est ouverte. */
   const [pendingRecipient, setPendingRecipient] = useState<string | null>(null);
 
@@ -99,6 +109,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, t
     setFieldError(null);
     setServerError(null);
     setSuccess(null);
+    setStep('form');
     setPendingRecipient(null);
   };
 
@@ -141,12 +152,13 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, t
       setFieldError('Saisissez le numéro de téléphone du destinataire.');
       return;
     }
-    if (!looksLikePhone(value)) {
-      setFieldError('Numéro invalide : saisissez un numéro de téléphone (par exemple 77 123 45 67).');
+    if (!looksLikeSenegalesePhone(value)) {
+      setFieldError(INVALID_SN_PHONE_MESSAGE);
       return;
     }
     setFieldError(null);
-    await send(value);
+    setServerError(null);
+    setStep('confirm');
   };
 
   /** Envoi du transfert ; relancé tel quel après la confirmation du mot de passe. */
@@ -215,6 +227,20 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, t
         Terminer
       </Button>
     </div>
+  ) : step === 'confirm' ? (
+    <div className="flex w-full flex-wrap justify-end gap-2">
+      <Button variant="ghost" onClick={() => setStep('form')} disabled={isSubmitting}>
+        Modifier le numéro
+      </Button>
+      <Button
+        variant="primary"
+        isLoading={isSubmitting}
+        onClick={() => void send(recipient.trim())}
+        leftIcon={<Send size={18} aria-hidden="true" />}
+      >
+        Confirmer et envoyer le billet
+      </Button>
+    </div>
   ) : (
     <div className="flex w-full flex-wrap justify-end gap-2">
       <Button variant="ghost" onClick={handleClose} disabled={isSubmitting}>
@@ -227,7 +253,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, t
         isLoading={isSubmitting}
         leftIcon={<Send size={18} aria-hidden="true" />}
       >
-        Envoyer le billet
+        Vérifier le numéro
       </Button>
     </div>
   );
@@ -262,7 +288,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, t
       {success ? (
         <div className="space-y-4">
           <StatusBanner tone="success" title="Transfert lancé">
-            Le billet est réservé pour le numéro {success.recipient}, qui va recevoir un SMS.
+            Le billet est réservé pour le numéro {displayRecipient(success.recipient)}, qui va recevoir un SMS.
           </StatusBanner>
           <dl className="space-y-3 rounded-2xl border border-border bg-background p-4 text-sm">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -287,6 +313,28 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, t
           <p className="text-sm leading-relaxed text-muted-foreground">
             S’il n’est pas accepté sous 48 h, le billet vous revient automatiquement. Vous pouvez annuler le transfert depuis la carte du billet tant qu’il n’est pas accepté.
           </p>
+        </div>
+      ) : step === 'confirm' ? (
+        <div className="space-y-4">
+          <StatusBanner tone="warning" title={`Vous envoyez ce billet au ${displayRecipient(recipient.trim())} ?`}>
+            Le billet sera bloqué 48 h, jusqu’à son acceptation. Sans acceptation sous 48 h, il vous revient
+            automatiquement. Vérifiez chaque chiffre avant de confirmer.
+          </StatusBanner>
+          <div className="rounded-2xl border border-border bg-background p-4 text-sm">
+            <p className="font-semibold text-foreground-strong">{ticket.eventTitle}</p>
+            {(ticket.dateFormatted || ticket.timeFormatted) && (
+              <p className="mt-1 text-muted-foreground">
+                {[ticket.dateFormatted, ticket.timeFormatted ? `à ${ticket.timeFormatted}` : null].filter(Boolean).join(' ')}
+              </p>
+            )}
+            {ticket.venue && <p className="mt-1 text-muted-foreground">{ticket.venue}</p>}
+            <p className="mt-2 font-semibold text-success-text">Transfert gratuit</p>
+          </div>
+          {serverError && (
+            <StatusBanner tone="danger" announce="alert" title="Transfert impossible">
+              {serverError}
+            </StatusBanner>
+          )}
         </div>
       ) : (
         <form id="transfert-billet" noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-5">

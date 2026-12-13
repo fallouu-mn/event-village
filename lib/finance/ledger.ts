@@ -22,6 +22,12 @@ export interface AccountBalance {
     /** Lot 9 bis (R62, B27) : réglages finance.withdrawal_min_amount et finance.withdrawal_fee_rate (en %). */
     withdrawal_min_amount: number;
     withdrawal_fee_rate: number;
+    /**
+     * Lot UX-B (affichage seulement) : réglages finance.payout_hold_enabled / finance.payout_delay_hours, lus par le
+     * serveur pour chiffrer le délai de garde à l'écran. null si illisibles — jamais une valeur inventée ici.
+     */
+    payout_hold_enabled: boolean | null;
+    payout_delay_hours: number | null;
 }
 
 export interface LedgerEntry {
@@ -75,6 +81,14 @@ export function withdrawalDelayed(effectiveStatus: string, cashout: CashoutState
 export async function accountBalance(ownerId: string, kind: AccountKind): Promise<AccountBalance> {
     const { data, error } = await rpcWithRetry<Record<string, unknown>>('finance_account_balance', { p_owner: ownerId, p_kind: kind });
     if (error || !data) throw new Error(`Solde ${kind} indisponible : ${error?.message ?? 'réponse vide'}`);
+    // Lot UX-B : délai de garde chiffré à l'écran (lecture seule, aucun repli inventé : null → phrase générique).
+    const [holdRes, delayRes] = await Promise.allSettled([
+        rpcWithRetry<unknown>('fin_setting', { p_key: 'finance.payout_hold_enabled' }),
+        rpcWithRetry<unknown>('fin_setting', { p_key: 'finance.payout_delay_hours' }),
+    ]);
+    const holdRaw = holdRes.status === 'fulfilled' && !holdRes.value.error ? holdRes.value.data : null;
+    const delayRaw = delayRes.status === 'fulfilled' && !delayRes.value.error ? delayRes.value.data : null;
+    const delayNum = typeof delayRaw === 'number' ? delayRaw : typeof delayRaw === 'string' ? Number(delayRaw) : Number.NaN;
     return {
         account_kind: kind,
         available: Number(data.available),
@@ -86,6 +100,8 @@ export async function accountBalance(ownerId: string, kind: AccountKind): Promis
         withdrawable: Number(data.withdrawable),
         withdrawal_min_amount: Number(data.withdrawal_min_amount),
         withdrawal_fee_rate: Number(data.withdrawal_fee_rate),
+        payout_hold_enabled: typeof holdRaw === 'boolean' ? holdRaw : null,
+        payout_delay_hours: Number.isFinite(delayNum) ? delayNum : null,
     };
 }
 

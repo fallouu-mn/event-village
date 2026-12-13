@@ -49,7 +49,7 @@ export function ScannerShiftBanner({ canAcceptCash, activeShift, onOpenShiftClic
                                 depuis <time dateTime={toDakarDateTimeLocal(activeShift.opened_at)} className="tabular-nums">{formatTime(activeShift.opened_at)}</time>
                             </span>
                         </p>
-                        <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-sm min-[420px]:grid-cols-2">
+                        <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-base min-[420px]:grid-cols-2">
                             <div className="flex items-baseline justify-between gap-3 min-[420px]:justify-start">
                                 <dt className="text-muted-foreground">Fonds de caisse</dt>
                                 <dd className="font-semibold text-foreground-strong tabular-nums">{formatFcfa(openingFloat)}</dd>

@@ -92,13 +92,13 @@ export function ManualEntryForm({ eventId, gateId, onValidate, isSubmitting, dis
                     disabled={disabled}
                     className="tabular-nums"
                 />
-                <Button type="submit" variant="secondary" fullWidth size="lg" isLoading={checking} disabled={!canCheck} leftIcon={<Search size={18} />}>
+                <Button type="submit" variant="secondary" fullWidth size="lg" isLoading={checking} disabled={!canCheck} className="disabled:opacity-75" leftIcon={<Search size={18} />}>
                     Vérifier le billet
                 </Button>
             </form>
 
             {disabled && disabledReason && (
-                <p role="status" className="text-sm font-medium text-warning-fg">{disabledReason}</p>
+                <p role="status" className="text-sm font-medium text-warning-text">{disabledReason}</p>
             )}
 
             {reply?.kind === 'not_found' && (
@@ -114,9 +114,9 @@ export function ManualEntryForm({ eventId, gateId, onValidate, isSubmitting, dis
             )}
 
             {found && (
-                <section aria-labelledby={`${numberId}-titulaire`} className="flex flex-col gap-3 rounded-2xl border border-border-strong bg-surface p-4">
-                    <h3 id={`${numberId}-titulaire`} className="text-base font-semibold text-fg">Billet {found.ticket_number}</h3>
-                    <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-sm text-fg">
+                <section aria-labelledby={`${numberId}-titulaire`} className="flex flex-col gap-3 rounded-2xl border border-input bg-card p-4">
+                    <h3 id={`${numberId}-titulaire`} className="text-base font-semibold text-foreground-strong">Billet {found.ticket_number}</h3>
+                    <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-sm text-foreground-strong">
                         <dt className="font-semibold">Titulaire</dt>
                         <dd className="break-words text-base font-bold">{found.holder || 'Non renseigné'}</dd>
                         <dt className="font-semibold">Catégorie</dt>
@@ -129,7 +129,7 @@ export function ManualEntryForm({ eventId, gateId, onValidate, isSubmitting, dis
 
                     {admissible ? (
                         <>
-                            <label htmlFor={identityId} className="flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border border-border-strong bg-surface-sunken p-3">
+                            <label htmlFor={identityId} className="flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border border-input bg-background p-3">
                                 <input
                                     id={identityId}
                                     type="checkbox"
@@ -137,19 +137,19 @@ export function ManualEntryForm({ eventId, gateId, onValidate, isSubmitting, dis
                                     onChange={(e) => setIdentityVerified(e.target.checked)}
                                     disabled={disabled || isSubmitting}
                                     aria-describedby={identityHelpId}
-                                    className="mt-0.5 h-6 w-6 flex-shrink-0 cursor-pointer rounded border-border-strong accent-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
+                                    className="mt-0.5 h-6 w-6 flex-shrink-0 cursor-pointer rounded border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
                                 />
                                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                                    <span className="flex items-center gap-2 text-sm font-semibold text-fg">
-                                        <IdCard size={18} aria-hidden="true" className="flex-shrink-0 text-fg-muted" />
+                                    <span className="flex items-center gap-2 text-sm font-semibold text-foreground-strong">
+                                        <IdCard size={18} aria-hidden="true" className="flex-shrink-0 text-muted-foreground" />
                                         Pièce d’identité conforme au titulaire
                                     </span>
-                                    <span id={identityHelpId} className="text-sm text-fg-muted">
+                                    <span id={identityHelpId} className="text-sm text-muted-foreground">
                                         Le nom sur la pièce correspond au titulaire ci-dessus. Obligatoire.
                                     </span>
                                 </span>
                             </label>
-                            <Button variant="primary" fullWidth size="lg" isLoading={isSubmitting} disabled={!identityVerified || disabled} onClick={() => void handleValidate()}>
+                            <Button variant="primary" fullWidth size="lg" isLoading={isSubmitting} disabled={!identityVerified || disabled} className="disabled:opacity-75" onClick={() => void handleValidate()}>
                                 Pièce conforme, valider l’entrée
                             </Button>
                         </>

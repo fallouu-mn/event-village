@@ -17,7 +17,7 @@ import { useToast } from '@/components/ui/Toast';
 import { ApiError, errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { useServerData } from '@/components/partner/useServerData';
 import { formatDateTime, formatFcfa, formatInteger } from '@/lib/format';
-import { toSenegaleseE164 } from '@/lib/validations/auth';
+import { INVALID_SN_PHONE_MESSAGE, toSenegaleseE164 } from '@/lib/validations/auth';
 import { MAX_GUEST_NAME_LENGTH, MAX_INVITATION_PHONES, MAX_INVITATION_QUANTITY } from '@/lib/validations/invitation';
 import { PilotageSection } from './PilotageBlocks';
 import type { PilotageSales } from './types';
@@ -89,7 +89,8 @@ const QUANTITY_OPTIONS = Array.from({ length: MAX_INVITATION_QUANTITY }, (_, ind
     return { value, label: value };
 });
 
-const PHONE_FORMAT_HELP = 'saisissez un numéro sénégalais à 9 chiffres (par exemple 77 123 45 67).';
+/** Lot UX-B : texte unique du glossaire §4 (précédé de « Numéro N : » à l’usage). */
+const PHONE_FORMAT_HELP = INVALID_SN_PHONE_MESSAGE;
 
 function plural(count: number, singular: string, several: string): string {
     return `${formatInteger(count)} ${count > 1 ? several : singular}`;

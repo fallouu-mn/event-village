@@ -166,7 +166,7 @@ export function BookingConfirmation({ created, detail, manual, responseMinutes }
 
             {canPay && (
                 <div className="space-y-2">
-                    <TablePayButton reservationId={created.id} venueName={created.venueName} depositAmount={created.depositAmount} />
+                    <TablePayButton reservationId={created.id} venueName={created.venueName} depositAmount={created.depositAmount} totalAmount={created.totalToPay} />
                     <p className="text-sm text-muted-foreground">
                         {manual
                             ? `Paiement par Wave ou Orange Money. Ensuite, l’établissement a ${durationText(responseMinutes)} pour accepter ; s’il refuse, l’acompte vous est rendu.`

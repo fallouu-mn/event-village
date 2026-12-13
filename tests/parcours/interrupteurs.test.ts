@@ -540,7 +540,7 @@ describe('Interrupteurs — 4. ouverts : comportement actuel ; middleware', () =
 // ── 5. Statique ────────────────────────────────────────────────────────────
 
 describe('Interrupteurs — 5. statique : layouts de garde et gardes des routes', () => {
-    test('chaque page de l\'inventaire a son layout de garde (serveur, notFound de next/navigation, getFeatureFlags, bon interrupteur)', () => {
+    test('chaque page de l\'inventaire a son layout de garde (serveur, page « ouvre bientôt » du lot UX-B, getFeatureFlags, bon interrupteur)', () => {
         const problems: string[] = [];
         for (const { file, flags } of GUARD_LAYOUTS) {
             const abs = path.join(ROOT, ...file.split('/'));
@@ -550,8 +550,9 @@ describe('Interrupteurs — 5. statique : layouts de garde et gardes des routes'
             }
             const code = codeOf(file);
             if (/^\s*["']use client["']/.test(code)) problems.push(`${file} : composant client ('use client'), la garde doit être serveur`);
-            if (!/import\s*\{[^}]*\bnotFound\b[^}]*\}\s*from\s*["']next\/navigation["']/.test(code)) problems.push(`${file} : notFound non importé de next/navigation`);
-            if (!/\bnotFound\s*\(\s*\)/.test(code)) problems.push(`${file} : notFound() jamais appelé`);
+            // Lot UX-B : service fermé = vraie page « Ce service ouvre bientôt » (contenu toujours masqué, routes API en 404 inchangées)
+            if (!/import\s*\{[^}]*\bServiceSoonContent\b[^}]*\}\s*from\s*["']@\/components\/ui\/SpecialPage["']/.test(code)) problems.push(`${file} : ServiceSoonContent non importé`);
+            if (!/return\s*<ServiceSoonContent\s*\/>/.test(code)) problems.push(`${file} : page « ouvre bientôt » jamais rendue`);
             if (!importsFlags(code) || !/\bgetFeatureFlags\s*\(/.test(code)) problems.push(`${file} : getFeatureFlags() de lib/features/flags non appelé`);
             if (!/export\s+default\s+async\s+function/.test(code)) problems.push(`${file} : export default async function attendu (composant serveur)`);
             for (const f of flags) if (!new RegExp(`\\.${f}\\b|\\b${f}\\s*[:,}]|\\[["']${f}["']\\]`).test(code)) problems.push(`${file} : interrupteur « ${f} » non lu`);

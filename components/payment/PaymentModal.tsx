@@ -102,12 +102,22 @@ interface PaymentModalBaseProps {
    * suit sur /paiement/<id>, qui renvoie vers les billets une fois confirmé.
    */
   onPaymentSuccess?: () => void;
+  /**
+   * Lot UX-B : appelée au clic sur « Se reconnecter » (échec 401) pour garder le panier de l'appelant
+   * (ex. billets : `saveCart`). Aucun prix, numéro de téléphone ni case légale ne doit être gardé ainsi.
+   */
+  onReconnectSave?: () => void;
 }
 
 /** Paiement d'une cible unique via /api/payments/create (salle, table, commande, abonnement, billet). */
 interface TargetPaymentProps extends PaymentModalBaseProps {
-  /** Montant affiché par la page appelante (hors frais de service, calculés par le serveur). */
+  /** Montant affiché par la page appelante (selon la cible : base seule ou total déjà servi par le serveur). */
   amountFormatted: string;
+  /**
+   * Lot UX-B : montant exact chargé, frais de service compris, déjà servi par le serveur à la page appelante
+   * (part de réservation de salle, total d'une réservation de table…) ; affiché dans la barre. Jamais calculé ici.
+   */
+  payableAmount?: number;
   targetType: PaymentTargetType;
   targetId: string;
   quantity?: number;
@@ -135,6 +145,7 @@ interface CheckoutPaymentProps extends PaymentModalBaseProps {
   /** Devis du serveur pour ce panier ; null pendant son calcul (paiement impossible). */
   quote: CheckoutQuote | null;
   amountFormatted?: undefined;
+  payableAmount?: undefined;
   targetType?: undefined;
   targetId?: undefined;
   quantity?: undefined;
@@ -271,13 +282,15 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
       ? quote
         ? formatFcfa(quote.totalAmount)
         : null
+      : props.payableAmount != null
+      ? formatFcfa(props.payableAmount)
       : feesComputedLater
       ? null
       : props.amountFormatted;
   const payableText = payableAmount ? `le paiement de ${payableAmount}` : 'le paiement';
   // Montant de la barre « Glisser pour payer » : le même que payableAmount, en nombre (null : total connu plus tard)
   const payableValue: number | null =
-    props.checkoutItems !== undefined ? quote?.totalAmount ?? null : feesComputedLater ? null : props.expectedAmount ?? null;
+    props.checkoutItems !== undefined ? quote?.totalAmount ?? null : props.payableAmount ?? (feesComputedLater ? null : props.expectedAmount ?? null);
   const router = useRouter();
   const pathname = usePathname();
   const toast = useToast();
@@ -644,7 +657,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
                   </LinkButton>
                 )}
                 {failure.httpStatus === 401 && (
-                  <LinkButton href={`/login?redirect=${encodeURIComponent(pathname)}`} variant="secondary" size="sm" leftIcon={<LogIn size={16} />}>
+                  <LinkButton href={`/login?redirect=${encodeURIComponent(pathname)}`} variant="secondary" size="sm" leftIcon={<LogIn size={16} />} onClick={() => props.onReconnectSave?.()}>
                     Se reconnecter
                   </LinkButton>
                 )}
@@ -812,7 +825,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
                   {props.amountFormatted}
                 </span>
               </div>
-              {feesComputedLater && (
+              {feesComputedLater && props.payableAmount == null && (
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   Montant hors frais de service : le total exact, frais de service compris, s’affiche sur la page de suivi du paiement.
                 </p>

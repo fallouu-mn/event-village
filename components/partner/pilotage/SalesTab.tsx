@@ -93,17 +93,17 @@ function SalesFigures({ sales }: { sales: ServerData<PilotageSales> }) {
                 />
             </PilotageSection>
 
-            <PilotageSection title="Par canal" description="Billets valables ou déjà utilisés, comptés par le serveur : vendus en ligne, gratuits pris en ligne, vendus au guichet et invitations.">
+            <PilotageSection title="Par origine" description="Billets valables ou déjà utilisés, comptés par le serveur : vendus en ligne, gratuits pris en ligne, vendus au guichet et invitations.">
                 {byChannel === null ? (
-                    <p className="rounded-2xl border border-dashed border-border bg-card p-4 text-sm text-muted-foreground">Répartition par canal indisponible pour le moment.</p>
+                    <p className="rounded-2xl border border-dashed border-border bg-card p-4 text-sm text-muted-foreground">Répartition par origine indisponible pour le moment.</p>
                 ) : (
                     <DataList
                         items={byChannel}
                         columns={CHANNEL_COLUMNS}
                         getKey={(r) => r.channel}
-                        caption="Ventes par canal"
+                        caption="Ventes par origine"
                         cardTitle={(r) => CHANNEL_COLUMNS[0].render(r)}
-                        empty={<EmptyState title="Aucune vente" description="Les ventes s’affichent ici par canal." className="my-0" />}
+                        empty={<EmptyState title="Aucune vente" description="Les ventes s’affichent ici par origine." className="my-0" />}
                     />
                 )}
             </PilotageSection>

@@ -580,7 +580,10 @@ test('fumée : créer, soumettre, valider, publier, acheter, scanner, piloter', 
             await clearPasswordConfirmations(clientUserId);
             const transferPath = `/api/tickets/${e3Tickets[1]}/transfer`;
             const refused = client.waitForResponse((r) => new URL(r.url()).pathname === transferPath && r.request().method() === 'POST');
-            await dialog.getByRole('button', { name: /^envoyer le billet$/i }).click();
+            // Lot UX-B : vérification du numéro destinataire, puis confirmation explicite de l’envoi
+            await dialog.getByRole('button', { name: /^vérifier le numéro$/i }).click();
+            await expect(dialog.getByText(/Vous envoyez ce billet au/)).toBeVisible();
+            await dialog.getByRole('button', { name: /^confirmer et envoyer le billet$/i }).click();
             const refusedRes = await refused;
             const refusedBody = (await refusedRes.json().catch(() => ({}))) as { code?: string };
             expect(`${refusedRes.status()} ${String(refusedBody.code)}`, 'transfert sans mot de passe récent (R57)').toBe('403 PASSWORD_CONFIRMATION_REQUIRED');

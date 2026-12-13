@@ -61,7 +61,7 @@ const TRUST: ReadonlyArray<{ key: string; icon: typeof Undo2 | null; title: stri
 
 /** Accueil A : « Comment ça marche » en trois étapes (le code du billet change toutes les 20 s : lib/tickets, guide 07.3). */
 const STEPS = [
-  { title: 'Choisissez', text: 'Trouvez votre sortie, puis le nombre et le type de places.' },
+  { title: 'Choisissez', text: 'Trouvez votre sortie, puis le nombre et la catégorie de billets.' },
   { title: 'Payez', text: 'Avec Wave ou Orange Money, depuis votre téléphone.' },
   { title: 'Entrez', text: 'Montrez votre billet dans « Mes billets » : son code change toutes les 20 secondes, une capture d’écran ne passe pas.' },
 ] as const;
@@ -201,7 +201,7 @@ export default async function HomePage() {
                   )}
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold leading-snug text-foreground-strong">{item.title}</span>
-                    <span className="mt-0.5 hidden text-sm leading-snug text-muted-foreground sm:block">{item.text}</span>
+                    <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{item.text}</span>
                   </span>
                 </>
               );

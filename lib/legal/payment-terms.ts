@@ -47,6 +47,9 @@ export function dakarDeadline(iso: string): string {
 
 const pct = (n: number) => `${String(n).replace('.', ',')} %`;
 
+/** Lot UX-B : phrase unique de remboursement d'un billet, reprise telle quelle sur la fiche avant l'achat. */
+export const TICKET_REFUND_LINE = 'Remboursé si l’événement est annulé, reporté de plus de 24 h ou déplacé dans une autre ville.';
+
 /** Titre et deux lignes de l'encadré, selon le service. */
 export function paymentTermsLines(service: PaymentService, ctx: Pick<PaymentContext, 'rules'>): { title: string; lines: string[] } {
     const r = ctx.rules;
@@ -54,7 +57,7 @@ export function paymentTermsLines(service: PaymentService, ctx: Pick<PaymentCont
         case 'TICKET':
             return {
                 title: 'Pas de rétractation',
-                lines: ['Remboursé si l’événement est annulé, reporté de plus de 24 h ou déplacé dans une autre ville.', REFUND_DELAY_TEXT],
+                lines: [TICKET_REFUND_LINE, REFUND_DELAY_TEXT],
             };
         case 'EVENT_TABLE':
             return {

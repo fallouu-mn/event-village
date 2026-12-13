@@ -341,6 +341,7 @@ export function ReservationDetailView({ reservation: r }: { reservation: ClientR
                     targetId={r.id}
                     part={payPart}
                     amountFormatted={fcfaText(amountOf(payPart) ?? 0)}
+                    payableAmount={amountOf(payPart)}
                 />
             )}
 

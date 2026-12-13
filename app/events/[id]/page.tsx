@@ -368,7 +368,7 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
               )}
               {showPayment && (
                 <PracticalRow icon={<Wallet size={18} />} label="Paiement">
-                  Wave ou Orange Money, en ligne. Les frais de service s’affichent avant le paiement.
+                  Wave ou Orange Money, en ligne. Les frais de service sont en plus du prix affiché et s’affichent avant le paiement.
                 </PracticalRow>
               )}
               {info.contactPhone && (
@@ -398,7 +398,7 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-sm text-muted-foreground">{organizerSlug ? 'Proposé par' : 'Organisateur'}</p>
+                <p className="text-sm text-muted-foreground">Organisateur</p>
                 <p className="break-words text-base font-bold text-foreground-strong">{event.organizer.name}</p>
               </div>
               {/* Lot 13e (B.5) : page publique de l'organisateur, si sa fiche est validée */}
@@ -418,7 +418,7 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
           {/* Lot « Légal A » (G28) : signaler la fiche (lien simple, rendu par le serveur) */}
           <p className="text-sm text-muted-foreground">
             Un problème avec cette fiche ?{' '}
-            <a href={reportHref('EVENT', event.id)} className="font-semibold text-primary-text underline underline-offset-4">Signaler</a>
+            <a href={reportHref('EVENT', event.id)} className="inline-flex min-h-11 items-center font-semibold text-primary-text underline underline-offset-4">Signaler</a>
           </p>
         </article>
 

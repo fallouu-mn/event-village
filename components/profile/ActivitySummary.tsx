@@ -73,7 +73,7 @@ export function ActivitySummary() {
                 {hasCommissions && (
                     <>
                         <Figure label="Commissions gagnées" value={formatFcfa(activity.commissionsEarned)} />
-                        <Figure label="Disponibles" value={formatFcfa(activity.commissionsAvailable)} hint="à retirer" />
+                        <Figure label="Solde disponible" value={formatFcfa(activity.commissionsAvailable)} hint="à retirer" />
                     </>
                 )}
             </dl>

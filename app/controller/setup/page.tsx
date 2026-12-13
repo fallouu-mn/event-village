@@ -12,7 +12,7 @@ import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
 import { OtpInput } from '@/components/auth/OtpInput';
 import { loadBrowserClient } from '@/lib/supabase/browser';
-import { normalizePhoneNumber } from '@/lib/validations/auth';
+import { INVALID_SN_PHONE_MESSAGE, normalizePhoneNumber } from '@/lib/validations/auth';
 import { obviousPasswordReason, PASSWORD_CRITERIA_LABELS, PASSWORD_HINT, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/auth/password-rules';
 
 /**
@@ -108,7 +108,11 @@ export default function ControllerSetupPage({ searchParams: searchParamsPromise 
         setError(null);
         const normalizedPhone = normalizePhoneNumber(phone.trim());
         if (!normalizedPhone) {
-            setError('Indiquez le numéro qui a reçu l’invitation.');
+            setError('Indiquez le numéro qui a reçu l’invitation. Exemple : 77 123 45 67.');
+            return;
+        }
+        if (!/^\+221\d{9}$/.test(normalizedPhone)) {
+            setError(INVALID_SN_PHONE_MESSAGE);
             return;
         }
         if (otp.length !== 6) {
@@ -137,8 +141,10 @@ export default function ControllerSetupPage({ searchParams: searchParamsPromise 
                     router.push('/login?message=already_configured');
                     return;
                 }
-                // Les messages de la route sont rédigés en français par le serveur (jamais une erreur de la base).
-                setError(typeof data.error === 'string' && data.error ? data.error : `Activation impossible (erreur ${res.status}). Réessayez.`);
+                // Les messages de la route sont rédigés en français par le serveur (jamais une erreur de la base, ni de code HTTP brut).
+                setError(typeof data.error === 'string' && data.error ? data.error : res.status >= 500
+                    ? 'Activation momentanément impossible : réessayez dans un instant. Si le code ne vient pas, demandez une nouvelle invitation à votre organisateur, ou ouvrez l’aide ci-dessous.'
+                    : 'Activation impossible pour le moment. Vérifiez le numéro, le code reçu par SMS et le mot de passe, puis réessayez.');
                 return;
             }
 
@@ -269,6 +275,7 @@ export default function ControllerSetupPage({ searchParams: searchParamsPromise 
                 <div className="flex flex-wrap items-center justify-center gap-x-2 text-sm text-muted-foreground">
                     <span>Compte déjà activé ?</span>
                     <LinkButton href="/login" variant="ghost" size="sm">Se connecter</LinkButton>
+                    <LinkButton href="/aide" variant="ghost" size="sm">Aide et contact</LinkButton>
                 </div>
             </div>
         </div>

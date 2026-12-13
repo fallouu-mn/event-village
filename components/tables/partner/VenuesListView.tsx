@@ -10,12 +10,14 @@
 import React from 'react';
 import { BellRing, CalendarClock, ChevronRight, LayoutGrid, MapPin, Pencil, PencilLine, Plus, Store, Utensils, Wallet } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
 import { useServerData } from '@/components/partner/useServerData';
+import { useFeatureFlags } from '@/lib/features/client';
 import { formatInteger } from '@/lib/format';
 import { VenuesListSkeleton } from './TablesSkeletons';
 import { toneVariant, type PartnerVenueRow } from './venue-api';
@@ -115,6 +117,9 @@ function VenueCard({ venue, first }: { venue: PartnerVenueRow; first: boolean })
 
 export function VenuesListView() {
     const { data, error, loading, refreshing, reload } = useServerData<{ venues: PartnerVenueRow[] }>('/api/partner/venues');
+    // Lot UX-B : service fermé → pas de lien vers la création (page « ouvre bientôt »), mention à la place.
+    const flags = useFeatureFlags();
+    const tablesOpen = flags?.tables === true;
 
     if (loading && !data) {
         return (
@@ -144,10 +149,20 @@ export function VenuesListView() {
                 actions={(
                     <>
                         <LinkButton href="/partner/tables/recettes" variant="secondary" leftIcon={<Wallet size={18} />}>Recettes</LinkButton>
-                        <LinkButton href="/partner/tables/edition/nouveau" leftIcon={<Plus size={18} />}>Ajouter un établissement</LinkButton>
+                        {flags === null ? null : tablesOpen ? (
+                            <LinkButton href="/partner/tables/edition/nouveau" leftIcon={<Plus size={18} />}>Ajouter un établissement</LinkButton>
+                        ) : (
+                            <Button variant="secondary" disabled leftIcon={<Plus size={18} />}>Ajouter un établissement</Button>
+                        )}
                     </>
                 )}
             />
+
+            {flags !== null && !tablesOpen && (
+                <StatusBanner tone="info" title="Service des tables pas encore ouvert" className="mb-4">
+                    Vous pouvez consulter vos établissements existants, mais pas encore en ajouter un.
+                </StatusBanner>
+            )}
 
             {error && !data ? (
                 <ErrorState
@@ -160,9 +175,10 @@ export function VenuesListView() {
                 <EmptyState
                     icon={<Utensils size={28} />}
                     title="Aucun établissement pour le moment"
-                    description="Ajoutez votre restaurant, votre bar ou votre espace avec ses tables : il sera vérifié par l’équipe d’Event Village avant d’être réservable."
-                    actionLabel="Ajouter un établissement"
-                    actionHref="/partner/tables/edition/nouveau"
+                    description={flags !== null && !tablesOpen
+                        ? 'Le service des tables n’est pas encore ouvert : vous ne pouvez pas encore ajouter d’établissement. Revenez bientôt.'
+                        : 'Ajoutez votre restaurant, votre bar ou votre espace avec ses tables : il sera vérifié par l’équipe d’Event Village avant d’être réservable.'}
+                    {...(tablesOpen ? { actionLabel: 'Ajouter un établissement', actionHref: '/partner/tables/edition/nouveau' } : {})}
                 />
             ) : (
                 <div className="flex flex-col gap-4">

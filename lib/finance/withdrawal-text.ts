@@ -5,7 +5,8 @@ import { formatDateTime, formatFcfa, toDate } from '@/lib/format';
  * (`app/partner/finance/page.tsx`) et au portefeuille (`app/wallet/page.tsx`) :
  *  - retrait versé (statut affiché PAID, servi par le serveur) : « Versé le {date} : {net} · frais : {frais} » ;
  *  - retrait refusé ou annulé : rien n'est parti, « Montant prévu : {net} · frais : {frais} » ;
- *  - tout autre retrait (en attente, en cours d'envoi, retardé) : « Montant envoyé : {net} · frais : {frais} ».
+ *  - retrait retardé (lot UX-B) : rien n'est encore parti, « Montant que vous recevrez : {net} · frais : {frais} » ;
+ *  - tout autre retrait (en attente, en cours d'envoi) : « Montant envoyé : {net} · frais : {frais} ».
  * Jamais « Versé » tant que le retrait n'est pas versé. Statut lu tel que servi (effective_status), jamais deviné.
  */
 export interface WithdrawalLineInput {
@@ -32,6 +33,7 @@ export function withdrawalAmountLine(w: WithdrawalLineInput): string {
             : `Versé : ${formatFcfa(w.net)} · ${fees}`;
     }
     if (w.status === 'REJECTED' || w.status === 'CANCELLED') return `Montant prévu : ${formatFcfa(w.net)} · ${fees}`;
+    if (w.delayed) return `Montant que vous recevrez : ${formatFcfa(w.net)} · ${fees}`;
     return `Montant envoyé : ${formatFcfa(w.net)} · ${fees}`;
 }
 

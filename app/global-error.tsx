@@ -60,6 +60,7 @@ export default function GlobalError({
             <button type="button" onClick={() => reset()}>Réessayer</button>
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- gabarit racine en panne : rechargement complet voulu */}
             <a href="/">Accueil</a>
+            <a href="/aide">Aide et contact</a>
           </div>
         </main>
       </body>
