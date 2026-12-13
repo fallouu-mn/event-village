@@ -883,7 +883,7 @@ describe('6.7 — Mes billets « Reçus », vérification du numéro, transfert 
         const faults: string[] = [];
         const code = codeOf(TICKETS_PAGE);
         if (!/["']recus["']/.test(code)) faults.push('onglet d\'identifiant « recus » absent');
-        if (!hasText(TICKETS_PAGE, 'Billets reçus')) faults.push('libellé « Billets reçus » absent');
+        if (!hasText(TICKETS_PAGE, 'Billets reçus')) faults.push('libellé « Billets reçus » absent'); // lot UX-A : plus de collision avec le reçu de paiement
         if (!importsName(TICKETS_PAGE, 'IncomingTransfers', /^@\/components\/tickets\/IncomingTransfers$/) || jsxTags(TICKETS_PAGE, 'IncomingTransfers').length === 0) faults.push('IncomingTransfers non rendu');
         const incomingRead = [TICKETS_PAGE, INCOMING].filter(isFile).some((f) => /\/api\/tickets\/transfers\/incoming/.test(codeOf(f)));
         if (!incomingRead) faults.push('aucune lecture de /api/tickets/transfers/incoming');

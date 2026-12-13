@@ -50,7 +50,7 @@ export function SeatsGauge({ gauge, className, title = 'Jauge en places' }: { ga
                 </div>
             ) : (
                 <p className="mt-2 text-sm text-warning-text">
-                    Indiquez la capacité totale de l’événement à l’étape « Informations » : elle compte les places des billets et des tables.
+                    Indiquez la jauge totale de l’événement à l’étape « Informations » : elle compte les places des billets et des tables.
                 </p>
             )}
             <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-foreground" aria-label="Détail de la jauge">

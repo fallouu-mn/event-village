@@ -17,7 +17,8 @@ import { useToast } from '@/components/ui/Toast';
 import { ApiError, errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { useServerData } from '@/components/partner/useServerData';
 import { formatDateTime, formatFcfa, formatInteger } from '@/lib/format';
-import { INVALID_SN_PHONE_MESSAGE, toSenegaleseE164 } from '@/lib/validations/auth';
+import { toSenegaleseE164 } from '@/lib/validations/auth';
+import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
 import { MAX_GUEST_NAME_LENGTH, MAX_INVITATION_PHONES, MAX_INVITATION_QUANTITY } from '@/lib/validations/invitation';
 import { PilotageSection } from './PilotageBlocks';
 import type { PilotageSales } from './types';
@@ -89,9 +90,6 @@ const QUANTITY_OPTIONS = Array.from({ length: MAX_INVITATION_QUANTITY }, (_, ind
     return { value, label: value };
 });
 
-/** Lot UX-B : texte unique du glossaire §4 (précédé de « Numéro N : » à l’usage). */
-const PHONE_FORMAT_HELP = INVALID_SN_PHONE_MESSAGE;
-
 function plural(count: number, singular: string, several: string): string {
     return `${formatInteger(count)} ${count > 1 ? several : singular}`;
 }
@@ -113,7 +111,7 @@ function readLines(lines: GuestLine[]): { phones: string[]; guestNames: Array<st
         const name = lines[index].name.trim();
         if (!raw && !name) continue;
         const phone = toSenegaleseE164(raw);
-        if (!phone) return { phones: [], guestNames: [], error: `Numéro ${index + 1} : ${PHONE_FORMAT_HELP}`, line: index };
+        if (!phone) return { phones: [], guestNames: [], error: `Numéro ${index + 1} : ${INVALID_SN_PHONE_MESSAGE}`, line: index };
         if (phones.includes(phone)) return { phones: [], guestNames: [], error: `Numéro ${index + 1} : ce numéro figure deux fois dans la liste.`, line: index };
         if (name.length > MAX_GUEST_NAME_LENGTH) return { phones: [], guestNames: [], error: 'Le nom de l’invité ne doit pas dépasser 60 caractères.', line: index };
         phones.push(phone);
@@ -194,7 +192,7 @@ function InvitationForm({ eventId, categories, onChanged }: { eventId: string; c
     const withoutChannel = categories.filter((c) => !c.sale_online && !c.sale_counter);
     const withChannel = categories.filter((c) => c.sale_online || c.sale_counter);
     const groups = [
-        { label: 'Sans canal de vente', items: withoutChannel },
+        { label: 'Sans vente en ligne ni au guichet', items: withoutChannel },
         { label: 'En vente en ligne ou au guichet', items: withChannel },
     ];
     const lineCount = lines.length;
@@ -500,7 +498,7 @@ function InvitationHistory({
         { key: 'phone', header: 'Numéro', render: (row) => <span className="tabular-nums">{row.phone_masked ?? 'Numéro masqué'}</span> },
         { key: 'guest', header: 'Invité', render: (row) => <span className="break-words">{row.guest_name || '—'}</span> },
         { key: 'date', header: 'Envoi', render: (row) => <time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time> },
-        { key: 'channel', header: 'Canal et prix', render: (row) => `${row.channel} · ${formatFcfa(row.price)}` },
+        { key: 'channel', header: 'Origine et prix', render: (row) => `${row.channel} · ${formatFcfa(row.price)}` },
         { key: 'status', header: 'Statut', render: (row) => <Badge variant={STATUS_VARIANT[row.status_label] ?? 'neutral'}>{row.status_label}</Badge> },
         {
             key: 'action',

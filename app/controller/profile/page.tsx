@@ -267,7 +267,7 @@ export default function ControllerProfilePage() {
 
             {/* Finition 1 (complément 13) : historique des contrôles, en lecture seule, même sans contrôle ouvert */}
             <LinkButton href="/profile/soirees" variant="secondary" fullWidth leftIcon={<CalendarCheck size={18} aria-hidden="true" />}>
-                Historique de mes contrôles
+                Mes événements
             </LinkButton>
 
             <section aria-labelledby={`${uid}-evenements`} className="space-y-3">

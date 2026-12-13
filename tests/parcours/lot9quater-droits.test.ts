@@ -298,15 +298,15 @@ describe('B6 — réglages de la plateforme', () => {
     });
 });
 
-describe('B7 — fenêtre des droits d’un ADMIN', () => {
-    test('grille vidée et « Chargement… » avant la lecture, réponse périmée ignorée, échec : « Droits illisibles : fermez et rouvrez. » et Enregistrer inactif', () => {
+describe('B7 — fenêtre des permissions d’un ADMIN', () => {
+    test('grille vidée et « Chargement… » avant la lecture, réponse périmée ignorée, échec : « Permissions illisibles : fermez et rouvrez. » et Enregistrer inactif', () => {
         const page = fs.readFileSync('app/admin/users/page.tsx', 'utf8');
         const open = page.slice(page.indexOf('const handleOpenPermissions'), page.indexOf('// Sauvegarde des permissions'));
         assert.ok(open.indexOf('setAdminPermissions([])') > -1 && open.indexOf('setAdminPermissions([])') < open.indexOf('await fetch('),
             'la grille est vidée avant la lecture (jamais les cases de l’admin précédent)');
         assert.match(open, /permsRequestFor\.current !== adminUser\.id\) return/, 'réponse d’un autre admin ignorée');
         assert.match(page, /Chargement…/);
-        assert.match(page, /Droits illisibles : fermez et rouvrez\./);
+        assert.match(page, /Permissions illisibles : fermez et rouvrez\./); // lot UX-A : permissions (glossaire)
         assert.match(page, /disabled=\{permsState !== 'ready'\}/);
     });
 });

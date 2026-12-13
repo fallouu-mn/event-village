@@ -5,6 +5,7 @@ import { sendPasswordResetEmail } from '@/lib/email/password-reset';
 import { reserveQuota } from '@/lib/security/quota';
 import { mTargetService } from '@/lib/sms/mtarget.service';
 import { normalizePhoneNumber } from '@/lib/validations/auth';
+import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { storeOtp } from '@/lib/auth/otp-store';
 import { reserveSms } from '@/lib/sms/sms-guard';
@@ -91,7 +92,7 @@ export async function POST(req: NextRequest) {
         const normalizedPhone = normalizePhoneNumber(rawPhone);
         if (!/^\+221[7][05678]\d{7}$/.test(normalizedPhone)) {
             return NextResponse.json(
-                { error: 'Numéro de téléphone sénégalais invalide (ex: 77 123 45 67).' },
+                { error: INVALID_SN_PHONE_MESSAGE },
                 { status: 400 }
             );
         }

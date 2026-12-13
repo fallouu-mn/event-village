@@ -83,7 +83,7 @@ describe('A. nom court', () => {
 });
 
 describe('B. page visible seulement pour une fiche validée', () => {
-    test('en attente, suspendue, refusée : introuvable, absente de la recherche et des liens « Proposé par »', async () => {
+    test('en attente, suspendue, refusée : introuvable, absente de la recherche et des liens « Organisateur »', async () => { // lot UX-A : « Organisateur » partout (glossaire)
         const p = await newPartner('l13e-statut');
         const slug = await slugOf(p.partnerId);
         assert.equal((await page(slug)).status, 'FOUND');
@@ -94,7 +94,7 @@ describe('B. page visible seulement pour une fiche validée', () => {
             const items = (found.items ?? []) as Row[];
             assert.ok(!items.some((i) => i.slug === slug), `${status} : absente de la recherche`);
             const { data } = await service.rpc('partner_public_slugs', { p_partners: [p.partnerId] });
-            assert.deepEqual(data, {}, `${status} : aucun lien « Proposé par »`);
+            assert.deepEqual(data, {}, `${status} : aucun lien « Organisateur »`);
         }
         await setStatus(p.partnerId, 'VALIDE');
         assert.equal((await page(slug)).status, 'FOUND');

@@ -7,12 +7,12 @@ export default function Loading() {
       <Skeleton className="h-10 w-48 rounded-2xl" />
       <div className="space-y-3">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="rounded-2xl border border-border bg-surface p-4">
+          <div key={i} className="rounded-2xl border border-border bg-card p-4">
             <ListRowSkeleton lines={3} />
           </div>
         ))}
       </div>
-      <span className="sr-only">Chargement de vos soirées…</span>
+      <span className="sr-only">Chargement de vos événements…</span>
     </div>
   );
 }

@@ -92,7 +92,9 @@ async function tableReservation(state: 'ARRIVEE' | 'ABSENT' | 'CONFIRMEE', daysA
     return { venueId: fx.venueId, reservationId: fx.reservationId };
 }
 
-/** Commande remise (ou non) d'un établissement, écrite avec le drapeau des fonctions en base. */
+/** Commande remise (ou non) d'un établissement, écrite avec le drapeau des fonctions en base.
+ *  Lot UX-A : ligne, paiement et écriture VENTE cohérents (les invariants globaux des suites voisines
+ *  du même lot lisent ces commandes ; une commande sans lignes ni paiement les ferait échouer). */
 async function orderFixture(state: 'REMISE' | 'EN_PREPARATION'): Promise<{ venueId: string; orderId: string }> {
     const venueId = await newVenue(owner);
     const c = await openConcurrentClient({ applicationName: 'ev-test-lfin' });
@@ -107,9 +109,24 @@ async function orderFixture(state: 'REMISE' | 'EN_PREPARATION'): Promise<{ venue
                  CASE WHEN $5 = 'REMISE' THEN now() - interval '2 days' END)
              RETURNING id`,
             [`CMD-LFIN-${randomUUID().slice(0, 8)}`, client.userId, owner.partnerId, venueId, state]);
+        const orderId = String(rows[0].id);
+        const { rows: prods } = await c.query<{ id: string }>(
+            `INSERT INTO public.products (partner_id, venue_id, name, price, status)
+             VALUES ($1::uuid, $2::uuid, 'Plat fixture lfin', 5000, 'DISPONIBLE') RETURNING id`,
+            [owner.partnerId, venueId]);
+        await c.query(
+            `INSERT INTO public.order_items (order_id, product_id, product_name, quantity, unit_price, total_price, base_price)
+             VALUES ($1::uuid, $2::uuid, 'Plat fixture lfin', 1, 5000, 5000, 5000)`,
+            [orderId, String(prods[0].id)]);
+        const paymentId = randomUUID();
+        await c.query(
+            `INSERT INTO public.payments (id, transaction_id, client_id, partner_id, order_id, payment_target, amount, facial_amount, status, paid_at, created_at, partner_payout_amount, metadata)
+             VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5::uuid, 'ORDER', 5000, 5000, 'SUCCESS', now() - interval '2 days', now() - interval '2 days', 5000, '{}'::jsonb)`, // reversement = facial ; le déclencheur du grand livre écrit la VENTE (pas d'insertion manuelle)
+            [paymentId, `LFIN-PAY-${orderId}`, client.userId, owner.partnerId, orderId]);
+        // Pas d'écriture VENTE manuelle : le déclencheur du grand livre la crée à la confirmation du paiement.
         await c.commit();
-        fixtureOrderIds.push(String(rows[0].id));
-        return { venueId, orderId: String(rows[0].id) };
+        fixtureOrderIds.push(orderId);
+        return { venueId, orderId };
     } finally {
         await c.close();
     }

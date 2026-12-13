@@ -173,7 +173,7 @@ export interface TemplateData {
     SHIFT_DISCREPANCY: EventData & { shift_id: string; controller_name: string; difference: number; declared?: number | null; justification?: string | null };
     WITHDRAWAL_PAID: MoneyData;
     /** Finition 4 : not_paid = retrait constaté non versé (jamais un refus de l'opérateur). */
-    WITHDRAWAL_REJECTED: MoneyData & { not_paid?: boolean };
+    WITHDRAWAL_REJECTED: MoneyData & { not_paid?: boolean; blocked_reason?: string | null };
     WITHDRAWAL_UNCERTAIN: MoneyData;
     CANCEL_REFUNDS_DONE: EventData;
     CANCEL_REFUNDS_BLOCKED: EventData;

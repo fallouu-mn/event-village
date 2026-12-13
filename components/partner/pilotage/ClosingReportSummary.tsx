@@ -40,7 +40,7 @@ export function ClosingReportSummary({ closing }: { closing: PilotageClosing }) 
                     <dl className="rounded-2xl border border-border bg-card px-4 py-1">
                         <DefinitionRow label="Billets vendus (hors invitations)" value={formatInteger(report.tickets.sold)} />
                         <DefinitionRow label="Invitations" value={formatInteger(report.tickets.invitations)} />
-                        <DefinitionRow label="Capacité mise en vente" value={formatInteger(report.tickets.capacity)} />
+                        <DefinitionRow label="Quantités mises en vente" value={formatInteger(report.tickets.capacity)} />
                         <DefinitionRow label="Entrées (dont guichet)" value={`${formatInteger(report.entries.total)} (${formatInteger(report.entries.counter)})`} />
                         <DefinitionRow label="Refus au contrôle" value={formatInteger(report.entries.refused)} />
                     </dl>

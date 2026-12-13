@@ -15,6 +15,7 @@ import { OtpInput } from '@/components/auth/OtpInput';
 import { PasswordStrengthChecklist, allPasswordCriteriaMet } from '@/components/auth/PasswordStrengthChecklist';
 import { loadBrowserClient } from '@/lib/supabase/browser';
 import { RegisterStartSchema, RegisterWithCodeSchema, normalizePhoneNumber } from '@/lib/validations/auth';
+import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { safeInternalPath } from '@/lib/auth/safe-redirect';
 import { LOGIN_PREFILL_PHONE_KEY } from '@/components/auth/LoginForm';
@@ -214,7 +215,7 @@ export default function RegisterPage() {
         const target = mode === 'first' ? phone.trim() : confirmedPhone;
         const parsed = RegisterStartSchema.safeParse({ phone: target });
         if (!parsed.success) {
-            setErrorMessage(parsed.error.issues[0]?.message ?? 'Numéro de téléphone sénégalais invalide (ex : 77 123 45 67).');
+            setErrorMessage(parsed.error.issues[0]?.message ?? INVALID_SN_PHONE_MESSAGE);
             return;
         }
 

@@ -268,8 +268,8 @@ describe('6.2 IN_APP : la cloche est écrite par le marquage de l\'envoyeur (con
 describe('6.2 SMS : encodage tracé par l\'envoyeur (contrat F2, C3)', () => {
     test('GSM-7 et UCS-2 : texte exact, un SMS, encodage et segments dans decision.delivery', async () => {
         const cases: Array<{ title: string; expected: string }> = [
-            { title: 'Gala Dakar', expected: 'Event Village : le transfert du billet Gala Dakar a été annulé par son propriétaire.' },
-            { title: 'Gala 日本 Dakar', expected: 'Event Village : le transfert du billet Gala Dakar a été annulé par son propriétaire.' }, // lot 9 bis (R27, T53) : GSM-7, caractères retirés
+            { title: 'Gala Dakar', expected: `Event Village : le billet pour Gala Dakar ne vous sera pas transféré. Voir vos billets : ${APP_URL}/tickets?tab=recus` },
+            { title: 'Gala 日本 Dakar', expected: `Event Village : le billet pour Gala Dakar ne vous sera pas transféré. Voir vos billets : ${APP_URL}/tickets?tab=recus` }, // lot 9 bis (R27, T53) : GSM-7, caractères retirés ; lot UX-A (§4.2) : le SMS se suffit seul
         ];
         for (const c of cases) {
             const phone = randomSenegalPhone('76');

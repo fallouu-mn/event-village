@@ -87,7 +87,7 @@ export async function GET(req: NextRequest) {
             countOf('partenaires', supabase.from('partners').select('id', head)),
             countOf('partenaires en attente', supabase.from('partners').select('id', head).eq('status', 'EN_ATTENTE')),
             countOf('partenaires validés', supabase.from('partners').select('id', head).eq('status', 'VALIDE')),
-            countOf('partenaires rejetés', supabase.from('partners').select('id', head).eq('status', 'REJETE')),
+            countOf('partenaires refusés', supabase.from('partners').select('id', head).eq('status', 'REJETE')),
             countOf('utilisateurs', supabase.from('users').select('id', head)),
             countOf('clients', supabase.from('users').select('id', head).eq('role', 'CLIENT')),
             countOf('contrôleurs', supabase.from('users').select('id', head).eq('role', 'CONTROLEUR')),

@@ -19,6 +19,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useServerData } from '@/components/partner/useServerData';
 import { errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { formatDateTime } from '@/lib/format';
+import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
 import { PARTNER_COURIERS_URL, partnerCourierUrl } from '@/lib/orders/partner-endpoints';
 import type { CourierRow, CouriersReply } from './order-types';
 import { CourierCash } from './CourierCash';
@@ -41,7 +42,7 @@ export function CouriersView() {
     const invite = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!/^\s*(\+?221)?\s*7[0-9\s]{8,12}$/.test(phone)) {
-            setPhoneError('Indiquez un numéro de mobile sénégalais (9 chiffres, commençant par 7).');
+            setPhoneError(INVALID_SN_PHONE_MESSAGE);
             return;
         }
         setInviting(true);

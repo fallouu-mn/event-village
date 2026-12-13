@@ -85,7 +85,7 @@ describe('R50 — ventes par canal calculées par le serveur', () => {
     test('statique : SalesTab affiche un tableau « Par origine » à partir de by_channel', () => {
         assert.ok(fs.existsSync(SALES_TAB), `${SALES_TAB} absent`);
         const src = fs.readFileSync(SALES_TAB, 'utf8');
-        assert.match(src, /Par origine/, 'titre « Par origine »');
+        assert.match(src, /Par origine/, 'titre « Par origine » (lot UX-A : origine, glossaire)');
         assert.match(src, /\bby_channel\b/, 'tableau alimenté par by_channel (aucun chiffre calculé dans le navigateur)');
     });
 });

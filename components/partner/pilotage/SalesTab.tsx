@@ -17,7 +17,7 @@ type CategoryRow = PilotageSales['by_category'][number];
 interface ChannelRow { channel: string; label: string; tickets: number; amount: number }
 
 const CHANNEL_COLUMNS: DataColumn<ChannelRow>[] = [
-    { key: 'label', header: 'Canal', hideOnCard: true, render: (r) => <span className="font-semibold">{r.label}</span> },
+    { key: 'label', header: 'Origine', hideOnCard: true, render: (r) => <span className="font-semibold">{r.label}</span> },
     { key: 'tickets', header: 'Billets', align: 'right', render: (r) => formatInteger(r.tickets) },
     { key: 'amount', header: 'Montant', align: 'right', render: (r) => formatFcfa(r.amount) },
 ];

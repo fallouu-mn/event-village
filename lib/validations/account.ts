@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { zodTypeErrors } from '@/lib/validations/zod-messages';
 import { toSenegaleseE164 } from '@/lib/validations/auth';
+import { INVALID_SN_PHONE_MESSAGE } from './phone-message';
 import { TECHNICAL_EMAIL_RE } from '@/lib/notifications/channels';
 
 /** Lot 9 (9.2, contrat 4.3) : corps des routes /api/account/*. Tout identifiant du corps est ignoré : le compte vient de la session. */
@@ -29,9 +30,9 @@ export const AccountProfileSchema = z.object({
 
 /** Numéro sénégalais rendu en +221… */
 const newPhoneSchema = z
-    .string(zodTypeErrors({ required: 'Numéro de téléphone requis.', invalid: 'Numéro de téléphone invalide.' }))
+    .string(zodTypeErrors({ required: 'Numéro de téléphone requis.', invalid: INVALID_SN_PHONE_MESSAGE }))
     .trim()
-    .refine((value) => toSenegaleseE164(value) !== null, 'Numéro de téléphone sénégalais invalide.')
+    .refine((value) => toSenegaleseE164(value) !== null, INVALID_SN_PHONE_MESSAGE)
     .transform((value) => toSenegaleseE164(value) as string);
 
 export const PhoneChangeStartSchema = z.object({ phone: newPhoneSchema });

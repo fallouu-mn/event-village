@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { zodTypeErrors } from '@/lib/validations/zod-messages';
+import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
 import { requireRecentPassword } from '@/lib/auth/password-confirm';
 import { requireActiveSession, requireVerifiedPhone } from '@/lib/auth/session';
 import { normalizeRecipient } from '@/lib/validations/transfer';
@@ -17,7 +18,7 @@ const BodySchema = z.object({
     recipient: z.string(zodTypeErrors({ required: 'Le numéro de téléphone du destinataire est requis.' }))
         .trim()
         .min(3, 'Saisissez le numéro de téléphone du destinataire.')
-        .max(254, 'Numéro de téléphone du destinataire invalide.'),
+        .max(254, INVALID_SN_PHONE_MESSAGE),
 }).strict();
 
 /**
@@ -56,7 +57,7 @@ export async function POST(
     const parsed = BodySchema.safeParse(body);
     if (!parsed.success) {
         return NextResponse.json({
-            error: parsed.error.issues[0]?.message || 'Numéro de téléphone du destinataire invalide.',
+            error: parsed.error.issues[0]?.message || INVALID_SN_PHONE_MESSAGE,
             code: 'INVALID_BODY',
         }, { status: 400 });
     }
@@ -65,7 +66,7 @@ export async function POST(
         return NextResponse.json({ error: 'Le billet se transfère vers un numéro de téléphone.', code: 'RECIPIENT_PHONE_REQUIRED' }, { status: 400 });
     }
     if (!TRANSFER_PHONE.test(target.normalized)) {
-        return NextResponse.json({ error: 'Numéro de téléphone du destinataire invalide.', code: 'INVALID_BODY' }, { status: 400 });
+        return NextResponse.json({ error: INVALID_SN_PHONE_MESSAGE, code: 'INVALID_BODY' }, { status: 400 });
     }
 
     // Lot 9 quater (D1 : AUD-18) : transferts offerts au plus TRANSFER_PER_TICKET_DAY fois par billet (3) et

@@ -31,8 +31,9 @@ describe('Message de validation : prochaines étapes', () => {
         const e = tpl.email!(tpl.sample, CTX);
         assert.match(e.text, /Prochaines étapes/);
         for (const re of STEPS) assert.match(e.text, re);
-        // Run 256 : bouton générique « Ouvrir Event Village » (contrat G4) ; il mène à la fiche de l'événement
-        assert.match(e.html, /Ouvrir Event Village/);
+        // Run 256 : bouton générique (contrat G4) ; lot UX-A (E2) : nommé par le fait, il mène à la fiche de l'événement
+        assert.match(e.html, /Voir mes événements/);
+        assert.doesNotMatch(e.html, />Ouvrir Event Village<\/a>/);
         assert.match(e.html, /\/partner\/events\//);
     });
     test('SMS inchangé, un segment', () => {

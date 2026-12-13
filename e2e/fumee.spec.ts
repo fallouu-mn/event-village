@@ -147,7 +147,7 @@ test('fumée : créer, soumettre, valider, publier, acheter, scanner, piloter', 
             await partner.getByLabel(/heure de fin/i).fill(e.time);
             await partner.getByLabel(/^lieu/i).fill('Esplanade des Parcelles Assainies');
             await partner.getByLabel(/^ville/i).selectOption({ label: 'Dakar' });
-            await partner.getByLabel(/capacité/i).fill('100');
+            await partner.getByLabel(/jauge/i).fill('100'); // lot UX-A : « Jauge » (glossaire)
 
             const posterPage = await partner.context().newPage();
             await posterPage.setViewportSize(POSTER_SIZE);

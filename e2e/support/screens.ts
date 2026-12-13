@@ -1393,10 +1393,10 @@ export const SCREENS: readonly Screen[] = [
         ready: async ({ page }) => { await expect(page.locator('[data-ev-joie-message]')).toHaveText('C’est réservé !', { timeout: 30_000 }); },
     },
     {
-        id: 'mes-billets-recus', titre: 'Mes billets — onglet « Reçus » (transfert entrant à accepter)', role: 'client', needsIds: true,
+        id: 'mes-billets-recus', titre: 'Mes billets — onglet « Billets reçus » (transfert entrant à accepter)', role: 'client', needsIds: true,
         path: () => '/tickets?tab=recus',
         ready: async ({ page }) => {
-            await expect(page.getByRole('tab', { name: /^billets reçus/i })).toHaveAttribute('aria-selected', 'true');
+            await expect(page.getByRole('tab', { name: /^billets reçus/i })).toHaveAttribute('aria-selected', 'true'); // lot UX-A : onglet « Billets reçus »
             await expect(page.getByRole('button', { name: /^accepter le billet$/i }).first()).toBeVisible();
         },
     },
@@ -1824,11 +1824,11 @@ export const SCREENS: readonly Screen[] = [
         },
     },
     {
-        id: 'admin-mes-droits', titre: 'Administration — « Mes droits » d’un ADMIN qui ne gère que les événements (menu filtré à l’ordinateur)',
+        id: 'admin-mes-droits', titre: 'Administration — « Mes permissions » d’un ADMIN qui ne gère que les événements (menu filtré à l’ordinateur)',
         role: 'fumee-superadmin', needsIds: false, path: () => '/admin/mes-droits',
         stubResponses: [F3B_LIMITED_ADMIN_ME, F3B_TODO_LIMITED],
         ready: async ({ page }) => {
-            await expectHeading(page, /^mes droits$/i);
+            await expectHeading(page, /^mes permissions$/i); // lot UX-A : permissions (glossaire)
             await expect(page.getByRole('heading', { name: /^vous pouvez$/i })).toBeVisible();
             await expect(page.getByRole('heading', { name: /^vous ne pouvez pas$/i })).toBeVisible();
         },
@@ -1842,7 +1842,7 @@ export const SCREENS: readonly Screen[] = [
         },
         actions: async ({ page }) => {
             await page.getByRole('button', { name: /^ouvrir le menu$/i }).click();
-            await expect(page.getByRole('link', { name: /^mes droits$/i }).filter({ visible: true }).first()).toBeVisible();
+            await expect(page.getByRole('link', { name: /^mes permissions$/i }).filter({ visible: true }).first()).toBeVisible();
             await expect(page.getByRole('link', { name: /^finance$/i }).filter({ visible: true }), 'Finance masquée sans droit sur l’argent').toHaveCount(0);
         },
     },
@@ -1908,7 +1908,7 @@ export const SCREENS: readonly Screen[] = [
             await dialog.getByRole('radio', { name: /^administrateur/i }).check();
             await dialog.getByLabel(/^motif/i).fill('Rejoint l’équipe Event Village');
             await dialog.getByRole('button', { name: /^passer en administrateur$/i }).click();
-            const rights = anyDialog(page, /^droits de mamadou kébé/i);
+            const rights = anyDialog(page, /^permissions de mamadou kébé/i); // lot UX-A : permissions (glossaire)
             await expect(rights).toBeVisible({ timeout: 30_000 });
             await rights.getByRole('button', { name: /^validation$/i }).click();
             await expect(rights.getByRole('checkbox', { name: /^gérer les événements/i })).toBeChecked();
@@ -2468,7 +2468,7 @@ export const SCREENS: readonly Screen[] = [
                   organizer: 'Saint-Louis Live', gate: null, zone: null, entry_point: null, entries: 0, cash: null },
             ] },
         }],
-        ready: async ({ page }) => { await expectHeading(page, /^historique de mes contrôles$/i); },
+        ready: async ({ page }) => { await expectHeading(page, /^mes événements$/i); }, // lot UX-A : Mes événements (glossaire)
     },
     {
         id: 'admin-campagnes', titre: 'Administration — campagnes de communication', role: 'admin', needsIds: true, path: () => '/admin/communications',
@@ -2639,7 +2639,7 @@ export const SCREENS: readonly Screen[] = [
         id: 'mes-billets-recus-refuser', titre: 'Mes billets — Reçus : confirmation « Refuser » d’un transfert entrant', role: 'client', needsIds: true,
         path: () => '/tickets?tab=recus',
         ready: async ({ page }) => {
-            await expect(page.getByRole('tab', { name: /^billets reçus/i })).toHaveAttribute('aria-selected', 'true');
+            await expect(page.getByRole('tab', { name: /^billets reçus/i })).toHaveAttribute('aria-selected', 'true'); // lot UX-A : onglet « Billets reçus »
             await expect(page.getByRole('button', { name: /^accepter le billet$/i }).first()).toBeVisible();
         },
         actions: async ({ page }) => {

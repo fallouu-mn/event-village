@@ -964,7 +964,7 @@ export class PartnerDashboardService {
         stream += `50 ${infoY + 26} Td\n(${pdfText(`Date : ${data.event.startDate} à ${data.event.startTime} -- Lieu : ${data.event.venue}, ${data.event.city}`)}) Tj\nET\n`;
 
         stream += 'BT\n/F1 8.5 Tf\n0.45 0.52 0.60 rg\n';
-        stream += `50 ${infoY + 12} Td\n(${pdfText(`Statut : ${eventStatusLabel(data.event.status)} -- Capacité mise en vente : ${data.event.capacity} places`)}) Tj\nET\n`;
+        stream += `50 ${infoY + 12} Td\n(${pdfText(`Statut : ${eventStatusLabel(data.event.status)} -- Quantités mises en vente : ${data.event.capacity} places`)}) Tj\nET\n`;
 
         // Colonne 2 : Organisateur / Partenaire
         stream += `BT\n/F2 10 Tf\n${PDF_PRIMARY} rg\n`;
@@ -989,7 +989,7 @@ export class PartnerDashboardService {
         const rows: Array<[string, string]> = [
             ['Billets vendus (hors invitations)', pdfCount(tickets.sold)],
             ['Invitations', pdfCount(tickets.invitations)],
-            ['Capacité mise en vente', pdfCount(tickets.capacity)],
+            ['Quantités mises en vente', pdfCount(tickets.capacity)],
             ['Entrées (dont guichet)', pdfLabel(`${tickets.entries.toLocaleString('fr-FR')} (${tickets.counterEntries.toLocaleString('fr-FR')})`)],
             ['Refus au contrôle', pdfCount(tickets.refused)],
             ['Absents (billets valides jamais scannés)', pdfCount(tickets.absents)],

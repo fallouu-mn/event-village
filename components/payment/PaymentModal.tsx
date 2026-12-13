@@ -31,6 +31,7 @@ import { cn } from '@/components/ui/cn';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { formatFcfa, formatTime } from '@/lib/format';
 import { normalizePayerPhone } from '@/lib/payments/payer-phone';
+import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
 import { readPaymentPreference, savePaymentPreference } from '@/lib/device/device-prefs';
 import {
   formatDelay,
@@ -337,7 +338,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
       ? phoneInput.trim() === ''
         ? 'Le numéro du payeur est obligatoire.'
         : !payerPhone
-        ? 'Numéro invalide : mobile sénégalais de 9 chiffres commençant par 70, 75, 76, 77 ou 78.'
+        ? INVALID_SN_PHONE_MESSAGE
         : null
       : null);
   const phoneHelp = phonePrefilled

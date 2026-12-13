@@ -215,11 +215,11 @@ function plural(n: number, one: string, many: string): string {
 /** Texte du verrou de prix : « Prix verrouillé : 12 billets vendus ». */
 export function priceLockText(d: CategoryDraft): string {
     // Billets émis puis remboursés ou annulés, ou offerts : plus aucun compté, le verrou reste (serveur).
-    if (!countedSales(d)) return 'Prix verrouillé : des billets ont déjà été émis pour cette catégorie. Créez une autre catégorie pour un nouveau prix.';
+    if (!countedSales(d)) return 'Prix verrouillé : des billets ont déjà été émis pour cette catégorie. Créez une autre catégorie pour une nouvelle catégorie.';
     const parts: string[] = [];
     if (d.sold > 0) parts.push(plural(d.sold, 'billet vendu', 'billets vendus'));
     if (d.held > 0) parts.push(plural(d.held, 'billet en cours de paiement', 'billets en cours de paiement'));
-    return `Prix verrouillé : ${parts.join(', ')}. Créez une autre catégorie pour un nouveau prix.`;
+    return `Prix verrouillé : ${parts.join(', ')}. Créez une autre catégorie pour une nouvelle catégorie.`;
 }
 
 // ── Champs d'une catégorie ─────────────────────────────────────────────────

@@ -585,7 +585,7 @@ const FIELD_LABELS: Record<string, string> = {
     end_time: 'Heure de fin',
     location: 'Lieu',
     city: 'Ville',
-    capacity: 'Capacité',
+    capacity: 'Jauge',
     latitude: 'Latitude',
     longitude: 'Longitude',
     program: 'Programme',
@@ -1703,7 +1703,7 @@ export function EventForm(props: EventFormProps) {
 
                         <TextInput
                             id="ev-capacity"
-                            label="Capacité totale (jauge)"
+                            label="Jauge"
                             type="number"
                             inputMode="numeric"
                             min={1}

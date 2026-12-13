@@ -196,7 +196,7 @@ describe('9t.10 (R95) : prix et canaux changés après validation', () => {
         assert.deepEqual([first[0].template_data.sale_online, first[0].template_data.sale_counter], [true, false], JSON.stringify(first[0].template_data));
         assert.deepEqual(await deliveredInApp(first, reader.userId, ev.title), [{
             title: 'Événement modifié après validation',
-            content: `« ${ev.title} » de ${company} : canaux de vente de « ${VIP} » changés (en ligne seulement) après validation. Vérifiez la fiche.`,
+            content: `« ${ev.title} » de ${company} : vente de « ${VIP} » changée (en ligne seulement) après validation. Vérifiez la fiche.`, // lot UX-A : vente, pas canaux
         }], 'contenu exact (partie CHANNELS)');
 
         await patchOk(ev.eventId, cat, { price: 12_000, sale_online: false }, 'prix et vente en ligne ensemble');

@@ -295,6 +295,12 @@ export function ProfileForm({ profile }: { profile: UserProfile }) {
             <span className="break-all">{emailState.address}</span> : ouvrez le lien reçu par email pour la vérifier. En attendant, connectez-vous avec votre numéro.
           </StatusBanner>
         )}
+        {/* Lot UX-A (E3) : compte sans adresse réelle (inscrit par téléphone) — aucun email ne part, il faut le dire ici. */}
+        {!emailState.address && (
+          <StatusBanner tone="warning" icon={<MailWarning size={20} aria-hidden="true" />} title="E-mail non vérifié">
+            Aucune adresse email vérifiée sur votre compte : les emails Event Village ne partent pas. Indiquez votre adresse ci-dessus, enregistrez, puis ouvrez le lien reçu pour la vérifier. En attendant, connectez-vous avec votre numéro.
+          </StatusBanner>
+        )}
         {emailFeedback && (
           <StatusBanner tone={emailFeedback.tone} announce={emailFeedback.tone === 'danger' ? 'alert' : 'status'} title={emailFeedback.text} />
         )}

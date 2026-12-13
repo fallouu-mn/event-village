@@ -221,12 +221,12 @@ describe('UX-B — contrôleur et livreur', () => {
         assert.match(read('components/scan/CameraQrScanner.tsx'), /min-h-11 items-center gap-2 rounded-2xl border border-input bg-scan-tech-bg/, 'torche à 44 px (déjà conforme)');
     });
 
-    test('profil contrôleur : « Historique de mes contrôles » et porte/zone courante', () => {
+    test('profil contrôleur : lien « Mes événements » (UX-A) et porte/zone courante', () => {
         const profile = read('app/controller/profile/page.tsx');
-        assert.match(profile, /Historique de mes contrôles/);
+        assert.match(profile, />\s*Mes événements\s*</, 'libellé du glossaire (lot UX-A)');
         assert.doesNotMatch(profile, />\s*Mes soirées\s*</, '« soirée » a disparu du lien');
         assert.match(profile, /gateLabels\[a\.id\]/, 'porte/zone affichée par affectation');
-        assert.match(read('app/profile/soirees/page.tsx'), /Historique de mes contrôles/, 'titre de destination cohérent');
+        assert.match(read('app/profile/soirees/page.tsx'), /title="Mes événements"/, 'titre de destination cohérent (lot UX-A)');
     });
 
     test('invitation livreur : date d’invitation dite et confirmation avant de refuser', () => {
@@ -300,7 +300,7 @@ describe('UX-B — transversal', () => {
 
     test('accueil : phrases de confiance visibles aussi sur mobile, « catégorie » au lieu de « type de places »', () => {
         const home = read('app/page.tsx');
-        assert.match(home, /la catégorie de billets/);
+        assert.match(home, /choisissez une catégorie et le nombre de billets/, 'formulation UX-A');
         assert.doesNotMatch(home, /hidden text-sm leading-snug text-muted-foreground sm:block/, 'phrase de confiance plus masquée sur mobile');
     });
 
@@ -328,7 +328,7 @@ describe('UX-B — transversal', () => {
         assert.match(signals, /label: 'Refusés'/);
         assert.match(signals, /Signalement refusé\./);
         assert.match(signals, /signalées par les clients/);
-        assert.match(read('app/admin/events/[id]/page.tsx'), /header: 'Quantités mises en vente'/);
+        assert.match(read('app/admin/events/[id]/page.tsx'), /header: 'Quantité mise en vente'/);
         assert.doesNotMatch(read('lib/admin/support-money.ts'), /\(FCFA\)/, 'exports en F CFA');
         assert.match(read('components/partner/pilotage/SalesTab.tsx'), /title="Par origine"/);
         assert.match(read('components/partner/pilotage/InvitationsTab.tsx'), /INVALID_SN_PHONE_MESSAGE/, 'numéro d’invitation : texte unique');

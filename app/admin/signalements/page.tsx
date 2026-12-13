@@ -17,7 +17,7 @@ import { REPORT_REASON_LABEL, REPORT_TARGET_LABEL, type ReportReason, type Repor
 /**
  * Lot « Légal A » (G28) — file des signalements de contenus. Chaque administrateur voit les sortes de fiches qu'il modère
  * (événements : events.write ; salles et établissements : halls.validate ; plats : partners.validate ; le
- * super-administrateur : tout). La suite donnée (« Traité » : contenu retiré ou corrigé ; « Rejeté ») est motivée.
+ * super-administrateur : tout). La suite donnée (« Traité » : contenu retiré ou corrigé ; « Refusé ») est motivée.
  */
 
 interface Report {

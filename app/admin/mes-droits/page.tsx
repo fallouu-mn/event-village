@@ -49,25 +49,25 @@ export default function MyRightsPage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 pb-16">
       <PageHeader
-        title="Mes droits"
-        description="Voici ce que votre compte peut faire. Pour un droit de plus, demandez-le au super-administrateur."
+        title="Mes permissions"
+        description="Voici ce que votre compte peut faire. Pour une permission de plus, demandez-la au super-administrateur."
         back={{ href: '/admin/dashboard', label: 'Accueil' }}
       />
 
       {isLoading ? (
-        <div role="status" aria-busy="true" aria-label="Chargement de vos droits" className="flex flex-col gap-3">
+        <div role="status" aria-busy="true" aria-label="Chargement de vos permissions" className="flex flex-col gap-3">
           <Skeleton className="h-24 rounded-xl" />
           <Skeleton className="h-48 rounded-xl" />
         </div>
       ) : isSuperadmin ? (
         <StatusBanner tone="info" icon={<KeyRound size={20} aria-hidden="true" />} title="Super-administrateur">
-          Vous avez tous les droits, dont les réglages de la plateforme, le journal d’audit et la création des administrateurs.
+          Vous avez toutes les permissions, dont les réglages de la plateforme, le journal d’audit et la création des administrateurs.
         </StatusBanner>
       ) : (
         <>
           {granted.length === 0 && (
-            <StatusBanner tone="warning" icon={<KeyRound size={20} aria-hidden="true" />} title="Aucun droit pour le moment">
-              Vous n’avez encore aucun droit : demandez-les au super-administrateur.
+            <StatusBanner tone="warning" icon={<KeyRound size={20} aria-hidden="true" />} title="Aucune permission pour le moment">
+              Vous n’avez encore aucune permission : demandez-la au super-administrateur.
             </StatusBanner>
           )}
           <RightsList title="Vous pouvez" items={granted} granted />

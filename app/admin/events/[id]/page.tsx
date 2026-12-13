@@ -538,7 +538,7 @@ export default function AdminEventSheetPage() {
       ),
     },
     { key: 'price', header: 'Prix', align: 'right', render: (c) => <span className="whitespace-nowrap tabular-nums">{amount(c.price) === 0 ? 'Gratuit' : formatFcfa(amount(c.price))}</span> },
-    { key: 'quota', header: 'Quantités mises en vente', align: 'right', render: (c) => <span className="tabular-nums">{formatInteger(c.total_quantity)}</span> },
+    { key: 'quota', header: 'Quantité mise en vente', align: 'right', render: (c) => <span className="tabular-nums">{formatInteger(c.total_quantity)}</span> },
     {
       key: 'sale',
       header: 'Période de vente',

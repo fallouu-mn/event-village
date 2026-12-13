@@ -177,7 +177,7 @@ describe('9b.30 R12 : SMS indispensable aux numéros sans compte (invitation non
 
         await flushNotifications({ eventIds: [ev.eventId] });
         assert.deepEqual(smsTo(phone, mark).map((m) => m.message),
-            [`Event Village : ${ev.title} du ${date} est annulé. Le billet qui vous était destiné n'est plus valable.`],
+            [`Event Village : ${ev.title} du ${date} est annulé. Ce billet n'est plus valable.`], // lot UX-A (§4.2)
             'un SMS remis au numéro, texte exact (11.2 M2, numéro seul, sans lien)');
     });
 

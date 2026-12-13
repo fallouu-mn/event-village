@@ -47,7 +47,7 @@ export default function EveningsPage() {
       <div className="mx-auto max-w-lg pb-24 pt-6 lg:pb-12">
         <EmptyState
           icon={<LogIn size={28} />}
-          title="Connectez-vous pour voir vos soirées"
+          title="Connectez-vous pour voir vos événements"
           description="L’historique des événements que vous avez contrôlés est lié à votre compte."
           actionLabel="Se connecter"
           actionHref="/login?redirect=%2Fprofile%2Fsoirees"
@@ -58,7 +58,7 @@ export default function EveningsPage() {
 
   const header = (
     <PageHeader
-      title="Historique de mes contrôles"
+      title="Mes événements"
       description="Les événements passés que vous avez contrôlés : vos entrées et votre caisse."
       back={{ href: '/profile', label: 'Mon profil' }}
     />
@@ -68,7 +68,7 @@ export default function EveningsPage() {
     return (
       <div className="mx-auto max-w-2xl pb-24 lg:pb-12">
         {header}
-        <ErrorState title="Votre historique n’a pas pu être chargé" description={error} onRetry={() => void reload()} isRetrying={refreshing || loading} />
+        <ErrorState title="Vos événements n’ont pas pu être chargés" description={error} onRetry={() => void reload()} isRetrying={refreshing || loading} />
       </div>
     );
   }
@@ -82,13 +82,13 @@ export default function EveningsPage() {
       {data.items.length === 0 ? (
         <EmptyState
           icon={<CalendarCheck size={28} />}
-          title="Aucune soirée pour le moment"
+          title="Aucun événement pour le moment"
           description="Après un événement où vous avez contrôlé les billets, vos entrées et votre caisse apparaissent ici."
           actionLabel="Mes billets"
           actionHref="/tickets"
         />
       ) : (
-        <ul className="space-y-3" aria-label="Vos soirées passées">
+        <ul className="space-y-3" aria-label="Vos événements passés">
           {data.items.map((e) => (
             <li key={e.event_id} className="space-y-3 rounded-2xl border border-border bg-card p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">

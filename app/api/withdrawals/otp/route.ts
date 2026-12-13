@@ -21,7 +21,7 @@ const BodySchema = z.object({
     account: z.enum(['ORGANISATEUR', 'PARRAINAGE'], { error: 'Compte inconnu (ORGANISATEUR ou PARRAINAGE).' }),
     // Lot 9 bis (R62, B27) : le montant est exigé, le devis passe avant le code
     amount: z.number(zodTypeErrors({ required: 'Indiquez le montant du retrait.', invalid: 'Indiquez le montant du retrait.' }))
-        .int('Montant entier en FCFA attendu.').positive('Indiquez le montant du retrait.'),
+        .int('Montant entier en F CFA attendu.').positive('Indiquez le montant du retrait.'),
 });
 
 /** Refus du devis (withdrawal_quote, même règle que withdrawal_request) : statut HTTP du contrat 4.1. */

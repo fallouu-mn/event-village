@@ -7,6 +7,7 @@ import { requireActiveSession, serverIsPartner } from '@/lib/auth/session';
 import { rpcWithRetry } from '@/lib/payments/rpc';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { PartnerActivityTypes, toSenegaleseE164 } from '@/lib/validations/auth';
+import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
 
 export const dynamic = 'force-dynamic';
 
@@ -167,7 +168,7 @@ export async function PATCH(request: NextRequest) {
         if (input.phone === null) update.phone = null;
         else {
             const e164 = toSenegaleseE164(input.phone);
-            if (!e164) return invalidField('phone', 'numéro mobile sénégalais attendu (par exemple 77 123 45 67).');
+            if (!e164) return invalidField('phone', INVALID_SN_PHONE_MESSAGE);
             update.phone = e164;
         }
     }
