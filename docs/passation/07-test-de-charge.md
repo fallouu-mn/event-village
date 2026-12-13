@@ -81,18 +81,23 @@ une campagne confirmée (SMS). Elle **refuse toute base non locale** sans `EV_LO
 
 ## Résultats
 
-Run de référence du lot « Préparation de la production » (workflow `charge`, run 5,
-13/12/2026, pile locale jetable sur runner CI partagé — ordres de grandeur) :
+Run de référence du lot « Préparation de la production » (workflow `charge`, run 11,
+13/12/2026, pile locale jetable sur runner CI partagé — ordres de grandeur, variance
+notable d'un run à l'autre) :
 
-- **(a)** 900 requêtes, 0 erreur 5xx ; médiane 1 057 ms, p95 2 696 ms (accueil 996/2 696 ms,
-  Explorer 1 306/3 500 ms, fiche 593/2 692 ms).
+- **(a)** 900 requêtes, 0 erreur 5xx ; médiane 109 ms, p95 2 813 ms (run 5 : 1 057/2 696 ms).
 - **(b)** 200 achats simultanés pour 50 places : 50 créés, 50 confirmés au faux SamirPay,
   150 refus `INSUFFICIENT_STOCK`, **survente 0, doubles confirmations 0**, 0 erreur ;
-  checkout médiane 2 141 ms, p95 3 201 ms.
+  checkout médiane 1 749 ms, p95 2 617 ms.
 - **(c)** 500 scans (10 contrôleurs × 5/s × 10 s) : 500 valides, 0 limité ;
-  médiane 144 ms, p95 171 ms.
-- **(d)** voir le rapport du lot (`docs/prepa-prod-rapport.md`) : la campagne ne part
-  qu'entre 9 h et 20 h (heure de Dakar), la graine et le run doivent tomber dans cette fenêtre.
+  médiane 105 ms, p95 124 ms. (Au run 4, quota hérité de 30/10 s : 40 scans refusés.)
+- **(d)** campagne lancée pendant (b) : 5 005 SMS gelés (5 000 destinataires de graine
+  + comptes de fixture consentants), 5 166 envois en 6 passages de dispatch (17,8 s),
+  0 échec. Deux conditions de produit à connaître : la campagne ne part qu'entre 9 h et
+  20 h (heure de Dakar, revérifié à chaque envoi), et la cadence de mise en file par
+  défaut (100/min) comme le budget mensuel par défaut (50 000 F, soit 2 500 SMS à 20 F)
+  bornent une vraie campagne de 5 000 — la graine relève ces deux réglages pour mesurer
+  le débit, pas l'attente.
 
 Les latences CI incluent un runner partagé et une Supabase locale : elles servent à trouver
 verrous et erreurs, pas à fixer les seuils de préproduction (section « Seuils visés »).
