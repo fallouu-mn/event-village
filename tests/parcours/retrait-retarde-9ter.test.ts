@@ -115,8 +115,8 @@ describe('9t.13 (0.9) : badge « Retardé » d\'un retrait', () => {
             assert.match(src, /const\s+WITHDRAWAL_DELAYED\b[^=]*=\s*\{\s*label\s*:\s*'Retardé'/, `${rel} : badge « Retardé »`);
             assert.match(src, /const\s+WITHDRAWAL_DELAYED_TEXT\s*=\s*'Retardé : l’équipe Event Village s’en occupe\.'/, `${rel} : phrase du retard`);
             assert.match(src, /\bw\.delayed\s*\?\s*WITHDRAWAL_DELAYED\b/, `${rel} : badge choisi sous w.delayed`);
-            // Lot UX-B : aux finances la phrase continue (« …rien à faire… » + lien d’aide) — le début exact est épinglé, pas la fin.
-            assert.match(src, /\{\s*w\.delayed\s*&&\s*<p\b[^>]*>\s*(?:\{\s*WITHDRAWAL_DELAYED_TEXT\s*\}|\(?\s*<>\s*\{WITHDRAWAL_DELAYED_TEXT\})/, `${rel} : phrase rendue sous w.delayed`);
+            // Lot UX-B : aux finances la phrase continue (« …rien à faire… » + lien d’aide), parenthésée — le début exact est épinglé, pas la fin.
+            assert.match(src, /\{\s*w\.delayed\s*&&\s*\(?\s*<p\b[^>]*>\s*\{?\s*WITHDRAWAL_DELAYED_TEXT/, `${rel} : phrase rendue sous w.delayed`);
         }
     });
 });

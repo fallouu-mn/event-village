@@ -84,7 +84,8 @@ async function openPayment(page: Page, eventId: string, payer: string): Promise<
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     const bar = dialog.getByTestId('glisser-payer');
-    const handle = bar.getByRole('button');
+    // Lot UX-B : la barre contient aussi le bouton de secours « Confirmer le paiement » — la poignée est le bouton « Payer … ».
+    const handle = bar.getByRole('button', { name: /^payer\b/i });
     await expect(handle).toBeVisible();
     await dialog.getByLabel(/numéro/i).fill(payer);
     return { dialog, bar, handle };
