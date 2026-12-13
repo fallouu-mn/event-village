@@ -27,6 +27,9 @@ let restoreTables: () => Promise<void>;
 let owner: TestPartner;
 let client: Buyer;
 let autre: Buyer;
+/** Lot UX-B (correctif d'isolation) : commandes fixtures créées par cette suite, supprimées à la fin — sinon elles
+ *  faussent l'invariant global (o1/o2) des suites suivantes du même lot, dont le rejouable lot 12a. */
+const fixtureOrderIds: string[] = [];
 
 before(async () => {
     restoreHalls = await openHallsService();
@@ -37,6 +40,10 @@ before(async () => {
 });
 
 after(async () => {
+    if (fixtureOrderIds.length > 0) {
+        const { error } = await service.from('orders').delete().in('id', fixtureOrderIds);
+        if (error) console.warn('[lfin-avis] commandes fixtures non supprimées :', error.message);
+    }
     await restoreTables();
     await restoreHalls();
 });
@@ -101,6 +108,7 @@ async function orderFixture(state: 'REMISE' | 'EN_PREPARATION'): Promise<{ venue
              RETURNING id`,
             [`CMD-LFIN-${randomUUID().slice(0, 8)}`, client.userId, owner.partnerId, venueId, state]);
         await c.commit();
+        fixtureOrderIds.push(String(rows[0].id));
         return { venueId, orderId: String(rows[0].id) };
     } finally {
         await c.close();
