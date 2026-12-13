@@ -195,7 +195,7 @@ export interface ResponsiveCheckResult {
 }
 
 /** Contrôles d'une largeur (page déjà chargée et stable). */
-export async function runResponsiveChecks(page: Page, opts: { width: number; phone: boolean }): Promise<ResponsiveCheckResult> {
+export async function runResponsiveChecks(page: Page, opts: { width: number; phone: boolean; references?: readonly RegExp[] }): Promise<ResponsiveCheckResult> {
     await page.evaluate('window.__name = window.__name || function (f) { return f; };');
     // Sections hors écran en content-visibility: auto (accueil, design 1b) : sans mise en page réelle, leurs textes
     // donnaient de faux chevauchements (run 434). Rendu forcé le temps du contrôle, puis deux images d'affichage.
@@ -212,7 +212,7 @@ export async function runResponsiveChecks(page: Page, opts: { width: number; pho
     if (layout.truncated.length > 0) blocking.push(`${at} : texte tronqué sans le texte entier : ${layout.truncated.join(' ; ')}`);
     if (layout.overlaps.length > 0) blocking.push(`${at} : textes qui se chevauchent : ${layout.overlaps.join(' ; ')}`);
     if (layout.tables.length > 0) blocking.push(`${at} : tableau sur téléphone (cartes attendues) : ${layout.tables.join(' ; ')}`);
-    const common = await runPageChecks(page, { mobile: false, axe: false });
+    const common = await runPageChecks(page, { mobile: false, axe: false, references: opts.references });
     blocking.push(...common.blocking.map((b) => `${at} : ${b}`));
     return { blocking, warnings: common.warnings.map((w) => `${at} : ${w}`), layout };
 }

@@ -879,11 +879,11 @@ describe('6.4 — page « Préférences de notification » (H4)', () => {
 // ── 6.7 — transferts reçus, vers un numéro seulement (B5, amendement 2) ─────
 
 describe('6.7 — Mes billets « Reçus », vérification du numéro, transfert vers un numéro (B5, amendement 2)', () => {
-    test('app/tickets/page.tsx : onglet « Reçus » (?tab=recus) qui rend IncomingTransfers, lecture de /api/tickets/transfers/incoming', () => {
+    test('app/tickets/page.tsx : onglet « Billets reçus » (?tab=recus) qui rend IncomingTransfers, lecture de /api/tickets/transfers/incoming', () => {
         const faults: string[] = [];
         const code = codeOf(TICKETS_PAGE);
         if (!/["']recus["']/.test(code)) faults.push('onglet d\'identifiant « recus » absent');
-        if (!hasText(TICKETS_PAGE, 'Reçus')) faults.push('libellé « Reçus » absent');
+        if (!hasText(TICKETS_PAGE, 'Billets reçus')) faults.push('libellé « Billets reçus » absent');
         if (!importsName(TICKETS_PAGE, 'IncomingTransfers', /^@\/components\/tickets\/IncomingTransfers$/) || jsxTags(TICKETS_PAGE, 'IncomingTransfers').length === 0) faults.push('IncomingTransfers non rendu');
         const incomingRead = [TICKETS_PAGE, INCOMING].filter(isFile).some((f) => /\/api\/tickets\/transfers\/incoming/.test(codeOf(f)));
         if (!incomingRead) faults.push('aucune lecture de /api/tickets/transfers/incoming');

@@ -860,8 +860,8 @@ test('acte 6 [partenaire] : pilotage, rapport de clôture, export, retrait, remb
         await expect(kpi(partner.getByRole('tabpanel'), /^caisses clôturées/i)).toContainText(/(^|\D)1(\D|$)/);
         // Lot 9 bis (R50, B66) : ventes par canal comptées par le serveur ; au guichet, le billet « Sur place » de l'acte 5
         await openTab(partner, /^ventes/i);
-        await expect(partner.getByRole('heading', { name: /^par canal$/i }), 'section « Par canal »').toBeVisible();
-        const counter = partner.getByRole('table', { name: /^ventes par canal$/i }).getByRole('row').filter({ hasText: /^\s*au guichet/i });
+        await expect(partner.getByRole('heading', { name: /^par origine$/i }), 'section « Par origine »').toBeVisible();
+        const counter = partner.getByRole('table', { name: /^ventes par origine$/i }).getByRole('row').filter({ hasText: /^\s*au guichet/i });
         await expect(counter, 'ligne « Au guichet » : 1 billet, 5 000 F CFA').toContainText(/au guichet\s+1\s+5\s000\sF\sCFA/i, { useInnerText: true });
     });
 

@@ -826,7 +826,8 @@ function delayedWithdrawalBalance(account: 'ORGANISATEUR' | 'PARRAINAGE'): Recor
 /** Badge « Retardé » et phrase des deux écrans de retraits (0.9). */
 async function delayedWithdrawalReady(page: Page): Promise<void> {
     await expect(page.getByText('Retardé', { exact: true }).filter({ visible: true }).first(), 'badge « Retardé » (delayed servi par le serveur)').toBeVisible();
-    const phrase = page.getByText('Retardé : l’équipe Event Village s’en occupe.', { exact: true }).filter({ visible: true }).first();
+    // Lot UX-B : aux finances, la phrase continue (« Vous n’avez rien à faire… » + lien d’aide) — début de phrase épinglé.
+    const phrase = page.getByText(/Retardé : l’équipe Event Village s’en occupe\./).filter({ visible: true }).first();
     await expect(phrase).toBeVisible();
     // Design 1c (E-03, N-02) + lot UX-B : un retrait retardé n'est jamais dit « Versé » ni « envoyé » ; son montant est « Montant que vous recevrez : … »
     await expect(page.getByText(/^Montant que vous recevrez : 5\s940\sF\sCFA · frais : 60\sF\sCFA$/).filter({ visible: true }).first(), 'retrait retardé : « Montant que vous recevrez »').toBeVisible();
@@ -2336,6 +2337,8 @@ export const SCREENS: readonly Screen[] = [
     },
     {
         id: 'paiement-attente', titre: 'Paiement — en attente de validation chez l’opérateur', role: 'client', needsIds: true,
+        // Lot UX-B : la référence de paiement entière est affichée copiable — référence légitime, pas une valeur technique.
+        references: [/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/],
         path: (i) => `/paiement/${ids(i).payments.pending}`,
         ready: async ({ page }) => {
             await expect(page.locator('#payment-status-title')).toBeVisible({ timeout: 30_000 });
@@ -2343,6 +2346,7 @@ export const SCREENS: readonly Screen[] = [
     },
     {
         id: 'paiement-succes', titre: 'Paiement — confirmé (billets émis, redirection annulable)', role: 'client', needsIds: true,
+        references: [/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/],
         path: (i) => `/paiement/${ids(i).payments.success}`, slowTimers: { minDelayMs: 1000, factor: 100 },
         ready: async ({ page }) => {
             await expect(page.locator('#payment-status-title')).toHaveText(/paiement confirmé/i, { timeout: 30_000 });
@@ -2358,6 +2362,7 @@ export const SCREENS: readonly Screen[] = [
     // réglage et prouve qu'il n'y a alors aucun confetti, seulement le message.
     {
         id: 'paiement-succes-joie', titre: 'Paiement — confirmé sous les yeux : explosion de joie (« C’est réservé ! »)', role: 'client', needsIds: true,
+        references: [/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/],
         path: (i) => `/paiement/${ids(i).payments.success}`, slowTimers: { minDelayMs: 1000, factor: 100 },
         beforeLoad: async ({ page, context }) => {
             await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -2381,6 +2386,7 @@ export const SCREENS: readonly Screen[] = [
     },
     {
         id: 'paiement-succes-joie-reduit', titre: 'Paiement — confirmé sous les yeux, « réduire les animations » : message seul, aucun confetti', role: 'client', needsIds: true,
+        references: [/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/],
         path: (i) => `/paiement/${ids(i).payments.success}`, slowTimers: { minDelayMs: 1000, factor: 100 },
         beforeLoad: async ({ context }) => { await context.addInitScript(setJoyRelay); },
         ready: async ({ page }) => {
@@ -2391,6 +2397,7 @@ export const SCREENS: readonly Screen[] = [
     },
     {
         id: 'paiement-echec', titre: 'Paiement — refusé (Réessayer le paiement)', role: 'client', needsIds: true,
+        references: [/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/],
         path: (i) => `/paiement/${ids(i).payments.failed}`,
         ready: async ({ page }) => {
             await expect(page.locator('#payment-status-title')).toHaveText(/n.a pas abouti/i, { timeout: 30_000 });
@@ -2447,7 +2454,7 @@ export const SCREENS: readonly Screen[] = [
     {
         // Finition 1 (complément 13) : historique des soirées du contrôleur, depuis son profil (réponse imposée : trois
         // soirées types, caisse clôturée, écart en attente, événement annulé sans caisse)
-        id: 'controleur-soirees', titre: 'Mes soirées du contrôleur (entrées et caisse, lecture seule)', role: 'controleur', needsIds: true,
+        id: 'controleur-soirees', titre: 'Historique des contrôles du contrôleur (entrées et caisse, lecture seule)', role: 'controleur', needsIds: true,
         path: () => '/profile/soirees',
         stubResponses: [{
             url: /\/api\/account\/evenings(\?|$)/, method: 'GET', status: 200, body: { items: [
@@ -2461,7 +2468,7 @@ export const SCREENS: readonly Screen[] = [
                   organizer: 'Saint-Louis Live', gate: null, zone: null, entry_point: null, entries: 0, cash: null },
             ] },
         }],
-        ready: async ({ page }) => { await expectHeading(page, /^mes soirées$/i); },
+        ready: async ({ page }) => { await expectHeading(page, /^historique de mes contrôles$/i); },
     },
     {
         id: 'admin-campagnes', titre: 'Administration — campagnes de communication', role: 'admin', needsIds: true, path: () => '/admin/communications',
