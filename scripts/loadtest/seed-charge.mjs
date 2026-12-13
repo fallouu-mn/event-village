@@ -218,13 +218,18 @@ try {
         if (senderRes.rowCount === 1) {
             const sessionId = randomUUID();
             const deviceKey = `ses:${sessionId}`;
-            for (const table of ['admin_devices', 'admin_session_activity', 'admin_session_codes']) {
+            for (const table of ['admin_devices', 'admin_session_activity', 'admin_session_codes', 'password_confirmations']) {
                 const present = await client.query('SELECT to_regclass($1) IS NOT NULL AS ok', [`public.${table}`]);
                 if (!present.rows[0].ok) continue;
                 if (table === 'admin_devices') {
                     await client.query(
                         'INSERT INTO public.admin_devices (user_id, device_key, sms_verified_at) VALUES ($1, $2, now()) ON CONFLICT (user_id, device_key) DO UPDATE SET sms_verified_at = EXCLUDED.sms_verified_at',
                         [adminId, deviceKey],
+                    );
+                } else if (table === 'password_confirmations') {
+                    await client.query(
+                        'INSERT INTO public.password_confirmations (session_id, user_id, confirmed_at) VALUES ($1, $2, now()) ON CONFLICT (session_id) DO UPDATE SET confirmed_at = now(), user_id = EXCLUDED.user_id',
+                        [sessionId, adminId],
                     );
                 } else if (table === 'admin_session_activity') {
                     await client.query(
