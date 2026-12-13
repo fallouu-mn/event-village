@@ -40,7 +40,7 @@ export type MTargetSendResult = SmsSendResult & {
 };
 
 /** Objet d'un code à usage unique : fixe le texte (réinitialisation) et le type du journal. */
-export type OtpSmsPurpose = 'LOGIN' | 'REGISTER' | 'PASSWORD_RESET' | 'WITHDRAWAL' | 'PHONE_CHANGE' | 'AUTH_HOOK' | 'ADMIN_PHONE_CHANGE';
+export type OtpSmsPurpose = 'LOGIN' | 'REGISTER' | 'PASSWORD_RESET' | 'WITHDRAWAL' | 'PHONE_CHANGE' | 'AUTH_HOOK' | 'ADMIN_PHONE_CHANGE' | 'ACCOUNT_DELETION';
 
 const OTP_TYPE_BY_PURPOSE: Readonly<Record<OtpSmsPurpose, SyncSmsType>> = {
     LOGIN: 'OTP_LOGIN',
@@ -51,6 +51,8 @@ const OTP_TYPE_BY_PURPOSE: Readonly<Record<OtpSmsPurpose, SyncSmsType>> = {
     AUTH_HOOK: 'OTP_AUTH_HOOK',
     // Finition 3d (point 2a) : code au nouveau numéro d'un administrateur, à dicter au Superadmin
     ADMIN_PHONE_CHANGE: 'OTP_ADMIN_PHONE',
+    // Lot 13g-1 : code de suppression du compte, au numéro du compte.
+    ACCOUNT_DELETION: 'OTP_ACCOUNT_DELETION',
 };
 
 /** Contexte d'un envoi synchrone : garde (SmsContext), objet du code, journal sans code. */

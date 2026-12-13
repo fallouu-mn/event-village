@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
     }
 
     const { data, error } = await getServiceRoleClient().rpc('admin_todo', {
-        p: { lines: allowed, simulated: isSimulationRun(), unconfirmed_hours: UNCONFIRMED_PAYMENT_WINDOW_HOURS },
+        p: { lines: allowed, permissions: auth.permissions ?? [], simulated: isSimulationRun(), unconfirmed_hours: UNCONFIRMED_PAYMENT_WINDOW_HOURS },
     });
     if (error) console.error('[GET /api/admin/todo] lecture impossible :', error.message);
     const reply = (error ? null : data) as { ok?: boolean; computed_at?: string; lines?: Record<string, Record<string, unknown>> } | null;

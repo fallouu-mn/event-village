@@ -371,11 +371,17 @@ export class AdminService {
         return { error: null };
     }
 
-    static async anonymizeUser(targetUserId: string, actor: { id: string; role: string }): Promise<{ success: boolean; message: string }> {
+    static async anonymizeUser(
+        targetUserId: string,
+        actor: { id: string; role: string },
+        // Lot 13g-1 : suppression par le titulaire lui-même (code SMS vérifié par la route) :
+        // les gardes « administrateur » ci-dessous ne s'appliquent pas à son propre compte.
+        opts: { selfService?: boolean } = {},
+    ): Promise<{ success: boolean; message: string }> {
         const supabase = getServiceRoleClient();
 
         // 1. Protection : interdiction d'anonymiser son propre compte administrateur
-        if (targetUserId === actor.id) {
+        if (!opts.selfService && targetUserId === actor.id) {
             throw new PublicError('Impossible de supprimer votre propre compte administrateur.');
         }
 
@@ -398,7 +404,7 @@ export class AdminService {
             return (data ?? []).map((r) => String(r.role));
         };
         const [targetRoles, actorRoles] = await Promise.all([rolesOf(targetUserId), rolesOf(actor.id)]);
-        if (targetRoles.some((r) => ['SUPERADMIN', 'ADMIN', 'PARTENAIRE'].includes(r)) && !actorRoles.includes('SUPERADMIN')) {
+        if (!opts.selfService && targetRoles.some((r) => ['SUPERADMIN', 'ADMIN', 'PARTENAIRE'].includes(r)) && !actorRoles.includes('SUPERADMIN')) {
             throw new PublicError('Seul un super-administrateur peut supprimer un compte administrateur ou partenaire.', 'SUPERADMIN_REQUIRED', 403);
         }
 
@@ -456,7 +462,8 @@ export class AdminService {
         // Lot « Avis », phase 2 (D8, décision du 27/11 ; correctif T4) : SMS et email juste avant l'effacement du profil, après
         // la dernière étape qui peut échouer (journal pseudonymisé, compte de connexion, sessions) : jamais « votre compte est
         // supprimé » pour un compte qui ne l'est pas. Un échec de l'avis est journalisé et n'empêche pas l'anonymisation.
-        if (targetUser) await AdminService.noticeBeforeAnonymization(targetUserId, targetUser.phone);
+        // Lot 13g-1 : en auto-suppression, pas d'avis « supprimé par l'équipe » (le titulaire vient de prouver son numéro).
+        if (targetUser && !opts.selfService) await AdminService.noticeBeforeAnonymization(targetUserId, targetUser.phone);
 
         // 4. DB PUBLIQUE users (Anonymisation RGPD)
         let finalStatus = 'SUPPRIME';

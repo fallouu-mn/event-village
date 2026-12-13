@@ -312,6 +312,8 @@ export const OUTBOX_TYPE_LABELS: Readonly<Record<string, string>> = {
     OTP_PASSWORD_RESET: 'Code de réinitialisation du mot de passe',
     OTP_WITHDRAWAL: 'Code de confirmation de retrait',
     OTP_PHONE_CHANGE: 'Code de changement de numéro',
+    OTP_ACCOUNT_DELETION: 'Code de suppression de compte',
+    ADMIN_CONTENT_REPORTED_SMS: 'SMS groupé : signalements à traiter',
     OTP_AUTH_HOOK: 'Code de connexion (authentification)',
     CONTROLLER_INVITE: "Invitation d'un contrôleur",
     ACCOUNT_ACTIVATION: "Lien d'activation d'un compte",

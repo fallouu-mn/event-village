@@ -4,6 +4,7 @@ import { type UserRoleType } from './roles';
 import { partnerFicheRefusal } from './partner-fiche-guard';
 import { adminIdleScope, adminStepUpRefusal, isAdminAccount } from '../admin/step-up';
 import { contactSupport } from '../support-contact';
+import { adminPartnerWriteForbidden } from './admin-boundary';
 
 export interface ServerUser {
     id: string;
@@ -77,6 +78,17 @@ export async function requireActiveSession(
             response: NextResponse.json(
                 { error: `Votre compte n'est pas actif. ${contactSupport()}`, code: 'ACCOUNT_NOT_ACTIVE' },
                 { status: 403 }
+            ),
+        };
+    }
+    // Lot 13g-1 (décision 1) : un administrateur sans fiche partenaire lit l'espace professionnel mais
+    // n'y écrit jamais (ses actions passent par /api/admin/*). Avant la garde de fiche et le step-up :
+    // le refus ne doit pas exiger un code d'appareil.
+    if (adminPartnerWriteForbidden({ roles: user.roles, method: req.method, pathname: new URL(req.url).pathname })) {
+        return {
+            response: NextResponse.json(
+                { error: 'Les administrateurs consultent l’espace professionnel en lecture ; les actions se font depuis l’administration.', code: 'ADMIN_PARTNER_READ_ONLY' },
+                { status: 403 },
             ),
         };
     }

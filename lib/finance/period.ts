@@ -159,6 +159,31 @@ export function resolvePeriod(input: { period?: string | null; from?: string | n
     return { ok: false, error: 'Période inconnue. Choisissez une période dans la liste.' };
 }
 
+/**
+ * Lot 13g-1 — période précédente comparable à celle du tableau de bord :
+ *  - 7d / 30d : les N jours juste avant la fenêtre courante ;
+ *  - month : le même nombre de jours écoulés au début du mois précédent (comparaison à durée égale).
+ */
+export function previousPeriod(key: '7d' | '30d' | 'month', now: Date = new Date()): FinancePeriod {
+    const today = dakarDay(now);
+    if (key === '7d') return build('custom', addDays(today, -13), addDays(today, -7));
+    if (key === '30d') return build('custom', addDays(today, -59), addDays(today, -30));
+    const firstCurrent: Day = { y: today.y, m: today.m, d: 1 };
+    const firstPrev: Day = today.m === 1 ? { y: today.y - 1, m: 12, d: 1 } : { y: today.y, m: today.m - 1, d: 1 };
+    const elapsed = dayNumber(today) - dayNumber(firstCurrent);
+    return build('prev-month', firstPrev, addDays(firstPrev, elapsed));
+}
+
+/** Jours de la période inclus, du premier au dernier (AAAAMMJJ du calendrier de Dakar), pour les graphiques par jour. */
+export function periodDays(period: FinancePeriod, maxDays = 62): string[] {
+    const first = parseDay(period.firstDay);
+    const last = parseDay(period.lastDay);
+    if (!first || !last) return [];
+    const total = dayNumber(last) - dayNumber(first) + 1;
+    if (total < 1 || total > maxDays) return [];
+    return Array.from({ length: total }, (_, i) => iso(addDays(first, i)));
+}
+
 /** Mois en cours à Dakar (accueil de l'administration : « Gagné par Event Village, ce mois-ci »). */
 export function currentMonth(now: Date = new Date()): FinancePeriod {
     const r = resolvePeriod({ period: 'month' }, now);

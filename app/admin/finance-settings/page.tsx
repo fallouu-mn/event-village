@@ -173,7 +173,7 @@ const SECTIONS: Array<{ prefix: string; title: string; help: string; icon: Lucid
   // Lot 12a : commandes
   { prefix: 'event_tables.', title: 'Tables des événements', help: 'Tables vendues par les organisatrices sur la fiche de leurs événements (une table = un lot de billets).', icon: UtensilsCrossed },
   { prefix: 'orders.', title: 'Commandes', help: 'Frais, acompte, délais de paiement et de réponse, retrait, code de remise et masquage des coordonnées du client.', icon: ShoppingBag },
-  { prefix: 'features.', title: 'Services en préparation', help: 'Pas prêt pour le public : ces services ne sont pas encore vérifiés pour les paiements. Un service désactivé n’est ni visible ni utilisable par les clients et les partenaires. Pour en activer un, tapez ACTIVER.', icon: ToggleRight },
+  { prefix: 'features.', title: 'Services', help: 'Quand un service est désactivé, il n’est ni visible ni utilisable par les clients et les partenaires, et ses pages répondent « page introuvable ». L’activation ou la désactivation demande un motif et se confirme dans la fenêtre suivante.', icon: ToggleRight },
 ];
 
 interface Setting {
@@ -285,8 +285,7 @@ export default function AdminFinanceSettingsPage() {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<string>('');
   const [reason, setReason] = useState('');
-  // Lot 9 quater (B1 : E-08) : activer un service en préparation exige de taper ACTIVER
-  const [activationWord, setActivationWord] = useState('');
+  // Lot 13g-1 : plus de mot à retaper pour activer — motif obligatoire et fenêtre de confirmation suffisent.
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   /** Finition 3b (E-35) : erreur de bornes affichée sous le champ, avant tout envoi. */
@@ -328,12 +327,11 @@ export default function AdminFinanceSettingsPage() {
     setEditing(setting.key);
     setDraft(v === null || v === undefined ? '' : String(v));
     setReason('');
-    setActivationWord('');
     setSaveError(null);
     setFieldError(null);
   };
 
-  /** Contrôles de l'écran (bornes du catalogue, motif, mot ACTIVER), puis confirmation « Avant → Après ». */
+  /** Contrôles de l'écran (bornes du catalogue, motif obligatoire), puis confirmation « Avant → Après ». */
   const prepare = (key: string) => {
     const meta = META[key];
     let value: number | boolean | string;
@@ -355,10 +353,6 @@ export default function AdminFinanceSettingsPage() {
     setFieldError(null);
     if (reason.trim().length < 3) {
       setSaveError('Indiquez le motif de la modification (3 caractères au moins).');
-      return;
-    }
-    if (key.startsWith('features.') && value === true && activationWord.trim() !== 'ACTIVER') {
-      setSaveError('Ce service n’est pas prêt pour le public. Pour l’activer quand même, tapez ACTIVER.');
       return;
     }
     setSaveError(null);
@@ -470,9 +464,6 @@ export default function AdminFinanceSettingsPage() {
                         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                           <div className="min-w-0 space-y-0.5">
                             <p className="text-sm font-semibold text-foreground-strong">{label}</p>
-                            {s.key.startsWith('features.') && (
-                              <p className="text-sm font-medium text-warning-text">Pas prêt pour le public</p>
-                            )}
                             {meta?.help && <p className="text-sm text-muted-foreground">{meta.help}</p>}
                             <p className="text-sm text-muted-foreground">
                               Par défaut : <span className="tabular-nums">{s.key in data.defaults ? displayValue(s.key, data.defaults[s.key]) : '—'}</span>
@@ -491,7 +482,7 @@ export default function AdminFinanceSettingsPage() {
 
                         {s.key === WITHDRAWAL_FEE_KEY && <WithdrawalFeeCheck setting={s} observed={data.observed} />}
                         {!isEditing && settingRisk(s.key, unwrap(s.value), currentValues) && (
-                          <StatusBanner tone="warning" title="Valeur risquée">{settingRisk(s.key, unwrap(s.value), currentValues)}</StatusBanner>
+                          <StatusBanner tone="warning" title={s.key.startsWith('features.') ? 'Effet du réglage' : 'À vérifier'}>{settingRisk(s.key, unwrap(s.value), currentValues)}</StatusBanner>
                         )}
 
                         {isSuperadmin && isEditing && (
@@ -540,18 +531,8 @@ export default function AdminFinanceSettingsPage() {
                             {(() => {
                               const asValue = meta?.kind === 'boolean' ? draft === 'true' : meta?.kind === 'choice' || meta?.kind === 'text' ? draft : Number(draft.replace(',', '.'));
                               const risk = settingRisk(s.key, asValue, currentValues);
-                              return risk ? <div className="sm:col-span-2"><StatusBanner tone="warning" title="Valeur risquée">{risk}</StatusBanner></div> : null;
+                              return risk ? <div className="sm:col-span-2"><StatusBanner tone="warning" title={s.key.startsWith('features.') ? 'Effet du réglage' : 'À vérifier'}>{risk}</StatusBanner></div> : null;
                             })()}
-                            {s.key.startsWith('features.') && draft === 'true' && (
-                              <TextInput
-                                label="Tapez ACTIVER pour confirmer"
-                                required
-                                value={activationWord}
-                                autoComplete="off"
-                                onChange={(e) => setActivationWord(e.target.value)}
-                                hint="Le service sera ouvert aux clients et aux partenaires alors qu’il n’est pas prêt pour le public."
-                              />
-                            )}
                             <TextInput
                               label="Motif"
                               required
@@ -629,9 +610,18 @@ export default function AdminFinanceSettingsPage() {
             <p className="tabular-nums">
               Avant : {displayValue(pending.key, pendingBefore)} <span aria-hidden="true">→</span><span className="sr-only">devient</span> Après : {displayValue(pending.key, pending.value)}
             </p>
-            <p className="text-muted-foreground">S’applique aux opérations faites à partir de maintenant ; le passé ne change pas. Personne n’est prévenu.</p>
+            {pending.key.startsWith('features.') ? (
+              <p className="text-muted-foreground">
+                {pending.value === true
+                  ? 'Le service devient visible et utilisable par les clients et les partenaires à partir de maintenant. Les opérations déjà faites ne changent pas.'
+                  : 'Le service n’est plus visible ni utilisable par les clients et les partenaires : ses pages répondent « page introuvable » et les menus le retirent. Les achats et réservations déjà faits restent valables.'}{' '}
+                Personne n’est prévenu.
+              </p>
+            ) : (
+              <p className="text-muted-foreground">S’applique aux opérations faites à partir de maintenant ; le passé ne change pas. Personne n’est prévenu.</p>
+            )}
             {settingRisk(pending.key, pending.value, currentValues) && (
-              <StatusBanner tone="warning" title="Valeur risquée">{settingRisk(pending.key, pending.value, currentValues)}</StatusBanner>
+              <StatusBanner tone="warning" title={pending.key.startsWith('features.') ? 'Effet du réglage' : 'À vérifier'}>{settingRisk(pending.key, pending.value, currentValues)}</StatusBanner>
             )}
             <p className="text-muted-foreground">Motif : {reason.trim()}</p>
             {saveError && <StatusBanner tone="danger" announce="alert" title="Réglage non enregistré">{saveError}</StatusBanner>}

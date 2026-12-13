@@ -559,7 +559,7 @@ export default function AdminUsersManagementPage() {
                   {isPartner && !isDeleted && (
                     partnerId !== undefined ? (
                       <LinkButton
-                        href={`/admin/dashboard?partenaires=ALL&dossier=${encodeURIComponent(partnerId)}`}
+                        href={`/admin/partners?partenaires=ALL&dossier=${encodeURIComponent(partnerId)}`}
                         variant="secondary"
                         size="sm"
                       >

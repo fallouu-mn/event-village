@@ -120,12 +120,12 @@ describe('5. accueil : une seule ligne pour l’argent dans « À faire aujourd�
         assert.equal(fn(reply(['events_to_validate'], [], ['events_to_validate'])), null);
     });
 
-    test('TodoToday : une seule carte pour l’argent, qui mène au bloc « Argent qui attend »', () => {
+    test('TodoToday : une seule carte pour l’argent, qui mène à la page Finance (lot 13g-1 : plus de bloc en double)', () => {
         const src = read('components/admin/TodoToday.tsx');
         assert.match(src, /todoMoneyLine\(/, 'TodoToday doit composer la ligne de l’argent par todoMoneyLine');
         assert.match(src, /MONEY_KEYS/, 'les lignes to_resume et debts doivent sortir de la liste des cartes');
-        assert.match(src, /["']#argent-qui-attend["']/, 'le bouton doit mener au bloc « Argent qui attend »');
-        assert.match(src, /Voir l’argent qui attend/);
+        assert.match(src, /\/admin\/finance#versements-a-reprendre/, 'le bouton doit mener aux versements à reprendre de la page Finance');
+        assert.match(src, /Voir les versements à reprendre/);
     });
 });
 

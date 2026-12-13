@@ -298,7 +298,7 @@ export async function startTableCheckout(params: { userId: string; eventId: stri
         await signalTablesChanged(params.eventId, 'table rendue');
         console.error(`[tables d’un événement] cashin refusé pour le paiement ${paymentId} (${reason}) :`, err instanceof Error ? err.message : String(err));
         if (!failure) throw err;
-        return { status: 502, body: { success: false, error: failure.message, code: failure.code, payment_id: paymentId } };
+        return { status: failure.status, body: { success: false, error: failure.message, code: failure.code, payment_id: paymentId } };
     }
 }
 

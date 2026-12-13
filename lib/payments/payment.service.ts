@@ -240,7 +240,7 @@ export class PaymentService {
             const { error: relErr } = await rpcWithRetry('payment_release', { p_payment_id: paymentId, p_status: 'FAILED', p_reason: failure?.reason ?? 'INIT_INTERNAL' });
             if (relErr) console.error(`[PaymentService] paiement ${paymentId} non marqué FAILED :`, relErr.message);
             if (!failure) throw err;
-            throw new PaymentInputError(failure.message, failure.code, 502);
+            throw new PaymentInputError(failure.message, failure.code, failure.status);
         }
         // Transaction existante adoptée : aucun lien pour le client, le paiement rendu reste surveillé.
         throw new PaymentInputError('Le service de paiement ne répond pas : réessayez.', 'PAYMENT_PROVIDER_UNCERTAIN', 502);

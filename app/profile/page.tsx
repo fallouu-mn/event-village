@@ -21,6 +21,7 @@ import {
   Sparkles,
   Sun,
   Ticket,
+  Trash2,
   User,
   Wallet,
   CalendarCheck,
@@ -37,6 +38,7 @@ import { TONE_ICON, type Tone } from '@/components/ui/tones';
 import { AvatarEditor } from '@/components/profile/AvatarEditor';
 import { ProfileForm } from '@/components/profile/ProfileForm';
 import { ActivitySummary } from '@/components/profile/ActivitySummary';
+import { AccountDeletionDialog } from '@/components/profile/AccountDeletionDialog';
 import { isDeliverableEmail } from '@/lib/notifications/channels';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
@@ -116,6 +118,8 @@ export default function ProfilePage() {
   // réseau) : signOut('partout') ferme CE téléphone tout de suite, avec ou sans réseau, puis révoque toutes les sessions du
   // compte par /api/auth/sign-out-global (refait au retour du réseau tant que la page reste ouverte : lib/auth/sign-out-here.ts).
   const [confirmEverywhere, setConfirmEverywhere] = useState(false);
+  // Lot 13g-1 : suppression du compte dans le profil (exigence des magasins d'applications mobiles).
+  const [confirmDeletion, setConfirmDeletion] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
 
   const retryProfile = async () => {
@@ -376,6 +380,15 @@ export default function ProfilePage() {
         <Button variant="ghost" fullWidth onClick={() => setConfirmEverywhere(true)} leftIcon={<MonitorSmartphone size={18} aria-hidden="true" />}>
           Déconnecter tous mes appareils
         </Button>
+        <Button
+          variant="ghost"
+          fullWidth
+          onClick={() => setConfirmDeletion(true)}
+          leftIcon={<Trash2 size={18} aria-hidden="true" />}
+          className="border-danger-border text-danger-text hover:bg-danger-soft"
+        >
+          Supprimer mon compte
+        </Button>
       </section>
       <ConfirmDialog
         isOpen={confirmEverywhere}
@@ -385,6 +398,14 @@ export default function ProfilePage() {
         message="Vos billets hors ligne seront effacés sur les autres téléphones."
         confirmLabel="Tout déconnecter"
         variant="danger"
+      />
+      <AccountDeletionDialog
+        isOpen={confirmDeletion}
+        onClose={() => setConfirmDeletion(false)}
+        onDeleted={() => {
+          setConfirmDeletion(false);
+          void signOut('partout');
+        }}
       />
     </div>
   );

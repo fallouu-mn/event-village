@@ -169,11 +169,12 @@ describe('B1 — route des tarifs, services en préparation', () => {
         assert.ok(!fs.existsSync('app/api/admin/pricing/route.ts'), 'app/api/admin/pricing/route.ts existe encore');
     });
 
-    test('écran : « Services en préparation », « Pas prêt pour le public », activation en tapant ACTIVER', () => {
+    test('écran : section « Services », effets expliqués, plus de « Pas prêt » ni de mot à retaper (lot 13g-1)', () => {
         const page = fs.readFileSync('app/admin/finance-settings/page.tsx', 'utf8');
-        assert.match(page, /title:\s*'Services en préparation'/);
-        assert.match(page, /Pas prêt pour le public/);
-        assert.match(page, /activationWord\.trim\(\) !== 'ACTIVER'/);
+        assert.match(page, /title:\s*'Services'/);
+        assert.doesNotMatch(page, /Pas prêt pour le public/);
+        assert.doesNotMatch(page, /activationWord/);
+        assert.match(page, /Effet du réglage/);
     });
 });
 

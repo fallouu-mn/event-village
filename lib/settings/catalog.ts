@@ -195,7 +195,10 @@ export function settingRisk(key: string, value: unknown, all: Readonly<Record<st
         case 'features.tables_enabled':
         case 'features.orders_enabled':
         case 'features.event_tables_enabled':
-            return value === true ? 'Pas prêt pour la mise en ligne : ne l’activez pas sans l’accord de l’équipe technique.' : null;
+            // Lot 13g-1 : les services sont construits et testés — on dit ce qui change, sans alarme.
+            return value === true
+                ? 'Activé : le service est visible et utilisable par les clients et les partenaires.'
+                : 'Désactivé : le service n’est ni visible ni utilisable par les clients et les partenaires ; ses pages répondent « page introuvable ».';
         default:
             return null;
     }

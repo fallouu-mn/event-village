@@ -33,33 +33,33 @@ const DASHBOARD = 'app/admin/dashboard/page.tsx';
 const TODO = 'components/admin/TodoToday.tsx';
 
 describe('1. E-29 — « À faire aujourd’hui » en tête de l’accueil', () => {
-    test('rendu en tête, avant « Argent qui attend » (ancre), plus de bloc « À traiter »', () => {
+    test('rendu en tête, sans bloc « Argent qui attend » en double (lot 13g-1), plus de bloc « À traiter »', () => {
         const dash = code(DASHBOARD);
         const todo = dash.indexOf('<TodoToday');
-        const money = dash.indexOf('<MoneyWaiting');
         assert.ok(todo > 0, `${DASHBOARD} ne rend pas <TodoToday>`);
-        assert.ok(money < 0 || todo < money, '« À faire aujourd’hui » doit précéder « Argent qui attend »');
-        assert.match(dash, /id="argent-qui-attend"/, 'ancre #argent-qui-attend absente');
+        assert.ok(!dash.includes('<MoneyWaiting'), 'bloc « Argent qui attend » encore rendu en double sur l’accueil');
+        assert.ok(!dash.includes('id="argent-qui-attend"'), 'ancre #argent-qui-attend encore présente');
         assert.doesNotMatch(dash, />\s*À traiter\s*</, 'bloc « À traiter » encore rendu');
     });
 
     test('une seule route serveur, textes exacts de la consigne, jamais 0 pour un compteur illisible', () => {
         const c = code(TODO);
         assert.match(c, /'\/api\/admin\/todo'/, 'GET /api/admin/todo non lu');
-        assert.ok(norm(c).includes(norm("Rien d'urgent aujourd'hui.")), '« Rien d’urgent aujourd’hui. » absent');
+        assert.ok(norm(c).includes(norm('Rien à faire pour le moment.')), '« Rien à faire pour le moment. » absent');
         assert.ok(norm(c).includes(norm("Vous n'avez encore aucun droit : demandez-les au super-administrateur.")), 'texte « aucun droit » absent');
         assert.ok(c.includes('Compteur indisponible pour le moment.'), '« Compteur indisponible » absent');
         assert.match(c, /\/admin\/mes-droits/, 'lien « Voir mes droits » absent');
-        for (const key of ['to_resume', 'events_to_validate', 'partners_to_validate', 'events_suspended', 'cash_discrepancies', 'failed_sends', 'sms_cap', 'debts']) {
+        for (const key of ['to_resume', 'events_to_validate', 'partners_to_validate', 'halls_to_validate', 'venues_to_validate', 'reports_to_handle', 'products_to_verify', 'campaigns_running', 'events_suspended', 'cash_discrepancies', 'failed_sends', 'sms_cap', 'debts']) {
             assert.match(c, new RegExp(`\\b${key}: \\{`), `ligne ${key} sans texte ni bouton`);
         }
-        assert.match(c, /#argent-qui-attend/, 'versements à reprendre : lien vers « Argent qui attend » absent');
+        assert.match(c, /\/admin\/finance#versements-a-reprendre/, 'versements à reprendre : lien vers la page Finance absent');
     });
 
     test('candidatures comptées sans statistics.read ; indicateurs seulement avec statistics.read', () => {
         const dash = code(DASHBOARD);
         assert.doesNotMatch(dash, /count: kpis\?\.(pending|validated|rejected|total)Partners/, 'onglets des candidatures encore comptés par les indicateurs');
-        assert.match(dash, /partnerCounts\?\.EN_ATTENTE/, 'onglets des candidatures : nombre lu par GET /api/admin/partners');
+        // Lot 13g-1 : les candidatures vivent dans PartnerCandidates (/admin/partners), plus sur le tableau de bord.
+        assert.match(code('components/admin/PartnerCandidates.tsx'), /partnerCounts\?\.EN_ATTENTE/, 'onglets des candidatures : nombre lu par GET /api/admin/partners');
         assert.match(dash, /hasPermission\('statistics\.read'\)/, 'indicateurs lus sans tester statistics.read');
         assert.match(dash, /permissionMissingMessage\('statistics\.read'\)/, 'refus des indicateurs sans nommer la permission');
         assert.doesNotMatch(dash, /indicateurs de la plateforme\. Vérifiez votre connexion/, 'refus de droit des indicateurs présenté comme une panne de réseau');
@@ -106,20 +106,22 @@ describe('2. E-34 — menu et barre du bas selon les droits ; « Mes droits »',
         assert.deepEqual(nav.mobile.map((i) => i.href), ['/admin/dashboard', '/admin/events']);
     });
 
-    test('chaque entrée suit son droit ; « Scanner » seulement avec access.operate ; « Réglages » avec settings.read', async () => {
+    test('chaque entrée suit son droit ; plus de « Scanner » pour un administrateur (lot 13g-1) ; « Réglages » avec settings.read', async () => {
         const cases: Array<[string[], string[]]> = [
             [['users.read'], ['/admin/users', '/admin/referral']],
-            [['referrals.manage'], ['/admin/referral']],
-            // Lot 12d (modification signalée au rapport) : « Commandes » (/admin/orders) avec payments.read ou refunds.manage
-            [['payments.read'], ['/admin/orders', '/admin/finance']],
-            [['refunds.manage'], ['/admin/orders', '/admin/finance']],
+            // Lot 13g-1 : « Commissions » avec referrals.manage (ou payments.read)
+            [['referrals.manage'], ['/admin/referral', '/admin/commissions']],
+            // Lot 12d puis 13g-1 : « Commandes », « Support billets », « Retraits », « Commissions » avec payments.read ou refunds.manage
+            [['payments.read'], ['/admin/support', '/admin/orders', '/admin/finance', '/admin/retraits', '/admin/commissions']],
+            [['refunds.manage'], ['/admin/orders', '/admin/finance', '/admin/retraits']],
             [['communications.manage'], ['/admin/communications']],
             [['notifications.read'], ['/admin/notifications']],
             // Lot « Légal A » (modification signalée au rapport) : « Informations légales » avec settings.read
             [['settings.read'], ['/admin/finance-settings', '/admin/informations-legales']],
-            [['access.operate'], ['/scan']],
+            [['access.operate'], []],
             // Lot 12c (modification signalée au rapport) : « Produits à vérifier » (/admin/products) avec partners.validate
-            [['statistics.read', 'partners.read'], []],
+            // Lot 13g-1 : « Partenaires » (/admin/partners) avec partners.read ; statistics.read seul n'ouvre rien au menu.
+            [['statistics.read', 'partners.read'], ['/admin/partners']],
             // Lot « Légal A » (modification signalée au rapport) : « Signalements » avec partners.validate (plats) et halls.validate
             // Lot 13e (modification signalée au rapport) : « Avis » (/admin/avis) avec partners.validate
             [['partners.validate'], ['/admin/products', '/admin/signalements', '/admin/avis']],
@@ -143,8 +145,10 @@ describe('2. E-34 — menu et barre du bas selon les droits ; « Mes droits »',
         // Lot 13a-1 (modification signalée au rapport) : « Abonnements » (/admin/abonnements) après « Finance »
         // Lot 13b (modification signalée au rapport) : « Mise en avant » (/admin/mise-en-avant) après « Abonnements »
         // Lot 13e (modification signalée au rapport) : « Avis » (/admin/avis) après « Signalements »
-        assert.deepEqual(hrefs(nav), ['/admin/events', '/admin/users', '/admin/services', '/admin/halls', '/admin/products', '/admin/orders', '/admin/signalements', '/admin/avis', '/admin/finance', '/admin/abonnements', '/admin/mise-en-avant', '/admin/referral',
-            '/admin/communications', '/admin/a-la-une', '/admin/finance-settings', '/admin/informations-legales', '/admin/audit', '/admin/notifications', '/scan', '/admin/securite']);
+        // Lot 13g-1 (modification signalée au rapport) : « Partenaires » après « Événements », « Support billets »,
+        // « Retraits » après « Finance », « Commissions » après « Parrainage » ; « Scanner » retiré du menu admin.
+        assert.deepEqual(hrefs(nav), ['/admin/events', '/admin/partners', '/admin/support', '/admin/users', '/admin/services', '/admin/halls', '/admin/products', '/admin/orders', '/admin/signalements', '/admin/avis', '/admin/finance', '/admin/retraits', '/admin/abonnements', '/admin/mise-en-avant', '/admin/referral', '/admin/commissions',
+            '/admin/communications', '/admin/a-la-une', '/admin/finance-settings', '/admin/informations-legales', '/admin/audit', '/admin/notifications', '/admin/securite']);
         assert.deepEqual(nav.mobile.map((i) => i.href), ['/admin/dashboard', '/admin/events', '/admin/users', '/admin/finance', '/admin/audit']);
         assert.ok(!JSON.stringify(nav).includes('/admin/pricing'), '« Tarification » encore au menu');
     });
