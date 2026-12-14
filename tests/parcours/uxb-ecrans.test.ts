@@ -292,10 +292,12 @@ describe('UX-B — transversal', () => {
         assert.doesNotMatch(read('components/layout/NotificationPanel.tsx'), /line-clamp-3/, 'plus de troncature « …. » dans l’aperçu');
     });
 
-    test('Explorer : tri court et menus empilés sur petit écran', () => {
+    test('Explorer : tri court et filtres empilés dans la feuille sur petit écran', () => {
         const explore = read('app/explore/ExploreView.tsx');
         assert.match(explore, /\{ value: 'date', label: 'Date' \}/, 'libellé court');
-        assert.match(explore, /grid-cols-1 gap-3 sm:max-w-xl sm:grid-cols-2/, 'menus empilés sur mobile');
+        assert.match(explore, /title="Filtres"/, 'ville et tri dans la feuille de filtres (lot design 2b)');
+        assert.match(explore, /<Select\s+label="Ville"/);
+        assert.match(explore, /<Select\s+label="Trier par"/);
     });
 
     test('accueil : phrases de confiance visibles aussi sur mobile, « catégorie » au lieu de « type de places »', () => {

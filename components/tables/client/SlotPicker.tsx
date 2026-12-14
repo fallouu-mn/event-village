@@ -133,7 +133,7 @@ export function SlotPicker({ result, loading, failed, onRetry, selected, onSelec
                                             'inline-flex min-h-11 min-w-[4.5rem] flex-col items-center justify-center rounded-xl border px-3 py-1 text-sm font-bold tabular-nums transition-colors duration-fast ease-standard focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card motion-safe:active:scale-[0.97]',
                                             pressed
                                                 ? 'border-primary bg-primary text-primary-foreground shadow-sm'
-                                                : 'border-primary-text bg-primary-soft text-primary-text hover:bg-primary hover:text-primary-foreground',
+                                                : 'border-border bg-card text-foreground-strong hover:border-primary-text hover:bg-primary-soft',
                                         )}
                                     >
                                         <span className="inline-flex items-center gap-1">

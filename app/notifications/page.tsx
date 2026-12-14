@@ -19,7 +19,6 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { LinkButton } from '@/components/ui/LinkButton';
-import { LiveIndicator } from '@/components/ui/LiveIndicator';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { StatusBanner } from '@/components/ui/StatusBanner';
@@ -234,7 +233,7 @@ export default function NotificationsPage() {
   }, [isAuthLoading, userId, tab, page, load]);
 
   // Temps réel : notification reçue (INSERT) ou lue ailleurs (UPDATE), relue par le serveur.
-  const { status: liveStatus } = useRealtimeRefresh({
+  useRealtimeRefresh({
     channelKey: `notifications-page-${userId ?? 'anonyme'}`,
     subscriptions: [{ table: 'notifications', filter: `user_id=eq.${userId ?? ''}` }],
     onSignal: refresh,
@@ -335,7 +334,6 @@ export default function NotificationsPage() {
       <PageHeader
         title="Notifications"
         description="Billets, rappels, paiements et changements d’événement : ce qui concerne votre compte, mis à jour en direct."
-        eyebrow={<LiveIndicator status={liveStatus} />}
         actions={(
           <>
             {result.unreadCount > 0 && phase === 'ready' && (

@@ -7,7 +7,6 @@ import { Compass, Minus, Plus, RefreshCw, ShieldCheck, Store, Ticket, Undo2 } fr
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { LinkButton } from '@/components/ui/LinkButton';
-import { LiveIndicator } from '@/components/ui/LiveIndicator';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
 import { useToast } from '@/components/ui/Toast';
@@ -253,7 +252,7 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
 
   // Temps réel (contrats O1 et O3) : résumé public de l'événement et stock en tranches de ses catégories ; chaque signal
   // (et la connexion du canal) relit la fiche par le serveur.
-  const { status: liveStatus } = useRealtimeRefresh({
+  useRealtimeRefresh({
     channelKey: `evenement-public-${eventId}`,
     subscriptions: [
       { table: 'public_event_state', filter: `event_id=eq.${eventId}` },
@@ -603,9 +602,6 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
               {!event.clockKnown ? 'Mise à jour des places…' : purchasable ? 'Choisissez vos billets : places mises à jour en direct.' : closedMessage(event, ended)}
             </p>
           </div>
-          {/* Événement suspendu, annulé ou terminé : « En direct » se lisait comme « l'événement a lieu en ce moment »
-              (relecture du run 77) ; seuls « Connexion… » et « Hors ligne » restent alors affichés. */}
-          {!(event.banner && liveStatus === 'live') && <LiveIndicator status={liveStatus} className="flex-shrink-0" />}
         </div>
 
         {refreshError && (
@@ -809,7 +805,7 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
         )}
 
         {/* Place réservée sous la barre d'achat du téléphone : elle ne masque jamais le contenu. */}
-        {barKind && <div aria-hidden="true" className="h-40 lg:hidden" />}
+        {barKind && <div aria-hidden="true" className="h-24 lg:hidden" />}
       </div>
 
       {/* Barre d'achat du téléphone, juste au-dessus de la barre de navigation plate du lot design 2a :
@@ -818,7 +814,7 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
         <div
           role="region"
           aria-label="Achat des billets"
-          className="fixed inset-x-0 bottom-[calc(4rem+max(0.5rem,env(safe-area-inset-bottom)))] z-30 border-t border-border bg-card px-4 py-2.5 shadow-lg lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] shadow-lg lg:hidden"
         >
           {/* Design 1c (point 1) : sous 390 px, le grand bouton (19 px, gras : jamais plus petit) passe sous le montant */}
           <div className="mx-auto flex max-w-xl flex-col items-stretch gap-2 min-[390px]:flex-row min-[390px]:items-center min-[390px]:gap-3">

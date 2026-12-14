@@ -144,9 +144,9 @@ describe('c. billetterie et barre d’achat du téléphone', () => {
         assert.match(src, /`Acheter \(\$\{cartTotalQty\}\)`/);
         assert.match(src, /fromPriceLabel\(categories\)/);
         // Design 1e (modification signalée) : barre juste au-dessus de la barre du bas flottante (56 px + max(8 px, zone sûre))
-        assert.match(src, /className="fixed inset-x-0 bottom-\[calc\(4rem\+max\(0\.5rem,env\(safe-area-inset-bottom\)\)\)\][^"]*lg:hidden"/);
+        assert.match(src, /className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card[^"]*lg:hidden"/);
         // Design 1c (point 1, modification signalée) : sous 390 px, le grand bouton passe sous le montant : place plus haute
-        assert.match(src, /\{barKind && <div aria-hidden="true" className="h-40 lg:hidden" \/>\}/, 'place réservée sous la barre (lot design 2a : barre du bas plate de 72 px)');
+        assert.match(src, /\{barKind && <div aria-hidden="true" className="h-24 lg:hidden" \/>\}/, 'place réservée sous la barre (lot design 2b : plus de barre du bas sur la fiche)');
         assert.match(src, /getElementById\('billetterie-titre'\)/, '« Choisir mes billets » amène aux catégories');
     });
 
@@ -232,18 +232,23 @@ describe('d. bandeau de paiement en attente : même condition que le serveur', (
 });
 
 describe('e. achat et paiement', () => {
-    test('fenêtre : opérateur non présélectionné, grands boutons aux couleurs de Wave et d’Orange Money, frais avant le bouton', () => {
+    test('fenêtre : opérateur non présélectionné, lignes compactes au logo officiel, frais avant le bouton', () => {
         const src = code(MODAL);
         assert.match(src, /useState<SamirPayOperatorName \| null>\(null\)/, 'aucun opérateur présélectionné');
-        assert.match(src, /WAVE: 'bg-op-wave'/);
-        assert.match(src, /ORANGE_MONEY: 'bg-op-orange-money'/);
-        assert.match(src, /OPERATOR_TILE\[op\]/);
-        assert.match(src, /text-on-op/);
+        // Lot design 2b (D7) : plus de blocs saturés ; lignes compactes, sélection par bordure et coche.
+        assert.match(src, /WAVE: \{ mark: 'W', tile: 'bg-op-wave text-on-op' \}/);
+        assert.match(src, /ORANGE_MONEY: \{ mark: 'OM', tile: 'bg-op-orange-money text-on-op' \}/);
+        assert.match(src, /<OperatorLogo operator=\{op\}/, 'logo officiel dans la ligne');
+        assert.match(src, /selected\s*\?\s*'border-primary-text bg-primary-soft'/, 'sélection par bordure et coche, jamais par la saturation');
         const fees = src.indexOf('Frais de service');
         // Lot « Glisser pour payer » (modification signalée au rapport) : le bouton « Payer » (type="submit") est devenu la
         // barre <SwipeToPay> ; même exigence, les frais restent écrits avant elle
         const submit = src.indexOf('<SwipeToPay');
         assert.ok(fees > 0 && submit > fees, 'les frais s’affichent avant la barre de paiement');
+        // Lot design 2b (D7) : la ligne « Total à payer » s'écrit après les frais, avant les conditions et le geste
+        const total = src.indexOf('Total à payer');
+        const terms = src.indexOf('<PaymentTerms');
+        assert.ok(total > fees && terms > total && submit > terms, 'frais, total, conditions, geste');
         assert.match(src, /dans Mes billets dès la confirmation/, 'ce que la personne va recevoir');
         // Une seule confirmation : une seule barre, et plus aucun bouton qui soumet le formulaire (Entrée ne paie plus)
         assert.equal(src.split('<SwipeToPay').length - 1, 1, 'une seule confirmation');

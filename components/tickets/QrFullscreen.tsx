@@ -20,6 +20,9 @@ export interface QrFullscreenProps {
   eventTitle: string;
   categoryName: string;
   ticketNumber: string;
+  /** Lot design 2b (D6) : la date et le lieu sous le titre, utiles au contrôle comme au porteur. */
+  dateFormatted?: string;
+  venue?: string;
   /** Secondes avant le prochain code. */
   secondsLeft: number;
   onClose: () => void;
@@ -31,7 +34,7 @@ interface WakeLockSentinelLike {
 
 type WakeLockNavigator = Navigator & { wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinelLike> } };
 
-export function QrFullscreen({ value, eventTitle, categoryName, ticketNumber, secondsLeft, onClose }: QrFullscreenProps) {
+export function QrFullscreen({ value, eventTitle, categoryName, ticketNumber, dateFormatted, venue, secondsLeft, onClose }: QrFullscreenProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -87,6 +90,9 @@ export function QrFullscreen({ value, eventTitle, categoryName, ticketNumber, se
         <div className="max-w-md">
           <h2 id="qr-grand-titre" className="text-lg font-bold leading-snug">{eventTitle}</h2>
           {categoryName && <p className="mt-1 text-base font-semibold">{categoryName}</p>}
+          {(dateFormatted || venue) && (
+            <p className="mt-1 text-sm">{[dateFormatted, venue].filter(Boolean).join(' · ')}</p>
+          )}
         </div>
         <button
           type="button"

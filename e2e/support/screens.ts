@@ -1179,19 +1179,22 @@ export const SCREENS: readonly Screen[] = [
     },
     {
         id: 'explorer-concerts', titre: 'Explorer — catégorie « Concerts »', role: 'anonyme', needsIds: false, path: () => '/explore?categorie=CONCERT',
-        ready: async ({ page }) => { await expectHeading(page, /^explorer les événements$/i); },
+        // Lot design 2b (D4) : plus de titre de page ; la rangée de catégories est la preuve d'écran.
+        ready: async ({ page }) => {
+            const chip = page.getByRole('group', { name: /^catégorie$/i }).getByRole('button', { name: /concerts/i });
+            await expect(chip).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
+        },
     },
     // ── Design 1d (vitrine) ─────────────────────────────────────────────────
-    // Pastilles de catégories collées en haut pendant le défilement (indicateur sous la pastille choisie)
+    // Lot design 2b (D4) : la rangée n'est plus collante ; capture de la rangée unique « Quand ? » puis catégories
     {
-        id: 'explorer-pastilles-collees', titre: 'Explorer — pastilles de catégories collées en haut pendant le défilement', role: 'anonyme', needsIds: false,
+        id: 'explorer-pastilles-collees', titre: 'Explorer — rangée unique « Quand ? » et catégories', role: 'anonyme', needsIds: false,
         path: () => '/explore?categorie=CONCERT',
-        ready: async ({ page }) => { await expectHeading(page, /^explorer les événements$/i); },
-        actions: async ({ page }) => {
-            await page.mouse.wheel(0, 900);
+        ready: async ({ page }) => {
             const chip = page.getByRole('group', { name: /^catégorie$/i }).getByRole('button', { name: /concerts/i });
-            await expect(chip).toBeInViewport();
+            await expect(chip).toBeVisible({ timeout: 30_000 });
             await expect(chip).toHaveAttribute('aria-pressed', 'true');
+            await expect(page.getByRole('group', { name: /^date et prix$/i }).getByRole('button', { name: /^quand/i })).toBeVisible();
         },
     },
     // Recherche instantanée : fenêtre ouverte depuis le champ de l'accueil, résultats pendant la saisie
@@ -1343,7 +1346,9 @@ export const SCREENS: readonly Screen[] = [
         ready: async ({ page }) => { await expect(page.getByRole('alert').filter({ hasText: 'Cet espace est réservé aux administrateurs.' })).toBeVisible(); },
     },
     {
-        id: 'hors-ligne', titre: 'Indicateur « Hors ligne » (catalogue ouvert, connexion coupée)', role: 'anonyme', needsIds: false, path: () => '/explore',
+        // Lot design 2b : l'indicateur « En direct / Hors ligne » a quitté les surfaces client (Explorer) ; il
+        // reste dans les espaces de pilotage. Le contrôle hors ligne se fait donc sur l'espace partenaire.
+        id: 'hors-ligne', titre: 'Indicateur « Hors ligne » (espace partenaire ouvert, connexion coupée)', role: 'organisateur', needsIds: false, path: () => '/partner/team',
         actions: async ({ page, context, guard }) => {
             guard.freeze();
             await context.setOffline(true);

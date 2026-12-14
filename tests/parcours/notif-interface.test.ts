@@ -420,6 +420,8 @@ const ADMIN_NOTIF_DETAIL = 'app/admin/notifications/[id]/page.tsx';
 // Décision du 19/11 : la page est préparée par le serveur, le code client est dans TicketsView.tsx
 const TICKETS_PAGE = 'app/tickets/TicketsView.tsx';
 const INCOMING = 'components/tickets/IncomingTransfers.tsx';
+// Lot design 2b (D6, H2) : la lecture des billets reçus vit dans incoming-read.ts, le rendu est chargé à la demande.
+const INCOMING_READ = 'components/tickets/incoming-read.ts';
 const PHONE_VERIFY = 'components/tickets/PhoneVerifyDialog.tsx';
 const TRANSFER_MODAL = 'components/tickets/TransferModal.tsx';
 const CLAIM_PAGE = 'app/tickets/claim/[token]/page.tsx';
@@ -884,8 +886,11 @@ describe('6.7 — Mes billets « Reçus », vérification du numéro, transfert 
         const code = codeOf(TICKETS_PAGE);
         if (!/["']recus["']/.test(code)) faults.push('onglet d\'identifiant « recus » absent');
         if (!hasText(TICKETS_PAGE, 'Billets reçus')) faults.push('libellé « Billets reçus » absent'); // lot UX-A : plus de collision avec le reçu de paiement
-        if (!importsName(TICKETS_PAGE, 'IncomingTransfers', /^@\/components\/tickets\/IncomingTransfers$/) || jsxTags(TICKETS_PAGE, 'IncomingTransfers').length === 0) faults.push('IncomingTransfers non rendu');
-        const incomingRead = [TICKETS_PAGE, INCOMING].filter(isFile).some((f) => /\/api\/tickets\/transfers\/incoming/.test(codeOf(f)));
+        const incomingImported = importsName(TICKETS_PAGE, 'IncomingTransfers', /^@\/components\/tickets\/IncomingTransfers$/)
+            || /dynamic\(\(\) => import\('@\/components\/tickets\/IncomingTransfers'\)\.then\(\(m\) => m\.IncomingTransfers\)/.test(code);
+        if (!incomingImported) faults.push('IncomingTransfers non importé');
+        if (jsxTags(TICKETS_PAGE, 'IncomingTransfers').length === 0) faults.push('IncomingTransfers non rendu');
+        const incomingRead = [TICKETS_PAGE, INCOMING, INCOMING_READ].filter(isFile).some((f) => /\/api\/tickets\/transfers\/incoming/.test(codeOf(f)));
         if (!incomingRead) faults.push('aucune lecture de /api/tickets/transfers/incoming');
         assert.deepEqual(faults, [], `${TICKETS_PAGE} :\n  ${faults.join('\n  ')}`);
     });

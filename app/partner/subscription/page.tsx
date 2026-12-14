@@ -232,11 +232,11 @@ export default function PartnerSubscriptionPage() {
                         {offers.length === 0 ? (
                             <EmptyState title="Aucune offre n’est encore publiée" description="Les offres Event Village apparaîtront ici dès leur publication." icon={<Sparkles size={28} />} />
                         ) : (
-                            <ul className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 motion-safe:scroll-smooth md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 md:pb-0">
+                            <ul className="flex flex-col gap-4 lg:grid lg:grid-cols-3">
                                 {offers.map((offer) => {
                                     const q = period === 'QUARTERLY' ? offer.quarterly : offer.monthly;
                                     return (
-                                        <li key={offer.id} className="w-[85%] flex-shrink-0 snap-center md:w-auto">
+                                        <li key={offer.id}>
                                             <PlanCard plan={offer} period={period} current={offer.isCurrent} tag={offer.isCurrent ? 'Votre offre' : null}>
                                                 {q.ok && q.amount !== null ? (
                                                     <>

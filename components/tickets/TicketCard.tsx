@@ -107,7 +107,7 @@ function QrSeconds({ until, min }: { until: number; min: number }) {
 }
 
 /** QR en grand (chargé au toucher) avec son compte à rebours, renouvelé chaque seconde sans redessiner la carte. */
-function QrFullscreenLive({ until, min, ...rest }: { until: number | null; min: number; value: string; eventTitle: string; categoryName: string; ticketNumber: string; onClose: () => void }) {
+function QrFullscreenLive({ until, min, ...rest }: { until: number | null; min: number; value: string; eventTitle: string; categoryName: string; ticketNumber: string; dateFormatted?: string; venue?: string; onClose: () => void }) {
   const secondsLeft = useSecondsLeft(until, min);
   return <QrFullscreen {...rest} secondsLeft={secondsLeft} />;
 }
@@ -934,6 +934,8 @@ const TicketCardView: React.FC<TicketCardProps> = ({
           eventTitle={eventTitle}
           categoryName={seat}
           ticketNumber={ticketNumber}
+          dateFormatted={dateFormatted}
+          venue={venue}
           onClose={() => setIsQrBig(false)}
         />
       )}

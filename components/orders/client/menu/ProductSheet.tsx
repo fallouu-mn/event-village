@@ -56,11 +56,11 @@ export function ProductSheet({ product, facts, onClose, onAdd }: {
             ) : (
                 <div className="flex w-full items-center gap-3">
                     <div className="flex items-center rounded-full border border-border bg-card" role="group" aria-label="Quantité">
-                        <IconButton aria-label="Une portion de moins" variant="ghost" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={quantity <= 1}>
+                        <IconButton aria-label="Une portion de moins" variant="secondary" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={quantity <= 1}>
                             <Minus size={18} />
                         </IconButton>
                         <span className="min-w-8 text-center text-lg font-bold tabular-nums text-foreground-strong" aria-live="polite">{quantity}</span>
-                        <IconButton aria-label="Une portion de plus" variant="ghost" onClick={() => setQuantity((q) => Math.min(MAX_QUANTITY, q + 1))} disabled={quantity >= MAX_QUANTITY}>
+                        <IconButton aria-label="Une portion de plus" variant="secondary" onClick={() => setQuantity((q) => Math.min(MAX_QUANTITY, q + 1))} disabled={quantity >= MAX_QUANTITY}>
                             <Plus size={18} />
                         </IconButton>
                     </div>

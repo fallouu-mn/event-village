@@ -64,12 +64,14 @@ interface Screen {
 
 /** Écrans du contrat O5 (fichiers d'après la découverte du lot 5, section 4.1, et les contrats G et I). */
 const SCREENS: Screen[] = [
-    { label: 'catalogue', file: 'app/explore/page.tsx', tables: ['public_event_state'], isPublic: true, indicator: true },
+    // Lot design 2b (décision de Fallou) : plus d'indicateur « En direct » sur les surfaces client (Explorer,
+    // fiche événement, Mes billets) ; l'abonnement temps réel reste, lui, exigé plus bas.
+    { label: 'catalogue', file: 'app/explore/page.tsx', tables: ['public_event_state'], isPublic: true, indicator: false },
     // Accueil A : l'accueil garde son abonnement, mais n'affiche plus « En direct » (état de la connexion, lu comme « événement
     // en direct » par le public) ; attente modifiée, signalée au rapport docs/accueil-a-rapport.md, et vérifiée à l'inverse plus bas
     { label: 'accueil', file: 'app/page.tsx', tables: ['public_event_state'], isPublic: true, indicator: false },
-    { label: 'page événement', file: 'app/events/[id]/page.tsx', tables: ['public_event_state', 'public_category_stock'], filter: 'event_id=eq.', isPublic: true, indicator: true },
-    { label: 'Mes billets', file: 'app/tickets/TicketsView.tsx', tables: ['tickets', 'notifications'], filter: 'user_id=eq.', indicator: true },
+    { label: 'page événement', file: 'app/events/[id]/page.tsx', tables: ['public_event_state', 'public_category_stock'], filter: 'event_id=eq.', isPublic: true, indicator: false },
+    { label: 'Mes billets', file: 'app/tickets/TicketsView.tsx', tables: ['tickets', 'notifications'], filter: 'user_id=eq.', indicator: false },
     { label: 'cloche des notifications', file: BELL, tables: ['notifications'], indicator: false },
     { label: 'liste des événements du partenaire', file: 'app/partner/events/page.tsx', tables: ['event_status_history'], indicator: true },
     { label: 'page de pilotage', file: 'app/partner/events/[id]/page.tsx', tables: ['ticket_scans', 'scan_incidents', 'controller_shifts', 'ticket_categories'], filter: 'event_id=eq.', indicator: true },

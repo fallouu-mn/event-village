@@ -105,10 +105,12 @@ describe('B2 — Explorer : trois vues, rien de plus au premier chargement', () 
 
     test('onglets (indicateur qui glisse), carte et calendrier par next/dynamic sans rendu serveur, aucun import statique', () => {
         const view = code('app/explore/ExploreView.tsx');
-        assert.match(view, /<ViewTabs value=\{mode\} onChange=\{chooseMode\} \/>/);
-        assert.match(view, /role="tablist" aria-label="Affichage des événements"/);
-        assert.match(view, /ArrowRight[\s\S]*ArrowLeft[\s\S]*Home[\s\S]*End/, 'flèches, Début et Fin');
-        assert.match(view, /motion-safe:transition-transform motion-safe:duration-slow/, 'indicateur qui glisse, coupé si réduire les animations');
+        // Lot design 2b (D4, décision de Fallou) : plus de rangée d'onglets de vues ; un seul bouton flottant Carte/Liste,
+        // et le calendrier vit dans la feuille « Quand ? ».
+        assert.doesNotMatch(view, /ViewTabs|role="tablist"/);
+        assert.match(view, /aria-pressed=\{mode === 'carte'\}/);
+        assert.match(view, /chooseMode\(mode === 'liste' \? 'carte' : 'liste'\)/);
+        assert.match(view, /title="Quand \?"/);
         assert.doesNotMatch(view, /from '@\/components\/ui\/Tabs'/, 'module partagé des onglets non chargé par Explorer (poids)');
         assert.match(view, /import\('@\/components\/explore\/lazy'\)\.then\(\(m\) => m\.ExploreMap\)/);
         assert.match(view, /import\('@\/components\/explore\/lazy'\)\.then\(\(m\) => m\.ExploreCalendar\)/);
@@ -116,8 +118,8 @@ describe('B2 — Explorer : trois vues, rien de plus au premier chargement', () 
         assert.doesNotMatch(view, /from '@\/components\/explore\/ExploreMap'|from '@\/components\/explore\/ExploreCalendar'|from 'leaflet'|leaflet\.css/);
         assert.doesNotMatch(code('app/explore/page.tsx'), /leaflet|ExploreMap|ExploreCalendar/);
         // Groupes visés par la mesure du toucher (scripts/e2e/perf-mobile.mjs) gardés
-        assert.match(view, /aria-label="Date et prix"/);
-        assert.match(raw('components/events/CategoryChipsBar.tsx'), /aria-label=/);
+        assert.match(view, /role="group" aria-label="Date et prix"/);
+        assert.match(view, /role="group" aria-label="Catégorie"/);
     });
 
     test('tuiles en échec : retour à la Liste avec un message simple', () => {

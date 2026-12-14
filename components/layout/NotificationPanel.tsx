@@ -245,7 +245,7 @@ export default function NotificationPanel(p: NotificationPanelProps) {
                                                             </span>
                                                         )}
                                                         {notif.content && notif.content !== notif.title && (
-                                                            <span className="text-sm text-muted-foreground">{notif.content}</span>
+                                                            <span className="line-clamp-2 text-sm text-muted-foreground">{notif.content}</span>
                                                         )}
                                                         {notif.actionUrl && (
                                                             <span className="inline-flex items-center gap-1 pt-1 text-sm font-semibold text-primary-text">

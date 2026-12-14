@@ -7,7 +7,6 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
-import { LiveIndicator } from '@/components/ui/LiveIndicator';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
 import { useToast } from '@/components/ui/Toast';
@@ -190,7 +189,7 @@ export function TablesOffer({ event, active }: { event: TablesEventInfo; active:
 
     useEffect(() => { void refresh(); }, [refresh]);
 
-    const { status: liveStatus } = useRealtimeRefresh({
+    useRealtimeRefresh({
         channelKey: `tables-evenement-${eventId}`,
         subscriptions: [{ table: 'public_category_stock', filter: `event_id=eq.${eventId}` }],
         onSignal: refresh,
@@ -522,7 +521,7 @@ export function TablesOffer({ event, active }: { event: TablesEventInfo; active:
                             : offer.refusal ?? 'La vente de tables est fermée pour cet événement.'}
                     </p>
                 </div>
-                <LiveIndicator status={liveStatus} className="flex-shrink-0" />
+              <span className="text-sm font-semibold text-muted-foreground">Places mises à jour automatiquement</span>
             </div>
 
             {!planOpen && noticeChip}

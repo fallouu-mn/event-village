@@ -150,7 +150,7 @@ async function scrollToTop(page: Page, selector: string): Promise<void> {
     await page.evaluate(() => new Promise<void>((r) => { requestAnimationFrame(() => requestAnimationFrame(() => r())); }));
 }
 
-const VIEWS = '[role="tablist"][aria-label="Affichage des événements"]';
+const TOP_ANCHOR = 'section[aria-label="Recherche et filtres"]';
 
 async function shot(page: Page, name: string, width: number, theme: ThemeKey): Promise<void> {
     fs.mkdirSync(SHOTS, { recursive: true });
@@ -166,9 +166,9 @@ test.describe('carte B · fond de carte', () => {
         await page.goto('/explore', { waitUntil: 'load' });
         await settle(page);
         expect(tiles, 'Liste : aucune tuile demandée').toEqual([]);
-        await expect(page.getByRole('tab', { name: 'Liste' })).toHaveAttribute('aria-selected', 'true');
+        await expect(page.getByRole('button', { name: /^carte$/i })).toBeVisible();
 
-        await page.getByRole('tab', { name: 'Carte' }).click();
+        await page.getByRole('button', { name: /^carte$/i }).click();
         await expect(page).toHaveURL(/vue=carte/);
         await expect(page.getByRole('region', { name: 'Carte des événements' })).toBeVisible({ timeout: 30_000 });
         await expect(page.locator('.leaflet-control-attribution')).toContainText('Stadia Maps');
@@ -180,9 +180,9 @@ test.describe('carte B · fond de carte', () => {
         await page.route(/tiles\.stadiamaps\.com/, (route) => route.abort('failed'));
         await page.goto('/explore?vue=carte', { waitUntil: 'load' });
         await expect(page.getByText('La carte ne peut pas s’afficher pour le moment')).toBeVisible({ timeout: 30_000 });
-        await expect(page.getByRole('tab', { name: 'Liste' })).toHaveAttribute('aria-selected', 'true');
+        await expect(page.getByRole('button', { name: /^carte$/i })).toBeVisible();
         await expect(page).not.toHaveURL(/vue=carte/);
-        await expect(page.getByRole('tabpanel').getByRole('heading', { level: 2 }).first()).toBeVisible();
+        await expect(page.getByRole('region', { name: 'Liste des événements' }).getByRole('heading', { level: 2 }).first()).toBeVisible();
     });
 });
 
@@ -205,18 +205,18 @@ for (const theme of THEMES) {
             await settle(page);
             await shot(page, 'explorer-liste', 360, theme.key);
 
-            await page.getByRole('tab', { name: 'Carte' }).click();
+            await page.getByRole('button', { name: /^carte$/i }).click();
             const map = page.getByRole('region', { name: 'Carte des événements' });
             await expect(map).toBeVisible({ timeout: 30_000 });
             // Le repère de Leaflet mesure 0 × 0 px : le billet visible est son enfant (.ev-repere), qui reçoit le toucher
             await expect(page.locator('.leaflet-marker-icon .ev-repere').first()).toBeVisible({ timeout: 30_000 });
             await settle(page);
-            await scrollToTop(page, VIEWS);
+            await scrollToTop(page, TOP_ANCHOR);
             await shot(page, 'carte-senegal', 360, theme.key);
 
             await page.getByLabel('Aller à').selectOption('dakar');
             await settle(page);
-            await scrollToTop(page, VIEWS);
+            await scrollToTop(page, TOP_ANCHOR);
             await shot(page, 'carte-zoomee', 360, theme.key);
 
             // Saint-Louis : un seul événement publié dans le jeu de démonstration (repère simple)
@@ -254,7 +254,7 @@ for (const theme of THEMES) {
             await expect(first).toBeVisible({ timeout: 15_000 });
             await first.hover();
             await expect(page.locator('.ev-repere--choisi'), 'survol : repère mis en évidence').toHaveCount(1, { timeout: 5_000 });
-            await scrollToTop(page, VIEWS);
+            await scrollToTop(page, TOP_ANCHOR);
             await first.hover();
             await shot(page, 'liste-synchronisee', 1440, theme.key);
             await expect(page.getByRole('button', { name: 'Rechercher dans cette zone' })).toBeVisible();
@@ -268,7 +268,7 @@ for (const theme of THEMES) {
                 const day = page.getByRole('button', { name: /^(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) \d{1,2} \S+, \d+ événements?$/ }).first();
                 await expect(day).toBeVisible({ timeout: 30_000 });
                 await settle(page);
-                await scrollToTop(page, VIEWS);
+                await scrollToTop(page, TOP_ANCHOR);
                 await shot(page, 'calendrier', w, theme.key);
                 await day.click();
                 const sheet = page.getByRole('dialog');

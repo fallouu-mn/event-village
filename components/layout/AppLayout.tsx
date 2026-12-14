@@ -414,6 +414,10 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
     { name: 'Portefeuille', href: '/wallet', icon: Wallet },
   ];
 
+  // Lot design 2b (décision de Fallou) : une seule barre fixe à la fois sur les fiches événement, salle et
+  // table : la barre du bas disparaît, la fiche garde son bouton retour et sa barre d'action (prix).
+  const singleBarRoute = /^\/(events|halls|tables)\/(?!reservations$)[^/]+$/.test(pathname);
+
   const mobileItems: BottomNavItem[] = canShowRoleNav && isPartnerRoute && isPartner
     ? partnerMobileItems
     : canShowRoleNav && isAdminRoute && isAdmin
@@ -648,8 +652,8 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
           </main>
         </div>
 
-        {/* 3. Barre du bas flottante (< 1024 px) */}
-        <BottomNav items={mobileItems} activeHref={activeMobileHref} />
+        {/* 3. Barre du bas (< 1024 px), sauf fiche à barre d'action unique */}
+        {!singleBarRoute && <BottomNav items={mobileItems} activeHref={activeMobileHref} />}
       </div>
     </>
   );

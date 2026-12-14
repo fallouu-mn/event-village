@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Select, TextInput } from '@/components/ui/Field';
+import { DateField } from '@/components/ui/DateField';
 import { cn } from '@/components/ui/cn';
 
 import { EMPTY_FILTERS, filtersQuery, type HallFilters } from './search-filters';
@@ -54,9 +55,8 @@ export function HallSearch({ cities, initial, today, children }: { cities: strin
             >
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <Select label="Ville" value={f.city} onChange={(e) => set('city', e.target.value)} options={cityOptions} />
-                    <TextInput
+                    <DateField
                         label="Date de la fête"
-                        type="date"
                         min={today}
                         value={f.date}
                         onChange={(e) => set('date', e.target.value)}

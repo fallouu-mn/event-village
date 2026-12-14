@@ -208,11 +208,12 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
           </div>
         )}
         <div className="flex items-center justify-between gap-3">
-          {/* Sous 400 px, « Retour » seul : la barre tient avec le cœur et « Partager » (320 px compris) */}
+          {/* Sous 400 px, « Retour » seul : la barre tient avec le cœur et « Partager » (320 px compris).
+              Lot design 2b (D5) : lien sobre, même famille que « Toutes les salles » de la fiche salle. */}
           <Link
             href="/explore"
             aria-label="Retour aux événements"
-            className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-full bg-scrim/60 px-4 text-sm font-semibold text-on-tone focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="-ml-2 inline-flex min-h-11 min-w-0 items-center gap-2 rounded-full px-2 text-sm font-semibold text-on-tone hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ArrowLeft size={18} className="flex-shrink-0" aria-hidden="true" />
             <span aria-hidden="true" className="xs:hidden">Retour</span>

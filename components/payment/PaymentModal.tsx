@@ -195,12 +195,6 @@ export const OPERATOR_VISUALS: Record<SamirPayOperatorName, { mark: string; tile
   ORANGE_MONEY: { mark: 'OM', tile: 'bg-op-orange-money text-on-op' },
 };
 
-/** Design 1b (point 7) : grand bouton de choix, tout entier à la couleur de l'opérateur (texte noir, 7,99:1 au moins). */
-const OPERATOR_TILE: Record<SamirPayOperatorName, string> = {
-  WAVE: 'bg-op-wave',
-  ORANGE_MONEY: 'bg-op-orange-money',
-};
-
 /* ─────────────────────────── Utilitaires internes ─────────────────────────── */
 
 const FINISHED_FAILED: Record<string, string> = {
@@ -671,12 +665,12 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
             </div>
           )}
 
-          {/* 1. Opérateur : choix explicite obligatoire, en grands boutons aux couleurs de l'opérateur */}
+          {/* 1. Opérateur : choix explicite obligatoire, en lignes compactes (lot design 2b, D7) */}
           <fieldset aria-describedby={operatorMissing ? operatorErrorId : undefined}>
             <legend className="mb-2 text-base font-semibold text-foreground-strong">
               Payer avec <span className="text-primary-text" aria-hidden="true">*</span>
             </legend>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="flex flex-col gap-2">
               {SAMIRPAY_OPERATORS.map((op, index) => {
                 const selected = operator === op;
                 return (
@@ -693,28 +687,31 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
                     />
                     <span
                       className={cn(
-                        'flex min-h-[4.5rem] flex-col items-start gap-2 rounded-xl px-3 py-3 text-on-op shadow-sm transition-shadow duration-200 min-[420px]:flex-row min-[420px]:items-center min-[420px]:gap-3',
-                        OPERATOR_TILE[op],
+                        'flex min-h-[3.5rem] items-center gap-3 rounded-xl border bg-card px-3 py-2 transition-colors duration-fast',
                         'peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-popover',
                         selected
-                          ? 'ring-[3px] ring-foreground-strong ring-offset-2 ring-offset-popover'
+                          ? 'border-primary-text bg-primary-soft'
                           : operatorMissing
-                          ? 'ring-2 ring-danger ring-offset-2 ring-offset-popover'
-                          : '',
+                          ? 'border-danger'
+                          : 'border-border',
                       )}
                     >
                       {/* Design 1c (point 5) : logo officiel, nom toujours écrit à côté */}
-                      <OperatorLogo operator={op} size="md" className="min-[420px]:h-12 min-[420px]:w-12" />
+                      <OperatorLogo operator={op} size="md" className="h-10 w-10 flex-shrink-0" />
                       <span className="flex min-w-0 flex-col items-start gap-0.5">
-                        <span className="block text-base font-extrabold leading-tight min-[420px]:text-lg">{operatorLabel(op)}</span>
-                        <span className="block text-sm font-semibold">Mobile Money</span>
+                        <span className="block text-base font-semibold leading-tight text-foreground-strong">{operatorLabel(op)}</span>
+                        <span className="block text-sm text-muted-foreground">Mobile Money</span>
                       </span>
-                    </span>
-                    {selected && (
-                      <span aria-hidden="true" className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-foreground-strong text-background">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'ml-auto flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border',
+                          selected ? 'border-primary-text bg-card text-primary-text' : 'border-border text-transparent',
+                        )}
+                      >
                         <Check size={16} strokeWidth={3} />
                       </span>
-                    )}
+                    </span>
                   </label>
                 );
               })}
@@ -860,6 +857,16 @@ export const PaymentModal: React.FC<PaymentModalProps> = (props) => {
               </>
             )}
           </ul>
+
+          {/* Lot design 2b (D7) : le total à payer, écrit une fois juste avant les conditions et le geste ; le
+              récapitulatif des billets a déjà sa ligne « Total à payer » (pas de doublon), et un total connu plus tard
+              est annoncé par la note du récapitulatif */}
+          {props.checkoutItems === undefined && payableAmount && (
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-sm font-semibold text-muted-foreground">Total à payer</span>
+              <span className="whitespace-nowrap text-lg font-bold tabular-nums text-foreground-strong">{payableAmount}</span>
+            </div>
+          )}
 
           {/* Lot « Légal A » (G4) : encadré court et cases d'acceptation, juste avant le bouton */}
           <PaymentTerms service={legalService} id={legalId} onChange={setLegalState} />

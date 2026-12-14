@@ -4,21 +4,20 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { RefreshCw, RotateCcw, Search, Store } from 'lucide-react';
+import { CalendarDays, List, Map as MapIcon, RefreshCw, RotateCcw, Search, SlidersHorizontal, Store } from 'lucide-react';
 import { EventCard, cityLabel } from '@/components/events/EventCard';
 import { CardTransitions } from '@/components/events/CardLink';
 import { CardLiveBadges } from '@/components/events/CardLiveBadge';
 import { CardFavoritesLazy as CardFavorites } from '@/components/events/CardFavoritesLazy';
-import { CategoryChipsBar } from '@/components/events/CategoryChipsBar';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { FilterChip } from '@/components/ui/FilterChip';
 import { Select, TextInput } from '@/components/ui/Field';
 import { LinkButton } from '@/components/ui/LinkButton';
-import { LiveIndicator } from '@/components/ui/LiveIndicator';
-import { PageHeader } from '@/components/ui/PageHeader';
+import { Modal } from '@/components/ui/Modal';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
+import { EVENT_CATEGORIES } from '@/lib/constants/event-categories';
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh';
 import { addRecentSearch, clearRecentSearches, readRecentSearches } from '@/lib/device/device-prefs';
 import { readCatalog, type CatalogFilters } from '@/lib/events/catalog-client';
@@ -55,13 +54,6 @@ import { foldText } from '@/lib/text/fold';
  *    événement suspendu ou annulé en disparaît).
  */
 
-const VIEW_TABS: Array<{ id: ExploreMode; label: string }> = [
-  { id: 'liste', label: 'Liste' },
-  { id: 'carte', label: 'Carte' },
-  { id: 'calendrier', label: 'Calendrier' },
-];
-const TABS_PREFIX = 'explorer';
-
 /** Place réservée pendant le chargement de la carte ou du calendrier (même hauteur : aucun saut de mise en page). */
 function ViewSkeleton({ label }: { label: string }) {
   return (
@@ -87,75 +79,6 @@ const ExploreCalendar = dynamic(() => import('@/components/explore/lazy').then((
 const noopSubscribe = (): (() => void) => () => {};
 function useIsClient(): boolean {
   return useSyncExternalStore(noopSubscribe, () => true, () => false);
-}
-
-const tabId = (mode: ExploreMode): string => `${TABS_PREFIX}-onglet-${mode}`;
-const tabPanelId = (mode: ExploreMode): string => `${TABS_PREFIX}-panneau-${mode}`;
-
-/**
- * Onglets des vues (contrat Q, comme components/ui/Tabs) : role tablist et tab, aria-selected, tabulation itinérante,
- * flèches gauche et droite, Début et Fin ; cibles de 44 px ; indicateur orange qui glisse (translateX + scaleX d'une barre
- * de 1 px, transform seulement, 250 ms, coupé si « réduire les animations ») ; avant la première mesure, la bordure de
- * l'onglet choisi tient lieu d'indicateur (rendu du serveur, aucun saut).
- */
-function ViewTabs({ value, onChange }: { value: ExploreMode; onChange: (mode: ExploreMode) => void }) {
-  const refs = useRef<Array<HTMLButtonElement | null>>([]);
-  const index = Math.max(0, VIEW_TABS.findIndex((t) => t.id === value));
-  const [bar, setBar] = useState<{ x: number; w: number } | null>(null);
-  useEffect(() => {
-    const measure = () => {
-      const el = refs.current[index];
-      if (el) setBar({ x: el.offsetLeft, w: el.offsetWidth });
-    };
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [index]);
-  const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, i: number) => {
-    const n = VIEW_TABS.length;
-    const next = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
-    if (next < 0) return;
-    e.preventDefault();
-    onChange(VIEW_TABS[next].id);
-    refs.current[next]?.focus();
-  };
-  return (
-    <div role="tablist" aria-label="Affichage des événements" aria-orientation="horizontal" className="relative flex gap-1 border-b border-border">
-      {VIEW_TABS.map((t, i) => {
-        const selected = i === index;
-        return (
-          <button
-            key={t.id}
-            ref={(el) => { refs.current[i] = el; }}
-            type="button"
-            role="tab"
-            id={tabId(t.id)}
-            aria-selected={selected}
-            aria-controls={tabPanelId(t.id)}
-            tabIndex={selected ? 0 : -1}
-            onClick={() => onChange(t.id)}
-            onKeyDown={(e) => onKeyDown(e, i)}
-            className={cn(
-              'relative -mb-px inline-flex min-h-11 flex-shrink-0 items-center border-b-[3px] px-4 text-sm font-semibold transition-colors duration-fast',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-              selected
-                ? cn('font-bold text-foreground-strong', bar ? 'border-transparent' : 'border-brand-vif')
-                : 'border-transparent text-muted-foreground hover:border-input hover:text-foreground-strong',
-            )}
-          >
-            {t.label}
-          </button>
-        );
-      })}
-      {bar && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-[-1px] left-0 h-[3px] w-px origin-left bg-brand-vif motion-safe:transition-transform motion-safe:duration-slow motion-safe:ease-out"
-          style={{ transform: `translateX(${bar.x}px) scaleX(${bar.w})` }}
-        />
-      )}
-    </div>
-  );
 }
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -221,6 +144,9 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
   const modeRef = useRef(mode);
   modeRef.current = mode;
   useEffect(() => setMode(serverMode), [serverMode]);
+  // Lot design 2b (D4) : deux feuilles seulement, la rangée de puces reste courte.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [whenOpen, setWhenOpen] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
   /** Signaux temps réel reçus : la carte et le calendrier ouverts se relisent. */
   const [liveTick, setLiveTick] = useState(0);
@@ -297,7 +223,7 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
     await refreshEvents();
   }, [refreshEvents]);
 
-  const { status: liveStatus } = useRealtimeRefresh({
+  useRealtimeRefresh({
     channelKey: 'catalogue-public',
     subscriptions: [{ table: 'public_event_state' }],
     onSignal: onLiveSignal,
@@ -340,6 +266,8 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
   // Accueil B : seule une date est choisie (accès « Ce soir » ou « Ce week-end » de l'accueil)
   const whenEmpty = shown.quand && !shown.q.trim() && !shown.categorie && !shown.gratuit && !shown.ville ? WHEN_EMPTY[shown.quand] : null;
   const filtersActive = hasActiveFilters(shown) || shown.tri !== 'date';
+  /** Lot design 2b (D4) : ce que la feuille « Filtres » contient (ville, tri, gratuit) et qui est actif. */
+  const sheetFilterCount = (shown.ville ? 1 : 0) + (shown.tri !== 'date' ? 1 : 0) + (shown.gratuit ? 1 : 0);
   const waiting = isPending;
 
   // Ville choisie sous la forme du catalogue quand une ville a la même forme pliée (« Thiès » et « THIES »).
@@ -368,47 +296,51 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
 
   return (
     <div className="space-y-6 pb-24 lg:pb-12">
+      <h1 className="sr-only">Explorer les événements</h1>
       <CardTransitions />
       <CardLiveBadges />
       <CardFavorites />
-      <PageHeader
-        title="Explorer les événements"
-        description="Concerts, festivals, soirées et rencontres à venir au Sénégal. La liste se met à jour d’elle-même."
-        actions={(
-          <>
-            {/* Lot 13e (B.5) : recherche des prestataires (nom, activité, ville) */}
-            <Link href="/explore/prestataires" prefetch={false} className="ev-press inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground-strong hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <Store size={16} aria-hidden="true" />
-              Prestataires
-            </Link>
-            <LiveIndicator status={liveStatus} />
-          </>
-        )}
-      />
-
-      <section aria-label="Recherche et filtres" className="space-y-4">
-        <div className="relative">
-          {isClient ? (
-            <TextInput
-              label="Rechercher un événement"
-              hideLabel
-              type="search"
-              inputMode="search"
-              enterKeyHint="search"
-              autoComplete="off"
-              maxLength={120}
-              placeholder="Titre, lieu, organisateur…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') rememberQuery(); }}
-              onBlur={rememberQuery}
-              className="min-h-12 pl-11"
-            />
-          ) : (
-            // Place du champ avant son montage (même hauteur : aucun saut) ; aucun champ dans la copie du serveur.
-            <div aria-hidden="true" className="min-h-12 rounded-xl border border-input bg-card" />
-          )}
-          <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+      {/* Lot design 2b (D4, décision de Fallou) : pas de titre ni de phrase d'introduction ; la recherche
+          d'abord, les filtres en feuilles, une seule rangée de puces. */}
+      <section aria-label="Recherche et filtres" className="space-y-3">
+        <div className="flex items-start gap-2">
+          <div className="relative min-w-0 flex-1">
+            {isClient ? (
+              <TextInput
+                label="Rechercher un événement"
+                hideLabel
+                type="search"
+                inputMode="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                maxLength={120}
+                placeholder="Titre, lieu, organisateur…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') rememberQuery(); }}
+                onBlur={rememberQuery}
+                className="min-h-12 pl-11"
+              />
+            ) : (
+              // Place du champ avant son montage (même hauteur : aucun saut) ; aucun champ dans la copie du serveur.
+              <div aria-hidden="true" className="min-h-12 rounded-xl border border-input bg-card" />
+            )}
+            <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="min-h-12 flex-shrink-0"
+            onClick={() => setFiltersOpen(true)}
+            leftIcon={<SlidersHorizontal size={16} aria-hidden="true" />}
+          >
+            Filtres
+            {sheetFilterCount > 0 && (
+              <small className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary-soft px-1.5 text-caption font-bold tabular-nums text-primary-text">
+                {sheetFilterCount} actif{sheetFilterCount > 1 ? 's' : ''}
+              </small>
+            )}
+          </Button>
         </div>
 
         {recent.length > 0 && query.trim() === '' && (
@@ -425,40 +357,31 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
           </div>
         )}
 
-        <div role="group" aria-label="Date et prix" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-          {WHEN_CHIPS.map((w) => (
-            <FilterChip key={w.value} pressed={shown.quand === w.value} onClick={() => choose({ quand: shown.quand === w.value ? null : w.value })} className="ev-press">
-              {w.label}
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:px-0">
+          {/* Noms de groupes gardés : la mesure du toucher (scripts/e2e/perf-mobile.mjs) les vise. */}
+          <div role="group" aria-label="Date et prix" className="flex flex-shrink-0 gap-2">
+            <FilterChip pressed={Boolean(shown.quand)} onClick={() => setWhenOpen(true)} className="ev-press">
+              <CalendarDays size={16} aria-hidden="true" />
+              {shown.quand ? WHEN_CHIPS.find((w) => w.value === shown.quand)?.label ?? 'Quand ?' : 'Quand ?'}
             </FilterChip>
-          ))}
-          <FilterChip pressed={shown.gratuit} onClick={() => choose({ gratuit: !shown.gratuit })} className="ev-press">
-            Gratuit
-          </FilterChip>
-        </div>
-
-
-        <div className="grid grid-cols-1 gap-3 sm:max-w-xl sm:grid-cols-2">
-          <Select
-            label="Ville"
-            value={selectedCity}
-            onChange={(e) => choose({ ville: e.target.value || null })}
-            options={[{ value: '', label: 'Toutes les villes' }, ...cityOptions]}
-          />
-          <Select
-            label="Trier par"
-            value={shown.tri}
-            onChange={(e) => choose({ tri: e.target.value === 'prix' ? 'prix' : 'date' })}
-            options={SORT_OPTIONS}
-          />
+          </div>
+          <div role="group" aria-label="Catégorie" className="flex flex-shrink-0 gap-2">
+            <FilterChip pressed={!shown.categorie} onClick={() => choose({ categorie: null })} className="ev-press">
+              Toutes
+            </FilterChip>
+            {EVENT_CATEGORIES.map((c) => (
+              <FilterChip key={c.id} pressed={shown.categorie === c.id} onClick={() => choose({ categorie: shown.categorie === c.id ? null : c.id })} className="ev-press">
+                {c.label}
+              </FilterChip>
+            ))}
+          </div>
+          {/* Lot 13e (B.5) : recherche des prestataires, gardée dans la rangée. */}
+          <Link href="/explore/prestataires" prefetch={false} className="ev-press inline-flex min-h-11 flex-shrink-0 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground-strong hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Store size={16} aria-hidden="true" />
+            Prestataires
+          </Link>
         </div>
       </section>
-
-      {/* Design 1d (point 10) : pastilles de catégories collées en haut pendant tout le défilement de la liste (enfant direct
-          de la page : un élément collant ne le reste que dans son parent), indicateur qui glisse */}
-      <CategoryChipsBar selected={shown.categorie} onSelect={(categorie) => choose({ categorie })} />
-
-      {/* Lot Carte B : trois vues, mêmes filtres ; indicateur orange qui glisse (Tabs) */}
-      <ViewTabs value={mode} onChange={chooseMode} />
 
       {mapFailed && mode === 'liste' && (
         <StatusBanner tone="warning" announce="alert" title="La carte ne peut pas s’afficher pour le moment">
@@ -467,13 +390,15 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
       )}
 
       {mode === 'carte' && (
-        <div role="tabpanel" id={tabPanelId('carte')} aria-labelledby={tabId('carte')}>
+        // ExploreMap porte déjà sa région nommée « Carte des événements » : pas de second rôle ici.
+        <div>
           <ExploreMap filtersQuery={mapQuery} onTilesFailed={onTilesFailed} refreshKey={liveTick} />
         </div>
       )}
 
       {mode === 'calendrier' && (
-        <div role="tabpanel" id={tabPanelId('calendrier')} aria-labelledby={tabId('calendrier')}>
+        // Adresse historique (?vue=calendrier) : même calendrier que la feuille « Quand ? », gardé pour les liens.
+        <div role="region" aria-label="Calendrier des événements">
           <ExploreCalendar filtersQuery={mapQuery} weekend={weekend} refreshKey={liveTick} />
         </div>
       )}
@@ -494,7 +419,7 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
       )}
 
       {mode === 'liste' && (
-        <section role="tabpanel" id={tabPanelId('liste')} aria-labelledby={tabId('liste')} className="space-y-4">
+        <section role="region" aria-label="Liste des événements" className="space-y-4">
           {dishResults}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="resultats-titre" className="text-base font-semibold text-foreground-strong tabular-nums" aria-live="polite">
@@ -588,6 +513,82 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
           )}
         </section>
       )}
+
+      {/* Bouton flottant unique : la carte ou la liste, jamais les deux (lot design 2b, D4). */}
+      <button
+        type="button"
+        onClick={() => chooseMode(mode === 'liste' ? 'carte' : 'liste')}
+        aria-pressed={mode === 'carte'}
+        className="ev-press fixed bottom-24 right-4 z-30 inline-flex min-h-11 items-center gap-2 rounded-full bg-foreground-strong px-4 text-sm font-semibold text-background shadow-lg transition-transform duration-fast hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:bottom-8"
+      >
+        {mode === 'carte' ? <List size={18} aria-hidden="true" /> : <MapIcon size={18} aria-hidden="true" />}
+        {mode === 'carte' ? 'Liste' : 'Carte'}
+      </button>
+
+      {/* Feuille « Filtres » : ville, tri et gratuit, avec le compte des filtres actifs sur le bouton. */}
+      <Modal
+        isOpen={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="Filtres"
+        subtitle="Affinez la liste sans quitter l’écran."
+        sheetOnMobile
+        maxWidth="md"
+        footer={(
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+            <Button variant="ghost" onClick={() => { resetFilters(); setFiltersOpen(false); }} leftIcon={<RotateCcw size={16} />}>
+              Tout effacer
+            </Button>
+            <Button onClick={() => setFiltersOpen(false)}>Voir les résultats</Button>
+          </div>
+        )}
+      >
+        <div className="space-y-4">
+          <Select
+            label="Ville"
+            value={selectedCity}
+            onChange={(e) => choose({ ville: e.target.value || null })}
+            options={[{ value: '', label: 'Toutes les villes' }, ...cityOptions]}
+          />
+          <Select
+            label="Trier par"
+            value={shown.tri}
+            onChange={(e) => choose({ tri: e.target.value === 'prix' ? 'prix' : 'date' })}
+            options={SORT_OPTIONS}
+          />
+          <FilterChip pressed={shown.gratuit} onClick={() => choose({ gratuit: !shown.gratuit })} className="ev-press">
+            Gratuit seulement
+          </FilterChip>
+        </div>
+      </Modal>
+
+      {/* Feuille « Quand ? » : les raccourcis de date et le calendrier complet (chargé à l'ouverture seulement). */}
+      <Modal
+        isOpen={whenOpen}
+        onClose={() => setWhenOpen(false)}
+        title="Quand ?"
+        subtitle="Un jour précis dans le calendrier, ou un raccourci."
+        sheetOnMobile
+        maxWidth="lg"
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            <FilterChip pressed={!shown.quand} onClick={() => { choose({ quand: null }); setWhenOpen(false); }} className="ev-press">
+              Toutes les dates
+            </FilterChip>
+            {WHEN_CHIPS.map((w) => (
+              <FilterChip
+                key={w.value}
+                pressed={shown.quand === w.value}
+                onClick={() => { choose({ quand: shown.quand === w.value ? null : w.value }); setWhenOpen(false); }}
+                className="ev-press"
+              >
+                {w.label}
+              </FilterChip>
+            ))}
+          </div>
+          <ExploreCalendar filtersQuery={mapQuery} weekend={weekend} refreshKey={liveTick} />
+        </div>
+      </Modal>
     </div>
   );
 }

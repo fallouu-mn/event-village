@@ -361,9 +361,9 @@ describe('7.0 e — manifest (public/manifest.json)', () => {
         assert.deepEqual(faults, [], `${MANIFEST_REL} :\n  - ${faults.join('\n  - ')}`);
     });
 
-    // Design 1a (direction.md, sections 2 et 9) : fond et barre aux couleurs de la charte (#FFFFFF ; la balise theme-color de
-    // app/layout.tsx passe à #121212 en sombre). #FF5722 (ancien décor) n'est plus une couleur de la charte. Signalé au rapport.
-    test('valeurs du contrat (D24, design 1a) : id, scope et start_url « / », lang fr, dir ltr, fond et barre #FFFFFF, raccourci « Billets hors ligne »', () => {
+    // Design 1a (direction.md, sections 2 et 9), lot design 2b (D19) : fond et barre en neutre chaud de marque
+    // (#FAF8F5, couleur de lancement unique assumée ; la balise theme-color de app/layout.tsx suit le thème).
+    test('valeurs du contrat (D24, design 1a) : id, scope et start_url « / », lang fr, dir ltr, fond et barre #FAF8F5, raccourci « Billets hors ligne »', () => {
         const m = readManifest();
         const expected: Record<string, string> = {
             id: '/',
@@ -374,8 +374,8 @@ describe('7.0 e — manifest (public/manifest.json)', () => {
             lang: 'fr',
             dir: 'ltr',
             display: 'standalone',
-            background_color: '#FFFFFF',
-            theme_color: '#FFFFFF',
+            background_color: '#FAF8F5',
+            theme_color: '#FAF8F5',
         };
         const faults: string[] = [];
         for (const [k, v] of Object.entries(expected)) {

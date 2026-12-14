@@ -364,7 +364,9 @@ describe('accueil et Explorer : rendu serveur, cache, rien de personnel', () => 
         assert.match(page, /cachedCatalogEvents\(/);
         const view = code('app/explore/ExploreView.tsx');
         assert.doesNotMatch(view, /SHOW_MAP_TOGGLE/);
-        for (const label of ['Liste', 'Carte', 'Calendrier']) assert.match(view, new RegExp(`label: '${label}'`));
+        // Lot design 2b (D4) : plus de rangée d'onglets de vues ; bouton flottant unique et calendrier dans « Quand ? ».
+        for (const label of ["'Liste'", "'Carte'"]) assert.ok(view.includes(label), label);
+        assert.match(view, /title="Quand \?"/);
         assert.match(view, /dynamic\(\(\) => import\('@\/components\/explore\/lazy'\)\.then\(\(m\) => m\.ExploreMap\), \{\s*ssr: false/);
         assert.match(view, /dynamic\(\(\) => import\('@\/components\/explore\/lazy'\)\.then\(\(m\) => m\.ExploreCalendar\), \{\s*ssr: false/);
         assert.match(view, /<FilterChip\b/);

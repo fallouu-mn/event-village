@@ -9,14 +9,13 @@ import { TABS, type TabKey } from './tabs';
 import { TicketWallet, useMinuteNow } from '@/components/tickets/TicketWallet';
 import { byStart } from '@/components/tickets/wallet';
 import type { TransferTicketData } from '@/components/tickets/TransferModal';
-import { IncomingTransfers, readIncomingTransfers, type IncomingTransfersData } from '@/components/tickets/IncomingTransfers';
+import { readIncomingTransfers, type IncomingTransfersData } from '@/components/tickets/incoming-read';
 import { reconcileWithServerTickets } from '@/components/tickets/OfflineTicketsSync';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { Skeleton, SKELETON_CARD } from '@/components/ui/Skeleton';
 import { cn } from '@/components/ui/cn';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { LinkButton } from '@/components/ui/LinkButton';
-import { LiveIndicator } from '@/components/ui/LiveIndicator';
 import { PageHeader } from '@/components/ui/PageHeader';
 // Design 1d : tirer pour actualiser importé directement (run 489 : un morceau à part coûtait un rendu de plus)
 import { PullToRefresh } from '@/components/tickets/PullToRefresh';
@@ -42,6 +41,12 @@ const PurchaseCelebration = dynamic(() => import('@/components/tickets/PurchaseC
 const MyTables = dynamic(() => loadMyTables().then((m) => m.MyTables), {
   ssr: false,
   loading: () => <div className="h-48 rounded-2xl bg-muted" aria-busy="true"><span className="sr-only">Chargement de vos tables…</span></div>,
+});
+// Lot design 2b (D6, H2) : « Billets reçus » chargé seulement à l'ouverture de son onglet (la lecture, elle,
+// reste dans incoming-read.ts) : son rendu et ses fenêtres ne pèsent plus sur le premier écran.
+const IncomingTransfers = dynamic(() => import('@/components/tickets/IncomingTransfers').then((m) => m.IncomingTransfers), {
+  ssr: false,
+  loading: () => <div className="h-32 rounded-2xl bg-muted" aria-busy="true"><span className="sr-only">Chargement des billets reçus…</span></div>,
 });
 
 /**
@@ -409,7 +414,7 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
   // Temps réel (contrat O5) : billets du porteur et notifications (transfert reçu, accepté, annulé). Design 1b (décision
   // du 18/11) : abonnement ouvert une fois la page chargée et le téléphone libre.
   const pageSettled = usePageSettled();
-  const { status: liveStatus } = useRealtimeRefresh({
+  useRealtimeRefresh({
     channelKey: `mes-billets-${userId ?? 'anonyme'}`,
     subscriptions: [
       { table: 'tickets', filter: `user_id=eq.${userId ?? ''}` },
@@ -488,7 +493,6 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
       <PageHeader
         title="Mes billets"
         description="Présentez le QR à l’entrée : il se renouvelle tout seul."
-        eyebrow={<LiveIndicator status={liveStatus} />}
         actions={(
           <>
             <a href="/billet/hors-ligne" className={buttonClasses({ variant: 'secondary', size: 'sm' })}>

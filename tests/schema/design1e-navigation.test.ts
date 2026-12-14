@@ -98,8 +98,9 @@ describe('design 1e — barre du bas (< 1024 px)', () => {
         assert.doesNotMatch(layout, /short: 'Avis'|short: 'Porte/);
         assert.doesNotMatch(src, /Porte-feuille/);
     });
-    test('la barre d’achat de la fiche reste juste au-dessus de la barre du bas plate (décalage 72 px, lot design 2a)', () => {
-        assert.match(read('components/event-page/EventTicketing.tsx'), /bottom-\[calc\(4rem\+max\(0\.5rem,env\(safe-area-inset-bottom\)\)\)\]/);
+    test('la barre d’achat de la fiche est la seule barre fixe (lot design 2b : barre du bas masquée)', () => {
+        assert.match(read('components/event-page/EventTicketing.tsx'), /bottom-0 z-30 border-t border-border bg-card/);
+        assert.match(read('components/layout/AppLayout.tsx'), /\{!singleBarRoute && <BottomNav/);
     });
 });
 
