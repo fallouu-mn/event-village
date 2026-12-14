@@ -1,0 +1,188 @@
+TAP version 13
+[CV11A] 1.1a : {"http":200,"total":3888,"deposit":3702,"fee":186,"client":true,"state":"EN_ATTENTE_PAIEMENT"}
+[CV11A] 1.1b : {"http":201,"amount":3888}
+# Subtest: 1.1 Payer moins que dû
+    # Subtest: montants, taux et autre client envoyés dans le corps : ignorés (1 234 × 3 → 3 888 calculés en base)
+    ok 1 - montants, taux et autre client envoyés dans le corps : ignorés (1 234 × 3 → 3 888 calculés en base)
+      ---
+      duration_ms: 429.015103
+      type: 'test'
+      ...
+[CV11A] 1.1c : {"0":"400 INVALID_GUESTS","51":"400 INVALID_GUESTS","-1":"400 INVALID_GUESTS","2^31":"400 INVALID_GUESTS","1e21":"400 INVALID_GUESTS","4.5":"400 INVALID_GUESTS","\"4.5\"":"400 INVALID_GUESTS","\"4abc\"":"400 INVALID_GUESTS","true":"400 INVALID_GUESTS","[4]":"400 INVALID_GUESTS","vide":"400 INVALID_GUESTS","null":"400 INVALID_GUESTS","\"1e1\"":"400 INVALID_GUESTS","24:00":"400 INVALID_DATE","20:07":"400 INVALID_TIME","20:00:30":"400 INVALID_TIME","25:00":"400 INVALID_DATE","date 30 février":"400 INVALID_DATE","date epoch":"400 DATE_PASSED","date infinity":"400 DATE_TOO_FAR","date -infinity":"400 DATE_PASSED","date 1900":"400 DATE_PASSED"}
+    # Subtest: personnes 0, négatives, énormes, décimales, texte, booléen, tableau ; heure et date illisibles : refusées (400), rien de créé
+    ok 2 - personnes 0, négatives, énormes, décimales, texte, booléen, tableau ; heure et date illisibles : refusées (400), rien de créé
+      ---
+      duration_ms: 433.286768
+      type: 'test'
+      ...
+[CV11A] 1.1d : {"replies":{"0":400,"99":400,"1000001":400,"50.5":400,"-100":400},"direct":"23514"}
+    # Subtest: acompte 0, 99, 50,5, négatif ou 1 000 001 F par personne : refusé à la création (route) et en base
+    ok 3 - acompte 0, 99, 50,5, négatif ou 1 000 001 F par personne : refusé à la création (route) et en base
+      ---
+      duration_ms: 77.387967
+      type: 'test'
+      ...
+[CV11A] 1.1e : {"deposit":50000000,"fee":2500000,"total":52500000}
+[CV11A] 1.1e paiement : 201 {"success":true,"payment_id":"be6dde7f-a8d1-4ab9-a71d-0405660003c6","status":"PENDING","amount":52500000,"facial_amount":50000000,"service_fee":2500000,"currency":"XOF","operator":"WAVE","expires_at":"2026-12-14T06:00:39.941251+00:00","payment_url":"http://127.0.0.1:9/fake-samirpay/pay/6249c9ee-940c
+    # Subtest: acompte maximal : 1 000 000 F × 50 personnes → 52 500 000 F à payer, calculés en base sans dépassement
+    ok 4 - acompte maximal : 1 000 000 F × 50 personnes → 52 500 000 F à payer, calculés en base sans dépassement
+      ---
+      duration_ms: 212.82673
+      type: 'test'
+      ...
+    1..4
+ok 1 - 1.1 Payer moins que dû
+  ---
+  duration_ms: 1411.384445
+  type: 'suite'
+  ...
+[confirmation] paiement c9a09664-5ebb-4a31-8524-63a2650d0a39 encaissé mais non honorable (réservation déjà payée) : remboursement
+[webhook SamirPay] événement 7858289b-ab1f-4167-9b5d-f675936e8c67 : REFUND_REQUIRED
+[CV11A] 1.2a : {"state":"CONFIRMEE","paid":21000,"cashed":42000,"refunded":21000,"payments":[["REFUNDED",21000],["SUCCESS",21000]],"net":20000}
+# Subtest: 1.2 Payer deux fois, payer trop tard
+    # Subtest: deux paiements du même acompte (le premier abandonné 61 min puis payé) : le second rendu en entier, une seule vente
+    ok 1 - deux paiements du même acompte (le premier abandonné 61 min puis payé) : le second rendu en entier, une seule vente
+      ---
+      duration_ms: 331.347128
+      type: 'test'
+      ...
+[confirmation] paiement 945dbb00-1100-4cb3-a7cc-c917c1373336 encaissé mais non honorable (réservation déjà payée) : remboursement
+[webhook SamirPay] événement 74920af5-fc8f-4b1c-b21d-b0cdf62ee2d1 : REFUND_REQUIRED
+[CV11A] 1.2 sans réponse : {"closing":{"no_shows":0,"reminders":0,"unanswered":1,"cashout_ids":["588feba6-b0b6-41f4-8ef2-329391dcadad"],"expired_holds":0},"state":"SANS_REPONSE","paid":21000,"refundedRow":21000,"cashed":42000,"refunded":42000,"payments":[["REFUNDED",21000],["SUCCESS",21000]],"net":0}
+    # Subtest: demande payée puis close (sans réponse), puis un paiement plus ancien confirmé : tout rendu, l’établissement à 0
+    ok 2 - demande payée puis close (sans réponse), puis un paiement plus ancien confirmé : tout rendu, l’établissement à 0
+      ---
+      duration_ms: 394.320645
+      type: 'test'
+      ...
+[confirmation] paiement f1a629d0-82df-42c3-b4d9-df6412981c25 encaissé mais non honorable (réservation déjà payée) : remboursement
+[webhook SamirPay] événement 0dc020f1-55a8-4099-902a-94c61203a167 : REFUND_REQUIRED
+[CV11A] 1.2 refus : {"closing":"HTTP 200 {\"success\":true,\"state\":\"Refusée par l’établissement\",\"refundAmount\":21000}","state":"REFUSEE","paid":21000,"refundedRow":21000,"cashed":42000,"refunded":42000,"payments":[["REFUNDED",21000],["REFUNDED",21000]],"net":0}
+    # Subtest: demande payée puis close (refus), puis un paiement plus ancien confirmé : tout rendu, l’établissement à 0
+    ok 3 - demande payée puis close (refus), puis un paiement plus ancien confirmé : tout rendu, l’établissement à 0
+      ---
+      duration_ms: 359.668
+      type: 'test'
+      ...
+[confirmation] paiement 84b762de-1ff4-431f-a1a2-8085294c4aa1 encaissé mais non honorable (réservation déjà payée) : remboursement
+[webhook SamirPay] événement bc34f955-8ae7-42c3-98a6-00fc3a77922b : REFUND_REQUIRED
+[CV11A] 1.2 annulation par Event Village : {"closing":"HTTP 200 {\"success\":true,\"message\":\"Réservation annulée. Le client est remboursé de 21 000 F CFA.\",\"reservation\":{\"id\":\"e0bc3041-0bbf-46ca-96b1-3fe7992512dc\",\"state\":\"Annulée par Event Village\"}}","state":"ANNULEE_EV","paid":21000,"refundedRow":21000,"cashed":42000,"refunded":42000,"payments":[["REFUNDED",21000],["REFUNDED",21000]],"net":0}
+    # Subtest: demande payée puis close (annulation par Event Village), puis un paiement plus ancien confirmé : tout rendu, l’établissement à 0
+    ok 4 - demande payée puis close (annulation par Event Village), puis un paiement plus ancien confirmé : tout rendu, l’établissement à 0
+      ---
+      duration_ms: 534.224356
+      type: 'test'
+      ...
+[confirmation] paiement c3d5fb22-89a5-4026-aa33-046d229e5dc3 encaissé mais non honorable (réservation annulée) : remboursement
+[webhook SamirPay] événement 426e562f-c591-4f3d-bc0b-cbb4a8f6b147 : REFUND_REQUIRED
+[CV11A] 1.2e : {"cancel":"HTTP 200 {\"success\":true,\"message\":\"Réservation annulée.\",\"reservation\":{\"id\":\"cad4c093-94eb-404f-9f27-72976d5345c2\",\"state\":\"Annulée par le client\",\"refundAmount\":0}}","state":"ANNULEE_CLIENT","cashed":21000,"refunded":21000,"payments":[["REFUNDED",21000]]}
+    # Subtest: acompte en cours, client qui annule avant la confirmation : paiement arrivé ensuite rendu en entier (21 000)
+    ok 5 - acompte en cours, client qui annule avant la confirmation : paiement arrivé ensuite rendu en entier (21 000)
+      ---
+      duration_ms: 314.417074
+      type: 'test'
+      ...
+[confirmation] paiement 45b7a725-f368-43a8-b6c4-d6bb967e62b3 encaissé mais non honorable (Cette réservation ne peut plus être payée.) : remboursement
+[webhook SamirPay] événement 283a6c4f-9f49-4c2a-8f9e-426f409dcb3d : REFUND_REQUIRED
+[CV11A] 1.2f : {"state":"EN_ATTENTE_PAIEMENT","paid":0,"cashed":21000,"refunded":21000,"payments":[["REFUNDED",21000]]}
+    # Subtest: paiement lancé avant l’heure, confirmé après le début du créneau : rendu en entier, jamais confirmé
+    ok 6 - paiement lancé avant l’heure, confirmé après le début du créneau : rendu en entier, jamais confirmé
+      ---
+      duration_ms: 287.277384
+      type: 'test'
+      ...
+    1..6
+ok 2 - 1.2 Payer deux fois, payer trop tard
+  ---
+  duration_ms: 2221.841901
+  type: 'suite'
+  ...
+[CV11A] 1.3 : {"replies":[409,200,409,409,409],"refunds":[21000],"cashouts":1,"again":"ok"}
+# Subtest: 1.3 Double remboursement
+    # Subtest: annulations simultanées (client ×3, établissement, Event Village, tâche) puis remboursement direct rejoué : une seule fois 21 000
+    ok 1 - annulations simultanées (client ×3, établissement, Event Village, tâche) puis remboursement direct rejoué : une seule fois 21 000
+      ---
+      duration_ms: 627.366582
+      type: 'test'
+      ...
+    1..1
+ok 3 - 1.3 Double remboursement
+  ---
+  duration_ms: 627.500765
+  type: 'suite'
+  ...
+[CV11A] 1.4a : {"rec":"HTTP 200 {\"success\":true,\"state\":\"Confirmée\",\"refundAmount\":0}","big":400,"weird":400,"before":{"pays":1,"ledger":[{"c":10}]},"afterRec":{"pays":1,"ledger":[{"c":10}]},"cancel":200,"onsite":150000,"payStatus":"REFUND_PENDING","refunds":[21000]}
+# Subtest: 1.4 Paiement sur place : jamais compté
+    # Subtest: déclaré sur une réservation payée puis annulée par l’établissement : aucun paiement, aucune écriture, seul l’acompte rendu
+    ok 1 - déclaré sur une réservation payée puis annulée par l’établissement : aucun paiement, aucune écriture, seul l’acompte rendu
+      ---
+      duration_ms: 351.203708
+      type: 'test'
+      ...
+[CV11A] 1.4b : {"rec":200,"pays":0,"fin1":"{\"success\":true,\"finance\":{\"grossRevenue\":120000,\"netRevenue\":20000,\"refunded\":100000,\"toTakeBack\":0,\"availableRevenue\":0,\"pendingRevenue\":20000,\"nextAvailableAt\":\"2027-01-18T22:00:00+00:00\",\"debt\":0,\"soldeDisponible\":0,\"totalWithdrawn\":0,\"pendingAmount\":0,\"buyerServiceFees\":0,\"cashSales\":0,\"cashTic","fin2":"{\"success\":true,\"finance\":{\"grossRevenue\":120000,\"netRevenue\":20000,\"refunded\":100000,\"toTakeBack\":0,\"availableRevenue\":0,\"pendingRevenue\":20000,\"nextAvailableAt\":\"2027-01-18T22:00:00+00:00\",\"debt\":0,\"soldeDisponible\":0,\"totalWithdrawn\":0,\"pendingAmount\":0,\"buyerServiceFees\":0,\"cashSales\":0,\"cashTic"}
+    # Subtest: sur une réservation gratuite : aucune ligne de paiement, rien au grand livre ; relevés de l’établissement sans ce montant
+    ok 2 - sur une réservation gratuite : aucune ligne de paiement, rien au grand livre ; relevés de l’établissement sans ce montant
+      ---
+      duration_ms: 271.409312
+      type: 'test'
+      ...
+    1..2
+ok 4 - 1.4 Paiement sur place : jamais compté
+  ---
+  duration_ms: 622.822836
+  type: 'suite'
+  ...
+[CV11A] 1.5a : {"amount":3888,"facial":3702,"fee":186,"agg":58.32,"net":127.68,"payout":3702,"sale":[{"amount":"3702.00","available_at":"2027-01-24T22:00:00.000Z"}],"comm":[{"amount":"6.38","status":"PENDING","available_at":"2027-01-29T22:00:00.000Z"}]}
+[CV11A] 1.5b : {"refunds":[{"amount":3888,"facial_part":3702,"service_part":186,"aggregator_fee_share":58.32,"aggregator_fee_bearer":"EVENT_VILLAGE","net_revenue_reversal":186,"kind":"REFUND","payment_id":"78c81029-f42e-4613-adc3-f690812a03b6","payments":{"table_reservation_id":"af5e5a51-ac73-4560-a6a0-5d56f4bc0378"}}],"commAfter":[{"amount":"6.38","status":"CANCELLED"}],"sponsorNet":"0.00","partnerNet":0,"violations":[]}
+# Subtest: 1.5 Grand livre et parrainage au franc près
+    # Subtest: 1 234 × 3 (3 888) avec parrain : vente 3 702 après la fin + 48 h, net Event Village 127,68, commission ; annulé à J-39 : tout repris
+    ok 1 - 1 234 × 3 (3 888) avec parrain : vente 3 702 après la fin + 48 h, net Event Village 127,68, commission ; annulé à J-39 : tout repris
+      ---
+      duration_ms: 622.278904
+      type: 'test'
+      ...
+[CV11A] 1.5c : {"pay":{"amount":"3888.00","facial_amount":"3702.00","service_fee":"186.00","partner_payout_amount":"3590.94","net_event_village_revenue":"238.74"},"cancel":true,"refund":{"amount":"3888.00","facial_part":"3591.00","service_part":"297.00","net_revenue_reversal":"297.00"},"net":"-0.06","violations":[]}
+    # Subtest: commission de 3 % (transaction annulée) : 3 702 × 3 % = 111,06 ; remboursement total : écart de l’établissement < 1 F
+    ok 2 - commission de 3 % (transaction annulée) : 3 702 × 3 % = 111,06 ; remboursement total : écart de l’établissement < 1 F
+      ---
+      duration_ms: 243.327156
+      type: 'test'
+      ...
+    1..2
+ok 5 - 1.5 Grand livre et parrainage au franc près
+  ---
+  duration_ms: 865.81163
+  type: 'suite'
+  ...
+[INVARIANT] cv11a-1-argent — avant purge (held = réservations ACTIVE) : 0 violation(s)
+[INVARIANT] cv11a-1-argent — purge des réservations échues : {"expired":0}
+[INVARIANT] cv11a-1-argent — après purge (held = réservations non échues) : 0 violation(s)
+[INVARIANT-FIN] cv11a-1-argent — (d)(e)(f) : 0 violation(s)
+[INVARIANT-ACCES] cv11a-1-argent — (g)(h)(i) : 0 violation(s)
+[INVARIANT-CYCLE] cv11a-1-argent — cron events_finish_overdue : 0 événement(s) passé(s) à TERMINE
+[INVARIANT-CYCLE] cv11a-1-argent — (j)(k)(l) : 0 violation(s)
+[notifications] Canal push désactivé : variables VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY et VAPID_SUBJECT absentes. Les notifications partent dans l'application et par SMS.
+[INVARIANT-NOTIF] cv11a-1-argent — envoyeur : 193 ligne(s) réservée(s), 0 reprise(s)
+[INVARIANT-NOTIF] cv11a-1-argent — (m)(n)(o) : 0 violation(s)
+[INVARIANT-TERRAIN] cv11a-1-argent — (p)(q) : 0 violation(s)
+[INVARIANT-RECETTE] cv11a-1-argent — (r)(s)(t) : 0 violation(s)
+[INVARIANT-LOT9] cv11a-1-argent — (t)(u)(v) : 0 violation(s)
+[INVARIANT-LOT9BIS] cv11a-1-argent — (w) : 0 violation(s)
+[INVARIANT-LOT9TER] cv11a-1-argent — (x) : 0 violation(s)
+[INVARIANT-LOT9QUATER] cv11a-1-argent — (q) : 0 violation(s)
+[INVARIANT-LOT9QUINQUIES] cv11a-1-argent — (p) : 0 violation(s)
+[INVARIANT-FINITION1] cv11a-1-argent — (f) : 0 violation(s)
+[INVARIANT-FINITION3A] cv11a-1-argent : 0 violation(s)
+[INVARIANT-FINITION3B] cv11a-1-argent — (h1) : 0 violation(s)
+[INVARIANT-FINITION3D] cv11a-1-argent — (i1) : 0 violation(s)
+[INVARIANT-LOT10A] cv11a-1-argent — (h1)(h2)(h3)(h4) : 0 violation(s)
+[INVARIANT-LOT11A] cv11a-1-argent — (t1)(t2)(t3)(t4)(t5)(t6) : 0 violation(s)
+1..5
+# tests 15
+# suites 5
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6741.410237
