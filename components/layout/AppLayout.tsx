@@ -24,7 +24,7 @@ import {
   Activity,
   ShieldCheck,
   ArrowLeft,
-  Bell,
+  Heart,
   X,
   Menu,
   Search,
@@ -42,7 +42,6 @@ import { cn } from '@/components/ui/cn';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { SEARCH_LAUNCH_ATTR, SEARCH_OPEN_EVENT, setPendingSearch } from '@/components/search/search-events';
-import { useUnreadCount } from '@/components/notifications/unread-store';
 import { BottomNav, type BottomNavItem } from './BottomNav';
 import { DesktopNav } from './DesktopNav';
 import { AccountMenu } from './AccountMenu';
@@ -76,7 +75,7 @@ type FeatureKey = keyof ClientFeatureFlags;
 
 export interface NavItem {
   name: string;
-  /** Libellé de la barre du bas (< 1024 px), 60 px au plus en 12 px : tient sans troncature dès 360 px. */
+  /** Libellé court de la barre du bas (< 1024 px) quand le nom complet ne tient pas sur une ligne. */
   short?: string;
   href: string;
   icon: LucideIcon;
@@ -119,16 +118,16 @@ function roleLabel(role: string | null | undefined): string {
 
 /**
  * Lien de navigation, 44 px, page courante annoncée, tokens du thème. Design 1e : barre latérale (« side » : surlignage
- * glissant posé par ProSidebar, libellé et icône marqués pour le mode replié) ou menu orange du téléphone (« menu » :
- * blanc gras de 19 px, « grand texte » 3,40:1 ; page courante marquée d'un trait blanc).
+ * glissant posé par ProSidebar, libellé et icône marqués pour le mode replié) ou menu du téléphone (« menu » :
+ * lot design 2a, fond neutre chaud, page courante en pastille molle orange).
  */
 type NavVariant = 'side' | 'menu';
 function navLinkClass(active: boolean, variant: NavVariant = 'side'): string {
   if (variant === 'menu') {
     return cn(
-      'relative flex min-h-12 items-center gap-3 rounded-xl px-3 text-[1.1875rem] font-bold leading-tight text-primary-foreground-large transition-opacity duration-150',
+      'relative flex min-h-12 items-center gap-3 rounded-xl px-3 text-base font-semibold leading-tight text-foreground-strong transition-colors duration-fast',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-      active ? 'before:absolute before:left-0 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-primary-foreground-large' : 'hover:opacity-90',
+      active ? 'bg-primary-soft text-primary-text' : 'hover:bg-muted',
     );
   }
   return cn(
@@ -242,6 +241,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
         ? { name: 'Tables', href: '/partner/tables', icon: Utensils }
         : { name: 'Commandes', href: '/partner/orders', icon: ShoppingBag }]
       : [{ name: 'Événements', short: 'Billetterie', href: '/partner/events', icon: Calendar }]),
+    // Décision de Fallou (lot design 2a) : Scanner reste dans la barre du partenaire ; 5 cases sur 5, aucune libre.
     { name: 'Scanner', href: '/partner/scan', icon: QrCode },
     { name: 'Finances', href: '/partner/finance', icon: DollarSign },
     { name: 'Profil', href: '/partner/profile', icon: User },
@@ -250,6 +250,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   const controllerMobileItems: NavItem[] = [
     { name: 'Accueil', href: '/', icon: Home },
     { name: 'Explorer', href: '/explore', icon: Compass },
+    // Décision de Fallou (lot design 2a) : Scanner reste dans la barre du contrôleur ; 5 cases sur 5, aucune libre.
     { name: 'Scanner', href: '/controller/scanner', icon: QrCode },
     { name: 'Billets', href: '/tickets', icon: Ticket },
     { name: 'Profil', href: '/controller/profile', icon: User },
@@ -320,9 +321,8 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
     };
   }, [searchWanted]);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
-  // Design 1e : page qui recule sous le menu ; point « du nouveau » de l’onglet Notifications (compteur de la cloche)
+  // Design 1e : page qui recule sous le menu
   const pageRef = useRef<HTMLDivElement>(null);
-  const unreadCount = useUnreadCount();
   // Menu refermé à chaque changement de page ; ouverture, fermeture, focus et Échap : PushMenu (design 1e), monté à la
   // première ouverture seulement
   useEffect(() => { setIsMobileMenuOpen(false); }, [pathname]);
@@ -352,7 +352,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
         <Icon
           size={variant === 'menu' ? 22 : 18}
           aria-hidden="true"
-          className={cn('flex-shrink-0', variant === 'menu' ? 'ml-1' : cn('ev-side-icon', active ? 'text-primary-text' : 'text-muted-foreground'))}
+          className={cn('flex-shrink-0', variant === 'menu' ? cn('ml-1', active ? 'text-primary-text' : 'text-muted-foreground') : cn('ev-side-icon', active ? 'text-primary-text' : 'text-muted-foreground'))}
         />
         <span className={cn('min-w-0 break-words', variant === 'side' && 'ev-side-label')}>{item.name}</span>
       </Link>
@@ -361,14 +361,14 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
 
   const renderNavSection = (label: string, items: NavItem[], onNavigate?: () => void, variant: NavVariant = 'side') => (
     <div key={label}>
-      <p className={cn('mb-1.5 block px-3 text-sm font-semibold', variant === 'menu' ? 'text-brand-vif-foreground' : 'ev-side-label text-muted-foreground')}>{label}</p>
+      <p className={cn('mb-1.5 block px-3 text-sm font-semibold', variant === 'menu' ? 'text-muted-foreground' : 'ev-side-label text-muted-foreground')}>{label}</p>
       <div className="flex flex-col gap-0.5">{items.map((item) => renderNavLink(item, onNavigate, variant))}</div>
     </div>
   );
 
   const adminBadge = (variant: NavVariant) => (
     variant === 'menu' ? (
-      <p className="flex items-center gap-2 px-3 text-sm font-semibold text-brand-vif-foreground">
+      <p className="flex items-center gap-2 px-3 text-sm font-semibold text-primary-text">
         <ShieldCheck size={16} className="flex-shrink-0" aria-hidden="true" />
         Administration
       </p>
@@ -404,15 +404,13 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
     return <>{children}</>;
   }
 
-  // Design 1e (point 2) : barre du bas du client avec « Notifications » (point du nouveau) ; « Commandes » reste dans le
-  // menu et dans les rubriques de l'ordinateur (cinq onglets au plus)
+  // Lot design 2a (décision de Fallou) : pas de « Notifications » dans la barre du bas — la cloche de
+  // l'en-tête porte seule le compteur, aucun doublon. Ordre fixe : Accueil · Explorer · Billets · Favoris · Portefeuille.
   const clientMobileItems: BottomNavItem[] = [
     { name: 'Accueil', href: '/', icon: Home },
     { name: 'Explorer', href: '/explore', icon: Compass },
     { name: 'Mes billets', short: 'Billets', href: '/tickets', icon: Ticket },
-    // Lot UX-A (§2 point 6) : un seul nom par destination dans la barre du bas (« Notifications » comme la
-    // page, « Portefeuille » comme son titre court) et le nombre de non-lues comme sur la cloche.
-    { name: 'Notifications', href: '/notifications', icon: Bell, count: isUserLoggedIn ? unreadCount : 0 },
+    { name: 'Favoris', href: '/profile/favoris', icon: Heart },
     { name: 'Portefeuille', href: '/wallet', icon: Wallet },
   ];
 
@@ -467,7 +465,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
       href="/explore"
       data-ev-search=""
       onClick={onNavigate}
-      className={cn('flex min-h-11 items-center gap-2 rounded-xl border border-border bg-background px-4 text-sm text-muted-foreground transition-colors hover:text-foreground-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', extra)}
+      className={cn('flex min-h-11 items-center gap-2 rounded-full border border-border bg-background px-4 text-sm text-muted-foreground transition-colors hover:text-foreground-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', extra)}
     >
       <Search size={16} aria-hidden="true" />
       <span className="min-w-0 break-words">Rechercher un événement…</span>
@@ -483,18 +481,17 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
         pageRef={pageRef}
         returnFocusRef={menuButtonRef}
         pathname={pathname}
-        header={<span className="text-[1.375rem] font-extrabold leading-none tracking-[-0.012em] text-primary-foreground-large">Event Village</span>}
+        header={<span className="text-xl font-extrabold leading-none tracking-[-0.012em] text-foreground-strong">Event Village</span>}
         footer={isUserLoggedIn ? (
           <div className="flex items-center justify-between gap-2">
             <Link href="/profile" onClick={closeMobileMenu} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {avatar}
               <span className="min-w-0 leading-tight">
-                <span className="block break-words text-[1.1875rem] font-bold text-primary-foreground-large">{displayName}</span>
-                <span className="block break-words text-sm font-semibold text-brand-vif-foreground">{accountSubtitle}</span>
+                <span className="block break-words text-base font-bold text-foreground-strong">{displayName}</span>
+                <span className="block break-words text-sm text-muted-foreground">{accountSubtitle}</span>
               </span>
             </Link>
-            {/* Sur l'orange, l'icône rouge seule manquait de contraste : pastille blanche (bg-card) */}
-            <IconButton aria-label="Se déconnecter" variant="danger" className="bg-card hover:bg-card" onClick={() => { closeMobileMenu(); signOut(); }}>
+            <IconButton aria-label="Se déconnecter" variant="danger" onClick={() => { closeMobileMenu(); signOut(); }}>
               <LogOut size={18} />
             </IconButton>
           </div>
@@ -536,7 +533,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
               </div>
             ) : (
               <div className="ev-side-hide flex w-full items-center justify-between gap-2">
-                <LinkButton href="/login" prefetch={false} variant="outline" size="sm" leftIcon={<LogIn size={16} />}>
+                <LinkButton href="/login" prefetch={false} variant="secondary" size="sm" leftIcon={<LogIn size={16} />}>
                   Se connecter
                 </LinkButton>
                 <ThemeToggle />
@@ -556,6 +553,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                 ref={menuButtonRef}
                 aria-label={isMobileMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
                 aria-expanded={isMobileMenuOpen}
+                variant="secondary"
                 onClick={() => setIsMobileMenuOpen((v) => !v)}
                 className="lg:hidden"
               >
@@ -608,7 +606,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                 // ne figuraient pas dans « Mon profil (…) » (axe label-content-name-mismatch). Cible de 44 px.
                 <Link
                   href="/profile"
-                  className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+                  className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
                 >
                   {avatar}
                   <span className="sr-only">{`Mon profil (${displayName})`}</span>
@@ -617,7 +615,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                 <Link
                   href="/login"
                   aria-label="Se connecter"
-                  className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-primary-soft text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
                 >
                   <LogIn size={18} aria-hidden="true" />
                 </Link>

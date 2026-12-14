@@ -1779,7 +1779,7 @@ export function EventForm(props: EventFormProps) {
                             <div>
                                 <Button
                                     type="button"
-                                    variant="outline"
+                                    variant="secondary"
                                     leftIcon={<Plus size={18} />}
                                     onClick={() => {
                                         const row = emptyProgramRow();
@@ -1915,7 +1915,7 @@ export function EventForm(props: EventFormProps) {
                             <div>
                                 <Button
                                     type="button"
-                                    variant="outline"
+                                    variant="secondary"
                                     leftIcon={<Plus size={18} />}
                                     onClick={() => {
                                         // Finition 2b (A) : couleur proposée, distincte de celles des autres catégories
@@ -1973,7 +1973,7 @@ export function EventForm(props: EventFormProps) {
                     {/* Design 1c (direction.md § 7) : le seul grand bouton en dégradé de la page, sur l'écran « Vérifier » ; en
                         tête de la barre et sur toute la largeur sous 1 024 px, à droite au-delà */}
                     {onReview && canSend && (
-                        <Button type="button" variant="gradient" onClick={() => void save(true)} isLoading={sending}
+                        <Button type="button" variant="primary" size="lg" onClick={() => void save(true)} isLoading={sending}
                             disabled={missing.length > 0 || (submitting && !sending)} leftIcon={<Send size={20} />}
                             className="w-full lg:order-last lg:w-auto">
                             Envoyer pour validation

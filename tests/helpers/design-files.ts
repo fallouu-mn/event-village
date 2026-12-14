@@ -686,4 +686,16 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'app/avis-lieu/[kind]/[id]/page.tsx',
     'app/partner/avis/page.tsx',
     'components/venue-reviews/VenueReviewsSection.tsx',
+    // Lot design 2a (fondations) : composants partagés créés ou refaits, vitrine complète
+    'components/ui/Spinner.tsx',
+    'components/ui/CountBadge.tsx',
+    'components/ui/Checkbox.tsx',
+    'components/ui/RadioGroup.tsx',
+    'components/ui/SegmentedControl.tsx',
+    'components/ui/SearchField.tsx',
+    'components/ui/ProgressBar.tsx',
+    'components/ui/Stepper.tsx',
+    'components/ui/CardImage.tsx',
+    'components/ui/DateField.tsx',
+    'components/ui/Gallery.tsx',
 ];

@@ -161,11 +161,14 @@ const config: Config = {
         in: 'cubic-bezier(0.4, 0, 1, 1)',
         standard: 'cubic-bezier(0.2, 0, 0, 1)',
       },
+      // Lot design 2a (échelle de rayons unique, décision de Fallou) : lg = champ/petit (12 px),
+      // xl = carte (16 px), 2xl = grande carte/affiche (20 px), 3xl = fenêtre/feuille (24 px), pill = boutons et pastilles.
       borderRadius: {
-        'xl': '0.875rem',
+        'lg': '0.75rem',
+        'xl': '1rem',
         '2xl': '1.25rem',
-        '3xl': '1.75rem',
-        '4xl': '2.25rem',
+        '3xl': '1.5rem',
+        '4xl': '2rem',
         'pill': '9999px',
       },
       backdropBlur: {

@@ -9,8 +9,9 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabi
 
 /**
  * Design 1e (point 2) — menu du téléphone et de la tablette (< 1024 px) : la page RECULE (légère réduction, coins arrondis,
- * ombre) et glisse vers la droite ; le menu apparaît derrière, sur l'orange de la marque, entrées en blanc gras de 19 px
- * (« grand texte » : 3,40:1) et petits libellés en #1A1A1A (5,12:1). 280 ms, transform et opacity seulement.
+ * ombre) et glisse vers la droite ; le menu apparaît derrière. Lot design 2a (décision de Fallou) : fond neutre
+ * chaud au lieu de l'orange plein — l'orange ne sert plus qu'à l'action (entrée courante en pastille molle).
+ * 280 ms, transform et opacity seulement.
  *  - fermeture en touchant la page, en glissant vers la gauche, par Échap ou par le bouton ;
  *  - focus piégé : la page est rendue inerte (inert : ni focus, ni clic, ni lecteur d'écran) et Tab tourne dans le menu ;
  *    le focus revient au bouton du menu à la fermeture ;
@@ -125,7 +126,7 @@ export function PushMenu({
       aria-modal="true"
       aria-label="Menu"
       data-open={shown ? '' : undefined}
-      className={`ev-push-menu fixed inset-0 z-0 flex flex-col bg-brand-vif lg:hidden ${open || shown ? 'visible' : 'invisible'}`}
+      className={`ev-push-menu fixed inset-0 z-0 flex flex-col bg-background lg:hidden ${open || shown ? 'visible' : 'invisible'}`}
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
@@ -137,16 +138,16 @@ export function PushMenu({
         onClick={onClose}
         className="absolute inset-y-0 right-0 z-10 w-[calc(100%-min(68vw,320px))] cursor-default bg-transparent"
       />
-      <div className="relative flex h-full w-[min(68vw,320px)] flex-col pt-[env(safe-area-inset-top)]">
+      <div className="relative flex h-full w-[min(68vw,320px)] flex-col border-r border-border pt-[env(safe-area-inset-top)]">
         <div className="flex flex-shrink-0 items-center gap-2 px-3 py-3">
           <button
             ref={closeRef}
             type="button"
             onClick={onClose}
             aria-label="Fermer le menu"
-            className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-primary-foreground-large focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <X size={24} aria-hidden="true" />
+            <X size={20} aria-hidden="true" />
           </button>
           {header}
         </div>

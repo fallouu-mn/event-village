@@ -7,7 +7,7 @@ export default function Loading() {
       <Skeleton className="h-11 w-48 rounded-xl" />
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
-          <Skeleton className="-mx-4 aspect-[16/10] w-auto rounded-none sm:mx-0 sm:rounded-[20px]" />
+          <Skeleton className="mx-auto aspect-[4/5] w-full max-w-[min(76vw,380px)] rounded-2xl lg:mx-0" />
           <div className="space-y-3">
             <Skeleton className="h-6 w-24 rounded-lg" />
             <Skeleton className="h-9 w-3/4 rounded-xl" />

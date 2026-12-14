@@ -18,8 +18,9 @@
  *  5. transfert accepté (TRANSFER_RECEIVED) : canal EMAIL créé (D91), template_data.ticket_number = NOUVEAU
  *     numéro, catégorie ; email avec catégorie, numéro, P1, P2, P3, sans montant ; in-app avec le numéro ;
  *  6. rendus du catalogue (1, 4, 11 et 12 billets, gratuits, transfert) : aucun motif interdit (§19.4 : EVT1:,
- *     <img, data:image, totp, secret, qr_code, /tickets/claim, claim, token, 64 hexadécimaux, 6 chiffres
- *     isolés), aucune image, ressource ni police distante, seul lien hors de l'application : le support ;
+ *     <img hors logo hébergé (lot design 2a), data:image, totp, secret, qr_code, /tickets/claim, claim, token,
+ *     64 hexadécimaux, 6 chiffres isolés), aucune autre ressource ni police distante, seul lien hors de
+ *     l'application : le support ;
  *     « QR » seulement dans P1 ; troncature à 10 et singulier « et 1 autre » ;
  *  7. phrases exactes P1, P2, P3 dans la version texte et dans le HTML après décodage des entités ;
  *  8. SMS en un segment GSM-7 au pire cas (calcul GSM 03.38 fait ICI, table de base et d'extension, sans
@@ -240,10 +241,13 @@ function textDefects(label: string, value: string, opts: { phrasesAllowed: boole
 /** Défauts propres au HTML : motifs interdits du brut, ressources, liens. */
 function htmlDefects(label: string, html: string, appUrl: string): string[] {
     const issues: string[] = [];
-    for (const [re, what] of FORBIDDEN_WORDS) if (re.test(html)) issues.push(`${label} HTML : ${what} — ${re.exec(html)?.[0]}`);
-    if (/\ssrc\s*=/i.test(html)) issues.push(`${label} HTML : attribut src= (ressource chargée)`);
-    if (/url\s*\(/i.test(html)) issues.push(`${label} HTML : url( (ressource chargée par une feuille de style)`);
-    if (/@import|@font-face|fonts\.googleapis|<link\b/i.test(html)) issues.push(`${label} HTML : police ou feuille de style distante`);
+    // Lot design 2a : la seule ressource admise est le logo PNG hébergé sur le domaine — retiré avant
+    // les contrôles ci-dessous (tout autre <img, src=, url() ou police distante reste un défaut).
+    const raw = html.replace(/<img src="[^"]*\/icon-192x192\.png"[^>]*>/i, '');
+    for (const [re, what] of FORBIDDEN_WORDS) if (re.test(raw)) issues.push(`${label} HTML : ${what} — ${re.exec(raw)?.[0]}`);
+    if (/\ssrc\s*=/i.test(raw)) issues.push(`${label} HTML : attribut src= (ressource chargée)`);
+    if (/url\s*\(/i.test(raw)) issues.push(`${label} HTML : url( (ressource chargée par une feuille de style)`);
+    if (/@import|@font-face|fonts\.googleapis|<link\b/i.test(raw)) issues.push(`${label} HTML : police ou feuille de style distante`);
     const hrefRe = /href\s*=\s*"([^"]*)"/gi;
     let m: RegExpExecArray | null;
     while ((m = hrefRe.exec(html)) !== null) {

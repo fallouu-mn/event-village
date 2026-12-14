@@ -371,7 +371,7 @@ function plain(s: string): string {
     return s.replace(/[  ]/g, ' ').replace(/[’‘]/g, '\'');
 }
 
-/** Défauts G.51 d'un rendu email : fond in-app, bouton interne, aucune image ni lien externe, de connexion ou de réclamation. */
+/** Défauts G.51 d'un rendu email : fond in-app, bouton interne, aucune image hors le logo hébergé (lot design 2a) ni QR, aucun lien externe, de connexion ou de réclamation. */
 function emailFaults(type: string): string[] {
     const tpl = CATALOG[type];
     if (!tpl.inApp || !tpl.link || !tpl.email) return [`${type} : contenu in-app, lien ou rendu email absent`];
@@ -382,7 +382,9 @@ function emailFaults(type: string): string[] {
     if (!link.startsWith('/') || link.startsWith('//')) faults.push(`${type} : lien hors de l’application « ${link} »`);
     if (!mail.text.includes(content)) faults.push(`${type} : le corps ne reprend pas le contenu in-app « ${content} »`);
     if (!mail.text.includes(`${RENDER_APP}${link}`)) faults.push(`${type} : aucun bouton vers ${link}`);
-    if (/<img|data:image/i.test(mail.html)) faults.push(`${type} : image ou QR dans l’email`);
+    // Lot design 2a : seul le logo hébergé (PNG du domaine) est admis ; toute autre image ou QR reste un défaut.
+    const htmlWithoutLogo = mail.html.replace(/<img src="[^"]*\/icon-192x192\.png"[^>]*>/i, '');
+    if (/<img|data:image/i.test(htmlWithoutLogo)) faults.push(`${type} : image (hors logo hébergé) ou QR dans l’email`);
     for (const m of Array.from(mail.html.matchAll(/href="([^"]+)"/g))) {
         const href = m[1].replace(/&amp;/g, '&');
         if (!href.startsWith(`${RENDER_APP}/`) && !href.startsWith('mailto:')) faults.push(`${type} : lien externe ${href}`);
@@ -392,7 +394,7 @@ function emailFaults(type: string): string[] {
 }
 
 describe('9b.51 G.51 — contenu des emails (rendu du catalogue, sans base)', () => {
-    test('garde : chaque type EMAIL non synchrone a le fond de l’in-app, un bouton vers son chemin interne, aucune image ni QR, aucun lien claim, token, access_token ni magic', () => {
+    test('garde : chaque type EMAIL non synchrone a le fond de l’in-app, un bouton vers son chemin interne, aucune image hors le logo hébergé ni QR, aucun lien claim, token, access_token ni magic', () => {
         const types = CATALOG_TYPES.filter((t) => CATALOG[t].channels.includes('EMAIL') && !CATALOG[t].syncOnly);
         assert.ok(types.length >= 29, `au moins les 29 types email d’avant le lot (11.3) : ${types.length}`);
         assert.deepEqual(types.flatMap(emailFaults), [], 'rendus email hors de la règle G.51');

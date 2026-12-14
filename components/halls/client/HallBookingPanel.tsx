@@ -219,7 +219,7 @@ export function HallBookingPanel({ hall, today }: { hall: { id: string; name: st
                         <p className="mt-1">{`La date vous est gardée jusqu’à ${dakarTime(created.holdExpiresAt)}. Sans paiement d’ici là, elle est libérée.`}</p>
                     )}
                 </StatusBanner>
-                <Button variant="gradient" size="lg" fullWidth onClick={() => setPayOpen(true)}>
+                <Button variant="primary" size="lg" fullWidth onClick={() => setPayOpen(true)}>
                     {created.part === 'INTEGRAL' ? `Payer ${fcfaText(created.amount)}` : `Payer l’acompte de ${fcfaText(created.amount)}`}
                 </Button>
                 <LinkButton href={`/halls/reservations/${created.id}`} variant="secondary" fullWidth>
@@ -402,7 +402,7 @@ export function HallBookingPanel({ hall, today }: { hall: { id: string; name: st
             )}
 
             <div className="space-y-2">
-                <Button variant="gradient" size="lg" fullWidth disabled={!canReserve} isLoading={submitting} onClick={reserve}>
+                <Button variant="primary" size="lg" fullWidth disabled={!canReserve} isLoading={submitting} onClick={reserve}>
                     {part === 'INTEGRAL' ? 'Réserver et payer' : 'Réserver et payer l’acompte'}
                 </Button>
                 {q && !accepted && <p className="text-sm text-muted-foreground">Cochez « J’ai lu les conditions d’annulation » pour continuer.</p>}

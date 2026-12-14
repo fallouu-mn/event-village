@@ -765,7 +765,7 @@ export function EventTicketingManager({ eventId, initialCategories, onDirtyChang
             })}
 
             <div>
-                <Button type="button" variant="outline" onClick={addCategory} leftIcon={<Plus size={18} />}>
+                <Button type="button" variant="secondary" onClick={addCategory} leftIcon={<Plus size={18} />}>
                     Ajouter une catégorie
                 </Button>
             </div>

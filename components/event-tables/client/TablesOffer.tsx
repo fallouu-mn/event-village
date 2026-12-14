@@ -496,7 +496,7 @@ export function TablesOffer({ event, active }: { event: TablesEventInfo; active:
                         {selectedType.onsiteNote && <p className="text-sm text-muted-foreground"><span className="font-semibold">Sur place : </span>{selectedType.onsiteNote}</p>}
                         <p className="text-sm text-muted-foreground">Payée en entier. Pas d’annulation de votre part ; toute la table est remboursée si la soirée est annulée ou reportée de plus de 24 h.</p>
                     </div>
-                    <Button variant="gradient" fullWidth className="ev-press" onClick={reserve} disabled={!quote}>
+                    <Button variant="primary" size="lg" fullWidth className="ev-press" onClick={reserve} disabled={!quote}>
                         {ctaLabel}
                     </Button>
                 </>

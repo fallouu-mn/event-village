@@ -21,6 +21,11 @@ export interface TabsProps {
   /** Préfixe des identifiants (onglet et panneau) ; généré si omis. Le panneau utilise tabPanelId(). */
   idPrefix?: string;
   className?: string;
+  /**
+   * Lot design 2a : réserver la place du compteur même quand il n'est pas encore connu
+   * (Mes billets : les compteurs arrivent après la liste et ne doivent pas décaler les onglets).
+   */
+  reserveCountSpace?: boolean;
 }
 
 /** Identifiants partagés par un onglet et son panneau. */
@@ -37,7 +42,7 @@ export function tabPanelId(prefix: string, id: string): string {
  * onglet dans l'ordre de tabulation), flèches gauche et droite, Début et Fin ; défilement horizontal
  * interne sans débordement de la page à 390 px ; cibles de 44 px.
  */
-export function Tabs({ tabs, value, onChange, ariaLabel, idPrefix, className }: TabsProps) {
+export function Tabs({ tabs, value, onChange, ariaLabel, idPrefix, className, reserveCountSpace = false }: TabsProps) {
   const generated = useId();
   const prefix = idPrefix ?? `tabs-${generated}`;
   const refs = useRef<Map<string, HTMLButtonElement>>(new Map());
@@ -124,7 +129,7 @@ export function Tabs({ tabs, value, onChange, ariaLabel, idPrefix, className }: 
               )}
             >
               <span>{tab.label}</span>
-              {typeof tab.count === 'number' && (
+              {typeof tab.count === 'number' ? (
                 <span
                   className={cn(
                     'inline-flex min-w-6 items-center justify-center rounded-full px-1.5 text-sm font-semibold tabular-nums',
@@ -134,7 +139,14 @@ export function Tabs({ tabs, value, onChange, ariaLabel, idPrefix, className }: 
                   <span className="sr-only">, </span>
                   {tab.count}
                 </span>
-              )}
+              ) : reserveCountSpace ? (
+                <span
+                  aria-hidden="true"
+                  className="inline-flex min-w-6 items-center justify-center rounded-full px-1.5 text-sm font-semibold tabular-nums text-transparent"
+                >
+                  00
+                </span>
+              ) : null}
             </button>
           );
         })}

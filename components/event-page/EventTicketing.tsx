@@ -761,7 +761,7 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
                 {panelBuyLabel}
               </Button>
               <Button
-                variant="gradient"
+                variant="primary" size="lg"
                 fullWidth
                 className="ev-press hidden lg:inline-flex"
                 disabled={isClaimingFree || buyBlocked}
@@ -809,16 +809,16 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
         )}
 
         {/* Place réservée sous la barre d'achat du téléphone : elle ne masque jamais le contenu. */}
-        {barKind && <div aria-hidden="true" className="h-36 min-[390px]:h-20 lg:hidden" />}
+        {barKind && <div aria-hidden="true" className="h-40 lg:hidden" />}
       </div>
 
-      {/* Barre d'achat du téléphone, collée à la barre de navigation du bas : 53 px (bordure 1, marge haute 4, liens 48) plus
-          la zone sûre, que .safe-bottom ajoute à la navigation (AppLayout). Hauteur relevée sur la capture du run 98. */}
+      {/* Barre d'achat du téléphone, juste au-dessus de la barre de navigation plate du lot design 2a :
+          décalage de 72 px (hauteur de la barre du bas : contenu 64 px + filet + marge sûre), relevé sur la capture du run 1160. */}
       {barKind && (
         <div
           role="region"
           aria-label="Achat des billets"
-          className="fixed inset-x-0 bottom-[calc(3.5rem+max(0.5rem,env(safe-area-inset-bottom)))] z-30 border-t border-border bg-card px-4 py-2.5 shadow-lg lg:hidden"
+          className="fixed inset-x-0 bottom-[calc(4rem+max(0.5rem,env(safe-area-inset-bottom)))] z-30 border-t border-border bg-card px-4 py-2.5 shadow-lg lg:hidden"
         >
           {/* Design 1c (point 1) : sous 390 px, le grand bouton (19 px, gras : jamais plus petit) passe sous le montant */}
           <div className="mx-auto flex max-w-xl flex-col items-stretch gap-2 min-[390px]:flex-row min-[390px]:items-center min-[390px]:gap-3">
@@ -841,13 +841,13 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
               </p>
             </div>
             {barKind === 'choose' && (
-              <Button variant="gradient" className="ev-press w-full flex-shrink-0 px-5 min-[390px]:w-auto" onClick={goToCategories}>
+              <Button variant="primary" size="lg" className="ev-press w-full flex-shrink-0 px-5 min-[390px]:w-auto" onClick={goToCategories}>
                 Choisir mes billets
               </Button>
             )}
             {barKind === 'buy' && (
               <Button
-                variant="gradient"
+                variant="primary" size="lg"
                 className="ev-press w-full flex-shrink-0 px-5 min-[390px]:w-auto"
                 disabled={isClaimingFree || buyBlocked}
                 isLoading={isClaimingFree}
@@ -857,7 +857,7 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
               </Button>
             )}
             {barKind === 'pending' && pendingPath && (
-              <LinkButton href={pendingPath} variant="gradient" className="ev-press w-full flex-shrink-0 px-5 min-[390px]:w-auto">
+              <LinkButton href={pendingPath} variant="primary" size="lg" className="ev-press w-full flex-shrink-0 px-5 min-[390px]:w-auto">
                 Suivre le paiement
               </LinkButton>
             )}

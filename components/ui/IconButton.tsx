@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from './cn';
+import { Spinner } from './Spinner';
 
 export type IconButtonVariant = 'ghost' | 'secondary' | 'primary' | 'danger';
 
@@ -31,7 +32,7 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(f
       aria-busy={isLoading || undefined}
       disabled={disabled || isLoading}
       className={cn(
-        'inline-flex h-11 w-11 min-h-11 min-w-11 flex-shrink-0 items-center justify-center rounded-xl cursor-pointer transition-colors duration-200',
+        'inline-flex h-11 w-11 min-h-11 min-w-11 flex-shrink-0 items-center justify-center rounded-full cursor-pointer transition-colors duration-200',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card',
         'disabled:cursor-not-allowed disabled:opacity-50',
         variants[variant],
@@ -40,7 +41,7 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(f
       {...props}
     >
       <span aria-hidden="true" className="inline-flex items-center justify-center">
-        {isLoading ? <span className="inline-block h-4 w-4 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin" /> : children}
+        {isLoading ? <Spinner size={16} /> : children}
       </span>
     </button>
   );

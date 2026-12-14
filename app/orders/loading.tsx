@@ -16,7 +16,7 @@ export default function Loading() {
       </div>
 
       {/* Order rows */}
-      <div className="rounded-3xl border border-border bg-surface p-2 divide-y divide-border">
+      <div className="rounded-2xl border border-border bg-card p-2 divide-y divide-border">
         {Array.from({ length: 6 }).map((_, i) => (
           <div key={i} className="px-3">
             <ListRowSkeleton lines={2} />

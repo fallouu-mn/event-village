@@ -977,7 +977,7 @@ export function HallForm({ mode, hall, policyTexts, defaults }: HallFormProps) {
                             Enregistrer les modifications
                         </Button>
                     ) : (
-                        <Button type="submit" variant="gradient" isLoading={saving} disabled={saving} leftIcon={<Send size={18} />}>
+                        <Button type="submit" variant="primary" size="lg" isLoading={saving} disabled={saving} leftIcon={<Send size={18} />}>
                             Envoyer la salle
                         </Button>
                     )}

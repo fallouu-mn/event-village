@@ -10,11 +10,18 @@ export type SheetState = 'replie' | 'moitie' | 'ouvert';
  *
  * Trois états : repliée (poignée et titre), à mi-hauteur, ouverte. On la fait glisser par la poignée, ET un bouton
  * « Tout afficher » / « Réduire » fait la même chose pour qui ne peut pas glisser (WCAG 2.5.7). Haut arrondi de 20 px,
- * fond `popover`, ombre forte. Hauteur animée en 250 ms (sa hauteur est son état), coupée si « réduire les animations ».
+ * fond `popover`, ombre forte. Translation seule en 250 ms (lot design 2a), coupée si « réduire les animations ».
  * Région non modale (la carte reste utilisable derrière) : nommée par son titre.
  */
-const HEIGHTS: Record<SheetState, string> = { replie: '5.5rem', moitie: '50vh', ouvert: '88vh' };
+// Lot design 2a : hauteur fixe (88 vh, ou 16 rem en aperçu) et translation seule — aucun recalcul de
+// mise en page pendant le geste (transform sur le compositeur, 250 ms, coupé si « réduire les animations »).
 const ORDER: SheetState[] = ['replie', 'moitie', 'ouvert'];
+function sheetTransform(state: SheetState, preview: boolean): string {
+  if (preview) return state === 'replie' ? 'translateY(calc(100% - 5.5rem))' : 'translateY(0)';
+  if (state === 'ouvert') return 'translateY(0)';
+  if (state === 'moitie') return 'translateY(calc(100% - 50vh))';
+  return 'translateY(calc(100% - 5.5rem))';
+}
 
 export function BottomSheet({
   title,
@@ -43,12 +50,12 @@ export function BottomSheet({
     <section
       aria-labelledby={titleId}
       className={cn(
-        preview ? 'relative flex flex-col overflow-hidden rounded-t-[20px] border border-border bg-popover shadow-popover'
-          : 'fixed inset-x-0 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-[20px] border-t border-border bg-popover shadow-popover',
-        'motion-safe:transition-[height] motion-safe:duration-slow motion-safe:ease-out',
+        preview ? 'relative flex flex-col overflow-hidden rounded-t-3xl border border-border bg-popover shadow-popover'
+          : 'fixed inset-x-0 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-3xl border-t border-border bg-popover shadow-popover',
+        'motion-safe:transition-transform motion-safe:duration-slow motion-safe:ease-out',
         className,
       )}
-      style={{ height: preview ? (state === 'replie' ? '5.5rem' : '16rem') : HEIGHTS[state] }}
+      style={{ height: preview ? '16rem' : '88vh', transform: sheetTransform(state, preview) }}
     >
       <div
         className="flex touch-none flex-col items-center pt-2"

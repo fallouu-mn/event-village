@@ -117,14 +117,15 @@ describe('UX-A — Mes événements, Solde disponible, Billets reçus, Notificat
     assert.ok(code('components/tickets/PhoneVerifyDialog.tsx').includes('onglet « Billets reçus »'), 'vérification du numéro');
   });
 
-  test('barre du bas : un seul nom par destination, badge en nombre comme la cloche', () => {
+  test('barre du bas : un seul nom par destination ; le compteur des non-lues ne vit que sur la cloche (lot design 2a)', () => {
     const layout = read('components/layout/AppLayout.tsx');
-    assert.ok(layout.includes("{ name: 'Notifications', href: '/notifications'"), 'Notifications sans court « Alertes »');
+    assert.ok(!layout.includes("{ name: 'Notifications', href: '/notifications'"), 'plus d’onglet Notifications (doublon de la cloche, décision de Fallou)');
+    assert.ok(layout.includes("{ name: 'Favoris', href: '/profile/favoris'"), 'Favoris à la place des Notifications');
     assert.ok(layout.includes("{ name: 'Portefeuille', href: '/wallet'"), 'Portefeuille sans court « Gains »');
-    assert.ok(layout.includes('count: isUserLoggedIn ? unreadCount : 0'), 'nombre de non-lues lu dans le compteur de la cloche');
     assert.ok(!layout.includes("short: 'Alertes'"), 'plus de court « Alertes »');
     assert.ok(!layout.includes("short: 'Gains'"), 'plus de court « Gains »');
-    assert.ok(read('components/layout/BottomNav.tsx').includes("item.count > 99 ? '99+'"), 'badge en nombre (99+ comme la cloche)');
+    assert.ok(!read('components/layout/BottomNav.tsx').includes('count'), 'aucun compteur dans la barre du bas');
+    assert.ok(read('components/ui/CountBadge.tsx').includes("count > 99 ? '99+'"), 'badge en nombre sur la cloche seule (99+)');
   });
 });
 

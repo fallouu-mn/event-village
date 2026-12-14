@@ -95,7 +95,7 @@ export function EntryControlStep({ prefix, categories, zones, onZonesChange, onC
                     />
                     {zones.length < MAX_ZONES && (
                         <div>
-                            <Button type="button" variant="outline" leftIcon={<Plus size={18} />}
+                            <Button type="button" variant="secondary" leftIcon={<Plus size={18} />}
                                 onClick={() => onZonesChange([...zones, { key: newKey(), name: '', kind: 'ENTREE', categoryKeys: [], gates: [{ key: newKey(), name: '', inUse: false }] }])}>
                                 Ajouter une zone
                             </Button>

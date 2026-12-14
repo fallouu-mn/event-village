@@ -3,8 +3,8 @@
  * contrôle responsive de la CI).
  *  - animations de 150 à 300 ms, transform et opacity seulement (visibility pour masquer), jamais en boucle, coupées par
  *    « réduire les animations » ;
- *  - barre du bas flottante en pilule, pastille orange qui glisse, point des notifications, cibles ≥ 44 px, zone sûre ;
- *  - menu : la page recule, menu orange derrière, fermeture par toucher, glissement et Échap, focus piégé, 280 ms ;
+ *  - barre du bas plate (lot design 2a, remplace la pilule flottante), cibles ≥ 44 px, zone sûre, compteur sur la cloche seule ;
+ *  - menu : la page recule, menu neutre chaud derrière (lot design 2a), fermeture par toucher, glissement et Échap, focus piégé, 280 ms ;
  *  - ordinateur : trait orange de l'en-tête, menu du compte qui glisse, barre latérale repliable gardée sur l'appareil
  *    (try/catch), info-bulles ;
  *  - panneau des notifications : glisse, avis groupés par jour, plein écran sur téléphone, fermé en glissant vers le bas.
@@ -62,29 +62,34 @@ describe('design 1e — animations de la coquille', () => {
 
 describe('design 1e — barre du bas (< 1024 px)', () => {
     const src = read('components/layout/BottomNav.tsx');
-    test('pilule flottante blanche / noire, pastille orange qui glisse par transform, ressort de 250 ms', () => {
-        assert.match(src, /rounded-full bg-nav-bar p-1 shadow-lg/);
-        assert.match(src, /ev-nav-pill absolute bottom-1 left-1 top-1 rounded-full bg-brand-vif/);
-        assert.match(src, /transform: `translateX\(\$\{Math\.max\(index, 0\) \* 100\}%\)`/);
-        assert.match(navCss(), /\.ev-nav-pill \{\s*transition: transform 250ms cubic-bezier\(0\.34, 1\.32, 0\.64, 1\)/);
+    // Lot design 2a (décision de Fallou) : barre PLATE pleine largeur, qui remplace la pilule flottante du
+    // design 1e ; plus d'onglet « Notifications » (la cloche de l'en-tête porte seule le compteur).
+    test('barre plate pleine largeur sur filet supérieur, jeton --nav-bar en clair et en sombre', () => {
+        assert.match(src, /border-t border-border bg-nav-bar/);
+        assert.doesNotMatch(src, /ev-nav-pill|shadow-lg|rounded-full/);
         const css = read('app/globals.css');
         assert.match(css, /--nav-bar: 255 255 255;/);
-        assert.match(css, /--nav-bar: 0 0 0;/);
+        assert.match(css, /--nav-bar: 34 30 26;/);
     });
-    test('onglet actif en #1A1A1A sur l’orange ; cibles de 44 px ; zone sûre ; libellés entiers', () => {
-        assert.match(src, /active \? 'text-brand-vif-foreground'/);
-        assert.match(src, /flex h-12 min-w-0 flex-1/, 'onglets de 48 px, hauteur fixe');
+    test('onglet actif en orange foncé gras + icône ; cibles ≥ 44 px ; zone sûre ; libellés sur une ligne, jamais coupés', () => {
+        assert.match(src, /active \? 'font-bold text-primary-text'/);
+        assert.match(src, /flex h-16 min-w-11 flex-col/, 'onglets de 64 px, hauteur fixe, cible minimale de 44 px');
+        assert.match(src, /flexGrow: label\.length, flexShrink: 1, flexBasis: '2\.75rem'/, 'largeurs proportionnelles au libellé (320 px sans débordement ni cible < 44 px)');
         assert.match(navCss(), /\.ev-bottom-nav \{\s*padding-bottom: max\(0\.5rem, env\(safe-area-inset-bottom, 0px\)\);/);
-        assert.match(src, /\[overflow-wrap:anywhere\]/);
-        assert.doesNotMatch(src, /truncate/);
+        assert.match(src, /whitespace-nowrap/);
+        assert.doesNotMatch(src, /\[overflow-wrap:anywhere\]|truncate/);
     });
-    test('nombre de non-lues sur Notifications, lu dans le compteur de la cloche (aucun appel de plus), annoncé', () => {
+    test('compteur des non-lues uniquement sur la cloche (CountBadge), jamais dans la barre du bas', () => {
         const layout = read('components/layout/AppLayout.tsx');
-        // Lot UX-A (§2 point 6) : un seul nom par destination et le nombre comme la cloche (plus de « Alertes » ni de point seul)
-        assert.match(layout, /\{ name: 'Notifications', href: '\/notifications', icon: Bell, count: isUserLoggedIn \? unreadCount : 0 \}/);
-        assert.match(layout, /const unreadCount = useUnreadCount\(\);/);
-        assert.match(src, /<span className="sr-only"> \(nouvelles notifications\)<\/span>/);
+        assert.doesNotMatch(layout, /\{ name: 'Notifications', href: '\/notifications'/, 'plus d’onglet Notifications');
+        assert.match(layout, /\{ name: 'Favoris', href: '\/profile\/favoris', icon: Heart \}/, 'Favoris remplace Notifications (ordre fixe client)');
+        // Décision de Fallou (lot design 2a) : Scanner reste dans la barre du contrôleur ET dans celle du partenaire.
+        assert.match(layout, /\{ name: 'Scanner', href: '\/partner\/scan', icon: QrCode \}/, 'Scanner dans la barre du partenaire');
+        assert.match(layout, /\{ name: 'Scanner', href: '\/controller\/scanner', icon: QrCode \}/, 'Scanner dans la barre du contrôleur');
+        assert.doesNotMatch(src, /unread|count/);
         assert.match(read('components/notifications/NotificationBell.tsx'), /publishUnread\(isUserLoggedIn \? unreadCount : 0\)/);
+        assert.match(read('components/notifications/NotificationBell.tsx'), /<CountBadge key=\{countText\} count=\{unreadCount\} \/>/);
+        assert.match(read('components/ui/CountBadge.tsx'), /ev-count-pop/, 'pulsation unique du compteur, sur la cloche');
         assert.doesNotMatch(read('components/notifications/unread-store.ts'), /fetch\(/);
     });
     test('Lot UX-A : « Portefeuille » sans le court « Gains », plus de « Avis », « Alertes » ni « Porte-feuille »', () => {
@@ -93,25 +98,27 @@ describe('design 1e — barre du bas (< 1024 px)', () => {
         assert.doesNotMatch(layout, /short: 'Avis'|short: 'Porte/);
         assert.doesNotMatch(src, /Porte-feuille/);
     });
-    test('la barre d’achat de la fiche reste juste au-dessus de la barre flottante', () => {
-        assert.match(read('components/event-page/EventTicketing.tsx'), /bottom-\[calc\(3\.5rem\+max\(0\.5rem,env\(safe-area-inset-bottom\)\)\)\]/);
+    test('la barre d’achat de la fiche reste juste au-dessus de la barre du bas plate (décalage 72 px, lot design 2a)', () => {
+        assert.match(read('components/event-page/EventTicketing.tsx'), /bottom-\[calc\(4rem\+max\(0\.5rem,env\(safe-area-inset-bottom\)\)\)\]/);
     });
 });
 
 describe('design 1e — menu du téléphone (< 1024 px)', () => {
     const src = read('components/layout/PushMenu.tsx');
-    test('la page recule (réduction, coins arrondis, ombre) et glisse ; menu derrière sur l’orange, 280 ms', () => {
+    test('la page recule (réduction, coins arrondis, ombre) et glisse ; menu derrière en fond neutre chaud, 280 ms', () => {
         const css = navCss();
         assert.match(css, /\.ev-push-page\[data-menu='ouvert'\] \{\s*transform: translateX\(min\(68vw, 320px\)\) scale\(0\.86\);\s*border-radius: 28px;/);
         assert.match(css, /\.ev-push-page \{\s*transform-origin: left center;\s*transition: transform 280ms/);
-        assert.match(src, /ev-push-menu fixed inset-0 z-0 flex flex-col bg-brand-vif lg:hidden/);
+        // Lot design 2a (décision de Fallou) : fini le menu orange plein ; fond neutre, orange seulement pour l'action
+        assert.match(src, /ev-push-menu fixed inset-0 z-0 flex flex-col bg-background lg:hidden/);
+        assert.doesNotMatch(src, /bg-brand-vif/);
         assert.match(src, /const DURATION_MS = 280;/);
         assert.match(read('components/layout/AppLayout.tsx'), /<div ref=\{pageRef\} className="ev-push-page relative z-10 /);
     });
-    test('entrées en blanc gras de 19 px, petits libellés en #1A1A1A', () => {
+    test('entrées en texte fort sur fond neutre ; page courante en pastille molle orange', () => {
         const layout = read('components/layout/AppLayout.tsx');
-        assert.match(layout, /text-\[1\.1875rem\] font-bold leading-tight text-primary-foreground-large/);
-        assert.match(layout, /variant === 'menu' \? 'text-brand-vif-foreground'/);
+        assert.match(layout, /text-base font-semibold leading-tight text-foreground-strong/);
+        assert.match(layout, /active \? 'bg-primary-soft text-primary-text'/);
     });
     test('fermeture : toucher la page, glisser vers la gauche, Échap, bouton ; focus piégé (page inerte, Tab qui tourne)', () => {
         assert.match(src, /page\.setAttribute\('inert', ''\);/);
@@ -177,7 +184,7 @@ describe('design 1e — panneau des notifications', () => {
         assert.match(src, /if \(dragY > 110\) p\.onClose\(\);/);
         assert.match(src, /createPortal\(/);
         const bell = read('components/notifications/NotificationBell.tsx');
-        assert.match(bell, /key=\{countText\} className="ev-count-pop /, 'compteur animé une fois par nouveau nombre');
+        assert.match(bell, /<CountBadge key=\{countText\} count=\{unreadCount\} \/>/, 'compteur de la cloche animé une fois par nouveau nombre');
         assert.match(bell, /import\('@\/components\/layout\/NotificationPanel'\)/, 'panneau chargé à la demande (rien dans chaque page)');
         assert.match(navCss(), /\.ev-count-pop \{\s*animation: ev-count-pop 300ms var\(--ease-out\) 1;/);
     });

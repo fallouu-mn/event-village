@@ -108,9 +108,14 @@ describe('E-31 — statuts de paiement en français, propres aux paiements', () 
         assert.equal(PAYMENT_STATUS_FILTER[0].value, 'ALL');
     });
 
-    test('StatusBadge partagé inchangé (il garde ses libellés pour les autres écrans)', () => {
+    // Lot design 2a (nettoyage I10, décision de Fallou) : l'ancien StatusBadge dormant de Badge.tsx
+    // (libellés en capitales, zéro importation) est retiré ; les libellés de paiement vivent dans
+    // paymentStatusLabel (test ci-dessus) et ceux des autres domaines dans components/ui/StatusBadge.tsx.
+    test('Badge.tsx ne contient plus l’ancien StatusBadge dormant (les libellés de paiement restent dans paymentStatusLabel)', () => {
         const badge = fs.readFileSync(path.join(process.cwd(), 'components/ui/Badge.tsx'), 'utf8');
-        assert.match(badge, /label = 'PAYÉ'/, 'components/ui/Badge.tsx modifié');
+        assert.doesNotMatch(badge, /export (const|interface) StatusBadge/, 'ancien StatusBadge legacy encore présent dans Badge.tsx');
+        assert.doesNotMatch(badge, /label = 'PAYÉ'/, 'ancien libellé en capitales encore présent');
+        assert.equal(paymentStatusLabel('SUCCESS').label, 'Payé', 'les libellés de paiement restent la source des badges de paiement');
     });
 });
 

@@ -294,7 +294,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                                         onClick={() => void act('ACCEPTER', { minutes: minutesOrNull(prepMinutes) })}>
                                         Accepter la commande
                                     </Button>
-                                    <Button variant="outline" size="lg" fullWidth leftIcon={<X size={20} />} onClick={() => { setDialogError(undefined); setDialog('REFUSER'); }}>
+                                    <Button variant="secondary" size="lg" fullWidth leftIcon={<X size={20} />} onClick={() => { setDialogError(undefined); setDialog('REFUSER'); }}>
                                         Refuser
                                     </Button>
                                 </>

@@ -89,7 +89,7 @@ export function CourierDelivery({ orderId }: { orderId: string }) {
                     <CheckCircle2 size={56} aria-hidden="true" className="ev-count-pop mb-3 text-success-text" />
                     <h1 className="text-2xl font-extrabold text-foreground-strong">Commande remise</h1>
                     <p className="mt-2 max-w-sm text-base text-foreground-strong">Merci ! Le client et l’établissement sont prévenus.</p>
-                    <LinkButton href={COURIER_PATHS.home} variant="gradient" className="mt-6">Mes livraisons</LinkButton>
+                    <LinkButton href={COURIER_PATHS.home} variant="primary" size="lg" className="mt-6">Mes livraisons</LinkButton>
                 </div>
             </div>
         );
@@ -227,7 +227,7 @@ export function CourierDelivery({ orderId }: { orderId: string }) {
                         </p>
                     ) : (
                         <Button
-                            variant="gradient"
+                            variant="primary" size="lg"
                             className={BIG}
                             onClick={() => void atDoor()}
                             isLoading={busy === 'DEVANT'}
@@ -241,7 +241,7 @@ export function CourierDelivery({ orderId }: { orderId: string }) {
                 )}
                 <div className={cn('grid gap-3', enRoute && d.phone ? 'sm:grid-cols-2' : '')}>
                     {enRoute && d.phone && (
-                        <Button variant="outline" className={BIG} onClick={() => void call()} isLoading={busy === 'APPEL'} leftIcon={<Phone size={22} />}>
+                        <Button variant="secondary" className={BIG} onClick={() => void call()} isLoading={busy === 'APPEL'} leftIcon={<Phone size={22} />}>
                             Appeler le client
                         </Button>
                     )}
@@ -250,7 +250,7 @@ export function CourierDelivery({ orderId }: { orderId: string }) {
                             href={directionsUrl(target)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className={buttonClasses({ variant: 'outline', size: 'lg', className: BIG })}
+                            className={buttonClasses({ variant: 'secondary', size: 'lg', className: BIG })}
                         >
                             <Navigation size={22} aria-hidden="true" />
                             {enRoute ? 'Itinéraire' : 'Itinéraire vers l’établissement'}
@@ -293,7 +293,7 @@ export function CourierDelivery({ orderId }: { orderId: string }) {
                             ))}
                         </div>
                     </fieldset>
-                    <Button variant="gradient" fullWidth onClick={() => void depart()} isLoading={busy === 'EN_ROUTE'} disabled={busy !== null}>
+                    <Button variant="primary" size="lg" fullWidth onClick={() => void depart()} isLoading={busy === 'EN_ROUTE'} disabled={busy !== null}>
                         Je pars
                     </Button>
                     <p className="text-sm text-muted-foreground">Le client reçoit alors son code de remise par SMS.</p>
@@ -321,7 +321,7 @@ export function CourierDelivery({ orderId }: { orderId: string }) {
                     )}
                     <p id="code-aide" className="text-base text-foreground-strong">Demandez au client le code à 4 chiffres reçu par SMS.</p>
                     <HandoverCodeInput value={code} onChange={setCode} disabled={busy !== null} hasError={actionError !== null} describedBy="code-aide" />
-                    <Button variant="gradient" fullWidth onClick={() => void handOver()} isLoading={busy === 'REMETTRE'} disabled={!canHandOver}>
+                    <Button variant="primary" size="lg" fullWidth onClick={() => void handOver()} isLoading={busy === 'REMETTRE'} disabled={!canHandOver}>
                         Remettre la commande
                     </Button>
                     {needCash && !cashReceived && code.length === 4 && (

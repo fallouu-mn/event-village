@@ -1,4 +1,5 @@
 import React from 'react';
+import { Check } from 'lucide-react';
 import { cn } from './cn';
 
 /**
@@ -25,7 +26,7 @@ export function FilterChip({
       )}
       {...props}
     >
-      {pressed && <span aria-hidden="true">✓</span>}
+      {pressed && <Check size={16} strokeWidth={3} aria-hidden="true" />}
       {children}
     </button>
   );

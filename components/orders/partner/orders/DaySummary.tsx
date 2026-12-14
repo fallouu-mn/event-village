@@ -122,7 +122,7 @@ export function DaySummary({ day, loading, readOnly, onChanged }: {
                                     </span>
                                 </div>
                                 {!readOnly && (
-                                    <Button variant="outline" size="lg" fullWidth leftIcon={<Ban size={18} aria-hidden="true" />}
+                                    <Button variant="secondary" size="lg" fullWidth leftIcon={<Ban size={18} aria-hidden="true" />}
                                         className="h-auto whitespace-normal break-words py-2"
                                         isLoading={busy === p.productId} disabled={busy !== null && busy !== p.productId}
                                         onClick={() => void soldOut(p)}>

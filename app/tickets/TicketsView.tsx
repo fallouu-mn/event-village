@@ -26,6 +26,7 @@ import { ScrollableTabs } from '@/components/ui/ScrollableTabs';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh';
 import { usePageSettled } from '@/hooks/usePageSettled';
+import { warmWhenIdle } from '@/lib/ui/warm-when-idle';
 import type { OfflineAvailability } from '@/lib/tickets/offline-clock';
 import { isActiveUpcoming, TICKETS_UPCOMING_PARAM } from '@/lib/tickets/periode';
 import { loadMyTables } from '@/components/event-tables/client/load';
@@ -362,15 +363,34 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
     await Promise.all([load('silent'), loadIncoming('silent')]);
   }, [load, loadIncoming]);
 
+  // Lot design 2a (audit D6, H2) : les billets reçus ne se chargent plus en concurrence du premier écran ;
+  // ils partent au premier moment libre (1,5 s au plus tard), ou tout de suite si l'adresse vise « Reçus »
+  // (lien du SMS). R45 est gardée : le basculement automatique se fait quand la réponse arrive.
+  const incomingStartedRef = useRef(false);
+  const startIncoming = useCallback(() => {
+    if (incomingStartedRef.current) return;
+    incomingStartedRef.current = true;
+    void loadIncoming('initial');
+  }, [loadIncoming]);
+
   // Compte connu (sans attendre le profil) : billets et billets reçus. La réponse anticipée ne sert qu'au premier compte vu.
   useEffect(() => {
-    if (!userId) return;
+    if (!userId) return undefined;
     const early = earlyRef.current;
     earlyRef.current = null;
     // Liste préparée par le serveur : seulement les billets reçus (la liste se relit au temps réel et à la demande)
     if (!ticketsPromise) void load('initial', early);
-    void loadIncoming('initial');
-  }, [userId, load, loadIncoming, ticketsPromise]);
+    if (new URLSearchParams(window.location.search).get('tab') === 'recus') {
+      startIncoming();
+      return undefined;
+    }
+    return warmWhenIdle(startIncoming, 1_500);
+  }, [userId, load, ticketsPromise, startIncoming]);
+
+  // Ouverture manuelle de « Reçus » avant le moment libre : chargement immédiat.
+  useEffect(() => {
+    if (tab === 'recus') startIncoming();
+  }, [tab, startIncoming]);
 
   // Liste lue par le serveur, arrivée dans la même réponse ; absente (pas de session, échec) : lue ici comme avant
   useEffect(() => {
@@ -409,6 +429,7 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
   };
 
   const retryIncoming = async () => {
+    incomingStartedRef.current = true;
     setIsRetryingIncoming(true);
     try {
       await loadIncoming('initial');
@@ -466,7 +487,7 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
     <div className="space-y-6 pb-24 lg:pb-12">
       <PageHeader
         title="Mes billets"
-        description="Présentez le QR code à l’entrée : il se renouvelle tout seul. Glissez d’un billet à l’autre, et touchez le QR pour l’afficher en grand."
+        description="Présentez le QR à l’entrée : il se renouvelle tout seul."
         eyebrow={<LiveIndicator status={liveStatus} />}
         actions={(
           <>
@@ -490,6 +511,7 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
         onChange={(id) => setTab(id as TabKey)}
         ariaLabel="Filtrer mes billets"
         idPrefix="mes-billets"
+        reserveCountSpace
       />
 
       {/* CV 11c-b (T2) : remboursement d'une table après un report, atteignable depuis Mes billets même sans aucun billet */}

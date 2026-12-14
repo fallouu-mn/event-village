@@ -705,7 +705,7 @@ export default function PartnerRegisterPage() {
           </label>
 
           <p className="text-sm text-muted-foreground">Un code vous est d’abord envoyé par SMS au téléphone professionnel ; le dossier n’est enregistré qu’une fois ce code saisi.</p>
-          <Button type="submit" variant="gradient" size="lg" fullWidth isLoading={isSubmitting} leftIcon={<Upload size={18} aria-hidden="true" />}>
+          <Button type="submit" variant="primary" size="lg" fullWidth isLoading={isSubmitting} leftIcon={<Upload size={18} aria-hidden="true" />}>
             Envoyer mon dossier
           </Button>
 

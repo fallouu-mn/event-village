@@ -847,7 +847,10 @@ describe('6.3 Catalogue : in-app, push et email (contrat G4, F3)', () => {
         const e = await entry('PURCHASE_CONFIRMED');
         const hostile = '<img src=x onerror=alert(1)> & "Cie" \'x\'';
         const mail = e.email!(dataFrom(e.sample, { title: hostile }), CTX);
-        assert.ok(!/<img/i.test(mail.html), `balise injectée dans le HTML : ${mail.html.slice(0, 400)}`);
+        // Lot design 2a : la seule balise <img> admise est le logo hébergé de l'en-tête ; le payload injecté reste échappé.
+        const withoutLogo = mail.html.replace(/<img src="[^"]*\/icon-192x192\.png"[^>]*>/i, '');
+        assert.ok(mail.html.includes('/icon-192x192.png'), 'logo hébergé présent dans l’en-tête (lot design 2a)');
+        assert.ok(!/<img/i.test(withoutLogo), `balise injectée dans le HTML : ${withoutLogo.slice(0, 400)}`);
         assert.ok(mail.html.includes('&lt;img src=x onerror=alert(1)&gt;'), 'balise échappée');
         assert.ok(mail.html.includes('&amp; '), '« & » échappé');
         assert.ok(mail.html.includes('&quot;Cie&quot;'), 'guillemets échappés');

@@ -1,7 +1,14 @@
 import React from 'react';
 import { cn } from './cn';
+import { Spinner } from './Spinner';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'glass' | 'dark' | 'outline' | 'ghost' | 'danger' | 'gradient';
+/**
+ * Lot design 2a (décision de Fallou) : famille resserrée — primaire, secondaire, fantôme, danger, et le
+ * dégradé RÉSERVÉ à l'appel « Devenir partenaire » de l'accueil (une seule utilisation dans l'application).
+ * Les anciennes variantes `glass`, `dark` (zéro usage) et `outline` (migrée en `secondary`) sont retirées.
+ * Toutes les tailles sont des pilules, cibles ≥ 44 px (lg : 56 px, à portée du pouce).
+ */
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'gradient';
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -27,10 +34,7 @@ const baseStyles =
 
 const variants: Record<ButtonVariant, string> = {
   primary: 'bg-primary text-primary-foreground hover:bg-primary-hover border border-transparent shadow-sm',
-  secondary: 'bg-card text-primary-text hover:bg-muted border border-border',
-  glass: 'bg-card/85 text-foreground-strong backdrop-blur-md hover:bg-card border border-border',
-  dark: 'bg-foreground-strong text-background hover:bg-foreground-strong/90 border border-transparent',
-  outline: 'bg-transparent text-primary-text hover:bg-primary-soft border-2 border-primary-text',
+  secondary: 'bg-card text-primary-text hover:bg-primary-soft border border-border',
   ghost: 'bg-transparent text-foreground-strong hover:bg-muted border border-transparent',
   danger: 'bg-danger text-on-tone hover:bg-danger/90 border border-transparent shadow-sm',
   gradient:
@@ -38,10 +42,10 @@ const variants: Record<ButtonVariant, string> = {
 };
 
 const sizes: Record<ButtonSize, string> = {
-  sm: 'min-h-11 px-3.5 text-sm rounded-lg gap-1.5',
-  md: 'min-h-11 px-4 text-sm rounded-xl',
-  lg: 'min-h-12 px-6 text-base rounded-2xl gap-2.5',
-  icon: 'min-h-11 min-w-11 h-11 w-11 p-0 rounded-xl',
+  sm: 'min-h-11 px-4 text-sm rounded-full gap-1.5',
+  md: 'min-h-11 px-5 text-sm rounded-full',
+  lg: 'min-h-14 px-7 text-base rounded-full gap-2.5',
+  icon: 'min-h-11 min-w-11 h-11 w-11 p-0 rounded-full',
 };
 
 /** Design 1e : bouton principal en grande taille, blanc gras de 19 px sur l'orange (« grand texte », ≥ 3:1). */
@@ -87,7 +91,7 @@ export const Button: React.FC<ButtonProps> = ({
       {...props}
     >
       {isLoading ? (
-        <span className="inline-block h-4 w-4 flex-shrink-0 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin" aria-hidden="true" />
+        <Spinner size={16} />
       ) : (
         leftIcon && <span className="inline-flex flex-shrink-0 items-center" aria-hidden="true">{leftIcon}</span>
       )}

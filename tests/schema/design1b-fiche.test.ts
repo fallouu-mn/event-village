@@ -144,17 +144,19 @@ describe('c. billetterie et barre d’achat du téléphone', () => {
         assert.match(src, /`Acheter \(\$\{cartTotalQty\}\)`/);
         assert.match(src, /fromPriceLabel\(categories\)/);
         // Design 1e (modification signalée) : barre juste au-dessus de la barre du bas flottante (56 px + max(8 px, zone sûre))
-        assert.match(src, /className="fixed inset-x-0 bottom-\[calc\(3\.5rem\+max\(0\.5rem,env\(safe-area-inset-bottom\)\)\)\][^"]*lg:hidden"/);
+        assert.match(src, /className="fixed inset-x-0 bottom-\[calc\(4rem\+max\(0\.5rem,env\(safe-area-inset-bottom\)\)\)\][^"]*lg:hidden"/);
         // Design 1c (point 1, modification signalée) : sous 390 px, le grand bouton passe sous le montant : place plus haute
-        assert.match(src, /\{barKind && <div aria-hidden="true" className="h-36 min-\[390px\]:h-20 lg:hidden" \/>\}/, 'place réservée sous la barre');
+        assert.match(src, /\{barKind && <div aria-hidden="true" className="h-40 lg:hidden" \/>\}/, 'place réservée sous la barre (lot design 2a : barre du bas plate de 72 px)');
         assert.match(src, /getElementById\('billetterie-titre'\)/, '« Choisir mes billets » amène aux catégories');
     });
 
-    test('un seul grand bouton par écran : dégradé dans la barre (téléphone) ou dans le panneau (ordinateur)', () => {
-        const gradients = src.match(/variant="gradient"[^>]*/g) ?? [];
-        assert.ok(gradients.length >= 2, 'barre et panneau');
-        const panel = gradients.filter((g) => /hidden lg:inline-flex/.test(g));
-        assert.equal(panel.length, 1, 'le dégradé du panneau est masqué sur téléphone');
+    // Lot design 2a (décision de Fallou) : le dégradé est réservé à l'appel « Devenir partenaire » de
+    // l'accueil ; la fiche utilise le primaire plein en grande taille, dans la barre comme dans le panneau.
+    test('un seul grand bouton par écran : primaire plein (lg) dans la barre et dans le panneau, aucun dégradé', () => {
+        assert.doesNotMatch(src, /variant="gradient"/, 'plus de dégradé sur la fiche');
+        const primaries = src.match(/variant="primary" size="lg"[^>]*>/g) ?? [];
+        const panel = primaries.filter((g) => /hidden lg:inline-flex/.test(g));
+        assert.equal(panel.length, 1, 'le grand bouton du panneau est masqué sur téléphone');
         assert.match(src, /variant="primary"\s+size="lg"\s+fullWidth\s+className="lg:hidden"/, 'bouton principal du panneau sur téléphone');
     });
 

@@ -111,7 +111,7 @@ export function DeliveryCallActions({ order, onChanged }: { order: PartnerOrder;
                 {!order.absence && calls < 2 ? ' Après deux appels, vous pourrez dire le client absent.' : ''}
             </p>
             {order.can_report_absent && (
-                <Button variant="outline" size="lg" fullWidth leftIcon={<PhoneOff size={20} />} isLoading={busy === 'ABSENT'} disabled={busy !== null}
+                <Button variant="secondary" size="lg" fullWidth leftIcon={<PhoneOff size={20} />} isLoading={busy === 'ABSENT'} disabled={busy !== null}
                     onClick={() => { setError(null); setAskAbsent(true); }}>
                     Client absent
                 </Button>

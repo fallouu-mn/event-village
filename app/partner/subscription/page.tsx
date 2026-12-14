@@ -253,7 +253,7 @@ export default function PartnerSubscriptionPage() {
                                                     q.message && <p className="text-center text-sm text-muted-foreground">{q.message}</p>
                                                 )}
                                                 {offer.change.ok && offer.change.amount !== null && (
-                                                    <Button variant="outline" fullWidth leftIcon={<ArrowUpRight size={16} aria-hidden="true" />} onClick={() => choose(offer, 'CHANGEMENT')}>
+                                                    <Button variant="secondary" fullWidth leftIcon={<ArrowUpRight size={16} aria-hidden="true" />} onClick={() => choose(offer, 'CHANGEMENT')}>
                                                         Passer à {offer.name} dès maintenant : <span className="tabular-nums">{formatFcfa(offer.change.amount)}</span>
                                                     </Button>
                                                 )}

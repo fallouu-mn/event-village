@@ -65,26 +65,20 @@ export function Switch({ label, checked, onChange, description, loading = false,
             disabled={inactive}
             onClick={() => onChange(!checked)}
             className={cn(
-              'relative inline-flex h-11 min-h-11 w-16 flex-shrink-0 cursor-pointer items-center rounded-full p-1',
+              'relative inline-flex h-11 min-h-11 w-14 flex-shrink-0 cursor-pointer items-center rounded-full border px-1 transition-colors duration-fast',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card',
               'disabled:cursor-not-allowed disabled:opacity-60',
+              checked ? 'border-primary bg-primary' : 'border-input bg-muted',
             )}
           >
             <span
               className={cn(
-                'relative inline-flex h-7 w-14 items-center rounded-full border transition-colors duration-200',
-                checked ? 'border-primary bg-primary' : 'border-input bg-background',
+                'inline-flex h-6 w-6 items-center justify-center rounded-full bg-card shadow-sm transition-transform duration-fast ease-standard motion-reduce:transition-none',
+                checked ? 'translate-x-6' : 'translate-x-0',
               )}
               aria-hidden="true"
             >
-              <span
-                className={cn(
-                  'absolute left-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-card shadow-sm transition-transform duration-200',
-                  checked ? 'translate-x-7' : 'translate-x-0',
-                )}
-              >
-                {loading && <Loader2 size={14} className="text-muted-foreground motion-safe:animate-spin" />}
-              </span>
+              {loading && <Loader2 size={14} className="text-muted-foreground motion-safe:animate-spin" />}
             </span>
           </button>
         </div>

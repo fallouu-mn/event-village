@@ -98,28 +98,28 @@ obligatoire passe sous son seuil. Résultat : **89 couples, aucun sous le seuil*
 <!-- contraste:debut -->
 | Couple | Thème | Texte | Fond | Contraste | Seuil | Conforme |
 |---|---|---|---|---|---|---|
-| Texte courant | clair | `--foreground` #3A3A3A | `--background` #FFFFFF | **11,37:1** | 4,50:1 | oui |
-| Texte courant | clair | `--foreground` #3A3A3A | `--card` #FFFFFF | **11,37:1** | 4,50:1 | oui |
-| Texte courant | clair | `--foreground` #3A3A3A | `--muted` #F5F5F5 | **10,43:1** | 4,50:1 | oui |
-| Texte courant | clair | `--foreground` #3A3A3A | `--popover` #FFFFFF | **11,37:1** | 4,50:1 | oui |
-| Titres, montants | clair | `--foreground-strong` #1A1A1A | `--background` #FFFFFF | **17,40:1** | 4,50:1 | oui |
-| Titres, montants | clair | `--foreground-strong` #1A1A1A | `--card` #FFFFFF | **17,40:1** | 4,50:1 | oui |
-| Titres, montants | clair | `--foreground-strong` #1A1A1A | `--popover` #FFFFFF | **17,40:1** | 4,50:1 | oui |
-| Texte secondaire | clair | `--muted-foreground` #666666 | `--background` #FFFFFF | **5,74:1** | 4,50:1 | oui |
-| Texte secondaire | clair | `--muted-foreground` #666666 | `--card` #FFFFFF | **5,74:1** | 4,50:1 | oui |
-| Texte secondaire | clair | `--muted-foreground` #666666 | `--muted` #F5F5F5 | **5,27:1** | 4,50:1 | oui |
-| Texte secondaire | clair | `--muted-foreground` #666666 | `--popover` #FFFFFF | **5,74:1** | 4,50:1 | oui |
-| Orange foncé en texte, liens, bouton secondaire (design 1e) | clair | `--primary-text` #C2410C | `--background` #FFFFFF | **5,18:1** | 4,50:1 | oui |
+| Texte courant | clair | `--foreground` #44403C | `--background` #FAF8F5 | **9,69:1** | 4,50:1 | oui |
+| Texte courant | clair | `--foreground` #44403C | `--card` #FFFFFF | **10,27:1** | 4,50:1 | oui |
+| Texte courant | clair | `--foreground` #44403C | `--muted` #F4F0E9 | **9,04:1** | 4,50:1 | oui |
+| Texte courant | clair | `--foreground` #44403C | `--popover` #FFFFFF | **10,27:1** | 4,50:1 | oui |
+| Titres, montants | clair | `--foreground-strong` #1C1917 | `--background` #FAF8F5 | **16,50:1** | 4,50:1 | oui |
+| Titres, montants | clair | `--foreground-strong` #1C1917 | `--card` #FFFFFF | **17,49:1** | 4,50:1 | oui |
+| Titres, montants | clair | `--foreground-strong` #1C1917 | `--popover` #FFFFFF | **17,49:1** | 4,50:1 | oui |
+| Texte secondaire | clair | `--muted-foreground` #6F675F | `--background` #FAF8F5 | **5,24:1** | 4,50:1 | oui |
+| Texte secondaire | clair | `--muted-foreground` #6F675F | `--card` #FFFFFF | **5,55:1** | 4,50:1 | oui |
+| Texte secondaire | clair | `--muted-foreground` #6F675F | `--muted` #F4F0E9 | **4,89:1** | 4,50:1 | oui |
+| Texte secondaire | clair | `--muted-foreground` #6F675F | `--popover` #FFFFFF | **5,55:1** | 4,50:1 | oui |
+| Orange foncé en texte, liens, bouton secondaire (design 1e) | clair | `--primary-text` #C2410C | `--background` #FAF8F5 | **4,89:1** | 4,50:1 | oui |
 | Orange foncé en texte, liens, bouton secondaire (design 1e) | clair | `--primary-text` #C2410C | `--card` #FFFFFF | **5,18:1** | 4,50:1 | oui |
-| Orange foncé en texte, liens, bouton secondaire (design 1e) | clair | `--primary-text` #C2410C | `--muted` #F5F5F5 | **4,75:1** | 4,50:1 | oui |
+| Orange foncé en texte, liens, bouton secondaire (design 1e) | clair | `--primary-text` #C2410C | `--muted` #F4F0E9 | **4,56:1** | 4,50:1 | oui |
 | Orange foncé en texte, liens, bouton secondaire (design 1e) | clair | `--primary-text` #C2410C | `--popover` #FFFFFF | **5,18:1** | 4,50:1 | oui |
 | Orange foncé en texte, liens, bouton secondaire (design 1e) | clair | `--primary-text` #C2410C | `--primary-soft` #FFF1E7 | **4,68:1** | 4,50:1 | oui |
-| Rose en texte | clair | `--accent-text` #BE185D | `--background` #FFFFFF | **6,04:1** | 4,50:1 | oui |
+| Rose en texte | clair | `--accent-text` #BE185D | `--background` #FAF8F5 | **5,70:1** | 4,50:1 | oui |
 | Rose en texte | clair | `--accent-text` #BE185D | `--card` #FFFFFF | **6,04:1** | 4,50:1 | oui |
 | Succès (pastille, bandeau) | clair | `--success-text` #166534 | `--success-soft` #F0FDF4 | **6,81:1** | 4,50:1 | oui |
 | Attention | clair | `--warning-text` #92400E | `--warning-soft` #FFFBEB | **6,84:1** | 4,50:1 | oui |
 | Erreur | clair | `--danger-text` #991B1B | `--danger-soft` #FEF2F2 | **7,60:1** | 4,50:1 | oui |
-| Erreur | clair | `--danger-text` #991B1B | `--background` #FFFFFF | **8,31:1** | 4,50:1 | oui |
+| Erreur | clair | `--danger-text` #991B1B | `--background` #FAF8F5 | **7,84:1** | 4,50:1 | oui |
 | Erreur | clair | `--danger-text` #991B1B | `--card` #FFFFFF | **8,31:1** | 4,50:1 | oui |
 | Information | clair | `--info-text` #075985 | `--info-soft` #F0F9FF | **7,09:1** | 4,50:1 | oui |
 | Texte sur un ton plein | clair | `--on-tone` #FFFFFF | `--success` #15803D | **5,02:1** | 4,50:1 | oui |
@@ -132,42 +132,42 @@ obligatoire passe sous son seuil. Résultat : **89 couples, aucun sous le seuil*
 | Bouton principal en grande taille (blanc gras ≥ 19 px, design 1e) | clair | `--primary-foreground-large` #FFFFFF | `--primary-hover` #E8561A | **3,63:1** | 3,00:1 | oui |
 | Bouton Wave | clair | `--on-op` #000000 | `--op-wave` #1DC8F2 | **10,60:1** | 4,50:1 | oui |
 | Bouton Orange Money | clair | `--on-op` #000000 | `--op-orange-money` #FF7900 | **7,99:1** | 4,50:1 | oui |
-| Bord des champs | clair | `--input` #858585 | `--background` #FFFFFF | **3,69:1** | 3,00:1 | oui |
-| Bord des champs | clair | `--input` #858585 | `--card` #FFFFFF | **3,69:1** | 3,00:1 | oui |
+| Bord des champs | clair | `--input` #8B8075 | `--background` #FAF8F5 | **3,64:1** | 3,00:1 | oui |
+| Bord des champs | clair | `--input` #8B8075 | `--card` #FFFFFF | **3,86:1** | 3,00:1 | oui |
 | Texte sur l'orange de la marque (repère choisi, « À la une ») | clair | `--brand-foreground` #1A1A1A | `--brand` #F05A1A | **5,12:1** | 4,50:1 | oui |
-| Anneau de focus : orange de la marque | clair | `--ring` #F05A1A | `--background` #FFFFFF | **3,40:1** | — | visible seul |
+| Anneau de focus : orange de la marque | clair | `--ring` #F05A1A | `--background` #FAF8F5 | **3,20:1** | — | visible seul |
 | Anneau de focus : orange de la marque | clair | `--ring` #F05A1A | `--card` #FFFFFF | **3,40:1** | — | visible seul |
-| Anneau de focus : orange de la marque | clair | `--ring` #F05A1A | `--muted` #F5F5F5 | **3,12:1** | — | visible seul |
-| Anneau de focus : liseré sombre (clair) | clair | `--ring-halo` #1A1A1A | `--background` #FFFFFF | **17,40:1** | 3,00:1 | oui |
-| Anneau de focus : liseré sombre (clair) | clair | `--ring-halo` #1A1A1A | `--card` #FFFFFF | **17,40:1** | 3,00:1 | oui |
-| Anneau de focus : liseré sombre (clair) | clair | `--ring-halo` #1A1A1A | `--muted` #F5F5F5 | **15,96:1** | 3,00:1 | oui |
-| Onglet actif, accents : orange de la marque | clair | `--brand` #F05A1A | `--background` #FFFFFF | **3,40:1** | — | visible seul |
+| Anneau de focus : orange de la marque | clair | `--ring` #F05A1A | `--muted` #F4F0E9 | **2,99:1** | — | pas seul : doublé (liseré sombre, texte gras, libellé) |
+| Anneau de focus : liseré sombre (clair) | clair | `--ring-halo` #1C1917 | `--background` #FAF8F5 | **16,50:1** | 3,00:1 | oui |
+| Anneau de focus : liseré sombre (clair) | clair | `--ring-halo` #1C1917 | `--card` #FFFFFF | **17,49:1** | 3,00:1 | oui |
+| Anneau de focus : liseré sombre (clair) | clair | `--ring-halo` #1C1917 | `--muted` #F4F0E9 | **15,40:1** | 3,00:1 | oui |
+| Onglet actif, accents : orange de la marque | clair | `--brand` #F05A1A | `--background` #FAF8F5 | **3,20:1** | — | visible seul |
 | Onglet actif, accents : orange de la marque | clair | `--brand` #F05A1A | `--card` #FFFFFF | **3,40:1** | — | visible seul |
-| Bord du bouton principal sur le fond | clair | `--primary` #F05A1A | `--background` #FFFFFF | **3,40:1** | 3,00:1 | oui |
+| Bord du bouton principal sur le fond | clair | `--primary` #F05A1A | `--background` #FAF8F5 | **3,20:1** | 3,00:1 | oui |
 | Bord du bouton principal sur le fond | clair | `--primary` #F05A1A | `--card` #FFFFFF | **3,40:1** | 3,00:1 | oui |
-| Texte courant | sombre | `--foreground` #F2F2F2 | `--background` #121212 | **16,73:1** | 4,50:1 | oui |
-| Texte courant | sombre | `--foreground` #F2F2F2 | `--card` #1A1A1A | **15,55:1** | 4,50:1 | oui |
-| Texte courant | sombre | `--foreground` #F2F2F2 | `--muted` #262626 | **13,52:1** | 4,50:1 | oui |
-| Texte courant | sombre | `--foreground` #F2F2F2 | `--popover` #222222 | **14,21:1** | 4,50:1 | oui |
-| Titres, montants | sombre | `--foreground-strong` #FFFFFF | `--background` #121212 | **18,73:1** | 4,50:1 | oui |
-| Titres, montants | sombre | `--foreground-strong` #FFFFFF | `--card` #1A1A1A | **17,40:1** | 4,50:1 | oui |
-| Titres, montants | sombre | `--foreground-strong` #FFFFFF | `--popover` #222222 | **15,91:1** | 4,50:1 | oui |
-| Texte secondaire | sombre | `--muted-foreground` #A6A6A6 | `--background` #121212 | **7,70:1** | 4,50:1 | oui |
-| Texte secondaire | sombre | `--muted-foreground` #A6A6A6 | `--card` #1A1A1A | **7,15:1** | 4,50:1 | oui |
-| Texte secondaire | sombre | `--muted-foreground` #A6A6A6 | `--muted` #262626 | **6,22:1** | 4,50:1 | oui |
-| Texte secondaire | sombre | `--muted-foreground` #A6A6A6 | `--popover` #222222 | **6,54:1** | 4,50:1 | oui |
-| Orange foncé en texte, liens, bouton secondaire (design 1e) | sombre | `--primary-text` #FA7036 | `--background` #121212 | **6,63:1** | 4,50:1 | oui |
-| Orange foncé en texte, liens, bouton secondaire (design 1e) | sombre | `--primary-text` #FA7036 | `--card` #1A1A1A | **6,16:1** | 4,50:1 | oui |
-| Orange foncé en texte, liens, bouton secondaire (design 1e) | sombre | `--primary-text` #FA7036 | `--muted` #262626 | **5,36:1** | 4,50:1 | oui |
-| Orange foncé en texte, liens, bouton secondaire (design 1e) | sombre | `--primary-text` #FA7036 | `--popover` #222222 | **5,63:1** | 4,50:1 | oui |
-| Orange foncé en texte, liens, bouton secondaire (design 1e) | sombre | `--primary-text` #FA7036 | `--primary-soft` #2B1A10 | **5,91:1** | 4,50:1 | oui |
-| Rose en texte | sombre | `--accent-text` #F472B6 | `--background` #121212 | **7,07:1** | 4,50:1 | oui |
-| Rose en texte | sombre | `--accent-text` #F472B6 | `--card` #1A1A1A | **6,57:1** | 4,50:1 | oui |
+| Texte courant | sombre | `--foreground` #EDE6DD | `--background` #171412 | **14,81:1** | 4,50:1 | oui |
+| Texte courant | sombre | `--foreground` #EDE6DD | `--card` #221E1A | **13,37:1** | 4,50:1 | oui |
+| Texte courant | sombre | `--foreground` #EDE6DD | `--muted` #2E2822 | **11,76:1** | 4,50:1 | oui |
+| Texte courant | sombre | `--foreground` #EDE6DD | `--popover` #292420 | **12,40:1** | 4,50:1 | oui |
+| Titres, montants | sombre | `--foreground-strong` #FAF6F0 | `--background` #171412 | **17,03:1** | 4,50:1 | oui |
+| Titres, montants | sombre | `--foreground-strong` #FAF6F0 | `--card` #221E1A | **15,37:1** | 4,50:1 | oui |
+| Titres, montants | sombre | `--foreground-strong` #FAF6F0 | `--popover` #292420 | **14,26:1** | 4,50:1 | oui |
+| Texte secondaire | sombre | `--muted-foreground` #B8AEA4 | `--background` #171412 | **8,41:1** | 4,50:1 | oui |
+| Texte secondaire | sombre | `--muted-foreground` #B8AEA4 | `--card` #221E1A | **7,59:1** | 4,50:1 | oui |
+| Texte secondaire | sombre | `--muted-foreground` #B8AEA4 | `--muted` #2E2822 | **6,67:1** | 4,50:1 | oui |
+| Texte secondaire | sombre | `--muted-foreground` #B8AEA4 | `--popover` #292420 | **7,04:1** | 4,50:1 | oui |
+| Orange foncé en texte, liens, bouton secondaire (design 1e) | sombre | `--primary-text` #FA7036 | `--background` #171412 | **6,49:1** | 4,50:1 | oui |
+| Orange foncé en texte, liens, bouton secondaire (design 1e) | sombre | `--primary-text` #FA7036 | `--card` #221E1A | **5,86:1** | 4,50:1 | oui |
+| Orange foncé en texte, liens, bouton secondaire (design 1e) | sombre | `--primary-text` #FA7036 | `--muted` #2E2822 | **5,15:1** | 4,50:1 | oui |
+| Orange foncé en texte, liens, bouton secondaire (design 1e) | sombre | `--primary-text` #FA7036 | `--popover` #292420 | **5,44:1** | 4,50:1 | oui |
+| Orange foncé en texte, liens, bouton secondaire (design 1e) | sombre | `--primary-text` #FA7036 | `--primary-soft` #2E1D11 | **5,72:1** | 4,50:1 | oui |
+| Rose en texte | sombre | `--accent-text` #F472B6 | `--background` #171412 | **6,92:1** | 4,50:1 | oui |
+| Rose en texte | sombre | `--accent-text` #F472B6 | `--card` #221E1A | **6,25:1** | 4,50:1 | oui |
 | Succès (pastille, bandeau) | sombre | `--success-text` #4ADE80 | `--success-soft` #0B2A17 | **8,88:1** | 4,50:1 | oui |
 | Attention | sombre | `--warning-text` #FBBF24 | `--warning-soft` #2B1D07 | **9,82:1** | 4,50:1 | oui |
 | Erreur | sombre | `--danger-text` #F87171 | `--danger-soft` #2D0F0F | **6,40:1** | 4,50:1 | oui |
-| Erreur | sombre | `--danger-text` #F87171 | `--background` #121212 | **6,77:1** | 4,50:1 | oui |
-| Erreur | sombre | `--danger-text` #F87171 | `--card` #1A1A1A | **6,29:1** | 4,50:1 | oui |
+| Erreur | sombre | `--danger-text` #F87171 | `--background` #171412 | **6,63:1** | 4,50:1 | oui |
+| Erreur | sombre | `--danger-text` #F87171 | `--card` #221E1A | **5,98:1** | 4,50:1 | oui |
 | Information | sombre | `--info-text` #38BDF8 | `--info-soft` #0A2233 | **7,60:1** | 4,50:1 | oui |
 | Texte sur un ton plein | sombre | `--on-tone` #FFFFFF | `--success` #15803D | **5,02:1** | 4,50:1 | oui |
 | Texte sur un ton plein | sombre | `--on-tone` #FFFFFF | `--warning` #B45309 | **5,02:1** | 4,50:1 | oui |
@@ -179,16 +179,16 @@ obligatoire passe sous son seuil. Résultat : **89 couples, aucun sous le seuil*
 | Bouton principal en grande taille (blanc gras ≥ 19 px, design 1e) | sombre | `--primary-foreground-large` #FFFFFF | `--primary-hover` #E8561A | **3,63:1** | 3,00:1 | oui |
 | Bouton Wave | sombre | `--on-op` #000000 | `--op-wave` #1DC8F2 | **10,60:1** | 4,50:1 | oui |
 | Bouton Orange Money | sombre | `--on-op` #000000 | `--op-orange-money` #FF7900 | **7,99:1** | 4,50:1 | oui |
-| Bord des champs | sombre | `--input` #7A7A7A | `--background` #121212 | **4,36:1** | 3,00:1 | oui |
-| Bord des champs | sombre | `--input` #7A7A7A | `--card` #1A1A1A | **4,05:1** | 3,00:1 | oui |
+| Bord des champs | sombre | `--input` #9A8B7B | `--background` #171412 | **5,55:1** | 3,00:1 | oui |
+| Bord des champs | sombre | `--input` #9A8B7B | `--card` #221E1A | **5,01:1** | 3,00:1 | oui |
 | Texte sur l'orange de la marque (repère choisi, « À la une ») | sombre | `--brand-foreground` #1A1A1A | `--brand` #F05A1A | **5,12:1** | 4,50:1 | oui |
-| Anneau de focus : orange de la marque | sombre | `--ring` #F05A1A | `--background` #121212 | **5,52:1** | — | visible seul |
-| Anneau de focus : orange de la marque | sombre | `--ring` #F05A1A | `--card` #1A1A1A | **5,12:1** | — | visible seul |
-| Anneau de focus : orange de la marque | sombre | `--ring` #F05A1A | `--muted` #262626 | **4,46:1** | — | visible seul |
-| Onglet actif, accents : orange de la marque | sombre | `--brand` #F05A1A | `--background` #121212 | **5,52:1** | — | visible seul |
-| Onglet actif, accents : orange de la marque | sombre | `--brand` #F05A1A | `--card` #1A1A1A | **5,12:1** | — | visible seul |
-| Bord du bouton principal sur le fond | sombre | `--primary` #F05A1A | `--background` #121212 | **5,52:1** | 3,00:1 | oui |
-| Bord du bouton principal sur le fond | sombre | `--primary` #F05A1A | `--card` #1A1A1A | **5,12:1** | 3,00:1 | oui |
+| Anneau de focus : orange de la marque | sombre | `--ring` #F05A1A | `--background` #171412 | **5,40:1** | — | visible seul |
+| Anneau de focus : orange de la marque | sombre | `--ring` #F05A1A | `--card` #221E1A | **4,87:1** | — | visible seul |
+| Anneau de focus : orange de la marque | sombre | `--ring` #F05A1A | `--muted` #2E2822 | **4,29:1** | — | visible seul |
+| Onglet actif, accents : orange de la marque | sombre | `--brand` #F05A1A | `--background` #171412 | **5,40:1** | — | visible seul |
+| Onglet actif, accents : orange de la marque | sombre | `--brand` #F05A1A | `--card` #221E1A | **4,87:1** | — | visible seul |
+| Bord du bouton principal sur le fond | sombre | `--primary` #F05A1A | `--background` #171412 | **5,40:1** | 3,00:1 | oui |
+| Bord du bouton principal sur le fond | sombre | `--primary` #F05A1A | `--card` #221E1A | **4,87:1** | 3,00:1 | oui |
 | Grand bouton en dégradé (blanc gras 19 px) | clair | `--gradient-foreground` #FFFFFF | dégradé #F05A1A → #D9480F, pire point #F05A1A | **3,40:1** | 3,00:1 | oui (grand texte) |
 | Grand bouton en dégradé (blanc gras 19 px) | sombre | `--gradient-foreground` #FFFFFF | dégradé #F05A1A → #D9480F, pire point #F05A1A | **3,40:1** | 3,00:1 | oui (grand texte) |
 | Blanc en petit texte sur l'orange de la marque (interdit sous 19 px gras) | — | #FFFFFF | #F05A1A | **3,40:1** | — | interdit |

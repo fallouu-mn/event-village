@@ -8,6 +8,7 @@ import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh';
 import { usePageSettled } from '@/hooks/usePageSettled';
 import { setUnreadCount as publishUnread } from '@/components/notifications/unread-store';
 import { cn } from '@/components/ui/cn';
+import { CountBadge } from '@/components/ui/CountBadge';
 import { internalActionUrl } from '@/lib/notifications/action-url';
 import type { NotificationPanelProps } from '@/components/layout/NotificationPanel';
 
@@ -277,7 +278,7 @@ function NotificationBellView() {
                 onPointerEnter={isUserLoggedIn ? loadPanel : undefined}
                 onFocus={isUserLoggedIn ? loadPanel : undefined}
                 className={cn(
-                    'relative inline-flex h-11 w-11 min-h-11 min-w-11 flex-shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-background text-foreground-strong',
+                    'relative inline-flex h-11 w-11 min-h-11 min-w-11 flex-shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-background text-foreground-strong',
                     'transition-colors duration-200 hover:text-primary-text',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card',
                 )}
@@ -285,12 +286,10 @@ function NotificationBellView() {
                 aria-expanded={isUserLoggedIn ? isOpen : undefined}
                 aria-controls={isOpen ? panelId : undefined}
             >
-                <Bell size={18} aria-hidden="true" />
+                <Bell size={20} aria-hidden="true" />
                 {showBadge && (
-                    // Design 1e : le compteur s'anime une fois à chaque nouveau nombre (clé = nombre), jamais en boucle
-                    <small key={countText} className="ev-count-pop absolute -right-1.5 -top-1.5 inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1 text-caption font-bold tabular-nums leading-none text-primary-foreground ring-2 ring-card">
-                        {countText}
-                    </small>
+                    // Lot design 2a : compteur unique de l'application, sur la cloche seulement (clé = nombre : pulsation unique à chaque changement)
+                    <CountBadge key={countText} count={unreadCount} />
                 )}
             </button>
 

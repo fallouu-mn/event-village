@@ -329,7 +329,7 @@ export function ProductReviewView({ focusId }: { focusId: string | null }) {
                                                             Autoriser à la vente
                                                         </Button>
                                                         <Button
-                                                            variant="outline"
+                                                            variant="secondary"
                                                             leftIcon={<XCircle size={18} aria-hidden="true" />}
                                                             onClick={() => { setDone(null); setChanged(null); setDecisionError(undefined); setDecision({ item, allow: false }); }}
                                                         >
@@ -478,7 +478,7 @@ function FlagPanel({ onFlagged }: { onFlagged: (message: string) => Promise<void
                             {r.underReview ? (
                                 <Badge variant="warning" icon={<ShieldAlert size={14} aria-hidden="true" />}>Déjà à vérifier</Badge>
                             ) : (
-                                <Button variant="outline" leftIcon={<Flag size={16} aria-hidden="true" />} onClick={() => { setSendError(undefined); setTarget(r); }}>
+                                <Button variant="secondary" leftIcon={<Flag size={16} aria-hidden="true" />} onClick={() => { setSendError(undefined); setTarget(r); }}>
                                     Mettre à vérifier
                                 </Button>
                             )}

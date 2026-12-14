@@ -1,4 +1,4 @@
-import { EventCardSkeleton, Skeleton } from '@/components/ui/Skeleton';
+import { HallCardSkeleton, Skeleton } from '@/components/ui/Skeleton';
 
 /** Lot 10b (point 5) : squelette de la recherche des salles (en-tête, formulaire, cartes à la taille des vraies). */
 export default function Loading() {
@@ -21,7 +21,7 @@ export default function Loading() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {Array.from({ length: 6 }).map((_, i) => (
-                    <EventCardSkeleton key={i} />
+                    <HallCardSkeleton key={i} />
                 ))}
             </div>
             <span className="sr-only">Chargement des salles…</span>

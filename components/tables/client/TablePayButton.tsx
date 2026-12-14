@@ -30,7 +30,7 @@ export function TablePayButton({ reservationId, venueName, depositAmount, totalA
     const charged = totalAmount ?? depositAmount;
     return (
         <>
-            <Button variant="gradient" size={size} fullWidth leftIcon={<Wallet size={20} aria-hidden="true" />} onClick={() => setOpen(true)} className={className}>
+            <Button variant="primary" size={size} fullWidth leftIcon={<Wallet size={20} aria-hidden="true" />} onClick={() => setOpen(true)} className={className}>
                 {`Payer l’acompte de ${fcfaText(charged)}`}
             </Button>
             {open && (

@@ -329,7 +329,10 @@ function assertVerificationMail(mail: RecordedEmail, address: string): string {
         assertText(text, part, 'email de vérification (11.1 N26)');
     }
     assert.ok(text.includes(`${APP_URL}/verify-email?t=`), `lien vers ${APP_URL}/verify-email?t=… attendu`);
-    assert.equal(/<img/i.test(mail.html), false, 'aucune image ni QR dans l’email (G.51)');
+    // Lot design 2a : G.51 révisée — le logo PNG hébergé sur le domaine est la seule image admise ; aucun QR (data:image).
+    const withoutLogo = mail.html.replace(/<img src="[^"]*\/icon-192x192\.png"[^>]*>/i, '');
+    assert.equal(/<img|data:image/i.test(withoutLogo), false, 'aucune image hors le logo hébergé, ni QR, dans l’email (G.51 révisée, lot design 2a)');
+    assert.ok(mail.html.includes('/icon-192x192.png'), 'logo hébergé dans l’en-tête (lot design 2a)');
     for (const m of Array.from(mail.html.matchAll(/href="([^"]+)"/g))) {
         const href = m[1].replace(/&amp;/g, '&');
         assert.ok(href.startsWith(`${APP_URL}/`) || href.startsWith('mailto:'), 'lien hors de l’application dans l’email de vérification');

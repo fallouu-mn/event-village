@@ -59,7 +59,7 @@ export class TicketPdfService {
         // ── EN-TÊTE DU BILLET : Sunset Coral Event Village ───────────────────────
         const headerHeight = 110;
         const headerY = cardY + cardHeight - headerHeight;
-        stream += '1 0.34 0.13 rg\n'; // #FF5722 Sunset Coral
+        stream += '0.941 0.353 0.102 rg\n'; // #F05A1A (orange de la marque)
         stream += `${cardX} ${headerY} ${cardWidth} ${headerHeight} re f\n`;
 
         // Accent Gradient Bar (Rose)
@@ -143,7 +143,7 @@ export class TicketPdfService {
 
         stream += 'BT\n/F1 9 Tf\n0.45 0.52 0.60 rg\n';
         stream += `${cardX + 260} ${line2Y} Td\n(${pdfText('CATÉGORIE')}) Tj\nET\n`;
-        stream += 'BT\n/F2 12 Tf\n1 0.34 0.13 rg\n'; // Orange
+        stream += 'BT\n/F2 12 Tf\n0.941 0.353 0.102 rg\n'; // Orange
         stream += `${cardX + 260} ${line2Y - 16} Td\n(${pdfText(data.categoryName)}) Tj\nET\n`;
 
         // Ligne 3 : titulaire du billet et prix
@@ -174,7 +174,7 @@ export class TicketPdfService {
         const accessTop = line4Y - 26;
         const accessBottom = cardY + 56;
         stream += '0.99 0.96 0.94 rg\n'; // Fond corail très clair
-        stream += '1 0.34 0.13 RG\n';
+        stream += '0.941 0.353 0.102 RG\n';
         stream += '1 w\n';
         stream += `${cardX + 24} ${accessBottom} ${cardWidth - 48} ${accessTop - accessBottom} re B\n`;
 
@@ -182,7 +182,7 @@ export class TicketPdfService {
         const line = (font: 'F1' | 'F2', size: number, y: number, text: string, color = '0.06 0.09 0.16') => {
             stream += `BT\n/${font} ${size} Tf\n${color} rg\n${textX} ${y} Td\n(${pdfText(text)}) Tj\nET\n`;
         };
-        line('F2', 12, accessTop - 24, 'ACCÈS AU CONTRÔLE', '1 0.34 0.13');
+        line('F2', 12, accessTop - 24, 'ACCÈS AU CONTRÔLE', '0.941 0.353 0.102');
         line('F2', 10, accessTop - 48, 'Avec votre téléphone');
         line('F1', 9.5, accessTop - 63, 'Ouvrez le billet dans l’application Event Village et présentez le QR dynamique,');
         line('F1', 9.5, accessTop - 76, 'renouvelé toutes les 20 secondes. Une capture d’écran n’est pas acceptée.');

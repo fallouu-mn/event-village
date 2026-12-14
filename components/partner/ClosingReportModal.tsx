@@ -161,7 +161,7 @@ export const ClosingReportModal: React.FC<ClosingReportModalProps> = ({ isOpen, 
             <p className="text-sm text-muted-foreground">Document généré par Event Village</p>
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => void download('csv')}
                 disabled={!report || downloading !== null}

@@ -24,13 +24,14 @@
 
 | Token (classe Tailwind) | Clair | Sombre | Usage |
 |---|---|---|---|
-| `surface` | `#FFFFFF` | `#16161A` | cartes, panneaux, fond des écrans migrés |
+| `background` / `card` | `#FAF8F5` / `#FFFFFF` | `#171412` / `#221E1A` | fond de page (neutre chaud, lot design 2a) et cartes, panneaux |
+| `surface` (ancien nom, alias) | `#FFFFFF` | `#221E1A` | alias de `card`, ne pas employer dans un fichier nouveau |
 | `surface-raised` | `#FFFFFF` | `#1D1D22` | modales, menus (avec ombre) |
-| `surface-sunken` | `#F4F5F7` | `#0F0F11` | fond de page, puits, pistes, squelettes |
-| `fg` | `#0F172A` | `#F4F4F5` | texte principal |
-| `fg-muted` | `#475569` (7,58:1) | `#A1A1AA` (7,04:1) | texte secondaire |
-| `border` | `#E4E4E7` | `#2E2E36` | séparateurs décoratifs |
-| `border-strong` | `#71717A` (4,83:1) | `#71717A` | bord des champs (WCAG 1.4.11) |
+| `muted` | `#F4F0E9` | `#2E2822` | puits, filtres, squelettes (chaud) |
+| `foreground` / `foreground-strong` | `#44403C` / `#1C1917` | `#EDE6DD` / `#FAF6F0` | texte courant / titres et montants (chauds) |
+| `muted-foreground` | `#6F675F` (5,24:1 sur le fond) | `#B8AEA4` (8,41:1) | texte secondaire (chaud) |
+| `border` | `#E6DED2` | `#3B342C` | séparateurs décoratifs (chauds) |
+| `input` | `#8B8075` (≥ 3:1) | `#9A8B7B` (≥ 3:1) | bord des champs et des cases (WCAG 1.4.11) |
 | `ring` | `#C2410C` | `#FB923C` | anneau de focus |
 | `scrim` | `#0F172A` | `#000000` | voile des modales (`bg-scrim/60`) |
 | `brand` | `#C2410C` | `#C2410C` | fond des boutons primaires (texte blanc 5,18:1) |
@@ -90,8 +91,10 @@ et `bg-[#FF7900]`. Le nom de l'opérateur reste écrit sur le bouton (jamais la 
 
 - **Police :** Plus Jakarta Sans, auto-hébergée (`--font-sans`, `app/layout.tsx`). Les polices proposées
   par le générateur (Inter / Playfair Display) sont écartées : pas de changement d'identité au lot 5.
-- **Tailles :** 16 px pour les champs (pas de zoom iOS), 14 px minimum pour tout contenu et tout contrôle
-  (`text-sm`), titres `text-2xl` / `text-3xl` (un seul `<h1>` par écran, `PageHeader`).
+- **Échelle unique (lot design 2a, direction de Fallou) :** titre de page 24–30 px (`text-2xl`/`text-3xl`,
+  un seul `<h1>` par écran, `PageHeader`), titre de section/carte 20 px (`text-xl`), texte et contrôles 16 px
+  pour les champs (pas de zoom iOS) et 14 px minimum ailleurs (`text-sm`), légendes 14 px atténuées,
+  micro 12 px réservé aux pastilles/badges et `<time>`. Montants et chiffres : `tabular-nums` partout.
 - **`text-caption` (12 px)** est la **seule** petite taille admise, et seulement dans les badges
   (`Badge`, `StatusBadge`) ou sur un élément `<time>`, `<small>`, `<figcaption>`, `<caption>`,
   `<legend>`, `<text>` (SVG). `text-xs` et `text-[N px]` < 14 px sont interdits dans les fichiers migrés.
@@ -115,6 +118,10 @@ et `bg-[#FF7900]`. Le nom de l'opérateur reste écrit sur le bouton (jamais la 
 | `--space-2xl` | `48px` / `3rem` | Section margins |
 | `--space-3xl` | `64px` / `4rem` | Hero padding |
 
+### Rayons (lot design 2a)
+
+`rounded-lg` 12 px (champs, petits éléments), `rounded-xl` 16 px (cartes), `rounded-2xl` 20 px (grandes cartes, affiches), `rounded-3xl` 24 px (fenêtres, haut des feuilles), `rounded-full` (boutons, pastilles, puces). Valeurs dans `tailwind.config.ts` ; les jetons `--radius*` de `docs/design/jetons.css` disent la même échelle.
+
 ### Shadow Depths
 
 | Level | Value | Usage |
@@ -133,7 +140,7 @@ et `bg-[#FF7900]`. Le nom de l'opérateur reste écrit sur le bouton (jamais la 
 
 | Composant | Règles |
 |---|---|
-| `Button` | `min-h-11` (44 px) à toutes les tailles, icône 44 × 44 ; primaire = fond plein `bg-brand text-on-brand`, survol `bg-brand-hover` ; plus de dégradé ; focus `ring-ring` visible ; `isLoading` → `aria-busy` |
+| `Button` | Pilules à toutes les tailles (`min-h-11`, lg 56 px) ; variantes resserrées : `primary` (orange plein, texte sombre en md, blanc gras 19 px en lg), `secondary`, `ghost`, `danger` ; `gradient` réservé à l'appel « Devenir partenaire » de l'accueil (lot design 2a, décision de Fallou) ; focus anneau double ; `isLoading` → `aria-busy` + `Spinner` partagé |
 | `LinkButton` | `next/link` stylé en bouton (classes de `buttonClasses`) ; remplace tout `<Link><Button>` |
 | `IconButton` | `aria-label` obligatoire dans le type ; 44 × 44 ; icône `aria-hidden` |
 | `Modal` | `role="dialog"`, `aria-modal`, `aria-labelledby`, focus initial, piège de focus, focus restitué, Escape (sauf `busy`), bouton Fermer 44 px toujours présent, verrou de défilement compté (modales imbriquées) |
@@ -141,7 +148,19 @@ et `bg-[#FF7900]`. Le nom de l'opérateur reste écrit sur le bouton (jamais la 
 | `ReasonDialog` | motif obligatoire d'au moins 3 caractères (`MIN_REASON_LENGTH`), `Textarea` étiqueté avec compteur |
 | `StatusBadge` | `domain="event"` ; libellé, ton, description lus dans `EVENT_STATUS_META` (`lib/events/event-status.ts`) ; casse de phrase, jamais `uppercase` ; valeur inconnue → « Statut inconnu » |
 | `KpiCard` / `KpiCardSkeleton` | `label`, `value` (déjà formatée), `hint`, `tone`, `icon`, `loading` ; aucun calcul dans le navigateur |
-| `Tabs` (+ `TabPanel`, `useTabParam`) | `tablist` / `tab`, `aria-selected`, tabulation itinérante, flèches, Début / Fin, compteur ; défilement interne ; état dans `?tab=` |
+| `Tabs` (+ `TabPanel`, `useTabParam`, `reserveCountSpace`) | `tablist` / `tab`, `aria-selected`, tabulation itinérante, flèches, Début / Fin, compteur ; défilement interne ; `reserveCountSpace` réserve la largeur des compteurs pas encore connus (aucun saut) ; état dans `?tab=` |
+| `Checkbox` | Case native de 24 px dans une zone de 44 px, libellé lié, aide/erreur reliées, état indéterminé ; remplace les cases copiées dans les écrans |
+| `RadioGroup` | Choix exclusif : lignes à radios natives (flèches natives) ou pilules `radiogroup` à tabulation itinérante ; erreur reliée |
+| `SegmentedControl` | Choix segmenté 2–4 valeurs (« Au mois / Au trimestre »), `radiogroup`, flèches |
+| `SearchField` | Recherche pilule : icône, bouton effacer 44 px, même contrat que `Field` |
+| `DateField` / `DayStrip` | Date native habillée (aide au format français) ; rangée de jours défilante aimantée, jours fermés atténués |
+| `Spinner` | Unique indicateur circulaire (16–40 px), rotation bornée par la config d'animation, coupée si « réduire les animations » |
+| `CountBadge` | Compteur de non-lues, sur la cloche seulement (lot design 2a) ; pulsation unique à chaque nouveau nombre |
+| `ProgressBar` | Barre de progression (`progressbar`, 8 px, tons sur jetons) |
+| `Stepper` | Étapes numérotées (coche = finie, plein = courante), libellé de l'étape courante sur téléphone, retour arrière optionnel |
+| `CardImage` | Image de carte au format réservé (16/10 photos, 4/5 affiches…), fond tenu pendant le chargement, fondu d'arrivée, `sizes` explicite |
+| `Gallery` | Galerie partagée : snap au doigt, flèches/clavier, points, vignettes (≥ sm), plein écran avec zoom (`Modal` en mode plein écran) |
+| `BottomNav` | Barre du bas PLATE (< 1024 px) : fond `--nav-bar`, filet supérieur, 64 px + zone sûre, libellés sur une ligne ; client = Accueil · Explorer · Billets · Favoris · Portefeuille ; aucun compteur (la cloche seule) ; absente quand une barre d'action l'occupe (formulaire, achat) |
 | `Pagination` | `<nav aria-label>`, Précédent / « Page X sur Y » / Suivant, 44 px |
 | `PageHeader` | `<h1>`, description, actions en `flex-wrap`, lien de retour |
 | `Field`, `TextInput`, `Textarea`, `Select` | libellé lié (`htmlFor` / `id`), aide et erreur reliées par `aria-describedby`, `aria-invalid`, erreur sous le champ |

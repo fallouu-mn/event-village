@@ -4,8 +4,9 @@
  *
  * Aucun serveur d'application ni session : scripts/e2e/render-emails.ts (node --import tsx, données d'exemple fixes
  * et fictives, lien http://localhost:3000) écrit .e2e-captures/emails/<id>.html et <id>.txt ; chaque HTML est affiché
- * par page.setContent dans un contexte où TOUTE requête réseau est refusée (un email n'a besoin d'aucune ressource
- * externe : la moindre requête fait échouer le test). Thème : page.emulateMedia({ colorScheme }) ; le thème sombre
+ * par page.setContent dans un contexte où TOUTE requête réseau est refusée, sauf le logo PNG hébergé sur le
+ * domaine (lot design 2a : seule ressource admise, servie depuis le fichier local public/icon-192x192.png pour
+ * la capture ; toute autre requête fait échouer le test). Thème : page.emulateMedia({ colorScheme }) ; le thème sombre
  * dépend du client de messagerie (bloc @media (prefers-color-scheme: dark) du gabarit : Apple Mail et iOS
  * l'appliquent, Gmail web l'ignore, SUPPOSÉ ; à dire au rapport).
  *
@@ -13,7 +14,7 @@
  * pleine page. Résumé : .e2e-captures/captures/emails.txt.
  * Contrôles bloquants : aucun défilement horizontal ; textes ≥ 14 px ; contraste du texte sur son fond ≥ 4,5:1
  * (calcul WCAG, fond effectif lu sur les ancêtres) ; phrases P1 et P2 présentes (mot pour mot, contrat 19.4) dans les
- * emails de billets ; aucun <img> ; aucune requête réseau.
+ * emails de billets ; exactement un <img> (le logo hébergé) ; aucune autre requête réseau.
  *
  * Lot 9 bis (G.51, contrat 7.2, T11) : deux emails de plus, mêmes contrôles de rendu (largeur, taille, contraste,
  * images, réseau) : EMAIL_VERIFICATION (« verification-email » : bouton « Vérifier mon adresse » vers
@@ -79,7 +80,8 @@ function renderEmails(): RenderedEmail[] {
 interface EmailDom {
     scrollWidth: number;
     viewportWidth: number;
-    images: number;
+    /** Sources des <img> du message (le logo hébergé seul est admis, lot design 2a). */
+    images: string[];
     text: string;
     small: Array<{ size: number; sample: string }>;
     lowContrast: Array<{ sample: string; fg: string; bg: string }>;
@@ -115,7 +117,7 @@ function inspectEmail(arg: { minFont: number }): EmailDom & { pairs: Array<{ sam
     return {
         scrollWidth: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
         viewportWidth: window.innerWidth,
-        images: document.querySelectorAll('img').length,
+        images: Array.from(document.querySelectorAll('img')).map((img) => img.getAttribute('src') ?? ''),
         text: (document.body.innerText ?? '').replace(/[’]/g, '\''),
         small,
         lowContrast: [],
@@ -151,7 +153,10 @@ async function checkEmail(page: Page, id: string): Promise<{ blocking: string[];
         const links = await page.getByRole('link', { name: /^vérifier mon adresse$/i }).evaluateAll((els) => els.map((el) => el.getAttribute('href') ?? ''));
         if (links.length !== 1 || !VERIFY_LINK.test(links[0])) blocking.push(`bouton « Vérifier mon adresse » vers /verify-email?t=… attendu une fois, liens lus : ${JSON.stringify(links)}`);
     }
-    if (dom.images > 0) blocking.push(`${dom.images} élément(s) <img> (aucune image attendue : contrat 19.5)`);
+    // Lot design 2a : exactement une image — le logo PNG hébergé sur le domaine (règle G.51 révisée).
+    if (dom.images.length !== 1 || !dom.images[0].endsWith('/icon-192x192.png')) {
+        blocking.push(`${dom.images.length} élément(s) <img> (logo hébergé /icon-192x192.png seul admis : ${dom.images.join(', ') || 'aucun'})`);
+    }
     return { blocking, dom };
 }
 
@@ -165,12 +170,12 @@ test.beforeAll(() => {
     emails = renderEmails();
     fs.mkdirSync(CAPTURES_DIR, { recursive: true });
     if (!fs.existsSync(SUMMARY)) fs.writeFileSync(SUMMARY, `EVENT VILLAGE — EMAILS DE CONFIRMATION (lot 7, tâche 7.9, contrat 19.9)\ngénéré le : ${new Date().toISOString()}\n`
-        + 'rendu : scripts/e2e/render-emails.ts (catalogue réel, données d’exemple fictives) ; affichage : page.setContent, réseau refusé\n'
+        + 'rendu : scripts/e2e/render-emails.ts (catalogue réel, données d’exemple fictives) ; affichage : page.setContent, réseau refusé sauf logo hébergé servi localement\n'
         + 'thème sombre : appliqué par les clients qui lisent @media (prefers-color-scheme: dark) (Apple Mail, iOS) ; Gmail web l’ignore (SUPPOSÉ)\n\n', 'utf8');
 });
 
 for (const id of EMAIL_IDS) {
-    test(`email ${id} : 390 et 600 px, clair et sombre, sans ressource externe`, async ({ browser }, testInfo) => {
+    test(`email ${id} : 390 et 600 px, clair et sombre, sans ressource externe hors logo hébergé`, async ({ browser }, testInfo) => {
         const email = emails.find((e) => e.id === id);
         expect(email, `email ${id} rendu par ${RENDER_SCRIPT}`).toBeTruthy();
         const html = fs.readFileSync((email as RenderedEmail).html, 'utf8');
@@ -182,7 +187,14 @@ for (const id of EMAIL_IDS) {
                 const requests: string[] = [];
                 try {
                     await context.route('**/*', async (route) => {
-                        requests.push(`${route.request().resourceType()} ${route.request().url().slice(0, 120)}`);
+                        const url = route.request().url();
+                        // Lot design 2a : le logo hébergé est servi depuis le fichier local du dépôt (aucun réseau) ;
+                        // toute autre requête reste refusée et fait échouer le contrôle.
+                        if (url.endsWith('/icon-192x192.png')) {
+                            await route.fulfill({ path: 'public/icon-192x192.png', contentType: 'image/png' });
+                            return;
+                        }
+                        requests.push(`${route.request().resourceType()} ${url.slice(0, 120)}`);
                         await route.abort('blockedbyclient');
                     });
                     const page = await context.newPage();

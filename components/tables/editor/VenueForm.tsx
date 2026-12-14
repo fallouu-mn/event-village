@@ -674,7 +674,7 @@ export function VenueForm({ mode, venue, defaults, onSaved }: VenueFormProps) {
                             {saving ? 'Enregistrement…' : dirty ? 'Enregistrer les modifications' : 'Aucune modification'}
                         </Button>
                     ) : (
-                        <Button type="submit" variant="gradient" isLoading={saving} disabled={saving} leftIcon={<Send size={18} />}>
+                        <Button type="submit" variant="primary" size="lg" isLoading={saving} disabled={saving} leftIcon={<Send size={18} />}>
                             {saving ? 'Envoi en cours…' : 'Envoyer en validation'}
                         </Button>
                     )}

@@ -46,7 +46,7 @@ export function TableConfirmed({ table, event }: { table: ConfirmedTable; event:
                     <span className="tabular-nums">Total payé : {formatFcfa(table.amount)}</span>
                 </p>
             </div>
-            <LinkButton href={`/tickets?tab=tables#table-${table.bookingId}`} variant="gradient" fullWidth leftIcon={<Send size={18} />}>
+            <LinkButton href={`/tickets?tab=tables#table-${table.bookingId}`} variant="primary" size="lg" fullWidth leftIcon={<Send size={18} />}>
                 {table.inviteLeft > 1 ? `Envoyez vos ${table.inviteLeft} places` : table.inviteLeft === 1 ? 'Envoyez votre place' : 'Voir ma table'}
             </LinkButton>
             <AddToCalendar eventId={event.id} title={event.title} startsAt={event.startsAt} endsAt={event.endsAt} location={event.location} />

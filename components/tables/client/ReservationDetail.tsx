@@ -132,7 +132,7 @@ export function ReservationDetail({ reservation: r, reminder }: { reservation: C
                     {!r.clientComing && (
                         <div className="flex flex-col gap-2 sm:flex-row">
                             {r.canSayComing && (
-                                <Button variant="gradient" size="lg" fullWidth isLoading={coming} leftIcon={<Check size={20} aria-hidden="true" />} onClick={sayComing}>
+                                <Button variant="primary" size="lg" fullWidth isLoading={coming} leftIcon={<Check size={20} aria-hidden="true" />} onClick={sayComing}>
                                     J’arrive
                                 </Button>
                             )}

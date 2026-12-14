@@ -275,7 +275,8 @@ describe('design 1c organisatrice — tableau de bord et formulaire', () => {
         assert.match(form, /`Étape \$\{stepIndex \+ 1\} sur \$\{STEPS\.length\} — \$\{currentStep\.heading\}`/);
         assert.match(form, /aria-current=\{active \? 'step' : undefined\}/);
         assert.match(form, /\(terminée\)/);
-        assert.equal((form.match(/variant="gradient"/g) ?? []).length, 1, 'un seul grand bouton en dégradé');
-        assert.match(form, /variant="gradient"[\s\S]{0,400}?\n\s+Envoyer pour validation\n/);
+        // Lot design 2a : le dégradé est réservé à l'accueil ; l'envoi en validation est le primaire plein (lg).
+        assert.equal((form.match(/variant="gradient"/g) ?? []).length, 0, 'plus de dégradé dans le formulaire');
+        assert.match(form, /variant="primary" size="lg"[\s\S]{0,500}?\n\s+Envoyer pour validation\n/);
     });
 });

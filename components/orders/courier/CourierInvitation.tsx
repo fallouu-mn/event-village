@@ -148,10 +148,10 @@ export function CourierInvitation({ invitationId }: { invitationId: string }) {
 
             {inv.status === 'PENDING' ? (
                 <div className="space-y-3">
-                    <Button variant="gradient" fullWidth onClick={() => void answer(true)} isLoading={busy === 'accept'} disabled={busy !== null} leftIcon={<CheckCircle2 size={22} />}>
+                    <Button variant="primary" size="lg" fullWidth onClick={() => void answer(true)} isLoading={busy === 'accept'} disabled={busy !== null} leftIcon={<CheckCircle2 size={22} />}>
                         Accepter
                     </Button>
-                    <Button variant="outline" size="lg" fullWidth className="min-h-14 text-lg" onClick={() => setDeclineAsk(true)} isLoading={busy === 'decline'} disabled={busy !== null} leftIcon={<XCircle size={22} />}>
+                    <Button variant="secondary" size="lg" fullWidth className="min-h-14 text-lg" onClick={() => setDeclineAsk(true)} isLoading={busy === 'decline'} disabled={busy !== null} leftIcon={<XCircle size={22} />}>
                         Refuser
                     </Button>
                 </div>

@@ -6,7 +6,7 @@ export default function Loading() {
       <Skeleton className="h-8 w-44 rounded-xl" />
 
       {/* Balance card */}
-      <div className="rounded-3xl border border-border bg-surface p-6 space-y-4">
+      <div className="rounded-2xl border border-border bg-card p-6 space-y-4">
         <Skeleton className="h-5 w-32 rounded-md" />
         <Skeleton className="h-10 w-48 rounded-xl" />
         <div className="flex gap-3 pt-2">
@@ -23,7 +23,7 @@ export default function Loading() {
       </div>
 
       {/* Commissions list */}
-      <div className="rounded-3xl border border-border bg-surface p-5 space-y-1">
+      <div className="rounded-2xl border border-border bg-card p-5 space-y-1">
         <Skeleton className="h-5 w-44 rounded-lg mb-3" />
         {Array.from({ length: 5 }).map((_, i) => (
           <ListRowSkeleton key={i} />

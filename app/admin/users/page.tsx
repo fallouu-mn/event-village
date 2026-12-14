@@ -519,8 +519,9 @@ export default function AdminUsersManagementPage() {
                   </div>
                 </div>
 
-                {/* Finition 3d (point 2a) : boutons repliés sur plusieurs lignes (un de plus sur la ligne d'un ADMIN, 390 px) */}
-                <div className="flex flex-wrap items-center gap-2 lg:flex-shrink-0 lg:justify-end">
+                {/* Finition 3d (point 2a) : boutons repliés sur plusieurs lignes (un de plus sur la ligne d'un ADMIN, 390 px)
+                    Lot design 2a : à 1024 px la rangée peut se réduire et se replier (plus de débordement de 20 px). */}
+                <div className="flex flex-wrap items-center gap-2 lg:justify-end">
                   {/* Droits d'un administrateur */}
                   {isAdmin && !isDeleted && isSuperadmin && (
                     <Button variant="secondary" size="sm" onClick={() => handleOpenPermissions(user)} leftIcon={<Key size={16} aria-hidden="true" />}>

@@ -19,8 +19,6 @@ export interface ModalProps {
   icon?: React.ReactNode;
   children: React.ReactNode;
   footer?: React.ReactNode;
-  /** Conservé pour la compatibilité : toutes les variantes sont rendues sur les tokens du thème. */
-  variant?: 'default' | 'glass' | 'dark';
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl';
   /** Action en cours : Escape, le voile et le bouton Fermer sont désactivés. */
   busy?: boolean;
@@ -112,7 +110,6 @@ export const Modal: React.FC<ModalProps> = ({
   icon,
   children,
   footer,
-  variant = 'default',
   maxWidth = 'lg',
   busy = false,
   ariaLabel,
@@ -217,7 +214,6 @@ export const Modal: React.FC<ModalProps> = ({
           'relative z-10 flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-border bg-popover text-left text-foreground-strong shadow-2xl focus:outline-none sm:max-h-[85dvh] sm:rounded-3xl',
           'animate-in fade-in zoom-in-95',
           sheetOnMobile && 'ev-sheet-mobile',
-          variant === 'glass' && 'bg-popover/95 backdrop-blur-xl',
           fullScreen ? 'h-[100dvh] max-h-none rounded-none border-0 sm:max-h-none sm:rounded-none' : MAX_WIDTH[maxWidth],
         )}
       >

@@ -134,7 +134,7 @@ export function hallVoucherFilename(hallName: string, startDate: string): string
 
 const INK = '0.06 0.09 0.16';
 const LABEL = '0.30 0.34 0.40';
-const CORAL = '1 0.34 0.13';
+const BRAND = '0.941 0.353 0.102';
 const LOGO = '0.92 0.35 0.05';
 
 const n2 = (v: number) => v.toFixed(2);
@@ -212,7 +212,7 @@ export function buildHallVoucherPdf(c: HallVoucherContent): Buffer {
 
     // Carte blanche bordée, bande corail du billet
     s += `1 1 1 rg 0.80 0.83 0.87 RG 1.2 w ${cardX} ${cardBottom} ${n2(cardW)} ${n2(cardTop - cardBottom)} re B\n`;
-    s += `${CORAL} rg ${cardX} ${n2(cardTop - 8)} ${n2(cardW)} 8 re f\n`;
+    s += `${BRAND} rg ${cardX} ${n2(cardTop - 8)} ${n2(cardW)} 8 re f\n`;
 
     // En-tête : logo, nom, titre du document, numéro
     y = cardTop - 58;
@@ -234,7 +234,7 @@ export function buildHallVoucherPdf(c: HallVoucherContent): Buffer {
         s += `0.95 0.95 0.95 rg ${INK} RG 2.2 w ${n2(left)} ${n2(y - boxH)} ${n2(right - left)} ${n2(boxH)} re B\n`;
         text(left + 14, y - 20, 14, c.status.title.toUpperCase(), { bold: true });
     } else {
-        s += `0.99 0.96 0.94 rg ${CORAL} RG 1 w ${n2(left)} ${n2(y - boxH)} ${n2(right - left)} ${n2(boxH)} re B\n`;
+        s += `0.99 0.96 0.94 rg ${BRAND} RG 1 w ${n2(left)} ${n2(y - boxH)} ${n2(right - left)} ${n2(boxH)} re B\n`;
         text(left + 14, y - 20, 12, `État : ${c.status.title}`, { bold: true });
     }
     statusLines.forEach((l, i) => text(left + 14, y - 38 - i * 14, 10, l));
@@ -282,7 +282,7 @@ export function buildHallVoucherPdf(c: HallVoucherContent): Buffer {
     // Mention : pas un billet d'entrée
     const noticeLines = wrapText(c.notice.text, 86);
     const noticeH = 34 + noticeLines.length * 13;
-    s += `${CORAL} RG 1.2 w ${n2(left)} ${n2(y - noticeH)} ${n2(right - left)} ${n2(noticeH)} re S\n`;
+    s += `${BRAND} RG 1.2 w ${n2(left)} ${n2(y - noticeH)} ${n2(right - left)} ${n2(noticeH)} re S\n`;
     text(left + 14, y - 20, 12, c.notice.title, { bold: true });
     noticeLines.forEach((l, i) => text(left + 14, y - 36 - i * 13, 9.5, l));
 

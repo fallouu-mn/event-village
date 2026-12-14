@@ -352,7 +352,7 @@ export function CartPanel(props: CartPanelProps) {
                     Finaliser
                 </Button>
             ) : (
-                <Button variant="gradient" fullWidth onClick={props.onSubmit} disabled={!canOrder} isLoading={props.busy}>
+                <Button variant="primary" size="lg" fullWidth onClick={props.onSubmit} disabled={!canOrder} isLoading={props.busy}>
                     {props.busy ? 'Envoi de la commande…' : props.priceChange && quote.status === 'ready' ? <span className="tabular-nums">{`Commander à ${formatFcfa(quote.quote.total)}`}</span> : 'Commander'}
                 </Button>
             )}

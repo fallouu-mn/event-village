@@ -84,7 +84,7 @@ export const ThemeToggle: React.FC<{ className?: string }> = ({ className }) => 
       type="button"
       onClick={onClick}
       className={cn(
-        'ev-theme-toggle inline-flex h-11 w-11 min-h-11 min-w-11 flex-shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-background text-foreground-strong',
+        'ev-theme-toggle inline-flex h-11 w-11 min-h-11 min-w-11 flex-shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-background text-foreground-strong',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card',
         className,
       )}

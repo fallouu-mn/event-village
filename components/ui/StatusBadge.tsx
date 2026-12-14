@@ -42,8 +42,8 @@ export type StatusBadgeProps = StatusBadgeBaseProps & (
 );
 
 const SIZES = {
-  sm: 'text-caption px-2 py-0.5 gap-1.5 rounded-md',
-  md: 'text-sm px-2.5 py-1 gap-2 rounded-lg',
+  sm: 'text-caption px-2 py-0.5 gap-1.5 rounded-full',
+  md: 'text-sm px-2.5 py-1 gap-2 rounded-full',
 } as const;
 
 const UNKNOWN_LABEL = 'Statut inconnu';

@@ -448,7 +448,7 @@ export function BookingPanel({ venue, today }: { venue: BookingVenue; today: str
             )}
 
             <div className="space-y-2">
-                <Button variant="gradient" size="lg" fullWidth disabled={!canReserve} isLoading={submitting} onClick={reserve}>
+                <Button variant="primary" size="lg" fullWidth disabled={!canReserve} isLoading={submitting} onClick={reserve}>
                     {cta}
                 </Button>
                 {!time && <p className="text-sm text-muted-foreground">Choisissez une heure pour réserver.</p>}
