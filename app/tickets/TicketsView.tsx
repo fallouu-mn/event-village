@@ -37,6 +37,8 @@ const TransferModal = dynamic(() => import('@/components/tickets/TransferModal')
 const TransferExplainerModal = dynamic(() => import('@/components/tickets/TransferExplainerModal').then((m) => m.TransferExplainerModal), { ssr: false });
 // Design 1b (point 8) : petite fête après l'achat, chargée seulement avec ?fete=1 (contrat avec le lot FICHE).
 const PurchaseCelebration = dynamic(() => import('@/components/tickets/PurchaseCelebration').then((m) => m.PurchaseCelebration), { ssr: false });
+// Lot design 2c (idée D) : proposition d'installer l'application, chargée seulement une fois la page au repos
+const InstallOffer = dynamic(() => import('@/components/pwa/InstallOffer').then((m) => m.InstallOffer), { ssr: false });
 // Lot 11c-b : « Ma table » chargée seulement à l'ouverture de l'onglet « Tables » (chargeur unique du module)
 const MyTables = dynamic(() => loadMyTables().then((m) => m.MyTables), {
   ssr: false,
@@ -695,6 +697,10 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
       {isExplainerOpen && <TransferExplainerModal isOpen onClose={() => setIsExplainerOpen(false)} />}
 
       {celebrate && phase === 'ready' && <PurchaseCelebration onDone={endCelebration} />}
+
+      {/* Lot design 2c (idée D) : après le premier billet, une seule fois (« Plus tard » : pas avant 30 jours), en surimpression
+          (rien ne saute) ; jamais pendant la célébration d'un achat */}
+      {pageSettled && phase === 'ready' && !celebrate && tickets.length > 0 && <InstallOffer ticketCount={tickets.length} />}
 
       {/* Design 1d (point 10) : tirer pour actualiser (écrans tactiles), même relecture que le temps réel. EN DERNIER : en
           tête de ce conteneur (space-y-6), son arrivée après le chargement donnait une marge de 24 px à l'en-tête et

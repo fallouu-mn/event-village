@@ -7,9 +7,9 @@
  * échéance avec compte à rebours (acompte à payer, réponse attendue, table gardée jusqu'à…), lien vers le détail.
  */
 import React from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { CalendarDays, ChevronRight, Search, UtensilsCrossed } from 'lucide-react';
+import { CardImage } from '@/components/ui/CardImage';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LinkButton } from '@/components/ui/LinkButton';
@@ -33,9 +33,7 @@ function ReservationItem({ r, now }: { r: TableReservationView; now: number | nu
             href={`/tables/reservations/${r.id}`}
             className="group flex gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm transition-shadow duration-fast ease-standard hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-            <div className="relative hidden h-20 w-24 flex-shrink-0 overflow-hidden rounded-xl bg-muted min-[400px]:block">
-                <Image src={eventImageSrc(r.venuePhoto)} alt="" fill sizes="96px" loading="lazy" className="object-cover" />
-            </div>
+            <CardImage src={eventImageSrc(r.venuePhoto)} alt="" aspectClass="" sizes="96px" className="hidden h-20 w-24 flex-shrink-0 rounded-xl min-[400px]:block" />
             <div className="min-w-0 flex-1 space-y-2">
                 <Badge variant={badgeVariantOf(r.tone)}>{r.stateLabel}</Badge>
                 <h3 className="break-words text-base font-bold text-foreground-strong group-hover:underline group-hover:underline-offset-4">{r.venueName}</h3>

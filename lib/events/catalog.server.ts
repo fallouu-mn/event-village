@@ -1,7 +1,7 @@
 import { getCategoryLabel } from '@/lib/constants/event-categories';
 import { eventEndAt } from '@/lib/events/event-end';
 import { eventStartAt } from '@/lib/events/live-status';
-import { posterColorOrFallback } from '@/lib/events/poster-color';
+import { posterBlurOrNull, posterColorOrFallback } from '@/lib/events/poster-color';
 import { foldText } from '@/lib/text/fold';
 import { partnerPublicName } from '@/lib/partner/public-name';
 
@@ -35,10 +35,11 @@ export const CATALOG_SELECT = `
     end_time,
     image_url,
     poster_color,
+    poster_blur,
     status,
     created_at,
     partner_id,
-    partners(commercial_name),
+    partners(commercial_name, slug, status),
     ticket_categories(price, is_active, sale_online, sale_counter, total_quantity, sold_quantity, held_quantity, sale_start, sale_end)
 `;
 
@@ -56,8 +57,10 @@ export interface CatalogRow {
     image_url: string | null;
     /** Design 1d : couleur de l'affiche (migration 20261127000001), NULL sans calcul. */
     poster_color?: string | null;
+    /** Petite image déjà floutée de l'affiche (data: WebP ≤ 3 000 caractères), NULL sans calcul. */
+    poster_blur?: string | null;
     status: string;
-    partners: { commercial_name: string | null } | null;
+    partners: { commercial_name: string | null; slug?: string | null; status?: string | null } | null;
     ticket_categories: CatalogCategoryRow[] | null;
 }
 
@@ -78,9 +81,17 @@ export interface CatalogEventDto {
     slug: string;
     title: string;
     subtitle: string;
+    /**
+     * Lot design 2c : slug de la page publique de l'organisateur (/p/<slug>), seulement si le partenaire est VALIDE ;
+     * null sinon (la recherche instantanée renvoie alors vers Explorer).
+     */
+    partnerSlug?: string | null;
     imageUrl: string | null;
     /** Design 1d (point 2) : couleur de l'affiche, contraste ≥ 4,5:1 avec le blanc, « bleu nuit » à défaut. */
     posterColor: string;
+    /** Lot design 2c (décision de Fallou) : petite image déjà floutée de l'affiche (poster_blur revalidé), fond
+     *  flou derrière l'affiche entière du héros et des cartes « À la une » — aucun second téléchargement. */
+    posterBlur?: string | null;
     dateFormatted: string;
     dayNumber: string;
     monthShort: string;
@@ -270,8 +281,10 @@ export function formatCatalogEvent(evt: CatalogRow, _ancienSeuil?: number): Cata
         slug: evt.slug || evt.id,
         title: evt.title,
         subtitle: partnerPublicName(evt.partners),
+        partnerSlug: evt.partners?.status === 'VALIDE' ? evt.partners.slug || null : null,
         imageUrl: evt.image_url || null,
         posterColor: posterColorOrFallback(evt.poster_color),
+        posterBlur: posterBlurOrNull(evt.poster_blur),
         dateFormatted,
         dayNumber,
         monthShort,

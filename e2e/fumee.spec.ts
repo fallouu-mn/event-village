@@ -686,10 +686,10 @@ test('design 1d : aperçu de partage d’un événement publié, aucun pour un a
         const demo = readDemoIds();
         const ok = await anonymous.request.get(`/api/events/${demo.events.ceSoir.id}/apercu`);
         expect(ok.status()).toBe(200);
-        expect(ok.headers()['content-type']).toBe('image/png');
-        const png = await ok.body();
+        expect(ok.headers()['content-type']).toBe('image/jpeg');
+        const image = await ok.body(); expect(image.length, 'aperçu WhatsApp ≤ 300 Ko').toBeLessThanOrEqual(300 * 1024);
         fs.mkdirSync(CAPTURES_DIR, { recursive: true });
-        fs.writeFileSync(path.join(CAPTURES_DIR, 'apercu-partage__ce-soir.png'), png);
+        fs.writeFileSync(path.join(CAPTURES_DIR, 'apercu-partage__ce-soir.jpg'), image);
         const cancelled = await anonymous.request.get(`/api/events/${demo.events.annule.id}/apercu`);
         expect(cancelled.status()).toBe(404);
         expect(cancelled.headers()['content-type'] ?? '').not.toContain('image');

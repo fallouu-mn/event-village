@@ -27,6 +27,7 @@ import { Logo } from '@/components/ui/Logo';
 import { clusterLabel, mapMarkerHtml } from '@/components/ui/MapMarker';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
+import { PhotoCard } from '@/components/ui/PhotoCard';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { RadioGroup } from '@/components/ui/RadioGroup';
 import { ReasonDialog } from '@/components/ui/ReasonDialog';
@@ -466,6 +467,33 @@ export function Vitrine() {
               onAction={() => undefined}
             />
             <ErrorState title="Impossible de charger les événements" onRetry={() => undefined} />
+          </div>
+        </div>
+      </Section>
+
+      {/* Lot design 2c : carte-photo de l'accueil, deux dosages du voile de marque (A retenu), point du logo (idée F :
+          essai 2 retenu par Fallou et posé sur le héros de l'accueil ; essai 1 retiré) */}
+      <Section id="v-accueil" title="Accueil : cartes-photos, voile et point du logo" wide>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <figure className="space-y-2">
+            <PhotoCard href="/explore" src="/accueil/porte-evenements.jpg" title="Événements" hint="Concerts, festivals, soirées" sizes="(max-width: 640px) 100vw, 50vw" className="aspect-[4/3]" />
+            <figcaption className="text-sm text-muted-foreground">Dosage A (retenu) : voile dense sous le texte, la photo respire en haut.</figcaption>
+          </figure>
+          <figure className="space-y-2">
+            <PhotoCard href="/explore" src="/accueil/porte-evenements.jpg" title="Événements" hint="Concerts, festivals, soirées" sizes="(max-width: 640px) 100vw, 50vw" className="aspect-[4/3]" dose="b" />
+            <figcaption className="text-sm text-muted-foreground">Dosage B : teinte sur toute la photo (effet bichrome).</figcaption>
+          </figure>
+        </div>
+        <div className="grid gap-4">
+          <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
+            <p className="text-sm font-semibold text-muted-foreground">Point du logo, essai 2 (retenu) : progression du héros</p>
+            <div className="flex items-center gap-3" aria-hidden="true">
+              <span className="ev-point ev-point-on" />
+              <span className="ev-point-off" />
+              <span className="ev-point-off" />
+              <span className="ev-point-off" />
+            </div>
+            <p className="text-sm text-muted-foreground">Le point de la vue affichée se remplit en 5 s, en orange plein (#F05A1A, sans dégradé ni halo — le dégradé reste réservé à « Vendre mes billets ») ; les autres restent des points neutres. Posé sur les points du héros de l’accueil (décision de Fallou) ; l’essai 1 (repère des titres de section) est retiré.</p>
           </div>
         </div>
       </Section>

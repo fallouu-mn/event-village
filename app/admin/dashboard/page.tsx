@@ -205,6 +205,7 @@ export default function AdminDashboardPage() {
           <>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <KpiCard
+                compact
                 label="Frais encaissés"
                 value={kpis ? formatFcfaPrecise(kpis.earned ?? kpis.earnedMonth) : '—'}
                 hint={kpis ? variationText(kpis.earned ?? kpis.earnedMonth, kpis.earnedPrevious, formatFcfaPrecise) : undefined}
@@ -213,6 +214,7 @@ export default function AdminDashboardPage() {
                 loading={!kpis}
               />
               <KpiCard
+                compact
                 label="Billets vendus"
                 value={kpis?.ticketsSold !== undefined ? formatInteger(kpis.ticketsSold) : '—'}
                 hint={kpis ? variationText(kpis.ticketsSold, kpis.ticketsSoldPrevious, formatInteger) : undefined}
@@ -221,6 +223,7 @@ export default function AdminDashboardPage() {
                 loading={!kpis}
               />
               <KpiCard
+                compact
                 label="Nouveaux comptes"
                 value={kpis?.newUsers !== undefined ? formatInteger(kpis.newUsers) : '—'}
                 hint={kpis ? variationText(kpis.newUsers, kpis.newUsersPrevious, formatInteger) : undefined}
@@ -229,6 +232,7 @@ export default function AdminDashboardPage() {
                 loading={!kpis}
               />
               <KpiCard
+                compact
                 label="Nouveaux partenaires"
                 value={kpis?.newPartners !== undefined ? formatInteger(kpis.newPartners) : '—'}
                 hint={kpis ? variationText(kpis.newPartners, kpis.newPartnersPrevious, formatInteger) : undefined}

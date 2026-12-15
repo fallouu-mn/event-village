@@ -58,7 +58,8 @@ const OPEN = { orders: true, tables: true };
 
 describe('pastille « plats du jour » de la porte « Restaurants »', () => {
     const doors = (dishCount: number | null): string => renderToStaticMarkup(createElement(HomeDoors, {
-        tablesEnabled: true, hallsEnabled: true, tonight: 0, weekend: 0, dishCount,
+        // Lot design 2c : plus de propriétés tonight / weekend (rangées de la page, plus des tuiles des portes)
+        tablesEnabled: true, hallsEnabled: true, dishCount,
     }));
 
     test('absente à 0 et quand le nombre n’est pas sûr : porte habituelle vers /tables', () => {
@@ -77,11 +78,12 @@ describe('pastille « plats du jour » de la porte « Restaurants »', () => {
         assert.doesNotMatch(doors(12), /1 plat du jour</);
     });
 
-    test('lecteur d’écran : « Restaurants, 12 plats du jour aujourd’hui » ; pastille elle-même masquée', () => {
+    // Lot design 2c : la porte s'appelle « Restaurants et tables » (brief de Fallou) ; attente modifiée, signalée au rapport
+    test('lecteur d’écran : « Restaurants et tables, 12 plats du jour aujourd’hui » ; pastille elle-même masquée', () => {
         const html = doors(12);
-        assert.match(html, /aria-label="Restaurants, 12 plats du jour aujourd’hui"/);
+        assert.match(html, /aria-label="Restaurants et tables, 12 plats du jour aujourd’hui"/);
         assert.match(html, /data-ev-dish-pill="" aria-hidden="true"/);
-        assert.match(doors(1), /aria-label="Restaurants, 1 plat du jour aujourd’hui"/);
+        assert.match(doors(1), /aria-label="Restaurants et tables, 1 plat du jour aujourd’hui"/);
     });
 
     test('toucher la porte avec sa pastille : liste des restaurants filtrée « Plats du jour »', () => {
@@ -208,14 +210,15 @@ describe('rangée « Plats du jour » de l’accueil', () => {
     const page = code('app/page.tsx');
     const server = code('lib/orders/daily-dishes.server.ts');
 
-    test('absente si les deux services sont fermés ou s’il n’y a aucun plat', () => {
+    test('rangée retirée de l’accueil (nouvelle direction) : seul le nombre de la pastille est lu, service fermé = aucun', () => {
         assert.match(data, /const daily = services\.orders \|\| services\.tables\n\s*\? await optional\('plats du jour', \(\) => cachedDailyDishes\(now\), \{ dishes: \[\], count: 0 \}\)\n\s*: \{ dishes: \[\], count: 0 \};/);
-        assert.match(page, /\{data\.dishes\.length > 0 && \(\n\s*<section aria-labelledby="plats-titre"/);
+        assert.doesNotMatch(page, /plats-titre|DailyDishRow|data\.dishes/, 'la rangée « Plats du jour » n’est plus sur l’accueil');
+        assert.match(page, /dishCount=\{data\?\.dishCount \?\? null\}/, 'la pastille de la porte Restaurants reste');
         assert.match(data, /\['accueil-services', 'v2'\]/);
         assert.match(data, /orders: flags\.orders/);
     });
 
-    test('une seule requête pour la rangée et la pastille, gardée 60 s comme l’accueil, clé du jour de Dakar', () => {
+    test('une seule requête pour la pastille, gardée 60 s comme l’accueil, clé du jour de Dakar', () => {
         const fn = /export async function readDailyDishes[\s\S]*?\n\}/.exec(server)?.[0] ?? '';
         assert.equal((fn.match(/\.from\(/g) ?? []).length, 1);
         assert.equal((fn.match(/\.rpc\(/g) ?? []).length, 0);
@@ -224,7 +227,7 @@ describe('rangée « Plats du jour » de l’accueil', () => {
         assert.match(server, /unstable_cache\(\(_day: string\) => readDailyDishes\(\), \['plats-du-jour', 'v1'\], \{ revalidate: PUBLIC_REVALIDATE_SECONDS, tags: \['accueil'\] \}\)/);
         assert.equal((data.match(/cachedDailyDishes\(/g) ?? []).length, 1);
         assert.match(data, /dishCount: daily\.count === null \? null : dishes\.length,/);
-        assert.match(data, /dishes: dishes\.slice\(0, HOME_DISHES_LIMIT\),/);
+        assert.doesNotMatch(data, /HOME_DISHES_LIMIT/, 'la liste des plats n’est plus lue pour l’accueil (seul le nombre compte)');
         assert.equal(HOME_DISHES_LIMIT, 12);
         assert.match(fn, /count: rows\.length >= DAILY_READ_MAX \? null : dishes\.length/);
         assert.ok(DAILY_READ_MAX >= 1000);
@@ -235,7 +238,8 @@ describe('rangée « Plats du jour » de l’accueil', () => {
         assert.match(row, /aspect-\[4\/3\]/);
         // Run 1088 : carte en position relative, le texte des lecteurs d'écran ne sort pas de la rangée qui défile
         assert.match(row, /className="ev-press group relative flex h-full flex-col/);
-        assert.match(row, /<Image src=\{dish\.image\} alt="" fill sizes=\{DISH_SIZES\} loading="lazy"/);
+        // Design 2c (D10) : image de carte partagée (différée par défaut, jamais prioritaire ici)
+        assert.match(row, /<CardImage as="span" src=\{dish\.image\} alt="" sizes=\{DISH_SIZES\}/);
         assert.doesNotMatch(row, /priority/);
         assert.match(row, /Aujourd’hui/);
         const island = code('components/dishes/DishesCityFirst.tsx');
@@ -287,11 +291,14 @@ describe('recherche par plat ou produit', () => {
         assert.deepEqual(dishMatches(index, 'ya', OPEN), []);
     });
 
-    test('Explorer : bloc rendu par le serveur, recherche de l’accueil vers Explorer', () => {
+    test('Explorer : bloc rendu par le serveur, recherche de l’en-tête vers Explorer', () => {
         const page = code('app/explore/page.tsx');
         assert.match(page, /dishResults=\{dishes\.length > 0 \? <DishMatches matches=\{dishes\} query=\{filters\.q\} \/> : null\}/);
         assert.match(page, /if \(foldText\(filters\.q\)\.length >= DISH_QUERY_MIN\) \{/);
         assert.doesNotMatch(read('components/dishes/DishMatches.tsx'), /'use client'/);
-        assert.match(code('app/page.tsx'), /<Form action="\/explore"/);
+        // Nouvelle direction (lot design 2c) : le grand champ de l’accueil est retiré ; la loupe de l’en-tête
+        // (data-ev-search, même lanceur) ouvre la recherche instantanée, dont « Entrée » mène à Explorer.
+        assert.doesNotMatch(code('app/page.tsx'), /<Form action="\/explore"/);
+        assert.match(code('components/layout/AppLayout.tsx'), /data-ev-search=""/);
     });
 });

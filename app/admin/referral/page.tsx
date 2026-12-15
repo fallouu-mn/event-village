@@ -182,6 +182,7 @@ export default function AdminReferralAmbassadorsPage() {
       {/* Grille du parrainage : comptes lus par /api/admin/users, taux et durées par /api/admin/referral/config (R67) */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <KpiCard
+          compact
           label="Comptes affichés"
           value={formatInteger(usersList.length)}
           hint={`${formatInteger(standardCount)} sans statut d’ambassadeur`}
@@ -189,6 +190,7 @@ export default function AdminReferralAmbassadorsPage() {
           loading={isLoading}
         />
         <KpiCard
+          compact
           label="Ambassadeurs"
           value={formatInteger(ambassadorsCount)}
           tone="brand"
@@ -201,6 +203,7 @@ export default function AdminReferralAmbassadorsPage() {
             : 'Taux ambassadeur indisponible'}
         />
         <KpiCard
+          compact
           label="Durée du parrainage"
           icon={<Clock size={18} />}
           loading={config.status === 'loading'}

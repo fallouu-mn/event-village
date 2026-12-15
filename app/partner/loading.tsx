@@ -1,4 +1,5 @@
-import { ListRowSkeleton, Skeleton, StatCardSkeleton } from '@/components/ui/Skeleton';
+import { ListRowSkeleton, Skeleton } from '@/components/ui/Skeleton';
+import { KpiCardSkeleton } from '@/components/ui/KpiCard';
 
 /** Design 1a (point 7) : squelette commun de l'espace partenaire (titre, indicateurs en cartes, liste). */
 export default function Loading() {
@@ -10,7 +11,7 @@ export default function Loading() {
       </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <StatCardSkeleton key={i} />
+          <KpiCardSkeleton key={i} />
         ))}
       </div>
       <div className="rounded-2xl border border-border bg-card px-4">

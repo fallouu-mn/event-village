@@ -58,6 +58,8 @@
     --op-logo: 255 255 255;             /* #FFFFFF : pastille des logos des opérateurs (design 1c), mêmes valeurs en sombre */
     --nav-bar: 255 255 255;             /* design 1e : barre du bas flottante, blanche en clair (noire en sombre) */
     --poster-fallback: 20 33 61;        /* #14213D : « bleu nuit » (design 1d), fond sans couleur d'affiche, texte blanc 15,9:1, mêmes valeurs en sombre */
+    --voile-fonce: 59 26 12;            /* #3B1A0C : voile de marque des photos (lot design 2c), bas du dégradé, texte blanc 15,6:1 ; mêmes valeurs en sombre */
+    --voile-chaud: 154 52 18;           /* #9A3412 : voile de marque, milieu du dégradé (famille de l'orange, foncé), texte blanc 7,3:1 */
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
     --shadow-md: 0 6px 16px -6px rgba(0, 0, 0, 0.14);
     --shadow-lg: 0 18px 40px -12px rgba(0, 0, 0, 0.22);
@@ -633,27 +635,50 @@ html[data-sidebar='replie'] .ev-side-hide {
   transform: none;
   transition: opacity 450ms var(--ease-out), transform 450ms var(--ease-out), visibility 0s;
 }
-.ev-banner-dot {
-  background-color: rgb(var(--input) / 0.35);
+/* En-tête (lot design 2c) : le bouton clair/sombre de l'en-tête est masqué dès 1024 px (le champ de recherche y
+   comprime sinon à 34 px — run 1207 ; sur ordinateur le thème reste dans le menu du compte). Le !important rend la
+   règle indépendante de l'ordre d'émission des variantes p360:/lg: (run 1208 : lg:hidden perdait contre p360:flex). */
+@media (min-width: 1024px) {
+  .ev-header-theme {
+    display: none !important;
+  }
 }
-[data-ev-dot][aria-current='true'] .ev-banner-dot {
-  background-color: rgb(var(--primary) / 0.25);
+/* Idée F essai 2 (retenu par Fallou, posé sur le héros) : points ronds plutôt que les anciens traits — le point de
+   la vue affichée est grand, orange plein #F05A1A (jeton --brand), sans dégradé ni halo (décision de Fallou : le
+   dégradé reste réservé au bouton « Vendre mes billets »), et se remplit en 5 s (animation du pseudo-élément, même
+   fin d'animation data-ev-bar qui fait passer à la vue suivante) ; les autres restent des points neutres. */
+.ev-hero-point {
+  display: inline-block;
+  flex-shrink: 0;
+  position: relative;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background-color: rgb(var(--input) / 0.5);
 }
-[data-ev-bar] {
-  transform: scaleX(0);
-  transform-origin: left center;
+.ev-hero-point::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: rgb(var(--brand));
+  transform: scale(0);
 }
-[data-ev-still] [data-ev-dot][aria-current='true'] [data-ev-bar] {
-  transform: scaleX(1);
+[data-ev-dot][aria-current='true'] .ev-hero-point {
+  width: 0.875rem;
+  height: 0.875rem;
 }
-@keyframes evBannerBar {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
+[data-ev-still] [data-ev-dot][aria-current='true'] .ev-hero-point::after {
+  transform: scale(1);
 }
-[data-ev-run] [data-ev-dot][aria-current='true'] [data-ev-bar] {
-  animation: evBannerBar 5s linear 1 both;
+@keyframes evPointFill {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
 }
-[data-ev-hold] [data-ev-bar] {
+[data-ev-run] [data-ev-dot][aria-current='true'] .ev-hero-point::after {
+  animation: evPointFill 5s linear 1 both;
+}
+[data-ev-hold] .ev-hero-point::after {
   animation-play-state: paused;
 }
 [data-ev-still] [data-ev-pause],
@@ -665,7 +690,7 @@ html[data-sidebar='replie'] .ev-side-hide {
   display: block;
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-ev-bar] {
+  .ev-hero-point::after {
     animation: none !important;
   }
 }
@@ -786,7 +811,8 @@ html[data-sidebar='replie'] .ev-side-hide {
    (préchargée) : jamais en fondu. Sans script : l'image s'affiche normalement. */
 img[data-ev-fade] {
   opacity: 0;
-  transition: opacity 250ms var(--ease-out);
+  /* le zoom au survol des cartes (transition-transform) garde sa transition : cette règle l'emporterait sinon */
+  transition: opacity 250ms var(--ease-out), transform 250ms var(--ease-out);
 }
 img[data-ev-fade][data-ev-loaded] {
   opacity: 1;
@@ -847,6 +873,208 @@ img[data-ev-fade][data-ev-loaded] {
 @media (min-width: 1024px) {
   .ev-hero-backdrop::after {
     background-image: linear-gradient(90deg, rgb(var(--scrim) / 0.3) 0%, var(--poster-bg) 46%);
+  }
+}
+
+/* Lot design 2c — photos de l'accueil (portes d'entrée, catégories, bandeau des organisateurs) : une seule famille.
+   Carte-photo : fond du voile foncé pendant le chargement (jamais de trou blanc), photo en fondu, voile de marque posé
+   par-dessus, texte blanc sur la partie dense du voile (contraste ≥ 4,5:1 même sur une zone claire de la photo). Au toucher
+   (et au survol), léger zoom de la photo, 200 ms, en transform seul ; coupé par « réduire les animations ». */
+.ev-photo {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: rgb(var(--voile-fonce));
+}
+.ev-photo img {
+  transition: opacity 250ms var(--ease-out), transform 200ms var(--ease-out);
+}
+.ev-photo:active img {
+  transform: scale(1.04);
+}
+@media (hover: hover) {
+  .ev-photo:hover img {
+    transform: scale(1.04);
+  }
+}
+/* Voile de marque : brun-orangé du bas vers le haut, puis transparent. Contraste calculé au PIRE cas (texte blanc sur une
+   zone blanche de la photo) : il faut au moins 80 % de #9A3412 sous le texte (4,75:1 ; 75 % ne donnerait que 4,26:1). Le
+   texte des cartes tient dans la moitié basse : de 0 à 50 %, le voile va de #3B1A0C à 92 % jusqu'à #9A3412 à 80 % (tout
+   ce qui est plus bas est plus sombre), puis s'efface vers le haut.
+   Dosage A (retenu) : la photo respire dans sa moitié haute. Dosage B : teinte sur toute la photo (effet bichrome), pour
+   comparaison dans /vitrine-design. En sombre, un peu plus dense. */
+.ev-voile {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-image: linear-gradient(0deg, rgb(var(--voile-fonce) / 0.92) 0%, rgb(var(--voile-chaud) / 0.8) 50%, rgb(var(--voile-chaud) / 0) 88%);
+}
+.ev-voile[data-dose='b'] {
+  background-image: linear-gradient(0deg, rgb(var(--voile-fonce) / 0.94) 0%, rgb(var(--voile-chaud) / 0.82) 50%, rgb(var(--voile-chaud) / 0.36) 100%);
+}
+.dark .ev-voile {
+  background-image: linear-gradient(0deg, rgb(var(--voile-fonce) / 0.95) 0%, rgb(var(--voile-chaud) / 0.84) 50%, rgb(var(--voile-fonce) / 0.2) 100%);
+}
+.dark .ev-voile[data-dose='b'] {
+  background-image: linear-gradient(0deg, rgb(var(--voile-fonce) / 0.96) 0%, rgb(var(--voile-chaud) / 0.86) 50%, rgb(var(--voile-fonce) / 0.45) 100%);
+}
+/* Héros (D3) : l'affiche en couverture se fond dans la couleur de l'affiche (--poster-bg, posée par .ev-poster-card) : en
+   bas au téléphone, à gauche sur ordinateur ; le texte est sur la couleur pleine. Compte à rebours en surimpression,
+   masqué tant que l'îlot ne l'a pas rempli (plus de 48 h, ou pas encore calculé). */
+.ev-heros-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-image: linear-gradient(180deg, transparent 52%, var(--poster-bg) 100%);
+}
+@media (min-width: 1024px) {
+  .ev-heros-cover::after {
+    background-image: linear-gradient(90deg, var(--poster-bg) 0%, transparent 40%);
+  }
+}
+.ev-heros-cd:has(> [hidden]) {
+  display: none;
+}
+/* Nouvel accueil (lot design 2c, maquette de Fallou) : héros en GRANDE PHOTO. Voile sombre léger en haut (badges lisibles),
+   photo nette au milieu ; le bloc de texte porte son propre fond : transparent en haut, couleur PLEINE de l'affiche 72 px
+   plus bas (téléphone, tablette), puis à gauche sur ordinateur (plein jusqu'à 96 px du bord droit du bloc). Le texte est
+   donc toujours sur la couleur pleine (contraste ≥ 4,5:1), quelle que soit sa hauteur. Léger zoom de la photo au survol. */
+/* Voile sombre en haut (badges lisibles) : sur ordinateur seulement — au téléphone, l'affiche est contenue entière
+   et ce voile assombrirait ses lettres (décision de Fallou : jamais rognée ni voilée au point de masquer). */
+@media (min-width: 1024px) {
+  .ev-heros-photo::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: linear-gradient(180deg, rgb(var(--scrim) / 0.5) 0%, rgb(var(--scrim) / 0) 28%);
+  }
+}
+.ev-heros-texte {
+  background-image: linear-gradient(180deg, transparent 0, var(--poster-bg) 4.5rem);
+}
+@media (min-width: 1024px) {
+  /* Lot design 2c, retouches Fallou (runs 1206-1209) : fondu raccourci (6 rem → 2,5 rem) avec le panneau élargi —
+     le texte imprimé sur l'affiche ne transparaît plus ni en clair ni en fragments à la couture du dégradé. */
+  .ev-heros-texte {
+    background-image: linear-gradient(90deg, var(--poster-bg) calc(100% - 2.5rem), transparent);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .ev-heros-photo img {
+    transition: opacity 250ms var(--ease-out), transform 400ms var(--ease-out);
+  }
+  .ev-heros:hover .ev-heros-photo img {
+    transform: scale(1.02);
+  }
+}
+/* Cadre du héros, tous appareils (décision 7 du 14/12) : jamais le 4:5 du téléphone en paysage (il dépasserait
+   l'écran), et hauteur bornée sur ordinateur pour ne pas remplir tout l'écran (le contenu reste ≤ 1 280 px). */
+@media (orientation: landscape) and (max-height: 520px) {
+  .ev-heros-cadre {
+    aspect-ratio: 21 / 9;
+    max-height: 85svh;
+  }
+}
+@media (min-width: 1024px) {
+  .ev-heros-cadre {
+    max-height: 560px;
+  }
+  /* Flèches précédent/suivant du héros : visibles au survol de l'ordinateur, et dès que le clavier est dans le
+     héros (les boutons restent atteignables au clavier même invisibles). Survol seul hors @media hover : jamais. */
+  #accueil-bandeau .ev-heros-fleche {
+    opacity: 0;
+  }
+  #accueil-bandeau:hover .ev-heros-fleche,
+  #accueil-bandeau:focus-within .ev-heros-fleche {
+    opacity: 1;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  #accueil-bandeau .ev-heros-fleche {
+    transition: opacity 200ms var(--ease-out);
+  }
+}
+/* Téléphone en paysage (décision 7) : « À la une » en 2 colonnes et catégories en rangée défilante, même ≥ 640 px
+   de large (les utilitaires sm: restent en portrait). Non en couches : ces règles priment sur les utilitaires. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .ev-une-liste {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ev-categories-liste {
+    display: flex;
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+  }
+  .ev-categories-carte {
+    width: 44%;
+    flex: none;
+    scroll-snap-align: start;
+  }
+}
+/* Cartes « À la une » : photo nette, voile sombre en bas pour la pastille du lieu, en haut pour les badges */
+.ev-une-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(180deg, rgb(var(--scrim) / 0.45) 0%, rgb(var(--scrim) / 0) 30%, rgb(var(--scrim) / 0) 62%, rgb(var(--scrim) / 0.55) 100%);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .ev-une-photo img {
+    transition: opacity 250ms var(--ease-out), transform 300ms var(--ease-out);
+  }
+  .ev-une:hover .ev-une-photo img {
+    transform: scale(1.03);
+  }
+}
+/* Idée F : le point du logo « Bras levés » (sa tête ronde) comme seul signe de la marque. Essai 1 (devant les titres
+   de section) retiré de la vitrine sur décision de Fallou ; essai 2 (progression du héros) retenu et posé sur les
+   points du héros (.ev-hero-point ci-dessus) — ces classes ne servent plus qu'à la maquette de la vitrine. */
+.ev-point {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 9999px;
+  background-image: var(--brand-gradient);
+}
+.ev-point-on {
+  width: 0.875rem;
+  height: 0.875rem;
+  /* Même orange plein que le point du héros (essai 2 retenu) : ni dégradé ni halo (décision de Fallou). */
+  background-color: rgb(var(--brand));
+  background-image: none;
+}
+.ev-point-off {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background-color: rgb(var(--input) / 0.5);
+}
+/* Idée D : proposition d'installer l'application (Mes billets), arrivée douce de 250 ms (coupée en mouvement réduit) */
+.ev-offer-in {
+  animation: evRise 250ms var(--ease-out) both;
+}
+/* Bandeau des organisateurs : même patron que le héros, sur le brun du voile (texte blanc 15,6:1) */
+.ev-orga {
+  --poster-bg: rgb(var(--voile-fonce));
+  background-color: var(--poster-bg);
+  color: rgb(var(--on-tone));
+}
+@media (prefers-reduced-motion: reduce) {
+  .ev-photo img {
+    transition: none;
+  }
+  .ev-photo:active img,
+  .ev-photo:hover img {
+    transform: none;
   }
 }
 
@@ -1230,5 +1458,9 @@ html.ev-notif-ouvert body {
 /* Lot « Légal A » (G1) : pied de page commun seulement sous l'enveloppe publique (ni espaces professionnels, ni pages nues :
    contrôle, billet hors ligne, rendues sans enveloppe) */
 body:not(:has([data-ev-shell='public'])) [data-site-footer] {
+  display: none;
+}
+/* Design 2c (D20) : ni sous les écrans de travail du livreur (tournée, livraison), plein cadre comme le scanner */
+body:has([data-ev-terrain]) [data-site-footer] {
   display: none;
 }

@@ -1,13 +1,18 @@
-import { Skeleton, StatCardSkeleton } from '@/components/ui/Skeleton';
+import { KpiCardSkeleton } from '@/components/ui/KpiCard';
+import { Skeleton } from '@/components/ui/Skeleton';
 
-/** Design 1a (point 7) : squelette de l'administration (titre, indicateurs, tableau dense). */
+/**
+ * Design 1a (point 7) : squelette de l'administration (titre, indicateurs, tableau dense).
+ * Design 2c (KPI admin) : indicateurs à la forme compacte (pastille d'icône, libellé, valeur), même grille que le tableau de bord ;
+ * le squelette est celui de KpiCard compact (même forme exacte, arrondi de la charte des composants partagés).
+ */
 export default function Loading() {
   return (
     <div role="status" aria-busy="true" className="space-y-6">
       <Skeleton className="h-9 w-56 rounded-lg" />
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <StatCardSkeleton key={i} />
+          <KpiCardSkeleton key={i} compact />
         ))}
       </div>
       <div className="overflow-hidden rounded-xl border border-border bg-card">

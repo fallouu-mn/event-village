@@ -698,4 +698,14 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'components/ui/CardImage.tsx',
     'components/ui/DateField.tsx',
     'components/ui/Gallery.tsx',
+    // Lot design 2c (accueil) : carte-photo partagée, îlot de vibration, îlot « visiteurs seulement »
+    'components/ui/PhotoCard.tsx',
+    'components/ui/HapticTouch.tsx',
+    'app/_accueil/VisitorsOnly.tsx',
+    'components/pwa/InstallOffer.tsx',
+    // Lot design 2c (nouvelle direction) : cartes « À la une », « Comment ça marche » segmenté.
+    // Retrait de la ville (décision de Fallou) : 'app/_accueil/CityPicker.tsx' et 'components/layout/CityButton.tsx'
+    // sont supprimés — la liste blanche ne fait que grandir, sauf fichiers supprimés (signalé au rapport).
+    'app/_accueil/FeaturedList.tsx',
+    'app/_accueil/HowItWorks.tsx',
 ];

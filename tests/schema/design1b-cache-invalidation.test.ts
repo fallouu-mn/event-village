@@ -50,8 +50,10 @@ describe('design 1b — invalidation des pages publiques', () => {
         // Lot « Next 16 » (carte B) : unstable_cache sous la garde des invalidations (lib/cache/invalidation-safe-cache.server.ts)
         assert.match(read('lib/events/catalog-cache.server.ts'), /invalidationSafeCache\(readCatalogEvents,[^\n]*tags:\s*\['catalogue-public'\]/);
         const home = read('app/_accueil/data.server.ts');
-        assert.match(home, /const cachedFeatured = unstable_cache\([^\n]*tags:\s*\['accueil'\]/);
-        assert.match(home, /const cachedPopular = unstable_cache\([^\n]*tags:\s*\['accueil'\]/);
+        // Lot design 2c, nouvelle direction : les caches « À la une » éditoriale et Populaires sont retirés de
+        // l'accueil ; les mises en avant viennent du catalogue étiqueté ci-dessus (sponsoredSlides sur le catalogue).
+        assert.doesNotMatch(home, /cachedFeatured|cachedPopular/);
+        assert.match(home, /sponsoredSlides\(sponsoredOf\(catalog\), now\)/);
         // L'accueil et l'Explorer lisent le catalogue étiqueté
         assert.match(read('app/explore/page.tsx'), /cachedCatalogEvents\(\)/);
     });

@@ -9,6 +9,7 @@ import { LinkButton } from '@/components/ui/LinkButton';
 import { Logo } from '@/components/ui/Logo';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBanner } from '@/components/ui/StatusBanner';
+import { Stepper } from '@/components/ui/Stepper';
 import { cn } from '@/components/ui/cn';
 import { OtpInput } from '@/components/auth/OtpInput';
 import { PasswordStrengthChecklist } from '@/components/auth/PasswordStrengthChecklist';
@@ -19,6 +20,8 @@ import { useFeatureFlags } from '@/lib/features/client';
 import { formatDelayWords, retryAfterOf } from '@/lib/format-delay';
 import { InviteCodeField } from '@/components/referral/InviteCodeField';
 import { normalizeReferralCode } from '@/lib/referrals/invite';
+
+const PARTNER_STEPS = [{ id: 'dossier', label: 'Votre dossier' }, { id: 'code', label: 'Le code reçu par SMS' }] as const;
 
 /**
  * Inscription d'un partenaire avec ses pièces (POST /api/partner/documents/upload, puis POST /api/partner/register en
@@ -435,9 +438,13 @@ export default function PartnerRegisterPage() {
       />
 
       {!isSuccess && !(isAuthenticated && !otpPhone) && (
-        <p className="text-sm font-semibold text-muted-foreground" aria-live="polite">
-          {otpPhone ? 'Étape 2 sur 2 : le code reçu par SMS' : 'Étape 1 sur 2 : votre dossier'}
-        </p>
+        <div className="space-y-1">
+          <p className="text-sm font-semibold text-muted-foreground" aria-live="polite">
+            {otpPhone ? 'Étape 2 sur 2 : le code reçu par SMS' : 'Étape 1 sur 2 : votre dossier'}
+          </p>
+          {/* Design 2c (D16) : le dessin d'étapes partagé des parcours guidés */}
+          <Stepper steps={PARTNER_STEPS} current={otpPhone ? 'code' : 'dossier'} label="Étapes de l’inscription" caption={false} className="max-w-48" />
+        </div>
       )}
 
       {isAuthenticated && !otpPhone && !isSuccess ? (

@@ -1521,7 +1521,9 @@ export function EventForm(props: EventFormProps) {
                 erreur ; lue « terminée »), point d'exclamation pour une étape à corriger (lue « à corriger »). À 320 px, six
                 pastilles de 48 px tiennent sans défilement ; le nom de chaque étape s'affiche dessous à partir de sm (court sous
                 lg), toujours entier (aucune coupure) ; le nom complet est lu par les lecteurs d'écran. */}
-            {/* Design 1c : isolate, pour que le trait de liaison (-z-10) passe derrière les pastilles sans sortir de l’indicateur */}
+            {/* Design 1c : isolate, pour que le trait de liaison (-z-10) passe derrière les pastilles sans sortir de l’indicateur.
+                Design 2c (D16) : pastilles du dessin partagé (components/ui/Stepper.tsx : 32 px, bordure fine, coche) ; cet indicateur
+                garde ses deux états propres (« à corriger », retour libre à toute étape) et l'icône de la relecture finale. */}
             <nav aria-label="Étapes du formulaire" className="isolate mb-5" data-testid="ev-stepper">
                 <p className="text-base font-semibold text-foreground-strong" aria-live="polite" data-testid="ev-stepper-courante">
                     {onReview ? 'Dernière étape : vérifier avant d’envoyer' : `Étape ${stepIndex + 1} sur ${STEPS.length} — ${currentStep.heading}`}
@@ -1537,7 +1539,7 @@ export function EventForm(props: EventFormProps) {
                                 {i > 0 && (
                                     <span
                                         aria-hidden="true"
-                                        className={cn('pointer-events-none absolute right-1/2 top-[21px] -z-10 h-0.5 w-full', i <= stepIndex ? 'bg-primary' : 'bg-border')}
+                                        className={cn('pointer-events-none absolute right-1/2 top-[19px] -z-10 h-0.5 w-full', i <= stepIndex ? 'bg-primary' : 'bg-border')}
                                     />
                                 )}
                                 <button
@@ -1549,14 +1551,14 @@ export function EventForm(props: EventFormProps) {
                                     <span
                                         aria-hidden="true"
                                         className={cn(
-                                            'flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold tabular-nums transition-colors duration-150',
+                                            'flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border text-sm font-bold tabular-nums transition-colors duration-150',
                                             active && 'border-primary bg-primary text-primary-foreground',
                                             hasError && !active && 'border-danger bg-danger-soft text-danger-text',
                                             done && 'border-primary bg-primary-soft text-primary-text',
                                             state === 'a-venir' && 'border-input bg-background text-muted-foreground group-hover:text-foreground-strong',
                                         )}
                                     >
-                                        {hasError && !active ? <AlertCircle size={18} /> : done ? <Check size={18} /> : s.id === 'verifier' ? <ListChecks size={18} /> : i + 1}
+                                        {hasError && !active ? <AlertCircle size={16} /> : done ? <Check size={16} strokeWidth={3} /> : s.id === 'verifier' ? <ListChecks size={16} /> : i + 1}
                                     </span>
                                     <span
                                         aria-hidden="true"

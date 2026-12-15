@@ -115,7 +115,7 @@ describe('textes de l’organisateur et du public', () => {
         }
     });
     test('mention publique « Sponsorisé » seule (accueil, explorer, à l’affiche), aucun « payant », « publicité », « annonce »', () => {
-        for (const f of ['app/_accueil/HomeBanner.tsx', 'app/explore/ExploreView.tsx', 'app/_accueil/data.server.ts']) {
+        for (const f of ['app/_accueil/HomeBanner.tsx', 'app/explore/ExploreView.tsx', 'app/_accueil/FeaturedList.tsx']) {
             const src = code(f);
             assert.match(src, /Sponsorisé/, f);
             assert.ok(!/payant|publicit|annonce/i.test(src.replace(/import[^;]+;/g, '')), f);

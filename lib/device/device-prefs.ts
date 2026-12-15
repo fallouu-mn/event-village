@@ -97,6 +97,13 @@ export function clearRecentSearches(): void {
     }
 }
 
+/** Retire UNE recherche récente (croix sur la ligne, lot design 2c) ; les autres restent, dans le même ordre. */
+export function removeRecentSearch(q: string): string[] {
+    const clean = cleanQuery(q);
+    const next = readRecentSearches().filter((x) => x.toLowerCase() !== clean.toLowerCase());
+    return writeJson(RECENT_SEARCHES_KEY, next) ? next : readRecentSearches();
+}
+
 // ── Lot 11b : tables ─────────────────────────────────────────────────────────────────────────────────────────
 
 /**

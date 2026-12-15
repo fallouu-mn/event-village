@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, CalendarClock, Save, Send, Users } from 'lucide-react';
 import { useIdentityConfirm } from '@/components/admin/IdentityConfirm';
 import { ApiError, errorMessage, sendJson } from '@/components/partner/fetch-json';
+import { Stepper } from '@/components/ui/Stepper';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Select, TextInput, Textarea } from '@/components/ui/Field';
@@ -37,6 +38,7 @@ interface Preview {
 type Audience = { type: string; cities: string[]; activities: string[]; subscriptions: string[]; ambassador: string | null };
 
 const STEPS = ['Le message', 'Les destinataires', 'L’envoi'] as const;
+const STEP_ITEMS = STEPS.map((label, i) => ({ id: `etape-${i + 1}`, label }));
 
 function initialAudience(row: CampaignRow | null): Audience {
     const a = (row?.audience ?? {}) as Partial<Audience>;
@@ -167,14 +169,8 @@ export function AdminCampaignWizard({ senders, draft, startStep = 0, onDone, onC
         <Card className="space-y-5 p-4 sm:p-6">
             <div className="space-y-2">
                 <p className="text-sm font-semibold text-muted-foreground">Étape {step + 1} sur 3</p>
-                <ol className="flex gap-2" aria-label="Étapes de la campagne">
-                    {STEPS.map((label, i) => (
-                        <li key={label} aria-current={i === step ? 'step' : undefined}
-                            className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-primary' : 'bg-muted'}`}>
-                            <span className="sr-only">{label}{i < step ? ' (fait)' : ''}</span>
-                        </li>
-                    ))}
-                </ol>
+                {/* Design 2c (D16) : le dessin d'étapes partagé (coche, plein, contour), comme les autres parcours guidés */}
+                <Stepper steps={STEP_ITEMS} current={STEP_ITEMS[step].id} label="Étapes de la campagne" caption={false} />
                 <h2 id={stepTitleId} className="text-lg font-bold text-foreground-strong">{STEPS[step]}</h2>
             </div>
 

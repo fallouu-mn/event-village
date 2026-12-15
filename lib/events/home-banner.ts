@@ -74,3 +74,20 @@ export function homeBanner<T extends BannerEvent>(catalog: readonly T[], now: Da
     }
     return slides;
 }
+
+/**
+ * Lot design 2c, nouvelle direction de Fallou (14/12) : héros et « À la une » de l'accueil = SEULEMENT les sorties mises en
+ * avant (lot 13b : rang du jour connu, payées ou offertes par le super-administrateur), dans leur rang, sans doublon, 10 au
+ * plus, à venir, achetables, pas « Complet » (sponsoredEligible). Aucune : liste vide (héros et « À la une » absents ; le
+ * choix automatique de homeBanner n'est plus montré sur l'accueil). Une sortie sans mise en avant n'apparaît jamais ici.
+ */
+export function sponsoredSlides<T extends BannerEvent>(prioritaires: readonly T[], now: Date): BannerSlide<T>[] {
+    const seen = new Set<string>();
+    const slides: BannerSlide<T>[] = [];
+    for (const e of prioritaires) {
+        if (slides.length >= HOME_BANNER_SPONSORED_MAX || seen.has(e.id) || !sponsoredEligible(e, now)) continue;
+        seen.add(e.id);
+        slides.push({ event: e, source: 'prioritaire' });
+    }
+    return slides;
+}

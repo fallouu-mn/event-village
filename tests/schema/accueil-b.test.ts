@@ -200,10 +200,10 @@ describe('bandeau : rendu et mouvement', () => {
         assert.match(read('app/_accueil/BannerRotator.tsx'), /^'use client';/);
     });
 
-    test('rotation de 5 s tenue par le trait CSS ; pause par le trait ; rien en mouvement réduit', () => {
-        assert.match(css, /\[data-ev-run\] \[data-ev-dot\]\[aria-current='true'\] \[data-ev-bar\] \{\n\s*animation: evBannerBar 5s linear 1 both;/);
-        assert.match(css, /\[data-ev-hold\] \[data-ev-bar\] \{\n\s*animation-play-state: paused;/);
-        assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\n\s*\[data-ev-bar\] \{\n\s*animation: none !important;/);
+    test('rotation de 5 s tenue par le remplissage du point CSS (idée F essai 2) ; pause par le point ; rien en mouvement réduit', () => {
+        assert.match(css, /\[data-ev-run\] \[data-ev-dot\]\[aria-current='true'\] \.ev-hero-point::after \{\n\s*animation: evPointFill 5s linear 1 both;/, 'nouvelle valeur (idée F essai 2 retenue) : le trait devient un point qui se remplit en 5 s, même durée, même fin d’animation data-ev-bar');
+        assert.match(css, /\[data-ev-hold\] \.ev-hero-point::after \{\n\s*animation-play-state: paused;/);
+        assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\n\s*\.ev-hero-point::after \{\n\s*animation: none !important;/);
         assert.match(css, /\[data-ev-slide\] \{\n\s*visibility: hidden;/);
         assert.match(css, /\[data-ev-slide\]:not\(\[data-on\]\):not\(\[data-near\]\):not\(\[data-prev\]\) img \{\n\s*display: none;/, 'affiches lointaines non demandées');
         assert.match(motion, /'animationend'/);
@@ -232,8 +232,10 @@ describe('portes d’entrée et accès « Ce soir » / « Ce week-end »', () =>
         const doors = code('app/_accueil/HomeDoors.tsx');
         assert.match(doors, /tablesEnabled \? \[\{ key: 'restaurants'[^\n]*href: '\/tables'/);
         assert.match(doors, /hallsEnabled \? \[\{ key: 'salles'[^\n]*href: '\/halls'/);
-        assert.match(doors, /exploreHref\(\{ quand: 'soir' \}\)/);
-        assert.match(doors, /exploreHref\(\{ quand: 'weekend' \}\)/);
+        // Lot design 2c, nouvelle direction : les rangées « Ce soir » / « Ce week-end » sont retirées de l’accueil
+        // (héros et « À la une » = seules mises en avant) ; leurs liens vivent dans Explorer (test suivant, inchangé).
+        const page = code('app/page.tsx');
+        assert.doesNotMatch(page, /exploreHref\(\{ quand: '(soir|weekend)' \}\)/);
         const data = code('app/_accueil/data.server.ts');
         assert.equal((data.match(/getFeatureFlags\(/g) ?? []).length, 1);
         // Lot 12e-2 : interrupteur des commandes lu dans la même requête (forme changée : clé v2)

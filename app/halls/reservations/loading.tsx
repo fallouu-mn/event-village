@@ -1,6 +1,7 @@
-import { Skeleton, TicketSkeleton } from '@/components/ui/Skeleton';
+import { ReservationRowSkeleton, Skeleton } from '@/components/ui/Skeleton';
 
-/** Lot 10b (point 5) : squelette de « Mes réservations » de salles (en-tête, onglets, réservations). */
+/** Lot 10b (point 5) : squelette de « Mes réservations » de salles (en-tête, onglets, réservations).
+ * Design 2c (D18) : les rangées ont la forme des vraies (vignette, état, nom, période), plus celle d'un billet. */
 export default function Loading() {
     return (
         <div role="status" aria-busy="true" className="space-y-5">
@@ -18,7 +19,7 @@ export default function Loading() {
             </div>
             <div className="space-y-3">
                 {Array.from({ length: 3 }).map((_, i) => (
-                    <TicketSkeleton key={i} />
+                    <ReservationRowSkeleton key={i} />
                 ))}
             </div>
             <span className="sr-only">Chargement de vos réservations…</span>

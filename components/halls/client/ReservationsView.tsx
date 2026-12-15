@@ -7,9 +7,9 @@
  * en reste un, heure limite de paiement pendant l'attente, lien vers le détail. Montants lus dans la réponse.
  */
 import React from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { AlarmClock, CalendarDays, ChevronRight, Search } from 'lucide-react';
+import { CardImage } from '@/components/ui/CardImage';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LinkButton } from '@/components/ui/LinkButton';
@@ -31,9 +31,7 @@ function ReservationItem({ r }: { r: ReservationView }) {
             href={`/halls/reservations/${r.id}`}
             className="group flex gap-4 rounded-xl border border-border bg-card p-4 shadow-sm transition-shadow duration-fast ease-standard hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-            <div className="relative hidden h-20 w-24 flex-shrink-0 overflow-hidden rounded-lg bg-muted min-[400px]:block">
-                <Image src={eventImageSrc(r.hallPhoto)} alt="" fill sizes="96px" loading="lazy" className="object-cover" />
-            </div>
+            <CardImage src={eventImageSrc(r.hallPhoto)} alt="" aspectClass="" sizes="96px" className="hidden h-20 w-24 flex-shrink-0 rounded-lg min-[400px]:block" />
             <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={badgeVariantOf(r.stateTone)}>{r.stateLabel}</Badge>

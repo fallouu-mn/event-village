@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 const PREVIEW_CACHE_SECONDS = 3600;
 
 /**
- * GET /api/events/[id]/apercu — design 1d (point 5) : image d'aperçu de partage (PNG 1 200 × 630) d'un événement PUBLIÉ.
+ * GET /api/events/[id]/apercu — design 1d (point 5), décision de Fallou : image d'aperçu de partage (JPEG 1 200 × 630, ≤ 300 Ko pour WhatsApp) d'un événement PUBLIÉ.
  *  - Statut relu SANS cache à chaque demande : brouillon, en attente, validé, terminé sans publication, suspendu, annulé,
  *    terminé, inconnu ou identifiant illisible → 404 sans image et sans cache (`no-store`), même réponse pour tous ;
  *  - image mise en cache côté serveur (par version) et 5 minutes chez le visiteur ; jamais de donnée personnelle.
@@ -36,7 +36,7 @@ const cachedPreview = unstable_cache(
         if (read.kind !== 'public') throw new Error(`fiche de ${id} indisponible (${read.kind})`);
         return (await renderSharePreview(sharePreviewData(read.event))).toString('base64');
     },
-    ['apercu-partage', 'v1'],
+    ['apercu-partage', 'v3'],
     { revalidate: PREVIEW_CACHE_SECONDS, tags: ['apercu-partage'] },
 );
 
@@ -55,23 +55,23 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
     const read = await readPublicSheet(id);
     if (read.kind !== 'public' || !hasSharePreview(read.event.status)) return notFound();
 
-    let png: Buffer;
+    let image: Buffer;
     try {
         try {
-            png = Buffer.from(await cachedPreview(id, sharePreviewVersionOf(read.event)), 'base64');
+            image = Buffer.from(await cachedPreview(id, sharePreviewVersionOf(read.event)), 'base64');
         } catch (err) {
             if (!isMissingIncrementalCache(err)) throw err;
-            png = await renderSharePreview(sharePreviewData(read.event));
+            image = await renderSharePreview(sharePreviewData(read.event));
         }
     } catch (err) {
         console.error(`[aperçu] image de ${id} non générée :`, err instanceof Error ? err.message : String(err));
         return NextResponse.json({ error: 'Aperçu momentanément indisponible.', code: 'UNAVAILABLE' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
     }
-    return new NextResponse(new Uint8Array(png), {
+    return new NextResponse(new Uint8Array(image), {
         status: 200,
         headers: {
-            'Content-Type': 'image/png',
-            'Content-Length': String(png.length),
+            'Content-Type': 'image/jpeg',
+            'Content-Length': String(image.length),
             'Cache-Control': 'public, max-age=300',
             'X-Content-Type-Options': 'nosniff',
         },

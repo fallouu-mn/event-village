@@ -14,6 +14,7 @@ import React from 'react';
 import { Building2, CalendarDays, Eye, MapPin, Pencil, PencilLine, Plus, Send, Trash2, Users, Wallet } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { CardImage } from '@/components/ui/CardImage';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -48,8 +49,8 @@ function HallCard({ hall, first, actions }: { hall: PartnerHallRow; first: boole
         <article aria-labelledby={titleId} className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm sm:flex-row" aria-busy={busy}>
             <div className="relative aspect-[16/10] w-full flex-shrink-0 bg-muted sm:aspect-auto sm:w-56">
                 {photo ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- photo de la salle (stockage du projet), cadre fixe réservé
-                    <img src={photo} alt="" loading={first ? 'eager' : 'lazy'} decoding="async" className="h-full w-full object-cover sm:absolute sm:inset-0" />
+                    // Lot design 2c (D10) : image de carte partagée (cadre réservé par le conteneur, fondu, sizes borné)
+                    <CardImage as="span" src={photo} alt="" sizes="(max-width: 640px) 100vw, 224px" aspectClass="" className="absolute inset-0" priority={first} />
                 ) : (
                     <div className="flex h-full min-h-32 w-full flex-col items-center justify-center gap-2 text-muted-foreground">
                         <Building2 size={28} aria-hidden="true" />

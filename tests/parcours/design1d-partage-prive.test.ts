@@ -4,7 +4,8 @@
  * public (brouillon, en attente, validé, terminé sans publication).
  *  1. Brouillon, en attente, validé, suspendu, annulé, terminé, identifiant inconnu ou illisible : 404, AUCUNE image
  *     (corps JSON identique pour tous, rien du titre), réponse jamais gardée en cache (`no-store`).
- *  2. Publié : 200, PNG 1 200 × 630 (signature et dimensions lues dans l'en-tête du fichier), en cache 5 minutes.
+ *  2. Publié : 200, JPEG 1 200 × 630 ≤ 300 Ko (signature et dimensions lues dans l'en-tête du fichier ; décision de
+ *     Fallou pour WhatsApp — remplace l'ancien PNG, règle au moins aussi stricte), en cache 5 minutes.
  *  3. Le statut est relu sans cache à chaque demande : l'aperçu d'un événement publié puis suspendu (ou annulé) répond
  *     404 aussitôt, même si l'image a été générée juste avant.
  *  4. Métadonnées de la fiche (shareImagesFor) : l'aperçu propre à l'événement seulement s'il est publié ; l'image
@@ -46,16 +47,26 @@ async function preview(id: string): Promise<Preview> {
     };
 }
 
-const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const JPEG_SIGNATURE = Buffer.from([0xff, 0xd8, 0xff]);
 
-function pngSize(bytes: Buffer): { width: number; height: number } {
-    return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+/** Dimensions lues dans le segment SOF0/SOF2 du JPEG (hauteur puis largeur, 2 octets chacune). */
+function jpegSize(bytes: Buffer): { width: number; height: number } {
+    let offset = 2;
+    while (offset + 9 <= bytes.length) {
+        if (bytes[offset] !== 0xff) throw new Error('segment JPEG illisible');
+        const marker = bytes[offset + 1];
+        if (marker === 0xc0 || marker === 0xc2) {
+            return { height: bytes.readUInt16BE(offset + 5), width: bytes.readUInt16BE(offset + 7) };
+        }
+        offset += 2 + bytes.readUInt16BE(offset + 2);
+    }
+    throw new Error('aucun segment SOF dans le JPEG');
 }
 
 function assertNoImage(p: Preview, what: string, title?: string): void {
     assert.equal(p.status, 404, `${what} : statut ${p.status}`);
     assert.ok(!p.type.includes('image'), `${what} : type ${p.type}`);
-    assert.ok(!p.bytes.subarray(0, 8).equals(PNG_SIGNATURE), `${what} : une image PNG est servie`);
+    assert.ok(!p.bytes.subarray(0, 3).equals(JPEG_SIGNATURE), `${what} : une image JPEG est servie`);
     assert.match(p.cache, /no-store/, `${what} : réponse gardée en cache (${p.cache})`);
     assert.deepEqual(JSON.parse(p.bytes.toString('utf8')), { error: 'Aperçu indisponible.', code: 'NOT_FOUND' }, `${what} : corps`);
     if (title) assert.ok(!p.bytes.toString('utf8').includes(title), `${what} : le titre sort`);
@@ -89,14 +100,15 @@ describe('1. aucun aperçu pour un événement non publié', () => {
 });
 
 describe('2-3. publié : image ; suspendu ou annulé ensuite : plus d’image aussitôt', () => {
-    test('publié → PNG 1 200 × 630 ; suspendu → 404 ; annulé → 404', async () => {
+    test('publié → JPEG 1 200 × 630 ≤ 300 Ko ; suspendu → 404 ; annulé → 404', async () => {
         const ev = await createEventInStatus(partner, 'd1d-partage-publie', CATEGORIES, 'PUBLIE', { startsInHours: 72 });
         const ok = await preview(ev.eventId);
         console.log(`[D1D-PARTAGE] 2. PUBLIE : ${ok.status} ${ok.type} ${ok.cache} ${ok.bytes.length} o`);
         assert.equal(ok.status, 200);
-        assert.equal(ok.type, 'image/png');
-        assert.ok(ok.bytes.subarray(0, 8).equals(PNG_SIGNATURE), 'signature PNG');
-        assert.deepEqual(pngSize(ok.bytes), { width: 1200, height: 630 });
+        assert.equal(ok.type, 'image/jpeg');
+        assert.ok(ok.bytes.subarray(0, 3).equals(JPEG_SIGNATURE), 'signature JPEG');
+        assert.deepEqual(jpegSize(ok.bytes), { width: 1200, height: 630 });
+        assert.ok(ok.bytes.length <= 300 * 1024, `aperçu WhatsApp ≤ 300 Ko : ${ok.bytes.length} o`);
         assert.match(ok.cache, /public, max-age=300/);
 
         await advanceEventTo(ev.eventId, 'SUSPENDU', { partnerUserId: partner.userId });

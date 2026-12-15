@@ -466,6 +466,7 @@ export default function AdminNotificationsPage() {
           {stats ? (
             <>
               <KpiCard
+                compact
                 label="SMS aujourd'hui"
                 value={formatInteger(stats.smsToday)}
                 hint="Tous les SMS du jour, indispensables, optionnels et codes de connexion."
@@ -473,6 +474,7 @@ export default function AdminNotificationsPage() {
                 icon={<MessageSquareText size={20} aria-hidden="true" />}
               />
               <KpiCard
+                compact
                 label="SMS optionnels aujourd'hui"
                 value={formatInteger(stats.optionalToday)}
                 hint={optionalHint(stats)}
@@ -480,6 +482,7 @@ export default function AdminNotificationsPage() {
                 icon={<Gauge size={20} aria-hidden="true" />}
               />
               <KpiCard
+                compact
                 label="SMS ce mois-ci"
                 value={formatInteger(stats.smsMonth.total)}
                 hint={smsMonthHint(stats.smsMonth)}
@@ -489,9 +492,9 @@ export default function AdminNotificationsPage() {
             </>
           ) : statsError ? null : (
             <>
-              <KpiCardSkeleton />
-              <KpiCardSkeleton />
-              <KpiCardSkeleton />
+              <KpiCardSkeleton compact />
+              <KpiCardSkeleton compact />
+              <KpiCardSkeleton compact />
             </>
           )}
         </div>

@@ -17,6 +17,8 @@ export const HOME_LIVE_MAX = 12;
 export const HOME_WEEK_MAX = 6;
 export const HOME_FREE_MAX = 8;
 export const HOME_CATEGORY_MAX = 4;
+/** Lot design 2c : cartes des rangées « Ce soir » et « Ce week-end ». */
+export const HOME_WHEN_MAX = 8;
 
 export interface HomeSection<T> {
     events: T[];
@@ -68,4 +70,25 @@ export function homeSections<T extends HomeEvent>(catalog: readonly T[], now: Da
             .map((c) => ({ id: c.id as string, label: c.label as string, ...section(upcoming.filter((e) => e.category === c.id), HOME_CATEGORY_MAX) }))
             .filter((s) => s.total > 0),
     };
+}
+
+/**
+ * Lot design 2c — rangée « Ce soir » ou « Ce week-end » : même règle que le filtre d'Explorer (matchesWhen), même ordre
+ * que sa liste par défaut (sorties sponsorisées d'abord dans leur rang, puis l'ordre du catalogue : tri stable), 8 cartes
+ * au plus. `exclude` : sorties déjà montrées juste au-dessus (la soirée d'un samedi est aussi dans le week-end) ; le
+ * total reste celui d'Explorer (« Voir les N sorties », lien `?quand=`), jamais un nombre inventé.
+ */
+export function whenRow<T extends HomeEvent>(
+    catalog: readonly T[],
+    quand: 'soir' | 'weekend',
+    now: Date,
+    exclude: ReadonlySet<string> = new Set(),
+    max = HOME_WHEN_MAX,
+): HomeSection<T> {
+    const t = now.getTime();
+    const all = catalog.filter((e) => Date.parse(e.endsAt) > t && matchesWhen(e, quand, now));
+    const shown = all
+        .filter((e) => !exclude.has(e.id))
+        .sort((a, b) => (a.sponsoredRank ?? 99) - (b.sponsoredRank ?? 99));
+    return { events: shown.slice(0, max), total: all.length };
 }

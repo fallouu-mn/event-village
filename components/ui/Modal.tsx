@@ -37,6 +37,14 @@ export interface ModalProps {
    * défilement propre : le contenu gère sa mise en page. Mêmes règles de focus, d'Échap et de défilement figé.
    */
   fullScreen?: boolean;
+  /**
+   * Lot design 2c : sans barre de titre (le bouton Fermer reste dans le code, la fenêtre garde son nom accessible).
+   * Sous lg, la fenêtre est plein écran — le contenu porte son retour et ses contrôles (recherche) ; sur ordinateur,
+   * elle se comporte comme une liste déroulante si `dropdownOnDesktop` est aussi posé.
+   */
+  bare?: boolean;
+  /** Lot design 2c : dès lg, fenêtre ancrée sous l'en-tête en liste déroulante (hauteur max bornée, corps défilant). */
+  dropdownOnDesktop?: boolean;
 }
 
 const FOCUSABLE = [
@@ -119,6 +127,8 @@ export const Modal: React.FC<ModalProps> = ({
   scrollRegionLabel,
   sheetOnMobile = false,
   fullScreen = false,
+  bare = false,
+  dropdownOnDesktop = false,
 }) => {
   const uid = useId();
   const titleId = `${uid}-titre`;
@@ -215,9 +225,11 @@ export const Modal: React.FC<ModalProps> = ({
           'animate-in fade-in zoom-in-95',
           sheetOnMobile && 'ev-sheet-mobile',
           fullScreen ? 'h-[100dvh] max-h-none rounded-none border-0 sm:max-h-none sm:rounded-none' : MAX_WIDTH[maxWidth],
+          bare && 'max-lg:h-[100dvh] max-lg:max-h-[100dvh] max-lg:rounded-none max-lg:border-0',
+          dropdownOnDesktop && 'lg:self-start lg:mt-16 lg:max-h-[min(70vh,36rem)]',
         )}
       >
-        <div className="flex flex-shrink-0 items-start justify-between gap-3 border-b border-border px-4 py-3 sm:px-6 sm:py-4">
+        <div className={cn('flex flex-shrink-0 items-start justify-between gap-3 border-b border-border px-4 py-3 sm:px-6 sm:py-4', bare && 'hidden')}>
           <div className="flex min-w-0 items-center gap-3">
             {icon && (
               <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-text" aria-hidden="true">

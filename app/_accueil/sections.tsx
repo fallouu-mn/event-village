@@ -114,3 +114,34 @@ export function FeaturedRow({ events, priorityFirst }: { events: CardData[]; pri
     </ul>
   );
 }
+
+/**
+ * Lot design 2c (décision 2, idée B) — rangée « Ce soir » ou « Ce week-end » : de vrais événements (8 au plus, sponsorisés
+ * d'abord, data.server.ts), puis, s'il en reste, une carte de fin « Voir les 12 sorties de ce soir » au nombre réel (celui
+ * d'Explorer, lien `?quand=`). Rangée vide : rien n'est rendu (décidé par l'appelant). Jamais d'affiche prioritaire.
+ */
+export function WhenRow({ events, total, href, endLabel }: { events: CardData[]; total: number; href: string; endLabel: string }) {
+  return (
+    <ul data-ev-row="" className={cn(ROW, 'ev-stagger')}>
+      {events.map((e) => (
+        <li key={e.id} className={ROW_ITEM}>
+          <EventCard {...cardProps(e)} sizes={ROW_SIZES} />
+        </li>
+      ))}
+      {total > events.length && (
+        <li className={ROW_ITEM}>
+          <Link
+            href={href}
+            prefetch={false}
+            className="ev-press flex h-full min-h-56 flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card p-5 text-center text-base font-bold text-foreground-strong transition-colors duration-fast hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary-text" aria-hidden="true">
+              <ArrowRight size={22} />
+            </span>
+            <span className="text-balance">{endLabel}</span>
+          </Link>
+        </li>
+      )}
+    </ul>
+  );
+}

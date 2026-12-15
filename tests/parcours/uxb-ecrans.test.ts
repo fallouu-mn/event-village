@@ -300,9 +300,14 @@ describe('UX-B — transversal', () => {
         assert.match(explore, /<Select\s+label="Trier par"/);
     });
 
-    test('accueil : phrases de confiance visibles aussi sur mobile, « catégorie » au lieu de « type de places »', () => {
+    test('accueil : étapes visibles aussi sur mobile (segmenté, lot design 2c), formulation vérifiée', () => {
+        // Nouvelle direction : la bande de confiance et l'ancien « Comment ça marche » du haut sont retirés ;
+        // les étapes vivent dans HowItWorks (segmenté billet), visibles sur mobile comme sur ordinateur.
+        const how = read('app/_accueil/HowItWorks.tsx');
+        assert.match(how, /Choisissez votre événement et vos billets/, 'formulation UX-A (étape billet)');
+        assert.match(how, /Payez par Wave ou Orange Money/, 'paiement Wave ou Orange Money');
+        assert.doesNotMatch(how, /type de places/, '« catégorie »/« billets » au lieu de « type de places »');
         const home = read('app/page.tsx');
-        assert.match(home, /choisissez une catégorie et le nombre de billets/, 'formulation UX-A');
         assert.doesNotMatch(home, /hidden text-sm leading-snug text-muted-foreground sm:block/, 'phrase de confiance plus masquée sur mobile');
     });
 

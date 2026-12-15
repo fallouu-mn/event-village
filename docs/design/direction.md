@@ -282,7 +282,7 @@ Tous dans `composants.css`, visibles dans les maquettes. Chacun lit seulement le
 
 | Espace | Page | Ce qui change |
 |---|---|---|
-| Public | Accueil | Rangée « À la une » qui défile au doigt en CSS seulement (`scroll-snap`, aucun JavaScript), première carte plus grande avec le grand bouton ; recherche et filtres ; « Cette semaine » en grille ; aperçu de la carte ; bloc partenaire sans promesse chiffrée ; villes (maquette `accueil.html`). |
+| Public | Accueil | **Refait au lot design 2c, nouvelle direction du 14/12** (`docs/design-rapport-2c.md`) : en-tête compact (ville sur l'appareil, loupe sous `lg`, champ dès `lg`, thème au pied du menu) ; héros grande photo des seules mises en avant (5 premières par ville au plus, sans doublon avec la liste) ; « À la une » (les suivantes) ; portes et catégories en cartes-photos ; « Tout explorer » ; « Comment ça marche » (visiteurs seulement, segmenté billet/salle/table) ; organisateurs (seul dégradé) et « Parrainez vos amis » (taux STANDARD lus en base) côte à côte dès la tablette ; carte d'installation conditionnée au navigateur. Retirés : accroche et recherche de page, bande de confiance, « Ce soir » / « Ce week-end » / « En ce moment » / « Près de chez vous » / « Plats du jour », « Cette semaine », « Gratuits », rangées par catégorie. Mise en page vérifiée à chaque largeur (décision 7, tous appareils). |
 | Public | Explorer | Mêmes cartes, filtres en pilule, tri ; « Gratuit », « Dès … », « Complet en ligne » (revue, E-54). |
 | Public | Carte | Fond de carte chargé seulement à l'ouverture ; repères « Repère » (prix, À la une, regroupement) ; feuille glissante avec l'événement choisi et la liste ; panneau à gauche sur ordinateur (maquette `carte.html`). |
 | Public | Fiche | Affiche, infos en trois lignes (date, lieu, billet hors ligne), programme, lieu, infos pratiques ; billetterie en colonne collante sur ordinateur ; barre d'achat fixe sur téléphone (maquette `fiche.html`). |
@@ -335,6 +335,21 @@ Tous dans `composants.css`, visibles dans les maquettes. Chacun lit seulement le
    aplats).
 7. **Accueil : rangée « À la une »** qui défile au doigt en CSS seulement, première carte plus grande
    (`maquettes/accueil.html`).
+8. **Accueil (lot design 2c, 14/12/2026)** : vraies photos d'Afrique de l'Ouest sous un même voile de marque
+   brun-orangé (`--voile-fonce` → `--voile-chaud`), noms stables dans `public/accueil/`, crédits dans
+   `credits-images.md` ; le dégradé seulement sur « Vendre mes billets ». Image de partage de l'accueil et aperçu de
+   chaque événement refaits (affiche voilée). Après le lancement : photos du jour et de la nuit selon l'heure (idée E,
+   écartée pour le lancement).
+9. **Accueil, nouvelle direction (décisions de Fallou du 14/12 au soir)** : accueil simple et direct, sans texte de
+   présentation (l'accroche « Dalal ak jàmm » et la bande de confiance de la première version 2c sont retirées) ;
+   héros et « À la une » = seules mises en avant, partagées sans doublon PAR VILLE (5 premières par ville dans le
+   héros, les suivantes dans la liste ; ville choisie sur l'appareil, « toutes » par défaut, gardée même connecté) ;
+   « Parrainez vos amis » aux taux STANDARD lus dans `referral_config` (jamais le mot « Ambassadeur » sur l'accueil) ;
+   « Comment ça marche » en bas, visiteurs seulement, segmenté billet/salle/table aux textes vérifiés dans le code
+   (salle : acompte ou totalité, jamais d'acompte nul ; table : confirmation immédiate ou après acceptation) ; ordre
+   final héros → À la une → portes → catégories → Tout explorer → Comment ça marche → organisateurs + parrainage →
+   installer → pied de page ; et adaptation à tout appareil (décision 7 : tableau bloc par bloc téléphone/tablette/
+   ordinateur/paysage, recherche plein écran sous `lg`, déroulant dès `lg`, jamais de défilement horizontal de page).
 
 ## 10. Fichiers
 

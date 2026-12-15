@@ -8,7 +8,7 @@ import { cardPrice, cardWhen } from '@/lib/events/catalog-display';
 import { eventImageSrc } from '@/lib/events/event-image';
 import { posterColorOrFallback } from '@/lib/events/poster-color';
 import { POSTER_FADE_ATTR } from '@/lib/ui/poster-fade';
-import { CARD_COUNTDOWN_ATTR, CARD_LINK_ATTR, LIVE_BADGE_ATTR } from './card-attrs';
+import { CARD_COUNTDOWN_ATTR, CARD_LINK_ATTR, CARD_WHEN_ATTR, LIVE_BADGE_ATTR } from './card-attrs';
 import { FavoriteHeart } from './FavoriteHeart';
 
 /**
@@ -149,7 +149,11 @@ export const EventCard: React.FC<EventCardProps> = ({
         </h3>
         <p className="flex min-w-0 items-start gap-2 text-sm font-medium">
           <CalendarDays size={16} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
-          <span className="min-w-0 break-words">{when}</span>
+          <span className="min-w-0 break-words">
+            <span>{when}</span>
+            {/* Lot design 2c : « Ce soir · 20:00 » / « Demain · 20:00 » posé par le téléphone (jamais dans la page en cache) */}
+            {startsAt && <span {...{ [CARD_WHEN_ATTR]: '' }} data-starts={startsAt} data-time={timeFormatted ?? undefined} hidden />}
+          </span>
         </p>
         {startsAt && endsAt && (
           <p {...{ [CARD_COUNTDOWN_ATTR]: '' }} data-starts={startsAt} data-ends={endsAt} hidden className="break-words text-sm font-bold" />

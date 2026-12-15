@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
-import Image from 'next/image';
 import Link from 'next/link';
 import { MapPin, Search, Star } from 'lucide-react';
+import { CardImage } from '@/components/ui/CardImage';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Select, TextInput } from '@/components/ui/Field';
 import { Button } from '@/components/ui/Button';
@@ -93,7 +93,7 @@ export default async function PartnerSearchPage({ searchParams }: { searchParams
                                 >
                                     <span className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-full bg-primary-soft">
                                         {logo ? (
-                                            <Image src={eventImageSrc(logo)} alt="" fill sizes="56px" loading="lazy" className="object-cover" />
+                                            <CardImage as="span" src={eventImageSrc(logo)} alt="" sizes="56px" aspectClass="" className="absolute inset-0" />
                                         ) : (
                                             <span className="flex h-full w-full items-center justify-center text-lg font-bold text-primary-text" aria-hidden="true">
                                                 {p.name.trim().slice(0, 2).toUpperCase()}

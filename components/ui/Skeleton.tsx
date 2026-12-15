@@ -97,6 +97,23 @@ export const TicketSkeleton: React.FC = () => (
   </div>
 );
 
+/**
+ * Lot design 2c (D18) : rangée de « Mes réservations » (salles et tables) : vignette 96 × 80 dès 400 px, état, nom,
+ * période, montant payé, chevron — la forme de ReservationItem, pas celle d'un billet à QR.
+ */
+export const ReservationRowSkeleton: React.FC = () => (
+  <div className="flex gap-4 rounded-xl border border-border bg-card p-4 shadow-sm">
+    <Skeleton className="hidden h-20 w-24 flex-shrink-0 rounded-lg min-[400px]:block" />
+    <div className="min-w-0 flex-1 space-y-2">
+      <Skeleton className="h-6 w-24 rounded-full" />
+      <Skeleton className="h-5 w-3/4 rounded-md" />
+      <Skeleton className="h-4 w-2/3 rounded-md" />
+      <Skeleton className="h-4 w-1/2 rounded-md" />
+    </div>
+    <Skeleton className="h-5 w-5 flex-shrink-0 self-center rounded-md" />
+  </div>
+);
+
 export const ProfileCardSkeleton: React.FC = () => (
   <div className={cn(SKELETON_CARD, 'p-6')}>
     <div className="flex flex-col items-center space-y-3 text-center">

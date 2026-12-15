@@ -1,6 +1,8 @@
 /**
  * Lot « theme/animation » — bouton « Mode d'affichage », de bout en bout sur le serveur construit (job « responsive » de la
  * CI : nom en « …responsive.spec.ts »). Accueil, sans session, téléphone de 390 px.
+ * Lot design 2c (décision de Fallou, dernier ajustement) : le bouton de thème est revenu dans l'en-tête du téléphone
+ * (dès 360 px, à 390 px ici) en plus du pied du menu — chaque essai agit directement sur le bouton d'en-tête.
  *  - premier affichage, clair puis sombre : l'icône (position du disque d'ombre) correspond au mode dès la première image,
  *    avant toute action, et aucune transition de l'icône ne part au chargement (pas de soleil qui devient lune) ; nom annoncé
  *    « Mode d'affichage : passer en mode sombre » (ou clair) ; aucune erreur d'hydratation (n° 418) ;
@@ -59,8 +61,15 @@ async function openHome(browser: Browser, testInfo: TestInfo, theme: ThemeKey, r
     const page = await context.newPage();
     const hydration = watchHydration(page);
     await page.goto('/', { waitUntil: 'load' });
-    await page.waitForFunction(() => (window as unknown as { __evTheme?: Probe }).__evTheme?.first != null);
     return { context, page, hydration };
+}
+
+/** Lot design 2c : le bouton de thème est dans l'en-tête dès 360 px (390 px ici) — visible directement, sans ouvrir le menu. */
+async function themeButton(page: Page) {
+    await page.waitForFunction(() => (window as unknown as { __evTheme?: Probe }).__evTheme?.first != null);
+    const button = page.getByRole('button', { name: /^Mode d'affichage/ }).first();
+    await expect(button).toBeVisible({ timeout: 30_000 });
+    return button;
 }
 
 function expectShadow(value: string, theme: ThemeKey, when: string): void {
@@ -72,11 +81,10 @@ for (const theme of ['clair', 'sombre'] as const) {
     test(`premier affichage en mode ${theme} : icône juste dès la première image, aucune animation, aucune erreur 418`, async ({ browser }, testInfo) => {
         const { context, page, hydration } = await openHome(browser, testInfo, theme, 'no-preference');
         try {
+            const button = await themeButton(page);
             const p = await probe(page);
             expect(p.first?.dark, 'classe dark de <html> à la première image').toBe(theme === 'sombre');
             expectShadow(p.first!.shadow, theme, 'première image');
-            const button = page.getByRole('button', { name: /^Mode d'affichage/ }).first();
-            await expect(button).toBeVisible();
             await expect(button).toHaveAccessibleName(NAME[theme]);
             const box = await button.boundingBox();
             expect(box && box.width >= 44 && box.height >= 44, `zone de toucher ${JSON.stringify(box)}`).toBe(true);
@@ -93,7 +101,7 @@ for (const theme of ['clair', 'sombre'] as const) {
 test('toucher, animations permises : mode changé, éclipse animée, nom annoncé et choix mémorisé', async ({ browser }, testInfo) => {
     const { context, page, hydration } = await openHome(browser, testInfo, 'clair', 'no-preference');
     try {
-        const button = page.getByRole('button', { name: /^Mode d'affichage/ }).first();
+        const button = await themeButton(page);
         await button.click();
         await expect(page.locator('html')).toHaveClass(/(^|\s)dark(\s|$)/);
         await expect(button).toHaveAccessibleName(NAME.sombre);
@@ -116,7 +124,7 @@ test('toucher, animations permises : mode changé, éclipse animée, nom annonc�
 test('toucher, « réduire les animations » : mode changé d\'un coup, aucune transition de l\'icône', async ({ browser }, testInfo) => {
     const { context, page } = await openHome(browser, testInfo, 'sombre', 'reduce');
     try {
-        const button = page.getByRole('button', { name: /^Mode d'affichage/ }).first();
+        const button = await themeButton(page);
         await button.click();
         await expect(page.locator('html')).not.toHaveClass(/(^|\s)dark(\s|$)/);
         expect(await shadowNow(page), 'icône changée tout de suite').toBe(SHADOW_LIGHT);

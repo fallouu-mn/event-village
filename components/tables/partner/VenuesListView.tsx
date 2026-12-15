@@ -11,6 +11,7 @@ import React from 'react';
 import { BellRing, CalendarClock, ChevronRight, LayoutGrid, MapPin, Pencil, PencilLine, Plus, Store, Utensils, Wallet } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { CardImage } from '@/components/ui/CardImage';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -52,8 +53,8 @@ function VenueCard({ venue, first }: { venue: PartnerVenueRow; first: boolean })
         <article aria-labelledby={titleId} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm sm:flex-row">
             <div className="relative aspect-[16/10] w-full flex-shrink-0 bg-muted sm:aspect-auto sm:w-56">
                 {venue.photo ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- photo de l'établissement (stockage du projet), cadre fixe réservé
-                    <img src={venue.photo} alt="" loading={first ? 'eager' : 'lazy'} decoding="async" className="h-full w-full object-cover sm:absolute sm:inset-0" />
+                    // Lot design 2c (D10) : image de carte partagée (cadre réservé par le conteneur, fondu, sizes borné)
+                    <CardImage as="span" src={venue.photo} alt="" sizes="(max-width: 640px) 100vw, 224px" aspectClass="" className="absolute inset-0" priority={first} />
                 ) : (
                     <div className="flex h-full min-h-32 w-full flex-col items-center justify-center gap-2 text-muted-foreground">
                         <Store size={28} aria-hidden="true" />

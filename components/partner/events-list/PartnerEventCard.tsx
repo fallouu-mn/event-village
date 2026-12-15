@@ -1,10 +1,10 @@
 'use client';
 
 import React from 'react';
-import Image from 'next/image';
 import { Ban, CalendarDays, CalendarPlus, Gauge, ImageOff, MapPin, Megaphone, Pencil, Send, Trash2, Undo2, Upload } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { CardImage } from '@/components/ui/CardImage';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { StatusBanner } from '@/components/ui/StatusBanner';
@@ -83,7 +83,7 @@ export function PartnerEventCard({ event, pendingTo, onTransition, onCancel, onD
         <article aria-labelledby={titleId} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card sm:flex-row">
             <div className="relative aspect-[16/9] w-full flex-shrink-0 bg-muted sm:aspect-auto sm:w-48 lg:w-56">
                 {isProjectStorageImage(event.image_url) ? (
-                    <Image src={event.image_url} alt="" fill sizes="(min-width: 1024px) 224px, (min-width: 640px) 192px, 100vw" className="object-cover" />
+                    <CardImage src={event.image_url} alt="" sizes="(min-width: 1024px) 224px, (min-width: 640px) 192px, 100vw" aspectClass="" className="absolute inset-0" />
                 ) : (
                     <div className="flex h-full min-h-32 w-full items-center justify-center text-muted-foreground" aria-hidden="true">
                         <ImageOff size={28} />

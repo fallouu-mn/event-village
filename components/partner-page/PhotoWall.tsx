@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { CardImage } from '@/components/ui/CardImage';
 import { IconButton } from '@/components/ui/IconButton';
 import { eventImageSrc } from '@/lib/events/event-image';
 
@@ -44,13 +45,13 @@ export function PhotoWall({ photos, owner }: { photos: WallPhoto[]; owner: strin
                             aria-label={`Agrandir : ${alt(i)}`}
                             className="ev-press relative block aspect-square w-full overflow-hidden rounded-xl bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                         >
-                            <Image
+                            <CardImage
+                                as="span"
                                 src={eventImageSrc(p.url)}
                                 alt=""
-                                fill
-                                loading="lazy"
                                 sizes={i === 0 && count >= 3 ? '(min-width: 640px) 66vw, 100vw' : '(min-width: 640px) 33vw, 50vw'}
-                                className="object-cover"
+                                aspectClass=""
+                                className="absolute inset-0"
                             />
                         </button>
                     </li>

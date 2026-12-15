@@ -37,7 +37,7 @@ describe('lot « Finitions » — rangée de catégories', () => {
         assert.match(row, /exploreHref\(\{ categorie: c\.id \}\)/, 'lien Explorer filtré');
         assert.match(row, /c\.total > 0/, 'catégories vides absentes');
         const page = read('app/page.tsx');
-        assert.match(page, /<CategoryRow categories=\{data\?\.sections\.byCategory \?\? \[\]\} \/>/, 'rangée sous le bandeau, données du cache de l’accueil');
+        assert.match(page, /<CategoryRow categories=\{data\?\.sections\.byCategory \?\? \[\]\} firstPriority=\{sponsored\.length === 0\} \/>/, 'rangée des catégories (données du cache de l’accueil), première image prioritaire sans mise en avant');
         assert.doesNotMatch(row, /supabase|rpc\(|fetch\(/, 'aucune lecture supplémentaire');
     });
 });

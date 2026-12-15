@@ -1,5 +1,5 @@
 import React from 'react';
-import Image from 'next/image';
+import { CardImage } from '@/components/ui/CardImage';
 import Link from 'next/link';
 import { ArrowRight, UtensilsCrossed } from 'lucide-react';
 import { formatFcfa } from '@/lib/format';
@@ -28,7 +28,7 @@ export function DishMatches({ matches, query }: { matches: DishMatch[]; query: s
                         >
                             <span className="relative flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary-soft text-primary-text" aria-hidden="true">
                                 {m.venue.photo
-                                    ? <Image src={m.venue.photo} alt="" fill sizes="56px" loading="lazy" className="object-cover" />
+                                    ? <CardImage as="span" src={m.venue.photo} alt="" sizes="56px" aspectClass="" className="absolute inset-0" />
                                     : <UtensilsCrossed size={22} />}
                             </span>
                             <span className="min-w-0 flex-1">

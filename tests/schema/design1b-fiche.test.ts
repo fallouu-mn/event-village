@@ -122,7 +122,8 @@ describe('b. page serveur en cache, vrai 404, îlots', () => {
     test('affiche : une seule image prioritaire, tailles données, place réservée 16/10, même nom de transition que la carte', () => {
         const src = code(PAGE);
         assert.equal((src.match(/\bpriority\b/g) ?? []).length, 1, 'priority sur la seule affiche');
-        assert.match(src, /sizes=\{POSTER_SIZES\}/);
+        // Design 2c (D5, affiche paysage) : tailles selon le format de l'affiche ; attente modifiée, signalée au rapport 2c
+        assert.match(src, /sizes=\{landscape \? POSTER_SIZES_LANDSCAPE : POSTER_SIZES\}/);
         // Design 1d (point 3) : affiche entière en 4:5 au premier plan (16/10 avant) ; attente modifiée, signalée
         assert.match(src, /aspect-\[4\/5\]/);
         assert.match(src, /viewTransitionName: `ev-poster-\$\{event\.id\}`/);

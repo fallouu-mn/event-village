@@ -687,9 +687,9 @@ async function invitationsReady(page: Page): Promise<void> {
     await expect(page.getByRole('button', { name: /^envoyer les invitations$/i })).toBeVisible();
 }
 
-/** Section « Près de chez vous » de l'accueil (contrat 5.2). */
-function nearbySection(page: Page): Locator {
-    return page.locator('section').filter({ has: page.getByRole('heading', { name: /^près de chez vous/i }) });
+/** Déclencheur de recherche visible selon la largeur : loupe sous lg, champ dès lg (les deux sont dans le DOM). */
+function searchTrigger(page: Page): Locator {
+    return page.locator('[data-ev-search]').filter({ visible: true }).first();
 }
 
 // ── Lot 9 bis : versements, droits, transferts, email (contrat 7.3) ─────────
@@ -1166,9 +1166,9 @@ export const SCREENS: readonly Screen[] = [
     // ── Public ──────────────────────────────────────────────────────────────
     {
         id: 'accueil', titre: 'Accueil', role: 'anonyme', needsIds: false, path: () => '/',
-        // Design 1b : rangée « À la une » (choix du Superadmin) ou, sans choix, « Populaires » (ventes récentes du seed,
-        // spreadPurchases), rendue par le serveur
-        ready: async ({ page }) => { await expect(page.getByRole('region', { name: /^(à la une|populaires)/i }).getByRole('link').first()).toBeVisible({ timeout: 30_000 }); },
+        // Lot design 2c (nouvelle direction) : l'accueil commence par le héros des mises en avant ou, sans aucune,
+        // par les portes en cartes-photos — la porte « Événements » est la preuve d'écran stable aux deux cas.
+        ready: async ({ page }) => { await expect(page.getByRole('navigation', { name: /portes d’entrée/i }).getByRole('link', { name: /événements/i }).first()).toBeVisible({ timeout: 30_000 }); },
     },
     { id: 'catalogue', titre: 'Catalogue des événements', role: 'anonyme', needsIds: false, path: () => '/explore' },
     // Design 1b (point 5) : Explorer avec filtres (adresse ?quand=&gratuit=&categorie=), puces aria-pressed, pagination
@@ -1197,12 +1197,12 @@ export const SCREENS: readonly Screen[] = [
             await expect(page.getByRole('group', { name: /^date et prix$/i }).getByRole('button', { name: /^quand/i })).toBeVisible();
         },
     },
-    // Recherche instantanée : fenêtre ouverte depuis le champ de l'accueil, résultats pendant la saisie
+    // Recherche instantanée : fenêtre ouverte depuis l'en-tête (loupe < lg, champ dès lg — lot design 2c), résultats pendant la saisie
     {
         id: 'recherche-instantanee', titre: 'Recherche instantanée — résultats pendant la saisie', role: 'anonyme', needsIds: false, path: () => '/',
-        ready: async ({ page }) => { await expect(page.locator('#accueil-recherche')).toBeVisible({ timeout: 30_000 }); },
+        ready: async ({ page }) => { await expect(searchTrigger(page)).toBeVisible({ timeout: 30_000 }); },
         actions: async ({ page }) => {
-            await page.locator('#accueil-recherche').click();
+            await searchTrigger(page).click();
             const dialog = page.getByRole('dialog', { name: /^rechercher un événement$/i });
             await expect(dialog).toBeVisible({ timeout: 30_000 });
             await dialog.getByRole('searchbox').fill('sabar');
@@ -1213,9 +1213,9 @@ export const SCREENS: readonly Screen[] = [
     {
         id: 'recherche-recentes', titre: 'Recherche instantanée — recherches récentes de l’appareil', role: 'anonyme', needsIds: false, path: () => '/',
         initStorage: { 'event-village:appareil:recherches': JSON.stringify(['sabar', 'jazz', 'Gorée']) },
-        ready: async ({ page }) => { await expect(page.locator('#accueil-recherche')).toBeVisible({ timeout: 30_000 }); },
+        ready: async ({ page }) => { await expect(searchTrigger(page)).toBeVisible({ timeout: 30_000 }); },
         actions: async ({ page }) => {
-            await page.locator('#accueil-recherche').click();
+            await searchTrigger(page).click();
             const dialog = page.getByRole('dialog', { name: /^rechercher un événement$/i });
             await expect(dialog.getByRole('heading', { name: /^recherches récentes$/i })).toBeVisible({ timeout: 30_000 });
             await expect(dialog.getByRole('button', { name: /^effacer$/i })).toBeVisible();
@@ -1228,6 +1228,20 @@ export const SCREENS: readonly Screen[] = [
         allowFailures: [fakeEventPrefetch('00000000-0000-4000-8000-000000000001')],
         path: () => '/vitrine-design',
         ready: async ({ page }) => { await expectHeading(page, /^composants$/i); },
+    },
+    {
+        // Lot design 2c (idée F, décision de Fallou) : capture de la section « Accueil » de la vitrine avec les deux
+        // essais du point du logo, pour choix — l'écran design-composants s'arrête au premier écran de la vitrine.
+        id: 'vitrine-accueil', titre: 'Design 2c — vitrine, section Accueil : dosages du voile et point du logo essai 2 retenu (idée F)', role: 'anonyme', needsIds: false,
+        allowFailures: [fakeEventPrefetch('00000000-0000-4000-8000-000000000001')],
+        path: () => '/vitrine-design',
+        ready: async ({ page }) => { await expectHeading(page, /^composants$/i); },
+        actions: async ({ page }) => {
+            const essai2 = page.getByText(/Point du logo, essai 2 \(retenu\) : progression du héros/);
+            await essai2.scrollIntoViewIfNeeded();
+            await expect(essai2).toBeVisible({ timeout: 30_000 });
+            await expect(page.getByText(/Point du logo, essai 1 : repère des titres de section/), 'essai 1 retiré de la vitrine (décision de Fallou)').toHaveCount(0);
+        },
     },
     {
         id: 'design-toasts', titre: 'Design 1a — toasts : réussite, action annulable, erreur qui reste avec « Réessayer »', role: 'anonyme', needsIds: false,
@@ -2531,14 +2545,8 @@ export const SCREENS: readonly Screen[] = [
             await expect(page.getByRole('dialog')).toBeVisible();
         },
     },
-    {
-        id: 'accueil-ville', titre: 'Accueil — Près de chez vous, ville gardée sur l’appareil', role: 'anonyme', needsIds: false, path: () => '/',
-        initStorage: { 'ev-city': 'DAKAR' },
-        ready: async ({ page }) => {
-            await expect(nearbySection(page).getByRole('combobox'), 'ville du visiteur relue sur l’appareil').toHaveValue('DAKAR', { timeout: 30_000 });
-            await revealCenter(nearbySection(page).getByRole('combobox'));
-        },
-    },
+    // Lot design 2c (retrait de la ville, décision de Fallou) : l'écran « accueil-ville » est retiré — plus de
+    // bouton de ville, de puce ni de ville gardée sur l'appareil ; l'accueil montre toujours toutes les villes.
     // Design 1b : « accueil-populaires-erreur » retiré : « Populaires » est rendu par le serveur (cache de 60 s, dernière page
     // réussie gardée en cas de panne), le navigateur ne le lit plus.
     // ── Lot 9 bis : versements, droits, transferts, email (contrat 7.3, T9) ──
@@ -2800,11 +2808,16 @@ export const SCREENS: readonly Screen[] = [
         },
     },
     {
-        id: 'accueil-dernieres-places', titre: 'Accueil — badge « Dernières places » d’un événement presque complet', role: 'anonyme', needsIds: true,
-        path: () => '/',
+        // Lot design 2c (nouvelle direction) : l'accueil ne montre que les mises en avant ; la carte de cet
+        // événement vit sur Explorer — la preuve du badge s'y prend (idem, article + badge).
+        id: 'accueil-dernieres-places', titre: 'Explorer — badge « Dernières places » d’un événement presque complet', role: 'anonyme', needsIds: true,
+        path: () => '/explore',
         ready: async (c) => {
             const { title } = seedEvent(c.ids, 'dernieresPlaces');
+            // Recherche ciblée : la carte n'est pas forcément dans la première page d'Explorer (tri par date).
+            await c.page.goto(`/explore?q=${encodeURIComponent(title)}`);
             const card = c.page.locator('article').filter({ has: c.page.getByRole('heading', { name: title, exact: true }) }).first();
+            await card.scrollIntoViewIfNeeded({ timeout: 30_000 });
             await expect(card, `carte de « ${title} » à l’accueil`).toBeVisible({ timeout: 30_000 });
             await expect(card.getByText('Dernières places', { exact: true }), 'badge de stock bas (D.2.4)').toBeVisible();
             await revealCenter(card);

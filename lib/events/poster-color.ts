@@ -74,6 +74,42 @@ export function posterBlurOrNull(stored: string | null | undefined): string | nu
         : null;
 }
 
+/**
+ * Lot design 2c (D5, reste de la 2b) — rapport largeur / hauteur de l'affiche, lu dans l'en-tête de sa petite image
+ * floutée (WebP de 24 px de côté au plus, réduite « dans » le cadre : elle garde la forme de l'affiche). Aucune base,
+ * aucune requête : la fiche borne son cadre au format d'une affiche paysage au lieu de la poser dans un 4:5 à bandes vides.
+ * Formats lus : VP8 (avec pertes, celui de sharp), VP8L (sans pertes), VP8X (étendu). Illisible : null.
+ */
+export function posterBlurAspect(blur: string | null | undefined): number | null {
+    const stored = posterBlurOrNull(blur);
+    if (!stored) return null;
+    let bin: string;
+    try {
+        bin = atob(stored.slice(POSTER_BLUR_PREFIX.length));
+    } catch {
+        return null;
+    }
+    if (bin.length < 30 || bin.slice(0, 4) !== 'RIFF' || bin.slice(8, 12) !== 'WEBP') return null;
+    const at = (i: number): number => bin.charCodeAt(i) & 0xff;
+    const chunk = bin.slice(12, 16);
+    let width = 0;
+    let height = 0;
+    if (chunk === 'VP8 ') {
+        width = (at(26) | (at(27) << 8)) & 0x3fff;
+        height = (at(28) | (at(29) << 8)) & 0x3fff;
+    } else if (chunk === 'VP8L') {
+        const bits = (at(21) | (at(22) << 8) | (at(23) << 16) | (at(24) << 24)) >>> 0;
+        width = (bits & 0x3fff) + 1;
+        height = ((bits >>> 14) & 0x3fff) + 1;
+    } else if (chunk === 'VP8X') {
+        width = 1 + (at(24) | (at(25) << 8) | (at(26) << 16));
+        height = 1 + (at(27) | (at(28) << 8) | (at(29) << 16));
+    } else {
+        return null;
+    }
+    return width > 0 && height > 0 ? width / height : null;
+}
+
 /** Teinte (0-360), saturation et luminosité (0-1, TSL) d'une couleur. */
 function toHsl(r: number, g: number, b: number): { h: number; s: number; l: number } {
     const R = r / 255; const G = g / 255; const B = b / 255;

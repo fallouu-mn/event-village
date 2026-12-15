@@ -2,18 +2,11 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
   Bell,
-  CalendarClock,
   CheckCheck,
   ChevronRight,
-  Info,
   RefreshCw,
   Settings2,
-  ShoppingBag,
-  Ticket,
-  UserRound,
-  Wallet,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -26,7 +19,8 @@ import { TabPanel, useTabParam, type TabItem } from '@/components/ui/Tabs';
 import { ScrollableTabs } from '@/components/ui/ScrollableTabs';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/components/ui/cn';
-import { TONE_ICON, type Tone } from '@/components/ui/tones';
+import { TONE_ICON } from '@/components/ui/tones';
+import { notificationIcon } from '@/components/notifications/notification-icons';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh';
 import { formatRelativeDayTime } from '@/lib/format';
@@ -35,7 +29,6 @@ import {
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_CATEGORY_LABELS,
   notificationTypeMeta,
-  type NotificationCategory,
 } from '@/lib/notifications/notification-types';
 
 /**
@@ -63,15 +56,6 @@ const PAGE_SIZE = 20;
 const TABS = ['toutes', 'non-lues', ...NOTIFICATION_CATEGORIES] as const;
 type TabKey = typeof TABS[number];
 
-const CATEGORY_ICON: Record<NotificationCategory, { icon: React.ElementType; tone: Tone }> = {
-  event: { icon: CalendarClock, tone: 'info' },
-  ticket: { icon: Ticket, tone: 'brand' },
-  payment: { icon: Wallet, tone: 'success' },
-  order: { icon: ShoppingBag, tone: 'neutral' },
-  account: { icon: UserRound, tone: 'neutral' },
-  alert: { icon: AlertTriangle, tone: 'warning' },
-  info: { icon: Info, tone: 'neutral' },
-};
 
 const NETWORK_MESSAGE = 'Connexion impossible : vérifiez votre réseau, puis réessayez.';
 
@@ -396,7 +380,7 @@ export default function NotificationsPage() {
             <ul className={cn('space-y-3', isPaging && 'opacity-70')} aria-busy={isPaging || undefined}>
               {shown.map((notif) => {
                 const meta = notificationTypeMeta(notif.type);
-                const { icon: Icon, tone } = CATEGORY_ICON[meta.category];
+                const { icon: Icon, tone } = notificationIcon(notif.type);
                 const showTypeLabel = meta.label.trim().toLowerCase() !== notif.title.trim().toLowerCase();
                 return (
                   <li

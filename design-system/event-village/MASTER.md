@@ -140,14 +140,14 @@ et `bg-[#FF7900]`. Le nom de l'opérateur reste écrit sur le bouton (jamais la 
 
 | Composant | Règles |
 |---|---|
-| `Button` | Pilules à toutes les tailles (`min-h-11`, lg 56 px) ; variantes resserrées : `primary` (orange plein, texte sombre en md, blanc gras 19 px en lg), `secondary`, `ghost`, `danger` ; `gradient` réservé à l'appel « Devenir partenaire » de l'accueil (lot design 2a, décision de Fallou) ; focus anneau double ; `isLoading` → `aria-busy` + `Spinner` partagé |
+| `Button` | Pilules à toutes les tailles (`min-h-11`, lg 56 px) ; variantes resserrées : `primary` (orange plein, texte sombre en md, blanc gras 19 px en lg), `secondary`, `ghost`, `danger` ; `gradient` réservé à l'appel « Vendre mes billets » du bandeau des organisateurs de l'accueil (lot design 2a, décision de Fallou ; libellé du lot design 2c), un seul par page ; focus anneau double ; `isLoading` → `aria-busy` + `Spinner` partagé |
 | `LinkButton` | `next/link` stylé en bouton (classes de `buttonClasses`) ; remplace tout `<Link><Button>` |
 | `IconButton` | `aria-label` obligatoire dans le type ; 44 × 44 ; icône `aria-hidden` |
-| `Modal` | `role="dialog"`, `aria-modal`, `aria-labelledby`, focus initial, piège de focus, focus restitué, Escape (sauf `busy`), bouton Fermer 44 px toujours présent, verrou de défilement compté (modales imbriquées) |
+| `Modal` | `role="dialog"`, `aria-modal`, `aria-labelledby`, focus initial, piège de focus, focus restitué, Escape (sauf `busy`), bouton Fermer 44 px toujours présent, verrou de défilement compté (modales imbriquées) ; options `bare` (sans barre de titre : plein écran sous `lg`, recherche) et `dropdownOnDesktop` (dès `lg`, ancrée sous l'en-tête, hauteur bornée) du lot design 2c |
 | `ConfirmDialog` | sur `Modal` ; `children` (impact), `requireText` (retaper le titre, comparé après trim), `isLoading` bloque la fermeture |
 | `ReasonDialog` | motif obligatoire d'au moins 3 caractères (`MIN_REASON_LENGTH`), `Textarea` étiqueté avec compteur |
 | `StatusBadge` | `domain="event"` ; libellé, ton, description lus dans `EVENT_STATUS_META` (`lib/events/event-status.ts`) ; casse de phrase, jamais `uppercase` ; valeur inconnue → « Statut inconnu » |
-| `KpiCard` / `KpiCardSkeleton` | `label`, `value` (déjà formatée), `hint`, `tone`, `icon`, `loading` ; aucun calcul dans le navigateur |
+| `KpiCard` / `KpiCardSkeleton` | `label`, `value` (déjà formatée), `hint`, `tone`, `icon`, `loading` ; aucun calcul dans le navigateur ; `compact` (lot design 2c) : pastille d'icône à gauche, libellé puis valeur en `text-xl`, pour les tableaux de l'administration |
 | `Tabs` (+ `TabPanel`, `useTabParam`, `reserveCountSpace`) | `tablist` / `tab`, `aria-selected`, tabulation itinérante, flèches, Début / Fin, compteur ; défilement interne ; `reserveCountSpace` réserve la largeur des compteurs pas encore connus (aucun saut) ; état dans `?tab=` |
 | `Checkbox` | Case native de 24 px dans une zone de 44 px, libellé lié, aide/erreur reliées, état indéterminé ; remplace les cases copiées dans les écrans |
 | `RadioGroup` | Choix exclusif : lignes à radios natives (flèches natives) ou pilules `radiogroup` à tabulation itinérante ; erreur reliée |
@@ -157,8 +157,10 @@ et `bg-[#FF7900]`. Le nom de l'opérateur reste écrit sur le bouton (jamais la 
 | `Spinner` | Unique indicateur circulaire (16–40 px), rotation bornée par la config d'animation, coupée si « réduire les animations » |
 | `CountBadge` | Compteur de non-lues, sur la cloche seulement (lot design 2a) ; pulsation unique à chaque nouveau nombre |
 | `ProgressBar` | Barre de progression (`progressbar`, 8 px, tons sur jetons) |
-| `Stepper` | Étapes numérotées (coche = finie, plein = courante), libellé de l'étape courante sur téléphone, retour arrière optionnel |
-| `CardImage` | Image de carte au format réservé (16/10 photos, 4/5 affiches…), fond tenu pendant le chargement, fondu d'arrivée, `sizes` explicite |
+| `Stepper` | Étapes numérotées (coche = finie, plein = courante), libellé de l'étape courante sur téléphone (`caption`), nom de la liste (`label`), retour arrière optionnel ; seul indicateur d'étapes (inscriptions, campagnes, lot design 2c) |
+| `CardImage` | Image de carte au format réservé (16/10 photos, 4/5 affiches…), fond tenu pendant le chargement, fondu d'arrivée, `sizes` explicite obligatoire ; `as="span"` dans un texte, `children` pour les badges posés dessus ; pas de fondu sur une image prioritaire (lot design 2c : salles, restaurants, plats, billets, réservations, page publique) |
+| `PhotoCard` | Carte-photo de l'accueil (portes d'entrée, catégories) : photo de `public/accueil/`, voile de marque, titre gras et aide en blanc dans la moitié basse ; tout est un seul lien ; jamais prioritaire ; zoom 200 ms au toucher ; aucun JavaScript |
+| `HapticTouch` | Îlot unique de la page : vibration de 12 ms au toucher d'un élément `data-ev-haptic`, Android seulement, rien en mouvement réduit |
 | `Gallery` | Galerie partagée : snap au doigt, flèches/clavier, points, vignettes (≥ sm), plein écran avec zoom (`Modal` en mode plein écran) |
 | `BottomNav` | Barre du bas PLATE (< 1024 px) : fond `--nav-bar`, filet supérieur, 64 px + zone sûre, libellés sur une ligne ; client = Accueil · Explorer · Billets · Favoris · Portefeuille ; aucun compteur (la cloche seule) ; absente quand une barre d'action l'occupe (formulaire, achat) |
 | `Pagination` | `<nav aria-label>`, Précédent / « Page X sur Y » / Suivant, 44 px |
@@ -168,6 +170,23 @@ et `bg-[#FF7900]`. Le nom de l'opérateur reste écrit sur le bouton (jamais la 
 | `StatusBanner` | `role="status"` (ou `alert`) ; bandeaux de la page publique, motif de refus ou de suspension |
 | `LiveIndicator` | « En direct » / « Connexion… » / « Hors ligne » (discret), `aria-live="polite"`, avec `useRealtimeRefresh` |
 | `EmptyState` / `ErrorState` | tokens ; `ErrorState` exige `onRetry` et affiche toujours « Réessayer » |
+
+### Photos de l'accueil (lot design 2c)
+
+- **Une seule famille** : photos réelles d'Afrique de l'Ouest (Sénégal d'abord), jamais d'image fabriquée par
+  intelligence artificielle ; chacune créditée dans `docs/design/credits-images.md`.
+- **Noms stables** dans `public/accueil/` (`porte-evenements.jpg`, `porte-salles.jpg`, `porte-restaurants.jpg`,
+  `categorie-*.jpg`, `organisateurs.jpg`) : remplacer une photo = remplacer le fichier, rien d'autre.
+- **Traitement unique** : voile de marque `--voile-fonce` (#3B1A0C) → `--voile-chaud` (#9A3412), au moins 80 % de
+  #9A3412 sous le texte (contraste ≥ 4,5:1 au pire cas, texte blanc sur zone blanche) ; plus dense en sombre. Dosage A
+  retenu (la photo respire en haut) ; dosage B (bichrome) montré dans la vitrine.
+- **Poids** : AVIF/WebP servis par Next à la taille de la carte, ≤ 40 Ko par carte, `sizes` borné, fond du voile pendant
+  le chargement, chargement différé sous le premier écran ; seule exception : sans aucune mise en avant, les
+  catégories ouvrent la page — première catégorie et première porte prioritaires (la porte pleine largeur est
+  l'élément LCP du premier écran, mesuré au run 1206).
+- **Partage** : `public/images/og-image.png` (1200 × 630) refaite à partir d'une photo de la famille par
+  `node --import tsx scripts/og-accueil.tsx [public/accueil/<photo>.jpg]` ; aperçu d'un événement (route
+  `/api/events/[id]/apercu`) en JPEG 1200 × 630 ≤ 300 Ko (seuil WhatsApp, décision de Fallou).
 
 ### Libellés et formats (contrat B)
 
@@ -205,6 +224,24 @@ Liste blanche : `tests/helpers/design-files.ts` (elle ne fait que grandir). Dans
 **Key Effects:** Large sections (48px+ gaps), animated patterns, bold hover (color shift), scroll-snap, large type (32px+), 200-300ms
 
 ### Page Pattern
+
+**Accueil d'Event Village (lot design 2c, nouvelle direction de Fallou du 14/12, dernier ajustement) :** en-tête
+compact (menu ; logo — symbole toujours visible, dès 320 px ; loupe sous `lg`, champ de recherche dès `lg` ; bouton
+clair/sombre remis dans l'en-tête dès 360 px — sous 360 px il ne reste qu'au pied du menu, pour tenir dès 320 px ;
+cloche ; compte/profil ; le thème est aussi au pied du menu) ; **aucun sélecteur de ville** : l'accueil montre toujours
+toutes les villes (ni bouton, ni puce, ni mémoire sur l'appareil) ; héros grande photo des seules
+mises en avant (5 premières au plus, rotation de 5 s, flèches précédent/suivant dès `lg` au survol et au
+clavier) ; « À la une » (les suivantes, jamais les mêmes ; titre seul) ; catégories en cartes-photos ; gros bouton « Tout
+explorer » ; portes d'entrée en cartes-photos ; « Comment ça marche » (visiteurs seulement, contrôle segmenté billet/salle/table selon les services
+ouverts, 3 étapes courtes) ; « Vous organisez un événement ? » (le seul bouton en dégradé, « Vendre mes billets ») et
+« Parrainez vos amis » (taux STANDARD de `referral_config`, jamais en dur) côte à côte dès la tablette ; carte
+« Installer l'application » (seulement si le navigateur sait installer, même mémoire que Mes billets) ; pied de page.
+Adapté à tout appareil (décision 7) : À la une 1 colonne sur téléphone, 2 sur tablette et téléphone en paysage, 3 sur
+ordinateur (4 dès `2xl` si au moins 4 cartes) ; héros jamais en 4:5 en paysage, hauteur bornée à 560 px dès `lg` ;
+recherche plein écran sous `lg`, liste déroulante ancrée dès `lg` ; contenu borné à 1 280 px et centré ; cibles ≥ 44 px,
+rien au seul survol, tout au clavier, `env(safe-area-inset-*)`, tailles d'images exactes par largeur, clair et sombre.
+Sans mise en avant : ni héros ni « À la une », la page commence aux catégories (leur première image est alors prioritaire).
+Rangée ou bloc vide jamais affiché ; les portes Salles et Restaurants seulement si le service est ouvert.
 
 **Pattern Name:** Event/Conference Landing
 

@@ -32,6 +32,9 @@ const config: Config = {
         // Design 1d : palier de 400 px (« Retour aux événements » entier en haut de la fiche). Avec le palier brut « paysage »,
         // Tailwind ne produit pas les paliers arbitraires min-[…] : celui-ci doit être déclaré ici.
         xs: '400px',
+        // Lot design 2c (run 1206 : min-[360px]:flex n'était pas généré, bouton clair/sombre invisible à 390 px) :
+        // palier configuré de 360 px pour la variante p360: (en-tête de l'accueil : thème dès 360 px).
+        p360: '360px',
         paysage: { raw: '(orientation: landscape) and (max-height: 520px)' },
       },
       // Règle (décision du 18/11) : aucune animation en boucle infinie dans l'application. Pulsation et halo : 3 cycles puis

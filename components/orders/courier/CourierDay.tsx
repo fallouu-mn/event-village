@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
+import { TONE_SOFT, type Tone } from '@/components/ui/tones';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { usePolledJson } from '@/components/orders/partner/orders/usePolledJson';
 import { formatFcfa } from '@/lib/format';
@@ -73,6 +74,9 @@ function CashSection({ cash }: { cash: CourierCash }) {
     );
 }
 
+/** Design 2c (D20) : l'état se lit dans son badge (teinte de la famille), plus dans la couleur de la bordure de la carte. */
+const GROUP_TONE: Record<ReturnType<typeof groupOf>, Tone> = { ROUTE: 'brand', ABSENT: 'warning', PRETE: 'success', CUISINE: 'neutral' };
+
 function DeliveryCard({ d }: { d: CourierDelivery }) {
     const group = groupOf(d);
     const at = d.estimatedAt ?? d.scheduledFor;
@@ -80,16 +84,13 @@ function DeliveryCard({ d }: { d: CourierDelivery }) {
         <li>
             <Link
                 href={COURIER_PATHS.order(d.id)}
-                className={cn(
-                    'flex min-h-14 items-stretch gap-3 rounded-3xl border-2 bg-card p-4 transition-colors duration-fast ease-standard hover:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring',
-                    group === 'ABSENT' ? 'border-warning-border' : group === 'ROUTE' ? 'border-primary' : 'border-border',
-                )}
+                className="flex min-h-14 items-stretch gap-3 rounded-3xl border-2 border-border bg-card p-4 transition-colors duration-fast ease-standard hover:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring"
                 aria-label={`Livraison ${d.orderNumber}, ${courierStateLabel(d)}, ${d.venueName}`}
             >
                 <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span className="text-lg font-extrabold tabular-nums text-foreground-strong">{d.orderNumber}</span>
-                        <span className={cn('rounded-full border px-2.5 py-0.5 text-sm font-bold', group === 'ABSENT' ? 'border-warning-border bg-warning-soft text-warning-text' : 'border-border bg-muted text-foreground-strong')}>
+                        <span className={cn('rounded-full border px-2.5 py-0.5 text-sm font-bold', TONE_SOFT[GROUP_TONE[group]])}>
                             {courierStateLabel(d)}
                         </span>
                     </div>
@@ -108,20 +109,24 @@ function DeliveryCard({ d }: { d: CourierDelivery }) {
                             <span className="min-w-0 break-words">Quartier : {d.zoneName}</span>
                         </p>
                     ) : null}
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                        {at && (
-                            <span className="inline-flex items-center gap-1.5 font-semibold text-foreground-strong">
-                                <Clock size={16} aria-hidden="true" className="text-muted-foreground" />Prévue vers {hourText(at)}
-                            </span>
-                        )}
-                        {d.balanceDue > 0 && (
-                            <span className="inline-flex items-center gap-1.5 font-bold tabular-nums text-warning-text">
-                                <Wallet size={16} aria-hidden="true" />À encaisser : {formatFcfa(d.balanceDue)}
-                            </span>
-                        )}
-                    </div>
+                    {at && (
+                        <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground-strong">
+                            <Clock size={16} aria-hidden="true" className="text-muted-foreground" />Prévue vers {hourText(at)}
+                        </p>
+                    )}
                 </div>
-                <ChevronRight size={24} aria-hidden="true" className="flex-shrink-0 self-center text-muted-foreground" />
+                {/* Design 2c (D20) : le montant à encaisser en valeur forte, aligné à droite, au-dessus du chevron */}
+                <div className="flex flex-shrink-0 flex-col items-end justify-between gap-2">
+                    {d.balanceDue > 0 ? (
+                        <p className="text-right">
+                            <span className="flex items-center justify-end gap-1 text-sm font-semibold text-warning-text">
+                                <Wallet size={16} aria-hidden="true" />À encaisser
+                            </span>
+                            <span className="block text-xl font-extrabold tabular-nums text-foreground-strong">{formatFcfa(d.balanceDue)}</span>
+                        </p>
+                    ) : <span />}
+                    <ChevronRight size={24} aria-hidden="true" className="text-muted-foreground" />
+                </div>
             </Link>
         </li>
     );

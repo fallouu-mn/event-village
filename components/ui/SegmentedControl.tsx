@@ -69,7 +69,7 @@ export function SegmentedControl({ label, value, onChange, options, className }:
             onClick={() => onChange(option.value)}
             onKeyDown={(e) => onKeyDown(e, option.value)}
             className={cn(
-              'inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-full px-4 text-sm transition-colors duration-fast ease-standard',
+              'inline-flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-center whitespace-normal rounded-full px-2 text-center text-sm leading-tight transition-colors duration-fast ease-standard sm:px-4',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-muted',
               'disabled:cursor-not-allowed disabled:opacity-50',
               selected ? 'bg-card font-bold text-foreground-strong shadow-sm' : 'font-medium text-muted-foreground hover:text-foreground-strong',

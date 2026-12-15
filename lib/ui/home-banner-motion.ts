@@ -5,12 +5,15 @@
  *  - [data-ev-slide] : une vue ; [data-on] = vue visible, [data-near] = la suivante (invisible, son affiche se charge),
  *    [data-prev] = celle qui part (visible le temps du fondu) ; l'affiche des autres n'est pas affichée (chargement différé :
  *    elle n'est pas demandée) ;
- *  - [data-ev-dot] : un point (bouton) ; aria-current="true" sur le point de la vue affichée ; son trait [data-ev-bar] se
- *    remplit en 5 s (animation CSS) quand le bandeau tourne ([data-ev-run]) ; la fin de ce trait fait passer à la vue
- *    suivante : le temps est tenu par le navigateur, la pause aussi (animation-play-state) ;
+ *  - [data-ev-dot] : un point (bouton) ; aria-current="true" sur le point de la vue affichée ; le point affiché
+ *    [data-ev-bar] (idée F essai 2 : point rond au dégradé de la marque) se remplit en 5 s (animation CSS) quand le
+ *    bandeau tourne ([data-ev-run]) ; la fin de ce remplissage fait passer à la vue suivante : le temps est tenu par
+ *    le navigateur, la pause aussi (animation-play-state) ;
  *  - [data-ev-hold] : en pause (toucher, souris, clavier dedans, onglet caché, bandeau hors de l'écran, bouton) ;
  *  - [data-ev-still] : « réduire les animations » : aucune rotation, la première vue reste, les points marchent.
  * Annonce polie du titre seulement quand la personne change elle-même de vue, jamais à chaque rotation automatique.
+ * Décision 7 (tous appareils) : les flèches précédent/suivant ([data-ev-prev]/[data-ev-next], ordinateur) marchent au
+ * clic et aux flèches du clavier, seulement sur les vues affichées ; « réduire les animations » coupe toujours la rotation.
  */
 
 const SWIPE_MIN_PX = 40;
@@ -18,13 +21,21 @@ const FADE_MS = 450;
 
 type Reason = 'hover' | 'focus' | 'touch' | 'hidden' | 'offscreen' | 'user';
 
+/** Élément affiché (une vue masquée n'a aucune boîte). */
+function shown(el: HTMLElement): boolean {
+    return el.getClientRects().length > 0;
+}
+
 export function startHomeBanner(root: HTMLElement): () => void {
-    const slides = (): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>('[data-ev-slide]'));
-    const dots = (): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>('[data-ev-dot]'));
+    const allSlides = (): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>('[data-ev-slide]'));
+    const slides = (): HTMLElement[] => allSlides().filter(shown);
+    const dots = (): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>('[data-ev-dot]')).filter(shown);
     const pauseButton = root.querySelector<HTMLButtonElement>('[data-ev-pause]');
-    const live = root.querySelector<HTMLElement>('[data-ev-live]');
+    // Lot design 2c : zone d'annonce [data-ev-say] (et non plus [data-ev-live], attribut des badges « En cours » que l'îlot
+    // CardLiveBadges masquait : l'annonce n'était plus lue)
+    const live = root.querySelector<HTMLElement>('[data-ev-say]');
     const track = root.querySelector<HTMLElement>('[data-ev-track]');
-    if (slides().length < 2) return () => {};
+    if (allSlides().length < 2) return () => {};
 
     const holds = new Set<Reason>();
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -64,6 +75,15 @@ export function startHomeBanner(root: HTMLElement): () => void {
         const from = current();
         if (next === from) return;
         window.clearTimeout(fadeTimer);
+        // Vues masquées : jamais affichées
+        allSlides().forEach((s) => {
+            if (all.includes(s)) return;
+            s.removeAttribute('data-on');
+            s.removeAttribute('data-near');
+            s.removeAttribute('data-prev');
+            s.setAttribute('aria-hidden', 'true');
+            s.inert = true;
+        });
         all.forEach((s, i) => {
             s.removeAttribute('data-prev');
             s.toggleAttribute('data-on', i === next);
@@ -77,26 +97,34 @@ export function startHomeBanner(root: HTMLElement): () => void {
         if (byUser && live) live.textContent = all[next].getAttribute('data-title') ?? '';
     };
 
-    // Fin du trait de 5 s : vue suivante (jamais en « réduire les animations », jamais en pause)
+    // Fin du remplissage de 5 s du point affiché : vue suivante (jamais en « réduire les animations », jamais en pause)
     on(root, 'animationend', (e: AnimationEvent) => {
         const target = e.target as HTMLElement | null;
         if (!target?.hasAttribute('data-ev-bar') || reduced.matches || holds.size > 0) return;
         go(current() + 1, false);
     });
 
-    // Points (délégation : les vues et les points peuvent être réécrits par le serveur à une relecture de la page)
+    // Points et flèches (délégation : les vues et les points peuvent être réécrits par le serveur à une relecture de la page)
     on(root, 'click', (e: MouseEvent) => {
-        const dot = (e.target as Element | null)?.closest?.<HTMLElement>('[data-ev-dot]');
-        if (dot) go(dots().indexOf(dot), true);
+        const target = e.target as Element | null;
+        if (target?.closest?.('[data-ev-prev]')) go(current() - 1, true);
+        else if (target?.closest?.('[data-ev-next]')) go(current() + 1, true);
+        else {
+            const dot = target?.closest?.<HTMLElement>('[data-ev-dot]');
+            if (dot) go(dots().indexOf(dot), true);
+        }
     });
     on(root, 'keydown', (e: KeyboardEvent) => {
         const target = e.target as HTMLElement | null;
-        if (!target?.hasAttribute('data-ev-dot') || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        const onArrow = target?.closest?.('[data-ev-prev],[data-ev-next]');
+        const onDot = target?.hasAttribute('data-ev-dot');
+        if (!onArrow && !onDot) return;
         e.preventDefault();
         const n = slides().length;
         const next = (current() + (e.key === 'ArrowRight' ? 1 : -1) + n) % n;
         go(next, true);
-        dots()[next]?.focus();
+        if (onDot) dots()[next]?.focus();
     });
     // Bouton de pause (« Mettre en pause le défilement » / « Reprendre le défilement »)
     if (pauseButton) on(pauseButton, 'click', () => hold('user', !holds.has('user')));
@@ -148,6 +176,7 @@ export function startHomeBanner(root: HTMLElement): () => void {
         cleanups.push(() => io.disconnect());
     }
     on(reduced, 'change', () => sync());
+
 
     // Relecture de la page (temps réel de l'accueil) : si le serveur réécrit les vues, une seule reste affichée, les points suivent
     if (track && 'MutationObserver' in window) {

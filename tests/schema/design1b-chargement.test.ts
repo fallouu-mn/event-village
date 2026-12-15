@@ -31,7 +31,10 @@ describe('design 1b — travail au chargement de l’accueil et de Mes billets',
         for (const ev of ['pointerover', 'touchstart', 'focusin']) assert.match(cards, new RegExp(`addEventListener\\('${ev}', onIntent`));
         assert.match(read('app/_accueil/sections.tsx'), /href=\{href\}\n\s*prefetch=\{false\}/);
         // Lot « Next 16 » : chaque lien next/link de l'accueil (raccourcis compris : Next 16 précharge chaque jeu de paramètres)
-        const homeLinks = [...read('app/page.tsx').matchAll(/<(?:Link|Form)\b[^>]*>/g)].map((m) => m[0]);
+        // Lot design 2c : les liens de l'accueil sont désormais dans ses composants (héros, rangées, cartes-photos) : le contrôle
+        // couvre la page ET ces fichiers (attente élargie, ancienne valeur : app/page.tsx seul ; signalée au rapport)
+        const homeFiles = ['app/page.tsx', 'components/ui/PhotoCard.tsx', ...fs.readdirSync(path.join(process.cwd(), 'app/_accueil')).filter((f) => f.endsWith('.tsx')).map((f) => `app/_accueil/${f}`)];
+        const homeLinks = homeFiles.flatMap((f) => [...read(f).matchAll(/<(?:Link|Form)\b[^>]*>/g)].map((m) => `${f} : ${m[0]}`));
         assert.ok(homeLinks.length >= 3, `liens de l'accueil trouvés : ${homeLinks.length}`);
         for (const l of homeLinks) assert.match(l, /prefetch=\{false\}/, `lien de l'accueil préchargé à l'affichage : ${l.replace(/\s+/g, ' ')}`);
     });

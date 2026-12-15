@@ -34,6 +34,7 @@ import { readPublicSheet } from '@/lib/events/event-detail.server';
 import { shareImagesFor } from '@/lib/events/share-preview.server';
 import type { BannerKind, PublicEventDetail } from '@/lib/events/event-detail';
 import { eventImageSrc, isProjectStorageImage } from '@/lib/events/event-image';
+import { posterBlurAspect } from '@/lib/events/poster-color';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { SpecialPage } from '@/components/ui/SpecialPage';
 import { UNAVAILABLE_EVENT_MESSAGE, UNAVAILABLE_EVENT_TITLE } from '@/lib/events/unavailable-event';
@@ -76,6 +77,8 @@ const PROGRAM_KIND_LABEL: Record<string, string> = {
 
 /** Design 1d : largeur rendue de l'affiche (cadre 4:5) : 76 % de l'écran sur téléphone, 380 px au plus dès 1 024 px. */
 const POSTER_SIZES = '(min-width: 1024px) 380px, 76vw';
+/** Design 2c (D5) : affiche paysage, cadre à son format et plus large sur téléphone (36rem au plus). */
+const POSTER_SIZES_LANDSCAPE = '(min-width: 1024px) 380px, (min-width: 640px) 36rem, 92vw';
 
 function capitalize(text: string): string {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
@@ -178,6 +181,10 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
   // Carte B3 (décision du client du 25/11) : un événement suspendu n'a plus que la page neutre (rendue plus haut)
   const liveEnabled = event.status === 'PUBLIE';
   const placeLine = [info.address, event.city].filter(Boolean).join(' · ');
+  // Design 2c (D5, reste de la 2b) : une affiche paysage n'est plus posée dans un 4:5 à bandes vides ; son cadre prend son
+  // format (lu dans sa petite image floutée, borné à 2:1), toujours entière (contain) ; portrait, carrée ou inconnue : 4:5.
+  const posterRatio = posterBlurAspect(event.posterBlur);
+  const landscape = posterRatio !== null && posterRatio > 1.1;
   // Moyens de paiement en ligne : événement publié avec au moins une catégorie vendue en ligne et des places. Design 1c bis
   // (erreur 418) : sans l'heure (la page est en cache) ; l'ouverture de la vente est dite par la billetterie, à l'heure du
   // téléphone. Le guichet est dit par la billetterie, seulement quand la vente en ligne est fermée.
@@ -226,10 +233,13 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
         </div>
 
         <div className="mt-5 grid items-end gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:gap-10">
-          {/* Affiche entière (4:5, jamais rognée), place réservée : aucun saut ; même nom de transition que la carte */}
+          {/* Affiche entière (4:5, ou son format si elle est paysage ; jamais rognée), place réservée : aucun saut ; même nom de
+              transition que la carte */}
           <div
-            className="relative mx-auto aspect-[4/5] w-full max-w-[min(76vw,380px)] overflow-hidden rounded-2xl bg-scrim/20 shadow-lg lg:mx-0 lg:max-w-none"
-            style={{ viewTransitionName: `ev-poster-${event.id}` }}
+            className={`relative mx-auto w-full overflow-hidden rounded-2xl bg-scrim/20 shadow-lg lg:mx-0 lg:max-w-none ${landscape ? 'max-w-xl' : 'aspect-[4/5] max-w-[min(76vw,380px)]'}`}
+            style={landscape && posterRatio !== null
+              ? { viewTransitionName: `ev-poster-${event.id}`, aspectRatio: String(Math.min(posterRatio, 2)) }
+              : { viewTransitionName: `ev-poster-${event.id}` }}
           >
             <Image
               src={eventImageSrc(event.posterUrl)}
@@ -237,7 +247,7 @@ export default async function EventDetailPage(props: { params: Promise<{ id: str
               fill
               priority
               fetchPriority="high"
-              sizes={POSTER_SIZES}
+              sizes={landscape ? POSTER_SIZES_LANDSCAPE : POSTER_SIZES}
               className="object-contain"
             />
             <LiveOnPoster startsAt={event.startsAt} endsAt={event.endsAt} enabled={liveEnabled} />

@@ -1,4 +1,5 @@
-import { Skeleton, StatCardSkeleton, ListRowSkeleton } from '@/components/ui/Skeleton';
+import { Skeleton, ListRowSkeleton } from '@/components/ui/Skeleton';
+import { KpiCardSkeleton } from '@/components/ui/KpiCard';
 
 /**
  * Squelette du tableau de bord de l'organisatrice (design 1c) : même gabarit que la page (en-tête, quatre indicateurs
@@ -16,7 +17,7 @@ export default function Loading() {
       {/* Indicateurs */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <StatCardSkeleton key={i} />
+          <KpiCardSkeleton key={i} />
         ))}
       </div>
 

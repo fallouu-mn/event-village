@@ -4,38 +4,21 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import {
-    AlertTriangle,
     ArrowRight,
     Bell,
-    CalendarClock,
     Check,
     CheckCheck,
-    Info,
     Settings2,
-    ShoppingBag,
-    Ticket,
-    UserRound,
-    Wallet,
     X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { IconButton } from '@/components/ui/IconButton';
 import { cn } from '@/components/ui/cn';
-import { TONE_ICON, type Tone } from '@/components/ui/tones';
+import { TONE_ICON } from '@/components/ui/tones';
 import { formatRelativeDayTime } from '@/lib/format';
-import { notificationTypeMeta, type NotificationCategory } from '@/lib/notifications/notification-types';
+import { notificationIcon } from '@/components/notifications/notification-icons';
+import { notificationTypeMeta } from '@/lib/notifications/notification-types';
 import type { BellFilter, InAppNotification } from '@/components/notifications/NotificationBell';
-
-/** Icône et ton par catégorie (mêmes catégories que la page /notifications : notificationTypeMeta). */
-const CATEGORY_ICON: Record<NotificationCategory, { icon: React.ElementType; tone: Tone }> = {
-    event: { icon: CalendarClock, tone: 'info' },
-    ticket: { icon: Ticket, tone: 'brand' },
-    payment: { icon: Wallet, tone: 'success' },
-    order: { icon: ShoppingBag, tone: 'neutral' },
-    account: { icon: UserRound, tone: 'neutral' },
-    alert: { icon: AlertTriangle, tone: 'warning' },
-    info: { icon: Info, tone: 'neutral' },
-};
 
 /** Date courte de liste (lib/format) : « Aujourd’hui 07:15 », « Hier 07:15 »… Date illisible : « — ». */
 function formatRelativeTime(isoDate: string): string {
@@ -217,7 +200,7 @@ export default function NotificationPanel(p: NotificationPanelProps) {
                                 <ul className="divide-y divide-border">
                                     {group.items.map((notif) => {
                                         const meta = notificationTypeMeta(notif.type);
-                                        const { icon: Icon, tone } = CATEGORY_ICON[meta.category];
+                                        const { icon: Icon, tone } = notificationIcon(notif.type);
                                         const showTypeLabel = meta.label.trim().toLowerCase() !== notif.title.trim().toLowerCase();
                                         return (
                                             <li key={notif.id} className={cn('flex items-start gap-1 pr-2', !notif.isRead && 'bg-primary-soft')}>

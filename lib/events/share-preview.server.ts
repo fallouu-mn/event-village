@@ -31,7 +31,8 @@ export function sharePreviewData(event: PublicEventDetail): SharePreviewData {
 /** Version de l'image d'un événement (change avec ce qu'elle montre). */
 export function sharePreviewVersionOf(event: PublicEventDetail): string {
     const d = sharePreviewData(event);
-    return sharePreviewVersion(['v1', d.title, d.when, d.place, d.price, d.posterUrl, d.posterColor]);
+    // Lot design 2c : nouvelle présentation (fond flouté, voile de marque) : v2 ; décision de Fallou (aperçu JPEG ≤ 300 Ko pour WhatsApp) : v3
+    return sharePreviewVersion(['v3', d.title, d.when, d.place, d.price, d.posterUrl, d.posterColor]);
 }
 
 /** Image générique du site (logo Bras levés), la seule permise pour un événement non publié. */

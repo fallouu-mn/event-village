@@ -398,7 +398,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
 
   const avatar = <Avatar src={profile?.avatar_url} initials={initials} />;
 
-  // Les routes /controller/* ont leur propre layout — ne pas injecter AppLayout. Le billet hors ligne
+  // Les routes des contrôleurs ont leur propre layout — ne pas injecter AppLayout. Le billet hors ligne
   // (/billet/hors-ligne, D26) est rendu nu : page statique servie sans réseau, sans en-tête ni navigation.
   if (isControllerRoute || BARE_ROUTES.has(pathname)) {
     return <>{children}</>;
@@ -495,6 +495,8 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                 <span className="block break-words text-sm text-muted-foreground">{accountSubtitle}</span>
               </span>
             </Link>
+            {/* Lot design 2c : le thème quitte l'en-tête du téléphone pour le pied du menu, connecté ou non */}
+            <ThemeToggle />
             <IconButton aria-label="Se déconnecter" variant="danger" onClick={() => { closeMobileMenu(); signOut(); }}>
               <LogOut size={18} />
             </IconButton>
@@ -508,7 +510,8 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
           </div>
         )}
       >
-        <div className="sm:hidden">{searchLink('bg-card', closeMobileMenu)}</div>
+        {/* Lot design 2c : plus de champ de recherche dans le menu — loupe dans l'en-tête (téléphone, tablette),
+            champ visible sur ordinateur (décision 7) */}
         {renderRoleNav(closeMobileMenu, 'menu')}
       </PushMenu></Suspense>}
 
@@ -550,7 +553,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
 
         {/* 2b. Zone principale : en-tête et contenu */}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border bg-card px-4 py-2 shadow-subtle lg:gap-6 lg:px-8">
+          <header style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }} className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-2 shadow-subtle lg:gap-6 lg:px-8">
             {/* Design 1c (point 1) : le logo ne rétrécit plus (à 768 px, « Event Village » passait sous la recherche) */}
             <div className="flex flex-shrink-0 items-center gap-1.5">
               <IconButton
@@ -563,6 +566,8 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
               >
                 {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
               </IconButton>
+              {/* Lot design 2c : le logo (au moins le symbole) est toujours visible, dès 320 px (décision de Fallou).
+                  Pas de sélecteur de ville : l'accueil montre toujours toutes les villes. */}
               <div className={isProShell ? 'lg:hidden' : undefined}>
                 <Logo variant="auto" />
               </div>
@@ -584,9 +589,31 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
 
             {/* Design 1e : à 1 024 px, l'en-tête du client porte les rubriques ; la recherche revient à 1 280 px (Explorer reste
                 une rubrique). min-w-0 : le champ rétrécit au lieu de faire déborder l'en-tête. */}
-            <div className={cn('hidden min-w-0 max-w-lg flex-1 items-center sm:flex', !isProShell && 'lg:hidden xl:flex')}>{searchLink('min-w-0 flex-1')}</div>
+            {/* Lot design 2c (décision 7) : le champ de recherche reste visible dès l'ordinateur (≥ lg, déroulant
+                dessous) ; en dessous, la loupe de l'en-tête ouvre la recherche plein écran */}
+            <div className="hidden min-w-0 max-w-lg flex-1 items-center lg:flex">{searchLink('min-w-0 flex-1')}</div>
 
             <div className="flex flex-shrink-0 items-center gap-1.5 sm:gap-3">
+              {/* Loupe 44 px (lot design 2c) : téléphone et tablette, même lanceur que le champ (data-ev-search) */}
+              <button
+                type="button"
+                data-ev-search=""
+                aria-label="Ouvrir la recherche"
+                className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-border bg-background text-foreground-strong transition-colors duration-fast hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+              >
+                <Search size={20} aria-hidden="true" />
+              </button>
+              {/* Lot design 2c (décision de Fallou) : bouton clair/sombre remis dans l'en-tête, en plus du pied du
+                  menu — masqué sous 360 px (l'en-tête doit tenir dès 320 px : menu, logo, loupe, cloche, compte) et
+                  dès lg (1024 px : au run 1207, visible à 1024 px il comprimait le champ de recherche à 34 px sur le
+                  portefeuille organisatrice ; sur ordinateur le thème reste dans le menu du compte).
+                  Variantes p360: configurée (tailwind.config.ts) : les paliers arbitraires min-[…] ne sont pas
+                  générés avec le palier brut « paysage » (run 1206 : bouton invisible à 390 px). Le masquage dès lg
+                  passe par .ev-header-theme (globals.css) : le bloc p360 étant émis après lg, lg:hidden perdait
+                  (run 1208 : bouton encore visible à 1024 px, champ toujours comprimé). */}
+              <span className="ev-header-theme hidden p360:flex">
+                <ThemeToggle />
+              </span>
               <NotificationBell />
               {/* Design 1d (point 9) : recherche instantanée, ouverte depuis tout déclencheur data-ev-search */}
               {searchWanted && <Suspense fallback={null}><SearchLauncher /></Suspense>}
@@ -601,9 +628,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                 </div>
               )}
 
-              <div className="lg:hidden">
-                <ThemeToggle />
-              </div>
+              {/* Le thème est aussi au pied du menu (lot design 2c) et, sur ordinateur, dans le menu du compte */}
 
               {isUserLoggedIn ? (
                 // Nom porté par un texte masqué plutôt que par aria-label : les initiales visibles (« MN »)

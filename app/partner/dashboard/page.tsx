@@ -468,7 +468,8 @@ export default function PartnerDashboardPage() {
                             <FileSpreadsheet size={16} aria-hidden="true" />
                             Export comptable
                         </a>
-                        <LinkButton href="/partner/scan" size="sm" leftIcon={<QrCode size={16} />}>
+                        {/* Design 2c (D14) : la seule action primaire de l'écran, pleine largeur et en tête sur téléphone, à droite au-delà */}
+                        <LinkButton href="/partner/scan" size="sm" leftIcon={<QrCode size={16} />} className="order-first w-full sm:order-none sm:w-auto">
                             Scanner des billets
                         </LinkButton>
                     </>

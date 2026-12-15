@@ -34,7 +34,6 @@
  */
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
-import Image from 'next/image';
 import {
   Share2,
   Download,
@@ -52,6 +51,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button, buttonClasses } from '@/components/ui/Button';
+import { CardImage } from '@/components/ui/CardImage';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/components/ui/cn';
@@ -609,7 +609,7 @@ const TicketCardView: React.FC<TicketCardProps> = ({
           <div className="flex items-start gap-3">
             <div className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-xl bg-card" aria-hidden="true">
               {eventImageUrl ? (
-                <Image src={eventImageUrl} alt="" fill sizes="56px" className="object-cover" />
+                <CardImage src={eventImageUrl} alt="" aspectClass="" sizes="56px" className="absolute inset-0 bg-card" />
               ) : (
                 <span className="flex h-full w-full items-center justify-center text-primary-text">
                   <TicketIcon size={24} />

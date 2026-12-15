@@ -7,7 +7,7 @@
  *  - fond de carte (B1) : aucune tuile demandée avant l'ouverture de la vue Carte ; mention des fonds visible ; tuiles en
  *    échec → retour à la Liste avec un message simple (la Liste marche toujours) ;
  *  - captures du rapport (Explorer Liste, Carte au Sénégal et zoomée, feuille du téléphone, liste synchronisée de
- *    l'ordinateur, Calendrier et feuille d'un jour, aperçu de l'accueil), clair et sombre :
+ *    l'ordinateur, Calendrier et feuille d'un jour, accueil sans aperçu de carte depuis la nouvelle direction 2c), clair et sombre :
  *    .e2e-captures/captures-responsive/cb-<écran>__<largeur>__<thème>.jpg (publiées sur ci-results).
  * En CI, aucune tuile ne vient d'Internet : le verrou réseau de l'e2e sert une tuile neutre locale (e2e/support/network.ts).
  * Données : des événements neufs publiés par la partenaire de démonstration (titres uniques), jamais un événement du seed.
@@ -278,21 +278,23 @@ for (const theme of THEMES) {
             }
         });
 
-        test('aperçu de la carte sur l’accueil (360 et 1 440 px)', async ({ page }) => {
+        // Lot design 2c (nouvelle direction) : l'aperçu de la carte (« Partout au Sénégal », îlots HomeNearby puis
+        // HomeDiscovery) est retiré de l'accueil — ancienne attente remplacée, signalée au rapport. La preuve
+        // « aucune tuile avant ouverture » reste portée par les tests Explorer ci-dessus (vue Carte) ; ici, l'accueil
+        // n'a ni aperçu ni tuile, et ses portes sont là à 360 et 1 440 px.
+        test('accueil sans aperçu de carte (360 et 1 440 px)', async ({ page }) => {
             test.setTimeout(150_000);
             for (const w of [360, 1440] as const) {
                 await page.setViewportSize({ width: w, height: w === 360 ? 780 : 900 });
                 const tiles = watchTiles(page);
                 await page.goto('/', { waitUntil: 'load' });
                 await settle(page);
-                expect(tiles, 'accueil : aucune tuile avant que l’aperçu soit visible').toEqual([]);
-                const heading = page.getByRole('heading', { name: 'Partout au Sénégal' });
-                await heading.scrollIntoViewIfNeeded({ timeout: 30_000 });
-                await expect(page.getByRole('region', { name: 'Aperçu de la carte des événements' })).toBeVisible({ timeout: 30_000 });
-                await settle(page);
-                await scrollToTop(page, 'section[aria-labelledby="senegal-titre"]');
-                await shot(page, 'accueil-apercu', w, theme.key);
-                await expect(page.getByRole('link', { name: 'Ouvrir la carte' })).toHaveAttribute('href', '/explore?vue=carte');
+                expect(tiles, 'accueil : aucune tuile de carte').toEqual([]);
+                await expect(page.getByRole('heading', { name: 'Partout au Sénégal' })).toHaveCount(0);
+                await expect(page.getByRole('region', { name: 'Aperçu de la carte des événements' })).toHaveCount(0);
+                await expect(page.getByRole('navigation', { name: /portes d’entrée/i }).getByRole('link', { name: /événements/i }).first()).toBeVisible({ timeout: 30_000 });
+                await scrollToTop(page, 'nav[aria-label="Portes d’entrée"]');
+                await shot(page, 'accueil-portes', w, theme.key);
             }
         });
     });

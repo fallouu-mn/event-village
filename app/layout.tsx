@@ -12,6 +12,7 @@ import { POSTER_FADE_BOOT_SCRIPT } from '@/lib/ui/poster-fade';
 import { NavigationProgressDifferee } from '@/components/ui/NavigationProgressDifferee';
 import { SIDEBAR_BOOT_SCRIPT } from '@/components/layout/sidebar-state';
 import { CLIENT_ERROR_BOOT_SCRIPT } from '@/lib/observability/client-error-boot';
+import { INSTALL_BOOT_SCRIPT } from '@/lib/pwa/install-offer';
 
 // Plus Jakarta Sans auto-hébergée (police variable, sous-ensemble latin, graisses 200-800).
 // Source : @fontsource-variable/plus-jakarta-sans@5.3.0, licence SIL OFL 1.1 (app/fonts/OFL-PlusJakartaSans.txt).
@@ -34,13 +35,14 @@ export const metadata: Metadata = {
   description:
     'Trouvez vos sorties au Sénégal, payez avec Wave ou Orange Money et recevez votre billet dans votre téléphone.',
   manifest: '/manifest.json',
-  // Design 1a : image de partage 1200 × 630 du logo « Bras levés » (docs/design/logo/export/og-image-1200x630.png)
+  // Design 1a : image de partage 1200 × 630 ; lot design 2c (idée A) : photo de l'accueil sous le voile de la marque, logo et
+  // phrase (régénérée par scripts/og-accueil.tsx, moins de 300 Ko pour l'aperçu de WhatsApp)
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'),
   openGraph: {
     type: 'website',
     siteName: 'Event Village',
     locale: 'fr_SN',
-    images: [{ url: '/images/og-image.png', width: 1200, height: 630, alt: 'Event Village' }],
+    images: [{ url: '/images/og-image.png', width: 1200, height: 630, alt: 'Event Village — vos prochaines sorties au Sénégal' }],
   },
   twitter: { card: 'summary_large_image', images: ['/images/og-image.png'] },
   icons: {
@@ -93,6 +95,8 @@ export default function RootLayout({
         {/* Lot « Préparation de la production » : les erreurs du navigateur sont rapportées (script inline,
             aucun morceau JavaScript ajouté aux pages budgétées ; le serveur assainit et applique un quota) */}
         <script dangerouslySetInnerHTML={{ __html: CLIENT_ERROR_BOOT_SCRIPT }} />
+        {/* Lot design 2c (idée D) : l'événement d'installation du navigateur, gardé pour la proposition de Mes billets */}
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_BOOT_SCRIPT }} />
       </head>
       <body className="min-h-screen antialiased font-sans" suppressHydrationWarning>
         <AuthProvider>

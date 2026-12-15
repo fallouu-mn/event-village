@@ -6,10 +6,10 @@
  * haute) ; un créneau passé n'est pas montré. Le nom est le lien de la carte (zone cliquable étendue à toute la carte,
  * sans lien dans un lien : les pastilles passent au-dessus).
  */
-import Image from 'next/image';
 import Link from 'next/link';
 import { Clock, Images, MapPin, Wallet, Zap } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { CardImage } from '@/components/ui/CardImage';
 import { eventImageSrc } from '@/lib/events/event-image';
 import { fcfaText, guestsText, hmText } from '@/lib/tables/views';
 import type { VenueCard as VenueCardData } from '@/lib/tables/queries';
@@ -37,16 +37,13 @@ export function VenueCard({ venue, date, time, guests, dayLabel, eager = false, 
 
     return (
         <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card text-foreground shadow-sm transition-shadow duration-fast ease-standard focus-within:ring-2 focus-within:ring-ring hover:shadow-md">
-            <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted">
-                <Image
-                    src={eventImageSrc(venue.photo)}
-                    alt=""
-                    fill
-                    sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                    className="object-cover transition-transform duration-slow ease-out motion-safe:group-hover:scale-[1.03]"
-                    priority={eager}
-                    loading={eager ? undefined : 'lazy'}
-                />
+            <CardImage
+                src={eventImageSrc(venue.photo)}
+                alt=""
+                sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                priority={eager}
+                imgClassName="transition-transform duration-slow ease-out motion-safe:group-hover:scale-[1.03]"
+            >
                 <span className="absolute left-3 top-3">
                     <Badge variant="default" size="sm">{venue.kindLabel}</Badge>
                 </span>
@@ -57,7 +54,7 @@ export function VenueCard({ venue, date, time, guests, dayLabel, eager = false, 
                         </Badge>
                     </span>
                 )}
-            </div>
+            </CardImage>
             <div className="flex flex-1 flex-col gap-3 p-4">
                 <div className="space-y-1">
                     <h3 className="break-words text-lg font-bold leading-snug text-foreground-strong">

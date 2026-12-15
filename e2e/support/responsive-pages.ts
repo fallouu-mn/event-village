@@ -293,6 +293,9 @@ const pagePlusDisponible = async (page: Page): Promise<void> => {
 
 const PUBLIQUES: Array<Omit<ResponsivePage, 'groupe'>> = [
     P({ id: 'accueil', titre: 'Accueil', role: 'anonyme', path: () => '/' }),
+    // Lot design 2c (décision 7) : l'accueil connecté aussi (le bloc « Comment ça marche » y est masqué) ;
+    // avec ou sans mise en avant selon le seed de démonstration de la CI.
+    P({ id: 'accueil-connecte', titre: 'Accueil (connecté)', role: 'client', path: () => '/' }),
     P({ id: 'explorer', titre: 'Explorer', role: 'anonyme', path: () => '/explore' }),
     P({ id: 'fiche', titre: 'Fiche d’un événement publié', role: 'anonyme', needsIds: true, path: (i) => `/events/${ids(i).events.publie.id}` }),
     P({ id: 'fiche-en-cours', titre: 'Fiche d’un événement en cours', role: 'anonyme', needsIds: true, path: (i) => `/events/${ids(i).events.ceSoir.id}` }),

@@ -71,6 +71,11 @@ const CARD_KEYS = [
     'startsAt', 'endsAt', 'paidFrom',
     // Design 1d (point 2) : couleur de l'affiche (aucune donnée de stock) ; attente complétée, signalée au rapport
     'posterColor',
+    // Lot design 2c : slug de la page publique de l'organisateur (recherche groupée, seulement si partenaire VALIDE)
+    'partnerSlug',
+    // Lot design 2c (décision de Fallou) : petite image déjà floutée de l'affiche, fond flou du héros et des cartes
+    // « À la une » sans second téléchargement (aucune donnée de stock)
+    'posterBlur',
 ];
 const SETTLE_MS = 1_500;
 

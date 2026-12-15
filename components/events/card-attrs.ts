@@ -14,3 +14,18 @@ export const LIVE_BADGE_ATTR = 'data-ev-live';
 
 /** Design 1d (point 4) : compte à rebours de la carte (rendu masqué et vide par le serveur, rempli à l'heure du téléphone). */
 export const CARD_COUNTDOWN_ATTR = 'data-ev-countdown';
+
+/**
+ * Lot design 2c (urgence réelle) : « Ce soir · 20:00 », « Demain · 20:00 » à la place de la date (rendu masqué et vide par
+ * le serveur, rempli à l'heure du téléphone par CardLiveBadges ; la date d'à côté est alors masquée).
+ */
+export const CARD_WHEN_ATTR = 'data-ev-when';
+
+/** Lot design 2c : compte à rebours borné (ms) — le héros de l'accueil ne l'affiche qu'à moins de 48 h du début. */
+export const COUNTDOWN_WITHIN_ATTR = 'data-within';
+
+/**
+ * Lot design 2c (nouvel accueil) : pastille « Ce soir », « Aujourd’hui » ou « Demain » des cartes mises en avant (rendue
+ * masquée et vide par le serveur ; remplie et montrée à l'heure du téléphone par CardLiveBadges ; rien sinon).
+ */
+export const CARD_RELATIVE_ATTR = 'data-ev-relatif';

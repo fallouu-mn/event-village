@@ -23,6 +23,11 @@ export interface KpiCardProps {
    * demande de réduire les animations.
    */
   countUp?: { to: number; format: KpiCountFormat };
+  /**
+   * Lot design 2c (D15, KPI admin) : forme compacte des écrans d'administration — pastille d'icône à gauche, libellé
+   * puis valeur sur deux lignes, précision en légende : environ deux fois moins haute que la carte ordinaire.
+   */
+  compact?: boolean;
   className?: string;
 }
 
@@ -95,8 +100,25 @@ function KpiCountUp({ to, format, children }: { to: number; format: KpiCountForm
 }
 
 /** Indicateur chiffré (contrat Q) : libellé, valeur, précision ; le calcul se fait côté serveur. */
-export const KpiCard: React.FC<KpiCardProps> = ({ label, value, hint, tone = 'neutral', icon, loading = false, countUp, className }) => {
-  if (loading) return <KpiCardSkeleton className={className} />;
+export const KpiCard: React.FC<KpiCardProps> = ({ label, value, hint, tone = 'neutral', icon, loading = false, countUp, compact = false, className }) => {
+  if (loading) return <KpiCardSkeleton compact={compact} className={className} />;
+  const shown = countUp ? <KpiCountUp to={countUp.to} format={countUp.format}>{value}</KpiCountUp> : value;
+  if (compact) {
+    return (
+      <div className={cn('flex min-w-0 items-center gap-3 rounded-2xl border border-border bg-card p-3 sm:p-4', className)}>
+        {icon && (
+          <span className={cn('flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl', TONE_ICON[tone])} aria-hidden="true">
+            {icon}
+          </span>
+        )}
+        <div className="min-w-0">
+          <p className="break-words text-sm font-medium leading-snug text-muted-foreground hyphens-auto">{label}</p>
+          <p className="break-words text-xl font-bold leading-tight tracking-tight text-foreground-strong tabular-nums">{shown}</p>
+          {hint && <p className="mt-0.5 text-sm leading-snug text-muted-foreground">{hint}</p>}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={cn('flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5', className)}>
       <div className="flex items-start justify-between gap-3">
@@ -109,7 +131,7 @@ export const KpiCard: React.FC<KpiCardProps> = ({ label, value, hint, tone = 'ne
         )}
       </div>
       <p className="break-words text-2xl font-bold leading-tight tracking-tight text-foreground-strong tabular-nums">
-        {countUp ? <KpiCountUp to={countUp.to} format={countUp.format}>{value}</KpiCountUp> : value}
+        {shown}
       </p>
       {hint && <p className="text-sm leading-snug text-muted-foreground">{hint}</p>}
     </div>
@@ -117,11 +139,26 @@ export const KpiCard: React.FC<KpiCardProps> = ({ label, value, hint, tone = 'ne
 };
 
 export interface KpiCardSkeletonProps {
+  /** Même forme que KpiCard compact. */
+  compact?: boolean;
   className?: string;
 }
 
 /** Squelette d'un KpiCard (même gabarit), annoncé comme chargement. */
-export const KpiCardSkeleton: React.FC<KpiCardSkeletonProps> = ({ className }) => (
+export const KpiCardSkeleton: React.FC<KpiCardSkeletonProps> = ({ compact = false, className }) => compact ? (
+  <div
+    className={cn('flex min-w-0 items-center gap-3 rounded-2xl border border-border bg-card p-3 sm:p-4', className)}
+    role="status"
+    aria-busy="true"
+    aria-label="Chargement de l’indicateur"
+  >
+    <span className="h-10 w-10 flex-shrink-0 rounded-xl bg-background motion-safe:animate-pulse" />
+    <div className="min-w-0 flex-1 space-y-1.5">
+      <span className="block h-4 w-28 rounded bg-background motion-safe:animate-pulse" />
+      <span className="block h-6 w-20 rounded bg-background motion-safe:animate-pulse" />
+    </div>
+  </div>
+) : (
   <div
     className={cn('flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5', className)}
     role="status"

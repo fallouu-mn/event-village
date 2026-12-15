@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, ShoppingBag, Users } from 'lucide-react';
+import { CardImage } from '@/components/ui/CardImage';
 import { cn } from '@/components/ui/cn';
 import { eventImageSrc } from '@/lib/events/event-image';
 import { openingState, placePriceBadge, type PublicMapPlace } from '@/lib/lieux/carte-lieux';
@@ -85,9 +85,7 @@ export function MapPlaceCard({ place, highlighted = false, onHover, action, clas
                 !orderHref && className,
             )}
         >
-            <span className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg bg-muted" aria-hidden="true">
-                <Image src={eventImageSrc(place.photos[0] ?? null)} alt="" fill sizes="56px" className="object-cover" loading="lazy" />
-            </span>
+            <CardImage as="span" src={eventImageSrc(place.photos[0] ?? null)} alt="" sizes="56px" aspectClass="" className="h-14 w-14 flex-shrink-0 rounded-lg" />
             <span className="min-w-0 flex-1">
                 <span className="line-clamp-2 text-base font-semibold leading-snug text-foreground-strong">{place.name}</span>
                 <Facts place={place} now={new Date()} />
@@ -143,7 +141,7 @@ export function PlaceSheetCard({ place }: { place: PublicMapPlace }) {
                 >
                     {photos.map((src, i) => (
                         <li key={`${src ?? 'aucune'}-${i}`} className="relative h-full w-full flex-shrink-0 snap-center" aria-label={`Photo ${i + 1} sur ${photos.length}`}>
-                            <Image src={eventImageSrc(src)} alt="" fill sizes="(min-width: 1024px) 20rem, 100vw" className="object-cover" loading="lazy" />
+                            <CardImage as="span" src={eventImageSrc(src)} alt="" sizes="(min-width: 1024px) 20rem, 100vw" aspectClass="" className="absolute inset-0" />
                         </li>
                     ))}
                 </ul>

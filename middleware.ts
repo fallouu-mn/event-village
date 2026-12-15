@@ -38,6 +38,9 @@ const PUBLIC_PREFIXES = [
     // Contre-vérification Carte B (T5) : images statiques de public/images (logos « Payer avec » de la fiche et du
     // paiement, affiche de repli, image de partage lue sans session par les messageries) ; aucune page ni route dessous
     '/images/',
+    // Lot design 2c : photos des portes, catégories et bannière de l'accueil (public/accueil), affichées aux visiteurs
+    // sans session ; aucune page ni route dessous (app/_accueil est un dossier privé, non routé)
+    '/accueil/',
     // Lot 7 (7.1, D26) : coquille statique du billet hors ligne, sans donnée personnelle ni session (le
     // service worker la met en cache : elle ne doit jamais être une redirection d'authentification)
     '/billet/hors-ligne',

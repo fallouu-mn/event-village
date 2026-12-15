@@ -14,6 +14,10 @@ export interface StepperProps {
   current: string;
   /** Retour aux étapes déjà franchies (boutons) ; sinon simple indicateur. */
   onSelect?: (id: string) => void;
+  /** Nom de la liste pour les lecteurs d'écran (« Étapes de la campagne »). */
+  label?: string;
+  /** Légende « Étape n sur N — libellé » sur téléphone ; à couper quand l'écran l'écrit déjà au-dessus. */
+  caption?: boolean;
   className?: string;
 }
 
@@ -24,11 +28,11 @@ export interface StepperProps {
  * Sur téléphone, seul le libellé de l'étape courante est écrit ; les pastilles restent tactiles (44 px)
  * quand `onSelect` est fourni.
  */
-export const Stepper: React.FC<StepperProps> = ({ steps, current, onSelect, className }) => {
+export const Stepper: React.FC<StepperProps> = ({ steps, current, onSelect, label = 'Étapes', caption = true, className }) => {
   const currentIndex = Math.max(0, steps.findIndex((s) => s.id === current));
   return (
     <div className={cn('flex flex-col gap-2', className)}>
-      <ol aria-label="Étapes" className="flex items-center gap-0">
+      <ol aria-label={label} className="flex items-center gap-0">
         {steps.map((step, i) => {
           const done = i < currentIndex;
           const active = step.id === current;
@@ -75,9 +79,11 @@ export const Stepper: React.FC<StepperProps> = ({ steps, current, onSelect, clas
           );
         })}
       </ol>
-      <p className="text-sm font-semibold text-foreground-strong sm:hidden" aria-hidden="true">
-        Étape {currentIndex + 1} sur {steps.length} — {steps[currentIndex]?.label}
-      </p>
+      {caption && (
+        <p className="text-sm font-semibold text-foreground-strong sm:hidden" aria-hidden="true">
+          Étape {currentIndex + 1} sur {steps.length} — {steps[currentIndex]?.label}
+        </p>
+      )}
     </div>
   );
 };

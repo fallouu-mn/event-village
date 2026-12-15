@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowRight, ChevronDown, Eye, EyeOff, LogIn, MessageSquareText, Pencil, RotateCcw, ShieldCheck, UserPlus } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { Button } from '@/components/ui/Button';
+import { Stepper } from '@/components/ui/Stepper';
 import { IconButton } from '@/components/ui/IconButton';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -19,6 +20,8 @@ import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { safeInternalPath } from '@/lib/auth/safe-redirect';
 import { LOGIN_PREFILL_PHONE_KEY } from '@/components/auth/LoginForm';
+
+const REGISTER_STEPS = [{ id: 'phone', label: 'Votre numéro' }, { id: 'profile', label: 'Code et profil' }] as const;
 
 /**
  * Inscription d'un client — lot 7 (7.3, D1, D61, contrat 3.6) : « numéro d'abord ».
@@ -373,18 +376,9 @@ export default function RegisterPage() {
                 />
 
                 <div className="space-y-6 rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-8">
-                    {/* Progression (décorative : l'étape est écrite au-dessus du titre) */}
-                    <div aria-hidden="true" className="flex items-center justify-center gap-2">
-                        {(['phone', 'profile'] as const).map((s) => (
-                            <span
-                                key={s}
-                                className={cn(
-                                    'h-2 rounded-full transition-colors duration-200',
-                                    s === step || (s === 'phone' && step === 'profile') ? 'w-12 bg-primary' : 'w-4 bg-border',
-                                )}
-                            />
-                        ))}
-                    </div>
+                    {/* Progression : le dessin d'étapes partagé des parcours guidés (design 2c, D16) ; l'étape est écrite au-dessus
+                        du titre, la légende du téléphone est donc coupée */}
+                    <Stepper steps={REGISTER_STEPS} current={step} label="Étapes de l’inscription" caption={false} className="mx-auto max-w-48" />
 
                     {errorMessage && (
                         <StatusBanner

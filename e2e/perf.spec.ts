@@ -68,8 +68,10 @@ interface Screen {
 const SCREENS: Screen[] = [
     {
         id: 'accueil', libelle: 'Accueil', role: 'anonyme', path: () => '/', budgetRoute: '/',
-        // Design 1b : rangée « À la une » (ou « À l'affiche ») rendue par le serveur
-        selectors: ['section[aria-labelledby="une-titre"] article', 'section[aria-labelledby="une-titre"]'], serverRendered: true,
+        // Lot design 2c (nouvelle direction, ordre de Fallou) : sans mise en avant (seed de mesure), ni héros ni
+        // « À la une » — les catégories en cartes-photos ouvrent la page et sont le premier contenu utile ; avec des
+        // mises en avant, le héros puis la carte « À la une » précèdent (repli ci-dessous, dans l'ordre de la page).
+        selectors: ['section[aria-labelledby="categories-titre"] a', 'nav[aria-label="Portes d’entrée"] a', 'section[aria-labelledby="une-titre"] article', 'section[aria-labelledby="une-titre"]'], serverRendered: true,
     },
     {
         id: 'evenement', libelle: 'Page événement', role: 'anonyme', path: () => `/events/${readDemoIds().events.ceSoir.id}`, budgetRoute: '/events/[id]',

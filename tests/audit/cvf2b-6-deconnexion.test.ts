@@ -638,6 +638,11 @@ describe('13. inventaire des stockages du navigateur', () => {
             // Lot 13e : activité choisie dans l'espace pro sur cet appareil (une valeur parmi quelques clés fixes, sans
             // identifiant ni donnée du compte, comme la barre latérale) ; modification signalée au rapport du lot
             'lib/partner/activity-spaces.ts': { what: 'activité choisie dans l’espace pro sur cet appareil, valeur fixe sans donnée du compte (localStorage)', compte: false, purge: null },
+            // Lot design 2c (idée D) : proposition d'installer l'application déjà faite ou remise à plus tard sur cet appareil
+            // (« done », ou « later » et sa date), sans identifiant ni donnée du compte (comme le thème) ; signalée au rapport du lot.
+            // Le script de tête (lib/pwa/install-offer.ts) retient l'installation faite, la proposition (InstallOffer) le choix.
+            'lib/pwa/install-offer.ts': { what: 'installation de l’application faite sur cet appareil, valeur fixe sans donnée du compte (localStorage)', compte: false, purge: null },
+            'components/pwa/InstallOffer.tsx': { what: 'proposition d’installer faite ou remise à plus tard sur cet appareil, avec sa date, sans donnée du compte (localStorage)', compte: false, purge: null },
         };
         const writers = [...src].filter(([, s]) => /\b(?:localStorage|sessionStorage)\b/.test(s) && /\.setItem\(/.test(s)).map(([f]) => f);
         const unknown = writers.filter((f) => !(f in known));

@@ -1,7 +1,9 @@
 /**
- * Lot 12e-2 — preuve dans un vrai navigateur : plats du jour sur l'accueil, pastille de la porte « Restaurants »,
+ * Lot 12e-2 — preuve dans un vrai navigateur : pastille de la porte « Restaurants et tables » de l'accueil,
  * recherche par plat (job responsive, services des commandes et des tables ouverts par les compteurs partagés).
- *  - accueil : pastille « N plats du jour » (nombre = cartes de la rangée), nom de la porte pour les lecteurs d'écran,
+ * Lot design 2c (nouvelle direction) : la rangée « Plats du jour » de la page d'accueil est retirée — la pastille
+ * (nombre exact du jour) et le toucher de la porte (liste filtrée, plat mis en avant) portent la preuve.
+ *  - accueil : pastille « N plats du jour », nom de la porte pour les lecteurs d'écran,
  *    ondes du point en cours à l'apparition puis toutes arrêtées ; mise en page contrôlée à 390 et 1 440 px ;
  *  - « réduire les animations » (réglage du projet e2e) : aucune onde ; animations permises : ondes puis arrêt ;
  *  - toucher la porte : liste des restaurants filtrée « Plats du jour » (puce enfoncée), le plat en tête ; toucher le plat :
@@ -80,13 +82,15 @@ async function waves(page: Page): Promise<string[]> {
         .map((a) => a.playState));
 }
 
-/** Accueil relu jusqu'à voir la pastille (cache de 60 s de l'accueil et des interrupteurs). */
+/** Accueil relu jusqu'à voir la pastille (cache de 60 s de l'accueil et des interrupteurs).
+ *  Lot design 2c : le nom du plat semé n'est plus sur l'accueil (rangée retirée) — la présence du plat semé est
+ *  prouvée à l'étape 2 (liste filtrée par la porte, plat nommé et touchable). */
 async function homeWithPill(page: Page): Promise<void> {
     const t0 = Date.now();
     for (;;) {
         await page.goto('/', { waitUntil: 'load' });
-        if (await page.locator('[data-ev-dish-pill]').count() > 0 && await page.getByText(new RegExp(STAMP)).count() > 0) return;
-        if (Date.now() - t0 > 180_000) throw new Error('[l12e2] pastille et plat absents de l’accueil après 3 min');
+        if (await page.locator('[data-ev-dish-pill]').count() > 0) return;
+        if (Date.now() - t0 > 180_000) throw new Error('[l12e2] pastille absente de l’accueil après 3 min');
         await page.waitForTimeout(8_000);
     }
 }
@@ -96,7 +100,7 @@ let superadmin = '';
 
 test.beforeEach(async ({ servicesLock }) => { await servicesLock.enter('services'); });
 
-test('accueil · pastille « plats du jour », ondes finies, rangée, filtre au toucher, plat mis en avant, recherche par plat (390 et 1 440 px)', async ({ page }) => {
+test('accueil · pastille « plats du jour », ondes finies, porte filtrée, plat mis en avant, recherche par plat (390 et 1 440 px)', async ({ page }) => {
     test.setTimeout(600_000);
     superadmin ||= await userIdByEmail(FIXTURE_USERS.SUPERADMIN.email);
     await openOrdersService(WHO, superadmin);
@@ -111,10 +115,9 @@ test('accueil · pastille « plats du jour », ondes finies, rangée, filtre au 
         const pill = page.locator('[data-ev-dish-pill]');
         const pillText = (await pill.innerText()).trim();
         expect(pillText).toMatch(/^(1 plat du jour|\d+ plats du jour)$/);
-        const count = Number(pillText.split(' ')[0]);
-        const cards = await page.locator('#accueil-plats > li').count();
-        expect(cards).toBe(Math.min(count, 12));
-        const door = page.getByRole('link', { name: `Restaurants, ${pillText} aujourd’hui` });
+        expect(Number(pillText.split(' ')[0])).toBeGreaterThan(0);
+        // Lot design 2c : la porte s'appelle « Restaurants et tables » (ancienne attente « Restaurants, … », signalée au rapport)
+        const door = page.getByRole('link', { name: `Restaurants et tables, ${pillText} aujourd’hui` });
         await expect(door).toBeVisible();
         expect(await door.getAttribute('href')).toBe('/tables?plats=1');
         // Projet e2e en « réduire les animations » (playwright.config.ts) : aucune onde
@@ -130,23 +133,22 @@ test('accueil · pastille « plats du jour », ondes finies, rangée, filtre au 
         await settle(page);
         await shot(page, 'accueil-pastille', 390);
 
-        // Rangée : carte du plat (photo, nom, restaurant, prix, « Plus que 3 portions »), mise en page à 390 et 1 440 px
-        const card = page.getByRole('link', { name: new RegExp(`Plat du jour : ${data.dishName}`) });
+        // Lot design 2c (nouvelle direction) : plus de rangée « Plats du jour » sur l'accueil — la mise en page de
+        // l'accueil avec la pastille est contrôlée à 390 et 1 440 px (capture « accueil-pastille » aux deux largeurs).
         for (const width of [390, 1440]) {
             await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-            await card.scrollIntoViewIfNeeded();
-            await expect(card).toContainText(data.venueName);
-            await expect(card).toContainText('Plus que 3 portions');
+            await page.goto('/', { waitUntil: 'load' });
+            await expect(page.locator('[data-ev-dish-pill]')).toBeVisible();
             await settle(page);
             const r = await runResponsiveChecks(page, { width, phone: width === 390 });
             expect(r.blocking, `accueil ${width} px\n${r.blocking.join('\n')}`).toEqual([]);
-            await shot(page, 'accueil-plats', width);
+            if (width !== 390) await shot(page, 'accueil-pastille', width);
         }
 
         // 2. Toucher la porte : liste filtrée « Plats du jour », plat en tête ; toucher le plat : carte, plat mis en avant
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto('/', { waitUntil: 'load' });
-        await page.getByRole('link', { name: /^Restaurants, \d+ plats? du jour aujourd’hui$/ }).click();
+        await page.getByRole('link', { name: /^Restaurants et tables, \d+ plats? du jour aujourd’hui$/ }).click();
         await expect(page).toHaveURL(/\/tables\?plats=1$/);
         await expect(page.getByRole('button', { name: /^Plats du jour/ })).toHaveAttribute('aria-pressed', 'true');
         await expect(page.getByRole('heading', { level: 2, name: 'Plats du jour' })).toBeVisible();

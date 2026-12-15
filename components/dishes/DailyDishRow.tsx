@@ -1,6 +1,6 @@
 import React from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
+import { CardImage } from '@/components/ui/CardImage';
 import { cn } from '@/components/ui/cn';
 import { formatFcfa } from '@/lib/format';
 import { dishVisualSrc } from '@/lib/orders/dish-visual';
@@ -32,7 +32,7 @@ export function DailyDishCard({ dish }: { dish: DailyDish & { href: string } }) 
         >
             <span className="relative block aspect-[4/3] w-full flex-shrink-0 overflow-hidden bg-muted">
                 {dish.image ? (
-                    <Image src={dish.image} alt="" fill sizes={DISH_SIZES} loading="lazy" className="object-cover transition-transform duration-slow ease-out group-hover:scale-[1.03]" />
+                    <CardImage as="span" src={dish.image} alt="" sizes={DISH_SIZES} aspectClass="" className="absolute inset-0" imgClassName="transition-transform duration-slow ease-out group-hover:scale-[1.03]" />
                 ) : (
                     <span className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary-soft to-muted" aria-hidden="true">
                         {/* eslint-disable-next-line @next/next/no-img-element -- dessin local (SVG) du plat, aucune optimisation utile */}

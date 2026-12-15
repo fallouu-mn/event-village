@@ -1,5 +1,5 @@
 import React, { createContext, useContext } from 'react';
-import Image from 'next/image';
+import { CardImage } from '@/components/ui/CardImage';
 import { cn } from '@/components/ui/cn';
 import { isProjectStorageImage } from '@/lib/events/event-image';
 import { dishVisualSrc, type DishVisual } from '@/lib/orders/dish-visual';
@@ -22,11 +22,7 @@ export function ProductVisual({ image, name, productId, sizes, priority = false,
 }) {
     const visual = useContext(DishVisualsContext)[productId] ?? 'plat';
     if (isProjectStorageImage(image)) {
-        return (
-            <span className={cn('relative block overflow-hidden bg-muted', className)}>
-                <Image src={image} alt={name} fill sizes={sizes} priority={priority} loading={priority ? undefined : 'lazy'} className="object-cover" />
-            </span>
-        );
+        return <CardImage as="span" src={image} alt={name} sizes={sizes} priority={priority} aspectClass="" className={className} />;
     }
     return (
         <span

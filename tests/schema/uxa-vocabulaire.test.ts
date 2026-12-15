@@ -60,7 +60,7 @@ describe('UX-A — jauge, origine, catégorie', () => {
     assert.ok(ticketing.includes('Créez une autre catégorie pour une nouvelle catégorie.'), 'refus de prix verrouillé (sans vente comptée)');
     assert.ok(ticketing.includes('Créez une autre catégorie pour une nouvelle catégorie.`'), 'refus de prix verrouillé (avec motif)');
     assert.ok(!ticketing.includes('nouveau tarif'), 'plus de « nouveau tarif »');
-    assert.ok(read('app/page.tsx').includes('choisissez une catégorie et le nombre de billets'), 'accueil, étape « Choisissez »');
+    assert.ok(read('app/_accueil/HowItWorks.tsx').includes('Choisissez votre événement et vos billets'), 'accueil, étape billet « Choisissez » (lot design 2c : l’étape vit dans HowItWorks)');
     assert.ok(!code('app/events/[id]/page.tsx').includes('Proposé par'), 'fiche événement : Organisateur partout');
   });
 });

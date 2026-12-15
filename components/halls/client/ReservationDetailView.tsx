@@ -15,10 +15,10 @@
  */
 import React, { useEffect, useState, useTransition } from 'react';
 import dynamic from 'next/dynamic';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlarmClock, CalendarDays, Download, MapPin, ReceiptText, ShieldCheck, Undo2, Wallet } from 'lucide-react';
+import { CardImage } from '@/components/ui/CardImage';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { LinkButton } from '@/components/ui/LinkButton';
@@ -220,9 +220,7 @@ export function ReservationDetailView({ reservation: r }: { reservation: ClientR
                 <div className="min-w-0 space-y-6 lg:col-span-2">
                     <Block title="La salle" icon={<MapPin size={20} />}>
                         <div className="flex gap-4">
-                            <div className="relative h-20 w-24 flex-shrink-0 overflow-hidden rounded-lg bg-muted sm:h-24 sm:w-32">
-                                <Image src={eventImageSrc(r.hallPhoto)} alt="" fill sizes="128px" className="object-cover" />
-                            </div>
+                            <CardImage src={eventImageSrc(r.hallPhoto)} alt="" aspectClass="" sizes="128px" className="h-20 w-24 flex-shrink-0 rounded-lg sm:h-24 sm:w-32" />
                             <div className="min-w-0 space-y-1">
                                 <p className="break-words text-base font-semibold text-foreground-strong">{r.hallName}</p>
                                 {place && <p className="break-words text-sm text-muted-foreground">{place}</p>}

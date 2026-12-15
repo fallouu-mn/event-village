@@ -8,7 +8,8 @@
  *    HomeDiscovery sous « À l'affiche », pas de géolocalisation.
  * Design 1b (lot CATALOGUE) : l'accueil et l'Explorer sont préparés par le serveur (filtres appliqués par la page serveur,
  * lib/events/catalog-filters.ts) ; la partie écran de l'Explorer vit dans app/explore/ExploreView.tsx (lue avec la page) ;
- * « Populaires » est rendu par le serveur en repli de « À la une » ; « Près de chez vous » est un îlot client (HomeNearby).
+ * Lot design 2c (nouvelle direction) : « À la une » = suivantes des mises en avant servies par le serveur (sans
+ * doublon avec le héros, par ville) ; « Populaires » et « Près de chez vous » sont retirés de l'accueil.
  *
  * Rouge avant correctif : readCatalog ignore ses filtres et ne rend pas `cities` ; readPopular et le module de
  * la ville n'existent pas (import dynamique, l'échec les nomme) ; les pages filtrent encore. Cas déjà vert, signalé
@@ -321,23 +322,29 @@ describe('A28 — plus aucun filtre côté navigateur', () => {
         // (homeSections) et ses liens mènent à l'Explorer filtré par le serveur (exploreHref).
         assert.doesNotMatch(src, /^\s*['"]use client['"]/m, 'accueil préparé par le serveur');
         assert.match(source('app/_accueil/data.server.ts'), /\bhomeSections\(/, 'sections calculées par le serveur');
-        assert.match(src, /exploreHref\(\{\s*categorie:/, 'catégorie envoyée à l’Explorer, filtré par le serveur');
+        // Lot design 2c : les rangées « Par catégorie » sont retirées ; les cartes-photos des catégories (CategoryRow, montée
+        // par la page) portent le lien ; attente déplacée de app/page.tsx vers la rangée, signalée au rapport
+        assert.match(src, /<CategoryRow /, 'rangée des catégories montée par l’accueil');
+        assert.match(source('app/_accueil/CategoryRow.tsx'), /exploreHref\(\{\s*categorie:/, 'catégorie envoyée à l’Explorer, filtré par le serveur');
     });
 });
 
-describe('Accueil — sections Populaires et Près de chez vous', () => {
-    test('Populaires (serveur, repli de « À la une ») puis Près de chez vous (readCatalog(« proches »))', () => {
-        // Design 1b : les plus vendus (classement du serveur, 7 jours) sont lus par la page serveur quand le Superadmin n'a
-        // rien mis à la une, et rendus avant « Près de chez vous » ; plus aucune lecture de Populaires par le navigateur.
+describe('Accueil — « À la une » des mises en avant (nouvelle direction du 14/12)', () => {
+    test('À la une = suivantes des mises en avant (serveur) ; ni Populaires ni Près de chez vous sur l’accueil', () => {
+        // Nouvelle direction de Fallou (lot design 2c) : héros et « À la une » montrent les seules sorties mises en
+        // avant (sponsoredSlides, partagées sans doublon par lib/events/sponsored-split) ; les repli « Populaires » et la rangée
+        // « Près de chez vous » (îlot HomeNearby) sont retirés de la page — HomeDiscovery reste un composant gardé.
         const data = source('app/_accueil/data.server.ts');
-        assert.match(data, /getPopularEvents\(/, 'Populaires lus par le serveur (getPopularEvents)');
+        assert.match(data, /sponsoredSlides\(sponsoredOf\(catalog\), now\)/, 'mises en avant lues par le serveur');
+        assert.doesNotMatch(data, /getPopularEvents\(|listHomeFeatured\(/, 'plus de repli Populaires ni de À la une éditoriale');
         const page = source('app/page.tsx');
-        assert.match(page, /populaires:\s*\{\s*title:\s*'Populaires'/, 'titre « Populaires » quand ce sont les plus vendus');
-        assert.match(page, /aria-labelledby="une-titre"/, 'titre relié à la section');
+        assert.doesNotMatch(page, /Populaires/);
+        assert.doesNotMatch(page, /<HomeNearby/);
+        assert.match(page, /<FeaturedList events=\{featuredEvents\} \/>/, 'la liste reçoit les suivantes (tranche serveur listSponsored, jamais celles du héros)');
+        assert.ok(page.indexOf('<FeaturedList') > page.indexOf('<HomeBanner') && page.indexOf('<HomeDoors') > page.indexOf('<FeaturedList'), 'héros, puis À la une, puis les portes');
         const src = source('components/events/HomeDiscovery.tsx');
-        assert.match(src, /readCatalog\(\s*['"]proches['"]/, 'Près de chez vous : readCatalog(« proches », { city })');
+        assert.match(src, /readCatalog\(\s*['"]proches['"]/, 'composant gardé : readCatalog(« proches », { city })');
         assert.match(src, /priority=\{false\}/, 'ne déplace pas le LCP');
-        assert.ok(page.indexOf('une-titre') >= 0 && page.indexOf('<HomeNearby') > page.indexOf('une-titre'), 'Populaires, puis Près de chez vous');
     });
 
     test('HomeDiscovery : pas de géolocalisation, pas d’accès direct au stockage local', () => {
@@ -347,12 +354,13 @@ describe('Accueil — sections Populaires et Près de chez vous', () => {
         assert.match(src, /readLocalCity|writeLocalCity/, 'lib/events/city-preference utilisée');
     });
 
-    test('accueil : HomeDiscovery rendu sous « À la une » (îlot client HomeNearby)', () => {
+    test('accueil : HomeDiscovery n’est plus monté sur la page (composant gardé, îlot conservé)', () => {
+        // Nouvelle valeur (lot design 2c, nouvelle direction) : l’ancienne attente (« <HomeNearby /> après « À la une » »)
+        // est remplacée — la rangée « Près de chez vous » est retirée de l’accueil ; l’îlot et le composant restent dans
+        // le dépôt (leurs tests de comportement ci-dessus restent valables), plus rien ne les monte sur la page.
         const src = source('app/page.tsx');
-        assert.match(source('app/_accueil/HomeNearby.tsx'), /import\(\s*['"]@\/components\/events\/HomeDiscovery['"]\s*\)/, 'section branchée sur l’accueil');
-        const affiche = src.indexOf('une-titre');
-        const discovery = src.indexOf('<HomeNearby');
-        assert.ok(affiche >= 0 && discovery > affiche, '<HomeNearby /> (HomeDiscovery) après la section « À la une »');
+        assert.match(source('app/_accueil/HomeNearby.tsx'), /import\(\s*['"]@\/components\/events\/HomeDiscovery['"]\s*\)/, 'îlot gardé dans le dépôt');
+        assert.doesNotMatch(src, /HomeNearby|HomeDiscovery/, 'ni l’un ni l’autre sur la page');
     });
 
     test('AuthProvider : la ville fait partie du profil', () => {

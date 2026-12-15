@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CalendarDays, MapPin, Star, Users, UtensilsCrossed } from 'lucide-react';
 import { CardRow, SectionHead } from '@/app/_accueil/sections';
 import { ShareButton } from '@/components/event-page/ShareButton';
+import { CardImage } from '@/components/ui/CardImage';
 import { PartnerHero, ratingText } from '@/components/partner-page/PartnerHero';
 import { PhotoWall } from '@/components/partner-page/PhotoWall';
 import { VideoTile } from '@/components/partner-page/VideoTile';
@@ -144,9 +144,7 @@ export default async function PartnerPublicPage(props: { params: Promise<{ nom: 
                         {halls.map((h) => (
                             <li key={h.id}>
                                 <Link href={`/halls/${h.id}`} prefetch={false} className={CARD_LINK}>
-                                    <div className="relative aspect-[16/10] w-full bg-muted">
-                                        <Image src={eventImageSrc(h.photo)} alt="" fill loading="lazy" sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="object-cover" />
-                                    </div>
+                                    <CardImage src={eventImageSrc(h.photo)} alt="" sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" />
                                     <div className="space-y-1 p-4">
                                         <h3 className="break-words text-lg font-bold text-foreground-strong group-hover:underline">{h.name}</h3>
                                         {h.city && (
@@ -175,9 +173,7 @@ export default async function PartnerPublicPage(props: { params: Promise<{ nom: 
                             const lines = hoursLines(v.hours);
                             return (
                                 <li key={v.id} className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-                                    <div className="relative aspect-[16/9] w-full bg-muted">
-                                        <Image src={eventImageSrc(v.photo)} alt="" fill loading="lazy" sizes="(min-width: 640px) 50vw, 100vw" className="object-cover" />
-                                    </div>
+                                    <CardImage src={eventImageSrc(v.photo)} alt="" sizes="(min-width: 640px) 50vw, 100vw" />
                                     <div className="flex flex-1 flex-col gap-3 p-4">
                                         <div className="space-y-1">
                                             <h3 className="break-words text-lg font-bold text-foreground-strong">{v.name}</h3>

@@ -3,10 +3,10 @@
  * chargée tout de suite, les autres à la demande), nom, ville, capacité, prix par jour et par heure s'il existe,
  * quelques équipements. Toute la carte est un lien vers la fiche. Prix lus dans la réponse de la recherche.
  */
-import Image from 'next/image';
 import Link from 'next/link';
 import { Images, MapPin, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { CardImage } from '@/components/ui/CardImage';
 import { eventImageSrc } from '@/lib/events/event-image';
 import { fcfaText } from '@/lib/halls/views';
 import type { HallCard as HallCardData } from '@/lib/halls/queries';
@@ -23,16 +23,7 @@ export function HallCard({ hall, eager = false, linkRef }: { hall: HallCardData;
             href={`/halls/${hall.id}`}
             className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-sm transition-shadow duration-fast ease-standard hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-            <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted">
-                <Image
-                    src={eventImageSrc(hall.photo)}
-                    alt=""
-                    fill
-                    sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                    className="object-cover"
-                    priority={eager}
-                    loading={eager ? undefined : 'lazy'}
-                />
+            <CardImage src={eventImageSrc(hall.photo)} alt="" sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" priority={eager}>
                 {hall.photoCount > 1 && (
                     <span className="absolute bottom-3 right-3">
                         <Badge variant="default" size="sm" icon={<Images size={14} aria-hidden="true" />}>
@@ -40,7 +31,7 @@ export function HallCard({ hall, eager = false, linkRef }: { hall: HallCardData;
                         </Badge>
                     </span>
                 )}
-            </div>
+            </CardImage>
             <div className="flex flex-1 flex-col gap-3 p-4">
                 <div className="space-y-1">
                     <h3 className="break-words text-lg font-bold leading-snug text-foreground-strong group-hover:underline group-hover:underline-offset-4">

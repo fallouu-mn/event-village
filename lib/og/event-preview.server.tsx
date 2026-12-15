@@ -1,7 +1,10 @@
 /**
- * Design 1d (point 5) — image d'aperçu de partage d'un événement publié (1 200 × 630, PNG) : affiche entière à gauche
- * sur la couleur de l'affiche, à droite le logo Bras levés, le titre, la date et l'heure (Dakar), le lieu et le prix
- * d'appel en orange. Rendue par next/og (satori), polices Plus Jakarta Sans statiques (lib/og/fonts, licence OFL).
+ * Design 1d (point 5), décision de Fallou — image d'aperçu de partage d'un événement publié (1 200 × 630, JPEG
+ * ≤ 300 Ko pour WhatsApp, qui réduit au-delà) : affiche entière à gauche,
+ * à droite le logo Bras levés, le titre, la date et l'heure (Dakar), le lieu et le prix d'appel en orange.
+ * Lot design 2c (idée A) : même famille que l'accueil — l'affiche, agrandie et floutée, couvre tout le fond sous le voile
+ * brun de la marque (#3B1A0C), plus dense à droite où est le texte (blanc sur ≥ 88 % de brun : contraste ≥ 12:1) ;
+ * sans affiche lisible, la couleur de l'affiche sous le même voile. Rendue par next/og (satori), polices Plus Jakarta Sans statiques (lib/og/fonts, licence OFL).
  * L'affiche n'est lue que dans le stockage public du projet (isProjectStorageImage), convertie en JPEG par sharp ; sans
  * affiche lisible, le logo prend sa place. Module serveur. La règle « événement publié seulement » est appliquée par la
  * route (app/api/events/[id]/apercu/route.ts) AVANT tout appel ici.
@@ -29,6 +32,8 @@ export interface SharePreviewData {
 }
 
 const POSTER_W = 440;
+/** Voile de marque de l'aperçu : brun #3B1A0C, 55 % derrière l'affiche, 88 % puis 95 % sous le texte. */
+const VEIL = 'linear-gradient(90deg, rgba(59,26,12,0.55) 0%, rgba(59,26,12,0.88) 44%, rgba(59,26,12,0.95) 100%)';
 const POSTER_H = 550;
 const POSTER_FETCH_TIMEOUT_MS = 5000;
 /** Colonne du texte : 1 200 - 2 × 40 (marges) - 440 (affiche) - 48 (écart). */
@@ -55,7 +60,7 @@ function loadLogo(): Promise<string> {
 }
 
 /** Affiche du stockage du projet en JPEG (data:), réduite pour tenir dans 440 × 550 en gardant sa forme ; null sinon. */
-interface PosterImage { src: string; width: number; height: number }
+interface PosterImage { src: string; width: number; height: number; backdrop: string }
 async function posterData(url: string | null, background: string): Promise<PosterImage | null> {
     if (!isProjectStorageImage(url)) return null;
     try {
@@ -64,13 +69,27 @@ async function posterData(url: string | null, background: string): Promise<Poste
             console.warn(`[aperçu] affiche illisible (${res.status}) : ${url}`);
             return null;
         }
-        const jpeg = await sharp(Buffer.from(await res.arrayBuffer()), { limitInputPixels: IMAGE_MAX_INPUT_PIXELS })
+        const input = Buffer.from(await res.arrayBuffer());
+        const jpeg = await sharp(input, { limitInputPixels: IMAGE_MAX_INPUT_PIXELS })
             .rotate()
             .resize({ width: POSTER_W, height: POSTER_H, fit: 'inside' })
             .flatten({ background })
             .jpeg({ quality: 82 })
             .toBuffer({ resolveWithObject: true });
-        return { src: `data:image/jpeg;base64,${jpeg.data.toString('base64')}`, width: jpeg.info.width, height: jpeg.info.height };
+        // Lot design 2c : fond = l'affiche couvrant 1 200 × 630, floutée (aucun détail ne gêne le texte), JPEG léger
+        const back = await sharp(input, { limitInputPixels: IMAGE_MAX_INPUT_PIXELS })
+            .rotate()
+            .resize({ width: SHARE_PREVIEW_WIDTH / 2, height: SHARE_PREVIEW_HEIGHT / 2, fit: 'cover' })
+            .flatten({ background })
+            .blur(14)
+            .jpeg({ quality: 70 })
+            .toBuffer();
+        return {
+            src: `data:image/jpeg;base64,${jpeg.data.toString('base64')}`,
+            width: jpeg.info.width,
+            height: jpeg.info.height,
+            backdrop: `data:image/jpeg;base64,${back.toString('base64')}`,
+        };
     } catch (err) {
         console.warn(`[aperçu] affiche non chargée : ${url} :`, err instanceof Error ? err.message : String(err));
         return null;
@@ -90,7 +109,7 @@ function shortTitle(title: string): string {
     return `${clean.slice(0, 107).replace(/\s+\S*$/, '')}…`;
 }
 
-/** PNG de l'aperçu. */
+/** JPEG de l'aperçu (1 200 × 630, ≤ 300 Ko : WhatsApp accepte sans réduire jusqu'à ce seuil). */
 export async function renderSharePreview(data: SharePreviewData): Promise<Buffer> {
     const color = posterColorOrFallback(data.posterColor);
     const [fonts, logo, poster] = await Promise.all([loadFonts(), loadLogo(), posterData(data.posterUrl, color)]);
@@ -99,11 +118,13 @@ export async function renderSharePreview(data: SharePreviewData): Promise<Buffer
 
     const tree = h('div', {
         style: {
-            display: 'flex', width: '100%', height: '100%', backgroundColor: color, color: '#ffffff',
+            display: 'flex', position: 'relative', width: '100%', height: '100%', backgroundColor: color, color: '#ffffff',
             fontFamily: 'Plus Jakarta Sans', padding: 40, gap: 48, alignItems: 'center',
-            backgroundImage: 'linear-gradient(90deg, rgba(0,0,0,0) 40%, rgba(0,0,0,0.35) 100%)',
         },
     },
+    // Lot design 2c : fond d'affiche floutée, puis voile brun de la marque (plus dense sous le texte)
+    poster ? h('img', { src: poster.backdrop, width: SHARE_PREVIEW_WIDTH, height: SHARE_PREVIEW_HEIGHT, style: { position: 'absolute', left: 0, top: 0 } }) : null,
+    h('div', { style: { display: 'flex', position: 'absolute', left: 0, top: 0, width: SHARE_PREVIEW_WIDTH, height: SHARE_PREVIEW_HEIGHT, backgroundImage: VEIL } }),
     // Colonne de l'affiche de taille fixe ; le cadre prend la forme de l'affiche (paysage ou portrait), centré
     h('div', { style: { display: 'flex', width: POSTER_W, height: POSTER_H, flexShrink: 0, alignItems: 'center', justifyContent: 'center' } },
         h('div', {
@@ -134,5 +155,13 @@ export async function renderSharePreview(data: SharePreviewData): Promise<Buffer
                 : h('div', { style: { display: 'flex', fontSize: 28, fontWeight: 700 } }, 'Billets sur Event Village'))));
 
     const res = new ImageResponse(tree, { width: SHARE_PREVIEW_WIDTH, height: SHARE_PREVIEW_HEIGHT, fonts });
-    return Buffer.from(await res.arrayBuffer());
+    const png = Buffer.from(await res.arrayBuffer());
+    // WhatsApp réduit les aperçus de plus de 300 Ko : le PNG de satori (photo floutée comprise) dépassait ce seuil
+    // (437 Ko mesurés). Conversion en JPEG aux mêmes dimensions, qualité dégressive jusqu'à tenir le seuil.
+    let jpeg = await sharp(png).jpeg({ quality: 82 }).toBuffer();
+    for (const quality of [70, 58, 46] as const) {
+        if (jpeg.length <= 300 * 1024) break;
+        jpeg = await sharp(png).jpeg({ quality }).toBuffer();
+    }
+    return jpeg;
 }
