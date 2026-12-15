@@ -1,0 +1,536 @@
+===== supabase_db_event-village =====
+	    END IF;
+	
+	    -- 1 bis. Lot 9 bis (R30, H1, B11) : paiement encaissé sans billet possible, ou en double du même panier
+	    --        (payments.metadata.duplicate_of), remboursé : le client est prévenu à la création, avant tout versement.
+	    -- Lot 10a : le remboursement d'une réservation de salle est annoncé par l'avis de la salle (annulation, délai
+	    -- dépassé, paiement arrivé trop tard), pas par le texte des billets
+	    -- Lot 11a : de même pour le remboursement d'une réservation de table
+	    IF TG_OP = 'INSERT' AND NEW.kind = 'REFUND' AND (v_user IS NOT NULL OR v_phone IS NOT NULL)
+	       -- Lot 12a : de même pour le remboursement d'une commande (avis de la commande)
+	       AND v_order_res IS NULL
+	       AND NOT EXISTS (SELECT 1 FROM public.payments hp WHERE hp.id = NEW.payment_id
+	                          AND hp.payment_target::text IN ('HALL_RESERVATION', 'TABLE_RESERVATION')) THEN
+	        SELECT p.amount, p.operator::text, NULLIF(p.metadata->>'duplicate_of', ''),
+	               NULLIF(p.metadata->>'duplicate_fee_withheld', '')::numeric
+	          INTO v_pay_amount, v_pay_operator, v_duplicate_of, v_withheld
+	          FROM public.payments p WHERE p.id = NEW.payment_id;
+	        PERFORM public.notif_enqueue(jsonb_strip_nulls(jsonb_build_object(
+	            'type', 'PAYMENT_REFUND_STARTED',
+	            'key', 'PAYMENT_REFUND_STARTED:' || NEW.id::text,
+	            'user_id', v_user,
+	            'phone', v_phone,
+	            'event_id', v_event,
+	            'data', v_event_data || jsonb_strip_nulls(jsonb_build_object(
+	                'cashout_id', NEW.id, 'payment_id', NEW.payment_id, 'amount', COALESCE(v_pay_amount, NEW.amount),
+	                'operator', COALESCE(NEW.operator::text, v_pay_operator), 'duplicate_of', v_duplicate_of,
+	                'withheld', CASE WHEN COALESCE(v_withheld, 0) > 0 THEN v_withheld END,
+	                'refund_amount', CASE WHEN COALESCE(v_withheld, 0) > 0 THEN NEW.amount END))
+	        )));
+	    END IF;
+	
+	    -- 2. Remboursement bloqué (motif posé alors qu'il attend l'envoi)
+	    IF v_refund AND v_blocked_new THEN
+	        PERFORM public.notif_enqueue_admins(jsonb_build_object(
+	            'type', 'ADMIN_REFUND_TO_RETRY',
+	            'ref', NEW.id::text || ':' || NEW.attempt_count::text || ':BLOQUE',
+	            'event_id', v_event,
+	            'data', jsonb_build_object('cashout_id', NEW.id, 'amount', NEW.amount, 'cashout_status', 'BLOQUE',
+	                                       'blocked_reason', NEW.blocked_reason, 'kind', NEW.kind)
+	        ));
+	        INSERT INTO public.admin_signals (kind, ref_id) VALUES ('REFUND_TO_RETRY', NEW.id) ON CONFLICT DO NOTHING;
+	        IF NEW.kind = 'EVENT_CANCELLATION_REFUND' AND v_partner_user IS NOT NULL THEN
+	            PERFORM public.notif_enqueue(jsonb_build_object(
+	                'type', 'CANCEL_REFUNDS_BLOCKED',
+	                'key', 'CANCEL_REFUNDS_BLOCKED:' || v_event::text || ':' || v_day,
+	                'user_id', v_partner_user,
+	                'event_id', v_event,
+	                'data', v_event_data
+	            ));
+	        END IF;
+	        -- Lot 9 bis (B11) : le bénéficiaire est prévenu du retard, sauf pour une opération simulée (jamais versée)
+	        IF NEW.blocked_reason <> 'SIMULATED' THEN
+	            v_refund_delayed := true;
+	        END IF;
+	    END IF;
+	
+	    -- 2 bis. Lot 9 bis (R10, B5) : retrait bloqué (solde, limites du compte, nom manquant)
+	    IF NOT v_refund AND v_blocked_new AND NEW.blocked_reason <> 'SIMULATED' THEN
+	        PERFORM public.notif_enqueue_admins(jsonb_build_object(
+	            'type', 'ADMIN_CASHOUT_TO_RESUME',
+	            'ref', NEW.id::text || ':' || NEW.attempt_count::text || ':BLOQUE',
+	            'data', jsonb_build_object('cashout_id', NEW.id, 'amount', NEW.amount, 'kind', NEW.kind,
+	                                       'cause', 'BLOCKED', 'blocked_reason', NEW.blocked_reason)
+	        ));
+	        INSERT INTO public.admin_signals (kind, ref_id) VALUES ('REFUND_TO_RETRY', NEW.id) ON CONFLICT DO NOTHING;
+	        v_withdrawal_delayed := true;
+	    END IF;
+	
+	    -- 2 ter. Lot 9 bis (R1, B1) : versement en retard de plus de 30 minutes, tous types
+	    IF v_delay_new THEN
+	        PERFORM public.notif_enqueue_admins(jsonb_build_object(
+	            'type', 'ADMIN_CASHOUT_TO_RESUME',
+	            'ref', NEW.id::text || ':' || NEW.attempt_count::text || ':RETARD',
+	            'event_id', v_event,
+	            'data', jsonb_build_object('cashout_id', NEW.id, 'amount', NEW.amount, 'kind', NEW.kind, 'cause', 'DELAYED')
+	        ));
+	        IF v_refund THEN
+	            v_refund_delayed := true;
+	        ELSE
+	            v_withdrawal_delayed := true;
+	        END IF;
+	    END IF;
+	
+	    -- 3. Statut final ou incertain (mise à jour seulement)
+	    IF v_status_new AND TG_OP = 'UPDATE' THEN
+	        IF NEW.status = 'CONFIRME' THEN
+	            IF v_refund THEN
+	                IF v_user IS NOT NULL OR v_phone IS NOT NULL THEN
+	                    -- Lot 10b : remboursement d'une réservation de salle, avis de la salle ; sinon, avis inchangé
+	                    IF v_hall_res IS NOT NULL THEN
+	                        PERFORM public.notif_enqueue(jsonb_strip_nulls(jsonb_build_object(
+	                            'type', 'HALL_REFUND_PAID',
+	                            'key', 'HALL_REFUND_PAID:' || NEW.id::text,
+	                            'user_id', v_user,
+	                            'phone', v_phone,
+	                            'data', COALESCE(public.hall_notif_data(v_hall_res), '{}'::jsonb) || v_money
+	                        )));
+	                    -- Lot 11b : remboursement d'une réservation de table, avis de la table
+	                    ELSIF v_table_res IS NOT NULL THEN
+	                        PERFORM public.notif_enqueue(jsonb_strip_nulls(jsonb_build_object(
+	                            'type', 'TABLE_REFUND_PAID',
+	                            'key', 'TABLE_REFUND_PAID:' || NEW.id::text,
+	                            'user_id', v_user,
+	                            'phone', v_phone,
+	                            'data', COALESCE(public.table_notif_data(v_table_res), '{}'::jsonb) || v_money
+	                        )));
+	                    -- Lot 12a : remboursement d'une commande versé, avis de la commande (étape « remboursée »)
+	                    ELSIF v_order_res IS NOT NULL THEN
+	                        PERFORM public.notif_enqueue(jsonb_strip_nulls(jsonb_build_object(
+	                            'type', 'ORDER_REFUND_PAID',
+	                            'key', 'ORDER_REFUND_PAID:' || NEW.id::text,
+	                            'user_id', v_user,
+	                            'phone', v_phone,
+	                            'data', COALESCE(public.order_notif_data(v_order_res), '{}'::jsonb) || jsonb_build_object('recipient_role', 'CLIENT') || v_money
+	                        )));
+	                    ELSE
+	                    PERFORM public.notif_enqueue(jsonb_strip_nulls(jsonb_build_object(
+	                        'type', 'REFUND_PAID',
+	                        'key', 'REFUND_PAID:' || NEW.id::text,
+	                        'user_id', v_user,
+	                        'phone', v_phone,
+	                        'event_id', v_event,
+	                        'data', v_event_data || v_money
+	                    )));
+	                    END IF;
+	                END IF;
+	                IF NEW.kind = 'EVENT_CANCELLATION_REFUND' AND v_event IS NOT NULL AND v_partner_user IS NOT NULL THEN
+	                    -- Verrou par événement : deux confirmations concurrentes se voient (lecture après le verrou).
+	                    PERFORM pg_advisory_xact_lock(hashtextextended('notif-cancel-refunds:' || v_event::text, 0));
+	                    IF NOT EXISTS (
+	                        SELECT 1 FROM public.cashouts c JOIN public.payments p ON p.id = c.payment_id
+	                         WHERE p.event_id = v_event AND c.kind = 'EVENT_CANCELLATION_REFUND'
+	                           AND c.id <> NEW.id AND c.status <> 'CONFIRME'
+	                    ) THEN
+	                        PERFORM public.notif_enqueue(jsonb_build_object(
+	                            'type', 'CANCEL_REFUNDS_DONE',
+	                            'key', 'CANCEL_REFUNDS_DONE:' || v_event::text,
+	                            'user_id', v_partner_user,
+	                            'event_id', v_event,
+	                            'data', v_event_data
+	                        ));
+	                    END IF;
+	                END IF;
+	            ELSIF v_user IS NOT NULL OR v_phone IS NOT NULL THEN
+	                PERFORM public.notif_enqueue(jsonb_strip_nulls(jsonb_build_object(
+	                    'type', 'WITHDRAWAL_PAID',
+	                    'key', 'WITHDRAWAL_PAID:' || NEW.id::text,
+	                    'user_id', v_user,
+	                    'phone', v_phone,
+	                    'data', v_money
+	                )));
+	            END IF;
+	
+	        ELSIF NEW.status = 'ECHOUE' THEN
+	            IF v_refund THEN
+	                PERFORM public.notif_enqueue_admins(jsonb_build_object(
+	                    'type', 'ADMIN_REFUND_TO_RETRY',
+	                    'ref', NEW.id::text || ':' || NEW.attempt_count::text || ':ECHOUE',
+	                    'event_id', v_event,
+	                    'data', jsonb_build_object('cashout_id', NEW.id, 'amount', NEW.amount, 'cashout_status', 'ECHOUE', 'kind', NEW.kind)
+	                ));
+	                INSERT INTO public.admin_signals (kind, ref_id) VALUES ('REFUND_TO_RETRY', NEW.id) ON CONFLICT DO NOTHING;
+	                IF NEW.kind = 'EVENT_CANCELLATION_REFUND' AND v_partner_user IS NOT NULL THEN
+	                    PERFORM public.notif_enqueue(jsonb_build_object(
+	                        'type', 'CANCEL_REFUNDS_BLOCKED',
+	                        'key', 'CANCEL_REFUNDS_BLOCKED:' || v_event::text || ':' || v_day,
+	                        'user_id', v_partner_user,
+	                        'event_id', v_event,
+	                        'data', v_event_data
+	                    ));
+	                END IF;
+	                v_refund_delayed := true;
+	            ELSE
+	                -- Finition 4 (point 5) : « constaté non versé » (provider_status NON_VERSE) n'est pas un refus de l'opérateur
+	                IF v_user IS NOT NULL OR v_phone IS NOT NULL THEN
+	                    PERFORM public.notif_enqueue(jsonb_strip_nulls(jsonb_build_object(
+	                        'type', 'WITHDRAWAL_REJECTED',
+	                        'key', 'WITHDRAWAL_REJECTED:' || NEW.id::text,
+	                        'user_id', v_user,
+	                        'phone', v_phone,
+	                        'data', v_money || jsonb_build_object('not_paid', v_not_paid, 'blocked_reason', NEW.blocked_reason)
+	                    )));
+	                END IF;
+	                PERFORM public.notif_enqueue_admins(jsonb_build_object(
+	                    'type', 'ADMIN_WITHDRAWAL_REJECTED',
+	                    'ref', NEW.id::text,
+	                    'data', jsonb_build_object('cashout_id', NEW.id, 'amount', NEW.amount, 'not_paid', v_not_paid)
+	                ));
+	            END IF;
+	
+	        ELSIF NEW.status = 'INCERTAIN' THEN
+	            IF NOT v_refund AND (v_user IS NOT NULL OR v_phone IS NOT NULL) THEN
+	                PERFORM public.notif_enqueue(jsonb_strip_nulls(jsonb_build_object(
+	                    'type', 'WITHDRAWAL_UNCERTAIN',
+	                    'key', 'WITHDRAWAL_UNCERTAIN:' || NEW.id::text || ':' || NEW.attempt_count::text,
+	                    'user_id', v_user,
+	                    'phone', v_phone,
+	                    'data', v_money
+	                )));
+	            END IF;
+	            PERFORM public.notif_enqueue_admins(jsonb_build_object(
+	                'type', 'ADMIN_CASHOUT_UNCERTAIN',
+	                'ref', NEW.id::text || ':' || NEW.attempt_count::text,
+	                'event_id', v_event,
+	                'data', jsonb_build_object('cashout_id', NEW.id, 'amount', NEW.amount, 'kind', NEW.kind)
+	            ));
+	            INSERT INTO public.admin_signals (kind, ref_id) VALUES ('CASHOUT_UNCERTAIN', NEW.id) ON CONFLICT DO NOTHING;
+	            IF v_refund THEN
+	                v_refund_delayed := true;
+	            END IF;
+	        END IF;
+	    END IF;
+	
+	    -- 4. Lot 9 bis (B11, N1, N2) : avis de retard au bénéficiaire, un seul par versement (clé par versement)
+	    IF v_refund_delayed AND (v_user IS NOT NULL OR v_phone IS NOT NULL) THEN
+	        PERFORM public.notif_enqueue(jsonb_strip_nulls(jsonb_build_object(
+	            'type', 'REFUND_DELAYED',
+	            'key', 'REFUND_DELAYED:' || NEW.id::text,
+	            'user_id', v_user,
+	            'phone', v_phone,
+	            'event_id', v_event,
+	            'data', v_event_data || v_money
+	        )));
+	    END IF;
+	    IF v_withdrawal_delayed AND (v_user IS NOT NULL OR v_phone IS NOT NULL) THEN
+	        PERFORM public.notif_enqueue(jsonb_strip_nulls(jsonb_build_object(
+	            'type', 'WITHDRAWAL_DELAYED',
+	            'key', 'WITHDRAWAL_DELAYED:' || NEW.id::text,
+	            'user_id', v_user,
+	            'phone', v_phone,
+	            'data', v_money
+	        )));
+	    END IF;
+	
+	    RETURN NEW;
+	END;
+	$$
+172.18.0.1 2026-12-14 23:59:52.845 UTC [225] postgres@postgres LOG:  execute <unnamed>: -- 5. Signalements : « Refusé » partout (§3, glossaire).
+	CREATE OR REPLACE FUNCTION public.content_report_handle(p_actor uuid, p_report uuid, p_status text, p_note text)
+	RETURNS jsonb
+	LANGUAGE plpgsql
+	VOLATILE
+	SECURITY DEFINER
+	SET search_path = public
+	AS $$
+	DECLARE
+	    r record;
+	    v_note text := NULLIF(left(btrim(regexp_replace(COALESCE(p_note, ''), '[[:cntrl:]]', ' ', 'g')), 500), '');
+	BEGIN
+	    SELECT * INTO r FROM public.content_reports WHERE id = p_report FOR UPDATE;
+	    IF NOT FOUND THEN
+	        RETURN jsonb_build_object('ok', false, 'code', 'REPORT_NOT_FOUND', 'message', 'Signalement introuvable.');
+	    END IF;
+	    IF NOT public.content_report_can_handle(p_actor, r.target_type) THEN
+	        RETURN jsonb_build_object('ok', false, 'code', 'FORBIDDEN', 'message', 'Vous n’avez pas le droit de traiter ce signalement.');
+	    END IF;
+	    IF upper(COALESCE(p_status, '')) NOT IN ('TRAITE', 'REJETE') THEN
+	        RETURN jsonb_build_object('ok', false, 'code', 'INVALID_STATUS', 'message', 'Choisissez « Traité » ou « Refusé ».');
+	    END IF;
+	    IF r.status <> 'NOUVEAU' THEN
+	        RETURN jsonb_build_object('ok', false, 'code', 'ALREADY_HANDLED', 'message', 'Ce signalement a déjà été traité.');
+	    END IF;
+	    IF v_note IS NULL OR char_length(v_note) < 5 THEN
+	        RETURN jsonb_build_object('ok', false, 'code', 'NOTE_REQUIRED', 'message', 'Indiquez en quelques mots la suite donnée.');
+	    END IF;
+	    UPDATE public.content_reports
+	       SET status = upper(p_status), handled_by = p_actor, handled_at = now(), handled_note = v_note
+	     WHERE id = p_report;
+	    INSERT INTO public.audit_logs (user_id, user_role, action, object_type, object_id, new_value)
+	    VALUES (p_actor, 'ADMIN', 'CONTENT_REPORT_HANDLED', 'content_reports', p_report,
+	            jsonb_build_object('status', upper(p_status), 'target_type', r.target_type, 'target_id', r.target_id));
+	    RETURN jsonb_build_object('ok', true, 'id', p_report, 'status', upper(p_status));
+	END;
+	$$
+172.18.0.1 2026-12-14 23:59:52.845 UTC [225] postgres@postgres LOG:  execute <unnamed>: -- 6. Garde d'abonnement : le message de refus dit « publier de nouveaux événements et produits » (§2 point 15).
+	CREATE OR REPLACE FUNCTION private.subscription_offer_guard(p_partner uuid)
+	RETURNS void
+	LANGUAGE plpgsql
+	STABLE
+	SECURITY DEFINER
+	SET search_path = public
+	AS $$
+	BEGIN
+	    IF p_partner IS NOT NULL AND private.subscription_blocked(p_partner) THEN
+	        RAISE EXCEPTION USING ERRCODE = 'SB001',
+	            MESSAGE = 'Votre offre Event Village est arrivée à son terme : renouvelez-la depuis « Mon abonnement » pour publier de nouveaux événements et produits. Vos ventes en cours continuent.';
+	    END IF;
+	END;
+	$$
+172.18.0.1 2026-12-14 23:59:52.849 UTC [225] postgres@postgres ERROR:  relation "supabase_migrations.seed_files" does not exist at character 24
+172.18.0.1 2026-12-14 23:59:52.849 UTC [225] postgres@postgres STATEMENT:  SELECT path, hash FROM supabase_migrations.seed_files
+172.18.0.1 2026-12-14 23:59:52.852 UTC [225] postgres@postgres LOG:  statement: CREATE SCHEMA IF NOT EXISTS supabase_migrations
+172.18.0.1 2026-12-14 23:59:52.852 UTC [225] postgres@postgres LOG:  statement: CREATE TABLE IF NOT EXISTS supabase_migrations.seed_files (path text NOT NULL PRIMARY KEY, hash text NOT NULL)
+172.18.0.7 2026-12-15 00:01:33.568 UTC [382] authenticator@postgres ERROR:  {"code":"SESSION_FERMEE","message":"Votre session est fermée. Reconnectez-vous.","details":null,"hint":null}
+172.18.0.7 2026-12-15 00:01:33.568 UTC [382] authenticator@postgres DETAIL:  {"status":401,"headers":{"WWW-Authenticate":"Bearer error=\"invalid_token\""}}
+172.18.0.7 2026-12-15 00:01:33.568 UTC [382] authenticator@postgres CONTEXT:  PL/pgSQL function securite.db_pre_request() line 29 at RAISE
+172.18.0.7 2026-12-15 00:01:33.568 UTC [382] authenticator@postgres STATEMENT:  select "securite"."db_pre_request"()
+172.18.0.7 2026-12-15 00:01:33.869 UTC [382] authenticator@postgres ERROR:  {"code":"SESSION_FERMEE","message":"Votre session est fermée. Reconnectez-vous.","details":null,"hint":null}
+172.18.0.7 2026-12-15 00:01:33.869 UTC [382] authenticator@postgres DETAIL:  {"status":401,"headers":{"WWW-Authenticate":"Bearer error=\"invalid_token\""}}
+172.18.0.7 2026-12-15 00:01:33.869 UTC [382] authenticator@postgres CONTEXT:  PL/pgSQL function securite.db_pre_request() line 29 at RAISE
+172.18.0.7 2026-12-15 00:01:33.869 UTC [382] authenticator@postgres STATEMENT:  select "securite"."db_pre_request"()
+===== supabase_auth_event-village =====
+{"level":"info","msg":"Go runtime metrics collection started","time":"2026-12-14T23:59:31Z"}
+{"component":"pop","level":"info","msg":"Migrations already up to date, nothing to apply","time":"2026-12-14T23:59:31Z"}
+{"args":[0.021994702],"component":"pop","level":"info","msg":"%.4f seconds","time":"2026-12-14T23:59:31Z"}
+{"count":0,"level":"info","msg":"GoTrue migrations applied successfully","time":"2026-12-14T23:59:31Z"}
+{"component":"api","level":"warning","msg":"DEPRECATION NOTICE: GOTRUE_JWT_ADMIN_GROUP_NAME not supported by Supabase's GoTrue, will be removed soon","time":"2026-12-14T23:59:31Z"}
+{"component":"api","level":"warning","msg":"DEPRECATION NOTICE: GOTRUE_JWT_DEFAULT_GROUP_NAME not supported by Supabase's GoTrue, will be removed soon","time":"2026-12-14T23:59:31Z"}
+{"level":"info","msg":"GoTrue API started on: 0.0.0.0:9999","time":"2026-12-14T23:59:31Z","version":"v2.198.0"}
+{"component":"apiworker","level":"info","msg":"apiworker: index worker started","time":"2026-12-14T23:59:31Z","worker_type":"apiworker_index_worker"}
+{"component":"apiworker","level":"info","msg":"apiworker: config notifier started","time":"2026-12-14T23:59:31Z","worker_type":"apiworker_config_notifier"}
+{"component":"apiworker","level":"info","msg":"apiworker: db worker started","time":"2026-12-14T23:59:31Z","worker_type":"apiworker_db_worker"}
+{"component":"apiworker","level":"info","msg":"apiworker: template cache worker started","time":"2026-12-14T23:59:31Z","worker_type":"apiworker_template_cache"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"invite","msg":"mailer: reloaded template type: invite","time":"2026-12-14T23:59:31Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"confirmation","msg":"mailer: reloaded template type: confirmation","time":"2026-12-14T23:59:31Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"recovery","msg":"mailer: reloaded template type: recovery","time":"2026-12-14T23:59:31Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"phone_changed_notification","msg":"mailer: reloaded template type: phone_changed_notification","time":"2026-12-14T23:59:31Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"reauthentication","msg":"mailer: reloaded template type: reauthentication","time":"2026-12-14T23:59:31Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"identity_linked_notification","msg":"mailer: reloaded template type: identity_linked_notification","time":"2026-12-14T23:59:31Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"email_change","msg":"mailer: reloaded template type: email_change","time":"2026-12-14T23:59:31Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"identity_unlinked_notification","msg":"mailer: reloaded template type: identity_unlinked_notification","time":"2026-12-14T23:59:31Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"magic_link","msg":"mailer: reloaded template type: magic_link","time":"2026-12-14T23:59:31Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"password_changed_notification","msg":"mailer: reloaded template type: password_changed_notification","time":"2026-12-14T23:59:31Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"mfa_factor_enrolled_notification","msg":"mailer: reloaded template type: mfa_factor_enrolled_notification","time":"2026-12-14T23:59:31Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"email_changed_notification","msg":"mailer: reloaded template type: email_changed_notification","time":"2026-12-14T23:59:31Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"mfa_factor_unenrolled_notification","msg":"mailer: reloaded template type: mfa_factor_unenrolled_notification","time":"2026-12-14T23:59:31Z"}
+{"component":"apiworker","config_conn_max_idle_time":"0s","config_conn_max_lifetime":"0s","config_conn_percentage":0,"config_max_idle_pool_size":10,"config_max_pool_size":10,"level":"info","limit_conn_max_idle_time":"0s","limit_conn_max_lifetime":"0s","limit_max_idle_conns":10,"limit_max_open_conns":10,"limit_strategy":"fixed","msg":"applying connection limits to db using the \"fixed\" strategy","server_max_conns":100,"time":"2026-12-14T23:59:31Z","worker_type":"apiworker_db_worker"}
+{"level":"info","msg":"received graceful shutdown signal","time":"2026-12-14T23:59:38Z"}
+{"component":"apiworker","level":"info","msg":"apiworker: template cache worker exited","time":"2026-12-14T23:59:38Z","worker_type":"apiworker_template_cache"}
+{"component":"apiworker","level":"info","msg":"apiworker: db worker exited","time":"2026-12-14T23:59:38Z","worker_type":"apiworker_db_worker"}
+{"component":"apiworker","level":"info","msg":"apiworker: index worker exited","time":"2026-12-14T23:59:38Z","worker_type":"apiworker_index_worker"}
+{"component":"api","level":"info","msg":"http server closed","time":"2026-12-14T23:59:38Z"}
+{"component":"apiworker","level":"info","msg":"apiworker: config notifier exited","time":"2026-12-14T23:59:38Z","worker_type":"apiworker_config_notifier"}
+{"component":"apiworker","level":"info","msg":"background apiworker is exiting","time":"2026-12-14T23:59:38Z"}
+{"level":"info","msg":"Go runtime metrics collection started","time":"2026-12-14T23:59:53Z"}
+{"component":"pop","level":"info","msg":"Migrations already up to date, nothing to apply","time":"2026-12-14T23:59:53Z"}
+{"args":[0.023759746],"component":"pop","level":"info","msg":"%.4f seconds","time":"2026-12-14T23:59:53Z"}
+{"count":0,"level":"info","msg":"GoTrue migrations applied successfully","time":"2026-12-14T23:59:53Z"}
+{"component":"api","level":"warning","msg":"DEPRECATION NOTICE: GOTRUE_JWT_ADMIN_GROUP_NAME not supported by Supabase's GoTrue, will be removed soon","time":"2026-12-14T23:59:53Z"}
+{"component":"api","level":"warning","msg":"DEPRECATION NOTICE: GOTRUE_JWT_DEFAULT_GROUP_NAME not supported by Supabase's GoTrue, will be removed soon","time":"2026-12-14T23:59:53Z"}
+{"level":"info","msg":"GoTrue API started on: 0.0.0.0:9999","time":"2026-12-14T23:59:53Z","version":"v2.198.0"}
+{"component":"apiworker","level":"info","msg":"apiworker: template cache worker started","time":"2026-12-14T23:59:53Z","worker_type":"apiworker_template_cache"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"mfa_factor_unenrolled_notification","msg":"mailer: reloaded template type: mfa_factor_unenrolled_notification","time":"2026-12-14T23:59:53Z"}
+{"component":"apiworker","level":"info","msg":"apiworker: config notifier started","time":"2026-12-14T23:59:53Z","worker_type":"apiworker_config_notifier"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"reauthentication","msg":"mailer: reloaded template type: reauthentication","time":"2026-12-14T23:59:53Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"password_changed_notification","msg":"mailer: reloaded template type: password_changed_notification","time":"2026-12-14T23:59:53Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"email_changed_notification","msg":"mailer: reloaded template type: email_changed_notification","time":"2026-12-14T23:59:53Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"invite","msg":"mailer: reloaded template type: invite","time":"2026-12-14T23:59:53Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"confirmation","msg":"mailer: reloaded template type: confirmation","time":"2026-12-14T23:59:53Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"recovery","msg":"mailer: reloaded template type: recovery","time":"2026-12-14T23:59:53Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"email_change","msg":"mailer: reloaded template type: email_change","time":"2026-12-14T23:59:53Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"magic_link","msg":"mailer: reloaded template type: magic_link","time":"2026-12-14T23:59:53Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"identity_unlinked_notification","msg":"mailer: reloaded template type: identity_unlinked_notification","time":"2026-12-14T23:59:53Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"identity_linked_notification","msg":"mailer: reloaded template type: identity_linked_notification","time":"2026-12-14T23:59:53Z"}
+{"component":"apiworker","level":"info","msg":"apiworker: db worker started","time":"2026-12-14T23:59:53Z","worker_type":"apiworker_db_worker"}
+{"component":"apiworker","level":"info","msg":"apiworker: index worker started","time":"2026-12-14T23:59:53Z","worker_type":"apiworker_index_worker"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"mfa_factor_enrolled_notification","msg":"mailer: reloaded template type: mfa_factor_enrolled_notification","time":"2026-12-14T23:59:53Z"}
+{"event":"templatemailer_reloader_template_update","level":"info","mail_type":"phone_changed_notification","msg":"mailer: reloaded template type: phone_changed_notification","time":"2026-12-14T23:59:53Z"}
+{"component":"apiworker","config_conn_max_idle_time":"0s","config_conn_max_lifetime":"0s","config_conn_percentage":0,"config_max_idle_pool_size":10,"config_max_pool_size":10,"level":"info","limit_conn_max_idle_time":"0s","limit_conn_max_lifetime":"0s","limit_max_idle_conns":10,"limit_max_open_conns":10,"limit_strategy":"fixed","msg":"applying connection limits to db using the \"fixed\" strategy","server_max_conns":100,"time":"2026-12-14T23:59:53Z","worker_type":"apiworker_db_worker"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-14T23:59:59Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":4937064,"level":"info","method":"GET","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"23ec2837-ae5b-4d61-9946-cdcde078f18c","status":200,"time":"2026-12-14T23:59:59Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-14T23:59:59Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"audit_log_id":"9260d14a-4b4e-4433-958d-08825ec66e5c","created_at":"2026-12-14T23:59:59.828320257Z","ip_address":"","log_type":"team","request_id":"a6fe1a3e-e880-4df5-8428-01852f1e4dd9","traits":{"provider":"email","user_email":"client@test.eventvillage.local","user_id":"838446c6-96ab-4566-8550-43d7ff44af69","user_phone":"221700000001"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-14T23:59:59Z"}
+{"auth_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"log_type":"team","traits":{"provider":"email","user_email":"client@test.eventvillage.local","user_id":"838446c6-96ab-4566-8550-43d7ff44af69","user_phone":"221700000001"}},"component":"api","duration":94640772,"level":"info","method":"POST","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"a6fe1a3e-e880-4df5-8428-01852f1e4dd9","status":200,"time":"2026-12-14T23:59:59Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-14T23:59:59Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1288368,"level":"info","method":"GET","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"fa261ce9-f537-405d-b364-20dc0789cd31","status":200,"time":"2026-12-14T23:59:59Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-14T23:59:59Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"audit_log_id":"1a2f9a75-013f-43d7-b9f2-806dce43b2aa","created_at":"2026-12-14T23:59:59.951786148Z","ip_address":"","log_type":"team","request_id":"68396f10-6a09-4e2e-9401-b89b00ea0c49","traits":{"provider":"email","user_email":"client-bis@test.eventvillage.local","user_id":"81fe0cad-986e-4c83-aa70-318392d41b25","user_phone":"221700000002"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-14T23:59:59Z"}
+{"auth_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"log_type":"team","traits":{"provider":"email","user_email":"client-bis@test.eventvillage.local","user_id":"81fe0cad-986e-4c83-aa70-318392d41b25","user_phone":"221700000002"}},"component":"api","duration":89901179,"level":"info","method":"POST","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"68396f10-6a09-4e2e-9401-b89b00ea0c49","status":200,"time":"2026-12-14T23:59:59Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-14T23:59:59Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1295580,"level":"info","method":"GET","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"feb5404b-1b2f-4cef-bbcd-3f330e3a1f05","status":200,"time":"2026-12-14T23:59:59Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-14T23:59:59Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"audit_log_id":"69bd6243-cd07-4dde-b9b8-7f09dcd3a2ac","created_at":"2026-12-15T00:00:00.057066807Z","ip_address":"","log_type":"team","request_id":"1a0ba279-a51e-49bf-91b3-b36e85c3ace6","traits":{"provider":"email","user_email":"partner-a@test.eventvillage.local","user_id":"640ca913-7332-4cc3-8fb0-0faaf440b181","user_phone":"221700000003"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:00:00Z"}
+{"auth_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"log_type":"team","traits":{"provider":"email","user_email":"partner-a@test.eventvillage.local","user_id":"640ca913-7332-4cc3-8fb0-0faaf440b181","user_phone":"221700000003"}},"component":"api","duration":80180068,"level":"info","method":"POST","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"1a0ba279-a51e-49bf-91b3-b36e85c3ace6","status":200,"time":"2026-12-15T00:00:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:00:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1586567,"level":"info","method":"GET","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"dd645d34-5e97-45e9-be07-d0dde60a5684","status":200,"time":"2026-12-15T00:00:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:00:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"audit_log_id":"6bff15d3-914e-4639-96df-3e17cf4b8ce9","created_at":"2026-12-15T00:00:00.166139016Z","ip_address":"","log_type":"team","request_id":"7c30e263-9bcf-49b6-82a2-e2725ed92c4e","traits":{"provider":"email","user_email":"partner-b@test.eventvillage.local","user_id":"6d404556-470f-4be6-a236-6e1368aa88a7","user_phone":"221700000004"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:00:00Z"}
+{"auth_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"log_type":"team","traits":{"provider":"email","user_email":"partner-b@test.eventvillage.local","user_id":"6d404556-470f-4be6-a236-6e1368aa88a7","user_phone":"221700000004"}},"component":"api","duration":85323921,"level":"info","method":"POST","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"7c30e263-9bcf-49b6-82a2-e2725ed92c4e","status":200,"time":"2026-12-15T00:00:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:00:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1203186,"level":"info","method":"GET","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"9f528221-219b-4a39-9adb-442fe9d823b9","status":200,"time":"2026-12-15T00:00:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:00:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"audit_log_id":"4afed320-8a78-475b-ba47-674582a7f8fc","created_at":"2026-12-15T00:00:00.264032198Z","ip_address":"","log_type":"team","request_id":"d7619a94-2f01-44fc-abaa-d03f47b82954","traits":{"provider":"email","user_email":"controller-a@test.eventvillage.local","user_id":"cc507963-1397-487d-9f93-ecf92ae5b49d","user_phone":"221700000005"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:00:00Z"}
+{"auth_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"log_type":"team","traits":{"provider":"email","user_email":"controller-a@test.eventvillage.local","user_id":"cc507963-1397-487d-9f93-ecf92ae5b49d","user_phone":"221700000005"}},"component":"api","duration":78709451,"level":"info","method":"POST","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"d7619a94-2f01-44fc-abaa-d03f47b82954","status":200,"time":"2026-12-15T00:00:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:00:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1453360,"level":"info","method":"GET","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"6747257f-c8c5-419d-8d3d-989381aa3bbf","status":200,"time":"2026-12-15T00:00:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:00:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"audit_log_id":"d8283c17-6406-4483-9662-dc887a2294fd","created_at":"2026-12-15T00:00:00.361790715Z","ip_address":"","log_type":"team","request_id":"051b079b-f059-46f9-be40-079e6d17745b","traits":{"provider":"email","user_email":"admin@test.eventvillage.local","user_id":"4504c22b-4de2-4dd7-90d6-d4111a5a3ce9","user_phone":"221700000006"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:00:00Z"}
+{"auth_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"log_type":"team","traits":{"provider":"email","user_email":"admin@test.eventvillage.local","user_id":"4504c22b-4de2-4dd7-90d6-d4111a5a3ce9","user_phone":"221700000006"}},"component":"api","duration":78283457,"level":"info","method":"POST","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"051b079b-f059-46f9-be40-079e6d17745b","status":200,"time":"2026-12-15T00:00:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:00:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2264499,"level":"info","method":"GET","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"68d4bf25-c49a-447c-9d5e-e2c52cef8aa5","status":200,"time":"2026-12-15T00:00:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:00:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"audit_log_id":"5c2a811c-6a9e-44d8-b9e1-9a5c59e2e8f2","created_at":"2026-12-15T00:00:00.481948239Z","ip_address":"","log_type":"team","request_id":"410d5754-3d5c-455a-8145-ea97b37d7710","traits":{"provider":"email","user_email":"superadmin@test.eventvillage.local","user_id":"7e1f8a9c-8bd2-4049-8824-a3185eddd054","user_phone":"221700000007"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:00:00Z"}
+{"auth_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"log_type":"team","traits":{"provider":"email","user_email":"superadmin@test.eventvillage.local","user_id":"7e1f8a9c-8bd2-4049-8824-a3185eddd054","user_phone":"221700000007"}},"component":"api","duration":92336762,"level":"info","method":"POST","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"410d5754-3d5c-455a-8145-ea97b37d7710","status":200,"time":"2026-12-15T00:00:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:00:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1670252,"level":"info","method":"GET","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"25ee6606-198e-406f-bf49-022bfdaeb22e","status":200,"time":"2026-12-15T00:00:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:00:00Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"audit_log_id":"273d2e30-e1c2-422d-bfb0-de8552a628b9","created_at":"2026-12-15T00:00:00.580917037Z","ip_address":"","log_type":"team","request_id":"cf1e8347-98c7-4d2b-addb-49d79a06b676","traits":{"provider":"email","user_email":"suspendu@test.eventvillage.local","user_id":"664f0d0e-1b84-4263-8a36-258b0fc41ec3","user_phone":"221700000008"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:00:00Z"}
+{"auth_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"log_type":"team","traits":{"provider":"email","user_email":"suspendu@test.eventvillage.local","user_id":"664f0d0e-1b84-4263-8a36-258b0fc41ec3","user_phone":"221700000008"}},"component":"api","duration":78044148,"level":"info","method":"POST","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"cf1e8347-98c7-4d2b-addb-49d79a06b676","status":200,"time":"2026-12-15T00:00:00Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:32Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"audit_log_id":"2a9b55f9-b4c8-424a-bae9-a1e0ee15043d","created_at":"2026-12-15T00:01:32.879179004Z","ip_address":"","log_type":"team","request_id":"947b9f37-7ae1-403f-803f-0d51315a1dd3","traits":{"provider":"email","user_email":"parcours-cvf2b6-partout-billets-2caf478094@test.eventvillage.local","user_id":"ac8e5c41-7453-4329-b52c-cfbb0cb90700","user_phone":"221763092487"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:32Z"}
+{"auth_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"log_type":"team","traits":{"provider":"email","user_email":"parcours-cvf2b6-partout-billets-2caf478094@test.eventvillage.local","user_id":"ac8e5c41-7453-4329-b52c-cfbb0cb90700","user_phone":"221763092487"}},"component":"api","duration":77386383,"level":"info","method":"POST","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"947b9f37-7ae1-403f-803f-0d51315a1dd3","status":200,"time":"2026-12-15T00:01:32Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:32Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"login","actor_id":"ac8e5c41-7453-4329-b52c-cfbb0cb90700","actor_username":"221763092487","actor_via_sso":false,"audit_log_id":"4bd16cd8-ff5a-4a1f-9959-a7b45e6e8981","created_at":"2026-12-15T00:01:33.010315101Z","ip_address":"","log_type":"account","request_id":"c7c7bf4f-0c0b-4887-b4a9-1ce85ee9c451","traits":{"provider":"email"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:33Z"}
+{"action":"login","instance_id":"00000000-0000-0000-0000-000000000000","level":"info","login_method":"password","metering":true,"msg":"Login","provider":"email","time":"2026-12-15T00:01:33Z","user_id":"ac8e5c41-7453-4329-b52c-cfbb0cb90700"}
+{"auth_event":{"action":"login","actor_id":"ac8e5c41-7453-4329-b52c-cfbb0cb90700","actor_username":"221763092487","actor_via_sso":false,"log_type":"account","traits":{"provider":"email"}},"component":"api","duration":80185870,"grant_type":"password","level":"info","method":"POST","msg":"request completed","path":"/token","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"c7c7bf4f-0c0b-4887-b4a9-1ce85ee9c451","status":200,"time":"2026-12-15T00:01:33Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:33Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"login","actor_id":"ac8e5c41-7453-4329-b52c-cfbb0cb90700","actor_username":"221763092487","actor_via_sso":false,"audit_log_id":"87991c14-1924-44dc-8f30-f6f5f48c59b5","created_at":"2026-12-15T00:01:33.102703467Z","ip_address":"","log_type":"account","request_id":"5a4d0a21-745f-46a4-8a0f-18e7b8e4289a","traits":{"provider":"email"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:33Z"}
+{"action":"login","instance_id":"00000000-0000-0000-0000-000000000000","level":"info","login_method":"password","metering":true,"msg":"Login","provider":"email","time":"2026-12-15T00:01:33Z","user_id":"ac8e5c41-7453-4329-b52c-cfbb0cb90700"}
+{"auth_event":{"action":"login","actor_id":"ac8e5c41-7453-4329-b52c-cfbb0cb90700","actor_username":"221763092487","actor_via_sso":false,"log_type":"account","traits":{"provider":"email"}},"component":"api","duration":77334856,"grant_type":"password","level":"info","method":"POST","msg":"request completed","path":"/token","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"5a4d0a21-745f-46a4-8a0f-18e7b8e4289a","status":200,"time":"2026-12-15T00:01:33Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:33Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2293718,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"1278f6d9-674b-4e01-ab5e-00aab037cd35","status":200,"time":"2026-12-15T00:01:33Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:33Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1950098,"error":"Session not found","error_code":"session_not_found","level":"warning","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"793e2316-e4dd-461f-99f6-2a7f9fad1116","status":403,"time":"2026-12-15T00:01:33Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:33Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"audit_log_id":"476de866-eaf6-4948-aa9b-0607dfc834ca","created_at":"2026-12-15T00:01:33.436458211Z","ip_address":"","log_type":"team","request_id":"1c1b695b-ecca-4f49-af41-df22b7ac8a99","traits":{"provider":"email","user_email":"parcours-cvf2b6-rest-local-ab59c75d71@test.eventvillage.local","user_id":"ab1b9464-e45b-4328-8a69-e4135729c9a5","user_phone":"221763093058"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:33Z"}
+{"auth_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"log_type":"team","traits":{"provider":"email","user_email":"parcours-cvf2b6-rest-local-ab59c75d71@test.eventvillage.local","user_id":"ab1b9464-e45b-4328-8a69-e4135729c9a5","user_phone":"221763093058"}},"component":"api","duration":78051540,"level":"info","method":"POST","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"1c1b695b-ecca-4f49-af41-df22b7ac8a99","status":200,"time":"2026-12-15T00:01:33Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:33Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"login","actor_id":"ab1b9464-e45b-4328-8a69-e4135729c9a5","actor_username":"221763093058","actor_via_sso":false,"audit_log_id":"b0e98a4a-494d-4788-b889-4621a79bbe30","created_at":"2026-12-15T00:01:33.532136255Z","ip_address":"","log_type":"account","request_id":"5a9ae7b8-aaed-442d-9b08-e0b4b4ce0323","traits":{"provider":"email"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:33Z"}
+{"action":"login","instance_id":"00000000-0000-0000-0000-000000000000","level":"info","login_method":"password","metering":true,"msg":"Login","provider":"email","time":"2026-12-15T00:01:33Z","user_id":"ab1b9464-e45b-4328-8a69-e4135729c9a5"}
+{"auth_event":{"action":"login","actor_id":"ab1b9464-e45b-4328-8a69-e4135729c9a5","actor_username":"221763093058","actor_via_sso":false,"log_type":"account","traits":{"provider":"email"}},"component":"api","duration":75973704,"grant_type":"password","level":"info","method":"POST","msg":"request completed","path":"/token","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"5a9ae7b8-aaed-442d-9b08-e0b4b4ce0323","status":200,"time":"2026-12-15T00:01:33Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:33Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"logout","actor_id":"ab1b9464-e45b-4328-8a69-e4135729c9a5","actor_username":"221763093058","actor_via_sso":false,"audit_log_id":"8702cccf-bc2b-4888-9ae6-08360308bf7e","created_at":"2026-12-15T00:01:33.560701401Z","ip_address":"","log_type":"account","request_id":"2adf587c-ec60-46b4-aee2-4209d4e66b9f","user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:33Z"}
+{"auth_event":{"action":"logout","actor_id":"ab1b9464-e45b-4328-8a69-e4135729c9a5","actor_username":"221763093058","actor_via_sso":false,"log_type":"account"},"component":"api","duration":3739037,"level":"info","method":"POST","msg":"request completed","path":"/logout","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"2adf587c-ec60-46b4-aee2-4209d4e66b9f","status":204,"time":"2026-12-15T00:01:33Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:33Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1679685,"error":"Session not found","error_code":"session_not_found","level":"warning","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"8f815a0d-5827-4d9d-9eab-b861affbaa46","status":403,"time":"2026-12-15T00:01:33Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:33Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"audit_log_id":"df576028-ca22-42d1-88f1-04c8034cd736","created_at":"2026-12-15T00:01:33.648093997Z","ip_address":"","log_type":"team","request_id":"6c62b8aa-e6b7-4dec-9f55-ed5c3f1c8b62","traits":{"provider":"email","user_email":"parcours-cvf2b6-rest-partout-88c623895e@test.eventvillage.local","user_id":"3c342554-a145-485b-9398-faf30610ed9a","user_phone":"221763093269"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:33Z"}
+{"auth_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"log_type":"team","traits":{"provider":"email","user_email":"parcours-cvf2b6-rest-partout-88c623895e@test.eventvillage.local","user_id":"3c342554-a145-485b-9398-faf30610ed9a","user_phone":"221763093269"}},"component":"api","duration":79482750,"level":"info","method":"POST","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"6c62b8aa-e6b7-4dec-9f55-ed5c3f1c8b62","status":200,"time":"2026-12-15T00:01:33Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:33Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"login","actor_id":"3c342554-a145-485b-9398-faf30610ed9a","actor_username":"221763093269","actor_via_sso":false,"audit_log_id":"ee7f89ff-3ddb-408c-9167-449574888a1b","created_at":"2026-12-15T00:01:33.742524791Z","ip_address":"","log_type":"account","request_id":"83f60652-de93-49ed-be4b-92b41917990a","traits":{"provider":"email"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:33Z"}
+{"action":"login","instance_id":"00000000-0000-0000-0000-000000000000","level":"info","login_method":"password","metering":true,"msg":"Login","provider":"email","time":"2026-12-15T00:01:33Z","user_id":"3c342554-a145-485b-9398-faf30610ed9a"}
+{"auth_event":{"action":"login","actor_id":"3c342554-a145-485b-9398-faf30610ed9a","actor_username":"221763093269","actor_via_sso":false,"log_type":"account","traits":{"provider":"email"}},"component":"api","duration":75930673,"grant_type":"password","level":"info","method":"POST","msg":"request completed","path":"/token","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"83f60652-de93-49ed-be4b-92b41917990a","status":200,"time":"2026-12-15T00:01:33Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:33Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"login","actor_id":"3c342554-a145-485b-9398-faf30610ed9a","actor_username":"221763093269","actor_via_sso":false,"audit_log_id":"ab65998d-f034-46a2-a192-3c7bdf6acce5","created_at":"2026-12-15T00:01:33.823081756Z","ip_address":"","log_type":"account","request_id":"59b248e1-84c3-49f0-8d9b-106642920107","traits":{"provider":"email"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:33Z"}
+{"action":"login","instance_id":"00000000-0000-0000-0000-000000000000","level":"info","login_method":"password","metering":true,"msg":"Login","provider":"email","time":"2026-12-15T00:01:33Z","user_id":"3c342554-a145-485b-9398-faf30610ed9a"}
+{"auth_event":{"action":"login","actor_id":"3c342554-a145-485b-9398-faf30610ed9a","actor_username":"221763093269","actor_via_sso":false,"log_type":"account","traits":{"provider":"email"}},"component":"api","duration":77087074,"grant_type":"password","level":"info","method":"POST","msg":"request completed","path":"/token","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"59b248e1-84c3-49f0-8d9b-106642920107","status":200,"time":"2026-12-15T00:01:33Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:33Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":2913135,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"03768d1e-2a55-4553-ab38-93eee931dc36","status":200,"time":"2026-12-15T00:01:33Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:33Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1771610,"error":"Session not found","error_code":"session_not_found","level":"warning","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"944200ff-11af-407d-af2a-770f0e30fc38","status":403,"time":"2026-12-15T00:01:33Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:33Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":788968,"error":"400: Invalid Refresh Token: Refresh Token Not Found","error_code":"refresh_token_not_found","grant_type":"refresh_token","level":"warning","method":"POST","msg":"request completed","path":"/token","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"29c5f941-44f8-4111-9dc5-f02fc8a0ec6e","status":400,"time":"2026-12-15T00:01:33Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:33Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"audit_log_id":"4e324074-510e-4bcc-90f1-b7fe818a82fb","created_at":"2026-12-15T00:01:33.947381549Z","ip_address":"","log_type":"team","request_id":"78d62570-dfc9-418b-ae02-e2636cdc36e1","traits":{"provider":"email","user_email":"parcours-cvf2b6-push-partout-9392eb3acd@test.eventvillage.local","user_id":"94e7574d-4489-4f7d-b773-fcbae792bdd3","user_phone":"221763093570"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:33Z"}
+{"auth_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"log_type":"team","traits":{"provider":"email","user_email":"parcours-cvf2b6-push-partout-9392eb3acd@test.eventvillage.local","user_id":"94e7574d-4489-4f7d-b773-fcbae792bdd3","user_phone":"221763093570"}},"component":"api","duration":77676215,"level":"info","method":"POST","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"78d62570-dfc9-418b-ae02-e2636cdc36e1","status":200,"time":"2026-12-15T00:01:33Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:33Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"login","actor_id":"94e7574d-4489-4f7d-b773-fcbae792bdd3","actor_username":"221763093570","actor_via_sso":false,"audit_log_id":"e45b1095-f419-42c5-a739-ac1b783a023b","created_at":"2026-12-15T00:01:34.041125954Z","ip_address":"","log_type":"account","request_id":"94d06e56-e8ca-47e2-a575-1898f310b156","traits":{"provider":"email"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:34Z"}
+{"action":"login","instance_id":"00000000-0000-0000-0000-000000000000","level":"info","login_method":"password","metering":true,"msg":"Login","provider":"email","time":"2026-12-15T00:01:34Z","user_id":"94e7574d-4489-4f7d-b773-fcbae792bdd3"}
+{"auth_event":{"action":"login","actor_id":"94e7574d-4489-4f7d-b773-fcbae792bdd3","actor_username":"221763093570","actor_via_sso":false,"log_type":"account","traits":{"provider":"email"}},"component":"api","duration":75621984,"grant_type":"password","level":"info","method":"POST","msg":"request completed","path":"/token","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"94d06e56-e8ca-47e2-a575-1898f310b156","status":200,"time":"2026-12-15T00:01:34Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:34Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1722166,"level":"info","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"92597df2-f103-46ef-809a-7045d92af4e2","status":200,"time":"2026-12-15T00:01:34Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:34Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"audit_log_id":"3f8a4c25-fc81-4710-ae52-e5244915640b","created_at":"2026-12-15T00:01:34.148011935Z","ip_address":"","log_type":"team","request_id":"55428751-7603-414a-8488-16cb4868af15","traits":{"provider":"email","user_email":"parcours-cvf2b6-onglets-86a80848c2@test.eventvillage.local","user_id":"58b9af61-19ad-4361-8ae7-97baf76651c3","user_phone":"221763093770"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:34Z"}
+{"auth_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"log_type":"team","traits":{"provider":"email","user_email":"parcours-cvf2b6-onglets-86a80848c2@test.eventvillage.local","user_id":"58b9af61-19ad-4361-8ae7-97baf76651c3","user_phone":"221763093770"}},"component":"api","duration":77342527,"level":"info","method":"POST","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"55428751-7603-414a-8488-16cb4868af15","status":200,"time":"2026-12-15T00:01:34Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:34Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"login","actor_id":"58b9af61-19ad-4361-8ae7-97baf76651c3","actor_username":"221763093770","actor_via_sso":false,"audit_log_id":"725cab33-7e65-433c-878e-6d59f1669f89","created_at":"2026-12-15T00:01:34.241437632Z","ip_address":"","log_type":"account","request_id":"0ff70385-c2f9-4dc4-a1b5-4bb3067c0870","traits":{"provider":"email"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:34Z"}
+{"action":"login","instance_id":"00000000-0000-0000-0000-000000000000","level":"info","login_method":"password","metering":true,"msg":"Login","provider":"email","time":"2026-12-15T00:01:34Z","user_id":"58b9af61-19ad-4361-8ae7-97baf76651c3"}
+{"auth_event":{"action":"login","actor_id":"58b9af61-19ad-4361-8ae7-97baf76651c3","actor_username":"221763093770","actor_via_sso":false,"log_type":"account","traits":{"provider":"email"}},"component":"api","duration":75129862,"grant_type":"password","level":"info","method":"POST","msg":"request completed","path":"/token","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"0ff70385-c2f9-4dc4-a1b5-4bb3067c0870","status":200,"time":"2026-12-15T00:01:34Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:34Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"token_refreshed","actor_id":"58b9af61-19ad-4361-8ae7-97baf76651c3","actor_username":"221763093770","actor_via_sso":false,"audit_log_id":"58f47aaf-aee1-4e10-8523-46dec9e1f129","created_at":"2026-12-15T00:01:34.316283545Z","ip_address":"","log_type":"token","request_id":"6424dd7e-43b1-4d6d-b36e-2c0e5cc1efaa","user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:34Z"}
+{"auth_audit_event":{"action":"token_revoked","actor_id":"58b9af61-19ad-4361-8ae7-97baf76651c3","actor_username":"221763093770","actor_via_sso":false,"audit_log_id":"4d3f0f67-451d-499e-a9f3-95e3e9aa6b3b","created_at":"2026-12-15T00:01:34.31679784Z","ip_address":"","log_type":"token","request_id":"6424dd7e-43b1-4d6d-b36e-2c0e5cc1efaa","user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:34Z"}
+{"action":"login","instance_id":"00000000-0000-0000-0000-000000000000","level":"info","login_method":"token","metering":true,"msg":"Login","time":"2026-12-15T00:01:34Z","user_id":"58b9af61-19ad-4361-8ae7-97baf76651c3"}
+{"auth_event":{"action":"token_revoked","actor_id":"58b9af61-19ad-4361-8ae7-97baf76651c3","actor_username":"221763093770","actor_via_sso":false,"log_type":"token"},"component":"api","duration":8386204,"grant_type":"refresh_token","level":"info","method":"POST","msg":"request completed","path":"/token","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"6424dd7e-43b1-4d6d-b36e-2c0e5cc1efaa","status":200,"time":"2026-12-15T00:01:34Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:34Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":490066,"error":"token signature is invalid: crypto/ecdsa: verification error","error_code":"bad_jwt","level":"warning","method":"POST","msg":"request completed","path":"/logout","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"7e2e35c0-9c18-4cae-98da-646e324f3eb4","status":403,"time":"2026-12-15T00:01:34Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:34Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"token_refreshed","actor_id":"58b9af61-19ad-4361-8ae7-97baf76651c3","actor_username":"221763093770","actor_via_sso":false,"audit_log_id":"bc07a888-cc9d-47ae-bf37-83b6362ab7e0","created_at":"2026-12-15T00:01:34.34071962Z","ip_address":"","log_type":"token","request_id":"75a38180-3454-4f34-843e-c94672714f43","user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:34Z"}
+{"action":"login","instance_id":"00000000-0000-0000-0000-000000000000","level":"info","login_method":"token","metering":true,"msg":"Login","time":"2026-12-15T00:01:34Z","user_id":"58b9af61-19ad-4361-8ae7-97baf76651c3"}
+{"auth_event":{"action":"token_refreshed","actor_id":"58b9af61-19ad-4361-8ae7-97baf76651c3","actor_username":"221763093770","actor_via_sso":false,"log_type":"token"},"component":"api","duration":6245978,"grant_type":"refresh_token","level":"info","method":"POST","msg":"request completed","path":"/token","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"75a38180-3454-4f34-843e-c94672714f43","status":200,"time":"2026-12-15T00:01:34Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:34Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"logout","actor_id":"58b9af61-19ad-4361-8ae7-97baf76651c3","actor_username":"221763093770","actor_via_sso":false,"audit_log_id":"ed593632-6a33-4bc0-8931-aef03979d69c","created_at":"2026-12-15T00:01:34.346004997Z","ip_address":"","log_type":"account","request_id":"b31cab0c-b87d-4324-a09d-c5d926ee6547","user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:34Z"}
+{"auth_event":{"action":"logout","actor_id":"58b9af61-19ad-4361-8ae7-97baf76651c3","actor_username":"221763093770","actor_via_sso":false,"log_type":"account"},"component":"api","duration":2727895,"level":"info","method":"POST","msg":"request completed","path":"/logout","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"b31cab0c-b87d-4324-a09d-c5d926ee6547","status":204,"time":"2026-12-15T00:01:34Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:34Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":1807135,"error":"Session not found","error_code":"session_not_found","level":"warning","method":"GET","msg":"request completed","path":"/user","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"9e734aeb-a23d-4ee6-a888-5f25519b8291","status":403,"time":"2026-12-15T00:01:34Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:34Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":543662,"error":"400: Invalid Refresh Token: Refresh Token Not Found","error_code":"refresh_token_not_found","grant_type":"refresh_token","level":"warning","method":"POST","msg":"request completed","path":"/token","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"e3646f45-6164-4375-b308-aeab9452f130","status":400,"time":"2026-12-15T00:01:34Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:34Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":470107,"error":"400: Invalid Refresh Token: Refresh Token Not Found","error_code":"refresh_token_not_found","grant_type":"refresh_token","level":"warning","method":"POST","msg":"request completed","path":"/token","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"89fa3e29-8d42-44ed-a036-df735593373b","status":400,"time":"2026-12-15T00:01:34Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:34Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"audit_log_id":"6f24777a-fa6e-48c3-a5f5-bd07ee4b95b1","created_at":"2026-12-15T00:01:34.736152476Z","ip_address":"","log_type":"team","request_id":"37322fa6-5ef4-41e2-a413-2f40467fe4e1","traits":{"provider":"email","user_email":"parcours-cvf2b6-onglets-e91c5b3296@test.eventvillage.local","user_id":"31dca1da-f7ab-4aee-b7bc-1097941f983e","user_phone":"221763094358"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:34Z"}
+{"auth_event":{"action":"user_signedup","actor_id":"00000000-0000-0000-0000-000000000000","actor_username":"service_role","actor_via_sso":false,"log_type":"team","traits":{"provider":"email","user_email":"parcours-cvf2b6-onglets-e91c5b3296@test.eventvillage.local","user_id":"31dca1da-f7ab-4aee-b7bc-1097941f983e","user_phone":"221763094358"}},"component":"api","duration":78304427,"level":"info","method":"POST","msg":"request completed","path":"/admin/users","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"37322fa6-5ef4-41e2-a413-2f40467fe4e1","status":200,"time":"2026-12-15T00:01:34Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:34Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"login","actor_id":"31dca1da-f7ab-4aee-b7bc-1097941f983e","actor_username":"221763094358","actor_via_sso":false,"audit_log_id":"09adb941-2439-4101-a009-22a0391b351e","created_at":"2026-12-15T00:01:34.829959599Z","ip_address":"","log_type":"account","request_id":"c89d34e5-8019-4ab0-a03c-0dc2ceeb22e3","traits":{"provider":"email"},"user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:34Z"}
+{"action":"login","instance_id":"00000000-0000-0000-0000-000000000000","level":"info","login_method":"password","metering":true,"msg":"Login","provider":"email","time":"2026-12-15T00:01:34Z","user_id":"31dca1da-f7ab-4aee-b7bc-1097941f983e"}
+{"auth_event":{"action":"login","actor_id":"31dca1da-f7ab-4aee-b7bc-1097941f983e","actor_username":"221763094358","actor_via_sso":false,"log_type":"account","traits":{"provider":"email"}},"component":"api","duration":75126093,"grant_type":"password","level":"info","method":"POST","msg":"request completed","path":"/token","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"c89d34e5-8019-4ab0-a03c-0dc2ceeb22e3","status":200,"time":"2026-12-15T00:01:34Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:34Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":480056,"error":"token signature is invalid: crypto/ecdsa: verification error","error_code":"bad_jwt","level":"warning","method":"POST","msg":"request completed","path":"/logout","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"e3dae6fd-b124-4d53-bdee-705844473f5e","status":403,"time":"2026-12-15T00:01:34Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:34Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"token_refreshed","actor_id":"31dca1da-f7ab-4aee-b7bc-1097941f983e","actor_username":"221763094358","actor_via_sso":false,"audit_log_id":"ef5ba89f-a75a-4a98-8dd6-10127950c68e","created_at":"2026-12-15T00:01:34.903246706Z","ip_address":"","log_type":"token","request_id":"138733b8-0992-408f-bed1-a17f579cd850","user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:34Z"}
+{"auth_audit_event":{"action":"token_revoked","actor_id":"31dca1da-f7ab-4aee-b7bc-1097941f983e","actor_username":"221763094358","actor_via_sso":false,"audit_log_id":"bc349c14-2a92-4f82-96e5-7fc748263135","created_at":"2026-12-15T00:01:34.903856093Z","ip_address":"","log_type":"token","request_id":"138733b8-0992-408f-bed1-a17f579cd850","user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:34Z"}
+{"action":"login","instance_id":"00000000-0000-0000-0000-000000000000","level":"info","login_method":"token","metering":true,"msg":"Login","time":"2026-12-15T00:01:34Z","user_id":"31dca1da-f7ab-4aee-b7bc-1097941f983e"}
+{"auth_event":{"action":"token_revoked","actor_id":"31dca1da-f7ab-4aee-b7bc-1097941f983e","actor_username":"221763094358","actor_via_sso":false,"log_type":"token"},"component":"api","duration":7642350,"grant_type":"refresh_token","level":"info","method":"POST","msg":"request completed","path":"/token","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"138733b8-0992-408f-bed1-a17f579cd850","status":200,"time":"2026-12-15T00:01:34Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:34Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"auth_audit_event":{"action":"logout","actor_id":"31dca1da-f7ab-4aee-b7bc-1097941f983e","actor_username":"221763094358","actor_via_sso":false,"audit_log_id":"c0a4e58d-60ae-4761-a0e3-a1100cd865e4","created_at":"2026-12-15T00:01:34.91104258Z","ip_address":"","log_type":"account","request_id":"0031dafb-2a6e-4838-86dd-0f3dc5666e4d","user_agent":"node"},"level":"info","msg":"audit_event","time":"2026-12-15T00:01:34Z"}
+{"auth_event":{"action":"logout","actor_id":"31dca1da-f7ab-4aee-b7bc-1097941f983e","actor_username":"221763094358","actor_via_sso":false,"log_type":"account"},"component":"api","duration":2960827,"level":"info","method":"POST","msg":"request completed","path":"/logout","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"0031dafb-2a6e-4838-86dd-0f3dc5666e4d","status":204,"time":"2026-12-15T00:01:34Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:34Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":411924,"error":"400: Invalid Refresh Token: Refresh Token Not Found","error_code":"refresh_token_not_found","grant_type":"refresh_token","level":"warning","method":"POST","msg":"request completed","path":"/token","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"d0945624-d4c5-4db5-9c1e-a96be51df4fe","status":400,"time":"2026-12-15T00:01:34Z"}
+{"level":"info","msg":"Request received external host in X-Forwarded-Host or Host headers, but the values have not been added to GOTRUE_MAILER_EXTERNAL_HOSTS and will not be used. To suppress this message add the host, or sanitize the headers before the request reaches Auth.","time":"2026-12-15T00:01:35Z","x_forwarded_host":"127.0.0.1","x_forwarded_proto":"http"}
+{"component":"api","duration":700987,"error":"400: Invalid Refresh Token: Refresh Token Not Found","error_code":"refresh_token_not_found","grant_type":"refresh_token","level":"warning","method":"POST","msg":"request completed","path":"/token","referer":"http://127.0.0.1:3000","remote_addr":"172.18.0.1","request_id":"cafc158b-8297-448f-a85a-469df9582690","status":400,"time":"2026-12-15T00:01:35Z"}
+===== supabase_realtime_event-village (filtré) =====
+----- supabase_realtime_event-village (autres lignes filtrées) -----
+2026-12-14T23:59:33.314022639Z 23:59:33.299 [warning] Failed to load OTP-trusted CAs: :error::function_clause, falling back to hardcoded authorities
+2026-12-14T23:59:34.286503039Z 23:59:34.277 [error] Task #PID<0.393.0> started from :"Elixir.Realtime.PromEx.Poller.60000" terminating
+2026-12-14T23:59:34.286550225Z ** (ArgumentError) unknown registry: Realtime.Presence.Rollcall
+2026-12-14T23:59:34.293846110Z 23:59:34.293 error_code=PresenceUsageScanCrashed [error] PresenceUsageScanCrashed: rollcall: {%ArgumentError{message: "unknown registry: Realtime.Presence.Rollcall"}, [{Registry, :key_info!, 1, [file: ~c"lib/registry.ex", line: 1560]}, {Registry, :select, 2, [file: ~c"lib/registry.ex", line: 1483]}, {Rollcall.Tracker, :views, 1, [file: ~c"lib/rollcall/tracker.ex", line: 320]}, {Rollcall.Tracker, :usage, 2, [file: ~c"lib/rollcall/tracker.ex", line: 312]}, {Realtime.PromEx.Plugins.Presence, :rollcall_usage, 1, [file: ~c"lib/realtime/monitoring/prom_ex/plugins/presence.ex", line: 218]}, {Realtime.PromEx.Plugins.Presence, :scan_and_measure, 2, [file: ~c"lib/realtime/monitoring/prom_ex/plugins/presence.ex", line: 225]}, {Task.Supervised, :invoke_mfa, 2, [file: ~c"lib/task/supervised.ex", line: 105]}, {Task.Supervised, :reply, 4, [file: ~c"lib/task/supervised.ex", line: 40]}]}
+2026-12-14T23:59:34.298875545Z 23:59:34.298 [warning] MFA {Realtime.PromEx.Plugins.TenantGlobal, :execute_global_connection_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-12-14T23:59:34.299584020Z 23:59:34.299 [warning] MFA {Realtime.PromEx.Plugins.Tenant, :execute_tenant_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-12-14T23:59:34.742606812Z 23:59:34.742 [warning] Zero region nodes for us-east-1 using :nonode@nohost
+2026-12-14T23:59:34.756392768Z 23:59:34.756 project=realtime-dev external_id=realtime-dev error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_event-village resolved to an IPv4 address
+2026-12-14T23:59:34.810107424Z 23:59:34.809 error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_event-village resolved to an IPv4 address
+2026-12-14T23:59:36.491756917Z =WARNING REPORT==== 14-Dec-2026::23:59:36.491052 ===
+2026-12-14T23:59:36.491783771Z Failed to load OTP-trusted CAs: error:function_clause, falling back to hardcoded authorities
+2026-12-14T23:59:36.592255117Z 23:59:36.590 [error] Task #PID<0.3681.0> started from :"Elixir.Realtime.PromEx.Poller.60000" terminating
+2026-12-14T23:59:36.592281766Z ** (ArgumentError) unknown registry: Realtime.Presence.Rollcall
+2026-12-14T23:59:36.594221005Z 23:59:36.594 error_code=PresenceUsageScanCrashed [error] PresenceUsageScanCrashed: rollcall: {%ArgumentError{message: "unknown registry: Realtime.Presence.Rollcall"}, [{Registry, :key_info!, 1, [file: ~c"lib/registry.ex", line: 1560]}, {Registry, :select, 2, [file: ~c"lib/registry.ex", line: 1483]}, {Rollcall.Tracker, :views, 1, [file: ~c"lib/rollcall/tracker.ex", line: 320]}, {Rollcall.Tracker, :usage, 2, [file: ~c"lib/rollcall/tracker.ex", line: 312]}, {Realtime.PromEx.Plugins.Presence, :rollcall_usage, 1, [file: ~c"lib/realtime/monitoring/prom_ex/plugins/presence.ex", line: 218]}, {Realtime.PromEx.Plugins.Presence, :scan_and_measure, 2, [file: ~c"lib/realtime/monitoring/prom_ex/plugins/presence.ex", line: 225]}, {Task.Supervised, :invoke_mfa, 2, [file: ~c"lib/task/supervised.ex", line: 105]}, {Task.Supervised, :reply, 4, [file: ~c"lib/task/supervised.ex", line: 40]}]}
+2026-12-14T23:59:36.594682525Z 23:59:36.594 [warning] MFA {Realtime.PromEx.Plugins.TenantGlobal, :execute_global_connection_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-12-14T23:59:36.611944424Z 23:59:36.611 [warning] MFA {Realtime.PromEx.Plugins.Tenant, :execute_tenant_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-12-14T23:59:38.220146297Z 23:59:38.219 [error] Elixir.Realtime.SignalHandler: :sigterm received
+2026-12-14T23:59:54.832540646Z 23:59:54.821 [warning] Failed to load OTP-trusted CAs: :error::function_clause, falling back to hardcoded authorities
+2026-12-14T23:59:55.565271024Z 23:59:55.554 [error] Task #PID<0.391.0> started from :"Elixir.Realtime.PromEx.Poller.60000" terminating
+2026-12-14T23:59:55.565302849Z ** (ArgumentError) unknown registry: Realtime.Presence.Rollcall
+2026-12-14T23:59:55.572385586Z 23:59:55.572 [warning] MFA {Realtime.PromEx.Plugins.TenantGlobal, :execute_global_connection_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-12-14T23:59:55.572548203Z 23:59:55.572 error_code=PresenceUsageScanCrashed [error] PresenceUsageScanCrashed: rollcall: {%ArgumentError{message: "unknown registry: Realtime.Presence.Rollcall"}, [{Registry, :key_info!, 1, [file: ~c"lib/registry.ex", line: 1560]}, {Registry, :select, 2, [file: ~c"lib/registry.ex", line: 1483]}, {Rollcall.Tracker, :views, 1, [file: ~c"lib/rollcall/tracker.ex", line: 320]}, {Rollcall.Tracker, :usage, 2, [file: ~c"lib/rollcall/tracker.ex", line: 312]}, {Realtime.PromEx.Plugins.Presence, :rollcall_usage, 1, [file: ~c"lib/realtime/monitoring/prom_ex/plugins/presence.ex", line: 218]}, {Realtime.PromEx.Plugins.Presence, :scan_and_measure, 2, [file: ~c"lib/realtime/monitoring/prom_ex/plugins/presence.ex", line: 225]}, {Task.Supervised, :invoke_mfa, 2, [file: ~c"lib/task/supervised.ex", line: 105]}, {Task.Supervised, :reply, 4, [file: ~c"lib/task/supervised.ex", line: 40]}]}
+2026-12-14T23:59:55.576386774Z 23:59:55.576 [warning] MFA {Realtime.PromEx.Plugins.Tenant, :execute_tenant_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-12-14T23:59:55.855557892Z 23:59:55.855 [warning] Zero region nodes for us-east-1 using :nonode@nohost
+2026-12-14T23:59:55.865249958Z 23:59:55.865 project=realtime-dev external_id=realtime-dev error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_event-village resolved to an IPv4 address
+2026-12-14T23:59:55.899261392Z 23:59:55.899 error_code=DatabaseIpVersionIsIpv4 [warning] DatabaseIpVersionIsIpv4: Tenant database host supabase_db_event-village resolved to an IPv4 address
+2026-12-14T23:59:57.582761303Z =WARNING REPORT==== 14-Dec-2026::23:59:57.582463 ===
+2026-12-14T23:59:57.582785869Z Failed to load OTP-trusted CAs: error:function_clause, falling back to hardcoded authorities
+2026-12-14T23:59:57.687278141Z 23:59:57.685 [error] Task #PID<0.3681.0> started from :"Elixir.Realtime.PromEx.Poller.60000" terminating
+2026-12-14T23:59:57.687307263Z ** (ArgumentError) unknown registry: Realtime.Presence.Rollcall
+2026-12-14T23:59:57.689599529Z 23:59:57.689 error_code=PresenceUsageScanCrashed [error] PresenceUsageScanCrashed: rollcall: {%ArgumentError{message: "unknown registry: Realtime.Presence.Rollcall"}, [{Registry, :key_info!, 1, [file: ~c"lib/registry.ex", line: 1560]}, {Registry, :select, 2, [file: ~c"lib/registry.ex", line: 1483]}, {Rollcall.Tracker, :views, 1, [file: ~c"lib/rollcall/tracker.ex", line: 320]}, {Rollcall.Tracker, :usage, 2, [file: ~c"lib/rollcall/tracker.ex", line: 312]}, {Realtime.PromEx.Plugins.Presence, :rollcall_usage, 1, [file: ~c"lib/realtime/monitoring/prom_ex/plugins/presence.ex", line: 218]}, {Realtime.PromEx.Plugins.Presence, :scan_and_measure, 2, [file: ~c"lib/realtime/monitoring/prom_ex/plugins/presence.ex", line: 225]}, {Task.Supervised, :invoke_mfa, 2, [file: ~c"lib/task/supervised.ex", line: 105]}, {Task.Supervised, :reply, 4, [file: ~c"lib/task/supervised.ex", line: 40]}]}
+2026-12-14T23:59:57.692860259Z 23:59:57.692 [warning] MFA {Realtime.PromEx.Plugins.TenantGlobal, :execute_global_connection_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+2026-12-14T23:59:57.708546389Z 23:59:57.708 [warning] MFA {Realtime.PromEx.Plugins.Tenant, :execute_tenant_metrics, []} encountered an error but has not been detached: %ArgumentError{message: "errors were found at the given arguments:\n\n  * 1st argument: the table identifier does not refer to an existing ETS table\n"}
+===== supabase_db_event-village (lecteur Realtime, filtré) =====
