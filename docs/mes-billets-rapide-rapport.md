@@ -128,7 +128,7 @@ CI (`verify.yml`) : branches `perf/**` ajoutées ; ligne `ci-parcours: <phases>`
 
 ## 8. Runs
 
-**Runs complets de la branche : 1/2. Runs rapides : 5/6.** Le run complet déclenché par la fusion dans `main` est le second.
+**Runs complets de la branche : 1/2. Runs rapides : 5/6.** Le run complet déclenché par la fusion dans `main` est le second : 1222. Avec le run rapide du correctif de mesure (§ 9), les deux budgets sont épuisés : 2/2 et 6/6.
 
 | Run | Type | Résultat |
 |---|---|---|
@@ -138,12 +138,18 @@ CI (`verify.yml`) : branches `perf/**` ajoutées ; ligne `ci-parcours: <phases>`
 | 1219 | **complet** | **Vert.** 746 suites sur 746, e2e entier, captures, responsive, budgets ; Mes billets 97, TBT 202 ms |
 | 1220 | rapide | Vert. Ce rapport seulement, deux suites, sans mesure |
 | 1221 | rapide | **Vert.** Liste fermée du § 4 bis : suites 85/85, terrain 18/18, budgets tenus, Mes billets 98, TBT 109 ms |
+| 1222 | **complet**, `main` | Rouge sur la seule réaction au toucher d'Explorer, défaut de l'outil de mesure (§ 9). Suites 746/746, e2e, responsive et budgets verts ; Mes billets 99, accueil 100, fiche 99 |
 
 ## 9. Pour l'audit final
 
 - Onglet « Tables » ouvert pour la première fois sans réseau : la page d'erreur remplace l'écran (§ 5).
 - Noms internes de React `$RB` et `$RV` (`lib/ui/revele-html.ts`) : à revérifier à chaque mise à jour de React ou de Next. Le test
   « révélation du HTML reçu » de `tests/schema/mes-billets-rapide.test.ts` devient rouge s'ils changent.
+- **Réglé le 16/12** : timeouts du toucher « puce de filtre » Explorer (runs 1196, 1204 et 1222, donc avant ce lot aussi). L'outil
+  `scripts/e2e/perf-mobile.mjs` cherchait « Catégorie » puis « Quand ? » ; une page affichée entre les deux recherches faisait retenir
+  « Quand ? », dont le panneau recouvrait ensuite la page. Les puces « Catégorie » ont maintenant 5 s pour elles seules, et un panneau
+  ouvert est refermé avant le toucher suivant. Aucun seuil ni écran changé. Preuve : `node scripts/e2e/perf-mobile.mjs --dry` (deux essais
+  ajoutés, rouges avec l'ancienne logique).
 
 ## 10. Essais abandonnés
 

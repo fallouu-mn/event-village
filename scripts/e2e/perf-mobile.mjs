@@ -514,6 +514,25 @@ const TOUCH_TARGETS = {
     ],
 };
 
+/**
+ * Correctif du 16/12 (runs 1196, 1204, 1222) : les stratégies se cherchent l'une après l'autre ; une page qui s'affiche entre
+ * deux recherches faisait retenir le repli « Date et prix » d'Explorer, dont la puce « Quand ? » ouvre un panneau. La première
+ * stratégie a donc ce délai pour elle seule ; les replis ne servent qu'ensuite.
+ */
+const CIBLE_PREFEREE_MS = 5_000;
+
+/** Panneau ou fenêtre ouvert par un toucher : refermé (Échap) avant le toucher suivant, qu'il recouvrirait ; sinon page rechargée. */
+async function closePanels(page) {
+    const panel = page.locator('[role="dialog"]:visible, dialog[open]');
+    if ((await panel.count()) === 0) return null;
+    await page.keyboard.press('Escape');
+    const closed = await panel.first().waitFor({ state: 'hidden', timeout: 3_000 }).then(() => true, () => false);
+    if (!closed) await page.reload({ waitUntil: 'load', timeout: 90_000 });
+    // Fin de la fermeture, et de la saisie clavier (jamais comptée avec le toucher suivant)
+    await page.waitForTimeout(1_000);
+    return closed ? 'panneau refermé' : 'panneau resté ouvert malgré Échap : page rechargée';
+}
+
 async function visibleTargets(page, strategies) {
     for (const s of strategies) {
         const all = await s.locate(page).all();
@@ -539,9 +558,9 @@ async function touchPage(browser, base, def, strategies, session, count) {
         await page.goto(`${base}${def.path}`, { waitUntil: 'load', timeout: 90_000 });
         if (!finalPathMatches(page.url(), def.expectedPath)) return { touches, fatal: `${def.libelle} : page finale ${new URL(page.url()).pathname} au lieu de ${def.expectedPath}` };
         let found = null;
-        const until = Date.now() + 20_000;
-        while (!found && Date.now() < until) {
-            found = await visibleTargets(page, strategies);
+        const start = Date.now();
+        while (!found && Date.now() - start < 20_000) {
+            found = await visibleTargets(page, Date.now() - start < CIBLE_PREFEREE_MS ? strategies.slice(0, 1) : strategies);
             if (!found) await page.waitForTimeout(500);
         }
         if (!found) return { touches, fatal: `${def.libelle} : rien à toucher (essayé : ${strategies.map((s) => s.desc).join(' ; ')})` };
@@ -588,6 +607,9 @@ async function touchPage(browser, base, def, strategies, session, count) {
             }
             touches.push(t);
             log(`  toucher ${i + 1} : ${t.error ? `ÉCHEC ${t.error}` : `Event Timing ${t.eventTimingMs === 0 ? '< 16 ms' : fmtMs(t.eventTimingMs)}, témoin ${fmtMs(t.temoinMs)}, état ${t.etatChange ? 'changé' : 'inchangé'}`} (${t.cible})`);
+            // Un échec ici est écrit, et n'efface pas la mesure déjà prise : le toucher suivant dira s'il reste un obstacle
+            const panneau = await closePanels(page).catch((err) => `panneau non refermé : ${errText(err)}`);
+            if (panneau) log(`  ${panneau}`);
         }
         if (def.client && session) session.state = await context.storageState();
         return { touches, fatal: null };
@@ -911,6 +933,20 @@ const ESSAI_HTML = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><
 document.querySelectorAll('[role=group] button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); }); });</script>
 </main></body></html>`;
 
+/** Run 1222 : « Quand ? » (qui ouvre un panneau) d'abord, « Catégorie » 1,5 s après, ou jamais (`tardive` faux). */
+const essaiExplorer = (tardive) => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Essai Explorer</title>
+<style>button{min-height:44px}#p{position:fixed;inset:0;background:#fff}</style></head><body><main>
+<div role="group" aria-label="Date et prix"><button type="button" aria-pressed="false" id="q">Quand ?</button></div><div id="c"></div></main>
+<div id="p" role="dialog" aria-label="Quand ?" hidden>Panneau</div><script>
+var p = document.getElementById('p');
+document.getElementById('q').addEventListener('click', function () { p.hidden = false; });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') p.hidden = true; });
+if (${tardive}) setTimeout(function () {
+document.getElementById('c').innerHTML = '<div role="group" aria-label="Catégorie"><button type="button" aria-pressed="true">Toutes</button> <button type="button" aria-pressed="false">Concerts</button></div>';
+document.querySelectorAll('#c button').forEach(function (b) { b.addEventListener('click', function () {
+document.querySelectorAll('#c button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); }); }); }, 1500);
+</script></body></html>`;
+
 async function dry() {
     const checks = [];
     const check = (nom, ok, detail, bloquant = true) => {
@@ -942,7 +978,7 @@ async function dry() {
         const server = http.createServer((req, res) => {
             if (req.url === '/' || req.url?.startsWith('/?')) cookiesVus.push(req.headers.cookie ?? '');
             res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-            res.end(ESSAI_HTML);
+            res.end(req.url === '/explorer-tardive' ? essaiExplorer(true) : req.url === '/explorer-repli' ? essaiExplorer(false) : ESSAI_HTML);
         });
         await new Promise((r) => { server.listen(0, '127.0.0.1', r); });
         const essai = `http://127.0.0.1:${server.address().port}`;
@@ -966,6 +1002,13 @@ async function dry() {
             const t = await touchPage(browser, essai, def, TOUCH_TARGETS.accueil, null, 3);
             const v = verdictToucher(t.touches, t.fatal ? [t.fatal] : []);
             check('essai toucher (Event Timing)', !t.fatal && t.touches.length === 3 && t.touches.every((x) => !x.error && x.etatChange), `${t.fatal ?? ''}${v.textes.join(' ; ')}`);
+            for (const [chemin, nom, attendue] of [
+                ['/explorer-tardive', 'puces « Catégorie » affichées après « Quand ? » : attendues', /« Catégorie »/],
+                ['/explorer-repli', 'repli « Quand ? » : panneau refermé, aucun toucher perdu', /« Date et prix »/],
+            ]) {
+                const x = await touchPage(browser, essai, { ...def, path: chemin, expectedPath: chemin }, TOUCH_TARGETS.explorer, null, 3);
+                check(`essai toucher, ${nom}`, !x.fatal && x.touches.length === 3 && x.touches.every((k) => !k.error && attendue.test(k.cible)), x.fatal ?? x.touches.map((k) => `${k.cible} : ${k.error ?? fmtMs(k.temoinMs)}`).join(' ; '));
+            }
         } catch (err) {
             check('essai de la mécanique', false, errText(err));
         } finally {

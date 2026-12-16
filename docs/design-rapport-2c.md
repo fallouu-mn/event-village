@@ -493,7 +493,8 @@ Lecture (vérifiée dans les JSON Lighthouse et le profil CPU du 1196) :
 - 1204 complet n° 4 (`2a5f77b541`) : **rouge sur la mesure seule** — tests, responsive, e2e (marqueur corrigé) et
   qualité verts ; verdict perf sur deux points : CLS **mesuré** de l'accueil à 0,480 constant (le montage différé
   du bouton de ville décalait l'en-tête — fallback à géométrie égale ajouté ensuite) et timeouts répétés du tap
-  « puce de filtre » d'Explorer dans la mesure toucher (intermittents aux runs 1196/1198/1204). Scores : accueil
+  « puce de filtre » d'Explorer dans la mesure toucher (intermittents aux runs 1196/1198/1204 ; **réglé le 16/12**, défaut de l'outil de
+  mesure : `docs/mes-billets-rapide-rapport.md` § 9). Scores : accueil
   **94**, fiche 94, Mes billets **90** (seuil tenu). Budget des runs complets épuisé (4/4) : la confirmation du
   correctif CLS se joue en rapide avec mesure, pas en complet supplémentaire.
 - 1201 complet n° 2 (`d0485850e3`) : **rouge** — responsive **vert** (256 résultats, 0 défaut) ; 7 suites en échec

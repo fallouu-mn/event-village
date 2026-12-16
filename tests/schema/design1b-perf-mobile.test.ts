@@ -201,6 +201,14 @@ describe('design 1b — performance mobile : branchement en CI', () => {
         assert.match(verdict, /\['mode', 'qualite', 'tests', 'e2e'\]/, 'le résultat du job e2e (donc de l’étape) décide du verdict');
     });
 
+    test('toucher (16/12, run 1222) : la cible préférée a 5 s pour elle seule, un panneau ouvert est refermé avant le toucher suivant', () => {
+        // Preuve en navigateur, sur une page locale : node scripts/e2e/perf-mobile.mjs --dry (puces tardives, repli qui ouvre un panneau)
+        const src = read('scripts/e2e/perf-mobile.mjs');
+        assert.match(src, /const CIBLE_PREFEREE_MS = 5_000;/);
+        assert.match(src, /visibleTargets\(page, Date\.now\(\) - start < CIBLE_PREFEREE_MS \? strategies\.slice\(0, 1\) : strategies\)/);
+        assert.match(src, /touches\.push\(t\);[\s\S]{0,700}await closePanels\(page\)/);
+        assert.match(src, /'\/explorer-tardive'[\s\S]+'\/explorer-repli'/);
+    });
     test('lighthouse : devDependency à version exacte, verrouillée, et Chromium de Playwright (aucun Chrome téléchargé)', () => {
         const pkg = JSON.parse(read('package.json')) as { devDependencies?: Record<string, string>; dependencies?: Record<string, string> };
         const v = pkg.devDependencies?.lighthouse;
