@@ -1014,7 +1014,8 @@ test('12. clôture de caisse avec écart, sans réponse imposée : refus 400, é
  * vignette touchée seulement si elle est encore là ; on attend ensuite la carte et son état « available ».
  */
 async function openWalletTicketOffline(page: Page, ticketId: string, ticketNumber: string): Promise<void> {
-    const slot = page.locator(`[data-wallet-key="${ticketId}"]`);
+    // Lot « Mes billets rapide » : dans `main` (le HTML reçu et pas encore révélé attend, caché, en fin de document)
+    const slot = page.locator(`main [data-wallet-key="${ticketId}"]`);
     await expect(slot, `place du billet ${ticketNumber} dans le carrousel`).toHaveCount(1, { timeout: 45_000 });
     await slot.scrollIntoViewIfNeeded();
     const thumb = slot.locator('[data-ev-ticket-thumb]').getByRole('button');
@@ -1204,6 +1205,126 @@ test('17. Mes billets, première demande du code dynamique retenue : une seule d
             ]);
             expect(read, `réponse ${new URL(r.url()).pathname} lue jusqu’au bout (aucune demande abandonnée)`).toBe('lue');
         }
+    } finally {
+        await s.close();
+        restoreTerrainSetting(ev);
+    }
+});
+
+// ── 18 et 19. Lot « Mes billets rapide » (16/12) : billet dessiné par le serveur, îlots chargés au repos ───────────────
+
+/**
+ * Le jour de l'événement, à l'entrée : Mes billets est ouvert, le réseau tombe. Le billet reste affiché, son code est
+ * calculé sur le téléphone et se renouvelle, le QR s'ouvre en grand, « Transférer » n'emporte pas l'écran ; page rechargée sans
+ * réseau : le billet enregistré est là. Avec l'ajout à l'agenda (fichier fabriqué sur le téléphone), jamais joué jusqu'ici.
+ */
+test('18. Mes billets ouvert, réseau coupé : QR calculé sur le téléphone et renouvelé, QR en grand, transfert sans perdre le billet, page rechargée', async ({ browser }, testInfo) => {
+    test.setTimeout(5 * 60_000);
+    const s = new Session(browser, testInfo);
+    let ev: TerrainEvent | null = null;
+    try {
+        ev = prepareTerrainEvent('mes billets rapide', 'client', 1);
+        const ticket = ev.tickets[0];
+        const { page, context, guard } = await s.open('fumee-client', { serviceWorkers: 'allow' });
+        await page.goto('/tickets');
+        await openWalletTicketOffline(page, ticket.id, ticket.number);
+        const card = ticketCard(page, ticket.number);
+        await expect(card.getByRole('img', { name: 'QR d’entrée dynamique' }), 'code servi par le serveur, avec réseau').toBeVisible({ timeout: 30_000 });
+
+        // Agenda : fichier .ics du bon événement
+        const [download] = await Promise.all([
+            page.waitForEvent('download', { timeout: 20_000 }),
+            card.getByRole('button', { name: 'Ajouter à mon agenda' }).click(),
+        ]);
+        expect(download.suggestedFilename(), 'fichier de l’agenda').toMatch(/\.ics$/);
+        const chunks: Buffer[] = [];
+        for await (const c of await download.createReadStream()) chunks.push(c as Buffer);
+        const ics = Buffer.concat(chunks).toString('utf8');
+        expect(ics).toContain('BEGIN:VCALENDAR');
+        expect(ics, 'lien de l’événement dans le fichier').toContain(ev.eventId);
+
+        await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => undefined); // îlots préchargés au repos
+        await page.waitForTimeout(2_000);
+        await context.setOffline(true);
+        guard.freeze(); // passage hors ligne volontaire
+
+        // Page restée ouverte : le code local prend le relais et se renouvelle
+        const local = card.locator('[data-ev-qr-payload]');
+        await expect(local, 'QR calculé sur le téléphone, page restée ouverte').toBeVisible({ timeout: 60_000 });
+        expect(String(await local.getAttribute('data-ev-qr-payload')), 'payload du QR hors ligne : <préfixe>:<billet>:<6 chiffres>').toMatch(new RegExp(`:${ticket.id}:\\d{6}$`));
+        const counter = await local.getAttribute('data-ev-qr-counter');
+        await expect.poll(() => local.getAttribute('data-ev-qr-counter'), { message: 'code renouvelé sans réseau', timeout: 60_000 }).not.toBe(counter);
+
+        // QR en grand, touché pour la première fois sans réseau : date et lieu présents
+        await card.getByRole('button', { name: 'Agrandir le QR code en plein écran' }).click();
+        const big = page.locator('dialog[open]').filter({ has: page.getByRole('img', { name: 'QR d’entrée en grand' }) });
+        await expect(big, 'QR en grand ouvert sans réseau').toBeVisible({ timeout: 10_000 });
+        await expect(big).toContainText(ticket.number);
+        await expect(big).toContainText(ev.title);
+        await big.getByRole('button', { name: 'Fermer le QR en grand' }).click();
+        await expect(big).toHaveCount(0);
+
+        // « Transférer » touché pour la première fois sans réseau : la fenêtre s'ouvre, l'écran et le billet restent
+        await card.getByRole('button', { name: 'Transférer', exact: true }).click();
+        const transfer = page.getByRole('dialog', { name: 'Transférer ce billet' });
+        await expect(transfer, 'fenêtre de transfert ouverte sans réseau').toBeVisible({ timeout: 10_000 });
+        await page.keyboard.press('Escape');
+        await expect(transfer).toBeHidden();
+        await expect(local, 'billet toujours affiché').toBeVisible();
+
+        // Page rouverte sans réseau : service worker, billet enregistré
+        await page.goto('/tickets');
+        await expect(page, '/tickets sans réseau : page des billets enregistrés').toHaveURL(new RegExp(OFFLINE_PATH));
+        const saved = page.getByRole('link').filter({ hasText: ticket.number });
+        const shown = page.locator('[data-ev-qr-payload]');
+        await expect(saved.or(shown).first(), 'billet enregistré proposé sans réseau').toBeVisible({ timeout: 20_000 });
+        if (await saved.count() > 0) await saved.first().click();
+        await expect(page.locator(`[data-ev-qr-payload*="${ticket.id}"]`), 'QR du billet affiché après réouverture sans réseau').toBeVisible({ timeout: 20_000 });
+    } finally {
+        await s.close();
+        restoreTerrainSetting(ev);
+    }
+});
+
+test('19. Mes billets avant l’arrivée du JavaScript : billet déjà affiché ; aide et onglet touchés trop tôt refaits une fois, « Transférer » jamais', async ({ browser }, testInfo) => {
+    test.setTimeout(3 * 60_000);
+    const s = new Session(browser, testInfo);
+    let ev: TerrainEvent | null = null;
+    try {
+        ev = prepareTerrainEvent('mes billets avant js', 'client', 1);
+        const { page, context } = await s.open('fumee-client');
+        let release: () => void = () => undefined;
+        let gate = new Promise<void>((r) => { release = r; });
+        await context.route(/\/_next\/static\/.+\.js/, async (route) => { await gate; await route.continue(); });
+        const cards = page.locator('article[aria-label^="Billet pour"]');
+
+        await page.goto('/tickets?tab=a-venir', { waitUntil: 'commit' });
+        await expect(cards.first(), 'billet dans le HTML du serveur, aucun script chargé').toBeVisible({ timeout: 30_000 });
+        await expect(page.getByRole('heading', { level: 1, name: 'Mes billets' })).toBeVisible();
+        await expect(page.locator('[data-ev-qr-wait]').first(), 'le code d’entrée ne vient jamais dans le HTML').toBeVisible();
+
+        // Question de Fallou (16/12) : une ACTION touchée trop tôt n'est jamais refaite ; touchée de nouveau, elle marche
+        await cards.first().getByRole('button', { name: 'Transférer', exact: true }).click();
+        release();
+        await expect(cards.first().getByRole('img', { name: 'QR d’entrée dynamique' }), 'QR du premier billet').toBeVisible({ timeout: 30_000 });
+        await page.waitForTimeout(3_000);
+        await expect(page.getByRole('dialog'), 'transfert touché avant le JavaScript : aucune fenêtre').toHaveCount(0);
+        await cards.first().getByRole('button', { name: 'Transférer', exact: true }).click();
+        await expect(page.getByRole('dialog'), 'touché de nouveau : fenêtre de transfert').toHaveCount(1);
+
+        // Dans l'en-tête et les onglets : aide ouverte une fois, onglet changé
+        gate = new Promise<void>((r) => { release = r; });
+        await page.goto('/tickets?tab=a-venir', { waitUntil: 'commit' });
+        await expect(cards.first()).toBeVisible({ timeout: 30_000 });
+        await page.getByRole('button', { name: 'Comment marche le transfert ?' }).click();
+        release();
+        await expect(page.getByRole('dialog'), 'aide ouverte une fois la page prête').toHaveCount(1, { timeout: 30_000 });
+
+        gate = new Promise<void>((r) => { release = r; });
+        await page.goto('/tickets?tab=a-venir', { waitUntil: 'commit' });
+        await page.getByRole('tab', { name: /Tous mes billets/ }).click();
+        release();
+        await expect(page.getByRole('tab', { name: /Tous mes billets/ }), 'onglet touché trop tôt : ouvert').toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
     } finally {
         await s.close();
         restoreTerrainSetting(ev);

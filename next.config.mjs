@@ -2,6 +2,7 @@ import path from 'node:path';
 import { PHASE_DEVELOPMENT_SERVER } from 'next/constants.js';
 import { PoidsModulesPlugin } from './scripts/poids-modules.mjs';
 import { AppBuildManifestPlugin } from './scripts/app-build-manifest.mjs';
+import { CompileHintsPlugin } from './scripts/compile-hints.mjs';
 
 /**
  * Lot 5 (tâches 5.3 et 5.6) — hôte des images optimisées par next/image : le stockage public du projet
@@ -225,6 +226,10 @@ const nextConfig = {
     // scripts/poids-rapport.mjs ; ce greffon le recrée avec le calcul exact de Next 15 (scripts/app-build-manifest.mjs).
     if (!isServer && !dev) {
       config.plugins.push(new AppBuildManifestPlugin());
+    }
+    // Lot « Mes billets rapide » : morceaux du premier chargement compilés par Chrome en arrière-plan (scripts/compile-hints.mjs)
+    if (!isServer && !dev) {
+      config.plugins.push(new CompileHintsPlugin());
     }
     if (process.env.EV_ANALYSE_POIDS === '1' && !isServer && !dev) {
       config.plugins.push(new PoidsModulesPlugin(path.resolve(process.cwd(), '.verify/poids-modules.tsv')));

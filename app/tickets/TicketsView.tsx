@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { startTransition, Suspense, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { HelpCircle, RefreshCw, Sparkles, Ticket, WifiOff } from 'lucide-react';
 import { TicketCard, type TicketCardProps } from '@/components/tickets/TicketCard';
@@ -23,8 +23,11 @@ import { StatusBanner } from '@/components/ui/StatusBanner';
 import { TabPanel, useTabParam } from '@/components/ui/Tabs';
 import { ScrollableTabs } from '@/components/ui/ScrollableTabs';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { useAfterHydration } from '@/hooks/useAfterHydration';
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh';
 import { usePageSettled } from '@/hooks/usePageSettled';
+import { forgetGesture, GESTURE_ATTR, replayWhenReady } from '@/lib/ui/premier-geste';
+import { revealStreamedHtml } from '@/lib/ui/revele-html';
 import { warmWhenIdle } from '@/lib/ui/warm-when-idle';
 import type { OfflineAvailability } from '@/lib/tickets/offline-clock';
 import { isActiveUpcoming, TICKETS_UPCOMING_PARAM } from '@/lib/tickets/periode';
@@ -35,6 +38,21 @@ import { readTablesInfo, type MyTablesInfo } from '@/lib/tickets/tables-info';
 // Lot 7 (7.5) : les modales ne sont chargées qu'à leur ouverture (poids JS de /tickets).
 const TransferModal = dynamic(() => import('@/components/tickets/TransferModal').then((m) => m.TransferModal), { ssr: false });
 const TransferExplainerModal = dynamic(() => import('@/components/tickets/TransferExplainerModal').then((m) => m.TransferExplainerModal), { ssr: false });
+/**
+ * Lot « Mes billets rapide » (fiabilité) : ces morceaux (et l'agenda) se préchargent une fois la page au repos. Avant, « Transférer »,
+ * l'aide ou « Billets reçus » touchés pour la première fois SANS réseau remplaçaient tout l'écran, billet compris, par la page
+ * d'erreur. Échec du préchargement : signalé seulement, le morceau se demande au toucher comme avant.
+ */
+function warmScreenIslands(): void {
+  Promise.all([
+    import('@/components/tickets/TransferModal'),
+    import('@/components/tickets/TransferExplainerModal'),
+    import('@/components/tickets/IncomingTransfers'),
+    import('@/lib/events/calendar-links'),
+  ]).catch((err: unknown) => {
+    console.warn('[Mes billets] fenêtre non préchargée :', err instanceof Error ? err.message : String(err));
+  });
+}
 // Design 1b (point 8) : petite fête après l'achat, chargée seulement avec ?fete=1 (contrat avec le lot FICHE).
 const PurchaseCelebration = dynamic(() => import('@/components/tickets/PurchaseCelebration').then((m) => m.PurchaseCelebration), { ssr: false });
 // Lot design 2c (idée D) : proposition d'installer l'application, chargée seulement une fois la page au repos
@@ -79,6 +97,8 @@ const IncomingTransfers = dynamic(() => import('@/components/tickets/IncomingTra
  *    jamais si personne n'est connecté ; GET /api/tickets répond « private, no-store ». Plus de grande affiche avant le
  *    contenu (vignette de 56 px) ; squelettes à la taille de la carte (aucun saut) ; modales, QR en grand et fête chargés
  *    à la demande (budget JS de /tickets).
+ *  - Lot « Mes billets rapide » (16/12) : la liste et les cartes sont dans le HTML du serveur (TicketsView, plus bas) ; le
+ *    navigateur reprend ce HTML par petites tranches au lieu de dessiner la liste une fois le JavaScript arrivé.
  */
 
 type TicketStatus = TicketCardProps['status'];
@@ -143,6 +163,8 @@ type LoadResult = { ok: true; tickets: MyTicket[]; complete: boolean; tables: My
 
 /** Portefeuille affiché par 10 billets ; la suite au défilement (ou par le bouton). */
 const WALLET_PAGE = 10;
+/** Lot « Mes billets rapide » : billets dans le HTML du serveur (un téléphone en montre un et le bord du suivant). */
+const WALLET_FIRST = 3;
 
 type Scope = 'a-venir' | 'tout';
 
@@ -198,6 +220,252 @@ function TicketSkeleton() {
   );
 }
 
+/** Place de la liste pendant sa lecture : deux billets côte à côte, comme le portefeuille. */
+function ListSkeleton() {
+  return (
+    <div className="flex items-start gap-3 overflow-hidden md:grid md:grid-cols-2 md:gap-6" aria-busy="true">
+      <span className="sr-only">Chargement de vos billets…</span>
+      <div className="w-[calc(100%-2rem)] shrink-0 md:w-auto"><TicketSkeleton /></div>
+      <div className="w-[calc(100%-2rem)] shrink-0 md:w-auto"><TicketSkeleton /></div>
+    </div>
+  );
+}
+
+function TicketsHeader({ onExplain }: { onExplain: () => void }) {
+  return (
+    <PageHeader
+      title="Mes billets"
+      description="Présentez le QR à l’entrée : il se renouvelle tout seul."
+      actions={(
+        <>
+          <a href="/billet/hors-ligne" className={buttonClasses({ variant: 'secondary', size: 'sm' })}>
+            <WifiOff size={16} aria-hidden="true" />
+            Mes billets sans réseau
+          </a>
+          <Button variant="secondary" size="sm" onClick={onExplain} leftIcon={<HelpCircle size={16} />} {...{ [GESTURE_ATTR]: 'aide' }}>
+            Comment marche le transfert ?
+          </Button>
+          <LinkButton href="/explore" size="sm" leftIcon={<Sparkles size={16} />}>
+            Réserver un billet
+          </LinkButton>
+        </>
+      )}
+    />
+  );
+}
+
+type Phase = 'loading' | 'ready' | 'error';
+
+interface WalletPanelProps {
+  /** Liste envoyée par le serveur dans la même réponse : lue pendant le rendu tant que l'écran n'a pas sa propre liste. */
+  firstList?: Promise<TicketList | null>;
+  tab: Exclude<TabKey, 'recus' | 'tables'>;
+  tickets: MyTicket[];
+  complete: boolean;
+  phase: Phase;
+  now: number;
+  loadError: string | null;
+  refreshError: string | null;
+  fullError: string | null;
+  isRetrying: boolean;
+  onRetry: () => Promise<void>;
+  onRetryFull: () => void;
+  onRefresh: () => Promise<void>;
+  onOpenTable: (bookingId: string) => void;
+  onTransfer: (ticket: TransferTicketData) => void;
+  onExplain: () => void;
+}
+
+/**
+ * Réseau coupé au milieu de la réponse : la promesse de la liste est refusée par React. Lue telle quelle pendant le rendu, elle
+ * remplacerait tout l'écran par la page d'erreur ; ici elle vaut « liste non reçue », et le navigateur la demande comme avant.
+ * Son résultat est inscrit sur la promesse (`status`, `value` : convention de React pour `use`) : une liste déjà arrivée se lit
+ * sans attendre, et un billet touché pendant la reprise de la page répond tout de suite. Appelée une fois par écran.
+ */
+function neverFailing(promise: Promise<TicketList | null>): Promise<TicketList | null> {
+  // `new Promise` et non `promise.catch().then()` : dans le navigateur, la promesse livrée par React (réponse du serveur) a un
+  // `then` qui ne rend RIEN (l'enchaîner plantait l'écran, run 1216) et qui rappelle tout de suite si la liste est déjà là
+  let resolve: (list: TicketList | null) => void = () => undefined;
+  const safe: Promise<TicketList | null> & { status?: 'fulfilled'; value?: TicketList | null } = new Promise((r) => { resolve = r; });
+  const settle = (list: TicketList | null): void => {
+    safe.status = 'fulfilled';
+    safe.value = list;
+    resolve(list);
+  };
+  promise.then(settle, () => settle(null));
+  return safe;
+}
+
+/**
+ * Lot « Mes billets rapide » — la liste (seule partie de l'écran qui attend les billets). Gardée telle quelle tant que ses
+ * billets, l'onglet et la minute ne changent pas : la session, les billets reçus ou le temps réel ne la redessinent pas, et ne
+ * forcent pas React à reprendre son HTML d'un bloc.
+ */
+const WalletPanel = React.memo(function WalletPanel(props: WalletPanelProps) {
+  return <Suspense fallback={<ListSkeleton />}><WalletContent {...props} /></Suspense>;
+});
+
+function WalletContent({ firstList, tab, now, loadError, refreshError, fullError, isRetrying, onRetry, onRetryFull, onRefresh, onOpenTable, onTransfer, onExplain, ...own }: WalletPanelProps) {
+  // Même liste (mêmes objets) que celle que l'écran reçoit ensuite dans son état : rien ne change à ce moment-là
+  const first = own.phase === 'loading' && firstList ? use(firstList) : null;
+  const { tickets, complete } = first ?? own;
+  const phase: Phase = first ? 'ready' : own.phase;
+
+  // Design 1e (point B) : portefeuille par 10 billets, la suite au défilement ; remis à 10 à chaque onglet
+  // Lot « Mes billets rapide » : au premier affichage, les trois premiers seulement ; le reste des dix dès qu'on glisse, dès que
+  // la fin de la grille approche (ordinateur) ou au repos. Les nombres affichés (« Billet 1 sur 12 », points) ne changent pas.
+  const [limit, setLimit] = useState(WALLET_FIRST);
+  const shownTab = useRef(tab);
+  useEffect(() => {
+    if (shownTab.current === tab) return;
+    shownTab.current = tab;
+    setLimit(WALLET_PAGE);
+  }, [tab]);
+  const settled = usePageSettled();
+  useEffect(() => { if (settled) startTransition(() => setLimit((l) => Math.max(l, WALLET_PAGE))); }, [settled]);
+  const more = useCallback(() => setLimit((l) => (l < WALLET_PAGE ? WALLET_PAGE : l + WALLET_PAGE)), []);
+  const page = Math.max(limit, WALLET_PAGE);
+
+  const shown = useMemo(() => {
+    if (tab === 'a-venir') return tickets.filter(isActiveUpcoming).sort(byStart);
+    if (tab === 'historique') return tickets.filter((t) => !isActiveUpcoming(t));
+    return tickets;
+  }, [tickets, tab]);
+
+  // Portefeuille gardé tel quel tant que les billets, l'onglet et la minute ne changent pas : la session, les billets reçus ou
+  // le temps réel ne redessinent plus la rangée (lot « Mes billets rapide »)
+  const walletItems = useMemo(() => shown.slice(0, limit).map((ticket, index) => ({
+    key: ticket.id,
+    // Décision du 19/11 (option 1) : vignette légère tant que le billet n'est pas à l'écran ou touché
+    thumb: (open: () => void) => (
+      <TicketThumb
+        title={ticket.eventTitle}
+        ticketNumber={ticket.ticketNumber}
+        seat={ticket.seat}
+        dateFormatted={ticket.dateFormatted}
+        timeFormatted={ticket.timeFormatted}
+        venue={ticket.venue}
+        categoryColor={ticket.categoryColor ?? null}
+        onOpen={open}
+      />
+    ),
+    node: (
+      <TicketCard
+        // Design 1b (décision du 18/11) : seul le premier billet démarre tout de suite (code, lot hors ligne, QR)
+        eager={index === 0}
+        id={ticket.id}
+        eventId={ticket.eventId}
+        ticketNumber={ticket.ticketNumber}
+        eventTitle={ticket.eventTitle}
+        eventSubtitle={ticket.eventSubtitle}
+        eventImageUrl={ticket.eventImageUrl}
+        dateFormatted={ticket.dateFormatted}
+        timeFormatted={ticket.timeFormatted}
+        venue={ticket.venue}
+        seat={ticket.seat}
+        status={ticket.status}
+        usedAt={ticket.usedAt}
+        isTransferLocked={ticket.isTransferLocked}
+        activeTransfer={ticket.activeTransfer}
+        offline={ticket.offline ?? null}
+        price={ticket.price}
+        serviceFee={ticket.serviceFee ?? 0}
+        saleChannel={ticket.saleChannel ?? null}
+        eventStatus={ticket.eventStatus}
+        codeVisible={ticket.codeVisible === true}
+        transferAllowed={ticket.transferAllowed === true}
+        eventNotice={ticket.eventNotice ?? null}
+        refundDelayed={ticket.refundDelayed === true}
+        postponementRefund={ticket.postponementRefund ?? null}
+        receiptPaymentId={ticket.receiptPaymentId ?? null}
+        categoryColor={ticket.categoryColor ?? null}
+        tableInvitedBy={ticket.table?.invitedBy ?? null}
+        tableBookingId={ticket.table?.bookingId ?? null}
+        onOpenTable={onOpenTable}
+        startsAt={ticket.startsAt ?? null}
+        endsAt={ticket.endsAt ?? null}
+        now={now}
+        onRefunded={() => void onRefresh()}
+        onTransferClick={() =>
+          onTransfer({
+            id: ticket.id,
+            ticketNumber: ticket.ticketNumber,
+            eventTitle: ticket.eventTitle,
+            dateFormatted: ticket.dateFormatted,
+            timeFormatted: ticket.timeFormatted,
+            seat: ticket.seat,
+            venue: ticket.venue,
+          })
+        }
+        onCancelTransferSuccess={() => void onRefresh()}
+        onOpenExplainer={onExplain}
+      />
+    ),
+  })), [shown, limit, now, onOpenTable, onRefresh, onTransfer, onExplain]);
+  const empty = EMPTY_COPY[tab];
+
+  return (
+    <>
+    {refreshError && phase === 'ready' && (
+      <StatusBanner
+        tone="warning"
+        announce="alert"
+        title="Vos billets n’ont pas pu être mis à jour"
+        action={(
+          <Button variant="secondary" size="sm" onClick={() => void onRefresh()} leftIcon={<RefreshCw size={16} />}>
+            Réessayer
+          </Button>
+        )}
+      >
+        {refreshError} Les billets affichés sont ceux du dernier chargement ; le QR code reste valable.
+      </StatusBanner>
+    )}
+
+    {phase === 'loading' || (tab !== 'a-venir' && !complete && !fullError) ? (
+      <ListSkeleton />
+    ) : phase === 'error' ? (
+      <ErrorState
+        title="Impossible d’afficher vos billets"
+        description={loadError ?? NETWORK_MESSAGE}
+        onRetry={() => void onRetry()}
+        isRetrying={isRetrying}
+      />
+    ) : tab !== 'a-venir' && !complete ? (
+      <ErrorState
+        title="Impossible d’afficher vos billets"
+        description={fullError ?? NETWORK_MESSAGE}
+        onRetry={onRetryFull}
+      />
+    ) : shown.length > 0 ? (
+      <>
+      <TicketWallet
+        label={tab === 'a-venir' ? 'Billets à venir' : tab === 'historique' ? 'Historique de vos billets' : 'Tous vos billets'}
+        total={shown.length}
+        dots={Math.min(shown.length, page)}
+        onEndReached={more}
+        items={walletItems}
+      />
+      {shown.length > page && (
+        <div className="flex justify-center">
+          <Button variant="secondary" onClick={more}>
+            {`Afficher les billets suivants (${shown.length - page} restant${shown.length - page > 1 ? 's' : ''})`}
+          </Button>
+        </div>
+      )}
+      </>
+    ) : (
+      <EmptyState illustrated
+        icon={<Ticket size={28} />}
+        title={empty?.title}
+        description={empty?.description}
+        actionLabel="Explorer les événements"
+        actionHref="/explore"
+      />
+    )}
+    </>
+  );
+}
+
 /** Retire ?fete=1 de l'adresse sans recharger ni déplacer la page (l'onglet demandé reste). */
 function dropCelebrationParam(): void {
   const url = new URL(window.location.href);
@@ -212,13 +480,21 @@ function dropCelebrationParam(): void {
  * portefeuille rendu par le serveur pesait ; l'en-tête et le squelette partent donc tout de suite, la liste suit (null si le
  * serveur n'a pu la lire : chargement côté navigateur comme avant) ; `initialTab` et `serverNow` rendent le premier rendu
  * identique côté serveur et navigateur.
+ *
+ * Lot « Mes billets rapide » (16/12) : la liste est lue PENDANT le rendu (`use`, dans WalletPanel), donc dessinée par le
+ * serveur, dans le HTML : le billet s'affiche sans attendre le JavaScript. React reprend ensuite ce HTML par tranches, sans rien
+ * redessiner (avant : la liste arrivait dans un effet et le portefeuille entier était créé d'un bloc après le chargement). Seule
+ * la liste attend : l'en-tête et les onglets partent tout de suite et ne sont ni remplacés ni remis en page à son arrivée.
+ * « Billets reçus » et « Tables » n'ont pas besoin de la liste : ils ne l'attendent pas.
  */
 export function TicketsView({ ticketsPromise, initialTab, serverNow }: { ticketsPromise?: Promise<TicketList | null>; initialTab?: TabKey; serverNow?: number }) {
   const { user, profile, isAuthenticated, isLoading: isAuthLoading } = useAuth();
   const userId = user?.id ?? null;
   const [tab, setTab] = useTabParam(TABS, 'a-venir', 'tab', initialTab);
   const [tickets, setTickets] = useState<MyTicket[]>([]);
-  const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [phase, setPhase] = useState<Phase>('loading');
+  // Première promesse seulement : celle d'une nouvelle réponse du serveur passe par l'effet, comme avant
+  const [firstList] = useState(() => (ticketsPromise ? neverFailing(ticketsPromise) : undefined));
   const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [isRetrying, setIsRetrying] = useState(false);
@@ -230,6 +506,7 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
 
   const [transferTicket, setTransferTicket] = useState<TransferTicketData | null>(null);
   const [isExplainerOpen, setIsExplainerOpen] = useState(false);
+  const openExplainer = useCallback(() => setIsExplainerOpen(true), []);
   const now = useMinuteNow(serverNow);
 
   // Design 1b (point 8) : retour d'un paiement réussi (/tickets?tab=a-venir&fete=1) : petite fête une fois les billets
@@ -322,6 +599,7 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
   // Design 1e (point B) : « Tous mes billets » et « Historique » chargent la liste complète à leur première ouverture
   const [fullError, setFullError] = useState<string | null>(null);
   const [fullAttempt, setFullAttempt] = useState(0);
+  const retryFull = useCallback(() => setFullAttempt((n) => n + 1), []);
   useEffect(() => {
     if (tab === 'a-venir' || complete) return undefined;
     if (tab === 'recus' || tab === 'tables' || phase !== 'ready') return undefined;
@@ -334,11 +612,6 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
     });
     return () => { alive = false; };
   }, [tab, complete, phase, applyList, fullAttempt]);
-
-  // Design 1e (point B) : portefeuille par 10 billets, la suite au défilement ; remis à 10 à chaque onglet
-  const [limit, setLimit] = useState(WALLET_PAGE);
-  useEffect(() => { setLimit(WALLET_PAGE); }, [tab]);
-  const more = useCallback(() => setLimit((l) => l + WALLET_PAGE), []);
 
   /** R45 : la bascule vers « Reçus » n'a lieu qu'une fois, au premier chargement. */
   const autoTabDoneRef = useRef(false);
@@ -399,16 +672,19 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
     if (tab === 'recus') startIncoming();
   }, [tab, startIncoming]);
 
-  // Liste lue par le serveur, arrivée dans la même réponse ; absente (pas de session, échec) : lue ici comme avant
+  // Liste lue par le serveur, arrivée dans la même réponse ; absente (pas de session, échec) : lue ici comme avant. En
+  // transition (lot « Mes billets rapide ») : la même liste est déjà à l'écran, ces rendus (compteurs) laissent passer le reste
   useEffect(() => {
     if (!ticketsPromise) return undefined;
     let alive = true;
     ticketsPromise.then((list) => {
       if (!alive) return;
       if (!list) { void load('initial'); return; }
-      applyList(list.tickets, list.complete, list.tables);
-      setLoadError(null);
-      setPhase('ready');
+      startTransition(() => {
+        applyList(list.tickets, list.complete, list.tables);
+        setLoadError(null);
+        setPhase('ready');
+      });
     }, () => { if (alive) void load('initial'); });
     return () => { alive = false; };
   }, [ticketsPromise, load, applyList]);
@@ -426,14 +702,14 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
     enabled: Boolean(userId) && pageSettled,
   });
 
-  const retry = async () => {
+  const retry = useCallback(async () => {
     setIsRetrying(true);
     try {
       await load('initial');
     } finally {
       setIsRetrying(false);
     }
-  };
+  }, [load]);
 
   const retryIncoming = async () => {
     incomingStartedRef.current = true;
@@ -444,12 +720,6 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
       setIsRetryingIncoming(false);
     }
   };
-
-  const shown = useMemo(() => {
-    if (tab === 'a-venir') return tickets.filter(isActiveUpcoming).sort(byStart);
-    if (tab === 'historique') return tickets.filter((t) => !isActiveUpcoming(t));
-    return tickets;
-  }, [tickets, tab]);
 
   // Lot 11c-b : onglet « Tables » seulement pour le titulaire d'une table (ou demandé dans l'adresse : lien des avis)
   // CV 11c-b (T2) : d'après les ventes de tables du compte (serveur), pas seulement d'après ses billets
@@ -474,7 +744,14 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
     ...(hasTables || tab === 'tables' ? [{ id: 'tables', label: 'Tables' }] : []),
   ], [phase, tickets, complete, incomingPhase, incoming.items.length, hasTables, tab]);
 
-  if (!isAuthLoading && !isAuthenticated) {
+  // Aide ou onglet touchés avant l'arrivée du JavaScript : refaits une fois l'écran prêt. Jamais une action (transfert, remboursement…)
+  const rootRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(revealStreamedHtml, []);
+  useEffect(() => replayWhenReady(rootRef.current), []);
+  useEffect(() => (pageSettled ? warmWhenIdle(warmScreenIslands) : undefined), [pageSettled]);
+
+  const signedOut = useAfterHydration(!isAuthLoading && !isAuthenticated, false);
+  if (signedOut) {
     return (
       <div className="mx-auto max-w-lg pb-24 pt-6 lg:pb-12">
         <EmptyState illustrated
@@ -488,28 +765,9 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
     );
   }
 
-  const empty = tab === 'recus' || tab === 'tables' ? null : EMPTY_COPY[tab];
-
   return (
-    <div className="space-y-6 pb-24 lg:pb-12">
-      <PageHeader
-        title="Mes billets"
-        description="Présentez le QR à l’entrée : il se renouvelle tout seul."
-        actions={(
-          <>
-            <a href="/billet/hors-ligne" className={buttonClasses({ variant: 'secondary', size: 'sm' })}>
-              <WifiOff size={16} aria-hidden="true" />
-              Mes billets sans réseau
-            </a>
-            <Button variant="secondary" size="sm" onClick={() => setIsExplainerOpen(true)} leftIcon={<HelpCircle size={16} />}>
-              Comment marche le transfert ?
-            </Button>
-            <LinkButton href="/explore" size="sm" leftIcon={<Sparkles size={16} />}>
-              Réserver un billet
-            </LinkButton>
-          </>
-        )}
-      />
+    <div ref={rootRef} className="space-y-6 pb-24 lg:pb-12" onClickCapture={forgetGesture}>
+      <TicketsHeader onExplain={openExplainer} />
 
       <ScrollableTabs
         tabs={tabItems}
@@ -518,6 +776,7 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
         ariaLabel="Filtrer mes billets"
         idPrefix="mes-billets"
         reserveCountSpace
+        replayable
       />
 
       {/* CV 11c-b (T2) : remboursement d'une table après un report, atteignable depuis Mes billets même sans aucun billet */}
@@ -550,134 +809,24 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
         ) : tab === 'tables' ? (
           <MyTables focusId={tableFocus} ticketInfo={ticketInfo} refreshKey={tickets} onChanged={() => void refreshAll()} />
         ) : (
-        <>
-        {refreshError && phase === 'ready' && (
-          <StatusBanner
-            tone="warning"
-            announce="alert"
-            title="Vos billets n’ont pas pu être mis à jour"
-            action={(
-              <Button variant="secondary" size="sm" onClick={() => void refreshTickets()} leftIcon={<RefreshCw size={16} />}>
-                Réessayer
-              </Button>
-            )}
-          >
-            {refreshError} Les billets affichés sont ceux du dernier chargement ; le QR code reste valable.
-          </StatusBanner>
-        )}
-
-        {phase === 'loading' || (tab !== 'a-venir' && !complete && !fullError) ? (
-          <div className="flex items-start gap-3 overflow-hidden md:grid md:grid-cols-2 md:gap-6" aria-busy="true">
-            <span className="sr-only">Chargement de vos billets…</span>
-            <div className="w-[calc(100%-2rem)] shrink-0 md:w-auto"><TicketSkeleton /></div>
-            <div className="w-[calc(100%-2rem)] shrink-0 md:w-auto"><TicketSkeleton /></div>
-          </div>
-        ) : phase === 'error' ? (
-          <ErrorState
-            title="Impossible d’afficher vos billets"
-            description={loadError ?? NETWORK_MESSAGE}
-            onRetry={() => void retry()}
+          <WalletPanel
+            firstList={firstList}
+            tab={tab}
+            tickets={tickets}
+            complete={complete}
+            phase={phase}
+            now={now}
+            loadError={loadError}
+            refreshError={refreshError}
+            fullError={fullError}
             isRetrying={isRetrying}
+            onRetry={retry}
+            onRetryFull={retryFull}
+            onRefresh={refreshTickets}
+            onOpenTable={openTable}
+            onTransfer={setTransferTicket}
+            onExplain={openExplainer}
           />
-        ) : tab !== 'a-venir' && !complete ? (
-          <ErrorState
-            title="Impossible d’afficher vos billets"
-            description={fullError ?? NETWORK_MESSAGE}
-            onRetry={() => setFullAttempt((n) => n + 1)}
-          />
-        ) : shown.length > 0 ? (
-          <>
-          <TicketWallet
-            label={tab === 'a-venir' ? 'Billets à venir' : tab === 'historique' ? 'Historique de vos billets' : 'Tous vos billets'}
-            total={shown.length}
-            onEndReached={more}
-            items={shown.slice(0, limit).map((ticket, index) => ({
-              key: ticket.id,
-              // Décision du 19/11 (option 1) : vignette légère tant que le billet n'est pas à l'écran ou touché
-              thumb: (open: () => void) => (
-                <TicketThumb
-                  title={ticket.eventTitle}
-                  ticketNumber={ticket.ticketNumber}
-                  seat={ticket.seat}
-                  dateFormatted={ticket.dateFormatted}
-                  timeFormatted={ticket.timeFormatted}
-                  venue={ticket.venue}
-                  categoryColor={ticket.categoryColor ?? null}
-                  onOpen={open}
-                />
-              ),
-              node: (
-                <TicketCard
-                  // Design 1b (décision du 18/11) : seul le premier billet démarre tout de suite (code, lot hors ligne, QR)
-                  eager={index === 0}
-                  id={ticket.id}
-                  eventId={ticket.eventId}
-                  ticketNumber={ticket.ticketNumber}
-                  eventTitle={ticket.eventTitle}
-                  eventSubtitle={ticket.eventSubtitle}
-                  eventImageUrl={ticket.eventImageUrl}
-                  dateFormatted={ticket.dateFormatted}
-                  timeFormatted={ticket.timeFormatted}
-                  venue={ticket.venue}
-                  seat={ticket.seat}
-                  status={ticket.status}
-                  usedAt={ticket.usedAt}
-                  isTransferLocked={ticket.isTransferLocked}
-                  activeTransfer={ticket.activeTransfer}
-                  offline={ticket.offline ?? null}
-                  price={ticket.price}
-                  serviceFee={ticket.serviceFee ?? 0}
-                  saleChannel={ticket.saleChannel ?? null}
-                  eventStatus={ticket.eventStatus}
-                  codeVisible={ticket.codeVisible === true}
-                  transferAllowed={ticket.transferAllowed === true}
-                  eventNotice={ticket.eventNotice ?? null}
-                  refundDelayed={ticket.refundDelayed === true}
-                  postponementRefund={ticket.postponementRefund ?? null}
-                  receiptPaymentId={ticket.receiptPaymentId ?? null}
-                  categoryColor={ticket.categoryColor ?? null}
-                  tableInvitedBy={ticket.table?.invitedBy ?? null}
-                  tableBookingId={ticket.table?.bookingId ?? null}
-                  onOpenTable={openTable}
-                  startsAt={ticket.startsAt ?? null}
-                  endsAt={ticket.endsAt ?? null}
-                  now={now}
-                  onRefunded={() => void refreshTickets()}
-                  onTransferClick={() =>
-                    setTransferTicket({
-                      id: ticket.id,
-                      ticketNumber: ticket.ticketNumber,
-                      eventTitle: ticket.eventTitle,
-                      dateFormatted: ticket.dateFormatted,
-                      timeFormatted: ticket.timeFormatted,
-                      seat: ticket.seat,
-                      venue: ticket.venue,
-                    })
-                  }
-                  onCancelTransferSuccess={() => void refreshTickets()}
-                  onOpenExplainer={() => setIsExplainerOpen(true)}
-                />
-              ),
-            }))}
-          />
-          {shown.length > limit && (
-            <div className="flex justify-center">
-              <Button variant="secondary" onClick={more}>
-                {`Afficher les billets suivants (${shown.length - limit} restant${shown.length - limit > 1 ? 's' : ''})`}
-              </Button>
-            </div>
-          )}
-          </>
-        ) : (
-          <EmptyState illustrated
-            icon={<Ticket size={28} />}
-            title={empty?.title}
-            description={empty?.description}
-            actionLabel="Explorer les événements"
-            actionHref="/explore"
-          />
-        )}
-        </>
         )}
       </TabPanel>
 
@@ -704,8 +853,9 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
 
       {/* Design 1d (point 10) : tirer pour actualiser (écrans tactiles), même relecture que le temps réel. EN DERNIER : en
           tête de ce conteneur (space-y-6), son arrivée après le chargement donnait une marge de 24 px à l'en-tête et
-          faisait descendre toute la page (run 485, saut de 0,049) */}
-      <PullToRefresh onRefresh={refreshAll} />
+          faisait descendre toute la page (run 485, saut de 0,049). Au repos (lot « Mes billets rapide ») : ses écouteurs sont
+          posés dans le rendu de la page au repos, sans rendu de plus */}
+      {pageSettled && <PullToRefresh onRefresh={refreshAll} />}
     </div>
   );
 }

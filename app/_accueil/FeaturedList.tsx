@@ -18,7 +18,7 @@ import { POSTER_FADE_ATTR } from '@/lib/ui/poster-fade';
  * elle est dans Explorer). Sans aucune, la liste n'existe pas.
  *
  * Une carte : l'affiche ENTIÈRE contenue sur un fond flou de la même affiche (décision de Fallou : jamais rognée,
- * aucune lettre coupée, quel que soit son format), le lieu posé dessus, les badges vrais (« Ce soir », « Aujourd’hui », « Demain »
+ * aucune lettre coupée, quel que soit son format ; cadre carré au téléphone, 16:10 au-delà), le lieu posé dessus, les badges vrais (« Ce soir », « Aujourd’hui », « Demain »
  * calculés sur le téléphone ; « Dernières places » d'après le stock), le cœur des favoris, la date, le titre, UNE ligne
  * (l'organisateur), le prix, « Wave · OM » quand il y a un prix à payer (seuls opérateurs de SamirPay) et « Prendre », qui
  * ouvre la fiche (le parcours d'achat ne change pas). Toute la carte est un seul lien (porté par le titre) ; « Prendre » en
@@ -48,7 +48,7 @@ function FeaturedCard({ event: e }: { event: CatalogEventDto }) {
 
   return (
     <article className="ev-une ev-press group relative isolate flex h-full flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-sm focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background">
-      <div style={style} className="ev-poster-card ev-une-photo relative aspect-[16/10] w-full overflow-hidden">
+      <div style={style} className="ev-poster-card ev-une-photo relative aspect-square w-full sm:aspect-[16/10] overflow-hidden">
         {/* Fond flou de la même affiche + affiche entière contenue (jamais rognée) */}
         {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text -- props de next/image (srcset, tailles), sans composant client */}
         <img {...backdrop} {...{ [POSTER_FADE_ATTR]: '' }} />

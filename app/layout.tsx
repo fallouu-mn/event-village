@@ -13,6 +13,7 @@ import { NavigationProgressDifferee } from '@/components/ui/NavigationProgressDi
 import { SIDEBAR_BOOT_SCRIPT } from '@/components/layout/sidebar-state';
 import { CLIENT_ERROR_BOOT_SCRIPT } from '@/lib/observability/client-error-boot';
 import { INSTALL_BOOT_SCRIPT } from '@/lib/pwa/install-offer';
+import { GESTURE_BOOT_SCRIPT } from '@/lib/ui/premier-geste';
 
 // Plus Jakarta Sans auto-hébergée (police variable, sous-ensemble latin, graisses 200-800).
 // Source : @fontsource-variable/plus-jakarta-sans@5.3.0, licence SIL OFL 1.1 (app/fonts/OFL-PlusJakartaSans.txt).
@@ -97,6 +98,8 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: CLIENT_ERROR_BOOT_SCRIPT }} />
         {/* Lot design 2c (idée D) : l'événement d'installation du navigateur, gardé pour la proposition de Mes billets */}
         <script dangerouslySetInnerHTML={{ __html: INSTALL_BOOT_SCRIPT }} />
+        {/* Lot « Mes billets rapide » : bouton touché avant l'arrivée du JavaScript, noté puis refait par la page */}
+        <script dangerouslySetInnerHTML={{ __html: GESTURE_BOOT_SCRIPT }} />
       </head>
       <body className="min-h-screen antialiased font-sans" suppressHydrationWarning>
         <AuthProvider>

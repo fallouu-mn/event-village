@@ -55,9 +55,10 @@ function prefersReducedMotion(): boolean {
 /**
  * Design 1e (point B) : `total` = nombre de billets de l'onglet (le portefeuille n'en affiche que les premiers, par 10) ;
  * `onEndReached` : appelé quand la fin des billets affichés approche (deux avant le dernier sur téléphone, ou le dernier
- * près de l'écran sur ordinateur), pour afficher les suivants.
+ * près de l'écran sur ordinateur), pour afficher les suivants. `dots` : nombre de points sous la rangée, quand les billets
+ * affichés ne sont que les premiers de la page (lot « Mes billets rapide ») ; défaut : un par billet affiché.
  */
-export function TicketWallet({ items, label, total, onEndReached }: { items: WalletItem[]; label: string; total?: number; onEndReached?: () => void }) {
+function TicketWalletView({ items, label, total, dots, onEndReached }: { items: WalletItem[]; label: string; total?: number; dots?: number; onEndReached?: () => void }) {
   const listRef = useRef<HTMLUListElement>(null);
   const [index, setIndex] = useState(0);
   const count = items.length;
@@ -198,9 +199,9 @@ export function TicketWallet({ items, label, total, onEndReached }: { items: Wal
       </ul>
       {several && (
         <div aria-hidden="true" className="flex justify-center gap-1.5 md:hidden">
-          {items.map((item, i) => (
+          {Array.from({ length: dots ?? count }, (_, i) => (
             <span
-              key={item.key}
+              key={i}
               className={cn('h-2 w-2 rounded-full transition-[background-color,transform] duration-200', i === index ? 'scale-125 bg-brand-vif' : 'bg-border')}
             />
           ))}
@@ -209,3 +210,6 @@ export function TicketWallet({ items, label, total, onEndReached }: { items: Wal
     </section>
   );
 }
+
+/** Lot « Mes billets rapide » : redessiné seulement si ses billets changent (session, billets reçus et temps réel : non). */
+export const TicketWallet = React.memo(TicketWalletView);

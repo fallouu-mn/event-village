@@ -32,7 +32,7 @@ describe('design 1e — vitesse : causes corrigées', () => {
             assert.ok(at > 0 && at < guard, `effacement « ${purge} » avant la garde`);
         }
         assert.ok(src.indexOf('appliedTokenRef.current = token;') > guard);
-        assert.ok(src.indexOf('await fetchUserProfile(newSession.user.id, newSession);') > guard, 'profil relu seulement après la garde');
+        assert.ok(src.indexOf('await fetchUserProfile(newSession.user.id, newSession, apply);') > guard, 'profil relu seulement après la garde');
     });
 
     test('3. cloche : temps réel après le chargement (usePageSettled), compteur lu tout de suite', () => {

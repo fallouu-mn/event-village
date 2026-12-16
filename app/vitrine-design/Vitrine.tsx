@@ -493,7 +493,7 @@ export function Vitrine() {
               <span className="ev-point-off" />
               <span className="ev-point-off" />
             </div>
-            <p className="text-sm text-muted-foreground">Le point de la vue affichée se remplit en 5 s, en orange plein (#F05A1A, sans dégradé ni halo — le dégradé reste réservé à « Vendre mes billets ») ; les autres restent des points neutres. Posé sur les points du héros de l’accueil (décision de Fallou) ; l’essai 1 (repère des titres de section) est retiré.</p>
+            <p className="text-sm text-muted-foreground">Le point de la vue affichée se remplit en 5 s, en orange plein (l’orange vif de la marque, sans dégradé ni halo — le dégradé reste réservé à « Vendre mes billets ») ; les autres restent des points neutres. Posé sur les points du héros de l’accueil (décision de Fallou) ; l’essai 1 (repère des titres de section) est retiré.</p>
           </div>
         </div>
       </Section>

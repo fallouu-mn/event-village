@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { cn } from './cn';
+import { GESTURE_ATTR } from '@/lib/ui/premier-geste';
 
 export interface TabItem {
   id: string;
@@ -26,6 +27,8 @@ export interface TabsProps {
    * (Mes billets : les compteurs arrivent après la liste et ne doivent pas décaler les onglets).
    */
   reserveCountSpace?: boolean;
+  /** Lot « Mes billets rapide » : onglet touché avant l'arrivée du JavaScript, ouvert une fois la page prête (lib/ui/premier-geste.ts). */
+  replayable?: boolean;
 }
 
 /** Identifiants partagés par un onglet et son panneau. */
@@ -42,7 +45,7 @@ export function tabPanelId(prefix: string, id: string): string {
  * onglet dans l'ordre de tabulation), flèches gauche et droite, Début et Fin ; défilement horizontal
  * interne sans débordement de la page à 390 px ; cibles de 44 px.
  */
-export function Tabs({ tabs, value, onChange, ariaLabel, idPrefix, className, reserveCountSpace = false }: TabsProps) {
+export function Tabs({ tabs, value, onChange, ariaLabel, idPrefix, className, reserveCountSpace = false, replayable = false }: TabsProps) {
   const generated = useId();
   const prefix = idPrefix ?? `tabs-${generated}`;
   const refs = useRef<Map<string, HTMLButtonElement>>(new Map());
@@ -111,6 +114,7 @@ export function Tabs({ tabs, value, onChange, ariaLabel, idPrefix, className, re
               type="button"
               role="tab"
               id={tabId(prefix, tab.id)}
+              {...(replayable ? { [GESTURE_ATTR]: tabId(prefix, tab.id) } : {})}
               aria-selected={selected}
               aria-controls={tabPanelId(prefix, tab.id)}
               tabIndex={selected ? 0 : -1}

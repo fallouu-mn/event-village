@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import React, { createContext, useContext, startTransition, useEffect, useState, useCallback, useRef } from 'react';
 import type { User, Session } from '@supabase/supabase-js';
 import { peekBrowserClient } from '@/lib/supabase/browser';
 import { authState } from '@/lib/auth/auth-state';
@@ -136,6 +136,9 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+/** Mise à jour appliquée tout de suite (toute annonce de session après la première). */
+const applyNow = (change: () => void): void => change();
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [user, setUser] = useState<User | null>(null);
     const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -155,6 +158,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const lastUserIdRef = useRef<string | null>(null);
     /** Design 1e : jeton d'accès de la dernière session appliquée (même session annoncée deux fois au chargement). */
     const appliedTokenRef = useRef<string | null>(null);
+    /** Lot « Mes billets rapide » : première annonce de la session (au chargement, d'après le cookie) encore à venir. */
+    const firstAnnounceRef = useRef(true);
 
     /**
      * Lot 1B.1 — profil et rôles viennent uniquement du serveur (/api/auth/me : public.users et
@@ -165,7 +170,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
      * Cvf2b (poids de chaque page) : plus de message pour le profil différé hors ligne ni pour une réponse illisible
      * (le message suivant donne le statut HTTP).
      */
-    const fetchUserProfile = useCallback(async (_userId: string, currentSession?: Session | null) => {
+    const fetchUserProfile = useCallback(async (_userId: string, currentSession?: Session | null, apply: (change: () => void) => void = applyNow) => {
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
         try {
             const res = await fetch('/api/auth/me', {
@@ -179,11 +184,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 setAdminPermissions([]);
                 return;
             }
-            setProfile(data.profile as UserProfile);
-            setPartner((data.partner as PartnerProfile | null) || null);
             // Lot 9 bis (R51) : aucune permission supposée si le champ manque ou n'est pas une liste de textes.
             const perms: unknown = data.admin_permissions;
-            setAdminPermissions(Array.isArray(perms) ? perms.filter((p): p is string => typeof p === 'string') : []);
+            apply(() => {
+                setProfile(data.profile as UserProfile);
+                setPartner((data.partner as PartnerProfile | null) || null);
+                setAdminPermissions(Array.isArray(perms) ? perms.filter((p): p is string => typeof p === 'string') : []);
+            });
         } catch (err) {
             console.error('[AuthProvider] profil :', err);
             setProfile(null);
@@ -253,17 +260,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     lastUserIdRef.current = nextUserId;
                     setSignedOut(false); // un compte connecté referme l'écran « déconnecté »
                 } else if (event === 'SIGNED_OUT') lastUserIdRef.current = null;
-                setSession(newSession);
-                setUser(newSession?.user ?? null);
+                // Lot « Mes billets rapide » : la PREMIÈRE annonce arrive pendant que React reprend le HTML du serveur. En
+                // mise à jour ordinaire, elle l'obligeait à finir toute la page d'un bloc (tâche longue) ; en transition, la
+                // reprise continue par tranches et la session suit. Toute annonce suivante (connexion, autre compte, jeton
+                // renouvelé, déconnexion) s'applique tout de suite, comme avant.
+                const apply = firstAnnounceRef.current && event !== 'SIGNED_OUT' ? startTransition : applyNow;
+                firstAnnounceRef.current = false;
+                apply(() => {
+                    setSession(newSession);
+                    setUser(newSession?.user ?? null);
+                });
 
                 if (newSession?.user) {
-                    await fetchUserProfile(newSession.user.id, newSession);
+                    await fetchUserProfile(newSession.user.id, newSession, apply);
                 } else {
                     setProfile(null);
                     setPartner(null);
                     setAdminPermissions([]);
                 }
-                setIsLoading(false);
+                apply(() => setIsLoading(false));
             }
         );
 

@@ -57,8 +57,11 @@ import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/components/ui/cn';
 import { TONE_SOFT } from '@/components/ui/tones';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { useAfterHydration } from '@/hooks/useAfterHydration';
 import { usePageSettled } from '@/hooks/usePageSettled';
 import { formatDateTime, formatFcfa } from '@/lib/format';
+import { GESTURE_ATTR } from '@/lib/ui/premier-geste';
+import { warmWhenIdle } from '@/lib/ui/warm-when-idle';
 import { REFUND_DELAYED_LABEL } from '@/lib/payments/payment-labels';
 import { TICKET_STATUS_META, type TicketStatus } from '@/lib/tickets/ticket-status';
 import {
@@ -138,6 +141,21 @@ function useStartWhenReady(eager: boolean, ref: React.RefObject<HTMLElement | nu
 const QrFullscreen = dynamic(() => import('@/components/tickets/QrFullscreen').then((m) => m.QrFullscreen), { ssr: false });
 /** Design 1b (point 1, budget JS de /tickets) : fenêtres de confirmation (et Modal) chargées après le premier affichage. */
 const ConfirmDialog = dynamic(() => import('@/components/ui/ConfirmDialog').then((m) => m.ConfirmDialog), { ssr: false });
+
+let islandsWarmed = false;
+/**
+ * Lot « Mes billets rapide » : le QR en grand et les confirmations se chargent au repos (une fois pour toutes les cartes), pas
+ * avec la carte. Prêts avant que le réseau ne manque : à l'entrée, le QR touché sans réseau s'ouvre en grand.
+ */
+function warmCardIslands(): void {
+  if (islandsWarmed) return;
+  islandsWarmed = true;
+  const failed = (err: unknown): void => {
+    islandsWarmed = false; // réseau coupé : nouvel essai à la carte suivante, sinon au toucher
+    console.warn('[TicketCard] morceau non préchargé :', err instanceof Error ? err.message : String(err));
+  };
+  Promise.all([import('@/components/tickets/QrFullscreen'), import('@/components/ui/ConfirmDialog')]).catch(failed);
+}
 
 export interface TicketCardProps {
   id: string;
@@ -258,7 +276,8 @@ const TicketCardView: React.FC<TicketCardProps> = ({
   const toast = useToast();
   const { session, user } = useAuth();
   const accessToken = session?.access_token;
-  const userId = user?.id ?? null;
+  // Carte dans le HTML du serveur, rendue sans compte : le compte est lu juste après la reprise (même premier rendu)
+  const userId = useAfterHydration(user?.id ?? null, null);
   // Lot « poids 2 », cause des rouges du run 930 (fumée, étape 5) : la liste de Mes billets arrive avec la page, avant
   // l'annonce de la session (faite après l'affichage). Le cycle du code dynamique dépendait du jeton et du compte :
   // l'annonce le relançait et abandonnait la demande déjà partie (réponse jamais lue, demande et quota perdus). Jeton et
@@ -274,6 +293,7 @@ const TicketCardView: React.FC<TicketCardProps> = ({
   const showCode = isActive && codeVisible;
   const cardRef = useRef<HTMLElement>(null);
   const started = useStartWhenReady(eager, cardRef);
+  useEffect(() => warmWhenIdle(warmCardIslands), []);
   const priceLabel = saleChannel === 'INVITATION' ? 'Invitation' : price === 0 ? 'Gratuit' : price !== undefined ? formatFcfa(price) : null;
 
   // QR dynamique : payload du live-code uniquement (aucune valeur statique de repli)
@@ -287,6 +307,11 @@ const TicketCardView: React.FC<TicketCardProps> = ({
   const [isRefundOpen, setIsRefundOpen] = useState<boolean>(false);
   const [isRefunding, setIsRefunding] = useState<boolean>(false);
   const [isQrBig, setIsQrBig] = useState<boolean>(false);
+  // Confirmations montées à leur première ouverture (puis gardées : fermeture et focus inchangés)
+  const refundSeen = useRef(false);
+  refundSeen.current ||= isRefundOpen;
+  const cancelSeen = useRef(false);
+  cancelSeen.current ||= isCancelConfirmOpen;
 
   // Lot 7 (7.1) : lot de codes hors ligne enregistré sur ce téléphone
   const offlineEligible = showCode && !isTransferLocked && Boolean(userId);
@@ -918,6 +943,7 @@ const TicketCardView: React.FC<TicketCardProps> = ({
             variant="ghost"
             size="sm"
             onClick={onOpenExplainer}
+            {...{ [GESTURE_ATTR]: `aide-${id}` }}
             leftIcon={<HelpCircle size={16} aria-hidden="true" />}
             className="col-span-3"
           >
@@ -940,7 +966,7 @@ const TicketCardView: React.FC<TicketCardProps> = ({
         />
       )}
 
-      {postponementRefund && (
+      {postponementRefund && refundSeen.current && (
         <ConfirmDialog
           isOpen={isRefundOpen}
           onClose={() => setIsRefundOpen(false)}
@@ -956,17 +982,19 @@ const TicketCardView: React.FC<TicketCardProps> = ({
         />
       )}
 
-      <ConfirmDialog
-        isOpen={isCancelConfirmOpen}
-        onClose={() => setIsCancelConfirmOpen(false)}
-        onConfirm={() => { void handleCancelTransfer(); }}
-        title="Annuler ce transfert ?"
-        message={`Le billet reste à vous et son code d’entrée revient sur cette page. ${activeTransfer?.recipient || 'Le destinataire'} ne pourra plus l’accepter.`}
-        confirmLabel="Annuler le transfert"
-        cancelLabel="Garder le transfert"
-        variant="warning"
-        isLoading={isCancelling}
-      />
+      {cancelSeen.current && (
+        <ConfirmDialog
+          isOpen={isCancelConfirmOpen}
+          onClose={() => setIsCancelConfirmOpen(false)}
+          onConfirm={() => { void handleCancelTransfer(); }}
+          title="Annuler ce transfert ?"
+          message={`Le billet reste à vous et son code d’entrée revient sur cette page. ${activeTransfer?.recipient || 'Le destinataire'} ne pourra plus l’accepter.`}
+          confirmLabel="Annuler le transfert"
+          cancelLabel="Garder le transfert"
+          variant="warning"
+          isLoading={isCancelling}
+        />
+      )}
     </article>
   );
 };

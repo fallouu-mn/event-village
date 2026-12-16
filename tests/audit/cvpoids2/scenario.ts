@@ -62,6 +62,10 @@ async function realListener(): Promise<(event: string, s: Session | null) => Pro
     const scope: Record<string, unknown> = {
         lastUserIdRef: { current: null },
         appliedTokenRef: { current: null },
+        // Lot « Mes billets rapide » : première annonce en transition (React l'applique ensuite, mêmes valeurs)
+        firstAnnounceRef: { current: true },
+        startTransition: (change: () => void) => change(),
+        applyNow: (change: () => void) => change(),
         clearOfflineStore: (onlyIfPresent?: boolean) => { effects.push(`clearOfflineStore(${onlyIfPresent ? 'true' : ''})`); return Promise.resolve(true); },
         clearAllScanMemory: () => { effects.push('clearAllScanMemory()'); },
         clearAllDrafts: (uid?: string) => { effects.push(`clearAllDrafts(${uid ? who(uid) : ''})`); },

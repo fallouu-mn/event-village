@@ -73,6 +73,8 @@ on:
       - 'ux/**'
       # Lot « Design : finition » (design/finition, phases 2a fondations puis 2b écrans) : runs rapides pendant le travail, runs complets bornés par la consigne du lot
       - 'design/**'
+      # Lot « Mes billets rapide » (perf/mes-billets) : 6 runs rapides avec mesure au plus, 2 runs complets au plus
+      - 'perf/**'
   pull_request:
   workflow_dispatch:
 
@@ -117,6 +119,7 @@ jobs:
       perf: ${{ steps.mode.outputs.perf }}
       captures: ${{ steps.mode.outputs.captures }}
       hydratation: ${{ steps.mode.outputs.hydratation }}
+      parcours: ${{ steps.mode.outputs.parcours }}
     steps:
       - name: Horodatage du début du run
         id: t0
@@ -182,6 +185,14 @@ jobs:
             echo "Groupes de stress de l'hydratation demandés (job responsive)"
           else
             echo "hydratation=0" >> "$GITHUB_OUTPUT"
+          fi
+          # Lot « Mes billets rapide » : « ci-parcours: fumee,terrain » (avec « ci-perf: oui ») joue aussi, dans le job perf et
+          # APRÈS la mesure, ces phases de l'e2e : la preuve des parcours sans attendre ni dépenser un run complet
+          parcours="$(printf '%s\n' "$message" | grep -m1 -E '^ci-parcours:' | sed -E 's/^ci-parcours:[[:space:]]*//' | xargs || true)"
+          if [ -n "$parcours" ]; then
+            if ! printf '%s' "$parcours" | grep -qE '^[a-z0-9,-]+$'; then echo "ci-parcours : phases séparées par des virgules attendues (reçu : $parcours)"; exit 1; fi
+            echo "parcours=$parcours" >> "$GITHUB_OUTPUT"
+            echo "Parcours demandés après la mesure : $parcours"
           fi
 
   # ── Mode rapide : inchangé (typecheck, lint, suites citées), sur une base locale ──────────────────────────────────
@@ -944,6 +955,27 @@ jobs:
         run: |
           . /tmp/etape.sh perf-profil
           node scripts/e2e/perf-profil.mjs 2>&1 | tee -a /tmp/perf-mobile.log
+
+      # Lot « Mes billets rapide » : parcours demandés par la ligne « ci-parcours: <phases> », après la mesure (jamais pendant).
+      # Mesures mises de côté pendant les phases (run-e2e.mjs vide les dossiers de sortie au départ), puis remises.
+      - name: "Parcours e2e demandés (mode rapide, ligne ci-parcours : EV_E2E_PHASES)"
+        id: parcours-rapide
+        if: ${{ !cancelled() && needs.mode.outputs.parcours != '' && steps.build.outcome == 'success' && steps.e2e-start.outcome == 'success' }}
+        timeout-minutes: 20
+        env:
+          EV_E2E_PHASES: ${{ needs.mode.outputs.parcours }}
+        run: |
+          . /tmp/etape.sh parcours
+          set -o pipefail
+          W="$GITHUB_WORKSPACE/.e2e-captures"
+          if [ -d "$W/perf" ]; then mv "$W/perf" /tmp/perf-bak; fi
+          code=0
+          npm run e2e 2>&1 | tee -a /tmp/e2e.log || code=$?
+          if [ -d /tmp/perf-bak ]; then
+            if [ -d "$W/perf" ]; then for f in "$W"/perf/*; do cp "$f" "/tmp/perf-bak/parcours-$(basename "$f")" 2>/dev/null || true; done; rm -rf "$W/perf"; fi
+            mkdir -p "$W"; mv /tmp/perf-bak "$W/perf"
+          fi
+          exit $code
 
       - *diagnostic
       - *annotations

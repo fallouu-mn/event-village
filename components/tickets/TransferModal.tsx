@@ -10,7 +10,7 @@ import { StatusBanner } from '@/components/ui/StatusBanner';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { formatDateTime } from '@/lib/format';
-import { formatSnPhone, normalizePhoneNumber } from '@/lib/validations/auth';
+import { formatSnPhone, normalizePhoneNumber } from '@/lib/validations/phone';
 import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
 import { deleteOfflineLots } from '@/lib/tickets/offline-store';
 import { siteUrl, transferMessage, transferWhatsappUrl } from '@/components/tickets/transfer-whatsapp';

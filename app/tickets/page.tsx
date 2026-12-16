@@ -17,6 +17,9 @@ import { TABS, type TabKey } from './tabs';
  * Design 1e (point B) : onglet « À venir » (par défaut) : seuls les billets à venir partent avec la page (le navigateur en
  * dessine moins, quel que soit le nombre de billets passés) ; « Tous mes billets » et « Historique » chargent la liste
  * complète à leur ouverture. Un autre onglet demandé dans l'adresse : liste complète, comme avant.
+ * Lot « Mes billets rapide » (16/12) : la liste et les cartes sont dessinées par le serveur. L'en-tête, les onglets et les
+ * squelettes partent toujours aussitôt ; la liste remplace les squelettes dans la même réponse, en HTML, sans attendre le
+ * JavaScript (TicketsView, WalletPanel). Toujours rien de mis en cache : le HTML porte les billets du compte.
  */
 export const dynamic = 'force-dynamic';
 
