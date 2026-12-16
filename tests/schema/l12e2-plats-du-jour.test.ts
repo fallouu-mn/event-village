@@ -4,8 +4,7 @@
  * tests/parcours/l12e2-plats-du-jour.test.ts).
  *  - pastille : absente à 0 (et quand le nombre n'est pas sûr), « 1 plat du jour » au singulier, nombre exact, nom de la
  *    porte pour les lecteurs d'écran, filtre « Plats du jour » posé au toucher, place réservée (surimpression) ;
- *  - animation du point : 3 ondes à l'apparition puis arrêt, rien en mouvement réduit ; corail pris dans le thème
- *    (clair et sombre), jamais écrit en dur dans le composant ;
+ *  - accueil v3 : pastille immobile, à l'orange de la marque pris dans le thème, jamais écrit en dur dans le composant ;
  *  - rangée : absente si service des commandes et des tables fermés ou aucun plat ; plat épuisé, d'hier, retiré,
  *    réglementé ou « à vérifier » absent ; établissement non publié ou fermé absent ; une seule requête, même cache ;
  *  - recherche : sans accents ni majuscules (« thieb » → « Thiéboudienne ») ; produit non exposable jamais montré.
@@ -101,9 +100,10 @@ describe('pastille « plats du jour » de la porte « Restaurants »', () => {
         assert.match(search, /<FilterChip pressed=\{f\.dishes\} onClick=\{\(\) => apply\(\{ dishes: !f\.dishes \}\)\}>\n\s*Plats du jour/);
     });
 
-    test('place réservée : pastille en surimpression (position absolue), tuile inchangée ; corail du thème', () => {
+    // Accueil v3 (maquette) : pastille à l'orange de la marque, texte sombre (avant : corail, texte blanc), posée sur la photo
+    test('place réservée : pastille en surimpression (position absolue), carte inchangée ; orange du thème', () => {
         const src = code('app/_accueil/HomeDoors.tsx');
-        assert.match(src, /className="ev-dish-pill pointer-events-none absolute /);
+        assert.match(src, /aria-hidden="true" className="ev-dish-pill">/);
         assert.doesNotMatch(src, /#[0-9a-f]{3,8}\b|rgb\(/i);
         const css = read('app/globals.css');
         const light = css.slice(0, css.indexOf('.dark {'));
@@ -112,7 +112,18 @@ describe('pastille « plats du jour » de la porte « Restaurants »', () => {
             assert.match(part, /--coral: \d+ \d+ \d+;/);
             assert.match(part, /--coral-foreground: 255 255 255;/);
         }
-        assert.match(css, /\.ev-dish-pill \{\n\s*background-color: rgb\(var\(--coral\)\);\n\s*color: rgb\(var\(--coral-foreground\)\);\n\s*box-shadow: 0 0 0 2px rgb\(var\(--background\)\), 0 4px 14px -3px rgb\(var\(--coral\) \/ 0\.55\);/);
+        const pill = /\n\.ev-dish-pill \{[^}]*\}/.exec(read('app/_accueil/accueil.css'))?.[0] ?? '';
+        assert.match(pill, /position: absolute;/);
+        assert.match(pill, /background-color: rgb\(var\(--brand\)\);\n\s*color: rgb\(var\(--brand-foreground\)\);/);
+    });
+
+    test('contraste du texte de la pastille sur l’orange de la marque ≥ 4,5:1', () => {
+        const css = read('app/globals.css');
+        const rgb = (name: string): number[] => { const m = new RegExp(`--${name}: (\\d+) (\\d+) (\\d+);`).exec(css); assert.ok(m, name); return m.slice(1, 4).map(Number); };
+        const lin = (c: number): number => { const s = c / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
+        const lum = (c: number[]): number => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+        const [a, b] = [lum(rgb('brand')), lum(rgb('brand-foreground'))].sort((x, y) => y - x);
+        assert.ok((a + 0.05) / (b + 0.05) >= 4.5, `contraste ${((a + 0.05) / (b + 0.05)).toFixed(2)}`);
     });
 
     test('contraste du texte blanc sur le corail ≥ 4,5:1 (petit texte gras)', () => {
@@ -124,18 +135,14 @@ describe('pastille « plats du jour » de la porte « Restaurants »', () => {
     });
 });
 
-describe('animation du point de la pastille', () => {
-    const css = read('app/globals.css');
-    test('trois ondes à l’apparition, puis arrêt (jamais en boucle)', () => {
-        const rule = /\.ev-dish-dot::after \{[^}]*\}/.exec(css)?.[0] ?? '';
-        assert.match(rule, /animation: evDishWave 1\.4s var\(--ease-out\) 400ms 3 both;/);
-        assert.doesNotMatch(rule, /infinite/);
-        // Fin de l'onde : invisible (l'animation s'arrête sur sa dernière image, opacité 0)
-        assert.match(css, /@keyframes evDishWave \{\n\s*0% \{ transform: scale\(1\); opacity: 0\.75; \}\n\s*100% \{ transform: scale\(2\.8\); opacity: 0; \}\n\}/);
-    });
-
-    test('« réduire les animations » : aucune onde', () => {
-        assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\n\s*\.ev-dish-dot::after \{\n\s*animation: none !important;/);
+describe('pastille immobile (accueil v3)', () => {
+    // Maquette : aucun point ni onde (avant : trois ondes à l'apparition, aucune en mouvement réduit) ; la règle devient plus
+    // stricte : rien ne bouge, dans aucun réglage
+    test('ni point ni onde, aucune animation, avec ou sans « réduire les animations »', () => {
+        const css = read('app/globals.css') + read('app/_accueil/accueil.css');
+        assert.doesNotMatch(css, /ev-dish-dot|evDishWave/);
+        for (const rule of css.match(/[^{}]*\.ev-dish-pill[^{}]*\{[^}]*\}/g) ?? []) assert.doesNotMatch(rule, /animation|transition/, rule);
+        assert.doesNotMatch(code('app/_accueil/HomeDoors.tsx'), /ev-dish-dot/);
     });
 });
 

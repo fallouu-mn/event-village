@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { ChevronDown, LogIn, LogOut, UserRound, type LucideIcon } from 'lucide-react';
+import { LogIn, LogOut, UserRound, type LucideIcon } from 'lucide-react';
 import Link from '@/components/ui/IntentLink';
 import { cn } from '@/components/ui/cn';
 
@@ -83,13 +83,14 @@ export function AccountMenu({
         data-ev-account=""
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          'flex min-h-11 items-center rounded-full border border-border bg-background text-sm font-semibold text-foreground-strong transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          compact ? 'h-11 w-11 justify-center' : 'gap-2 py-0.5 pl-0.5 pr-3',
+          'flex min-h-11 min-w-11 items-center rounded-full border border-border bg-background text-sm font-semibold text-foreground-strong transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          compact ? 'h-11 w-11 justify-center' : 'ev-compte-large justify-center',
         )}
       >
         {loggedIn ? avatar : <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-soft text-primary-text"><UserRound size={18} aria-hidden="true" /></span>}
-        <span className={compact ? 'sr-only' : 'max-w-[12rem] break-words text-left leading-tight'}>{loggedIn ? displayName : 'Mon compte'}</span>
-        {!compact && <ChevronDown size={16} aria-hidden="true" className={cn('transition-transform duration-200', open && 'rotate-180')} />}
+        {/* Accueil v3 (maquette) : « Mon compte » ; le nom de la personne est en tête du menu. Avatar seul sous 1 280 px */}
+        <span className={compact ? 'sr-only' : 'sr-only xl:not-sr-only xl:whitespace-nowrap'}>{compact && loggedIn ? displayName : 'Mon compte'}</span>
+        {!compact && loggedIn && <span className="sr-only">{displayName}</span>}
       </button>
       {present && <div
         id={panelId}

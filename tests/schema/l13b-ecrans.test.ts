@@ -115,9 +115,18 @@ describe('textes de l’organisateur et du public', () => {
         }
     });
     test('mention publique « Sponsorisé » seule (accueil, explorer, à l’affiche), aucun « payant », « publicité », « annonce »', () => {
-        for (const f of ['app/_accueil/HomeBanner.tsx', 'app/explore/ExploreView.tsx', 'app/_accueil/FeaturedList.tsx']) {
+        for (const f of ['app/_accueil/HomeBanner.tsx', 'app/explore/ExploreView.tsx', 'app/_accueil/PosterCard.tsx']) {
             const src = code(f);
             assert.match(src, /Sponsorisé/, f);
+            assert.ok(!/payant|publicit|annonce/i.test(src.replace(/import[^;]+;/g, '')), f);
+        }
+    });
+    // Accueil v3 : « Aussi à la une » et « Cette semaine » partagent une seule carte (PosterCard), qui porte la mention
+    test('accueil v3 : chaque carte payée, et elle seule, porte « Sponsorisé » (Aussi à la une, Cette semaine)', () => {
+        assert.match(code('app/_accueil/PosterCard.tsx'), /\{e\.sponsoredRank != null && <small className="ev-carte-sponsor">Sponsorisé<\/small>\}/);
+        for (const f of ['app/_accueil/FeaturedList.tsx', 'app/_accueil/WeekList.tsx']) {
+            const src = code(f);
+            assert.match(src, /<PosterRow events=/, f);
             assert.ok(!/payant|publicit|annonce/i.test(src.replace(/import[^;]+;/g, '')), f);
         }
     });

@@ -33,7 +33,7 @@ export function PhotoCard({
   children,
 }: {
   href: string;
-  /** Chemin d'une photo de public/accueil (ex. `/accueil/porte-salles.jpg`). */
+  /** Chemin d'une photo de public/accueil (ex. `/accueil/porte-salles.webp`). */
   src: string;
   title: string;
   hint?: string | null;

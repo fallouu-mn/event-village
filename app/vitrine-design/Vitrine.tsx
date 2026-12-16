@@ -476,11 +476,11 @@ export function Vitrine() {
       <Section id="v-accueil" title="Accueil : cartes-photos, voile et point du logo" wide>
         <div className="grid gap-4 sm:grid-cols-2">
           <figure className="space-y-2">
-            <PhotoCard href="/explore" src="/accueil/porte-evenements.jpg" title="Événements" hint="Concerts, festivals, soirées" sizes="(max-width: 640px) 100vw, 50vw" className="aspect-[4/3]" />
+            <PhotoCard href="/explore" src="/accueil/porte-evenements.webp" title="Événements" hint="Concerts, festivals, soirées" sizes="(max-width: 640px) 100vw, 50vw" className="aspect-[4/3]" />
             <figcaption className="text-sm text-muted-foreground">Dosage A (retenu) : voile dense sous le texte, la photo respire en haut.</figcaption>
           </figure>
           <figure className="space-y-2">
-            <PhotoCard href="/explore" src="/accueil/porte-evenements.jpg" title="Événements" hint="Concerts, festivals, soirées" sizes="(max-width: 640px) 100vw, 50vw" className="aspect-[4/3]" dose="b" />
+            <PhotoCard href="/explore" src="/accueil/porte-evenements.webp" title="Événements" hint="Concerts, festivals, soirées" sizes="(max-width: 640px) 100vw, 50vw" className="aspect-[4/3]" dose="b" />
             <figcaption className="text-sm text-muted-foreground">Dosage B : teinte sur toute la photo (effet bichrome).</figcaption>
           </figure>
         </div>

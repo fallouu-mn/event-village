@@ -1,13 +1,13 @@
 /**
- * Lot design 2c — capture DÉDIÉE de l'accueil AVEC mise en avant (décision de Fallou, avant fusion) : le seed de
- * capture n'a aucune promotion active, donc les captures ordinaires montrent l'accueil sans héros. Ici, la spec
- * crée 7 événements publiés (affiches paysage ET verticale alternées : jamais rognées, contenues sur fond flou —
- * décision de Fallou, vérifiée par les captures 390 sombre/clair et le contrôle object-fit ci-dessous), pose
- * 7 mises en avant offertes actives (SQL direct local, comme l13b — le rôle de service ne lit que promotion_days),
- * relit l'accueil jusqu'à voir le héros et « À la une » (cache 60 s), prouve l'ordre (héros → À la une →
- * catégories → portes) et l'absence de doublon, prend les captures demandées (390 px sombre ET clair — haut de
- * page envoyé à Fallou —, 360 px clair, 1440 px sombre ; + « À la une » défilée), puis retire les promotions.
- * Captures : .e2e-captures/captures-responsive/lot2c-mise-en-avant__<largeur>__<thème>.jpg (publiées sur ci-results).
+ * Accueil v3 (maquettes validées par Fallou le 16/12) — accueil SANS puis AVEC mise en avant, captures de page entière à poser
+ * à côté des maquettes (390 et 1 440 px, clair et sombre). Le seed de capture n'a aucune promotion active : la spec prend
+ * d'abord le bandeau de marque, puis crée 10 événements publiés (affiches paysage ET verticale alternées), pose 10 mises en
+ * avant offertes actives (SQL direct local, comme l13b — le rôle de service ne lit que promotion_days), relit l'accueil jusqu'à
+ * voir « À la une » et « Aussi à la une » (cache 60 s) et prouve : l'ordre des sections, l'absence de doublon, 5 vues au plus,
+ * l'affiche entière à toutes les largeurs, le bouton « Réserver » visible sans défiler au téléphone, les flèches et les points
+ * (halo et point suivent la vue). Salles et tables ouvertes pendant tout le test (la maquette montre « Réserver »). Contrôles responsive à 320, 360, 390, 768, 1 024 et 1 440 px. Puis retire les promotions.
+ * Captures : .e2e-captures/captures-responsive/accueil-v3-<sans|avec>__<largeur>__<thème>.jpg (publiées sur ci-results).
+ * Née au lot design 2c (nom de fichier gardé).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,7 +25,9 @@ test.describe.configure({ mode: 'serial' });
 
 const SHOTS = path.join(E2E_OUTPUT_DIR, 'captures-responsive');
 const STAMP = randomUUID().replace(/-/g, '').slice(0, 6).toUpperCase();
-const COUNT = 7;
+const COUNT = 10;
+/** Deux portes (salles, tables) : « Réserver » complète. */
+const RESERVER = 'section[aria-labelledby="reserver-titre"] ul[data-portes="2"]';
 
 function day(offset: number): string {
     const d = new Date(Date.now() + offset * 86_400_000);
@@ -55,7 +57,7 @@ async function promote(partnerId: string, eventIds: string[]): Promise<string[]>
         for (const [i, eventId] of eventIds.entries()) {
             const { rows } = await c.query<{ id: string }>(
                 `INSERT INTO public.promotion_orders (partner_id, event_id, plan_code, days, start_day, end_day, kind, status, list_price, amount_paid, reason, activated_at)
-                 VALUES ($1, $2, 'OFFERT', 3, current_date, current_date + 2, 'OFFERT', 'ACTIVE', 0, 0, 'Capture lot 2c (accueil avec mise en avant)', now())
+                 VALUES ($1, $2, 'OFFERT', 3, current_date, current_date + 2, 'OFFERT', 'ACTIVE', 0, 0, 'Capture accueil v3 (mise en avant)', now())
                  RETURNING id`, [partnerId, eventId]);
             orders.push(rows[0].id);
             await c.query(
@@ -101,8 +103,8 @@ async function seed(partnerUserId: string, superadmin: string): Promise<{ partne
         const title = `Concert mise en avant ${STAMP} ${i + 1}`;
         const id = await createPublishedEvent({
             partnerUserId, superadminId: superadmin, title,
-            description: 'Événement de capture du lot 2c : accueil avec mise en avant (héros et À la une).',
-            startDate: day(7 + i), startTime: '20:00:00', endDate: day(7 + i), endTime: '23:00:00',
+            description: 'Une soirée au grand air avec les meilleurs musiciens de Dakar, de la première note au dernier rappel.',
+            startDate: day(1 + i), startTime: '20:00:00', endDate: day(1 + i), endTime: '23:00:00',
             location: 'Théâtre de Verdure', city: 'Dakar', capacity: 200, imageUrl: i % 2 === 1 ? portrait : poster,
             category: { name: 'Standard', price: 5000, total: 100 },
         });
@@ -118,83 +120,93 @@ async function settle(page: Page): Promise<void> {
     await page.waitForTimeout(350);
 }
 
-/** Accueil relu jusqu'à voir le héros ET « À la une » (cache de 60 s de la page) : 3 minutes au plus. */
-async function homeWithPromo(page: Page): Promise<void> {
+/** Accueil relu jusqu'à l'état attendu (cache de 60 s de la page) : 3 minutes au plus. */
+async function homeUntil(page: Page, selectors: string[]): Promise<void> {
     const t0 = Date.now();
     for (;;) {
         await page.goto('/', { waitUntil: 'load' });
-        const hero = await page.locator('#accueil-bandeau').count();
-        const une = await page.getByRole('heading', { name: /^À la une$/i }).count();
-        if (hero > 0 && une > 0) return;
-        if (Date.now() - t0 > 180_000) throw new Error('[lot2c-promo] héros ou « À la une » absents après 3 min');
+        const counts = await Promise.all(selectors.map((s) => page.locator(s).count()));
+        if (counts.every((n) => n > 0)) return;
+        if (Date.now() - t0 > 180_000) throw new Error(`[accueil-v3] absent après 3 min : ${selectors.filter((_, i) => counts[i] === 0).join(', ')}`);
         await page.waitForTimeout(8_000);
     }
 }
 
-async function shot(page: Page, name: string, width: number, theme: ThemeKey, full = false): Promise<void> {
-    fs.mkdirSync(SHOTS, { recursive: true });
-    await page.screenshot({ path: path.join(SHOTS, `lot2c-mise-en-avant-${name}__${width}__${theme}.jpg`), type: 'jpeg', quality: 82, caret: 'hide', scale: 'css', fullPage: full });
-}
-
-/** Positions verticales dans la page : héros < À la une < catégories < portes (ordre de Fallou). */
-async function assertOrder(page: Page): Promise<void> {
-    const ys = await page.evaluate(() => {
-        const y = (sel: string): number => {
-            const el = document.querySelector(sel);
-            return el ? el.getBoundingClientRect().top + window.scrollY : -1;
-        };
-        return {
-            hero: y('#accueil-bandeau'),
-            une: y('section[aria-labelledby="une-titre"]'),
-            categories: y('section[aria-labelledby="categories-titre"]'),
-            doors: y('nav[aria-label="Portes d’entrée"]'),
-        };
+/** Page entière, photos différées chargées : la page est parcourue, puis remise en haut. */
+async function fullShot(page: Page, name: string, width: number, theme: ThemeKey): Promise<void> {
+    await page.evaluate(async () => {
+        for (let y = 0; y < document.body.scrollHeight; y += 500) {
+            window.scrollTo({ top: y, behavior: 'instant' });
+            await new Promise((r) => setTimeout(r, 120));
+        }
+        await Promise.all(Array.from(document.images).filter((i) => i.getClientRects().length > 0 && !i.complete).map((i) => new Promise((r) => { i.onload = r; i.onerror = r; setTimeout(r, 5_000); })));
+        window.scrollTo({ top: 0, behavior: 'instant' });
     });
-    expect(ys.hero, `héros présent (${JSON.stringify(ys)})`).toBeGreaterThan(0);
-    expect(ys.une, 'À la une après le héros').toBeGreaterThan(ys.hero);
-    expect(ys.categories, 'catégories après À la une').toBeGreaterThan(ys.une);
-    expect(ys.doors, 'portes après les catégories').toBeGreaterThan(ys.categories);
+    // Barre du bas fixe : posée en bas de la page entière, comme sur la maquette (sinon photographiée au milieu)
+    await page.evaluate(() => {
+        const bar = document.querySelector<HTMLElement>('nav.ev-bottom-nav');
+        if (bar) bar.style.transform = `translateY(${document.documentElement.scrollHeight - window.innerHeight}px)`;
+    });
+    await settle(page);
+    fs.mkdirSync(SHOTS, { recursive: true });
+    await page.screenshot({ path: path.join(SHOTS, `accueil-v3-${name}__${width}__${theme}.jpg`), type: 'jpeg', quality: 82, caret: 'hide', scale: 'css', fullPage: true });
 }
 
-/** Aucun doublon : les titres du héros et les liens « À la une » ne se recouvrent pas ; héros ≤ 5 vues. */
+/** Ordre de la page demandé par Fallou, toutes les sections présentes (services ouverts par le verrou). */
+async function assertOrder(page: Page, first: string, promoted: boolean): Promise<void> {
+    const order = [first, ...(promoted ? ['section[aria-labelledby="une-titre"]'] : []), 'section[aria-labelledby="categories-titre"]', '.ev-explorer', 'section[aria-labelledby="semaine-titre"]', 'section[aria-labelledby="reserver-titre"]', 'section[aria-labelledby="organisateurs-titre"]', '[data-site-footer]'];
+    const ys = await page.evaluate((sels) => sels.map((sel) => {
+        const el = document.querySelector(sel);
+        return el ? el.getBoundingClientRect().top + window.scrollY : null;
+    }), order);
+    order.forEach((sel, i) => { expect(ys[i], `${sel} présent`).not.toBeNull(); });
+    const seen = ys.filter((y): y is number => y !== null);
+    expect(seen, `ordre de la page (${JSON.stringify(ys)})`).toEqual([...seen].sort((a, b) => a - b));
+    for (const gone of ['Comment ça marche', 'Installer l’application']) await expect(page.getByRole('heading', { name: gone })).toHaveCount(0);
+}
+
+/** Aucun doublon : les titres d'« À la une » et les cartes « Aussi à la une » ne se recouvrent pas ; 5 vues au plus. */
 async function assertNoDuplicate(page: Page, titles: Map<string, string>): Promise<void> {
     const heroTitles = await page.locator('#accueil-bandeau [data-ev-track] article').evaluateAll((els) => els.map((el) => el.getAttribute('data-title') ?? ''));
-    expect(heroTitles.length, 'vues du héros').toBeGreaterThan(0);
-    expect(heroTitles.length, 'héros ≤ 5 vues').toBeLessThanOrEqual(5);
+    expect(heroTitles.length, 'cinq vues').toBe(5);
     const listIds = await page.locator('section[aria-labelledby="une-titre"] a[href^="/events/"]').evaluateAll((els) => els.map((el) => (el.getAttribute('href') ?? '').replace('/events/', '')));
     const listTitles = listIds.map((id) => titles.get(id) ?? '?');
-    expect(listTitles.length, 'cartes « À la une »').toBeGreaterThan(0);
-    expect(heroTitles.filter((t) => listTitles.includes(t)), 'aucun doublon héros/liste').toEqual([]);
+    expect(listTitles.length, 'cartes « Aussi à la une »').toBeGreaterThan(0);
+    expect(heroTitles.filter((t) => listTitles.includes(t)), 'aucun doublon').toEqual([]);
+    const week = await page.locator('section[aria-labelledby="semaine-titre"] article').count();
+    expect(week, '« Cette semaine » : 6 cartes au plus').toBeLessThanOrEqual(6);
+    expect(week).toBeGreaterThan(0);
 }
 
-/** Affiches jamais rognées (décision de Fallou) : contenues au téléphone/tablette sur le héros, contenues
- *  partout sur les cartes « À la une » — paysage comme verticale. */
-async function assertPostersIntact(page: Page, width: number): Promise<void> {
-    const fits = await page.evaluate(() => {
-        const fit = (sel: string): string[] => Array.from(document.querySelectorAll(sel)).map((el) => getComputedStyle(el).objectFit);
-        return { hero: fit('.ev-hero-poster'), cards: fit('.ev-card-poster') };
-    });
-    expect(fits.cards.length, 'cartes « À la une » présentes').toBeGreaterThan(0);
-    expect(fits.cards.every((f) => f === 'contain'), `cartes « À la une » : affiches contenues, jamais rognées (${fits.cards.join(',')})`).toBe(true);
-    if (width < 1024) {
-        expect(fits.hero.length, 'vues du héros présentes').toBeGreaterThan(0);
-        expect(fits.hero.every((f) => f === 'contain'), `héros téléphone/tablette : affiches contenues, jamais rognées (${fits.hero.join(',')})`).toBe(true);
-        // Hauteur bornée (décision de Fallou) : zone d'affiche à 42 % de la hauteur d'écran (mesuré : à 50 %, le panneau
-        // en deux rangées laissait le bouton sous la barre du bas à 390 × 844), bouton visible sans défiler.
-        const box = await page.locator('#accueil-bandeau article[data-on]').evaluate((el) => {
-            const zone = el.querySelector('.ev-heros-photo');
-            const cta = Array.from(el.querySelectorAll('span')).find((s) => s.textContent?.trim() === 'Réserver un billet');
-            return {
-                zoneH: zone?.getBoundingClientRect().height ?? 0,
-                vh: window.innerHeight,
-                ctaBottom: cta?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY,
-            };
-        });
-        expect(box.zoneH, `zone d'affiche bornée (${Math.round(box.zoneH)} px sur ${box.vh} px d'écran)`).toBeLessThanOrEqual(box.vh * 0.52);
-        // Visible sans défiler ET au-dessus de la barre du bas fixe (~64 px + zone sûre) : le bouton ne doit pas
-        // être masqué par elle (capture 1212 : le bouton était caché derrière la barre du bas).
-        expect(box.ctaBottom, `bouton « Réserver un billet » visible sans défiler ni passer sous la barre du bas (${Math.round(box.ctaBottom)} ≤ ${box.vh - 80})`).toBeLessThanOrEqual(box.vh - 80);
-    }
+/** Affiches jamais rognées (règle de Fallou), à toutes les largeurs ; au téléphone, « Réserver » visible sans défiler. */
+async function assertPostersIntact(page: Page, phone: boolean): Promise<void> {
+    const fits = await page.locator('.ev-accueil [data-ev-poster] img.ev-affiche').evaluateAll((els) => els.map((el) => getComputedStyle(el).objectFit));
+    expect(fits.length, 'affiches présentes').toBeGreaterThan(5);
+    expect(new Set(fits), 'affiches entières').toEqual(new Set(['contain']));
+    if (!phone) return;
+    const box = await page.locator('#accueil-bandeau article[data-on]').evaluate((el) => ({
+        vh: window.innerHeight,
+        cta: el.querySelector('.ev-une-bouton')?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY,
+    }));
+    // Visible sans défiler ET au-dessus de la barre du bas fixe (~64 px et zone sûre)
+    expect(box.cta, `bouton « Réserver » au-dessus de la barre du bas (${Math.round(box.cta)} ≤ ${box.vh - 80})`).toBeLessThanOrEqual(box.vh - 80);
+}
+
+/** Flèche « suivante », flèche du clavier, points : une seule vue, un seul point et un seul halo affichés, au même rang. */
+async function assertCarousel(page: Page): Promise<void> {
+    const state = (): Promise<number[][]> => page.evaluate(() => ['slide', 'dot', 'halo'].map((k) => Array.from(document.querySelectorAll(`[data-ev-${k}]`)).flatMap((el, i) => el.hasAttribute('data-on') ? [i] : [])));
+    await expect.poll(state).toEqual([[0], [0], [0]]);
+    await page.locator('.ev-bandeau-scene').hover();
+    const next = page.getByRole('button', { name: 'Sortie suivante' });
+    await expect(next).toHaveCSS('opacity', '1');
+    await next.click();
+    await expect.poll(state, { message: 'flèche suivante' }).toEqual([[1], [1], [1]]);
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(state, { message: 'flèche gauche du clavier' }).toEqual([[0], [0], [0]]);
+    const dot = await page.locator('[data-ev-dot]').nth(3).boundingBox();
+    if (!dot) throw new Error('[accueil-v3] point absent');
+    await page.mouse.click(dot.x + dot.width / 2, dot.y + dot.height / 2);
+    await expect.poll(state, { message: 'quatrième point' }).toEqual([[3], [3], [3]]);
 }
 
 async function themedPage(browser: Browser, testInfo: TestInfo, theme: ThemeKey, width: number, height: number): Promise<{ context: Awaited<ReturnType<typeof openAnonymousContext>>; page: Page }> {
@@ -202,42 +214,82 @@ async function themedPage(browser: Browser, testInfo: TestInfo, theme: ThemeKey,
     return { context, page: await context.newPage() };
 }
 
-test.beforeEach(async ({ servicesLock }) => { await servicesLock.enter('autres'); });
+const VIEWS: ReadonlyArray<{ width: number; height: number; theme: ThemeKey }> = [
+    { width: 390, height: 844, theme: 'sombre' },
+    { width: 390, height: 844, theme: 'clair' },
+    { width: 1440, height: 900, theme: 'sombre' },
+    { width: 1440, height: 900, theme: 'clair' },
+    { width: 320, height: 640, theme: 'clair' },
+    { width: 360, height: 800, theme: 'sombre' },
+    { width: 768, height: 1024, theme: 'sombre' },
+    { width: 1024, height: 768, theme: 'clair' },
+];
 
-test('accueil avec mise en avant : héros + À la une sans doublon, ordre, captures 390 sombre / 360 clair / 1440 sombre', async ({ browser }, testInfo) => {
-    test.setTimeout(900_000);
+test.beforeEach(async ({ servicesLock }) => { await servicesLock.enter('services'); });
+
+test('accueil v3 : bandeau de marque sans mise en avant, puis À la une et Aussi à la une ; ordre, affiches entières, flèches et points, captures 390 et 1440 px', async ({ browser, servicesLock }, testInfo) => {
+    test.setTimeout(1_200_000);
+    const visit = async (selectors: string[], name: 'sans' | 'avec', check: (page: Page, view: (typeof VIEWS)[number]) => Promise<void>): Promise<void> => {
+        for (const view of VIEWS) {
+            const { context, page } = await themedPage(browser, testInfo, view.theme, view.width, view.height);
+            try {
+                await homeUntil(page, selectors);
+                await settle(page);
+                await check(page, view);
+                await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+                // Recherche de l'en-tête : phrase entière dans sa pastille, « Commandes » affichée (services ouverts)
+                if (view.width >= 1024) {
+                    await expect(page.getByRole('navigation', { name: 'Rubriques' }).getByRole('link', { name: 'Commandes' })).toBeVisible();
+                    const hint = await page.locator('header a[data-ev-search] > span:last-child').evaluate((el) => [el.scrollWidth, el.clientWidth]);
+                    expect(hint[0], `recherche à ${view.width} px : texte entier`).toBeLessThanOrEqual(hint[1]);
+                }
+                const checks = await runResponsiveChecks(page, { width: view.width, phone: view.width < 640 });
+                expect(checks.blocking, `${name} : contrôles responsive à ${view.width} px\n${checks.blocking.join('\n')}`).toEqual([]);
+                await fullShot(page, name, view.width, view.theme);
+            } finally {
+                await context.close();
+            }
+        }
+    };
+
+    await visit(['section[aria-labelledby="marque-titre"]', RESERVER], 'sans', async (page) => {
+        await expect(page.locator('#accueil-bandeau')).toHaveCount(0);
+        await expect(page.locator('section[aria-labelledby="une-titre"]')).toHaveCount(0);
+        await expect(page.getByRole('link', { name: 'Explorer les sorties' })).toBeInViewport();
+        await assertOrder(page, 'section[aria-labelledby="marque-titre"]', false);
+    });
+
     const superadmin = await userIdByEmail(FIXTURE_USERS.SUPERADMIN.email);
     const owner = readDemoIds().accounts.organisateur3;
     const seeded = await seed(owner.userId, superadmin);
     const orders = await promote(seeded.partnerId, seeded.eventIds);
     try {
-        const shots: Array<{ width: number; height: number; theme: ThemeKey; phone: boolean }> = [
-            { width: 390, height: 844, theme: 'sombre', phone: true },
-            { width: 390, height: 844, theme: 'clair', phone: true },
-            { width: 360, height: 800, theme: 'clair', phone: true },
-            { width: 1440, height: 900, theme: 'sombre', phone: false },
-        ];
-        for (const cfg of shots) {
-            const { context, page } = await themedPage(browser, testInfo, cfg.theme, cfg.width, cfg.height);
-            try {
-                await homeWithPromo(page);
+        await visit(['#accueil-bandeau', 'section[aria-labelledby="une-titre"]', RESERVER], 'avec', async (page, view) => {
+            await expect(page.locator('#accueil-bandeau')).toBeVisible({ timeout: 30_000 });
+            await expect(page.locator('section[aria-labelledby="marque-titre"]')).toHaveCount(0);
+            await assertOrder(page, '#accueil-bandeau', true);
+            await assertNoDuplicate(page, seeded.titles);
+            await assertPostersIntact(page, view.width >= 360 && view.width < 640);
+            if (view.width === 1440 && view.theme === 'sombre') {
+                await assertCarousel(page);
+                await page.reload({ waitUntil: 'load' });
                 await settle(page);
-                await expect(page.locator('#accueil-bandeau')).toBeVisible({ timeout: 30_000 });
-                await assertOrder(page);
-                await assertNoDuplicate(page, seeded.titles);
-                await assertPostersIntact(page, cfg.width);
-                const checks = await runResponsiveChecks(page, { width: cfg.width, phone: cfg.phone });
-                expect(checks.blocking, `contrôles responsive à ${cfg.width} px\n${checks.blocking.join('\n')}`).toEqual([]);
-                await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-                await shot(page, 'accueil', cfg.width, cfg.theme);
-                await page.locator('section[aria-labelledby="une-titre"]').scrollIntoViewIfNeeded();
-                await settle(page);
-                await shot(page, 'a-la-une', cfg.width, cfg.theme);
-            } finally {
-                await context.close();
             }
-        }
+        });
     } finally {
         await unpromote(orders);
+        // Accueil en cache (60 s) rendu aux autres tests sans les portes : interrupteurs remis, page relue jusqu'à 2 min
+        await servicesLock.leave();
+        const { context, page } = await themedPage(browser, testInfo, 'clair', 390, 844);
+        try {
+            const t0 = Date.now();
+            do {
+                await page.goto('/', { waitUntil: 'domcontentloaded' });
+                if (await page.locator('section[aria-labelledby="reserver-titre"]').count() === 0) break;
+                await page.waitForTimeout(8_000);
+            } while (Date.now() - t0 < 120_000);
+        } finally {
+            await context.close();
+        }
     }
 });

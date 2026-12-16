@@ -3,7 +3,11 @@ import { getFeatureFlags } from '@/lib/features/flags';
 import { cachedCatalogEvents, PUBLIC_REVALIDATE_SECONDS } from '@/lib/events/catalog-cache.server';
 import { catalogCities, type CatalogEventDto } from '@/lib/events/catalog.server';
 import { homeSections, type HomeSections } from '@/lib/events/catalog-home';
+import { cachedHeroDetails } from '@/lib/events/hero-details.server';
+import type { HeroDetails } from '@/lib/events/hero-details';
+import { homeWeek, type HomeWeek } from '@/lib/events/home-week';
 import { sponsoredOf, sponsoredSlides } from '@/lib/events/home-banner';
+import { heroSponsored } from '@/lib/events/sponsored-split';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { cachedDailyDishes } from '@/lib/orders/daily-dishes.server';
 import { dishesWithHref } from '@/lib/orders/daily-dishes';
@@ -19,6 +23,9 @@ import { dishesWithHref } from '@/lib/orders/daily-dishes';
  * liste ordonnée des mises en avant part, dans l'ordre de sponsoredRank. Les anciennes rangées (« Ce soir »,
  * « Ce week-end », « À la une » éditoriale/populaire, « Plats du jour ») ne sont plus lues pour l'accueil : leurs
  * événements restent dans Explorer (les fonctions pures de lib/events/catalog-home.ts sont gardées, testées).
+ *
+ * Accueil v3 (maquette validée du 16/12) : « Cette semaine » (lib/events/home-week.ts, catalogue déjà lu) et, pour les
+ * seules sorties du bloc « À la une », leur description et leurs catégories de billets (lib/events/hero-details.server.ts).
  */
 
 export interface ReferralOffer {
@@ -32,6 +39,10 @@ export interface HomeData {
     renderedAt: number;
     /** Sorties mises en avant du jour (lot 13b), dans leur rang : héros et « À la une » les partagent sans doublon. */
     sponsored: CatalogEventDto[];
+    /** Accueil v3 : description et catégories de billets des sorties du bloc « À la une », par identifiant. */
+    heroDetails: Record<string, HeroDetails>;
+    /** Accueil v3 : « Cette semaine » ou « Prochainement » ; null quand rien n'est à venir. */
+    week: HomeWeek<CatalogEventDto> | null;
     /** Sections du catalogue déjà lu : seule `byCategory` est rendue (cartes-photos des catégories). */
     sections: HomeSections<CatalogEventDto>;
     cities: string[];
@@ -101,10 +112,14 @@ export async function loadHomeData(now = new Date()): Promise<HomeData> {
         ? await optional('plats du jour', () => cachedDailyDishes(now), { dishes: [], count: 0 })
         : { dishes: [], count: 0 };
     const dishes = dishesWithHref(daily.dishes, services);
+    const sponsored = sponsoredSlides(sponsoredOf(catalog), now).map((s) => s.event);
+    const heroDetails = await optional('détails des sorties à la une', () => cachedHeroDetails(heroSponsored(sponsored).map((e) => e.id)), {});
 
     return {
         renderedAt: t,
-        sponsored: sponsoredSlides(sponsoredOf(catalog), now).map((s) => s.event),
+        sponsored,
+        heroDetails,
+        week: homeWeek(catalog, now),
         sections: homeSections(catalog, now),
         cities: catalogCities(catalog),
         referral,

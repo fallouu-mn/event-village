@@ -1166,9 +1166,9 @@ export const SCREENS: readonly Screen[] = [
     // ── Public ──────────────────────────────────────────────────────────────
     {
         id: 'accueil', titre: 'Accueil', role: 'anonyme', needsIds: false, path: () => '/',
-        // Lot design 2c (nouvelle direction) : l'accueil commence par le héros des mises en avant ou, sans aucune,
-        // par les portes en cartes-photos — la porte « Événements » est la preuve d'écran stable aux deux cas.
-        ready: async ({ page }) => { await expect(page.getByRole('navigation', { name: /portes d’entrée/i }).getByRole('link', { name: /événements/i }).first()).toBeVisible({ timeout: 30_000 }); },
+        // Accueil v3 : l'accueil commence par « À la une » ou, sans mise en avant, par le bandeau de marque ; la carte-aperçu
+        // « Explorer sur la carte » est la preuve d'écran stable aux deux cas.
+        ready: async ({ page }) => { await expect(page.getByRole('link', { name: 'Explorer sur la carte' })).toBeVisible({ timeout: 30_000 }); },
     },
     { id: 'catalogue', titre: 'Catalogue des événements', role: 'anonyme', needsIds: false, path: () => '/explore' },
     // Design 1b (point 5) : Explorer avec filtres (adresse ?quand=&gratuit=&categorie=), puces aria-pressed, pagination

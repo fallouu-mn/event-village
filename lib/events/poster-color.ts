@@ -66,6 +66,17 @@ export function posterColorOrFallback(stored: string | null | undefined): string
     return rgb && contrastWithWhite(rgb) >= POSTER_MIN_CONTRAST ? (stored as string) : POSTER_FALLBACK_COLOR;
 }
 
+/**
+ * Accueil v3 — couleur du halo du bloc « À la une » : la couleur de l'affiche, éclaircie à teinte égale (les trois canaux
+ * multipliés par le même facteur), car la couleur enregistrée est assombrie pour porter du texte blanc.
+ */
+export function posterHalo(color: string): string {
+    const rgb = hexToRgb(color);
+    if (!rgb) return color;
+    const factor = Math.min(1.9, Math.max(1, 190 / Math.max(rgb.r, rgb.g, rgb.b, 1)));
+    return rgbToHex({ r: rgb.r * factor, g: rgb.g * factor, b: rgb.b * factor });
+}
+
 /** Image floutée enregistrée, seulement si elle a la forme attendue (sinon aucune). */
 export function posterBlurOrNull(stored: string | null | undefined): string | null {
     return typeof stored === 'string' && stored.startsWith(POSTER_BLUR_PREFIX) && stored.length <= POSTER_BLUR_MAX_LENGTH

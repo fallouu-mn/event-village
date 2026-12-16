@@ -205,7 +205,7 @@ describe('design 1e — panneau des notifications', () => {
 describe('design 1e — décisions du 21/11 (point A)', () => {
     test('espaces pro : bouton du compte réduit à l’avatar (44 × 44 px), nom accessible gardé', () => {
         const src = read('components/layout/AccountMenu.tsx');
-        assert.match(src, /compact \? 'h-11 w-11 justify-center' : 'gap-2 py-0\.5 pl-0\.5 pr-3'/);
+        assert.match(src, /compact \? 'h-11 w-11 justify-center' : 'ev-compte-large justify-center'/);
         assert.match(src, /<span className=\{compact \? 'sr-only' : /);
         assert.match(read('components/layout/AppLayout.tsx'), /compact=\{isProShell\}/);
     });

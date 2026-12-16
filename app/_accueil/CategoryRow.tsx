@@ -1,51 +1,62 @@
-import { PhotoCard } from '@/components/ui/PhotoCard';
-import { exploreHref } from '@/lib/events/catalog-filters';
+import { getImageProps } from 'next/image';
+import Link from 'next/link';
+import { Music, PartyPopper, Star, Ticket, Utensils, type LucideIcon } from 'lucide-react';
+import { homeCategories, type CategoryIcon } from '@/lib/events/home-categories';
 import type { HomeCategorySection } from '@/lib/events/catalog-home';
 import type { CatalogEventDto } from '@/lib/events/catalog.server';
+import { POSTER_FADE_ATTR } from '@/lib/ui/poster-fade';
 
 /**
- * Lot « Finitions », refait au lot design 2c — catégories de l'accueil en CARTES-PHOTOS (même famille et même voile que
- * les portes d'entrée) : seulement les catégories qui ont des sorties à venir (sections.byCategory du catalogue déjà lu et
- * mis en cache 60 s : aucune lecture de plus par page), défilement horizontal au doigt au téléphone et téléphone en
- * paysage, grille 4 colonnes dès 640 px (décision 7, tous appareils) ;
- * chaque carte mène à Explorer déjà filtré (?categorie=) et dit le vrai nombre de sorties.
- * Sans mise en avant, les catégories ouvrent la page : leur première image est alors prioritaire (`firstPriority`,
- * l'élément principal du premier écran, comme la première porte l'était sans héros).
- * Une catégorie sans photo connue reprend celle des concerts (le référentiel n'a que quatre catégories).
+ * Catégories en ronds (accueil v3, « option 3 » retenue par Fallou) : anneau orange net, vraie photo sous le voile
+ * brun-orangé de la marque, petite icône fine en bas du rond ; dessous, le libellé et le nombre d'événements à venir.
+ * Sous la photo, le rond a toujours sa couleur et son icône au centre : sans photo, pendant le chargement ou si elle ne se
+ * charge pas, le rond n'est jamais vide (la photo et son voile arrivent en fondu par-dessus).
+ * La liste vient d'une seule fonction (lib/events/home-categories.ts). Composant serveur, aucun JavaScript.
  */
-const CATEGORY_PHOTOS: Readonly<Record<string, string>> = {
-    CONCERT: '/accueil/categorie-concert.jpg',
-    FESTIVAL: '/accueil/categorie-festival.jpg',
-    FOOD: '/accueil/categorie-food.jpg',
-    SALLE: '/accueil/categorie-salle.jpg',
+const ICONS: Readonly<Record<CategoryIcon, LucideIcon>> = {
+  musique: Music,
+  festival: Star,
+  repas: Utensils,
+  reception: PartyPopper,
+  autre: Ticket,
 };
 
-function outings(n: number): string {
-    return n === 1 ? '1 sortie' : `${n} sorties`;
-}
-
-export function CategoryRow({ categories, firstPriority = false }: { categories: HomeCategorySection<CatalogEventDto>[]; firstPriority?: boolean }) {
-    const visible = categories.filter((c) => c.total > 0);
-    if (visible.length === 0) return null;
-    return (
-        <section aria-labelledby="categories-titre" className="space-y-4">
-            <h2 id="categories-titre" className="text-xl font-bold tracking-tight text-foreground-strong sm:text-2xl">Catégories</h2>
-            <ul className="ev-categories-liste no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-1 sm:mx-0 sm:grid sm:snap-none sm:grid-cols-4 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0">
-                {visible.map((c, i) => (
-                    <li key={c.id} className="ev-categories-carte w-[44%] flex-none snap-start sm:w-auto">
-                        <PhotoCard
-                            priority={firstPriority && i === 0}
-                            href={exploreHref({ categorie: c.id })}
-                            src={CATEGORY_PHOTOS[c.id] ?? CATEGORY_PHOTOS.CONCERT}
-                            title={c.label}
-                            hint={outings(c.total)}
-                            sizes="(max-width: 640px) 44vw, (max-width: 1280px) 25vw, 300px"
-                            className="aspect-[4/3] sm:aspect-[16/10]"
-                            titleClassName="text-sm sm:text-base"
-                        />
-                    </li>
-                ))}
-            </ul>
-        </section>
-    );
+export function CategoryRow({ categories }: { categories: HomeCategorySection<CatalogEventDto>[] }) {
+  const list = homeCategories(categories);
+  if (list.length === 0) return null;
+  return (
+    <section aria-labelledby="categories-titre" className="ev-section ev-section-categories">
+      <h2 id="categories-titre" className="ev-titre">Catégories</h2>
+      <ul className="ev-ronds no-scrollbar">
+        {list.map((c) => {
+          const Icon = ICONS[c.icon];
+          const photo = c.photo
+            ? getImageProps({ src: c.photo, alt: '', width: 128, height: 128, style: { objectPosition: c.cadrage, transformOrigin: c.cadrage, transform: `scale(${c.zoom})` }, className: 'ev-rond-photo' }).props
+            : null;
+          return (
+            <li key={c.id}>
+              <Link href={c.href} prefetch={false} className="ev-rond-lien">
+                <span className="ev-rond" data-ton={c.ton}>
+                  <span className="ev-rond-fond">
+                    <Icon size={28} strokeWidth={1.75} aria-hidden="true" className="ev-rond-icone" />
+                    {photo && (
+                      <>
+                        {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text -- props de next/image (srcset, tailles), photo décorative */}
+                        <img {...photo} {...{ [POSTER_FADE_ATTR]: '' }} />
+                        <span className="ev-rond-voile"><Icon size={16} strokeWidth={2.2} aria-hidden="true" /></span>
+                      </>
+                    )}
+                  </span>
+                </span>
+                <span className="ev-rond-texte">
+                  <small className="ev-rond-nom">{c.label}</small>
+                  <small className="ev-rond-nombre">{c.nombre}</small>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
 }

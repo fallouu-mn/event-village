@@ -47,7 +47,20 @@ export function nextRelativeChange(now: number): number {
 }
 
 /** « Ce soir · 20:00 » ; sans heure connue, le libellé seul. */
-export function relativeWhen(label: RelativeDay, time: string | null | undefined): string {
+export function relativeWhen(label: string, time: string | null | undefined): string {
     const clock = time && /^\d{2}:\d{2}/.test(time) ? time.slice(0, 5) : null;
     return clock ? `${label} · ${clock}` : label;
+}
+
+const WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+
+/**
+ * Accueil v3 (bloc « À la une ») — « Ce samedi » pour une sortie des six jours suivants, quand `relativeDay` n'a rien à dire ;
+ * `inDays` : nombre de jours avant elle (« dans 3 jours »). null : la date reste.
+ */
+export function comingWeekday(now: number, startsAt: string | null | undefined): { label: string; inDays: number } | null {
+    const start = Date.parse(startsAt ?? '');
+    if (!Number.isFinite(start) || !Number.isFinite(now)) return null;
+    const inDays = Math.round((dayStart(start) - dayStart(now)) / DAY_MS);
+    return inDays >= 2 && inDays <= 6 ? { label: `Ce ${WEEKDAYS[new Date(start).getUTCDay()]}`, inDays } : null;
 }

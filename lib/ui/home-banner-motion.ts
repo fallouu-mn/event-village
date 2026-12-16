@@ -5,19 +5,24 @@
  *  - [data-ev-slide] : une vue ; [data-on] = vue visible, [data-near] = la suivante (invisible, son affiche se charge),
  *    [data-prev] = celle qui part (visible le temps du fondu) ; l'affiche des autres n'est pas affichée (chargement différé :
  *    elle n'est pas demandée) ;
- *  - [data-ev-dot] : un point (bouton) ; aria-current="true" sur le point de la vue affichée ; le point affiché
- *    [data-ev-bar] (idée F essai 2 : point rond au dégradé de la marque) se remplit en 5 s (animation CSS) quand le
- *    bandeau tourne ([data-ev-run]) ; la fin de ce remplissage fait passer à la vue suivante : le temps est tenu par
- *    le navigateur, la pause aussi (animation-play-state) ;
+ *  - [data-ev-halo] (accueil v3) : halo de la couleur de l'affiche, un calque par vue ; [data-on] = celui de la vue affichée ;
+ *  - [data-ev-dot] : un point décoratif (accueil v3 : façon iOS, dans la bande [data-ev-dots], haute de 44 px : la toucher va
+ *    au point le plus proche) ; [data-on] sur celui de la vue affichée. Une animation invisible de 5 s sur ce point
+ *    (app/globals.css) tient le temps quand le bandeau tourne ([data-ev-run]) ; sa fin fait passer à la vue suivante : le
+ *    temps est tenu par le navigateur, la pause aussi (animation-play-state) ;
  *  - [data-ev-hold] : en pause (toucher, souris, clavier dedans, onglet caché, bandeau hors de l'écran, bouton) ;
  *  - [data-ev-still] : « réduire les animations » : aucune rotation, la première vue reste, les points marchent.
  * Annonce polie du titre seulement quand la personne change elle-même de vue, jamais à chaque rotation automatique.
- * Décision 7 (tous appareils) : les flèches précédent/suivant ([data-ev-prev]/[data-ev-next], ordinateur) marchent au
- * clic et aux flèches du clavier, seulement sur les vues affichées ; « réduire les animations » coupe toujours la rotation.
+ * Accueil v3 : les boutons précédent/suivant ([data-ev-prev]/[data-ev-next]) marchent au clic, et les flèches du clavier
+ * partout dans la section. Choisir soi-même une vue (bouton, clavier, points, balayage) arrête la rotation : elle reprend par
+ * le bouton de pause. Au doigt, la carte suit un peu le mouvement (résistance douce) et revient. « Réduire les animations »
+ * coupe toujours la rotation et ce suivi.
  */
 
 const SWIPE_MIN_PX = 40;
-const FADE_MS = 450;
+const FADE_MS = 300;
+/** Part du mouvement du doigt rendue par la carte (résistance). */
+const DRAG_RATIO = 0.28;
 
 type Reason = 'hover' | 'focus' | 'touch' | 'hidden' | 'offscreen' | 'user';
 
@@ -66,7 +71,13 @@ export function startHomeBanner(root: HTMLElement): () => void {
         sync();
     };
 
-    /** Affiche la vue `index` ; `byUser` : annoncée aux lecteurs d'écran. */
+    /** Point et halo de la vue affichée. */
+    const mark = (index: number): void => {
+        dots().forEach((d, i) => d.toggleAttribute('data-on', i === index));
+        root.querySelectorAll('[data-ev-halo]').forEach((h, i) => h.toggleAttribute('data-on', i === index));
+    };
+
+    /** Affiche la vue `index` ; `byUser` : annoncée aux lecteurs d'écran, et la rotation s'arrête. */
     const go = (index: number, byUser: boolean): void => {
         const all = slides();
         const n = all.length;
@@ -93,14 +104,16 @@ export function startHomeBanner(root: HTMLElement): () => void {
             s.inert = i !== next;
         });
         fadeTimer = window.setTimeout(() => all[from]?.removeAttribute('data-prev'), FADE_MS);
-        dots().forEach((d, i) => d.setAttribute('aria-current', i === next ? 'true' : 'false'));
-        if (byUser && live) live.textContent = all[next].getAttribute('data-title') ?? '';
+        mark(next);
+        if (!byUser) return;
+        hold('user', true);
+        if (live) live.textContent = all[next].getAttribute('data-title') ?? '';
     };
 
-    // Fin du remplissage de 5 s du point affiché : vue suivante (jamais en « réduire les animations », jamais en pause)
+    // Fin des 5 s du point affiché : vue suivante (jamais en « réduire les animations », jamais en pause)
     on(root, 'animationend', (e: AnimationEvent) => {
         const target = e.target as HTMLElement | null;
-        if (!target?.hasAttribute('data-ev-bar') || reduced.matches || holds.size > 0) return;
+        if (!target?.hasAttribute('data-ev-dot') || reduced.matches || holds.size > 0) return;
         go(current() + 1, false);
     });
 
@@ -110,21 +123,19 @@ export function startHomeBanner(root: HTMLElement): () => void {
         if (target?.closest?.('[data-ev-prev]')) go(current() - 1, true);
         else if (target?.closest?.('[data-ev-next]')) go(current() + 1, true);
         else {
-            const dot = target?.closest?.<HTMLElement>('[data-ev-dot]');
-            if (dot) go(dots().indexOf(dot), true);
+            // Bande des points : le point le plus proche du toucher
+            if (!target?.closest?.('[data-ev-dots]')) return;
+            const gap = dots().map((d) => { const r = d.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - e.clientX); });
+            go(gap.indexOf(Math.min(...gap)), true);
         }
     });
     on(root, 'keydown', (e: KeyboardEvent) => {
-        const target = e.target as HTMLElement | null;
-        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-        const onArrow = target?.closest?.('[data-ev-prev],[data-ev-next]');
-        const onDot = target?.hasAttribute('data-ev-dot');
-        if (!onArrow && !onDot) return;
+        if ((e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || e.altKey || e.ctrlKey || e.metaKey) return;
         e.preventDefault();
-        const n = slides().length;
-        const next = (current() + (e.key === 'ArrowRight' ? 1 : -1) + n) % n;
-        go(next, true);
-        if (onDot) dots()[next]?.focus();
+        // Clavier sur le lien de la vue : le focus suit la vue affichée (celle qui part devient inerte)
+        const inSlide = (e.target as Element | null)?.closest?.('[data-ev-slide]');
+        go(current() + (e.key === 'ArrowRight' ? 1 : -1), true);
+        if (inSlide) slides()[current()]?.querySelector<HTMLElement>('a')?.focus({ preventScroll: true });
     });
     // Bouton de pause (« Mettre en pause le défilement » / « Reprendre le défilement »)
     if (pauseButton) on(pauseButton, 'click', () => hold('user', !holds.has('user')));
@@ -145,11 +156,20 @@ export function startHomeBanner(root: HTMLElement): () => void {
             swiped = false;
             hold('touch', true);
         });
+        on(track, 'pointermove', (e: PointerEvent) => {
+            if (!start || reduced.matches) return;
+            const dx = e.clientX - start.x;
+            if (Math.abs(dx) <= Math.abs(e.clientY - start.y)) return;
+            track.toggleAttribute('data-ev-drag', true);
+            track.style.transform = `translateX(${Math.round(dx * DRAG_RATIO)}px)`;
+        }, { passive: true });
         const end = (e: PointerEvent): void => {
             if (!start) return;
             const dx = e.clientX - start.x;
             const dy = e.clientY - start.y;
             start = null;
+            track.removeAttribute('data-ev-drag');
+            track.style.transform = '';
             hold('touch', false);
             if (e.type === 'pointerup' && Math.abs(dx) >= SWIPE_MIN_PX && Math.abs(dx) > Math.abs(dy) * 1.5) {
                 swiped = true;
@@ -190,7 +210,7 @@ export function startHomeBanner(root: HTMLElement): () => void {
                 s.setAttribute('aria-hidden', k === i ? 'false' : 'true');
                 s.inert = k !== i;
             });
-            dots().forEach((d, k) => d.setAttribute('aria-current', k === i ? 'true' : 'false'));
+            mark(i);
         });
         mo.observe(track, { childList: true });
         cleanups.push(() => mo.disconnect());

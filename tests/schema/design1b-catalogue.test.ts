@@ -332,12 +332,12 @@ describe('accueil et Explorer : rendu serveur, cache, rien de personnel', () => 
         assert.match(read('app/_accueil/LiveNow.tsx'), /^['"]use client['"]/);
     });
 
-    test('un seul grand bouton en dégradé sur l’accueil : celui du bloc organisateurs', () => {
-        const files = ['app/page.tsx', 'app/_accueil/sections.tsx', 'app/_accueil/LiveNow.tsx', 'components/events/EventCard.tsx'];
-        const count = files.reduce((n, f) => n + (code(f).match(/variant(?:=|:\s*)["']gradient["']/g) ?? []).length, 0);
-        assert.equal(count, 1);
-        const src = code('app/page.tsx');
-        assert.ok(src.indexOf('variant="gradient"') > src.indexOf('organisateurs-titre'), 'dans le bloc organisateurs');
+    // Accueil v3 (maquettes validées du 16/12) : plus aucun bouton en dégradé sur l'accueil (1 avant, au bloc organisateurs) ;
+    // tous les fichiers de l'accueil sont lus, plus seulement quatre
+    test('aucun bouton en dégradé sur l’accueil : orange plein de la marque', () => {
+        const files = ['app/page.tsx', 'components/events/EventCard.tsx', ...fs.readdirSync(path.join(ROOT, 'app/_accueil')).filter((f) => f.endsWith('.tsx')).map((f) => `app/_accueil/${f}`)];
+        for (const f of files) assert.doesNotMatch(code(f), /variant(?:=|:\s*)["']gradient["']|brand-gradient/, f);
+        assert.match(read('app/_accueil/accueil.css'), /\.ev-bouton \{[^}]*background-color: rgb\(var\(--primary\)\);/);
     });
 
     test('aucun chiffre ni promesse inventés ; taux de parrainage lus en base', () => {

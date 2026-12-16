@@ -281,8 +281,9 @@ for (const theme of THEMES) {
         // Lot design 2c (nouvelle direction) : l'aperçu de la carte (« Partout au Sénégal », îlots HomeNearby puis
         // HomeDiscovery) est retiré de l'accueil — ancienne attente remplacée, signalée au rapport. La preuve
         // « aucune tuile avant ouverture » reste portée par les tests Explorer ci-dessus (vue Carte) ; ici, l'accueil
-        // n'a ni aperçu ni tuile, et ses portes sont là à 360 et 1 440 px.
-        test('accueil sans aperçu de carte (360 et 1 440 px)', async ({ page }) => {
+        // n'a aucune tuile à 360 ni à 1 440 px. Accueil v3 : le plan dessiné (« Explorer sur la carte ») mène à Explorer en vue
+        // carte ; il ne télécharge aucune carte.
+        test('accueil : plan dessiné sans aucune tuile de carte, vers Explorer en vue carte (360 et 1 440 px)', async ({ page }) => {
             test.setTimeout(150_000);
             for (const w of [360, 1440] as const) {
                 await page.setViewportSize({ width: w, height: w === 360 ? 780 : 900 });
@@ -292,9 +293,12 @@ for (const theme of THEMES) {
                 expect(tiles, 'accueil : aucune tuile de carte').toEqual([]);
                 await expect(page.getByRole('heading', { name: 'Partout au Sénégal' })).toHaveCount(0);
                 await expect(page.getByRole('region', { name: 'Aperçu de la carte des événements' })).toHaveCount(0);
-                await expect(page.getByRole('navigation', { name: /portes d’entrée/i }).getByRole('link', { name: /événements/i }).first()).toBeVisible({ timeout: 30_000 });
-                await scrollToTop(page, 'nav[aria-label="Portes d’entrée"]');
-                await shot(page, 'accueil-portes', w, theme.key);
+                const plan = page.getByRole('link', { name: 'Explorer sur la carte' });
+                await expect(plan).toBeVisible({ timeout: 30_000 });
+                expect(await plan.getAttribute('href')).toBe('/explore?vue=carte');
+                await scrollToTop(page, '.ev-explorer');
+                expect(tiles, 'accueil : aucune tuile de carte, plan à l’écran').toEqual([]);
+                await shot(page, 'accueil-plan', w, theme.key);
             }
         });
     });

@@ -29,3 +29,9 @@ export const COUNTDOWN_WITHIN_ATTR = 'data-within';
  * masquée et vide par le serveur ; remplie et montrée à l'heure du téléphone par CardLiveBadges ; rien sinon).
  */
 export const CARD_RELATIVE_ATTR = 'data-ev-relatif';
+
+/**
+ * Accueil v3 (bloc « À la une ») : posé à côté de CARD_WHEN_ATTR ou de CARD_RELATIVE_ATTR, il étend leur libellé aux six jours
+ * suivants : « Ce samedi · 21:00 » pour la date, « Ce samedi · dans 3 jours » pour la pastille.
+ */
+export const CARD_WEEK_ATTR = 'data-ev-semaine';

@@ -708,4 +708,11 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     // sont supprimés — la liste blanche ne fait que grandir, sauf fichiers supprimés (signalé au rapport).
     'app/_accueil/FeaturedList.tsx',
     'app/_accueil/HowItWorks.tsx',
+    // Accueil v3 (maquettes validées du 16/12)
+    'app/_accueil/BrandBanner.tsx',
+    'app/_accueil/HomeInvites.tsx',
+    'app/_accueil/MapTeaser.tsx',
+    'app/_accueil/Poster.tsx',
+    'app/_accueil/PosterCard.tsx',
+    'app/_accueil/WeekList.tsx',
 ];

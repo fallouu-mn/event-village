@@ -4,8 +4,7 @@
  * Lot design 2c (nouvelle direction) : la rangée « Plats du jour » de la page d'accueil est retirée — la pastille
  * (nombre exact du jour) et le toucher de la porte (liste filtrée, plat mis en avant) portent la preuve.
  *  - accueil : pastille « N plats du jour », nom de la porte pour les lecteurs d'écran,
- *    ondes du point en cours à l'apparition puis toutes arrêtées ; mise en page contrôlée à 390 et 1 440 px ;
- *  - « réduire les animations » (réglage du projet e2e) : aucune onde ; animations permises : ondes puis arrêt ;
+ *    pastille immobile (accueil v3 : plus d'onde, dans aucun réglage) ; mise en page contrôlée à 390 et 1 440 px ;
  *  - toucher la porte : liste des restaurants filtrée « Plats du jour » (puce enfoncée), le plat en tête ; toucher le plat :
  *    carte du restaurant, plat mis en avant ;
  *  - Explorer : « pizza <repère> » trouve le restaurant, plat nommé dessous.
@@ -77,9 +76,7 @@ async function shot(page: Page, name: string, width: number): Promise<void> {
 
 /** Ondes du point de la pastille (animations CSS du pseudo-élément), avec leur état. */
 async function waves(page: Page): Promise<string[]> {
-    return page.evaluate(() => document.getAnimations()
-        .filter((a) => (a as CSSAnimation).animationName === 'evDishWave')
-        .map((a) => a.playState));
+    return page.locator('[data-ev-dish-pill]').evaluate((el) => el.getAnimations({ subtree: true }).map((a) => (a as CSSAnimation).animationName ?? a.playState));
 }
 
 /** Accueil relu jusqu'à voir la pastille (cache de 60 s de l'accueil et des interrupteurs).
@@ -100,7 +97,7 @@ let superadmin = '';
 
 test.beforeEach(async ({ servicesLock }) => { await servicesLock.enter('services'); });
 
-test('accueil · pastille « plats du jour », ondes finies, porte filtrée, plat mis en avant, recherche par plat (390 et 1 440 px)', async ({ page }) => {
+test('accueil · pastille « plats du jour » immobile, porte filtrée, plat mis en avant, recherche par plat (390 et 1 440 px)', async ({ page }) => {
     test.setTimeout(600_000);
     superadmin ||= await userIdByEmail(FIXTURE_USERS.SUPERADMIN.email);
     await openOrdersService(WHO, superadmin);
@@ -109,7 +106,7 @@ test('accueil · pastille « plats du jour », ondes finies, porte filtrée, pla
         seeded ??= await seed(superadmin);
         const data = seeded;
 
-        // 1. Accueil au téléphone : pastille, nombre exact, nom de la porte, ondes en cours puis arrêtées
+        // 1. Accueil au téléphone : pastille, nombre exact, nom de la porte, aucune animation
         await page.setViewportSize({ width: 390, height: 844 });
         await homeWithPill(page);
         const pill = page.locator('[data-ev-dish-pill]');
@@ -120,15 +117,12 @@ test('accueil · pastille « plats du jour », ondes finies, porte filtrée, pla
         const door = page.getByRole('link', { name: `Restaurants et tables, ${pillText} aujourd’hui` });
         await expect(door).toBeVisible();
         expect(await door.getAttribute('href')).toBe('/tables?plats=1');
-        // Projet e2e en « réduire les animations » (playwright.config.ts) : aucune onde
-        expect(await waves(page), 'aucune onde en mouvement réduit').toEqual([]);
-        // Animations permises : ondes à l'apparition, puis toutes arrêtées
+        // Accueil v3 (maquette) : pastille immobile, en mouvement réduit comme animations permises (avant : trois ondes)
+        expect(await waves(page), 'aucune animation en mouvement réduit').toEqual([]);
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await page.goto('/', { waitUntil: 'domcontentloaded' });
         await expect(page.locator('[data-ev-dish-pill]')).toBeVisible();
-        expect((await waves(page)).length, 'ondes à l’apparition').toBeGreaterThan(0);
-        await page.waitForTimeout(5_500); // 400 ms + 3 × 1,4 s
-        expect(new Set(await waves(page)), 'ondes arrêtées après l’apparition').toEqual(new Set(['finished']));
+        expect(await waves(page), 'aucune animation à l’apparition').toEqual([]);
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await settle(page);
         await shot(page, 'accueil-pastille', 390);

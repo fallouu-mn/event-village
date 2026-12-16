@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { homeSections } from '../../lib/events/catalog-home';
+import { homeCategories } from '../../lib/events/home-categories';
 import { themeCircleCapable } from '../../components/ui/ThemeToggle';
 import { NOTIFICATION_CATALOG as CATALOG } from '../../lib/notifications/catalog';
 import { promotionSalesReport } from '../../lib/promotions/mise-en-avant-view';
@@ -31,14 +32,17 @@ describe('lot « Finitions » — rangée de catégories', () => {
         assert.deepEqual(sections.byCategory.map((c) => [c.id, c.total]), [['CONCERT', 2], ['FOOD', 1]]);
     });
 
+    // Accueil v3 : ronds (option 3) ; la liste est isolée dans lib/events/home-categories.ts, le défilement dans accueil.css ;
+    // la photo d'un rond n'est plus jamais prioritaire (le premier écran commence par une affiche ou le bandeau de marque)
     test('la rangée défile au doigt et mène à Explorer déjà filtré, sans lecture de plus (sections déjà lues)', () => {
         const row = read('app/_accueil/CategoryRow.tsx');
-        assert.match(row, /overflow-x-auto/, 'défilement horizontal');
-        assert.match(row, /exploreHref\(\{ categorie: c\.id \}\)/, 'lien Explorer filtré');
-        assert.match(row, /c\.total > 0/, 'catégories vides absentes');
-        const page = read('app/page.tsx');
-        assert.match(page, /<CategoryRow categories=\{data\?\.sections\.byCategory \?\? \[\]\} firstPriority=\{sponsored\.length === 0\} \/>/, 'rangée des catégories (données du cache de l’accueil), première image prioritaire sans mise en avant');
-        assert.doesNotMatch(row, /supabase|rpc\(|fetch\(/, 'aucune lecture supplémentaire');
+        assert.match(row, /<ul className="ev-ronds no-scrollbar">/);
+        assert.match(read('app/_accueil/accueil.css'), /\.ev-rangee,\n\.ev-ronds \{[^}]*overflow-x: auto;[^}]*scroll-snap-type: x proximity;/, 'défilement horizontal');
+        const list = homeCategories([{ id: 'CONCERT', label: 'Concerts', total: 2 }, { id: 'FOOD', label: 'Gastronomie', total: 0 }]);
+        assert.deepEqual(list.map((c) => [c.id, c.href]), [['CONCERT', '/explore?categorie=CONCERT']], 'lien Explorer filtré, catégories vides absentes');
+        assert.match(read('app/page.tsx'), /<CategoryRow categories=\{data\.sections\.byCategory\} \/>/, 'rangée des catégories (données du cache de l’accueil)');
+        assert.doesNotMatch(row, /supabase|rpc\(|fetch\(|priority/, 'aucune lecture supplémentaire, aucune photo prioritaire');
+        assert.doesNotMatch(read('lib/events/home-categories.ts'), /supabase|rpc\(|fetch\(/);
     });
 });
 

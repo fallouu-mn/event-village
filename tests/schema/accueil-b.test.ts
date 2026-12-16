@@ -167,8 +167,10 @@ describe('saut de mise en page au chargement (0,052 depuis le design 1b)', () =>
         const src = code('app/page.tsx');
         const body = src.slice(src.indexOf('export default async function HomePage'));
         const suspense = body.indexOf('<Suspense fallback={null}>');
-        const spaced = body.indexOf('className="space-y-12');
-        assert.ok(suspense > 0 && spaced > suspense, 'Suspense des îlots avant le conteneur « space-y-12 »');
+        // Accueil v3 : le conteneur de la page est .ev-accueil (marges posées par chaque section, plus de space-y-12)
+        const spaced = body.indexOf('className="ev-accueil"');
+        assert.ok(suspense > 0 && spaced > suspense, 'Suspense des îlots avant le conteneur de la page');
+        assert.doesNotMatch(src, /space-y-/);
         assert.match(body, /return \(\s*<>\s*(?:\{\}\s*)*<Suspense fallback=\{null\}>/, 'îlots premiers enfants du fragment, pas du conteneur espacé');
         assert.ok(body.indexOf('</Suspense>') < spaced, 'Suspense fermé avant le conteneur espacé');
     });
@@ -183,31 +185,38 @@ describe('saut de mise en page au chargement (0,052 depuis le design 1b)', () =>
 describe('bandeau : rendu et mouvement', () => {
     const banner = code('app/_accueil/HomeBanner.tsx');
     const motion = code('lib/ui/home-banner-motion.ts');
-    const css = read('app/globals.css');
+    const css = read('app/_accueil/accueil.css');
 
     test('vues écrites par le serveur, première affiche seule prioritaire, hauteur réservée', () => {
         assert.doesNotMatch(banner, /^['"]use client['"]/m);
-        assert.match(banner, /priority: first/);
-        assert.match(banner, /POSTER_FADE_ATTR/);
+        // Accueil v3 : l'affiche est un composant partagé (Poster)
+        assert.match(banner, /<Poster url=\{e\.imageUrl\} blur=\{e\.posterBlur\} sizes=\{POSTER_SIZES\} priority=\{first\} \/>/);
+        assert.match(code('app/_accueil/Poster.tsx'), /\{\.\.\.\(priority \? \{\} : \{ \[POSTER_FADE_ATTR\]: '' \}\)\}/);
         assert.match(banner, /data-on=\{first \? '' : undefined\}/);
         assert.match(banner, /inert=\{!first\}/);
         // Run 1012 : vues empilées dans une case de grille (cadre = la plus haute), aucun texte coupé ni limité en lignes
-        assert.match(banner, /data-ev-track="" className="relative grid /);
-        assert.match(banner, /\[grid-area:1\/1\]/);
+        assert.match(banner, /data-ev-track="" className="ev-bandeau-vues"/);
+        assert.match(css, /\.ev-bandeau-vues \{[^}]*display: grid;/);
+        assert.match(css, /\.ev-une \{[^}]*grid-area: 1 \/ 1;/);
+        assert.doesNotMatch(css, /line-clamp|text-overflow/);
         assert.doesNotMatch(banner, /line-clamp|truncate/);
         assert.doesNotMatch(banner, /ev-poster-foot[^"]*absolute inset-0/, 'vues hors de la grille');
         assert.match(banner, /prefetch=\{false\}/);
         assert.match(read('app/_accueil/BannerRotator.tsx'), /^'use client';/);
     });
 
-    test('rotation de 5 s tenue par le remplissage du point CSS (idée F essai 2) ; pause par le point ; rien en mouvement réduit', () => {
-        assert.match(css, /\[data-ev-run\] \[data-ev-dot\]\[aria-current='true'\] \.ev-hero-point::after \{\n\s*animation: evPointFill 5s linear 1 both;/, 'nouvelle valeur (idée F essai 2 retenue) : le trait devient un point qui se remplit en 5 s, même durée, même fin d’animation data-ev-bar');
-        assert.match(css, /\[data-ev-hold\] \.ev-hero-point::after \{\n\s*animation-play-state: paused;/);
+    // Accueil v3 (demande de Fallou : points orange plein, plus de remplissage) : le temps est tenu par une animation invisible
+    // de 5 s sur le point affiché ; même durée, même pause, même coupure en mouvement réduit
+    test('rotation de 5 s tenue par une animation CSS du point affiché ; pause par le point ; rien en mouvement réduit', () => {
+        assert.match(css, /\[data-ev-run\] \.ev-hero-point\[data-on\]::after \{\n\s*animation: evTour 5s linear 1 both;/);
+        assert.match(css, /@keyframes evTour \{\n\s*from \{ opacity: 0; \}\n\s*to \{ opacity: 0; \}\n\}/, 'rien à voir');
+        assert.match(css, /\.ev-hero-point::before \{\n\s*background-color: rgb\(var\(--brand\)\);/, 'orange plein, sans dégradé');
+        assert.match(css, /\[data-ev-hold\] \.ev-hero-point::after \{\n\s*animation-play-state: paused !important;/);
         assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\n\s*\.ev-hero-point::after \{\n\s*animation: none !important;/);
         assert.match(css, /\[data-ev-slide\] \{\n\s*visibility: hidden;/);
         assert.match(css, /\[data-ev-slide\]:not\(\[data-on\]\):not\(\[data-near\]\):not\(\[data-prev\]\) img \{\n\s*display: none;/, 'affiches lointaines non demandées');
         assert.match(motion, /'animationend'/);
-        assert.match(motion, /reduced\.matches \|\| holds\.size > 0\) return;/);
+        assert.match(motion, /!target\?\.hasAttribute\('data-ev-dot'\) \|\| reduced\.matches \|\| holds\.size > 0\) return;/);
     });
 
     test('pauses : toucher, souris, clavier, onglet caché, hors de l’écran, bouton', () => {
@@ -221,8 +230,8 @@ describe('bandeau : rendu et mouvement', () => {
         assert.match(motion, /SWIPE_MIN_PX = 40/);
         assert.match(motion, /'pointerup'/);
         assert.match(motion, /'ArrowRight'/);
-        assert.match(motion, /if \(byUser && live\)/);
-        assert.match(banner, /touch-pan-y/);
+        assert.match(motion, /if \(!byUser\) return;\n\s*hold\('user', true\);\n\s*if \(live\) live\.textContent = /);
+        assert.match(css, /\.ev-bandeau-vues \{[^}]*touch-action: pan-y;/);
         assert.match(banner, /aria-roledescription="carrousel"/);
     });
 });

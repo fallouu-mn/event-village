@@ -113,3 +113,22 @@ commit de fusion.
   (`config validate`, `migration list --remote`, `db push --remote --dry-run`, `db push --remote`). **Plus aucune retouche
   de `supabase/config.toml`** : l'étape « retirer `[inbucket]` » est finie (`[local_smtp]`). Sans `--remote`, le CLI 3.x vise
   la base LOCALE.
+
+## 7. Règles de mouvement et d'expérience (décision de Fallou, 16/12/2026)
+
+Tout écran, de chaque lot, suit les dix règles de `design-system/event-village/MASTER.md` (« Règles de mouvement et
+d'expérience », copie de `docs/design/maquettes/regles-mouvement.md`). En bref :
+
+1. **un retour qu'on sent** : l'élément touché réagit lui-même, plus une vibration courte sur Android ;
+2. **transformer plutôt que remplacer** : un élément change d'état sur place ;
+3. **changement d'icône** en fondu croisé avec un léger flou (2 à 4 px, 150 à 200 ms) ;
+4. **rebond en bout de défilement** des rangées et des feuilles, jamais sur la page entière ;
+5. **des entrées qui glissent** de 8 à 16 px avec un fondu, jamais un fondu seul ;
+6. **une seule chose en avant** : une action principale par écran, rien ne clignote en boucle ;
+7. **plus un bouton sert, moins il bouge** ;
+8. **gros et proche** : actions importantes de 48 px et plus, à portée du pouce ;
+9. **moins de choix** ;
+10. **réponse en moins d'une seconde** : état appuyé en moins de 100 ms, squelette à la bonne forme.
+
+Durées de 150 à 300 ms, courbes douces, transformation et opacité seulement, tout coupé ou réduit avec « réduire les
+animations », aucune animation ne fait baisser les mesures de vitesse.

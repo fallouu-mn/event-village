@@ -2,8 +2,11 @@ import React from 'react';
 import Link from 'next/link';
 
 export interface LogoProps {
-  /** full : symbole et nom ; mark : symbole seul ; auto : nom masqué sous 640 px. */
-  variant?: 'full' | 'mark' | 'auto';
+  /**
+   * full : symbole et nom ; mark : symbole seul ; auto : nom masqué sous 640 px ; entete (accueil v3) : symbole et nom dès
+   * 320 px, aux tailles des maquettes (app/globals.css, .ev-logo-entete).
+   */
+  variant?: 'full' | 'mark' | 'auto' | 'entete';
   /** Conservé pour compatibilité : les couleurs suivent le thème par les jetons. */
   theme?: 'light' | 'dark' | 'auto';
   className?: string;
@@ -24,9 +27,10 @@ export const Logo: React.FC<LogoProps> = ({
   className = '',
   linkToHome = true,
 }) => {
-  const showName = variant === 'full' || variant === 'auto';
+  const showName = variant !== 'mark';
+  const header = variant === 'entete';
   const content = (
-    <span className={`flex select-none items-center gap-2 ${className}`}>
+    <span className={`flex select-none items-center gap-2 ${header ? 'ev-logo-entete' : ''} ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element -- SVG statique du logo : next/image n'apporte rien et coûterait du JavaScript */}
       <img
         src="/branding/bras-leves-symbole.svg"

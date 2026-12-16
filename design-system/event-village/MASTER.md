@@ -140,7 +140,7 @@ et `bg-[#FF7900]`. Le nom de l'opérateur reste écrit sur le bouton (jamais la 
 
 | Composant | Règles |
 |---|---|
-| `Button` | Pilules à toutes les tailles (`min-h-11`, lg 56 px) ; variantes resserrées : `primary` (orange plein, texte sombre en md, blanc gras 19 px en lg), `secondary`, `ghost`, `danger` ; `gradient` réservé à l'appel « Vendre mes billets » du bandeau des organisateurs de l'accueil (lot design 2a, décision de Fallou ; libellé du lot design 2c), un seul par page ; focus anneau double ; `isLoading` → `aria-busy` + `Spinner` partagé |
+| `Button` | Pilules à toutes les tailles (`min-h-11`, lg 56 px) ; variantes resserrées : `primary` (orange plein, texte sombre en md, blanc gras 19 px en lg), `secondary`, `ghost`, `danger` ; `gradient` n'est plus utilisé sur l'accueil (accueil v3 : orange plein partout) ; ailleurs, un seul par page ; focus anneau double ; `isLoading` → `aria-busy` + `Spinner` partagé |
 | `LinkButton` | `next/link` stylé en bouton (classes de `buttonClasses`) ; remplace tout `<Link><Button>` |
 | `IconButton` | `aria-label` obligatoire dans le type ; 44 × 44 ; icône `aria-hidden` |
 | `Modal` | `role="dialog"`, `aria-modal`, `aria-labelledby`, focus initial, piège de focus, focus restitué, Escape (sauf `busy`), bouton Fermer 44 px toujours présent, verrou de défilement compté (modales imbriquées) ; options `bare` (sans barre de titre : plein écran sous `lg`, recherche) et `dropdownOnDesktop` (dès `lg`, ancrée sous l'en-tête, hauteur bornée) du lot design 2c |
@@ -159,7 +159,7 @@ et `bg-[#FF7900]`. Le nom de l'opérateur reste écrit sur le bouton (jamais la 
 | `ProgressBar` | Barre de progression (`progressbar`, 8 px, tons sur jetons) |
 | `Stepper` | Étapes numérotées (coche = finie, plein = courante), libellé de l'étape courante sur téléphone (`caption`), nom de la liste (`label`), retour arrière optionnel ; seul indicateur d'étapes (inscriptions, campagnes, lot design 2c) |
 | `CardImage` | Image de carte au format réservé (16/10 photos, 4/5 affiches…), fond tenu pendant le chargement, fondu d'arrivée, `sizes` explicite obligatoire ; `as="span"` dans un texte, `children` pour les badges posés dessus ; pas de fondu sur une image prioritaire (lot design 2c : salles, restaurants, plats, billets, réservations, page publique) |
-| `PhotoCard` | Carte-photo de l'accueil (portes d'entrée, catégories) : photo de `public/accueil/`, voile de marque, titre gras et aide en blanc dans la moitié basse ; tout est un seul lien ; jamais prioritaire ; zoom 200 ms au toucher ; aucun JavaScript |
+| `PhotoCard` | Carte-photo (vitrine ; l'accueil v3 a ses propres cartes, `app/_accueil`) : photo de `public/accueil/`, voile de marque, titre gras et aide en blanc dans la moitié basse ; tout est un seul lien ; jamais prioritaire ; zoom 200 ms au toucher ; aucun JavaScript |
 | `HapticTouch` | Îlot unique de la page : vibration de 12 ms au toucher d'un élément `data-ev-haptic`, Android seulement, rien en mouvement réduit |
 | `Gallery` | Galerie partagée : snap au doigt, flèches/clavier, points, vignettes (≥ sm), plein écran avec zoom (`Modal` en mode plein écran) |
 | `BottomNav` | Barre du bas PLATE (< 1024 px) : fond `--nav-bar`, filet supérieur, 64 px + zone sûre, libellés sur une ligne ; client = Accueil · Explorer · Billets · Favoris · Portefeuille ; aucun compteur (la cloche seule) ; absente quand une barre d'action l'occupe (formulaire, achat) |
@@ -173,17 +173,17 @@ et `bg-[#FF7900]`. Le nom de l'opérateur reste écrit sur le bouton (jamais la 
 
 ### Photos de l'accueil (lot design 2c)
 
-- **Une seule famille** : photos réelles d'Afrique de l'Ouest (Sénégal d'abord), jamais d'image fabriquée par
-  intelligence artificielle ; chacune créditée dans `docs/design/credits-images.md`.
-- **Noms stables** dans `public/accueil/` (`porte-evenements.jpg`, `porte-salles.jpg`, `porte-restaurants.jpg`,
-  `categorie-*.jpg`, `organisateurs.jpg`) : remplacer une photo = remplacer le fichier, rien d'autre.
+- **Une seule famille** : ambiance du Sénégal, lumière chaude du soir. Images générées par IA admises depuis le 16/12/2026
+  (décision de Fallou, qui les fournit) ; chacune créditée dans `docs/design/credits-images.md` (« image générée par IA »).
+- **Noms stables** dans `public/accueil/` (`porte-evenements`, `porte-salles`, `porte-restaurants` et `categorie-*` en `.webp`,
+  `organisateurs` en `.jpg`, en réserve) : remplacer une photo = remplacer le fichier, rien d'autre.
+  `<nom>-mobile.webp` : version du téléphone, sous 640 px (`<picture>`).
 - **Traitement unique** : voile de marque `--voile-fonce` (#3B1A0C) → `--voile-chaud` (#9A3412), au moins 80 % de
   #9A3412 sous le texte (contraste ≥ 4,5:1 au pire cas, texte blanc sur zone blanche) ; plus dense en sombre. Dosage A
   retenu (la photo respire en haut) ; dosage B (bichrome) montré dans la vitrine.
 - **Poids** : AVIF/WebP servis par Next à la taille de la carte, ≤ 40 Ko par carte, `sizes` borné, fond du voile pendant
-  le chargement, chargement différé sous le premier écran ; seule exception : sans aucune mise en avant, les
-  catégories ouvrent la page — première catégorie et première porte prioritaires (la porte pleine largeur est
-  l'élément LCP du premier écran, mesuré au run 1206).
+  le chargement, chargement différé sous le premier écran ; seule exception : sans aucune mise en avant, la photo du
+  bandeau de marque (`BrandBanner`) ouvre la page, elle est prioritaire (élément LCP du premier écran).
 - **Partage** : `public/images/og-image.png` (1200 × 630) refaite à partir d'une photo de la famille par
   `node --import tsx scripts/og-accueil.tsx [public/accueil/<photo>.jpg]` ; aperçu d'un événement (route
   `/api/events/[id]/apercu`) en JPEG 1200 × 630 ≤ 300 Ko (seuil WhatsApp, décision de Fallou).
@@ -213,6 +213,23 @@ Liste blanche : `tests/helpers/design-files.ts` (elle ne fait que grandir). Dans
 
 ---
 
+## Règles de mouvement et d'expérience (décision de Fallou, 16/12/2026)
+
+Elles s'appliquent à **tout** l'écran, de chaque lot. Source : `docs/design/maquettes/regles-mouvement.md`.
+
+1. **Un retour qu'on sent.** Après une action (payer, réserver, ajouter un favori, enregistrer), la personne doit *sentir* que ça a marché : l'élément touché réagit lui-même (coche qui se dessine, bouton qui devient « Ajouté ✓ », cœur qui se remplit avec un petit rebond), plus une vibration courte sur Android. Pas seulement un petit « Enregistré » dans un coin.
+2. **Transformer plutôt que remplacer.** Quand un élément change d'état (bouton → chargement → succès, carte → détail, onglet actif), il grandit ou se transforme sur place. L'œil le suit et ne le perd jamais. Jamais de disparition/réapparition sèche.
+3. **Changement d'icône avec un léger flou.** Passage d'une icône à une autre (soleil ↔ lune, cœur vide ↔ plein, menu ↔ fermer) : fondu croisé avec un flou de 2 à 4 px et une légère mise à l'échelle, 150 à 200 ms. Un changement d'un coup ressemble à un bug.
+4. **Rebond en bout de défilement**, là où le web le permet sans risque : carrousels, rangées horizontales, feuilles du bas, listes internes. Résistance douce puis retour. Pas de détournement du défilement de la page entière (on garde le comportement natif du téléphone).
+5. **Des entrées qui glissent.** Un élément qui apparaît (feuille, notification, carte, menu) arrive en glissant de 8 à 16 px depuis sa direction logique, avec un fondu. Jamais un simple fondu seul.
+6. **Une seule chose en avant à la fois.** Une seule action principale par écran. Quand une fenêtre, une feuille ou un menu s'ouvre, le reste s'assombrit. Rien ne clignote en boucle.
+7. **Plus un bouton sert, moins il bouge.** Les actions fréquentes (barre du bas, onglets, retour, quantité +/−) réagissent instantanément, presque sans animation. Les animations marquées sont réservées aux moments rares (paiement réussi, premier billet).
+8. **Gros et proche.** Les actions importantes sont grandes (48 px et plus) et à portée du pouce, en bas de l'écran sur téléphone.
+9. **Moins de choix.** Chaque option en plus fait hésiter. On retire, on regroupe, on choisit une valeur par défaut intelligente plutôt que d'ajouter un choix.
+10. **Réponse en moins d'une seconde.** Tout toucher donne un retour visuel en moins de 100 ms (état appuyé). Tout écran affiche quelque chose d'utile en moins d'une seconde (squelette à la bonne forme, données en cache), même si le chargement complet prend plus longtemps.
+
+**Toujours :** durées de 150 à 300 ms, courbes douces, tout est coupé ou réduit avec « réduire les animations », et aucune animation ne doit faire baisser les mesures de vitesse (on anime uniquement la transformation et l'opacité).
+
 ## Style Guidelines
 
 **Style:** Vibrant & Block-based
@@ -225,23 +242,22 @@ Liste blanche : `tests/helpers/design-files.ts` (elle ne fait que grandir). Dans
 
 ### Page Pattern
 
-**Accueil d'Event Village (lot design 2c, nouvelle direction de Fallou du 14/12, dernier ajustement) :** en-tête
-compact (menu ; logo — symbole toujours visible, dès 320 px ; loupe sous `lg`, champ de recherche dès `lg` ; bouton
-clair/sombre remis dans l'en-tête dès 360 px — sous 360 px il ne reste qu'au pied du menu, pour tenir dès 320 px ;
-cloche ; compte/profil ; le thème est aussi au pied du menu) ; **aucun sélecteur de ville** : l'accueil montre toujours
-toutes les villes (ni bouton, ni puce, ni mémoire sur l'appareil) ; héros grande photo des seules
-mises en avant (5 premières au plus, rotation de 5 s, flèches précédent/suivant dès `lg` au survol et au
-clavier) ; « À la une » (les suivantes, jamais les mêmes ; titre seul) ; catégories en cartes-photos ; gros bouton « Tout
-explorer » ; portes d'entrée en cartes-photos ; « Comment ça marche » (visiteurs seulement, contrôle segmenté billet/salle/table selon les services
-ouverts, 3 étapes courtes) ; « Vous organisez un événement ? » (le seul bouton en dégradé, « Vendre mes billets ») et
-« Parrainez vos amis » (taux STANDARD de `referral_config`, jamais en dur) côte à côte dès la tablette ; carte
-« Installer l'application » (seulement si le navigateur sait installer, même mémoire que Mes billets) ; pied de page.
-Adapté à tout appareil (décision 7) : À la une 1 colonne sur téléphone, 2 sur tablette et téléphone en paysage, 3 sur
-ordinateur (4 dès `2xl` si au moins 4 cartes) ; héros jamais en 4:5 en paysage, hauteur bornée à 560 px dès `lg` ;
-recherche plein écran sous `lg`, liste déroulante ancrée dès `lg` ; contenu borné à 1 280 px et centré ; cibles ≥ 44 px,
-rien au seul survol, tout au clavier, `env(safe-area-inset-*)`, tailles d'images exactes par largeur, clair et sombre.
-Sans mise en avant : ni héros ni « À la une », la page commence aux catégories (leur première image est alors prioritaire).
-Rangée ou bloc vide jamais affiché ; les portes Salles et Restaurants seulement si le service est ouvert.
+**Accueil d'Event Village — version 3 (maquettes validées par Fallou le 16/12, `docs/design/maquettes/`) :** la maquette
+est la référence ; rien qui n'y figure pas. Ordre : en-tête ; **À la une** (5 premières mises en avant payées, rotation de
+5 s ; aucune : grand **bandeau de marque**) ; **Aussi à la une** (les suivantes, jamais les mêmes) ; **Catégories** en ronds
+(option 3) ; plan dessiné « Explorer sur la carte » et « Tout explorer » ; **Cette semaine** (7 prochains jours, 6 au plus ;
+semaine vide : « Prochainement » ; rien : absente) ; **Réserver** (Salles de fête, Restaurants et tables, chacune seulement si
+son service est ouvert) ; « Vous organisez ? » et « Parrainez vos amis » (offre réglée seulement, aucun taux écrit) ; pied de
+page. Une rangée vide n'est jamais affichée.
+
+- **Affiche toujours entière, jamais rognée**, à toutes les largeurs : `app/_accueil/Poster.tsx` (affiche contenue sur sa
+  petite image floutée). Aucun badge autre que vrai : « Ce soir », « Demain » (heure du téléphone), « Dernières places ».
+- **Halo** d'« À la une » : couleur de l'affiche calculée par le serveur, fondu de 400 ms, coupé par « réduire les animations ».
+- **Styles** : `app/_accueil/accueil.css`, chargés par l'accueil seul ; couleurs `--ax-*` relevées dans les maquettes.
+- **Catégories** : une seule fonction, `homeCategories` (`lib/events/home-categories.ts`), à remplacer par une lecture quand
+  le super-administrateur les gérera.
+- **En-tête public** : menu (< `lg`), logo, rubriques (dès `lg`), recherche (loupe < `lg`, champ dès `lg`), thème (360 à
+  1 023 px, puis dès 1 280 px ; ailleurs au menu), cloche, compte ; contenu borné à 1 136 px sur l'accueil.
 
 **Pattern Name:** Event/Conference Landing
 

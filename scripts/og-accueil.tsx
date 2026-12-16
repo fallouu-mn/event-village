@@ -18,7 +18,7 @@ import { ImageResponse } from 'next/og';
 const W = 1200;
 const H = 630;
 const ROOT = process.cwd();
-const PHOTO = process.argv[2] ?? 'public/accueil/porte-evenements.jpg';
+const PHOTO = process.argv[2] ?? 'public/accueil/porte-evenements.webp';
 const OUT = 'public/images/og-image.png';
 /** Voile de marque horizontal : brun #3B1A0C dense sous le texte, brun-orangé #9A3412 léger à droite. */
 const VEIL = 'linear-gradient(90deg, rgba(59,26,12,0.95) 0%, rgba(59,26,12,0.9) 46%, rgba(154,52,18,0.4) 74%, rgba(154,52,18,0.1) 100%)';

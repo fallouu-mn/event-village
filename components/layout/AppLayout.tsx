@@ -469,10 +469,16 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
       href="/explore"
       data-ev-search=""
       onClick={onNavigate}
-      className={cn('flex min-h-11 items-center gap-2 rounded-full border border-border bg-background px-4 text-sm text-muted-foreground transition-colors hover:text-foreground-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', extra)}
+      aria-label={isProShell ? undefined : 'Rechercher : Artiste, lieu, salle…'}
+      className={cn(isProShell ? 'min-h-11 gap-2 bg-background px-4 text-sm' : 'h-[2.875rem] gap-2.5 whitespace-nowrap bg-muted px-[1.125rem] text-[0.9375rem]', 'flex items-center rounded-full border border-border text-muted-foreground transition-colors hover:text-foreground-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', extra)}
     >
-      <Search size={16} aria-hidden="true" />
-      <span className="min-w-0 break-words">Rechercher un événement…</span>
+      <Search size={isProShell ? 16 : 18} aria-hidden="true" className="flex-shrink-0" />
+      {isProShell ? <span className="min-w-0 break-words">Rechercher un événement…</span> : (
+        <>
+          <span className="sr-only">Rechercher : </span>
+          <span className="min-w-0 truncate">Artiste, lieu, salle…</span>
+        </>
+      )}
     </Link>
   );
 
@@ -553,23 +559,29 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
 
         {/* 2b. Zone principale : en-tête et contenu */}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }} className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-2 shadow-subtle lg:gap-6 lg:px-8">
+          <header style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }} className={cn('ev-entete sticky top-0 z-20 border-b border-border bg-card', isProShell ? 'flex flex-wrap items-center justify-between gap-3 px-4 py-2 shadow-subtle lg:gap-6 lg:px-8' : 'pb-2 lg:pb-[0.9375rem]')}>
+            {/* Accueil v3 (maquettes du 16/12) : enveloppe publique, une rangée centrée sur la largeur de la page (1 200 px à
+                l'accueil, 1 280 px ailleurs) ; espaces professionnels : en-tête inchangé (rangée « contents ») */}
+            <div className={isProShell ? 'contents' : cn('ev-entete-rang', pathname === '/' && 'ev-entete-rang--accueil')}>
             {/* Design 1c (point 1) : le logo ne rétrécit plus (à 768 px, « Event Village » passait sous la recherche) */}
             <div className="flex flex-shrink-0 items-center gap-1.5">
               <IconButton
                 ref={menuButtonRef}
                 aria-label={isMobileMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
                 aria-expanded={isMobileMenuOpen}
-                variant="secondary"
+                variant={isProShell ? 'secondary' : 'ghost'}
                 onClick={() => setIsMobileMenuOpen((v) => !v)}
-                className="lg:hidden"
+                className="text-foreground-strong lg:hidden"
               >
-                {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+                {/* Règle de mouvement 3 : menu ↔ fermer en fondu croisé, léger flou (app/globals.css, .ev-bascule) */}
+                <span className="ev-bascule" data-etat={isMobileMenuOpen ? 'b' : 'a'}>
+                  <Menu size={20} />
+                  <X size={20} />
+                </span>
               </IconButton>
-              {/* Lot design 2c : le logo (au moins le symbole) est toujours visible, dès 320 px (décision de Fallou).
-                  Pas de sélecteur de ville : l'accueil montre toujours toutes les villes. */}
+              {/* Accueil v3 : symbole ET nom « Event Village » visibles dès 320 px sur les pages publiques (maquette) */}
               <div className={isProShell ? 'lg:hidden' : undefined}>
-                <Logo variant="auto" />
+                <Logo variant={isProShell ? 'auto' : 'entete'} />
               </div>
               {isPartnerRoute && isPartner && partnerSpaces.length > 1 && (
                 <Suspense fallback={null}>
@@ -581,7 +593,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                 </Suspense>
               )}
               {!isProShell && (
-                <div className="ml-4 hidden lg:flex">
+                <div className="ml-2.5 hidden lg:flex">
                   <DesktopNav items={navItems} activeHref={navItems.find((i) => isNavActive(i.href))?.href ?? null} />
                 </div>
               )}
@@ -591,9 +603,9 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                 une rubrique). min-w-0 : le champ rétrécit au lieu de faire déborder l'en-tête. */}
             {/* Lot design 2c (décision 7) : le champ de recherche reste visible dès l'ordinateur (≥ lg, déroulant
                 dessous) ; en dessous, la loupe de l'en-tête ouvre la recherche plein écran */}
-            <div className="hidden min-w-0 max-w-lg flex-1 items-center lg:flex">{searchLink('min-w-0 flex-1')}</div>
+            <div className={cn('hidden min-w-0 flex-1 items-center lg:flex', isProShell ? 'max-w-lg' : 'ml-auto max-w-[22.5rem]')}>{searchLink('min-w-0 flex-1')}</div>
 
-            <div className="flex flex-shrink-0 items-center gap-1.5 sm:gap-3">
+            <div className={cn('flex flex-shrink-0 items-center', isProShell ? 'gap-1.5 sm:gap-3' : 'ev-entete-outils')}>
               {/* Loupe 44 px (lot design 2c) : téléphone et tablette, même lanceur que le champ (data-ev-search) */}
               <button
                 type="button"
@@ -606,7 +618,8 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
               {/* Lot design 2c (décision de Fallou) : bouton clair/sombre remis dans l'en-tête, en plus du pied du
                   menu — masqué sous 360 px (l'en-tête doit tenir dès 320 px : menu, logo, loupe, cloche, compte) et
                   dès lg (1024 px : au run 1207, visible à 1024 px il comprimait le champ de recherche à 34 px sur le
-                  portefeuille organisatrice ; sur ordinateur le thème reste dans le menu du compte).
+                  portefeuille organisatrice ; le thème y reste dans le menu du compte). Accueil v3 : de retour dès
+                  1 280 px sur les pages publiques (maquette).
                   Variantes p360: configurée (tailwind.config.ts) : les paliers arbitraires min-[…] ne sont pas
                   générés avec le palier brut « paysage » (run 1206 : bouton invisible à 390 px). Le masquage dès lg
                   passe par .ev-header-theme (globals.css) : le bloc p360 étant émis après lg, lg:hidden perdait
@@ -635,7 +648,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                 // ne figuraient pas dans « Mon profil (…) » (axe label-content-name-mismatch). Cible de 44 px.
                 <Link
                   href="/profile"
-                  className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+                  className="ev-entete-compte flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
                 >
                   {avatar}
                   <span className="sr-only">{`Mon profil (${displayName})`}</span>
@@ -644,9 +657,9 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                 <Link
                   href="/login"
                   aria-label="Se connecter"
-                  className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+                  className="ev-entete-compte flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
                 >
-                  <LogIn size={18} aria-hidden="true" />
+                  <span className="flex items-center justify-center rounded-full bg-primary-soft"><LogIn size={18} aria-hidden="true" /></span>
                 </Link>
               )}
 
@@ -668,6 +681,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                 themeToggle={<ThemeToggle />}
                 compact={isProShell}
               />
+            </div>
             </div>
           </header>
 

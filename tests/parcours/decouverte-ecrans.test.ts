@@ -322,10 +322,10 @@ describe('A28 — plus aucun filtre côté navigateur', () => {
         // (homeSections) et ses liens mènent à l'Explorer filtré par le serveur (exploreHref).
         assert.doesNotMatch(src, /^\s*['"]use client['"]/m, 'accueil préparé par le serveur');
         assert.match(source('app/_accueil/data.server.ts'), /\bhomeSections\(/, 'sections calculées par le serveur');
-        // Lot design 2c : les rangées « Par catégorie » sont retirées ; les cartes-photos des catégories (CategoryRow, montée
-        // par la page) portent le lien ; attente déplacée de app/page.tsx vers la rangée, signalée au rapport
+        // Rangée des catégories (lot design 2c), liste d'une seule fonction (accueil v3, lib/events/home-categories.ts)
         assert.match(src, /<CategoryRow /, 'rangée des catégories montée par l’accueil');
-        assert.match(source('app/_accueil/CategoryRow.tsx'), /exploreHref\(\{\s*categorie:/, 'catégorie envoyée à l’Explorer, filtré par le serveur');
+        assert.match(source('app/_accueil/CategoryRow.tsx'), /homeCategories\(categories\)[\s\S]*href=\{c\.href\}/, 'la rangée suit homeCategories');
+        assert.match(source('lib/events/home-categories.ts'), /exploreHref\(\{\s*categorie:/, 'catégorie envoyée à l’Explorer, filtré par le serveur');
     });
 });
 
@@ -340,8 +340,8 @@ describe('Accueil — « À la une » des mises en avant (nouvelle direction du 
         const page = source('app/page.tsx');
         assert.doesNotMatch(page, /Populaires/);
         assert.doesNotMatch(page, /<HomeNearby/);
-        assert.match(page, /<FeaturedList events=\{featuredEvents\} \/>/, 'la liste reçoit les suivantes (tranche serveur listSponsored, jamais celles du héros)');
-        assert.ok(page.indexOf('<FeaturedList') > page.indexOf('<HomeBanner') && page.indexOf('<HomeDoors') > page.indexOf('<FeaturedList'), 'héros, puis À la une, puis les portes');
+        assert.match(page, /<FeaturedList events=\{listSponsored\(sponsored\)\} \/>/, 'la liste reçoit les suivantes (tranche serveur listSponsored, jamais celles du héros)');
+        assert.ok(page.indexOf('<FeaturedList') > page.indexOf('<HomeBanner') && page.indexOf('<HomeDoors') > page.indexOf('<FeaturedList'), 'À la une, puis Aussi à la une, puis Réserver');
         const src = source('components/events/HomeDiscovery.tsx');
         assert.match(src, /readCatalog\(\s*['"]proches['"]/, 'composant gardé : readCatalog(« proches », { city })');
         assert.match(src, /priority=\{false\}/, 'ne déplace pas le LCP');

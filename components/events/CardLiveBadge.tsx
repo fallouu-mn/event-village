@@ -4,8 +4,8 @@ import { useEffect } from 'react';
 import { isLiveAt, nextLiveChange, liveWindowFromIso } from '@/lib/events/live-status';
 import { watchLiveDots } from '@/lib/ui/live-dots';
 import { cardCountdown } from '@/lib/events/countdown';
-import { nextRelativeChange, relativeDay, relativeWhen } from '@/lib/events/relative-day';
-import { CARD_COUNTDOWN_ATTR, CARD_RELATIVE_ATTR, CARD_WHEN_ATTR, COUNTDOWN_WITHIN_ATTR, LIVE_BADGE_ATTR } from './card-attrs';
+import { comingWeekday, nextRelativeChange, relativeDay, relativeWhen } from '@/lib/events/relative-day';
+import { CARD_COUNTDOWN_ATTR, CARD_RELATIVE_ATTR, CARD_WEEK_ATTR, CARD_WHEN_ATTR, COUNTDOWN_WITHIN_ATTR, LIVE_BADGE_ATTR } from './card-attrs';
 
 /**
  * Design 1b (point 11) — badges « En cours » des cartes, calculés sur le téléphone par un SEUL îlot par page : chaque carte
@@ -19,7 +19,7 @@ import { CARD_COUNTDOWN_ATTR, CARD_RELATIVE_ATTR, CARD_WHEN_ATTR, COUNTDOWN_WITH
  * la date d'une carte devient « Ce soir · 20:00 », « Aujourd’hui · 14:00 » ou « Demain · 20:00 » quand elle est proche
  * (lib/events/relative-day.ts) : texte posé dans un élément vide rendu masqué, la date d'à côté masquée ; rien sinon.
  * Nouvel accueil (lot design 2c) : pastille seule « Ce soir », « Aujourd’hui », « Demain » (CARD_RELATIVE_ATTR), montrée
- * seulement quand c'est vrai.
+ * seulement quand c'est vrai. Accueil v3 : avec CARD_WEEK_ATTR (bloc « À la une »), aussi « Ce samedi » sur six jours.
  */
 export function CardLiveBadges() {
   useEffect(() => {
@@ -57,7 +57,8 @@ export function CardLiveBadges() {
       let relative = false;
       document.querySelectorAll<HTMLElement>(`[${CARD_WHEN_ATTR}]`).forEach((el) => {
         relative = true;
-        const label = relativeDay(now.getTime(), el.dataset.starts);
+        const week = el.hasAttribute(CARD_WEEK_ATTR) ? comingWeekday(now.getTime(), el.dataset.starts) : null;
+        const label = relativeDay(now.getTime(), el.dataset.starts) ?? week?.label;
         const date = el.previousElementSibling as HTMLElement | null;
         if (label) {
           const text = relativeWhen(label, el.dataset.time);
@@ -71,7 +72,8 @@ export function CardLiveBadges() {
       });
       document.querySelectorAll<HTMLElement>(`[${CARD_RELATIVE_ATTR}]`).forEach((el) => {
         relative = true;
-        const label = relativeDay(now.getTime(), el.dataset.starts);
+        const week = el.hasAttribute(CARD_WEEK_ATTR) ? comingWeekday(now.getTime(), el.dataset.starts) : null;
+        const label = relativeDay(now.getTime(), el.dataset.starts) ?? (week && `${week.label} · dans ${week.inDays} jours`);
         if (label) {
           if (el.textContent !== label) el.textContent = label;
           if (el.hidden) el.hidden = false;

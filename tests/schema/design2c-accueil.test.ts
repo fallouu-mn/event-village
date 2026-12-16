@@ -26,7 +26,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { whenRange } from '../../lib/events/catalog-filters';
 import { whenRow, HOME_WHEN_MAX } from '../../lib/events/catalog-home';
-import { EVENING_END_HOUR, EVENING_START_HOUR, nextRelativeChange, relativeDay, relativeWhen } from '../../lib/events/relative-day';
+import { comingWeekday, EVENING_END_HOUR, EVENING_START_HOUR, nextRelativeChange, relativeDay, relativeWhen } from '../../lib/events/relative-day';
 import { HAPTIC_ATTR, LIGHT_VIBRATION_MS } from '../../lib/ui/haptics';
 import { posterBlurAspect } from '../../lib/events/poster-color';
 import { notificationIcon, CATEGORY_ICON } from '../../components/notifications/notification-icons';
@@ -143,45 +143,56 @@ describe('rangées « Ce soir » et « Ce week-end »', () => {
 
 describe('héros : affiche entière contenue au téléphone, couverture sur ordinateur (décisions 7 et Fallou)', () => {
     const banner = code('app/_accueil/HomeBanner.tsx');
-    test('affiche jamais rognée au téléphone (contenue sur fond flou, panneau en dessous), sizes exacts, texte sur la couleur pleine', () => {
-        assert.match(banner, /className: 'ev-hero-poster absolute inset-0 h-full w-full object-contain p-3 sm:p-4 lg:object-cover lg:object-\[50%_22%\] lg:p-0'/, 'nouvelle valeur (décision de Fallou) : contenue au téléphone/tablette, couverture seulement sur ordinateur');
-        assert.match(banner, /className: 'ev-hero-backdrop absolute inset-0 h-full w-full object-cover blur-md scale-110 lg:hidden'/, 'fond flou de la même affiche sous l’affiche contenue');
-        assert.match(banner, /e\.posterBlur/, 'fond flou : posterBlur (~24 px déjà floutée) de préférence — jamais de seconde copie en grand');
-        assert.match(banner, /max-h-\[42svh\]/, 'zone d’affiche bornée (42 % de la hauteur d’écran) sur téléphone : bouton « Réserver un billet » visible sans défiler à 390 × 844, au-dessus de la barre du bas');
-        assert.match(banner, /const POSTER_SIZES = '\(max-width: 640px\) 100vw, \(max-width: 1280px\) 92vw, 1200px';/);
-        assert.match(banner, /className="ev-heros-cadre hidden \[grid-area:1\/1\] lg:block lg:aspect-\[21\/9\]"/, 'le cadre 21:9 ne sert plus qu’à la grille d’ordinateur');
-        assert.doesNotMatch(banner, /-mt-/, 'plus d’espace vide entre l’en-tête commun et le héros : cause corrigée dans la page (h1 hors du conteneur space-y), aucune marge négative sur le héros');
+    // Accueil v3 (maquettes validées du 16/12) : l'affiche est ENTIÈRE à TOUTES les largeurs (avant : couverture rognée sur
+    // ordinateur) ; texte sous l'affiche au téléphone, à côté dès 640 px, jamais par-dessus
+    const v3 = read('app/_accueil/accueil.css');
+    test('affiche toujours entière, à toutes les largeurs, sur sa petite image floutée ; texte jamais posé dessus', () => {
+        const poster = code('app/_accueil/Poster.tsx');
+        assert.match(poster, /className: 'ev-affiche absolute inset-0 h-full w-full object-contain'/, 'contenue, sans variante par largeur');
+        assert.match(poster, /\{blur && \([\s\S]*src=\{blur\} alt="" aria-hidden="true" className="ev-affiche-fond absolute inset-0 h-full w-full object-cover"/, 'fond flou : posterBlur (24 px), jamais de seconde copie en grand');
+        assert.doesNotMatch(v3, /\.ev-affiche[^-][^{]*\{[^}]*object-fit/, 'aucune règle ne rogne l’affiche');
+        for (const rel of ['app/_accueil/HomeBanner.tsx', 'app/_accueil/PosterCard.tsx']) {
+            const src = code(rel);
+            assert.match(src, /<Poster url=\{e\.imageUrl\} blur=\{e\.posterBlur\}/, rel);
+            assert.doesNotMatch(src, /object-cover|<img\b/, `${rel} : l’affiche passe par Poster`);
+        }
+        assert.match(banner, /const POSTER_SIZES = '\(max-height: 520px\) 260px, \(max-width: 640px\) calc\(100vw - 32px\), 420px';/);
+        assert.match(v3, /\.ev-une-affiche \{[^}]*aspect-ratio: 4 \/ 5;/, 'cadre 4:5');
+        assert.match(v3, /\.ev-une \{[^}]*flex-direction: column;/, 'téléphone : texte sous l’affiche');
+        assert.match(v3, /@media \(min-width: 640px\) \{[\s\S]*?\.ev-une \{\n\s*flex-direction: row;/, 'ensuite : texte à côté');
+        assert.doesNotMatch(banner, /-mt-/, 'aucune marge négative sur le bloc');
         const homePage = code('app/page.tsx');
-        assert.ok(homePage.indexOf('id="accueil-titre"') < homePage.indexOf('space-y-12'), 'h1 masqué AVANT le conteneur space-y : il ne déclenche plus la marge de 48/64 px sur le héros');
-        assert.match(banner, /ev-heros-photo relative aspect-\[4\/5\] max-h-\[42svh\]/, 'zone bornée à 42 % de la hauteur d’écran sur téléphone (bouton au-dessus de la barre du bas à 390 × 844)');
-        const featured = code('app/_accueil/FeaturedList.tsx');
-        assert.match(featured, /className: 'ev-card-poster absolute inset-0 h-full w-full object-contain p-3'/, 'cartes « À la une » : affiche entière contenue, jamais de lettres coupées');
-        assert.match(featured, /className: 'ev-card-backdrop absolute inset-0 h-full w-full object-cover blur-md scale-110'/, 'fond flou de la même affiche derrière chaque carte');
-        assert.match(featured, /e\.posterBlur/, 'cartes : posterBlur de préférence pour le fond flou (aucun second téléchargement)');
-        const css = read('app/globals.css');
-        assert.match(css, /\.ev-heros-texte \{\n\s*background-image: linear-gradient\(180deg, transparent 0, var\(--poster-bg\) 4\.5rem\);/);
-        assert.match(css, /@media \(orientation: landscape\) and \(max-height: 520px\) \{\n\s*\.ev-heros-cadre \{\n\s*aspect-ratio: 21 \/ 9;\n\s*max-height: 85svh;/, 'jamais de 4:5 en paysage');
-        assert.match(css, /@media \(min-width: 1024px\) \{\n\s*\.ev-heros-cadre \{\n\s*max-height: 560px;/, 'hauteur bornée sur ordinateur');
+        assert.ok(homePage.indexOf('id="accueil-titre"') < homePage.indexOf('className="ev-accueil"'), 'h1 masqué AVANT le conteneur : il n’y prend aucune marge');
     });
-    test('compte à rebours à moins de 48 h ; masqué au-delà, rien ne saute', () => {
-        assert.match(banner, /const HERO_COUNTDOWN_WITHIN_MS = 48 \* 3_600_000;/);
-        assert.match(banner, /\[COUNTDOWN_WITHIN_ATTR\]: String\(HERO_COUNTDOWN_WITHIN_MS\)/);
-        assert.match(banner, /className="ev-heros-cd inline-flex /);
-        assert.match(read('app/globals.css'), /\.ev-heros-cd:has\(> \[hidden\]\) \{\n\s*display: none;/);
-        assert.match(code('components/events/CardLiveBadge.tsx'), /const far = within > 0 && Date\.parse\(el\.dataset\.starts \?\? ''\) - now\.getTime\(\) > within;/);
+    // Accueil v3 : la maquette remplace le compte à rebours du héros (moins de 48 h) par « Ce samedi · dans 3 jours » ; le compte
+    // à rebours et son seuil restent vérifiés dans l'îlot (cartes d'Explorer)
+    test('« Ce samedi · dans 3 jours » : calculé sur le téléphone, masqué quand il ne dit rien, rien ne saute', () => {
+        assert.match(banner, /<small \{\.\.\.\{ \[CARD_RELATIVE_ATTR\]: '', \[CARD_WEEK_ATTR\]: '' \}\} data-starts=\{e\.startsAt\} hidden className="ev-une-pastille ev-une-relatif" \/>/);
+        assert.doesNotMatch(banner, /Date\.now|new Date\(|relativeDay|comingWeekday/, 'le serveur ne lit pas l’heure');
+        assert.match(v3, /\.ev-badge\[hidden\],\n\.ev-une-pastille\[hidden\] \{\n\s*display: none;/);
+        const island = code('components/events/CardLiveBadge.tsx');
+        assert.match(island, /const far = within > 0 && Date\.parse\(el\.dataset\.starts \?\? ''\) - now\.getTime\(\) > within;/);
+        assert.match(island, /relativeDay\(now\.getTime\(\), el\.dataset\.starts\) \?\? \(week && `\$\{week\.label\} · dans \$\{week\.inDays\} jours`\)/);
+        const now = ms('2026-12-16T12:00:00Z'); // mercredi
+        assert.deepEqual(comingWeekday(now, '2026-12-19T21:00:00Z'), { label: 'Ce samedi', inDays: 3 });
+        assert.deepEqual(comingWeekday(now, '2026-12-22T21:00:00Z'), { label: 'Ce mardi', inDays: 6 });
+        for (const d of ['2026-12-16T21:00:00Z', '2026-12-17T21:00:00Z', '2026-12-23T21:00:00Z', '2026-12-15T21:00:00Z', 'x', null]) assert.equal(comingWeekday(now, d), null, String(d));
     });
-    test('flèches précédent/suivant : ordinateur, survol et clavier, vues affichées seulement', () => {
+    test('flèches précédent/suivant : ordinateur, survol et clavier ; vrais boutons partout, flèches du clavier dans toute la section', () => {
         assert.match(banner, /data-ev-prev=""/);
         assert.match(banner, /data-ev-next=""/);
         assert.match(banner, /aria-label="Sortie précédente"/);
         assert.match(banner, /aria-label="Sortie suivante"/);
-        assert.match(banner, /hidden h-11 w-11 .*lg:inline-flex/, '44 px, cachées sous lg');
+        // Accueil v3 : 48 px (44 avant) ; sous 1024 px, masquées à l'œil mais atteintes au clavier (avant : absentes)
+        assert.match(v3, /\.ev-fleche,\n\.ev-bandeau-pause \{[^}]*width: 48px;\n\s*height: 48px;/);
+        assert.match(v3, /\.ev-fleche:not\(:focus-visible\),\n\.ev-bandeau-pause:not\(:focus-visible\) \{[^}]*clip-path: inset\(50%\);/);
         const motion = code('lib/ui/home-banner-motion.ts');
         assert.match(motion, /closest\?\.\('\[data-ev-prev\]'\)\) go\(current\(\) - 1, true\)/);
         assert.match(motion, /closest\?\.\('\[data-ev-next\]'\)\) go\(current\(\) \+ 1, true\)/);
-        assert.match(motion, /const onArrow = target\?\.\w+\?\.\('\[data-ev-prev\],\[data-ev-next\]'\)/);
-        const css = read('app/globals.css');
-        assert.match(css, /#accueil-bandeau:hover \.ev-heros-fleche,\n\s*#accueil-bandeau:focus-within \.ev-heros-fleche \{\n\s*opacity: 1;/);
+        assert.match(motion, /on\(root, 'keydown'/, 'toute la section, plus seulement les boutons');
+        assert.match(motion, /if \(inSlide\) slides\(\)\[current\(\)\]\?\.querySelector<HTMLElement>\('a'\)\?\.focus\(/, 'le focus suit la vue affichée');
+        assert.match(motion, /if \(!byUser\) return;\n\s*hold\('user', true\);/, 'choisir soi-même une vue arrête la rotation');
+        assert.match(v3, /\.ev-bandeau-scene:hover \.ev-fleche,\n\s*\.ev-bandeau-scene:focus-within \.ev-fleche \{\n\s*opacity: 1;/);
     });
     test('zone d’annonce du bandeau distincte des badges « En cours » (l’îlot des badges la masquait)', () => {
         assert.match(banner, /<p data-ev-say="" aria-live="polite" className="sr-only" \/>/);
@@ -196,9 +207,15 @@ describe('héros : affiche entière contenue au téléphone, couverture sur ordi
 });
 
 describe('photos de l’accueil et voile de marque', () => {
-    const NAMES = ['porte-evenements', 'porte-salles', 'porte-restaurants', 'categorie-concert', 'categorie-festival', 'categorie-food', 'categorie-salle', 'organisateurs'];
+    // Accueil v3 : sept photos générées par IA (fournies par Fallou) en WebP, les trois grandes avec leur version de téléphone ;
+    // poids au plus en Ko (rond : 40). La photo en réserve reste en JPEG (avant : huit JPEG)
+    const NAMES = ['organisateurs'];
+    const WEBP: Readonly<Record<string, number>> = {
+        'categorie-concert': 40, 'categorie-festival': 40, 'categorie-food': 40, 'categorie-salle': 40, 'porte-evenements': 250, 'porte-evenements-mobile': 200, 'porte-salles': 250, 'porte-salles-mobile': 120,
+        'porte-restaurants': 250, 'porte-restaurants-mobile': 120,
+    };
 
-    test('huit fichiers de noms stables, recadrés en 4:3, chacun crédité', () => {
+    test('fichiers de noms stables, chacun crédité ; photos générées par IA dites comme telles, poids bornés, version de téléphone', () => {
         const credits = read('docs/design/credits-images.md');
         for (const name of NAMES) {
             const file = `public/accueil/${name}.jpg`;
@@ -206,6 +223,18 @@ describe('photos de l’accueil et voile de marque', () => {
             const size = fs.statSync(path.join(ROOT, file)).size;
             assert.ok(size < 400_000, `${file} : ${size} octets (source avant Next, servie en AVIF à la taille de la carte)`);
             assert.ok(credits.includes(`${name}.jpg`), `${name}.jpg absent des crédits`);
+        }
+        for (const [name, max] of Object.entries(WEBP)) {
+            const data = fs.readFileSync(path.join(ROOT, `public/accueil/${name}.webp`));
+            assert.equal(data.subarray(8, 12).toString('latin1'), 'WEBP', name);
+            assert.ok(data.length <= max * 1024, `${name}.webp : ${data.length} octets, ${max} Ko au plus`);
+            assert.ok(!fs.existsSync(path.join(ROOT, `public/accueil/${name}.jpg`)), `${name}.jpg : ancienne photo retirée`);
+            const line = credits.split('\n').find((l) => l.startsWith(`| \`${name}.webp\``));
+            assert.match(line ?? '', /image générée par IA/, `${name}.webp : crédit`);
+        }
+        for (const rel of ['app/_accueil/BrandBanner.tsx', 'app/_accueil/HomeDoors.tsx']) {
+            assert.match(code(rel), /<source media="\(max-width: 639px\)" srcSet=\{mobile\.srcSet\} sizes=\{mobile\.sizes\} \/>/, rel);
+            assert.match(code(rel), /-mobile\.webp/, rel);
         }
         assert.match(credits, /unsplash\.com\/photos\//);
         assert.match(read('scripts/accueil-photo.mjs'), /\.jpeg\(\{ quality: 78, mozjpeg: true, progressive: true \}\)/);
@@ -220,9 +249,11 @@ describe('photos de l’accueil et voile de marque', () => {
         assert.match(card, /\[POSTER_FADE_ATTR\]: ''/);
         assert.match(card, /\[HAPTIC_ATTR\]: ''/);
         assert.match(card, /prefetch=\{false\}/);
-        assert.match(code('app/page.tsx'), /<CategoryRow[^>]*firstPriority=\{sponsored\.length === 0\}/, 'priorité seulement sans aucune mise en avant, sur les catégories (premier contenu)');
-        assert.match(code('app/_accueil/CategoryRow.tsx'), /priority=\{firstPriority && i === 0\}/, 'première catégorie seule');
-        assert.match(code('app/_accueil/HomeDoors.tsx'), /priority=\{firstPriority && i === 0\}/, 'première porte aussi prioritaire sans mise en avant (run 1206 : LCP mesuré = la porte pleine largeur, 2,76 s en différé)');
+        // Accueil v3 : l'accueil n'utilise plus PhotoCard (gardée pour la vitrine) ; ses photos décoratives arrivent aussi en fondu
+        for (const rel of ['app/_accueil/CategoryRow.tsx', 'app/_accueil/HomeDoors.tsx']) {
+            assert.match(code(rel), /<img \{\.\.\.photo\} \{\.\.\.\{ \[POSTER_FADE_ATTR\]: '' \}\} \/>/, rel);
+            assert.match(code(rel), /alt: ''/, rel);
+        }
     });
 
     test('voile calculé au pire cas : au moins 80 % de #9A3412 jusqu’à mi-hauteur, plus dense en sombre', () => {
@@ -252,17 +283,26 @@ describe('photos de l’accueil et voile de marque', () => {
 
 describe('ordre de la page et sections (nouvelle direction, décisions 5 à 7)', () => {
     const page = code('app/page.tsx');
-    test('héros, À la une, catégories, Tout explorer, portes, Comment ça marche, organisateurs, parrainage, installer', () => {
-        const order = ['<HomeBanner ', '<FeaturedList ', '<CategoryRow ', 'Tout explorer', '<HomeDoors', 'id="fonctionnement-titre"', 'id="organisateurs-titre"', 'id="parrainage-titre"', '<InstallCard '];
+    // Accueil v3 : ordre demandé par Fallou le 16/12
+    test('À la une (ou bandeau de marque), Aussi à la une, Catégories, carte et Tout explorer, Cette semaine, Réserver, organiser et parrainer', () => {
+        const order = ['<HomeBanner ', '<BrandBanner ', '<FeaturedList ', '<CategoryRow ', '<MapTeaser ', '<WeekList ', '<HomeDoors ', '<HomeInvites '];
         const at = order.map((s) => page.indexOf(s));
-        for (let i = 0; i < order.length; i++) assert.ok(at[i] > 0, order[i]);
+        for (let i = 0; i < order.length; i++) {
+            assert.ok(at[i] > 0, order[i]);
+            assert.equal(page.split(order[i]).length, 2, `${order[i]} une seule fois`);
+        }
         for (let i = 1; i < order.length; i++) assert.ok(at[i] > at[i - 1], `${order[i - 1]} avant ${order[i]}`);
+        const map = code('app/_accueil/MapTeaser.tsx');
+        assert.ok(map.indexOf('Explorer sur la carte') > 0 && map.indexOf('Tout explorer') > map.indexOf('Explorer sur la carte'));
+        const invites = code('app/_accueil/HomeInvites.tsx');
+        assert.ok(invites.indexOf('id="organisateurs-titre"') > 0 && invites.indexOf('id="parrainage-titre"') > invites.indexOf('id="organisateurs-titre"'));
+        assert.match(page, /\{heroSlides\.length > 0 \? <HomeBanner slides=\{heroSlides\} details=\{data\.heroDetails\} \/> : <BrandBanner \/>\}/, 'l’un ou l’autre, jamais les deux');
     });
     test('sections retirées : accroche, recherche de page, confiance, Ce soir/week-end, En ce moment, Près de chez vous, Plats du jour', () => {
-        for (const gone of [/role="search"/, /confiance-titre/, /ce-soir-titre/, /week-end-titre/, /en-ce-moment-titre/, /HomeNearby/, /LiveNow/, /DailyDishRow/, /plats-titre/, /semaine-titre/, /gratuits-titre/, /Par catégorie/, /Une salle pour votre fête/, /sections\.week/, /sections\.free/]) assert.doesNotMatch(page, gone);
+        for (const gone of [/role="search"/, /confiance-titre/, /ce-soir-titre/, /week-end-titre/, /en-ce-moment-titre/, /HomeNearby/, /LiveNow/, /DailyDishRow/, /plats-titre/, /gratuits-titre/, /Par catégorie/, /Une salle pour votre fête/, /sections\.week/, /sections\.free/]) assert.doesNotMatch(page, gone);
         // L'id #accueil-titre est repris par le h1 masqué (plan du document, harnais d'hydratation) : l'accroche retirée, pas l'ancre.
     });
-    test('« Comment ça marche » : segmenté billet/salle/table selon les services, textes vérifiés, visiteurs seulement', () => {
+    test('« Comment ça marche » : textes gardés et vérifiés ; retiré de l’accueil (accueil v3), comme la carte d’installation', () => {
         const how = code('app/_accueil/HowItWorks.tsx');
         assert.match(how, /^'use client';/);
         assert.match(how, /from '@\/components\/ui\/SegmentedControl'/);
@@ -278,10 +318,8 @@ describe('ordre de la page et sections (nouvelle direction, décisions 5 à 7)',
         assert.match(how, /text: 'Confirmation immédiate, ou après l’acceptation de l’établissement ; table gardée jusqu’à l’heure indiquée dans la confirmation'/, 'table : les deux cas réels, vérifiés dans le code');
         assert.match(how, /className="flex w-full"/, 'contrôle pleine largeur sur téléphone');
         assert.match(how, /className="grid gap-3 sm:grid-cols-3 sm:gap-5"/, 'empilé sur téléphone, côte à côte dès la tablette');
-        assert.match(page, /<VisitorsOnly targetId="fonctionnement" \/>/);
-        assert.match(page, /<section id="fonctionnement" /);
-        assert.match(page, /max-w-5xl/, 'bloc borné 64 rem sur grand écran');
         assert.match(read('app/_accueil/VisitorsOnly.tsx'), /^'use client';/);
+        assert.doesNotMatch(page, /HowItWorks|VisitorsOnly|InstallCard|Comment ça marche|fonctionnement/, 'absents de la maquette, donc de la page');
     });
     test('accroche retirée (ni salut, ni titre de présentation) ; jamais le nom d’un concurrent', () => {
         assert.doesNotMatch(page, /Dalal ak jàmm|Vos prochaines sorties|WELCOME_WO/);
@@ -298,21 +336,24 @@ describe('ordre de la page et sections (nouvelle direction, décisions 5 à 7)',
             }
         }
     });
-    test('organisateurs : photo de public/accueil, différée et en fondu ; le seul grand bouton en dégradé', () => {
-        assert.match(page, /getImageProps\(\{ src: '\/accueil\/organisateurs\.jpg', alt: '', fill: true, sizes: '[^']+', className: 'object-cover' \}\)/, 'jamais prioritaire');
+    // Accueil v3 : carte compacte sans photo ni dégradé (maquette) ; la photo organisateurs.jpg reste dans public/accueil
+    test('organisateurs : carte compacte vers l’inscription, côte à côte avec le parrainage dès la tablette ; titre de page gardé', () => {
+        const invites = code('app/_accueil/HomeInvites.tsx');
+        assert.match(invites, /Vous organisez<span className="ev-large"> un événement<\/span>&nbsp;\?/);
+        assert.match(invites, /<Link href="\/partner\/register" prefetch=\{false\} className="ev-invite-bouton">Commencer<\/Link>/);
+        assert.doesNotMatch(invites, /^['"]use client['"]|gradient|<img/m);
         assert.match(page, /<h1 id="accueil-titre" className="sr-only">Accueil<\/h1>/, 'titre de page masqué : le plan du document garde son h1 (id historique repris)');
-        assert.match(page, /firstPriority=\{sponsored\.length === 0\}/, 'hors héros, seule la première catégorie est prioritaire (les catégories ouvrent la page)');
-        assert.equal((page.match(/variant="gradient"/g) ?? []).length, 1);
-        assert.match(page, /md:grid-cols-2/, 'organisateurs et parrainage côte à côte dès la tablette (décision 7)');
+        assert.doesNotMatch(page, /variant="gradient"/);
+        assert.match(read('app/_accueil/accueil.css'), /@media \(min-width: 768px\) \{[\s\S]*?\.ev-invites\[data-cartes='2'\] \{\n\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
     });
-    test('parrainage : « Parrainez vos amis », taux lus dans les réglages, jamais écrits en dur', () => {
-        assert.match(page, />Parrainez vos amis<\/h2>/);
-        assert.match(page, /rate\(data\.referral\.rateN1\)/);
-        assert.match(page, /rate\(data\.referral\.rateN2\)/);
-        assert.match(page, /data\.referral\.months/);
-        const section = page.slice(page.indexOf('Parrainez vos amis'), page.indexOf('</section>', page.indexOf('Parrainez vos amis')));
-        assert.doesNotMatch(section, /\d+\s*%/, 'aucun taux écrit en dur dans la carte');
-        assert.match(page, /data\?\.referral && \(/, 'sans réglage lisible : pas de carte');
+    // Accueil v3 : la maquette ne donne aucun taux ; la carte n'existe que si l'offre est lisible dans les réglages
+    test('parrainage : « Parrainez vos amis », carte seulement si l’offre est réglée, aucun taux écrit en dur', () => {
+        const invites = code('app/_accueil/HomeInvites.tsx');
+        assert.match(invites, /className="ev-invite-titre">Parrainez vos amis<\/h2>/);
+        assert.match(invites, /\{referral && \(\s*<section aria-labelledby="parrainage-titre"/);
+        assert.match(page, /<HomeInvites referral=\{Boolean\(data\?\.referral\)\} \/>/, 'sans réglage lisible : pas de carte');
+        for (const src of [page, invites]) assert.doesNotMatch(src, /\d+\s*%/, 'aucun taux écrit en dur');
+        assert.match(code('app/_accueil/data.server.ts'), /\.from\('referral_config'\)/);
     });
     test('le mot interdit pour la carte de parrainage n’apparaît ni sur la page ni dans l’accueil', () => {
         const files = fs.readdirSync(path.join(ROOT, 'app', '_accueil')).filter((f) => /\.(tsx?|ts)$/.test(f)).map((f) => `app/_accueil/${f}`);
@@ -382,25 +423,27 @@ describe('mises en avant seulement : héros et « À la une » (décisions 1 et 
         assert.doesNotMatch(read('lib/events/city-preference.ts'), /EXCEPTION \(lot design 2c|clearLocalCity/, 'exception ville retirée des préférences (elle ne sert plus)');
     });
 
-    test('rendu par la page : héros = première tranche, « À la une » = seconde, titre seul ; catégories prioritaires sans mise en avant', () => {
+    test('rendu par la page : À la une = première tranche, Aussi à la une = seconde ; bandeau de marque sans mise en avant', () => {
         const banner = code('app/_accueil/HomeBanner.tsx');
         assert.doesNotMatch(banner, /data-ev-ville|CITY_RANK|rangTout|rangVille/, 'les vues ne portent plus aucun rang de ville');
+        assert.match(banner, /<h2 id="bandeau-titre" className="sr-only">À la une<\/h2>/);
         const featured = code('app/_accueil/FeaturedList.tsx');
-        assert.match(featured, /À la une[\s\S]{0,24}<\/h2>/, 'titre « À la une » seul, sans suffixe de ville');
+        assert.match(featured, />Aussi à la une<\/h2>/, 'titre seul, sans suffixe de ville');
         assert.doesNotMatch(featured, /data-ev-ville|CITY_/);
-        assert.match(featured, /2xl:grid-cols-4/, '4 colonnes dès 2xl quand il y a au moins 4 cartes (décision 7)');
-        assert.match(featured, /ev-une-liste/, '2 colonnes en paysage (globals.css)');
+        const css = read('app/_accueil/accueil.css');
+        assert.match(css, /@media \(min-width: 1024px\) \{[\s\S]*?\.ev-rangee \{\n\s*display: grid;\n\s*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/, '5 cartes par rangée sur ordinateur (maquette)');
         const page = code('app/page.tsx');
-        assert.match(page, /heroSponsored\(sponsored\)/);
-        assert.match(page, /listSponsored\(sponsored\)/);
-        assert.match(page, /<CategoryRow categories=\{data\?\.sections\.byCategory \?\? \[\]\} firstPriority=\{sponsored\.length === 0\} \/>/, 'sans mise en avant, la première catégorie est l’élément principal (comme la première porte pour la mesure)');
-        assert.match(page, /<HomeDoors[\s\S]{0,400}firstPriority=\{sponsored\.length === 0\}/, 'sans mise en avant, la première porte est elle aussi prioritaire (plus grande image du premier écran, LCP du run 1206)');
-        // Retouche Fallou sur les captures du 1206 : le texte imprimé sur l'affiche (« 10:00 ») transparaissait dans
-        // le fondu du panneau texte sur ordinateur — panneau élargi (60 %) et fondu raccourci (3,5 rem).
-        assert.match(banner, /lg:w-\[64%\]/, 'panneau texte élargi sur ordinateur (retouches Fallou : plus de fragments de lettres à la couture)');
-        assert.match(banner, /data-ev-bar="" className="ev-hero-point"/, 'idée F essai 2 retenu : points ronds du héros (fin d’animation inchangée)');
+        assert.match(page, /heroSponsored\(sponsored\)\.map\(\(event\) => \(\{ event, source: 'prioritaire' \}\)\)/);
+        assert.match(page, /<FeaturedList events=\{listSponsored\(sponsored\)\} \/>/);
+        // Sans mise en avant, l'élément principal du premier écran est la photo du bandeau de marque, et elle seule
+        const brand = code('app/_accueil/BrandBanner.tsx');
+        assert.match(brand, /priority: true, fetchPriority: 'high'/);
+        for (const rel of ['app/_accueil/CategoryRow.tsx', 'app/_accueil/HomeDoors.tsx', 'app/_accueil/PosterCard.tsx']) assert.doesNotMatch(code(rel), /priority/, `${rel} : jamais prioritaire`);
+        assert.match(brand, />Trouvez votre prochaine sortie\.<\/h2>/);
+        assert.match(brand, /<Link href="\/explore"[^>]*>\s*Explorer les sorties/);
+        assert.match(brand, /<Link href="\/partner\/register"[^>]*>Mettez votre événement à la une<\/Link>/);
+        assert.match(banner, /data-ev-dot="" data-on=\{i === 0 \? '' : undefined\} className="ev-hero-point"/, 'points ronds gardés');
         assert.doesNotMatch(banner, /ev-banner-dot/, 'anciens traits des points retirés');
-        assert.match(read('app/globals.css'), /linear-gradient\(90deg, var\(--poster-bg\) calc\(100% - 2\.5rem\), transparent\)/, 'fondu du panneau raccourci : plus de texte d’affiche fantôme au milieu du héros');
     });
 });
 
@@ -414,10 +457,11 @@ describe('en-tête de l’accueil (décisions 2, 3 et 7 ; retrait de la ville)',
     });
     test('recherche : loupe < lg, champ dès lg, plus de champ dans le menu ; thème dans l’en-tête dès 360 px et au pied du menu', () => {
         assert.match(layout, /data-ev-search=""[\s\S]{0,600}lg:hidden/, 'loupe 44 px sous lg');
-        assert.match(layout, /hidden min-w-0 max-w-lg flex-1 items-center lg:flex/, 'champ visible sur ordinateur');
+        assert.match(layout, /cn\('hidden min-w-0 flex-1 items-center lg:flex', isProShell \? 'max-w-lg' : 'ml-auto max-w-\[22\.5rem\]'\)/, 'champ visible sur ordinateur (accueil v3 : 360 px au plus sur les pages publiques)');
         assert.doesNotMatch(layout, /<div className="sm:hidden">\{searchLink\('bg-card', closeMobileMenu\)\}<\/div>/);
         assert.match(layout, /<span className="ev-header-theme hidden p360:flex">\s*<ThemeToggle \/>/, 'bouton clair/sombre remis dans l’en-tête (décision de Fallou), masqué sous 360 px pour tenir dès 320 px et dès lg (compression du champ de recherche à 1024 px, runs 1207-1208) — palier configuré p360 (les arbitraires min-[…] ne sont pas générés, run 1206)');
         assert.match(read('app/globals.css'), /@media \(min-width: 1024px\) \{\n\s*\.ev-header-theme \{\n\s*display: none !important;/, 'masquage dès 1024 px par règle explicite (le bloc p360 est émis après lg : lg:hidden perdait, run 1208)');
+        assert.match(read('app/globals.css'), /@media \(min-width: 1280px\) \{\n\s*\[data-ev-shell='public'\] \.ev-header-theme \{\n\s*display: flex !important;/, 'accueil v3 : de retour dès 1 280 px sur les pages publiques, où il tient');
         assert.match(read('tailwind.config.ts'), /p360: '360px'/, 'palier 360 px déclaré dans la configuration');
         assert.ok((layout.match(/<ThemeToggle \/>/g) ?? []).length >= 3, 'thème gardé aussi au pied du menu et dans le menu du compte');
         assert.doesNotMatch(layout, /pathname === '\/' && 'max-\[399px\]:hidden'/, 'le logo (au moins le symbole) reste visible à toutes les largeurs, dès 320 px');
@@ -477,7 +521,7 @@ describe('recherche groupée et carte d’installation de l’accueil', () => {
         assert.match(modal, /lg:self-start lg:mt-16 lg:max-h-\[min\(70vh,36rem\)\]/);
         assert.match(modal, /cn\('fixed inset-0 z-50 flex items-end justify-center', !fullScreen && 'sm:items-center sm:p-4 md:p-6'\)/);
     });
-    test('carte d’installation : même mémoire (30 jours), seulement si le navigateur propose', () => {
+    test('carte d’installation (composant gardé, plus sur l’accueil) : même mémoire (30 jours), seulement si le navigateur propose', () => {
         const DAY = 86_400_000;
         const now = ms('2026-12-19T12:00:00Z');
         assert.equal(installCardDue(null, now), true);
@@ -486,7 +530,8 @@ describe('recherche groupée et carte d’installation de l’accueil', () => {
         assert.equal(installCardDue({ state: 'later', at: now - 30 * DAY }, now), true);
         const card = code('components/pwa/InstallOffer.tsx');
         assert.match(card, /Boolean\(w\.__evInstall\) && installCardDue\(memory, Date\.now\(\)\)/);
-        assert.match(code('app/page.tsx'), /<InstallCard /);
+        assert.match(code('app/page.tsx'), /<(?:HomeBanner|BrandBanner) /, 'accueil v3 : plus de carte d’installation sur l’accueil');
+        assert.doesNotMatch(code('app/page.tsx'), /InstallCard/);
     });
 });
 
@@ -500,7 +545,8 @@ describe('vibration courte (idée C)', () => {
         const island = code('components/ui/HapticTouch.tsx');
         assert.match(island, /^'use client';/);
         assert.match(island, /closest\?\.\(`\[\$\{HAPTIC_ATTR\}\]`\)\) lightVibration\(\)/);
-        assert.match(code('app/page.tsx'), /<HapticTouch \/>/);
+        // Accueil v3 : plus d'îlot de vibration sur l'accueil (absent des règles de mouvement) ; l'îlot reste dans le dépôt
+        assert.doesNotMatch(code('app/page.tsx'), /HapticTouch/);
     });
 });
 
@@ -560,7 +606,7 @@ describe('aperçus de partage WhatsApp (idée A)', () => {
         assert.equal(png.readUInt32BE(20), 630);
         assert.ok(png.length <= 300 * 1024, `poids ${png.length} octets`);
         const script = code('scripts/og-accueil.tsx');
-        assert.match(script, /process\.argv\[2\] \?\? 'public\/accueil\/porte-evenements\.jpg'/, 'photo remplaçable par un fichier');
+        assert.match(script, /process\.argv\[2\] \?\? 'public\/accueil\/porte-evenements\.webp'/, 'photo remplaçable par un fichier');
         assert.match(script, /rgba\(59,26,12,0\.95\) 0%/);
         assert.match(read('docs/design/credits-images.md'), /scripts\/og-accueil\.tsx/);
         assert.match(code('app/layout.tsx'), /images: \[\{ url: '\/images\/og-image\.png', width: 1200, height: 630, alt: 'Event Village — vos prochaines sorties au Sénégal' \}\]/);
@@ -724,21 +770,31 @@ describe('Photos de l’accueil : préfixe public /accueil/ du middleware', () =
 });
 
 describe('Portes d’entrée : place du texte sous la pastille des plats du jour', () => {
-    test('petites portes en portrait au téléphone (4:5), à deux comme à trois ; jamais en 4:3 (texte sous la pastille à 320 px, run 1192)', () => {
-        const three = renderToStaticMarkup(createElement(HomeDoors, { tablesEnabled: true, hallsEnabled: true, dishCount: 3 }));
-        const two = renderToStaticMarkup(createElement(HomeDoors, { tablesEnabled: true, hallsEnabled: false, dishCount: 3 }));
-        for (const html of [three, two]) {
+    // Accueil v3 (maquette) : deux grandes cartes empilées en 16:9, pleine largeur au téléphone (avant : petites en 4:5, deux par
+    // rangée) ; le texte est en bas, la pastille en haut à droite : à 320 px, 288 px de large et 162 px de haut
+    test('cartes en pleine largeur au téléphone, texte en bas, pastille en haut ; jamais deux par rangée sous 640 px', () => {
+        const two = renderToStaticMarkup(createElement(HomeDoors, { tablesEnabled: true, hallsEnabled: true, dishCount: 3 }));
+        const one = renderToStaticMarkup(createElement(HomeDoors, { tablesEnabled: true, hallsEnabled: false, dishCount: 3 }));
+        for (const html of [two, one]) {
             assert.doesNotMatch(html, /aspect-\[4\/3\]/, 'aucune porte en 4:3');
             assert.match(html, /data-ev-dish-pill=""/, 'pastille présente');
         }
-        assert.equal((three.match(/aspect-\[4\/5\] sm:aspect-\[16\/10\]/g) ?? []).length, 2, 'à trois portes : les deux petites en 4:5');
-        assert.equal((three.match(/aspect-\[16\/9\] sm:aspect-\[16\/10\]/g) ?? []).length, 1, '« Événements » en pleine largeur');
+        assert.equal((two.match(/class="ev-porte"/g) ?? []).length, 2);
+        assert.equal((one.match(/class="ev-porte"/g) ?? []).length, 1);
+        assert.equal(renderToStaticMarkup(createElement(HomeDoors, { tablesEnabled: false, hallsEnabled: false, dishCount: 3 })), '', 'aucun service ouvert : pas de section');
+        const css = read('app/_accueil/accueil.css');
+        assert.match(css, /\n\.ev-portes \{\n\s*display: grid;\n\s*gap: 0\.75rem;\n\s*margin-top: 0\.75rem;\n\}/, 'une seule colonne au téléphone');
+        assert.match(css, /\n\.ev-porte \{[^}]*aspect-ratio: 16 \/ 9;/);
+        assert.match(css, /\n\.ev-porte-texte \{[^}]*inset: auto 0 0;/);
+        assert.match(css, /\n\.ev-dish-pill \{[^}]*top: 12px;/);
     });
 });
 
 describe('Héros : la première affiche est demandée en priorité haute', () => {
     test('fetchPriority « high » sur la première vue seulement (getImageProps ne le pose pas seul ; LCP du run 1192)', () => {
         const banner = code('app/_accueil/HomeBanner.tsx');
-        assert.match(banner, /priority: first, fetchPriority: first \? 'high' : undefined/);
+        // Accueil v3 : l'affiche est un composant partagé, qui pose la priorité reçue
+        assert.match(banner, /priority=\{first\}/);
+        assert.match(code('app/_accueil/Poster.tsx'), /fetchPriority: priority \? 'high' : undefined/);
     });
 });

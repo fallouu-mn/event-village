@@ -178,9 +178,13 @@ describe('T6 — avis', () => {
 });
 
 describe('T7 — pied de page et pages publiques', () => {
-    test('pied de page : quatre colonnes, liens légaux ; affiché hors des espaces professionnels ; ancien pied de page retiré', () => {
+    test('pied de page : colonnes de la maquette (accueil v3), liens légaux ; affiché hors des espaces professionnels ; ancien pied de page retiré', () => {
         const f = read('components/layout/SiteFooter.tsx');
-        for (const t of ['Sortir', 'Services', 'Mon compte', 'Event Village', 'Aide et contact', 'Conditions générales', 'Confidentialité', 'Mentions légales', 'Vendre mes billets']) assert.ok(f.includes(`'${t}'`), t);
+        for (const t of ['Sortir', 'Réserver', 'Professionnels', 'Aide', 'Explorer', 'Ce week-end', 'Gratuits', 'Salles de fête', 'Restaurants et tables', 'Proposer ma salle', 'Aide et contact', 'Conditions', 'Confidentialité', 'Mentions légales', 'Vendre mes billets']) assert.ok(f.includes(`'${t}'`), t);
+        assert.match(f, />Event Village<\/p>/);
+        // Au téléphone, la colonne légale reste seule affichée : aucun lien légal ne disparaît
+        assert.match(f, /title: 'Aide',\n\s*legal: true,/);
+        assert.match(f, /className=\{col\.legal \? 'min-w-0' : 'hidden min-w-0 md:block'\}/);
         for (const h of ['/aide', '/conditions', '/confidentialite', '/mentions-legales', '/partner/register']) assert.ok(f.includes(`'${h}'`), h);
         assert.doesNotMatch(f, /'use client'/, 'composant serveur');
         // Rendu dans <body> par app/layout.tsx, HORS de tout composant client (passé à AppLayout, il rendait fréquente l'erreur

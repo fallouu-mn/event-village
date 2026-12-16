@@ -605,36 +605,6 @@ html[data-sidebar='replie'] .ev-side-hide {
   animation: evRise 250ms var(--ease-out) both;
 }
 
-/* Accueil B — bandeau qui tourne (app/_accueil/HomeBanner.tsx, lib/ui/home-banner-motion.ts). Vues empilées dans la même
-   case d'une grille : toutes mises en page dès le premier affichage (le cadre a la hauteur de la plus haute, rien ne saute
-   à la rotation), seule [data-on] est visible ; [data-prev] (celle qui part) reste visible dessous le temps du fondu.
-   L'affiche d'une vue lointaine n'est pas affichée, donc pas demandée (chargement différé) ; celle de [data-near] (la
-   suivante) l'est, invisible, pour être prête. Fondu croisé doux de 450 ms et glissement de 12 px, transform et opacity
-   seulement. Trait de progression du point actif : 5 s, calculé par le compositeur (scaleX) ; sa fin fait passer à la vue
-   suivante. En pause ([data-ev-hold]) : le trait s'arrête, donc la rotation aussi. Mouvement réduit : aucun trait, aucune
-   rotation, bouton de pause masqué ; la première vue reste. */
-[data-ev-slide] {
-  visibility: hidden;
-  opacity: 0;
-  transform: translateX(12px);
-  transition: opacity 450ms var(--ease-out), transform 450ms var(--ease-out), visibility 0s linear 450ms;
-}
-[data-ev-slide]:not([data-on]):not([data-near]):not([data-prev]) img {
-  display: none;
-}
-[data-ev-slide][data-prev] {
-  visibility: visible;
-  opacity: 1;
-  transform: none;
-  transition: none;
-}
-[data-ev-slide][data-on] {
-  z-index: 1;
-  visibility: visible;
-  opacity: 1;
-  transform: none;
-  transition: opacity 450ms var(--ease-out), transform 450ms var(--ease-out), visibility 0s;
-}
 /* En-tête (lot design 2c) : le bouton clair/sombre de l'en-tête est masqué dès 1024 px (le champ de recherche y
    comprime sinon à 34 px — run 1207 ; sur ordinateur le thème reste dans le menu du compte). Le !important rend la
    règle indépendante de l'ordre d'émission des variantes p360:/lg: (run 1208 : lg:hidden perdait contre p360:flex). */
@@ -643,90 +613,123 @@ html[data-sidebar='replie'] .ev-side-hide {
     display: none !important;
   }
 }
-/* Idée F essai 2 (retenu par Fallou, posé sur le héros) : points ronds plutôt que les anciens traits — le point de
-   la vue affichée est grand, orange plein #F05A1A (jeton --brand), sans dégradé ni halo (décision de Fallou : le
-   dégradé reste réservé au bouton « Vendre mes billets »), et se remplit en 5 s (animation du pseudo-élément, même
-   fin d'animation data-ev-bar qui fait passer à la vue suivante) ; les autres restent des points neutres. */
-.ev-hero-point {
-  display: inline-block;
-  flex-shrink: 0;
-  position: relative;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 9999px;
-  background-color: rgb(var(--input) / 0.5);
-}
-.ev-hero-point::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background-color: rgb(var(--brand));
-  transform: scale(0);
-}
-[data-ev-dot][aria-current='true'] .ev-hero-point {
-  width: 0.875rem;
-  height: 0.875rem;
-}
-[data-ev-still] [data-ev-dot][aria-current='true'] .ev-hero-point::after {
-  transform: scale(1);
-}
-@keyframes evPointFill {
-  from { transform: scale(0); }
-  to { transform: scale(1); }
-}
-[data-ev-run] [data-ev-dot][aria-current='true'] .ev-hero-point::after {
-  animation: evPointFill 5s linear 1 both;
-}
-[data-ev-hold] .ev-hero-point::after {
-  animation-play-state: paused;
-}
-[data-ev-still] [data-ev-pause],
-[data-ev-pause] [data-ev-icon='play'],
-[data-ev-pause][aria-pressed='true'] [data-ev-icon='pause'] {
-  display: none;
-}
-[data-ev-pause][aria-pressed='true'] [data-ev-icon='play'] {
-  display: block;
-}
-@media (prefers-reduced-motion: reduce) {
-  .ev-hero-point::after {
-    animation: none !important;
+/* Accueil v3 (maquettes du 16/12) : le thème revient dans l'en-tête public dès 1 280 px, où il tient */
+@media (min-width: 1280px) {
+  [data-ev-shell='public'] .ev-header-theme {
+    display: flex !important;
   }
 }
-
-/* Lot 12e-2 — pastille « 12 plats du jour » de la porte « Restaurants » (app/_accueil/HomeDoors.tsx). Corail du thème,
-   texte blanc gras (4,87:1), liseré de la couleur du fond pour la détacher de la tuile, léger halo corail. Le petit point
-   blanc fait trois ondes douces à l'apparition puis s'arrête (règle du 18/11 : aucune boucle infinie) ; aucune onde si
-   « réduire les animations ». Transform et opacity seulement, sur un pseudo-élément : rien ne bouge autour. */
-.ev-dish-pill {
-  background-color: rgb(var(--coral));
-  color: rgb(var(--coral-foreground));
-  box-shadow: 0 0 0 2px rgb(var(--background)), 0 4px 14px -3px rgb(var(--coral) / 0.55);
+/* En-tête des pages publiques : fond de carte et filet en clair, fond de la page sans filet en sombre ; boutons ronds sans
+   bord ; une seule rangée, centrée sur la largeur de la page */
+.dark [data-ev-shell='public'] .ev-entete {
+  border-color: transparent;
+  background-color: rgb(var(--background));
 }
-.ev-dish-dot {
-  position: relative;
-  background-color: rgb(var(--coral-foreground));
+.ev-entete-rang {
+  display: flex;
+  width: 100%;
+  max-width: 80rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-inline: auto;
+  padding-inline: 0.375rem;
 }
-@keyframes evDishWave {
-  0% { transform: scale(1); opacity: 0.75; }
-  100% { transform: scale(2.8); opacity: 0; }
+.ev-entete-rang--accueil {
+  max-width: 75rem;
 }
-.ev-dish-dot::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 9999px;
-  background: inherit;
+.ev-entete-outils :is(button, .ev-theme-toggle):not([data-ev-account]) {
+  border-color: transparent;
+  background-color: transparent;
+}
+.ev-entete-compte > span:first-child {
+  width: 36px;
+  height: 36px;
+  font-size: 0.875rem;
+}
+.ev-logo-entete {
+  gap: 0.3125rem;
+}
+.ev-logo-entete img {
+  width: 1.5rem;
+  height: 1.35rem;
+}
+.ev-logo-entete span {
+  font-size: 0.875rem;
+}
+/* Icône qui en devient une autre : fondu croisé, léger flou et mise à l'échelle (règle de mouvement 3) */
+.ev-bascule {
+  display: grid;
+}
+.ev-bascule > svg {
+  grid-area: 1 / 1;
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out), filter 180ms var(--ease-out);
+}
+.ev-bascule[data-etat='a'] > svg:last-child,
+.ev-bascule[data-etat='b'] > svg:first-child {
   opacity: 0;
-  animation: evDishWave 1.4s var(--ease-out) 400ms 3 both;
+  filter: blur(3px);
+  transform: scale(0.7);
 }
-@media (prefers-reduced-motion: reduce) {
-  .ev-dish-dot::after {
-    animation: none !important;
+@media (min-width: 390px) {
+  .ev-entete-rang {
+    padding-inline: 0.75rem;
+  }
+  .ev-logo-entete {
+    gap: 0.5rem;
+  }
+  .ev-logo-entete img {
+    width: 1.75rem;
+    height: 1.575rem;
+  }
+  .ev-logo-entete span {
+    font-size: 1rem;
   }
 }
-
+@media (min-width: 640px) {
+  .ev-entete-rang {
+    padding-inline: 1.25rem;
+  }
+  .ev-entete-outils {
+    gap: 0.25rem;
+  }
+  .ev-logo-entete img {
+    width: 2rem;
+    height: 1.8rem;
+  }
+  .ev-logo-entete span {
+    font-size: 1.25rem;
+    letter-spacing: -0.02em;
+  }
+}
+@media (min-width: 1024px) {
+  .ev-entete-rang {
+    gap: 1.25rem;
+    padding-inline: 2rem;
+  }
+  [data-ev-shell='public'] .ev-entete {
+    padding-top: max(0.9375rem, env(safe-area-inset-top)) !important;
+  }
+}
+@media (min-width: 1280px) {
+  .ev-entete-rang {
+    gap: 1.75rem;
+  }
+  .ev-compte-large {
+    gap: 0.625rem;
+    margin-left: 0.375rem;
+    padding: 0 1rem 0 0.375rem;
+  }
+  .ev-compte-large > span:first-child {
+    width: 32px;
+    height: 32px;
+    font-size: 0.875rem;
+  }
+}
+@media (hover: hover) {
+  .ev-entete-outils :is(button, .ev-theme-toggle):not([data-ev-account]):hover {
+    background-color: rgb(var(--muted));
+  }
+}
 /* Listes en cascade : enfant n°i retardé de i × 40 ms (8 au plus), arrivée de 250 ms */
 @keyframes evRise {
   from { opacity: 0; transform: translateY(8px); }
@@ -919,120 +922,6 @@ img[data-ev-fade][data-ev-loaded] {
 .dark .ev-voile[data-dose='b'] {
   background-image: linear-gradient(0deg, rgb(var(--voile-fonce) / 0.96) 0%, rgb(var(--voile-chaud) / 0.86) 50%, rgb(var(--voile-fonce) / 0.45) 100%);
 }
-/* Héros (D3) : l'affiche en couverture se fond dans la couleur de l'affiche (--poster-bg, posée par .ev-poster-card) : en
-   bas au téléphone, à gauche sur ordinateur ; le texte est sur la couleur pleine. Compte à rebours en surimpression,
-   masqué tant que l'îlot ne l'a pas rempli (plus de 48 h, ou pas encore calculé). */
-.ev-heros-cover::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background-image: linear-gradient(180deg, transparent 52%, var(--poster-bg) 100%);
-}
-@media (min-width: 1024px) {
-  .ev-heros-cover::after {
-    background-image: linear-gradient(90deg, var(--poster-bg) 0%, transparent 40%);
-  }
-}
-.ev-heros-cd:has(> [hidden]) {
-  display: none;
-}
-/* Nouvel accueil (lot design 2c, maquette de Fallou) : héros en GRANDE PHOTO. Voile sombre léger en haut (badges lisibles),
-   photo nette au milieu ; le bloc de texte porte son propre fond : transparent en haut, couleur PLEINE de l'affiche 72 px
-   plus bas (téléphone, tablette), puis à gauche sur ordinateur (plein jusqu'à 96 px du bord droit du bloc). Le texte est
-   donc toujours sur la couleur pleine (contraste ≥ 4,5:1), quelle que soit sa hauteur. Léger zoom de la photo au survol. */
-/* Voile sombre en haut (badges lisibles) : sur ordinateur seulement — au téléphone, l'affiche est contenue entière
-   et ce voile assombrirait ses lettres (décision de Fallou : jamais rognée ni voilée au point de masquer). */
-@media (min-width: 1024px) {
-  .ev-heros-photo::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background-image: linear-gradient(180deg, rgb(var(--scrim) / 0.5) 0%, rgb(var(--scrim) / 0) 28%);
-  }
-}
-.ev-heros-texte {
-  background-image: linear-gradient(180deg, transparent 0, var(--poster-bg) 4.5rem);
-}
-@media (min-width: 1024px) {
-  /* Lot design 2c, retouches Fallou (runs 1206-1209) : fondu raccourci (6 rem → 2,5 rem) avec le panneau élargi —
-     le texte imprimé sur l'affiche ne transparaît plus ni en clair ni en fragments à la couture du dégradé. */
-  .ev-heros-texte {
-    background-image: linear-gradient(90deg, var(--poster-bg) calc(100% - 2.5rem), transparent);
-  }
-}
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .ev-heros-photo img {
-    transition: opacity 250ms var(--ease-out), transform 400ms var(--ease-out);
-  }
-  .ev-heros:hover .ev-heros-photo img {
-    transform: scale(1.02);
-  }
-}
-/* Cadre du héros, tous appareils (décision 7 du 14/12) : jamais le 4:5 du téléphone en paysage (il dépasserait
-   l'écran), et hauteur bornée sur ordinateur pour ne pas remplir tout l'écran (le contenu reste ≤ 1 280 px). */
-@media (orientation: landscape) and (max-height: 520px) {
-  .ev-heros-cadre {
-    aspect-ratio: 21 / 9;
-    max-height: 85svh;
-  }
-}
-@media (min-width: 1024px) {
-  .ev-heros-cadre {
-    max-height: 560px;
-  }
-  /* Flèches précédent/suivant du héros : visibles au survol de l'ordinateur, et dès que le clavier est dans le
-     héros (les boutons restent atteignables au clavier même invisibles). Survol seul hors @media hover : jamais. */
-  #accueil-bandeau .ev-heros-fleche {
-    opacity: 0;
-  }
-  #accueil-bandeau:hover .ev-heros-fleche,
-  #accueil-bandeau:focus-within .ev-heros-fleche {
-    opacity: 1;
-  }
-}
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  #accueil-bandeau .ev-heros-fleche {
-    transition: opacity 200ms var(--ease-out);
-  }
-}
-/* Téléphone en paysage (décision 7) : « À la une » en 2 colonnes et catégories en rangée défilante, même ≥ 640 px
-   de large (les utilitaires sm: restent en portrait). Non en couches : ces règles priment sur les utilitaires. */
-@media (orientation: landscape) and (max-height: 520px) {
-  .ev-une-liste {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .ev-categories-liste {
-    display: flex;
-    margin-inline: -1rem;
-    padding-inline: 1rem;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-  }
-  .ev-categories-carte {
-    width: 44%;
-    flex: none;
-    scroll-snap-align: start;
-  }
-}
-/* Cartes « À la une » : photo nette, voile sombre en bas pour la pastille du lieu, en haut pour les badges */
-.ev-une-photo::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image: linear-gradient(180deg, rgb(var(--scrim) / 0.45) 0%, rgb(var(--scrim) / 0) 30%, rgb(var(--scrim) / 0) 62%, rgb(var(--scrim) / 0.55) 100%);
-}
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .ev-une-photo img {
-    transition: opacity 250ms var(--ease-out), transform 300ms var(--ease-out);
-  }
-  .ev-une:hover .ev-une-photo img {
-    transform: scale(1.03);
-  }
-}
 /* Idée F : le point du logo « Bras levés » (sa tête ronde) comme seul signe de la marque. Essai 1 (devant les titres
    de section) retiré de la vitrine sur décision de Fallou ; essai 2 (progression du héros) retenu et posé sur les
    points du héros (.ev-hero-point ci-dessus) — ces classes ne servent plus qu'à la maquette de la vitrine. */
@@ -1062,12 +951,6 @@ img[data-ev-fade][data-ev-loaded] {
 .ev-offer-in {
   animation: evRise 250ms var(--ease-out) both;
 }
-/* Bandeau des organisateurs : même patron que le héros, sur le brun du voile (texte blanc 15,6:1) */
-.ev-orga {
-  --poster-bg: rgb(var(--voile-fonce));
-  background-color: var(--poster-bg);
-  color: rgb(var(--on-tone));
-}
 @media (prefers-reduced-motion: reduce) {
   .ev-photo img {
     transition: none;
@@ -1077,6 +960,8 @@ img[data-ev-fade][data-ev-loaded] {
     transform: none;
   }
 }
+
+/* Accueil v3 (maquettes validées du 16/12) : styles dans app/_accueil/accueil.css, chargés par l'accueil seul */
 
 /* Pastilles collantes d'Explorer : indicateur qui glisse sous la pastille choisie (déplacement et étirement en transform) */
 .ev-chip-indicator {
