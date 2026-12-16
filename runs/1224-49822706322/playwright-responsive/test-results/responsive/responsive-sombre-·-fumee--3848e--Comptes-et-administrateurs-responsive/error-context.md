@@ -1,0 +1,1467 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: responsive.spec.ts >> sombre · fumee-superadmin >> adm-comptes — Comptes et administrateurs
+- Location: e2e/responsive.spec.ts:78:21
+
+# Error details
+
+```
+Error: contrôles responsive de adm-comptes (sombre)
+
+expect(received).toEqual(expected) // deep equality
+
+- Expected  - 1
++ Received  + 4
+
+- Array []
++ Array [
++   "360 px : 1 texte(s) < 14 px hors exemption (mentions et légendes admises exclues) : 12 px « ES » (div.flex.flex-shrink-0 > a.ev-entete-compte.flex > span.flex.flex-shrink-0)",
++   "768 px : 1 texte(s) < 14 px hors exemption (mentions et légendes admises exclues) : 12 px « ES » (div.flex.flex-shrink-0 > a.ev-entete-compte.flex > span.flex.flex-shrink-0)",
++ ]
+```
+
+# Page snapshot
+
+```yaml
+- generic [active] [ref=f2e1]:
+  - generic [ref=f2e2]:
+    - complementary [ref=f2e4]:
+      - generic [ref=f2e5]:
+        - link "Event Village, accueil" [ref=f2e7] [cursor=pointer]:
+          - /url: /
+          - generic [ref=f2e8]: Event Village
+        - button "Replier la barre latérale" [expanded] [ref=f2e11] [cursor=pointer]
+      - navigation "Navigation principale" [ref=f2e16]:
+        - generic [ref=f2e17]: Administration
+        - link "Tableau de bord" [ref=f2e22] [cursor=pointer]:
+          - /url: /admin/dashboard
+        - generic [ref=f2e29]:
+          - paragraph [ref=f2e30]: Gestion
+          - generic [ref=f2e31]:
+            - link "Événements" [ref=f2e32] [cursor=pointer]:
+              - /url: /admin/events
+            - link "Partenaires" [ref=f2e36] [cursor=pointer]:
+              - /url: /admin/partners
+            - link "Support billets" [ref=f2e42] [cursor=pointer]:
+              - /url: /admin/support
+            - link "Comptes" [ref=f2e46] [cursor=pointer]:
+              - /url: /admin/users
+            - link "Catalogues et services" [ref=f2e53] [cursor=pointer]:
+              - /url: /admin/services
+            - link "Salles à valider" [ref=f2e59] [cursor=pointer]:
+              - /url: /admin/halls
+            - link "Produits à vérifier" [ref=f2e65] [cursor=pointer]:
+              - /url: /admin/products
+            - link "Commandes" [ref=f2e70] [cursor=pointer]:
+              - /url: /admin/orders
+            - link "Signalements" [ref=f2e75] [cursor=pointer]:
+              - /url: /admin/signalements
+            - link "Avis" [ref=f2e79] [cursor=pointer]:
+              - /url: /admin/avis
+        - generic [ref=f2e83]:
+          - paragraph [ref=f2e84]: Finances
+          - generic [ref=f2e85]:
+            - link "Finance" [ref=f2e86] [cursor=pointer]:
+              - /url: /admin/finance
+            - link "Retraits" [ref=f2e90] [cursor=pointer]:
+              - /url: /admin/retraits
+            - link "Abonnements" [ref=f2e95] [cursor=pointer]:
+              - /url: /admin/abonnements
+            - link "Mise en avant" [ref=f2e99] [cursor=pointer]:
+              - /url: /admin/mise-en-avant
+        - generic [ref=f2e104]:
+          - paragraph [ref=f2e105]: Engagement
+          - generic [ref=f2e106]:
+            - link "Parrainage" [ref=f2e107] [cursor=pointer]:
+              - /url: /admin/referral
+            - link "Commissions" [ref=f2e112] [cursor=pointer]:
+              - /url: /admin/commissions
+            - link "Campagnes" [ref=f2e120] [cursor=pointer]:
+              - /url: /admin/communications
+            - link "À la une" [ref=f2e125] [cursor=pointer]:
+              - /url: /admin/a-la-une
+        - generic [ref=f2e129]:
+          - paragraph [ref=f2e130]: Système
+          - generic [ref=f2e131]:
+            - link "Réglages" [ref=f2e132] [cursor=pointer]:
+              - /url: /admin/finance-settings
+            - link "Informations légales" [ref=f2e137] [cursor=pointer]:
+              - /url: /admin/informations-legales
+            - link "Journal d’audit" [ref=f2e143] [cursor=pointer]:
+              - /url: /admin/audit
+            - link "Erreurs" [ref=f2e148] [cursor=pointer]:
+              - /url: /admin/erreurs
+            - link "Notifications" [ref=f2e152] [cursor=pointer]:
+              - /url: /admin/notifications
+            - link "Sécurité du compte" [ref=f2e159] [cursor=pointer]:
+              - /url: /admin/securite
+        - link "Retour au site" [ref=f2e165] [cursor=pointer]:
+          - /url: /
+      - generic [ref=f2e170]:
+        - link "Elhadji SuperAdmin Super-administrateur" [ref=f2e171] [cursor=pointer]:
+          - /url: /profile
+          - generic [aria-hidden] [ref=f2e173]: ES
+          - generic [ref=f2e174]:
+            - generic [ref=f2e175]: Elhadji SuperAdmin
+            - generic [ref=f2e176]: Super-administrateur
+        - generic [ref=f2e177]:
+          - button "Se déconnecter" [ref=f2e178] [cursor=pointer]
+          - 'button "Mode d''affichage : passer en mode clair" [ref=f2e183] [cursor=pointer]':
+            - generic [ref=f2e184]: "Mode d'affichage :"
+            - generic [ref=f2e185]: passer en mode clair
+    - generic [ref=f2e191]:
+      - banner [ref=f2e192]:
+        - generic [ref=f2e193]:
+          - link "Rechercher un événement…" [ref=f2e195] [cursor=pointer]:
+            - /url: /explore
+          - generic [ref=f2e200]:
+            - button "Notifications, 65 non lues" [ref=f2e202] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f2e206]: "65"
+            - button "Elhadji SuperAdmin" [ref=f2e208] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f2e209]: ES
+      - main [ref=f2e211]:
+        - generic [ref=f2e213]:
+          - generic [ref=f2e214]:
+            - link "Accueil de l’administration" [ref=f2e216] [cursor=pointer]:
+              - /url: /admin/dashboard
+            - generic [ref=f2e221]:
+              - generic [ref=f2e222]:
+                - heading "Comptes et administrateurs" [level=1] [ref=f2e223]
+                - paragraph [ref=f2e224]: Créez un compte, donnez ses permissions à un administrateur, suspendez ou supprimez un compte.
+              - generic [ref=f2e225]:
+                - button "Actualiser" [ref=f2e226] [cursor=pointer]
+                - button "Créer un compte" [ref=f2e234] [cursor=pointer]
+          - status [ref=f2e240]:
+            - generic [ref=f2e245]:
+              - paragraph [ref=f2e246]: 3 comptes d’administration sans adresse e-mail vérifiée
+              - generic [ref=f2e247]: Un compte d’administration ne réinitialise son mot de passe que par le lien envoyé à son adresse e-mail. Demandez au titulaire d’ajouter et de vérifier son adresse depuis son profil (filtre Administrateur ou Super-administrateur, mention « E-mail non vérifié »).
+          - generic [ref=f2e248]:
+            - searchbox "Rechercher un compte" [ref=f2e250]
+            - group "Filtrer par rôle" [ref=f2e251]:
+              - button "Tous" [pressed] [ref=f2e252] [cursor=pointer]
+              - button "Super-administrateur" [ref=f2e255] [cursor=pointer]
+              - button "Administrateur" [ref=f2e256] [cursor=pointer]
+              - button "Partenaire" [ref=f2e257] [cursor=pointer]
+              - button "Contrôleur" [ref=f2e258] [cursor=pointer]
+              - button "Client" [ref=f2e259] [cursor=pointer]
+          - list "Comptes" [ref=f2e260]:
+            - listitem [ref=f2e261]:
+              - generic [ref=f2e262]:
+                - generic [ref=f2e263]:
+                  - paragraph [ref=f2e264]: Awa Sarr
+                  - generic [ref=f2e265]: Client
+                  - generic [ref=f2e267]: Actif
+                - generic [ref=f2e269]:
+                  - generic [ref=f2e270]:
+                    - generic [ref=f2e273]: "Téléphone :"
+                    - generic [ref=f2e274]: "+221777912104"
+                  - generic [ref=f2e275]:
+                    - generic [ref=f2e279]: "Email :"
+                    - generic [ref=f2e280]: c1.l13c1-filleul-presta.777912104@recette.eventvillage.local
+              - generic [ref=f2e281]:
+                - button "Changer le rôle" [ref=f2e282] [cursor=pointer]
+                - button "Suspendre" [ref=f2e297] [cursor=pointer]
+                - button "Supprimer" [ref=f2e299] [cursor=pointer]
+            - listitem [ref=f2e305]:
+              - generic [ref=f2e306]:
+                - generic [ref=f2e307]:
+                  - paragraph [ref=f2e308]: Awa Sarr
+                  - generic [ref=f2e309]: Client
+                  - generic [ref=f2e311]: Actif
+                - generic [ref=f2e313]:
+                  - generic [ref=f2e314]:
+                    - generic [ref=f2e317]: "Téléphone :"
+                    - generic [ref=f2e318]: "+221779225225"
+                  - generic [ref=f2e319]:
+                    - generic [ref=f2e323]: "Email :"
+                    - generic [ref=f2e324]: c1.l13c1-filleul-client.779225225@recette.eventvillage.local
+              - generic [ref=f2e325]:
+                - button "Changer le rôle" [ref=f2e326] [cursor=pointer]
+                - button "Suspendre" [ref=f2e341] [cursor=pointer]
+                - button "Supprimer" [ref=f2e343] [cursor=pointer]
+            - listitem [ref=f2e349]:
+              - generic [ref=f2e350]:
+                - generic [ref=f2e351]:
+                  - paragraph [ref=f2e352]: Awa Sarr
+                  - generic [ref=f2e353]: Client
+                  - generic [ref=f2e355]: Actif
+                - generic [ref=f2e357]:
+                  - generic [ref=f2e358]:
+                    - generic [ref=f2e361]: "Téléphone :"
+                    - generic [ref=f2e362]: "+221778115641"
+                  - generic [ref=f2e363]:
+                    - generic [ref=f2e367]: "Email :"
+                    - generic [ref=f2e368]: c1.l12e1-e-222187.778115641@recette.eventvillage.local
+              - generic [ref=f2e369]:
+                - button "Changer le rôle" [ref=f2e370] [cursor=pointer]
+                - button "Suspendre" [ref=f2e385] [cursor=pointer]
+                - button "Supprimer" [ref=f2e387] [cursor=pointer]
+            - listitem [ref=f2e393]:
+              - generic [ref=f2e394]:
+                - generic [ref=f2e395]:
+                  - paragraph [ref=f2e396]: Awa Sarr
+                  - generic [ref=f2e397]: Client
+                  - generic [ref=f2e399]: Actif
+                - generic [ref=f2e401]:
+                  - generic [ref=f2e402]:
+                    - generic [ref=f2e405]: "Téléphone :"
+                    - generic [ref=f2e406]: "+221772846183"
+                  - generic [ref=f2e407]:
+                    - generic [ref=f2e411]: "Email :"
+                    - generic [ref=f2e412]: c1.l12e1-d-222187.772846183@recette.eventvillage.local
+              - generic [ref=f2e413]:
+                - button "Changer le rôle" [ref=f2e414] [cursor=pointer]
+                - button "Suspendre" [ref=f2e429] [cursor=pointer]
+                - button "Supprimer" [ref=f2e431] [cursor=pointer]
+            - listitem [ref=f2e437]:
+              - generic [ref=f2e438]:
+                - generic [ref=f2e439]:
+                  - paragraph [ref=f2e440]: Awa Sarr
+                  - generic [ref=f2e441]: Client
+                  - generic [ref=f2e443]: Actif
+                - generic [ref=f2e445]:
+                  - generic [ref=f2e446]:
+                    - generic [ref=f2e449]: "Téléphone :"
+                    - generic [ref=f2e450]: "+221779279955"
+                  - generic [ref=f2e451]:
+                    - generic [ref=f2e455]: "Email :"
+                    - generic [ref=f2e456]: c1.l12e1-c-222187.779279955@recette.eventvillage.local
+              - generic [ref=f2e457]:
+                - button "Changer le rôle" [ref=f2e458] [cursor=pointer]
+                - button "Suspendre" [ref=f2e473] [cursor=pointer]
+                - button "Supprimer" [ref=f2e475] [cursor=pointer]
+            - listitem [ref=f2e481]:
+              - generic [ref=f2e482]:
+                - generic [ref=f2e483]:
+                  - paragraph [ref=f2e484]: Awa Sarr
+                  - generic [ref=f2e485]: Client
+                  - generic [ref=f2e487]: Actif
+                - generic [ref=f2e489]:
+                  - generic [ref=f2e490]:
+                    - generic [ref=f2e493]: "Téléphone :"
+                    - generic [ref=f2e494]: "+221779254055"
+                  - generic [ref=f2e495]:
+                    - generic [ref=f2e499]: "Email :"
+                    - generic [ref=f2e500]: c1.l12e1-b-222187.779254055@recette.eventvillage.local
+              - generic [ref=f2e501]:
+                - button "Changer le rôle" [ref=f2e502] [cursor=pointer]
+                - button "Suspendre" [ref=f2e517] [cursor=pointer]
+                - button "Supprimer" [ref=f2e519] [cursor=pointer]
+            - listitem [ref=f2e525]:
+              - generic [ref=f2e526]:
+                - generic [ref=f2e527]:
+                  - paragraph [ref=f2e528]: Awa Sarr
+                  - generic [ref=f2e529]: Client
+                  - generic [ref=f2e531]: Actif
+                - generic [ref=f2e533]:
+                  - generic [ref=f2e534]:
+                    - generic [ref=f2e537]: "Téléphone :"
+                    - generic [ref=f2e538]: "+221771389537"
+                  - generic [ref=f2e539]:
+                    - generic [ref=f2e543]: "Email :"
+                    - generic [ref=f2e544]: c1.l12e1-a-222187.771389537@recette.eventvillage.local
+              - generic [ref=f2e545]:
+                - button "Changer le rôle" [ref=f2e546] [cursor=pointer]
+                - button "Suspendre" [ref=f2e561] [cursor=pointer]
+                - button "Supprimer" [ref=f2e563] [cursor=pointer]
+            - listitem [ref=f2e569]:
+              - generic [ref=f2e570]:
+                - generic [ref=f2e571]:
+                  - paragraph [ref=f2e572]: Awa Sarr
+                  - generic [ref=f2e573]: Client
+                  - generic [ref=f2e575]: Actif
+                - generic [ref=f2e577]:
+                  - generic [ref=f2e578]:
+                    - generic [ref=f2e581]: "Téléphone :"
+                    - generic [ref=f2e582]: "+221779448274"
+                  - generic [ref=f2e583]:
+                    - generic [ref=f2e587]: "Email :"
+                    - generic [ref=f2e588]: c1.l12e1-livreur-222187.779448274@recette.eventvillage.local
+              - generic [ref=f2e589]:
+                - button "Changer le rôle" [ref=f2e590] [cursor=pointer]
+                - button "Suspendre" [ref=f2e605] [cursor=pointer]
+                - button "Supprimer" [ref=f2e607] [cursor=pointer]
+            - listitem [ref=f2e613]:
+              - generic [ref=f2e614]:
+                - generic [ref=f2e615]:
+                  - paragraph [ref=f2e616]: Awa Sarr
+                  - generic [ref=f2e617]: Client
+                  - generic [ref=f2e619]: Actif
+                - generic [ref=f2e621]:
+                  - generic [ref=f2e622]:
+                    - generic [ref=f2e625]: "Téléphone :"
+                    - generic [ref=f2e626]: "+221779077554"
+                  - generic [ref=f2e627]:
+                    - generic [ref=f2e631]: "Email :"
+                    - generic [ref=f2e632]: c1.l12d-d-88e2ec.779077554@recette.eventvillage.local
+              - generic [ref=f2e633]:
+                - button "Changer le rôle" [ref=f2e634] [cursor=pointer]
+                - button "Suspendre" [ref=f2e649] [cursor=pointer]
+                - button "Supprimer" [ref=f2e651] [cursor=pointer]
+            - listitem [ref=f2e657]:
+              - generic [ref=f2e658]:
+                - generic [ref=f2e659]:
+                  - paragraph [ref=f2e660]: Awa Sarr
+                  - generic [ref=f2e661]: Client
+                  - generic [ref=f2e663]: Actif
+                - generic [ref=f2e665]:
+                  - generic [ref=f2e666]:
+                    - generic [ref=f2e669]: "Téléphone :"
+                    - generic [ref=f2e670]: "+221770602698"
+                  - generic [ref=f2e671]:
+                    - generic [ref=f2e675]: "Email :"
+                    - generic [ref=f2e676]: c1.l12d-c-88e2ec.770602698@recette.eventvillage.local
+              - generic [ref=f2e677]:
+                - button "Changer le rôle" [ref=f2e678] [cursor=pointer]
+                - button "Suspendre" [ref=f2e693] [cursor=pointer]
+                - button "Supprimer" [ref=f2e695] [cursor=pointer]
+            - listitem [ref=f2e701]:
+              - generic [ref=f2e702]:
+                - generic [ref=f2e703]:
+                  - paragraph [ref=f2e704]: Awa Sarr
+                  - generic [ref=f2e705]: Client
+                  - generic [ref=f2e707]: Actif
+                - generic [ref=f2e709]:
+                  - generic [ref=f2e710]:
+                    - generic [ref=f2e713]: "Téléphone :"
+                    - generic [ref=f2e714]: "+221775941693"
+                  - generic [ref=f2e715]:
+                    - generic [ref=f2e719]: "Email :"
+                    - generic [ref=f2e720]: c1.l12d-b-88e2ec.775941693@recette.eventvillage.local
+              - generic [ref=f2e721]:
+                - button "Changer le rôle" [ref=f2e722] [cursor=pointer]
+                - button "Suspendre" [ref=f2e737] [cursor=pointer]
+                - button "Supprimer" [ref=f2e739] [cursor=pointer]
+            - listitem [ref=f2e745]:
+              - generic [ref=f2e746]:
+                - generic [ref=f2e747]:
+                  - paragraph [ref=f2e748]: Awa Sarr
+                  - generic [ref=f2e749]: Client
+                  - generic [ref=f2e751]: Actif
+                - generic [ref=f2e753]:
+                  - generic [ref=f2e754]:
+                    - generic [ref=f2e757]: "Téléphone :"
+                    - generic [ref=f2e758]: "+221776003681"
+                  - generic [ref=f2e759]:
+                    - generic [ref=f2e763]: "Email :"
+                    - generic [ref=f2e764]: c1.l12d-a-88e2ec.776003681@recette.eventvillage.local
+              - generic [ref=f2e765]:
+                - button "Changer le rôle" [ref=f2e766] [cursor=pointer]
+                - button "Suspendre" [ref=f2e781] [cursor=pointer]
+                - button "Supprimer" [ref=f2e783] [cursor=pointer]
+            - listitem [ref=f2e789]:
+              - generic [ref=f2e790]:
+                - generic [ref=f2e791]:
+                  - paragraph [ref=f2e792]: Awa Sarr
+                  - generic [ref=f2e793]: Client
+                  - generic [ref=f2e795]: Actif
+                - generic [ref=f2e797]:
+                  - generic [ref=f2e798]:
+                    - generic [ref=f2e801]: "Téléphone :"
+                    - generic [ref=f2e802]: "+221774139195"
+                  - generic [ref=f2e803]:
+                    - generic [ref=f2e807]: "Email :"
+                    - generic [ref=f2e808]: c1.l12c-d-30d357.774139195@recette.eventvillage.local
+              - generic [ref=f2e809]:
+                - button "Changer le rôle" [ref=f2e810] [cursor=pointer]
+                - button "Suspendre" [ref=f2e825] [cursor=pointer]
+                - button "Supprimer" [ref=f2e827] [cursor=pointer]
+            - listitem [ref=f2e833]:
+              - generic [ref=f2e834]:
+                - generic [ref=f2e835]:
+                  - paragraph [ref=f2e836]: Awa Sarr
+                  - generic [ref=f2e837]: Client
+                  - generic [ref=f2e839]: Actif
+                - generic [ref=f2e841]:
+                  - generic [ref=f2e842]:
+                    - generic [ref=f2e845]: "Téléphone :"
+                    - generic [ref=f2e846]: "+221771186034"
+                  - generic [ref=f2e847]:
+                    - generic [ref=f2e851]: "Email :"
+                    - generic [ref=f2e852]: c1.l12c-c-30d357.771186034@recette.eventvillage.local
+              - generic [ref=f2e853]:
+                - button "Changer le rôle" [ref=f2e854] [cursor=pointer]
+                - button "Suspendre" [ref=f2e869] [cursor=pointer]
+                - button "Supprimer" [ref=f2e871] [cursor=pointer]
+            - listitem [ref=f2e877]:
+              - generic [ref=f2e878]:
+                - generic [ref=f2e879]:
+                  - paragraph [ref=f2e880]: Awa Sarr
+                  - generic [ref=f2e881]: Client
+                  - generic [ref=f2e883]: Actif
+                - generic [ref=f2e885]:
+                  - generic [ref=f2e886]:
+                    - generic [ref=f2e889]: "Téléphone :"
+                    - generic [ref=f2e890]: "+221777646857"
+                  - generic [ref=f2e891]:
+                    - generic [ref=f2e895]: "Email :"
+                    - generic [ref=f2e896]: c1.l12c-b-30d357.777646857@recette.eventvillage.local
+              - generic [ref=f2e897]:
+                - button "Changer le rôle" [ref=f2e898] [cursor=pointer]
+                - button "Suspendre" [ref=f2e913] [cursor=pointer]
+                - button "Supprimer" [ref=f2e915] [cursor=pointer]
+            - listitem [ref=f2e921]:
+              - generic [ref=f2e922]:
+                - generic [ref=f2e923]:
+                  - paragraph [ref=f2e924]: Awa Sarr
+                  - generic [ref=f2e925]: Client
+                  - generic [ref=f2e927]: Actif
+                - generic [ref=f2e929]:
+                  - generic [ref=f2e930]:
+                    - generic [ref=f2e933]: "Téléphone :"
+                    - generic [ref=f2e934]: "+221770319578"
+                  - generic [ref=f2e935]:
+                    - generic [ref=f2e939]: "Email :"
+                    - generic [ref=f2e940]: c1.l12c-a-30d357.770319578@recette.eventvillage.local
+              - generic [ref=f2e941]:
+                - button "Changer le rôle" [ref=f2e942] [cursor=pointer]
+                - button "Suspendre" [ref=f2e957] [cursor=pointer]
+                - button "Supprimer" [ref=f2e959] [cursor=pointer]
+            - listitem [ref=f2e965]:
+              - generic [ref=f2e966]:
+                - generic [ref=f2e967]:
+                  - paragraph [ref=f2e968]: Awa Sarr
+                  - generic [ref=f2e969]: Client
+                  - generic [ref=f2e971]: Actif
+                - generic [ref=f2e973]:
+                  - generic [ref=f2e974]:
+                    - generic [ref=f2e977]: "Téléphone :"
+                    - generic [ref=f2e978]: "+221779614686"
+                  - generic [ref=f2e979]:
+                    - generic [ref=f2e983]: "Email :"
+                    - generic [ref=f2e984]: c1.l12c-invite-30d357.779614686@recette.eventvillage.local
+              - generic [ref=f2e985]:
+                - button "Changer le rôle" [ref=f2e986] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1001] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1003] [cursor=pointer]
+            - listitem [ref=f2e1009]:
+              - generic [ref=f2e1010]:
+                - generic [ref=f2e1011]:
+                  - paragraph [ref=f2e1012]: Awa Sarr
+                  - generic [ref=f2e1013]: Client
+                  - generic [ref=f2e1015]: Actif
+                - generic [ref=f2e1017]:
+                  - generic [ref=f2e1018]:
+                    - generic [ref=f2e1021]: "Téléphone :"
+                    - generic [ref=f2e1022]: "+221778065212"
+                  - generic [ref=f2e1023]:
+                    - generic [ref=f2e1027]: "Email :"
+                    - generic [ref=f2e1028]: c1.l12c-livreur-30d357.778065212@recette.eventvillage.local
+              - generic [ref=f2e1029]:
+                - button "Changer le rôle" [ref=f2e1030] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1045] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1047] [cursor=pointer]
+            - listitem [ref=f2e1053]:
+              - generic [ref=f2e1054]:
+                - generic [ref=f2e1055]:
+                  - paragraph [ref=f2e1056]: Ndiaga Diagne
+                  - generic [ref=f2e1057]: Contrôleur
+                  - generic [ref=f2e1059]: Actif
+                - generic [ref=f2e1061]:
+                  - generic [ref=f2e1062]:
+                    - generic [ref=f2e1065]: "Téléphone :"
+                    - generic [ref=f2e1066]: "+221768467470"
+                  - generic [ref=f2e1067]:
+                    - generic [ref=f2e1071]: "Email :"
+                    - generic [ref=f2e1072]: k2.l11cc-2bd082.768467470@recette.eventvillage.local
+              - generic [ref=f2e1073]:
+                - button "Changer le rôle" [ref=f2e1074] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1089] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1091] [cursor=pointer]
+            - listitem [ref=f2e1097]:
+              - generic [ref=f2e1098]:
+                - generic [ref=f2e1099]:
+                  - paragraph [ref=f2e1100]: Awa Sarr
+                  - generic [ref=f2e1101]: Client
+                  - generic [ref=f2e1103]: Actif
+                - generic [ref=f2e1105]:
+                  - generic [ref=f2e1106]:
+                    - generic [ref=f2e1109]: "Téléphone :"
+                    - generic [ref=f2e1110]: "+221770048722"
+                  - generic [ref=f2e1111]:
+                    - generic [ref=f2e1115]: "Email :"
+                    - generic [ref=f2e1116]: c1.l11cc-g-2bd082.770048722@recette.eventvillage.local
+              - generic [ref=f2e1117]:
+                - button "Changer le rôle" [ref=f2e1118] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1133] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1135] [cursor=pointer]
+            - listitem [ref=f2e1141]:
+              - generic [ref=f2e1142]:
+                - generic [ref=f2e1143]:
+                  - paragraph [ref=f2e1144]: Awa Sarr
+                  - generic [ref=f2e1145]: Client
+                  - generic [ref=f2e1147]: Actif
+                - generic [ref=f2e1149]:
+                  - generic [ref=f2e1150]:
+                    - generic [ref=f2e1153]: "Téléphone :"
+                    - generic [ref=f2e1154]: "+221772045346"
+                  - generic [ref=f2e1155]:
+                    - generic [ref=f2e1159]: "Email :"
+                    - generic [ref=f2e1160]: c1.l11cb-c1-9fba17.772045346@recette.eventvillage.local
+              - generic [ref=f2e1161]:
+                - button "Changer le rôle" [ref=f2e1162] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1177] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1179] [cursor=pointer]
+            - listitem [ref=f2e1185]:
+              - generic [ref=f2e1186]:
+                - generic [ref=f2e1187]:
+                  - paragraph [ref=f2e1188]: Awa Sarr
+                  - generic [ref=f2e1189]: Client
+                  - generic [ref=f2e1191]: Actif
+                - generic [ref=f2e1193]:
+                  - generic [ref=f2e1194]:
+                    - generic [ref=f2e1197]: "Téléphone :"
+                    - generic [ref=f2e1198]: "+221775010659"
+                  - generic [ref=f2e1199]:
+                    - generic [ref=f2e1203]: "Email :"
+                    - generic [ref=f2e1204]: c1.l11cc-c-2bd082.775010659@recette.eventvillage.local
+              - generic [ref=f2e1205]:
+                - button "Changer le rôle" [ref=f2e1206] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1221] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1223] [cursor=pointer]
+            - listitem [ref=f2e1229]:
+              - generic [ref=f2e1230]:
+                - generic [ref=f2e1231]:
+                  - paragraph [ref=f2e1232]: Awa Sarr
+                  - generic [ref=f2e1233]: Client
+                  - generic [ref=f2e1235]: Actif
+                - generic [ref=f2e1237]:
+                  - generic [ref=f2e1238]:
+                    - generic [ref=f2e1241]: "Téléphone :"
+                    - generic [ref=f2e1242]: "+221779145788"
+                  - generic [ref=f2e1243]:
+                    - generic [ref=f2e1247]: "Email :"
+                    - generic [ref=f2e1248]: c1.l11cc-b-2bd082.779145788@recette.eventvillage.local
+              - generic [ref=f2e1249]:
+                - button "Changer le rôle" [ref=f2e1250] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1265] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1267] [cursor=pointer]
+            - listitem [ref=f2e1273]:
+              - generic [ref=f2e1274]:
+                - generic [ref=f2e1275]:
+                  - paragraph [ref=f2e1276]: Awa Sarr
+                  - generic [ref=f2e1277]: Client
+                  - generic [ref=f2e1279]: Actif
+                - generic [ref=f2e1281]:
+                  - generic [ref=f2e1282]:
+                    - generic [ref=f2e1285]: "Téléphone :"
+                    - generic [ref=f2e1286]: "+221770263096"
+                  - generic [ref=f2e1287]:
+                    - generic [ref=f2e1291]: "Email :"
+                    - generic [ref=f2e1292]: c1.l11cc-a-2bd082.770263096@recette.eventvillage.local
+              - generic [ref=f2e1293]:
+                - button "Changer le rôle" [ref=f2e1294] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1309] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1311] [cursor=pointer]
+            - listitem [ref=f2e1317]:
+              - generic [ref=f2e1318]:
+                - generic [ref=f2e1319]:
+                  - paragraph [ref=f2e1320]: Awa Sarr
+                  - generic [ref=f2e1321]: Client
+                  - generic [ref=f2e1323]: Actif
+                - generic [ref=f2e1325]:
+                  - generic [ref=f2e1326]:
+                    - generic [ref=f2e1329]: "Téléphone :"
+                    - generic [ref=f2e1330]: "+221779794298"
+                  - generic [ref=f2e1331]:
+                    - generic [ref=f2e1335]: "Email :"
+                    - generic [ref=f2e1336]: c1.l11cb-p-9fba17.779794298@recette.eventvillage.local
+              - generic [ref=f2e1337]:
+                - button "Changer le rôle" [ref=f2e1338] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1353] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1355] [cursor=pointer]
+            - listitem [ref=f2e1361]:
+              - generic [ref=f2e1362]:
+                - generic [ref=f2e1363]:
+                  - paragraph [ref=f2e1364]: Awa Sarr
+                  - generic [ref=f2e1365]: Client
+                  - generic [ref=f2e1367]: Actif
+                - generic [ref=f2e1369]:
+                  - generic [ref=f2e1370]:
+                    - generic [ref=f2e1373]: "Téléphone :"
+                    - generic [ref=f2e1374]: "+221777256417"
+                  - generic [ref=f2e1375]:
+                    - generic [ref=f2e1379]: "Email :"
+                    - generic [ref=f2e1380]: c1.l11cb-b-9fba17.777256417@recette.eventvillage.local
+              - generic [ref=f2e1381]:
+                - button "Changer le rôle" [ref=f2e1382] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1397] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1399] [cursor=pointer]
+            - listitem [ref=f2e1405]:
+              - generic [ref=f2e1406]:
+                - generic [ref=f2e1407]:
+                  - paragraph [ref=f2e1408]: Awa Sarr
+                  - generic [ref=f2e1409]: Client
+                  - generic [ref=f2e1411]: Actif
+                - generic [ref=f2e1413]:
+                  - generic [ref=f2e1414]:
+                    - generic [ref=f2e1417]: "Téléphone :"
+                    - generic [ref=f2e1418]: "+221772489091"
+                  - generic [ref=f2e1419]:
+                    - generic [ref=f2e1423]: "Email :"
+                    - generic [ref=f2e1424]: c1.l11cb-g-9fba17.772489091@recette.eventvillage.local
+              - generic [ref=f2e1425]:
+                - button "Changer le rôle" [ref=f2e1426] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1441] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1443] [cursor=pointer]
+            - listitem [ref=f2e1449]:
+              - generic [ref=f2e1450]:
+                - generic [ref=f2e1451]:
+                  - paragraph [ref=f2e1452]: Awa Sarr
+                  - generic [ref=f2e1453]: Client
+                  - generic [ref=f2e1455]: Actif
+                - generic [ref=f2e1457]:
+                  - generic [ref=f2e1458]:
+                    - generic [ref=f2e1461]: "Téléphone :"
+                    - generic [ref=f2e1462]: "+221772659225"
+                  - generic [ref=f2e1463]:
+                    - generic [ref=f2e1467]: "Email :"
+                    - generic [ref=f2e1468]: c1.l11cb-a-9fba17.772659225@recette.eventvillage.local
+              - generic [ref=f2e1469]:
+                - button "Changer le rôle" [ref=f2e1470] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1485] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1487] [cursor=pointer]
+            - listitem [ref=f2e1493]:
+              - generic [ref=f2e1494]:
+                - generic [ref=f2e1495]:
+                  - paragraph [ref=f2e1496]: Assane Badji
+                  - generic [ref=f2e1497]: Client
+                  - generic [ref=f2e1499]: Actif
+                - generic [ref=f2e1501]:
+                  - generic [ref=f2e1502]:
+                    - generic [ref=f2e1505]: "Téléphone :"
+                    - generic [ref=f2e1506]: "+221700000224"
+                  - generic [ref=f2e1507]:
+                    - generic [ref=f2e1511]: "Email :"
+                    - generic [ref=f2e1512]: assane.badji.24@demo.eventvillage.local
+              - generic [ref=f2e1513]:
+                - button "Changer le rôle" [ref=f2e1514] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1529] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1531] [cursor=pointer]
+            - listitem [ref=f2e1537]:
+              - generic [ref=f2e1538]:
+                - generic [ref=f2e1539]:
+                  - paragraph [ref=f2e1540]: Marième Niang
+                  - generic [ref=f2e1541]: Client
+                  - generic [ref=f2e1543]: Actif
+                - generic [ref=f2e1545]:
+                  - generic [ref=f2e1546]:
+                    - generic [ref=f2e1549]: "Téléphone :"
+                    - generic [ref=f2e1550]: "+221700000223"
+                  - generic [ref=f2e1551]:
+                    - generic [ref=f2e1555]: "Email :"
+                    - generic [ref=f2e1556]: marieme.niang.23@demo.eventvillage.local
+              - generic [ref=f2e1557]:
+                - button "Changer le rôle" [ref=f2e1558] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1573] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1575] [cursor=pointer]
+            - listitem [ref=f2e1581]:
+              - generic [ref=f2e1582]:
+                - generic [ref=f2e1583]:
+                  - paragraph [ref=f2e1584]: Omar Gaye
+                  - generic [ref=f2e1585]: Client
+                  - generic [ref=f2e1587]: Actif
+                - generic [ref=f2e1589]:
+                  - generic [ref=f2e1590]:
+                    - generic [ref=f2e1593]: "Téléphone :"
+                    - generic [ref=f2e1594]: "+221700000222"
+                  - generic [ref=f2e1595]:
+                    - generic [ref=f2e1599]: "Email :"
+                    - generic [ref=f2e1600]: omar.gaye.22@demo.eventvillage.local
+              - generic [ref=f2e1601]:
+                - button "Changer le rôle" [ref=f2e1602] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1617] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1619] [cursor=pointer]
+            - listitem [ref=f2e1625]:
+              - generic [ref=f2e1626]:
+                - generic [ref=f2e1627]:
+                  - paragraph [ref=f2e1628]: Dieynaba Tall
+                  - generic [ref=f2e1629]: Client
+                  - generic [ref=f2e1631]: Actif
+                - generic [ref=f2e1633]:
+                  - generic [ref=f2e1634]:
+                    - generic [ref=f2e1637]: "Téléphone :"
+                    - generic [ref=f2e1638]: "+221700000221"
+                  - generic [ref=f2e1639]:
+                    - generic [ref=f2e1643]: "Email :"
+                    - generic [ref=f2e1644]: dieynaba.tall.21@demo.eventvillage.local
+              - generic [ref=f2e1645]:
+                - button "Changer le rôle" [ref=f2e1646] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1661] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1663] [cursor=pointer]
+            - listitem [ref=f2e1669]:
+              - generic [ref=f2e1670]:
+                - generic [ref=f2e1671]:
+                  - paragraph [ref=f2e1672]: Saliou Touré
+                  - generic [ref=f2e1673]: Client
+                  - generic [ref=f2e1675]: Actif
+                - generic [ref=f2e1677]:
+                  - generic [ref=f2e1678]:
+                    - generic [ref=f2e1681]: "Téléphone :"
+                    - generic [ref=f2e1682]: "+221700000220"
+                  - generic [ref=f2e1683]:
+                    - generic [ref=f2e1687]: "Email :"
+                    - generic [ref=f2e1688]: saliou.toure.20@demo.eventvillage.local
+              - generic [ref=f2e1689]:
+                - button "Changer le rôle" [ref=f2e1690] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1705] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1707] [cursor=pointer]
+            - listitem [ref=f2e1713]:
+              - generic [ref=f2e1714]:
+                - generic [ref=f2e1715]:
+                  - paragraph [ref=f2e1716]: Bineta Kane
+                  - generic [ref=f2e1717]: Client
+                  - generic [ref=f2e1719]: Actif
+                - generic [ref=f2e1721]:
+                  - generic [ref=f2e1722]:
+                    - generic [ref=f2e1725]: "Téléphone :"
+                    - generic [ref=f2e1726]: "+221700000219"
+                  - generic [ref=f2e1727]:
+                    - generic [ref=f2e1731]: "Email :"
+                    - generic [ref=f2e1732]: bineta.kane.19@demo.eventvillage.local
+              - generic [ref=f2e1733]:
+                - button "Changer le rôle" [ref=f2e1734] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1749] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1751] [cursor=pointer]
+            - listitem [ref=f2e1757]:
+              - generic [ref=f2e1758]:
+                - generic [ref=f2e1759]:
+                  - paragraph [ref=f2e1760]: Modou Mboup
+                  - generic [ref=f2e1761]: Client
+                  - generic [ref=f2e1763]: Actif
+                - generic [ref=f2e1765]:
+                  - generic [ref=f2e1766]:
+                    - generic [ref=f2e1769]: "Téléphone :"
+                    - generic [ref=f2e1770]: "+221700000218"
+                  - generic [ref=f2e1771]:
+                    - generic [ref=f2e1775]: "Email :"
+                    - generic [ref=f2e1776]: modou.mboup.18@demo.eventvillage.local
+              - generic [ref=f2e1777]:
+                - button "Changer le rôle" [ref=f2e1778] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1793] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1795] [cursor=pointer]
+            - listitem [ref=f2e1801]:
+              - generic [ref=f2e1802]:
+                - generic [ref=f2e1803]:
+                  - paragraph [ref=f2e1804]: Yacine Dieng
+                  - generic [ref=f2e1805]: Client
+                  - generic [ref=f2e1807]: Actif
+                - generic [ref=f2e1809]:
+                  - generic [ref=f2e1810]:
+                    - generic [ref=f2e1813]: "Téléphone :"
+                    - generic [ref=f2e1814]: "+221700000217"
+                  - generic [ref=f2e1815]:
+                    - generic [ref=f2e1819]: "Email :"
+                    - generic [ref=f2e1820]: yacine.dieng.17@demo.eventvillage.local
+              - generic [ref=f2e1821]:
+                - button "Changer le rôle" [ref=f2e1822] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1837] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1839] [cursor=pointer]
+            - listitem [ref=f2e1845]:
+              - generic [ref=f2e1846]:
+                - generic [ref=f2e1847]:
+                  - paragraph [ref=f2e1848]: Ibou Mbengue
+                  - generic [ref=f2e1849]: Client
+                  - generic [ref=f2e1851]: Actif
+                - generic [ref=f2e1853]:
+                  - generic [ref=f2e1854]:
+                    - generic [ref=f2e1857]: "Téléphone :"
+                    - generic [ref=f2e1858]: "+221700000216"
+                  - generic [ref=f2e1859]:
+                    - generic [ref=f2e1863]: "Email :"
+                    - generic [ref=f2e1864]: ibou.mbengue.16@demo.eventvillage.local
+              - generic [ref=f2e1865]:
+                - button "Changer le rôle" [ref=f2e1866] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1881] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1883] [cursor=pointer]
+            - listitem [ref=f2e1889]:
+              - generic [ref=f2e1890]:
+                - generic [ref=f2e1891]:
+                  - paragraph [ref=f2e1892]: Astou Sow
+                  - generic [ref=f2e1893]: Client
+                  - generic [ref=f2e1895]: Actif
+                - generic [ref=f2e1897]:
+                  - generic [ref=f2e1898]:
+                    - generic [ref=f2e1901]: "Téléphone :"
+                    - generic [ref=f2e1902]: "+221700000215"
+                  - generic [ref=f2e1903]:
+                    - generic [ref=f2e1907]: "Email :"
+                    - generic [ref=f2e1908]: astou.sow.15@demo.eventvillage.local
+              - generic [ref=f2e1909]:
+                - button "Changer le rôle" [ref=f2e1910] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1925] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1927] [cursor=pointer]
+            - listitem [ref=f2e1933]:
+              - generic [ref=f2e1934]:
+                - generic [ref=f2e1935]:
+                  - paragraph [ref=f2e1936]: Mamadou Kébé
+                  - generic [ref=f2e1937]: Client
+                  - generic [ref=f2e1939]: Actif
+                - generic [ref=f2e1941]:
+                  - generic [ref=f2e1942]:
+                    - generic [ref=f2e1945]: "Téléphone :"
+                    - generic [ref=f2e1946]: "+221700000214"
+                  - generic [ref=f2e1947]:
+                    - generic [ref=f2e1951]: "Email :"
+                    - generic [ref=f2e1952]: mamadou.kebe.14@demo.eventvillage.local
+              - generic [ref=f2e1953]:
+                - button "Changer le rôle" [ref=f2e1954] [cursor=pointer]
+                - button "Suspendre" [ref=f2e1969] [cursor=pointer]
+                - button "Supprimer" [ref=f2e1971] [cursor=pointer]
+            - listitem [ref=f2e1977]:
+              - generic [ref=f2e1978]:
+                - generic [ref=f2e1979]:
+                  - paragraph [ref=f2e1980]: Fatoumata Camara
+                  - generic [ref=f2e1981]: Client
+                  - generic [ref=f2e1983]: Actif
+                - generic [ref=f2e1985]:
+                  - generic [ref=f2e1986]:
+                    - generic [ref=f2e1989]: "Téléphone :"
+                    - generic [ref=f2e1990]: "+221700000213"
+                  - generic [ref=f2e1991]:
+                    - generic [ref=f2e1995]: "Email :"
+                    - generic [ref=f2e1996]: fatoumata.camara.13@demo.eventvillage.local
+              - generic [ref=f2e1997]:
+                - button "Changer le rôle" [ref=f2e1998] [cursor=pointer]
+                - button "Suspendre" [ref=f2e2013] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2015] [cursor=pointer]
+            - listitem [ref=f2e2021]:
+              - generic [ref=f2e2022]:
+                - generic [ref=f2e2023]:
+                  - paragraph [ref=f2e2024]: Adama Diouf
+                  - generic [ref=f2e2025]: Client
+                  - generic [ref=f2e2027]: Actif
+                - generic [ref=f2e2029]:
+                  - generic [ref=f2e2030]:
+                    - generic [ref=f2e2033]: "Téléphone :"
+                    - generic [ref=f2e2034]: "+221700000212"
+                  - generic [ref=f2e2035]:
+                    - generic [ref=f2e2039]: "Email :"
+                    - generic [ref=f2e2040]: adama.diouf.12@demo.eventvillage.local
+              - generic [ref=f2e2041]:
+                - button "Changer le rôle" [ref=f2e2042] [cursor=pointer]
+                - button "Suspendre" [ref=f2e2057] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2059] [cursor=pointer]
+            - listitem [ref=f2e2065]:
+              - generic [ref=f2e2066]:
+                - generic [ref=f2e2067]:
+                  - paragraph [ref=f2e2068]: Rokhaya Ndao
+                  - generic [ref=f2e2069]: Client
+                  - generic [ref=f2e2071]: Actif
+                - generic [ref=f2e2073]:
+                  - generic [ref=f2e2074]:
+                    - generic [ref=f2e2077]: "Téléphone :"
+                    - generic [ref=f2e2078]: "+221700000211"
+                  - generic [ref=f2e2079]:
+                    - generic [ref=f2e2083]: "Email :"
+                    - generic [ref=f2e2084]: rokhaya.ndao.11@demo.eventvillage.local
+              - generic [ref=f2e2085]:
+                - button "Changer le rôle" [ref=f2e2086] [cursor=pointer]
+                - button "Suspendre" [ref=f2e2101] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2103] [cursor=pointer]
+            - listitem [ref=f2e2109]:
+              - generic [ref=f2e2110]:
+                - generic [ref=f2e2111]:
+                  - paragraph [ref=f2e2112]: Pape Lo
+                  - generic [ref=f2e2113]: Client
+                  - generic [ref=f2e2115]: Actif
+                - generic [ref=f2e2117]:
+                  - generic [ref=f2e2118]:
+                    - generic [ref=f2e2121]: "Téléphone :"
+                    - generic [ref=f2e2122]: "+221700000210"
+                  - generic [ref=f2e2123]:
+                    - generic [ref=f2e2127]: "Email :"
+                    - generic [ref=f2e2128]: pape.lo.10@demo.eventvillage.local
+              - generic [ref=f2e2129]:
+                - button "Changer le rôle" [ref=f2e2130] [cursor=pointer]
+                - button "Suspendre" [ref=f2e2145] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2147] [cursor=pointer]
+            - listitem [ref=f2e2153]:
+              - generic [ref=f2e2154]:
+                - generic [ref=f2e2155]:
+                  - paragraph [ref=f2e2156]: Coumba Ka
+                  - generic [ref=f2e2157]: Client
+                  - generic [ref=f2e2159]: Actif
+                - generic [ref=f2e2161]:
+                  - generic [ref=f2e2162]:
+                    - generic [ref=f2e2165]: "Téléphone :"
+                    - generic [ref=f2e2166]: "+221700000209"
+                  - generic [ref=f2e2167]:
+                    - generic [ref=f2e2171]: "Email :"
+                    - generic [ref=f2e2172]: coumba.ka.09@demo.eventvillage.local
+              - generic [ref=f2e2173]:
+                - button "Changer le rôle" [ref=f2e2174] [cursor=pointer]
+                - button "Suspendre" [ref=f2e2189] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2191] [cursor=pointer]
+            - listitem [ref=f2e2197]:
+              - generic [ref=f2e2198]:
+                - generic [ref=f2e2199]:
+                  - paragraph [ref=f2e2200]: Alioune Fall
+                  - generic [ref=f2e2201]: Client
+                  - generic [ref=f2e2203]: Actif
+                - generic [ref=f2e2205]:
+                  - generic [ref=f2e2206]:
+                    - generic [ref=f2e2209]: "Téléphone :"
+                    - generic [ref=f2e2210]: "+221700000208"
+                  - generic [ref=f2e2211]:
+                    - generic [ref=f2e2215]: "Email :"
+                    - generic [ref=f2e2216]: alioune.fall.08@demo.eventvillage.local
+              - generic [ref=f2e2217]:
+                - button "Changer le rôle" [ref=f2e2218] [cursor=pointer]
+                - button "Suspendre" [ref=f2e2233] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2235] [cursor=pointer]
+            - listitem [ref=f2e2241]:
+              - generic [ref=f2e2242]:
+                - generic [ref=f2e2243]:
+                  - paragraph [ref=f2e2244]: Mame Ndour
+                  - generic [ref=f2e2245]: Client
+                  - generic [ref=f2e2247]: Actif
+                - generic [ref=f2e2249]:
+                  - generic [ref=f2e2250]:
+                    - generic [ref=f2e2253]: "Téléphone :"
+                    - generic [ref=f2e2254]: "+221700000207"
+                  - generic [ref=f2e2255]:
+                    - generic [ref=f2e2259]: "Email :"
+                    - generic [ref=f2e2260]: mame.ndour.07@demo.eventvillage.local
+              - generic [ref=f2e2261]:
+                - button "Changer le rôle" [ref=f2e2262] [cursor=pointer]
+                - button "Suspendre" [ref=f2e2277] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2279] [cursor=pointer]
+            - listitem [ref=f2e2285]:
+              - generic [ref=f2e2286]:
+                - generic [ref=f2e2287]:
+                  - paragraph [ref=f2e2288]: Babacar Diagne
+                  - generic [ref=f2e2289]: Client
+                  - generic [ref=f2e2291]: Actif
+                - generic [ref=f2e2293]:
+                  - generic [ref=f2e2294]:
+                    - generic [ref=f2e2297]: "Téléphone :"
+                    - generic [ref=f2e2298]: "+221700000206"
+                  - generic [ref=f2e2299]:
+                    - generic [ref=f2e2303]: "Email :"
+                    - generic [ref=f2e2304]: babacar.diagne.06@demo.eventvillage.local
+              - generic [ref=f2e2305]:
+                - button "Changer le rôle" [ref=f2e2306] [cursor=pointer]
+                - button "Suspendre" [ref=f2e2321] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2323] [cursor=pointer]
+            - listitem [ref=f2e2329]:
+              - generic [ref=f2e2330]:
+                - generic [ref=f2e2331]:
+                  - paragraph [ref=f2e2332]: Ndeye Thiam
+                  - generic [ref=f2e2333]: Client
+                  - generic [ref=f2e2335]: Actif
+                - generic [ref=f2e2337]:
+                  - generic [ref=f2e2338]:
+                    - generic [ref=f2e2341]: "Téléphone :"
+                    - generic [ref=f2e2342]: "+221700000205"
+                  - generic [ref=f2e2343]:
+                    - generic [ref=f2e2347]: "Email :"
+                    - generic [ref=f2e2348]: ndeye.thiam.05@demo.eventvillage.local
+              - generic [ref=f2e2349]:
+                - button "Changer le rôle" [ref=f2e2350] [cursor=pointer]
+                - button "Suspendre" [ref=f2e2365] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2367] [cursor=pointer]
+            - listitem [ref=f2e2373]:
+              - generic [ref=f2e2374]:
+                - generic [ref=f2e2375]:
+                  - paragraph [ref=f2e2376]: Cheikh Sarr
+                  - generic [ref=f2e2377]: Client
+                  - generic [ref=f2e2379]: Actif
+                - generic [ref=f2e2381]:
+                  - generic [ref=f2e2382]:
+                    - generic [ref=f2e2385]: "Téléphone :"
+                    - generic [ref=f2e2386]: "+221700000204"
+                  - generic [ref=f2e2387]:
+                    - generic [ref=f2e2391]: "Email :"
+                    - generic [ref=f2e2392]: cheikh.sarr.04@demo.eventvillage.local
+              - generic [ref=f2e2393]:
+                - button "Changer le rôle" [ref=f2e2394] [cursor=pointer]
+                - button "Suspendre" [ref=f2e2409] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2411] [cursor=pointer]
+            - listitem [ref=f2e2417]:
+              - generic [ref=f2e2418]:
+                - generic [ref=f2e2419]:
+                  - paragraph [ref=f2e2420]: Aminata Sène
+                  - generic [ref=f2e2421]: Client
+                  - generic [ref=f2e2423]: Actif
+                - generic [ref=f2e2425]:
+                  - generic [ref=f2e2426]:
+                    - generic [ref=f2e2429]: "Téléphone :"
+                    - generic [ref=f2e2430]: "+221700000203"
+                  - generic [ref=f2e2431]:
+                    - generic [ref=f2e2435]: "Email :"
+                    - generic [ref=f2e2436]: aminata.sene.03@demo.eventvillage.local
+              - generic [ref=f2e2437]:
+                - button "Changer le rôle" [ref=f2e2438] [cursor=pointer]
+                - button "Suspendre" [ref=f2e2453] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2455] [cursor=pointer]
+            - listitem [ref=f2e2461]:
+              - generic [ref=f2e2462]:
+                - generic [ref=f2e2463]:
+                  - paragraph [ref=f2e2464]: Moussa Sy
+                  - generic [ref=f2e2465]: Client
+                  - generic [ref=f2e2467]: Actif
+                - generic [ref=f2e2469]:
+                  - generic [ref=f2e2470]:
+                    - generic [ref=f2e2473]: "Téléphone :"
+                    - generic [ref=f2e2474]: "+221700000202"
+                  - generic [ref=f2e2475]:
+                    - generic [ref=f2e2479]: "Email :"
+                    - generic [ref=f2e2480]: moussa.sy.02@demo.eventvillage.local
+              - generic [ref=f2e2481]:
+                - button "Changer le rôle" [ref=f2e2482] [cursor=pointer]
+                - button "Suspendre" [ref=f2e2497] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2499] [cursor=pointer]
+            - listitem [ref=f2e2505]:
+              - generic [ref=f2e2506]:
+                - generic [ref=f2e2507]:
+                  - paragraph [ref=f2e2508]: Awa Diop
+                  - generic [ref=f2e2509]: Client
+                  - generic [ref=f2e2511]: Actif
+                - generic [ref=f2e2513]:
+                  - generic [ref=f2e2514]:
+                    - generic [ref=f2e2517]: "Téléphone :"
+                    - generic [ref=f2e2518]: "+221700000201"
+                  - generic [ref=f2e2519]:
+                    - generic [ref=f2e2523]: "Email :"
+                    - generic [ref=f2e2524]: awa.diop.01@demo.eventvillage.local
+              - generic [ref=f2e2525]:
+                - button "Changer le rôle" [ref=f2e2526] [cursor=pointer]
+                - button "Suspendre" [ref=f2e2541] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2543] [cursor=pointer]
+            - listitem [ref=f2e2549]:
+              - generic [ref=f2e2550]:
+                - generic [ref=f2e2551]:
+                  - paragraph [ref=f2e2552]: Awa Sow
+                  - generic [ref=f2e2553]: Client
+                  - generic [ref=f2e2555]: Actif
+                - generic [ref=f2e2557]:
+                  - generic [ref=f2e2558]:
+                    - generic [ref=f2e2561]: "Téléphone :"
+                    - generic [ref=f2e2562]: "+221700000111"
+                  - generic [ref=f2e2563]:
+                    - generic [ref=f2e2567]: "Email :"
+                    - generic [ref=f2e2568]: awa.sow.mesure@demo.eventvillage.local
+              - generic [ref=f2e2569]:
+                - button "Changer le rôle" [ref=f2e2570] [cursor=pointer]
+                - button "Suspendre" [ref=f2e2585] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2587] [cursor=pointer]
+            - listitem [ref=f2e2593]:
+              - generic [ref=f2e2594]:
+                - generic [ref=f2e2595]:
+                  - paragraph [ref=f2e2596]: Mamadou Sall
+                  - generic [ref=f2e2597]: Contrôleur
+                  - generic [ref=f2e2599]: Actif
+                - generic [ref=f2e2601]:
+                  - generic [ref=f2e2602]:
+                    - generic [ref=f2e2605]: "Téléphone :"
+                    - generic [ref=f2e2606]: "+221700000110"
+                  - generic [ref=f2e2607]:
+                    - generic [ref=f2e2611]: "Email :"
+                    - generic [ref=f2e2612]: mamadou.sall@demo.eventvillage.local
+              - generic [ref=f2e2613]:
+                - button "Changer le rôle" [ref=f2e2614] [cursor=pointer]
+                - button "Suspendre" [ref=f2e2629] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2631] [cursor=pointer]
+            - listitem [ref=f2e2637]:
+              - generic [ref=f2e2638]:
+                - generic [ref=f2e2639]:
+                  - paragraph [ref=f2e2640]: Ndèye Gning
+                  - generic [ref=f2e2641]: Partenaire
+                  - generic [ref=f2e2643]: Actif
+                - generic [ref=f2e2645]:
+                  - generic [ref=f2e2646]:
+                    - generic [ref=f2e2649]: "Téléphone :"
+                    - generic [ref=f2e2650]: "+221700000109"
+                  - generic [ref=f2e2651]:
+                    - generic [ref=f2e2655]: "Email :"
+                    - generic [ref=f2e2656]: ndeye.gning@demo.eventvillage.local
+              - link "Voir la fiche partenaire" [ref=f2e2658] [cursor=pointer]:
+                - /url: /admin/partners?partenaires=ALL&dossier=186af968-e607-458e-96f2-c55f288d7e4a
+            - listitem [ref=f2e2660]:
+              - generic [ref=f2e2661]:
+                - generic [ref=f2e2662]:
+                  - paragraph [ref=f2e2663]: Lamine Cissé
+                  - generic [ref=f2e2664]: Contrôleur
+                  - generic [ref=f2e2666]: Actif
+                - generic [ref=f2e2668]:
+                  - generic [ref=f2e2669]:
+                    - generic [ref=f2e2672]: "Téléphone :"
+                    - generic [ref=f2e2673]: "+221700000108"
+                  - generic [ref=f2e2674]:
+                    - generic [ref=f2e2678]: "Email :"
+                    - generic [ref=f2e2679]: lamine.cisse@demo.eventvillage.local
+              - generic [ref=f2e2680]:
+                - button "Changer le rôle" [ref=f2e2681] [cursor=pointer]
+                - button "Suspendre" [ref=f2e2696] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2698] [cursor=pointer]
+            - listitem [ref=f2e2704]:
+              - generic [ref=f2e2705]:
+                - generic [ref=f2e2706]:
+                  - paragraph [ref=f2e2707]: Seynabou Ba
+                  - generic [ref=f2e2708]: Contrôleur
+                  - generic [ref=f2e2710]: Actif
+                - generic [ref=f2e2712]:
+                  - generic [ref=f2e2713]:
+                    - generic [ref=f2e2716]: "Téléphone :"
+                    - generic [ref=f2e2717]: "+221700000107"
+                  - generic [ref=f2e2718]:
+                    - generic [ref=f2e2722]: "Email :"
+                    - generic [ref=f2e2723]: seynabou.ba@demo.eventvillage.local
+              - generic [ref=f2e2724]:
+                - button "Changer le rôle" [ref=f2e2725] [cursor=pointer]
+                - button "Suspendre" [ref=f2e2740] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2742] [cursor=pointer]
+            - listitem [ref=f2e2748]:
+              - generic [ref=f2e2749]:
+                - generic [ref=f2e2750]:
+                  - paragraph [ref=f2e2751]: Ibrahima Gueye
+                  - generic [ref=f2e2752]: Contrôleur
+                  - generic [ref=f2e2754]: Actif
+                - generic [ref=f2e2756]:
+                  - generic [ref=f2e2757]:
+                    - generic [ref=f2e2760]: "Téléphone :"
+                    - generic [ref=f2e2761]: "+221700000106"
+                  - generic [ref=f2e2762]:
+                    - generic [ref=f2e2766]: "Email :"
+                    - generic [ref=f2e2767]: ibrahima.gueye@demo.eventvillage.local
+              - generic [ref=f2e2768]:
+                - button "Changer le rôle" [ref=f2e2769] [cursor=pointer]
+                - button "Suspendre" [ref=f2e2784] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2786] [cursor=pointer]
+            - listitem [ref=f2e2792]:
+              - generic [ref=f2e2793]:
+                - generic [ref=f2e2794]:
+                  - paragraph [ref=f2e2795]: Fatou Mbaye
+                  - generic [ref=f2e2796]: Client
+                  - generic [ref=f2e2798]: Actif
+                - generic [ref=f2e2800]:
+                  - generic [ref=f2e2801]:
+                    - generic [ref=f2e2804]: "Téléphone :"
+                    - generic [ref=f2e2805]: "+221700000105"
+                  - generic [ref=f2e2806]:
+                    - generic [ref=f2e2810]: "Email :"
+                    - generic [ref=f2e2811]: fatou.mbaye@demo.eventvillage.local
+              - generic [ref=f2e2812]:
+                - button "Changer le rôle" [ref=f2e2813] [cursor=pointer]
+                - button "Suspendre" [ref=f2e2828] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2830] [cursor=pointer]
+            - listitem [ref=f2e2836]:
+              - generic [ref=f2e2837]:
+                - generic [ref=f2e2838]:
+                  - paragraph [ref=f2e2839]: Aïda Diallo
+                  - generic [ref=f2e2840]: Administrateur
+                  - generic [ref=f2e2842]: Actif
+                  - generic [ref=f2e2844]: E-mail non vérifié
+                - generic [ref=f2e2846]:
+                  - generic [ref=f2e2847]:
+                    - generic [ref=f2e2850]: "Téléphone :"
+                    - generic [ref=f2e2851]: "+221700000104"
+                  - generic [ref=f2e2852]:
+                    - generic [ref=f2e2856]: "Email :"
+                    - generic [ref=f2e2857]: aida.diallo@demo.eventvillage.local
+              - generic [ref=f2e2858]:
+                - button "Permissions" [ref=f2e2859] [cursor=pointer]
+                - button "Changer le rôle" [ref=f2e2866] [cursor=pointer]
+                - button "Changer le numéro" [ref=f2e2881] [cursor=pointer]
+                - button "Suspendre" [ref=f2e2883] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2885] [cursor=pointer]
+            - listitem [ref=f2e2891]:
+              - generic [ref=f2e2892]:
+                - generic [ref=f2e2893]:
+                  - paragraph [ref=f2e2894]: Khady Sarr
+                  - generic [ref=f2e2895]: Partenaire
+                  - generic [ref=f2e2897]: Actif
+                - generic [ref=f2e2899]:
+                  - generic [ref=f2e2900]:
+                    - generic [ref=f2e2903]: "Téléphone :"
+                    - generic [ref=f2e2904]: "+221700000103"
+                  - generic [ref=f2e2905]:
+                    - generic [ref=f2e2909]: "Email :"
+                    - generic [ref=f2e2910]: khady.sarr@demo.eventvillage.local
+              - link "Voir la fiche partenaire" [ref=f2e2912] [cursor=pointer]:
+                - /url: /admin/partners?partenaires=ALL&dossier=bc391f1c-e51e-487a-864a-1ddcc8cd7798
+            - listitem [ref=f2e2914]:
+              - generic [ref=f2e2915]:
+                - generic [ref=f2e2916]:
+                  - paragraph [ref=f2e2917]: Ousmane Faye
+                  - generic [ref=f2e2918]: Partenaire
+                  - generic [ref=f2e2920]: Actif
+                - generic [ref=f2e2922]:
+                  - generic [ref=f2e2923]:
+                    - generic [ref=f2e2926]: "Téléphone :"
+                    - generic [ref=f2e2927]: "+221700000102"
+                  - generic [ref=f2e2928]:
+                    - generic [ref=f2e2932]: "Email :"
+                    - generic [ref=f2e2933]: ousmane.faye@demo.eventvillage.local
+              - link "Voir la fiche partenaire" [ref=f2e2935] [cursor=pointer]:
+                - /url: /admin/partners?partenaires=ALL&dossier=752e4242-cb2e-4f2b-aafe-d6058d4b2700
+            - listitem [ref=f2e2937]:
+              - generic [ref=f2e2938]:
+                - generic [ref=f2e2939]:
+                  - paragraph [ref=f2e2940]: Mariama Ndiaye
+                  - generic [ref=f2e2941]: Partenaire
+                  - generic [ref=f2e2943]: Actif
+                - generic [ref=f2e2945]:
+                  - generic [ref=f2e2946]:
+                    - generic [ref=f2e2949]: "Téléphone :"
+                    - generic [ref=f2e2950]: "+221700000101"
+                  - generic [ref=f2e2951]:
+                    - generic [ref=f2e2955]: "Email :"
+                    - generic [ref=f2e2956]: mariama.ndiaye@demo.eventvillage.local
+              - link "Voir la fiche partenaire" [ref=f2e2958] [cursor=pointer]:
+                - /url: /admin/partners?partenaires=ALL&dossier=a96ce0bc-0831-4086-a9d4-4b6e82a549f1
+            - listitem [ref=f2e2960]:
+              - generic [ref=f2e2961]:
+                - generic [ref=f2e2962]:
+                  - paragraph [ref=f2e2963]: Fatou Suspendue
+                  - generic [ref=f2e2964]: Client
+                  - generic [ref=f2e2966]: Suspendu
+                - generic [ref=f2e2968]:
+                  - generic [ref=f2e2969]:
+                    - generic [ref=f2e2972]: "Téléphone :"
+                    - generic [ref=f2e2973]: "+221700000008"
+                  - generic [ref=f2e2974]:
+                    - generic [ref=f2e2978]: "Email :"
+                    - generic [ref=f2e2979]: suspendu@test.eventvillage.local
+              - generic [ref=f2e2980]:
+                - button "Changer le rôle" [ref=f2e2981] [cursor=pointer]
+                - button "Réactiver" [ref=f2e2996] [cursor=pointer]
+                - button "Supprimer" [ref=f2e2998] [cursor=pointer]
+            - listitem [ref=f2e3004]:
+              - generic [ref=f2e3005]:
+                - generic [ref=f2e3006]:
+                  - paragraph [ref=f2e3007]: Elhadji SuperAdmin
+                  - generic [ref=f2e3008]: Super-administrateur
+                  - generic [ref=f2e3010]: Actif
+                  - generic [ref=f2e3012]: E-mail non vérifié
+                - generic [ref=f2e3014]:
+                  - generic [ref=f2e3015]:
+                    - generic [ref=f2e3018]: "Téléphone :"
+                    - generic [ref=f2e3019]: "+221700000007"
+                  - generic [ref=f2e3020]:
+                    - generic [ref=f2e3024]: "Email :"
+                    - generic [ref=f2e3025]: superadmin@test.eventvillage.local
+              - button "Quitter le rôle de super-administrateur" [ref=f2e3027] [cursor=pointer]
+            - listitem [ref=f2e3042]:
+              - generic [ref=f2e3043]:
+                - generic [ref=f2e3044]:
+                  - paragraph [ref=f2e3045]: Dior Admin
+                  - generic [ref=f2e3046]: Administrateur
+                  - generic [ref=f2e3048]: Actif
+                  - generic [ref=f2e3050]: E-mail non vérifié
+                - generic [ref=f2e3052]:
+                  - generic [ref=f2e3053]:
+                    - generic [ref=f2e3056]: "Téléphone :"
+                    - generic [ref=f2e3057]: "+221700000006"
+                  - generic [ref=f2e3058]:
+                    - generic [ref=f2e3062]: "Email :"
+                    - generic [ref=f2e3063]: admin@test.eventvillage.local
+              - generic [ref=f2e3064]:
+                - button "Permissions" [ref=f2e3065] [cursor=pointer]
+                - button "Changer le rôle" [ref=f2e3072] [cursor=pointer]
+                - button "Changer le numéro" [ref=f2e3087] [cursor=pointer]
+                - button "Suspendre" [ref=f2e3089] [cursor=pointer]
+                - button "Supprimer" [ref=f2e3091] [cursor=pointer]
+            - listitem [ref=f2e3097]:
+              - generic [ref=f2e3098]:
+                - generic [ref=f2e3099]:
+                  - paragraph [ref=f2e3100]: Cheikh ControleurA
+                  - generic [ref=f2e3101]: Contrôleur
+                  - generic [ref=f2e3103]: Actif
+                - generic [ref=f2e3105]:
+                  - generic [ref=f2e3106]:
+                    - generic [ref=f2e3109]: "Téléphone :"
+                    - generic [ref=f2e3110]: "+221700000005"
+                  - generic [ref=f2e3111]:
+                    - generic [ref=f2e3115]: "Email :"
+                    - generic [ref=f2e3116]: controller-a@test.eventvillage.local
+              - generic [ref=f2e3117]:
+                - button "Changer le rôle" [ref=f2e3118] [cursor=pointer]
+                - button "Suspendre" [ref=f2e3133] [cursor=pointer]
+                - button "Supprimer" [ref=f2e3135] [cursor=pointer]
+            - listitem [ref=f2e3141]:
+              - generic [ref=f2e3142]:
+                - generic [ref=f2e3143]:
+                  - paragraph [ref=f2e3144]: Bassirou OrgaB
+                  - generic [ref=f2e3145]: Partenaire
+                  - generic [ref=f2e3147]: Actif
+                - generic [ref=f2e3149]:
+                  - generic [ref=f2e3150]:
+                    - generic [ref=f2e3153]: "Téléphone :"
+                    - generic [ref=f2e3154]: "+221700000004"
+                  - generic [ref=f2e3155]:
+                    - generic [ref=f2e3159]: "Email :"
+                    - generic [ref=f2e3160]: partner-b@test.eventvillage.local
+              - link "Voir la fiche partenaire" [ref=f2e3162] [cursor=pointer]:
+                - /url: /admin/partners?partenaires=ALL&dossier=b8f48947-75d7-4cc5-90d5-3dd18678c4e1
+            - listitem [ref=f2e3164]:
+              - generic [ref=f2e3165]:
+                - generic [ref=f2e3166]:
+                  - paragraph [ref=f2e3167]: Aïssatou OrgaA
+                  - generic [ref=f2e3168]: Partenaire
+                  - generic [ref=f2e3170]: Actif
+                - generic [ref=f2e3172]:
+                  - generic [ref=f2e3173]:
+                    - generic [ref=f2e3176]: "Téléphone :"
+                    - generic [ref=f2e3177]: "+221700000003"
+                  - generic [ref=f2e3178]:
+                    - generic [ref=f2e3182]: "Email :"
+                    - generic [ref=f2e3183]: partner-a@test.eventvillage.local
+              - link "Voir la fiche partenaire" [ref=f2e3185] [cursor=pointer]:
+                - /url: /admin/partners?partenaires=ALL&dossier=a1f25091-9a26-4b2d-be47-ae0acd5b516a
+            - listitem [ref=f2e3187]:
+              - generic [ref=f2e3188]:
+                - generic [ref=f2e3189]:
+                  - paragraph [ref=f2e3190]: Birame ClientBis
+                  - generic [ref=f2e3191]: Client
+                  - generic [ref=f2e3193]: Actif
+                - generic [ref=f2e3195]:
+                  - generic [ref=f2e3196]:
+                    - generic [ref=f2e3199]: "Téléphone :"
+                    - generic [ref=f2e3200]: "+221700000002"
+                  - generic [ref=f2e3201]:
+                    - generic [ref=f2e3205]: "Email :"
+                    - generic [ref=f2e3206]: client-bis@test.eventvillage.local
+              - generic [ref=f2e3207]:
+                - button "Changer le rôle" [ref=f2e3208] [cursor=pointer]
+                - button "Suspendre" [ref=f2e3223] [cursor=pointer]
+                - button "Supprimer" [ref=f2e3225] [cursor=pointer]
+            - listitem [ref=f2e3231]:
+              - generic [ref=f2e3232]:
+                - generic [ref=f2e3233]:
+                  - paragraph [ref=f2e3234]: Awa Client
+                  - generic [ref=f2e3235]: Client
+                  - generic [ref=f2e3237]: Actif
+                - generic [ref=f2e3239]:
+                  - generic [ref=f2e3240]:
+                    - generic [ref=f2e3243]: "Téléphone :"
+                    - generic [ref=f2e3244]: "+221700000001"
+                  - generic [ref=f2e3245]:
+                    - generic [ref=f2e3249]: "Email :"
+                    - generic [ref=f2e3250]: client@test.eventvillage.local
+              - generic [ref=f2e3251]:
+                - button "Changer le rôle" [ref=f2e3252] [cursor=pointer]
+                - button "Suspendre" [ref=f2e3267] [cursor=pointer]
+                - button "Supprimer" [ref=f2e3269] [cursor=pointer]
+  - alert [ref=f2e3275]
+```
+
+# Test source
+
+```ts
+  39  | ];
+  40  | 
+  41  | interface Size { width: number; height: number; paysage?: boolean }
+  42  | 
+  43  | function sizesFor(p: ResponsivePage, theme: ThemeKey): Size[] {
+  44  |     const base: Size[] = RESPONSIVE_WIDTHS
+  45  |         .filter((w) => theme === 'clair' || RESPONSIVE_CAPTURE_WIDTHS.includes(w.width))
+  46  |         .map((w) => ({ width: w.width, height: w.height }));
+  47  |     const land: Size[] = p.paysage ? RESPONSIVE_LANDSCAPE.map((w) => ({ width: w.width, height: w.height, paysage: true })) : [];
+  48  |     return [...base, ...land];
+  49  | }
+  50  | 
+  51  | /** Page stable : polices chargées, réseau au repos (plafond 3 s, noté sinon), deux images d'affichage. */
+  52  | async function settle(page: Page, notes: string[], at: string): Promise<void> {
+  53  |     await page.evaluate(() => document.fonts.ready.then(() => true));
+  54  |     await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => { notes.push(`${at} : réseau jamais au repos en 3 s (attente plafonnée)`); });
+  55  |     await page.waitForFunction(() => Array.from(document.images).every((img) => img.complete), undefined, { timeout: 5_000 })
+  56  |         .catch(() => { notes.push(`${at} : images encore en chargement après 5 s`); });
+  57  |     await page.evaluate(() => new Promise<void>((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => resolve())); }));
+  58  | }
+  59  | 
+  60  | interface ResponsiveRecord {
+  61  |     page: string;
+  62  |     titre: string;
+  63  |     groupe: string;
+  64  |     role: CaptureRole;
+  65  |     theme: ThemeKey;
+  66  |     url: string | null;
+  67  |     sizes: Array<{ size: string; blocking: string[]; warnings: string[]; capture: string | null }>;
+  68  |     notes: string[];
+  69  |     error: string | null;
+  70  | }
+  71  | 
+  72  | for (const theme of THEMES) {
+  73  |     const roles = Array.from(new Set(RESPONSIVE_PAGES.map((p) => p.role)));
+  74  |     for (const role of roles) {
+  75  |         test.describe(`${theme.key} · ${role}`, () => {
+  76  |             test.use({ colorScheme: theme.colorScheme, evTheme: theme.key, evRole: role });
+  77  |             for (const p of RESPONSIVE_PAGES.filter((x) => x.role === role)) {
+  78  |                 test(`${p.id} — ${p.titre}`, async ({ page, context, guard, servicesLock }) => {
+  79  |                     test.setTimeout(240_000);
+  80  |                     const record: ResponsiveRecord = { page: p.id, titre: p.titre, groupe: p.groupe, role, theme: theme.key, url: null, sizes: [], notes: [], error: null };
+  81  |                     try {
+  82  |                         // Lot 10b (lot 11b : salles et tables) : verrou des services avant tout chargement (attente ajoutée au délai du test)
+  83  |                         await servicesLock.enter(p.services ? 'services' : 'autres');
+  84  |                         if (servicesLock.waitedMs >= 1_000) record.notes.push(`attente du verrou des services : ${Math.round(servicesLock.waitedMs / 1000)} s`);
+  85  |                         if (p.services) {
+  86  |                             record.notes.push('page des services : interrupteurs features.halls_enabled et features.tables_enabled ouverts le temps du test (e2e/support/services-switch.ts)');
+  87  |                             await keepHomeOutOfServicesWindow(page);
+  88  |                         }
+  89  |                         const demo: DemoIds | null = p.needsIds ? readDemoIds() : null;
+  90  |                         record.url = p.path(demo);
+  91  |                         guard.configure({ allowFailures: p.allowFailures ?? [], ignoreConsoleErrors: false });
+  92  |                         if (p.fakeCamera) await context.addInitScript(installFakeCamera, { mode: fakeScanMode() });
+  93  |                         // Lot stabilité (contrôle durable) : erreur d'hydratation de React (n° 418, 423, 425, « did not match ») =
+  94  |                         // page en échec, avec son nom et la largeur (les autres erreurs de la page restent notées)
+  95  |                         const hydration = watchHydration(page);
+  96  |                         let hydrationSeen = 0;
+  97  |                         // Sonde de diagnostic (e2e/support/hydration.ts) : endroit de l'écart, imprimé au journal en cas d'erreur
+  98  |                         await installHydrationProbe(context);
+  99  |                         for (const size of sizesFor(p, theme.key)) {
+  100 |                             const at = size.paysage ? `${size.width}×${size.height} px (paysage)` : `${size.width} px`;
+  101 |                             await page.setViewportSize({ width: size.width, height: size.height });
+  102 |                             const response = await page.goto(record.url, { waitUntil: 'load' });
+  103 |                             if (p.expectStatus !== undefined) expect(response?.status(), `statut HTTP de ${record.url}`).toBe(p.expectStatus);
+  104 |                             if (p.ready) await p.ready(page);
+  105 |                             else await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 30_000 });
+  106 |                             if (p.actions) await p.actions(page);
+  107 |                             await settle(page, record.notes, at);
+  108 |                             const checks = await runResponsiveChecks(page, { width: size.width, phone: !size.paysage && size.width <= PHONE_MAX_WIDTH, references: p.references });
+  109 |                             const blocking = checks.blocking.map((b) => (size.paysage ? b.replace(`${size.width} px`, at) : b));
+  110 |                             // Finition 5 (point 1) : thème demandé vraiment affiché (classe dark et fond lus sur la page), bloquant
+  111 |                             const themeIssue = themeProblem(await readTheme(page), theme.key, at);
+  112 |                             if (themeIssue) blocking.push(themeIssue);
+  113 |                             for (const h of hydration.since(hydrationSeen)) blocking.push(`erreur d'hydratation sur ${p.id} à ${at} : ${h}`);
+  114 |                             if (hydration.since(hydrationSeen).length > 0) console.log(`[hydratation] sonde · ${p.id} · ${theme.key} · ${at}
+  115 | ${formatProbe(await readProbe(page))}`);
+  116 |                             hydrationSeen = hydration.mark();
+  117 |                             let capture: string | null = null;
+  118 |                             if (size.paysage || RESPONSIVE_CAPTURE_WIDTHS.includes(size.width)) {
+  119 |                                 fs.mkdirSync(SHOTS, { recursive: true });
+  120 |                                 capture = `${p.id}__${size.paysage ? `${size.width}x${size.height}` : size.width}__${theme.key}.jpg`;
+  121 |                                 await page.screenshot({ path: path.join(SHOTS, capture), type: 'jpeg', quality: 80, animations: 'disabled', caret: 'hide', scale: 'css' });
+  122 |                             }
+  123 |                             record.sizes.push({ size: at, blocking, warnings: checks.warnings, capture });
+  124 |                         }
+  125 |                         // Erreur d'hydratation arrivée après le relevé de la dernière largeur : rattachée à celle-ci
+  126 |                         const late = hydration.since(hydrationSeen);
+  127 |                         const last = record.sizes[record.sizes.length - 1];
+  128 |                         if (last) for (const h of late) last.blocking.push(`erreur d'hydratation sur ${p.id} (après le relevé de ${last.size}) : ${h}`);
+  129 |                     } catch (err) {
+  130 |                         record.error = err instanceof Error ? err.message.split('\n')[0] : String(err);
+  131 |                         throw err;
+  132 |                     } finally {
+  133 |                         // Erreurs de la page (console, requêtes) : notées, déjà bloquantes dans les captures
+  134 |                         record.notes.push(...guard.blockingIssues().map((i) => `erreur de la page : ${i}`));
+  135 |                         fs.mkdirSync(RESULTS, { recursive: true });
+  136 |                         fs.writeFileSync(path.join(RESULTS, `${p.id}__${theme.key}.json`), `${JSON.stringify(record, null, 1)}\n`, 'utf8');
+  137 |                     }
+  138 |                     const blocking = record.sizes.flatMap((s) => s.blocking);
+> 139 |                     expect(blocking, `contrôles responsive de ${p.id} (${theme.key})`).toEqual([]);
+      |                                                                                        ^ Error: contrôles responsive de adm-comptes (sombre)
+  140 |                 });
+  141 |             }
+  142 |         });
+  143 |     }
+  144 | }
+  145 | 
+```

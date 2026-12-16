@@ -1,0 +1,2128 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: captures.spec.ts >> sombre · fumee-superadmin >> admin-reglages — Administration — Réglages de la plateforme : sommaire des thèmes, défaut et alertes
+- Location: e2e/captures.spec.ts:203:9
+
+# Error details
+
+```
+Error: contrôles bloquants de admin-reglages__mobile__sombre.png
+
+expect(received).toEqual(expected) // deep equality
+
+- Expected  - 1
++ Received  + 3
+
+- Array []
++ Array [
++   "1 texte(s) < 14 px hors exemption (mentions et légendes admises exclues) : 12 px « ES » (div.flex.flex-shrink-0 > a.ev-entete-compte.flex > span.flex.flex-shrink-0)",
++ ]
+```
+
+# Page snapshot
+
+```yaml
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - generic [ref=e3]:
+      - banner [ref=e4]:
+        - generic [ref=e5]:
+          - generic [ref=e6]:
+            - button "Ouvrir le menu" [ref=e7] [cursor=pointer]
+            - link "Event Village, accueil" [ref=e15] [cursor=pointer]:
+              - /url: /
+          - generic [ref=e18]:
+            - button "Ouvrir la recherche" [ref=e19] [cursor=pointer]
+            - 'button "Mode d''affichage : passer en mode clair" [ref=e24] [cursor=pointer]':
+              - generic [ref=e25]: "Mode d'affichage :"
+              - generic [ref=e26]: passer en mode clair
+            - button "Notifications, 65 non lues" [ref=e33] [cursor=pointer]:
+              - generic [aria-hidden] [ref=e37]: "65"
+            - link "Mon profil (Elhadji SuperAdmin)" [ref=e38] [cursor=pointer]:
+              - /url: /profile
+              - generic [aria-hidden] [ref=e39]: ES
+      - main [ref=e41]:
+        - generic [ref=e43]:
+          - generic [ref=e44]:
+            - link "Accueil" [ref=e46] [cursor=pointer]:
+              - /url: /admin/dashboard
+            - generic [ref=e51]:
+              - generic [ref=e52]:
+                - heading "Réglages de la plateforme" [level=1] [ref=e53]
+                - paragraph [ref=e54]: Chaque modification est historisée et ne s’applique qu’aux opérations futures.
+              - button "Actualiser" [ref=e56] [cursor=pointer]
+          - navigation "Sommaire des réglages" [ref=e64]:
+            - paragraph [ref=e65]: Thèmes
+            - list [ref=e66]:
+              - listitem [ref=e67]:
+                - link "Finance" [ref=e68] [cursor=pointer]:
+                  - /url: "#finance"
+              - listitem [ref=e69]:
+                - link "Contrôle d’accès" [ref=e70] [cursor=pointer]:
+                  - /url: "#controle"
+              - listitem [ref=e71]:
+                - link "Contact du support" [ref=e72] [cursor=pointer]:
+                  - /url: "#support"
+              - listitem [ref=e73]:
+                - link "Notifications et SMS" [ref=e74] [cursor=pointer]:
+                  - /url: "#notifications"
+              - listitem [ref=e75]:
+                - link "Services en préparation" [ref=e76] [cursor=pointer]:
+                  - /url: "#services"
+              - listitem [ref=e77]:
+                - link "Salles de fête" [ref=e78] [cursor=pointer]:
+                  - /url: "#salles"
+              - listitem [ref=e79]:
+                - link "Restaurants et tables" [ref=e80] [cursor=pointer]:
+                  - /url: "#tables"
+              - listitem [ref=e81]:
+                - link "Commandes" [ref=e82] [cursor=pointer]:
+                  - /url: "#commandes"
+              - listitem [ref=e83]:
+                - link "Tables des événements" [ref=e84] [cursor=pointer]:
+                  - /url: "#tables-evenement"
+          - region [ref=e85]:
+            - generic [ref=e86]:
+              - heading "Finance" [level=2] [ref=e87]
+              - paragraph [ref=e91]: Frais, délais de disponibilité des ventes, retraits et commissions.
+            - list [ref=e92]:
+              - listitem [ref=e93]:
+                - generic [ref=e94]:
+                  - generic [ref=e95]:
+                    - paragraph [ref=e96]: Frais de service
+                    - paragraph [ref=e97]: Payés par l’acheteur, arrondis au franc CFA supérieur par billet. De 0 à 50 %.
+                    - paragraph [ref=e98]:
+                      - text: "Par défaut : 5 % · Modifié le"
+                      - time [ref=e99]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e100]:
+                    - generic [ref=e101]: 5 %
+                    - button "Modifier Frais de service" [ref=e102] [cursor=pointer]:
+                      - generic [ref=e107]: Modifier
+              - listitem [ref=e108]:
+                - generic [ref=e109]:
+                  - generic [ref=e110]:
+                    - paragraph [ref=e111]: Durée de garde des places pendant un paiement (minutes)
+                    - paragraph [ref=e112]: "Temps pendant lequel les places d’un paiement en attente restent réservées. Le paiement reste valable 1 heure chez SamirPay : validé après l’échéance, il donne les billets s’il reste des places, sinon il est remboursé automatiquement. Entier de 5 à 60."
+                    - paragraph [ref=e113]:
+                      - text: "Par défaut : 10 min · Modifié le"
+                      - time [ref=e114]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e115]:
+                    - generic [ref=e116]: 10 min
+                    - button "Modifier Durée de garde des places pendant un paiement (minutes)" [ref=e117] [cursor=pointer]:
+                      - generic [ref=e122]: Modifier
+              - listitem [ref=e123]:
+                - generic [ref=e124]:
+                  - generic [ref=e125]:
+                    - paragraph [ref=e126]: Prix minimum d’un billet payant (F CFA)
+                    - paragraph [ref=e127]: Appliqué à toute catégorie payante créée ou dont le prix change ; un billet gratuit reste à 0. À ajuster quand SamirPay donnera son minimum d’encaissement. Entier de 1 à 100 000.
+                    - paragraph [ref=e128]:
+                      - text: "Par défaut : 100 F CFA · Modifié le"
+                      - time [ref=e129]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e130]:
+                    - generic [ref=e131]: 100 F CFA
+                    - button "Modifier Prix minimum d’un billet payant (F CFA)" [ref=e132] [cursor=pointer]:
+                      - generic [ref=e137]: Modifier
+              - listitem [ref=e138]:
+                - generic [ref=e139]:
+                  - generic [ref=e140]:
+                    - paragraph [ref=e141]: Frais agrégateur Wave
+                    - paragraph [ref=e142]: Coût SamirPay d’un paiement Wave. De 0 à 10 %.
+                    - paragraph [ref=e143]:
+                      - text: "Par défaut : 1,5 % · Modifié le"
+                      - time [ref=e144]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e145]:
+                    - generic [ref=e146]: 1,5 %
+                    - button "Modifier Frais agrégateur Wave" [ref=e147] [cursor=pointer]:
+                      - generic [ref=e152]: Modifier
+              - listitem [ref=e153]:
+                - generic [ref=e154]:
+                  - generic [ref=e155]:
+                    - paragraph [ref=e156]: Frais agrégateur Orange Money
+                    - paragraph [ref=e157]: Coût SamirPay d’un paiement Orange Money. De 0 à 10 %.
+                    - paragraph [ref=e158]:
+                      - text: "Par défaut : 1,5 % · Modifié le"
+                      - time [ref=e159]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e160]:
+                    - generic [ref=e161]: 1,5 %
+                    - button "Modifier Frais agrégateur Orange Money" [ref=e162] [cursor=pointer]:
+                      - generic [ref=e167]: Modifier
+              - listitem [ref=e168]:
+                - generic [ref=e169]:
+                  - generic [ref=e170]:
+                    - paragraph [ref=e171]: Frais agrégateur d’une annulation
+                    - paragraph [ref=e172]: Qui supporte les frais agrégateur quand un billet est remboursé.
+                    - paragraph [ref=e173]:
+                      - text: "Par défaut : Event Village · Modifié le"
+                      - time [ref=e174]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e175]:
+                    - generic [ref=e176]: Event Village
+                    - button "Modifier Frais agrégateur d’une annulation" [ref=e177] [cursor=pointer]:
+                      - generic [ref=e182]: Modifier
+              - listitem [ref=e183]:
+                - generic [ref=e184]:
+                  - generic [ref=e185]:
+                    - paragraph [ref=e186]: Délai de garde des ventes
+                    - paragraph [ref=e187]: "Désactivé : les ventes sont disponibles dès la confirmation du paiement."
+                    - paragraph [ref=e188]:
+                      - text: "Par défaut : Activé · Modifié le"
+                      - time [ref=e189]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e190]:
+                    - generic [ref=e191]: Activé
+                    - button "Modifier Délai de garde des ventes" [ref=e192] [cursor=pointer]:
+                      - generic [ref=e197]: Modifier
+              - listitem [ref=e198]:
+                - generic [ref=e199]:
+                  - generic [ref=e200]:
+                    - paragraph [ref=e201]: Délai après la fin de l’événement
+                    - paragraph [ref=e202]: Nombre d’heures avant que les ventes deviennent disponibles. De 0 à 720.
+                    - paragraph [ref=e203]:
+                      - text: "Par défaut : 48 h · Modifié le"
+                      - time [ref=e204]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e205]:
+                    - generic [ref=e206]: 48 h
+                    - button "Modifier Délai après la fin de l’événement" [ref=e207] [cursor=pointer]:
+                      - generic [ref=e212]: Modifier
+              - listitem [ref=e213]:
+                - generic [ref=e214]:
+                  - generic [ref=e215]:
+                    - paragraph [ref=e216]: Frais de retrait
+                    - paragraph [ref=e217]: Arrondis au franc CFA supérieur, déduits du montant versé. De 0 à 10 %.
+                    - paragraph [ref=e218]:
+                      - text: "Par défaut : 1 % · Modifié le"
+                      - time [ref=e219]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e220]:
+                    - generic [ref=e221]: 1 %
+                    - button "Modifier Frais de retrait" [ref=e222] [cursor=pointer]:
+                      - generic [ref=e227]: Modifier
+                - paragraph [ref=e228]: Frais SamirPay réels pas encore constatés.
+              - listitem [ref=e229]:
+                - generic [ref=e230]:
+                  - generic [ref=e231]:
+                    - paragraph [ref=e232]: Montant minimum de retrait
+                    - paragraph [ref=e233]: Montant entier en francs CFA.
+                    - paragraph [ref=e234]:
+                      - text: "Par défaut : 5 000 F CFA · Modifié le"
+                      - time [ref=e235]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e236]:
+                    - generic [ref=e237]: 5 000 F CFA
+                    - button "Modifier Montant minimum de retrait" [ref=e238] [cursor=pointer]:
+                      - generic [ref=e243]: Modifier
+              - listitem [ref=e244]:
+                - generic [ref=e245]:
+                  - generic [ref=e246]:
+                    - paragraph [ref=e247]: Retraits par virement bancaire
+                    - paragraph [ref=e248]: Tant qu’il est désactivé, seuls Wave et Orange Money sont proposés.
+                    - paragraph [ref=e249]:
+                      - text: "Par défaut : Désactivé · Modifié le"
+                      - time [ref=e250]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e251]:
+                    - generic [ref=e252]: Désactivé
+                    - button "Modifier Retraits par virement bancaire" [ref=e253] [cursor=pointer]:
+                      - generic [ref=e258]: Modifier
+              - listitem [ref=e259]:
+                - generic [ref=e260]:
+                  - generic [ref=e261]:
+                    - paragraph [ref=e262]: Délai de validation des commissions
+                    - paragraph [ref=e263]: Jours avant qu’une commission de parrainage devienne disponible. De 7 à 14.
+                    - paragraph [ref=e264]:
+                      - text: "Par défaut : 7 jours · Modifié le"
+                      - time [ref=e265]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e266]:
+                    - generic [ref=e267]: 7 jours
+                    - button "Modifier Délai de validation des commissions" [ref=e268] [cursor=pointer]:
+                      - generic [ref=e273]: Modifier
+              - listitem [ref=e274]:
+                - generic [ref=e275]:
+                  - generic [ref=e276]:
+                    - paragraph [ref=e277]: Réserve de prudence
+                    - paragraph [ref=e278]: "En attendant la confirmation du délai de SamirPay, une réserve est gardée sur le compte. Elle est déduite de « Retirable par Event Village ». Automatique : les encaissements des 3 derniers jours. Montant fixe : le montant du réglage suivant."
+                    - paragraph [ref=e279]:
+                      - text: "Par défaut : Automatique : encaissements des 3 derniers jours · Modifié le"
+                      - time [ref=e280]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e281]:
+                    - generic [ref=e282]: "Automatique : encaissements des 3 derniers jours"
+                    - button "Modifier Réserve de prudence" [ref=e283] [cursor=pointer]:
+                      - generic [ref=e288]: Modifier
+              - listitem [ref=e289]:
+                - generic [ref=e290]:
+                  - generic [ref=e291]:
+                    - paragraph [ref=e292]: Montant fixe de la réserve de prudence
+                    - paragraph [ref=e293]: Lu seulement quand la réserve est « Montant fixe ». Entier de 0 à 1 000 000 000 F CFA.
+                    - paragraph [ref=e294]:
+                      - text: "Par défaut : 0 F CFA · Modifié le"
+                      - time [ref=e295]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e296]:
+                    - generic [ref=e297]: 0 F CFA
+                    - button "Modifier Montant fixe de la réserve de prudence" [ref=e298] [cursor=pointer]:
+                      - generic [ref=e303]: Modifier
+          - region [ref=e304]:
+            - generic [ref=e305]:
+              - heading "Contrôle d’accès" [level=2] [ref=e306]
+              - paragraph [ref=e312]: Fenêtre de scan, saisie manuelle des numéros de billet, vente au guichet, seuil de stock affiché au public et alerte de refus à une porte.
+            - list [ref=e313]:
+              - listitem [ref=e314]:
+                - generic [ref=e315]:
+                  - generic [ref=e316]:
+                    - paragraph [ref=e317]: Ouverture du contrôle avant le début
+                    - paragraph [ref=e318]: Heures avant le début de l’événement à partir desquelles les billets peuvent être scannés. De 0 à 48.
+                    - paragraph [ref=e319]:
+                      - text: "Par défaut : 6 h · Modifié le"
+                      - time [ref=e320]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e321]:
+                    - generic [ref=e322]: 6 h
+                    - button "Modifier Ouverture du contrôle avant le début" [ref=e323] [cursor=pointer]:
+                      - generic [ref=e328]: Modifier
+              - listitem [ref=e329]:
+                - generic [ref=e330]:
+                  - generic [ref=e331]:
+                    - paragraph [ref=e332]: Fermeture du contrôle après la fin
+                    - paragraph [ref=e333]: Heures après la fin de l’événement pendant lesquelles les billets peuvent encore être scannés. De 0 à 48.
+                    - paragraph [ref=e334]:
+                      - text: "Par défaut : 6 h · Modifié le"
+                      - time [ref=e335]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e336]:
+                    - generic [ref=e337]: 6 h
+                    - button "Modifier Fermeture du contrôle après la fin" [ref=e338] [cursor=pointer]:
+                      - generic [ref=e343]: Modifier
+              - listitem [ref=e344]:
+                - generic [ref=e345]:
+                  - generic [ref=e346]:
+                    - paragraph [ref=e347]: Saisie manuelle d’un numéro de billet
+                    - paragraph [ref=e348]: Qui peut valider un billet par son numéro, toujours après vérification de la pièce d’identité.
+                    - paragraph [ref=e349]:
+                      - text: "Par défaut : Contrôleur affecté seul · Modifié le"
+                      - time [ref=e350]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e351]:
+                    - generic [ref=e352]: Contrôleur affecté seul
+                    - button "Modifier Saisie manuelle d’un numéro de billet" [ref=e353] [cursor=pointer]:
+                      - generic [ref=e358]: Modifier
+              - listitem [ref=e359]:
+                - generic [ref=e360]:
+                  - generic [ref=e361]:
+                    - paragraph [ref=e362]: Vente au guichet en espèces
+                    - paragraph [ref=e363]: Un contrôleur autorisé à encaisser, avec une caisse ouverte, vend des billets au prix facial, sans frais.
+                    - paragraph [ref=e364]:
+                      - text: "Par défaut : Activé · Modifié le"
+                      - time [ref=e365]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e366]:
+                    - generic [ref=e367]: Activé
+                    - button "Modifier Vente au guichet en espèces" [ref=e368] [cursor=pointer]:
+                      - generic [ref=e373]: Modifier
+              - listitem [ref=e374]:
+                - generic [ref=e375]:
+                  - generic [ref=e376]:
+                    - paragraph [ref=e377]: Seuil « bientôt complet »
+                    - paragraph [ref=e378]: Quand il reste ce nombre de places ou moins dans une catégorie, la page publique affiche le restant ; au-delà, seulement « disponible ». Entier de 1 à 1000.
+                    - paragraph [ref=e379]:
+                      - text: "Par défaut : 10 places · Modifié le"
+                      - time [ref=e380]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e381]:
+                    - generic [ref=e382]: 10 places
+                    - button "Modifier Seuil « bientôt complet »" [ref=e383] [cursor=pointer]:
+                      - generic [ref=e388]: Modifier
+              - listitem [ref=e389]:
+                - generic [ref=e390]:
+                  - generic [ref=e391]:
+                    - paragraph [ref=e392]: "Alerte de refus à une porte : nombre de refus"
+                    - paragraph [ref=e393]: Quand une porte enregistre ce nombre de refus ou plus pendant la durée observée, l’organisateur reçoit une alerte, au plus une fois par porte et par durée. Comptent les billets invalides, déjà utilisés, annulés, remboursés, d’un autre événement, en attente de transfert, présentés dans la mauvaise zone ou pas encore entrés ; pas les refus liés au téléphone ou aux permissions du contrôleur, à l’encaissement ni aux horaires de l’événement. Entier de 3 à 500.
+                    - paragraph [ref=e394]:
+                      - text: "Par défaut : 10 refus · Modifié le"
+                      - time [ref=e395]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e396]:
+                    - generic [ref=e397]: 10 refus
+                    - 'button "Modifier Alerte de refus à une porte : nombre de refus" [ref=e398] [cursor=pointer]':
+                      - generic [ref=e403]: Modifier
+              - listitem [ref=e404]:
+                - generic [ref=e405]:
+                  - generic [ref=e406]:
+                    - paragraph [ref=e407]: "Alerte de refus à une porte : durée observée"
+                    - paragraph [ref=e408]: Durée pendant laquelle les refus d’une même porte sont comptés pour l’alerte. Entier de 1 à 60.
+                    - paragraph [ref=e409]:
+                      - text: "Par défaut : 5 min · Modifié le"
+                      - time [ref=e410]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e411]:
+                    - generic [ref=e412]: 5 min
+                    - 'button "Modifier Alerte de refus à une porte : durée observée" [ref=e413] [cursor=pointer]':
+                      - generic [ref=e418]: Modifier
+          - region [ref=e419]:
+            - generic [ref=e420]:
+              - heading "Contact du support" [level=2] [ref=e421]
+              - paragraph [ref=e425]: Moyens de joindre le support, affichés sur la page publique Aide et dans les messages de sécurité. Au moins un est exigé avant une séance réelle.
+            - list [ref=e426]:
+              - listitem [ref=e427]:
+                - generic [ref=e428]:
+                  - generic [ref=e429]:
+                    - paragraph [ref=e430]: Numéro WhatsApp du support
+                    - paragraph [ref=e431]: Format international, par exemple +221771234567. Laissez vide si aucun. Au moins un moyen de contact est exigé avant une séance réelle.
+                    - paragraph [ref=e432]:
+                      - text: "Par défaut : Non renseigné · Modifié le"
+                      - time [ref=e433]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e434]:
+                    - generic [ref=e435]: Non renseigné
+                    - button "Modifier Numéro WhatsApp du support" [ref=e436] [cursor=pointer]:
+                      - generic [ref=e441]: Modifier
+              - listitem [ref=e442]:
+                - generic [ref=e443]:
+                  - generic [ref=e444]:
+                    - paragraph [ref=e445]: Téléphone du support
+                    - paragraph [ref=e446]: Format international, par exemple +221338000000. Laissez vide si aucun.
+                    - paragraph [ref=e447]:
+                      - text: "Par défaut : Non renseigné · Modifié le"
+                      - time [ref=e448]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e449]:
+                    - generic [ref=e450]: Non renseigné
+                    - button "Modifier Téléphone du support" [ref=e451] [cursor=pointer]:
+                      - generic [ref=e456]: Modifier
+              - listitem [ref=e457]:
+                - generic [ref=e458]:
+                  - generic [ref=e459]:
+                    - paragraph [ref=e460]: Email du support
+                    - paragraph [ref=e461]: Adresse lue par l’équipe du support. Laissez vide si aucune.
+                    - paragraph [ref=e462]:
+                      - text: "Par défaut : Non renseigné · Modifié le"
+                      - time [ref=e463]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e464]:
+                    - generic [ref=e465]: Non renseigné
+                    - button "Modifier Email du support" [ref=e466] [cursor=pointer]:
+                      - generic [ref=e471]: Modifier
+          - region [ref=e472]:
+            - generic [ref=e473]:
+              - heading "Notifications" [level=2] [ref=e474]
+              - paragraph [ref=e478]: Rappels la veille et avant le début, SMS des rappels, plage de nuit sans SMS, plafond quotidien des SMS optionnels, alerte sur les SMS indispensables et rappels des billets gratuits.
+            - list [ref=e479]:
+              - listitem [ref=e480]:
+                - generic [ref=e481]:
+                  - generic [ref=e482]:
+                    - paragraph [ref=e483]: Rappel la veille
+                    - paragraph [ref=e484]: Rappel envoyé la veille du début aux porteurs d’un billet valable de l’événement en ligne.
+                    - paragraph [ref=e485]:
+                      - text: "Par défaut : Activé · Modifié le"
+                      - time [ref=e486]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e487]:
+                    - generic [ref=e488]: Activé
+                    - button "Modifier Rappel la veille" [ref=e489] [cursor=pointer]:
+                      - generic [ref=e494]: Modifier
+              - listitem [ref=e495]:
+                - generic [ref=e496]:
+                  - generic [ref=e497]:
+                    - paragraph [ref=e498]: Heure du rappel de la veille
+                    - paragraph [ref=e499]: Heure de Dakar à laquelle part le rappel de la veille. De 6 à 20.
+                    - paragraph [ref=e500]:
+                      - text: "Par défaut : 10 h · Modifié le"
+                      - time [ref=e501]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e502]:
+                    - generic [ref=e503]: 10 h
+                    - button "Modifier Heure du rappel de la veille" [ref=e504] [cursor=pointer]:
+                      - generic [ref=e509]: Modifier
+              - listitem [ref=e510]:
+                - generic [ref=e511]:
+                  - generic [ref=e512]:
+                    - paragraph [ref=e513]: Rappel avant le début
+                    - paragraph [ref=e514]: Rappel envoyé quelques heures avant le début, avec le conseil d’ouvrir son billet avant d’arriver.
+                    - paragraph [ref=e515]:
+                      - text: "Par défaut : Activé · Modifié le"
+                      - time [ref=e516]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e517]:
+                    - generic [ref=e518]: Activé
+                    - button "Modifier Rappel avant le début" [ref=e519] [cursor=pointer]:
+                      - generic [ref=e524]: Modifier
+              - listitem [ref=e525]:
+                - generic [ref=e526]:
+                  - generic [ref=e527]:
+                    - paragraph [ref=e528]: Heures avant le début
+                    - paragraph [ref=e529]: Nombre d’heures entre le rappel et le début de l’événement. De 1 à 12.
+                    - paragraph [ref=e530]:
+                      - text: "Par défaut : 3 h · Modifié le"
+                      - time [ref=e531]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e532]:
+                    - generic [ref=e533]: 3 h
+                    - button "Modifier Heures avant le début" [ref=e534] [cursor=pointer]:
+                      - generic [ref=e539]: Modifier
+              - listitem [ref=e540]:
+                - generic [ref=e541]:
+                  - generic [ref=e542]:
+                    - paragraph [ref=e543]: SMS du rappel de la veille
+                    - paragraph [ref=e544]: Envoi du SMS en plus de l’application et des notifications push.
+                    - paragraph [ref=e545]:
+                      - text: "Par défaut : Toujours · Modifié le"
+                      - time [ref=e546]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e547]:
+                    - generic [ref=e548]: Toujours
+                    - button "Modifier SMS du rappel de la veille" [ref=e549] [cursor=pointer]:
+                      - generic [ref=e554]: Modifier
+                - status [ref=e555]:
+                  - generic [ref=e560]:
+                    - paragraph [ref=e561]: À vérifier
+                    - generic [ref=e562]: Un SMS facturé par détenteur et par événement.
+              - listitem [ref=e563]:
+                - generic [ref=e564]:
+                  - generic [ref=e565]:
+                    - paragraph [ref=e566]: SMS du rappel avant le début
+                    - paragraph [ref=e567]: Envoi du SMS en plus de l’application et des notifications push.
+                    - paragraph [ref=e568]:
+                      - text: "Par défaut : Seulement sans notification push · Modifié le"
+                      - time [ref=e569]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e570]:
+                    - generic [ref=e571]: Seulement sans notification push
+                    - button "Modifier SMS du rappel avant le début" [ref=e572] [cursor=pointer]:
+                      - generic [ref=e577]: Modifier
+              - listitem [ref=e578]:
+                - generic [ref=e579]:
+                  - generic [ref=e580]:
+                    - paragraph [ref=e581]: Début de la plage sans SMS
+                    - paragraph [ref=e582]: "Heure de Dakar à partir de laquelle les SMS et les notifications push non urgents (rappels, ventes, résumés, remerciements, décisions sans délai) ne partent plus : ils sont reportés à la fin de la plage et envoyés s’ils sont encore utiles (un rappel n’est jamais envoyé à moins de 30 minutes du début). Les messages urgents (achat, billet, annulation, remboursement, sécurité du compte) partent tout de suite. Les SMS aux administrateurs suivent la même plage. Par défaut 1 h. De 0 à 23."
+                    - paragraph [ref=e583]:
+                      - text: "Par défaut : 22 h · Modifié le"
+                      - time [ref=e584]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e585]:
+                    - generic [ref=e586]: 1 h
+                    - button "Modifier Début de la plage sans SMS" [ref=e587] [cursor=pointer]:
+                      - generic [ref=e592]: Modifier
+              - listitem [ref=e593]:
+                - generic [ref=e594]:
+                  - generic [ref=e595]:
+                    - paragraph [ref=e596]: Fin de la plage sans SMS
+                    - paragraph [ref=e597]: "Heure de Dakar de fin de la plage de nuit : les messages reportés partent à cette heure. Par défaut 7 h. Un début égal à la fin supprime la plage. De 0 à 23."
+                    - paragraph [ref=e598]:
+                      - text: "Par défaut : 8 h · Modifié le"
+                      - time [ref=e599]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e600]:
+                    - generic [ref=e601]: 7 h
+                    - button "Modifier Fin de la plage sans SMS" [ref=e602] [cursor=pointer]:
+                      - generic [ref=e607]: Modifier
+              - listitem [ref=e608]:
+                - generic [ref=e609]:
+                  - generic [ref=e610]:
+                    - paragraph [ref=e611]: Plafond quotidien des SMS optionnels
+                    - paragraph [ref=e612]: "Nombre maximal de SMS facultatifs (rappels, ventes groupées, résumés du matin, remerciements) envoyés par jour de Dakar ; au-delà, ils ne partent plus par SMS mais arrivent toujours dans l’application, par notification push et par email. Les SMS reportés la nuit ne comptent que le jour où ils partent. Les SMS indispensables n’ont pas ce plafond ; comme tous les SMS, ils restent limités par numéro et par jour. Les administrateurs sont alertés à 80 %. De 0 à 1 000 000 ; 0 : aucun SMS facultatif."
+                    - paragraph [ref=e613]:
+                      - text: "Par défaut : 700 SMS · Modifié le"
+                      - time [ref=e614]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e615]:
+                    - generic [ref=e616]: 20 000 SMS
+                    - button "Modifier Plafond quotidien des SMS optionnels" [ref=e617] [cursor=pointer]:
+                      - generic [ref=e622]: Modifier
+              - listitem [ref=e623]:
+                - generic [ref=e624]:
+                  - generic [ref=e625]:
+                    - paragraph [ref=e626]: Seuil d’alerte des SMS indispensables du jour
+                    - paragraph [ref=e627]: "Nombre de SMS indispensables envoyés dans la journée de Dakar à partir duquel les administrateurs sont alertés, une fois par jour. Ces SMS n’ont pas de plafond global : chaque numéro en reçoit un nombre limité par jour, et les numéros saisis à la main (invitations, transferts) sont aussi limités par compte qui les déclenche. Le seuil sert à repérer un volume anormal. De 1 à 1 000 000."
+                    - paragraph [ref=e628]:
+                      - text: "Par défaut : 2 000 SMS · Modifié le"
+                      - time [ref=e629]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e630]:
+                    - generic [ref=e631]: 2 000 SMS
+                    - button "Modifier Seuil d’alerte des SMS indispensables du jour" [ref=e632] [cursor=pointer]:
+                      - generic [ref=e637]: Modifier
+              - listitem [ref=e638]:
+                - generic [ref=e639]:
+                  - generic [ref=e640]:
+                    - paragraph [ref=e641]: SMS des rappels pour les billets gratuits
+                    - paragraph [ref=e642]: Pour un porteur qui ne détient que des billets gratuits ou des invitations de l’événement. Les rappels arrivent toujours dans l’application et en notification push.
+                    - paragraph [ref=e643]:
+                      - text: "Par défaut : Jamais · Modifié le"
+                      - time [ref=e644]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e645]:
+                    - generic [ref=e646]: Jamais
+                    - button "Modifier SMS des rappels pour les billets gratuits" [ref=e647] [cursor=pointer]:
+                      - generic [ref=e652]: Modifier
+          - region [ref=e653]:
+            - generic [ref=e654]:
+              - heading "Salles de fête" [level=2] [ref=e655]
+              - paragraph [ref=e660]: Frais, acompte, délais de paiement, règles d’annulation et validation des salles.
+            - list [ref=e661]:
+              - listitem [ref=e662]:
+                - generic [ref=e663]:
+                  - generic [ref=e664]:
+                    - paragraph [ref=e665]: Frais de service des salles
+                    - paragraph [ref=e666]: Payés par le client en plus du prix de la salle, arrondis au franc CFA supérieur. De 0 à 50 %.
+                    - paragraph [ref=e667]:
+                      - text: "Par défaut : 5 % · Modifié le"
+                      - time [ref=e668]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e669]:
+                    - generic [ref=e670]: 5 %
+                    - button "Modifier Frais de service des salles" [ref=e671] [cursor=pointer]:
+                      - generic [ref=e676]: Modifier
+              - listitem [ref=e677]:
+                - generic [ref=e678]:
+                  - generic [ref=e679]:
+                    - paragraph [ref=e680]: Commission sur le prix des salles
+                    - paragraph [ref=e681]: Part du prix de la salle gardée par Event Village. 0 % au lancement. De 0 à 50 %.
+                    - paragraph [ref=e682]:
+                      - text: "Par défaut : 0 % · Modifié le"
+                      - time [ref=e683]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e684]:
+                    - generic [ref=e685]: 0 %
+                    - button "Modifier Commission sur le prix des salles" [ref=e686] [cursor=pointer]:
+                      - generic [ref=e691]: Modifier
+              - listitem [ref=e692]:
+                - generic [ref=e693]:
+                  - generic [ref=e694]:
+                    - paragraph [ref=e695]: Acompte par défaut
+                    - paragraph [ref=e696]: Part du prix de la salle payée à la réservation quand la salle n’a pas choisi son acompte. Entier de 1 à 100.
+                    - paragraph [ref=e697]:
+                      - text: "Par défaut : 30 % · Modifié le"
+                      - time [ref=e698]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e699]:
+                    - generic [ref=e700]: 30 %
+                    - button "Modifier Acompte par défaut" [ref=e701] [cursor=pointer]:
+                      - generic [ref=e706]: Modifier
+              - listitem [ref=e707]:
+                - generic [ref=e708]:
+                  - generic [ref=e709]:
+                    - paragraph [ref=e710]: Solde à payer au plus tard avant la date
+                    - paragraph [ref=e711]: Nombre de jours avant la date de la réservation. Plus proche de la date, la réservation se paie en une fois. Entier de 1 à 60.
+                    - paragraph [ref=e712]:
+                      - text: "Par défaut : 7 jours · Modifié le"
+                      - time [ref=e713]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e714]:
+                    - generic [ref=e715]: 7 jours
+                    - button "Modifier Solde à payer au plus tard avant la date" [ref=e716] [cursor=pointer]:
+                      - generic [ref=e721]: Modifier
+              - listitem [ref=e722]:
+                - generic [ref=e723]:
+                  - generic [ref=e724]:
+                    - paragraph [ref=e725]: Paiement en une fois si le solde serait dû dans moins de
+                    - paragraph [ref=e726]: "Quand l’échéance du solde tombe dans moins de ce nombre d’heures, le client paie tout en une fois : il a toujours au moins ce temps pour payer le solde après l’acompte. Entier de 1 à 168."
+                    - paragraph [ref=e727]:
+                      - text: "Par défaut : 24 h · Modifié le"
+                      - time [ref=e728]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e729]:
+                    - generic [ref=e730]: 24 h
+                    - button "Modifier Paiement en une fois si le solde serait dû dans moins de" [ref=e731] [cursor=pointer]:
+                      - generic [ref=e736]: Modifier
+              - listitem [ref=e737]:
+                - generic [ref=e738]:
+                  - generic [ref=e739]:
+                    - paragraph [ref=e740]: Durée de garde d’une réservation non payée
+                    - paragraph [ref=e741]: Temps pendant lequel la date est tenue pour le client qui paie. Ensuite, elle est rendue. Entier de 5 à 60.
+                    - paragraph [ref=e742]:
+                      - text: "Par défaut : 15 min · Modifié le"
+                      - time [ref=e743]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e744]:
+                    - generic [ref=e745]: 15 min
+                    - button "Modifier Durée de garde d’une réservation non payée" [ref=e746] [cursor=pointer]:
+                      - generic [ref=e751]: Modifier
+              - listitem [ref=e752]:
+                - generic [ref=e753]:
+                  - generic [ref=e754]:
+                    - paragraph [ref=e755]: Réservations en attente de paiement au plus par client
+                    - paragraph [ref=e756]: Au-delà, le client doit payer une réservation ou attendre qu’elle se libère avant d’en faire une autre. Entier de 1 à 10.
+                    - paragraph [ref=e757]:
+                      - text: "Par défaut : 3 réservations · Modifié le"
+                      - time [ref=e758]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e759]:
+                    - generic [ref=e760]: 3 réservations
+                    - button "Modifier Réservations en attente de paiement au plus par client" [ref=e761] [cursor=pointer]:
+                      - generic [ref=e766]: Modifier
+              - listitem [ref=e767]:
+                - generic [ref=e768]:
+                  - generic [ref=e769]:
+                    - paragraph [ref=e770]: Validation des salles
+                    - paragraph [ref=e771]: "Activé : une nouvelle salle n’est visible qu’après validation par l’administration."
+                    - paragraph [ref=e772]:
+                      - text: "Par défaut : Activé · Modifié le"
+                      - time [ref=e773]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e774]:
+                    - generic [ref=e775]: Activé
+                    - button "Modifier Validation des salles" [ref=e776] [cursor=pointer]:
+                      - generic [ref=e781]: Modifier
+              - listitem [ref=e782]:
+                - generic [ref=e783]:
+                  - generic [ref=e784]:
+                    - paragraph [ref=e785]: Part remboursée dans la tranche intermédiaire
+                    - paragraph [ref=e786]: Part de ce que le client a payé qui lui est rendue entre les deux seuils d’une règle d’annulation. Entier de 1 à 99.
+                    - paragraph [ref=e787]:
+                      - text: "Par défaut : 50 % · Modifié le"
+                      - time [ref=e788]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e789]:
+                    - generic [ref=e790]: 50 %
+                    - button "Modifier Part remboursée dans la tranche intermédiaire" [ref=e791] [cursor=pointer]:
+                      - generic [ref=e796]: Modifier
+              - listitem [ref=e797]:
+                - generic [ref=e798]:
+                  - generic [ref=e799]:
+                    - paragraph [ref=e800]: "Règle souple : remboursement total jusqu’à"
+                    - paragraph [ref=e801]: Jours avant la date. Plus tard, le client récupère la part intermédiaire.
+                    - paragraph [ref=e802]:
+                      - text: "Par défaut : 7 jours · Modifié le"
+                      - time [ref=e803]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e804]:
+                    - generic [ref=e805]: 7 jours
+                    - 'button "Modifier Règle souple : remboursement total jusqu’à" [ref=e806] [cursor=pointer]':
+                      - generic [ref=e811]: Modifier
+              - listitem [ref=e812]:
+                - generic [ref=e813]:
+                  - generic [ref=e814]:
+                    - paragraph [ref=e815]: "Règle modérée : remboursement total jusqu’à"
+                    - paragraph [ref=e816]: Jours avant la date.
+                    - paragraph [ref=e817]:
+                      - text: "Par défaut : 30 jours · Modifié le"
+                      - time [ref=e818]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e819]:
+                    - generic [ref=e820]: 30 jours
+                    - 'button "Modifier Règle modérée : remboursement total jusqu’à" [ref=e821] [cursor=pointer]':
+                      - generic [ref=e826]: Modifier
+              - listitem [ref=e827]:
+                - generic [ref=e828]:
+                  - generic [ref=e829]:
+                    - paragraph [ref=e830]: "Règle modérée : remboursement partiel jusqu’à"
+                    - paragraph [ref=e831]: Jours avant la date. Plus tard, rien n’est remboursé.
+                    - paragraph [ref=e832]:
+                      - text: "Par défaut : 7 jours · Modifié le"
+                      - time [ref=e833]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e834]:
+                    - generic [ref=e835]: 7 jours
+                    - 'button "Modifier Règle modérée : remboursement partiel jusqu’à" [ref=e836] [cursor=pointer]':
+                      - generic [ref=e841]: Modifier
+              - listitem [ref=e842]:
+                - generic [ref=e843]:
+                  - generic [ref=e844]:
+                    - paragraph [ref=e845]: "Règle stricte : remboursement partiel jusqu’à"
+                    - paragraph [ref=e846]: Jours avant la date. Plus tard, rien n’est remboursé.
+                    - paragraph [ref=e847]:
+                      - text: "Par défaut : 30 jours · Modifié le"
+                      - time [ref=e848]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e849]:
+                    - generic [ref=e850]: 30 jours
+                    - 'button "Modifier Règle stricte : remboursement partiel jusqu’à" [ref=e851] [cursor=pointer]':
+                      - generic [ref=e856]: Modifier
+          - region [ref=e857]:
+            - generic [ref=e858]:
+              - heading "Restaurants et tables" [level=2] [ref=e859]
+              - paragraph [ref=e865]: Frais, durée d’une réservation, délais d’attente et de réponse, absence, annulation et validation des établissements.
+            - list [ref=e866]:
+              - listitem [ref=e867]:
+                - generic [ref=e868]:
+                  - generic [ref=e869]:
+                    - paragraph [ref=e870]: Frais de service des tables
+                    - paragraph [ref=e871]: Payés par le client en plus de l’acompte, arrondis au franc CFA supérieur. De 0 à 50 %.
+                    - paragraph [ref=e872]:
+                      - text: "Par défaut : 5 % · Modifié le"
+                      - time [ref=e873]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e874]:
+                    - generic [ref=e875]: 5 %
+                    - button "Modifier Frais de service des tables" [ref=e876] [cursor=pointer]:
+                      - generic [ref=e881]: Modifier
+              - listitem [ref=e882]:
+                - generic [ref=e883]:
+                  - generic [ref=e884]:
+                    - paragraph [ref=e885]: Commission sur l’acompte des tables
+                    - paragraph [ref=e886]: Part de l’acompte gardée par Event Village. 0 % au lancement. De 0 à 50 %.
+                    - paragraph [ref=e887]:
+                      - text: "Par défaut : 0 % · Modifié le"
+                      - time [ref=e888]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e889]:
+                    - generic [ref=e890]: 0 %
+                    - button "Modifier Commission sur l’acompte des tables" [ref=e891] [cursor=pointer]:
+                      - generic [ref=e896]: Modifier
+              - listitem [ref=e897]:
+                - generic [ref=e898]:
+                  - generic [ref=e899]:
+                    - paragraph [ref=e900]: Validation des établissements
+                    - paragraph [ref=e901]: "Activé : un nouveau restaurant, bar ou espace n’est visible qu’après validation par l’administration."
+                    - paragraph [ref=e902]:
+                      - text: "Par défaut : Activé · Modifié le"
+                      - time [ref=e903]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e904]:
+                    - generic [ref=e905]: Activé
+                    - button "Modifier Validation des établissements" [ref=e906] [cursor=pointer]:
+                      - generic [ref=e911]: Modifier
+              - listitem [ref=e912]:
+                - generic [ref=e913]:
+                  - generic [ref=e914]:
+                    - paragraph [ref=e915]: Durée d’une réservation de table par défaut
+                    - paragraph [ref=e916]: Temps pendant lequel la table est réservée au client. Chaque établissement peut choisir la sienne. De 30 à 360, par quart d’heure.
+                    - paragraph [ref=e917]:
+                      - text: "Par défaut : 120 min · Modifié le"
+                      - time [ref=e918]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e919]:
+                    - generic [ref=e920]: 120 min
+                    - button "Modifier Durée d’une réservation de table par défaut" [ref=e921] [cursor=pointer]:
+                      - generic [ref=e926]: Modifier
+              - listitem [ref=e927]:
+                - generic [ref=e928]:
+                  - generic [ref=e929]:
+                    - paragraph [ref=e930]: Durée de garde d’une table non payée
+                    - paragraph [ref=e931]: Temps pendant lequel la table est tenue pour le client qui paie l’acompte. Ensuite, elle est rendue. Entier de 5 à 60.
+                    - paragraph [ref=e932]:
+                      - text: "Par défaut : 15 min · Modifié le"
+                      - time [ref=e933]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e934]:
+                    - generic [ref=e935]: 15 min
+                    - button "Modifier Durée de garde d’une table non payée" [ref=e936] [cursor=pointer]:
+                      - generic [ref=e941]: Modifier
+              - listitem [ref=e942]:
+                - generic [ref=e943]:
+                  - generic [ref=e944]:
+                    - paragraph [ref=e945]: Délai de réponse d’un établissement
+                    - paragraph [ref=e946]: "Pour un établissement qui accepte les demandes lui-même : sans réponse dans ce délai, la demande est annulée et l’acompte rendu. Entier de 15 à 1440."
+                    - paragraph [ref=e947]:
+                      - text: "Par défaut : 120 min · Modifié le"
+                      - time [ref=e948]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e949]:
+                    - generic [ref=e950]: 120 min
+                    - button "Modifier Délai de réponse d’un établissement" [ref=e951] [cursor=pointer]:
+                      - generic [ref=e956]: Modifier
+              - listitem [ref=e957]:
+                - generic [ref=e958]:
+                  - generic [ref=e959]:
+                    - paragraph [ref=e960]: "Client absent : table libérée après"
+                    - paragraph [ref=e961]: Minutes après l’heure de la réservation. Le client est alors marqué absent et l’acompte n’est pas rendu. Entier de 5 à 180.
+                    - paragraph [ref=e962]:
+                      - text: "Par défaut : 30 min · Modifié le"
+                      - time [ref=e963]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e964]:
+                    - generic [ref=e965]: 30 min
+                    - 'button "Modifier Client absent : table libérée après" [ref=e966] [cursor=pointer]':
+                      - generic [ref=e971]: Modifier
+              - listitem [ref=e972]:
+                - generic [ref=e973]:
+                  - generic [ref=e974]:
+                    - paragraph [ref=e975]: Acompte rendu si le client annule au moins
+                    - paragraph [ref=e976]: Heures avant l’heure de la réservation. Plus tard, l’acompte n’est pas rendu. Entier de 0 à 72.
+                    - paragraph [ref=e977]:
+                      - text: "Par défaut : 2 h · Modifié le"
+                      - time [ref=e978]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e979]:
+                    - generic [ref=e980]: 2 h
+                    - button "Modifier Acompte rendu si le client annule au moins" [ref=e981] [cursor=pointer]:
+                      - generic [ref=e986]: Modifier
+              - listitem [ref=e987]:
+                - generic [ref=e988]:
+                  - generic [ref=e989]:
+                    - paragraph [ref=e990]: Réservations non payées au plus par client
+                    - paragraph [ref=e991]: "Réservations à venir sans acompte payé qu’un client peut tenir en même temps : attentes de paiement, demandes en attente de réponse et réservations gratuites confirmées. Une seule table par client et par créneau dans un établissement. Entier de 1 à 10."
+                    - paragraph [ref=e992]:
+                      - text: "Par défaut : 3 réservations · Modifié le"
+                      - time [ref=e993]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e994]:
+                    - generic [ref=e995]: 3 réservations
+                    - button "Modifier Réservations non payées au plus par client" [ref=e996] [cursor=pointer]:
+                      - generic [ref=e1001]: Modifier
+              - listitem [ref=e1002]:
+                - generic [ref=e1003]:
+                  - generic [ref=e1004]:
+                    - paragraph [ref=e1005]: Rappel au client avant l’heure
+                    - paragraph [ref=e1006]: Heures avant l’heure de la réservation. Entier de 1 à 24.
+                    - paragraph [ref=e1007]:
+                      - text: "Par défaut : 3 h · Modifié le"
+                      - time [ref=e1008]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e1009]:
+                    - generic [ref=e1010]: 2 h
+                    - button "Modifier Rappel au client avant l’heure" [ref=e1011] [cursor=pointer]:
+                      - generic [ref=e1016]: Modifier
+          - region [ref=e1017]:
+            - generic [ref=e1018]:
+              - heading "Tables des événements" [level=2] [ref=e1019]
+              - paragraph [ref=e1025]: Tables vendues par les organisatrices sur la fiche de leurs événements (une table = un lot de billets).
+            - list [ref=e1026]:
+              - listitem [ref=e1027]:
+                - generic [ref=e1028]:
+                  - generic [ref=e1029]:
+                    - paragraph [ref=e1030]: Tables au plus par compte et par événement
+                    - paragraph [ref=e1031]: Au-delà, un même compte ne peut plus réserver de table pour cet événement. Entier de 1 à 10.
+                    - paragraph [ref=e1032]:
+                      - text: "Par défaut : 2 tables · Modifié le"
+                      - time [ref=e1033]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e1034]:
+                    - generic [ref=e1035]: 2 tables
+                    - button "Modifier Tables au plus par compte et par événement" [ref=e1036] [cursor=pointer]:
+                      - generic [ref=e1041]: Modifier
+          - region [ref=e1042]:
+            - generic [ref=e1043]:
+              - heading "Commandes" [level=2] [ref=e1044]
+              - paragraph [ref=e1048]: Frais, acompte, délais de paiement et de réponse, retrait, code de remise et masquage des coordonnées du client.
+            - list [ref=e1049]:
+              - listitem [ref=e1050]:
+                - generic [ref=e1051]:
+                  - generic [ref=e1052]:
+                    - paragraph [ref=e1053]: Frais de service des commandes
+                    - paragraph [ref=e1054]: Payés par le client sur ce qu’il paie en ligne, arrondis au franc CFA supérieur. De 0 à 50 %.
+                    - paragraph [ref=e1055]:
+                      - text: "Par défaut : 5 % · Modifié le"
+                      - time [ref=e1056]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e1057]:
+                    - generic [ref=e1058]: 5 %
+                    - button "Modifier Frais de service des commandes" [ref=e1059] [cursor=pointer]:
+                      - generic [ref=e1064]: Modifier
+              - listitem [ref=e1065]:
+                - generic [ref=e1066]:
+                  - generic [ref=e1067]:
+                    - paragraph [ref=e1068]: Commission sur les commandes
+                    - paragraph [ref=e1069]: Part du prix gardée par Event Village. 0 % au lancement. De 0 à 50 %.
+                    - paragraph [ref=e1070]:
+                      - text: "Par défaut : 0 % · Modifié le"
+                      - time [ref=e1071]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e1072]:
+                    - generic [ref=e1073]: 0 %
+                    - button "Modifier Commission sur les commandes" [ref=e1074] [cursor=pointer]:
+                      - generic [ref=e1079]: Modifier
+              - listitem [ref=e1080]:
+                - generic [ref=e1081]:
+                  - generic [ref=e1082]:
+                    - paragraph [ref=e1083]: Acompte par défaut d’une commande
+                    - paragraph [ref=e1084]: Part de la commande payée d’avance quand la partenaire accepte l’acompte. Chaque établissement peut choisir la sienne. Entier de 10 à 90.
+                    - paragraph [ref=e1085]:
+                      - text: "Par défaut : 30 % · Modifié le"
+                      - time [ref=e1086]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e1087]:
+                    - generic [ref=e1088]: 30 %
+                    - button "Modifier Acompte par défaut d’une commande" [ref=e1089] [cursor=pointer]:
+                      - generic [ref=e1094]: Modifier
+              - listitem [ref=e1095]:
+                - generic [ref=e1096]:
+                  - generic [ref=e1097]:
+                    - paragraph [ref=e1098]: Durée de garde d’une commande non payée
+                    - paragraph [ref=e1099]: Temps pendant lequel les produits sont tenus pour le client qui paie. Ensuite, la commande est close. Entier de 5 à 60.
+                    - paragraph [ref=e1100]:
+                      - text: "Par défaut : 15 min · Modifié le"
+                      - time [ref=e1101]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e1102]:
+                    - generic [ref=e1103]: 15 min
+                    - button "Modifier Durée de garde d’une commande non payée" [ref=e1104] [cursor=pointer]:
+                      - generic [ref=e1109]: Modifier
+              - listitem [ref=e1110]:
+                - generic [ref=e1111]:
+                  - generic [ref=e1112]:
+                    - paragraph [ref=e1113]: Délai de réponse de la partenaire à une commande
+                    - paragraph [ref=e1114]: Sans réponse dans ce délai, la commande est annulée et le client remboursé. Entier de 5 à 120.
+                    - paragraph [ref=e1115]:
+                      - text: "Par défaut : 15 min · Modifié le"
+                      - time [ref=e1116]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e1117]:
+                    - generic [ref=e1118]: 15 min
+                    - button "Modifier Délai de réponse de la partenaire à une commande" [ref=e1119] [cursor=pointer]:
+                      - generic [ref=e1124]: Modifier
+              - listitem [ref=e1125]:
+                - generic [ref=e1126]:
+                  - generic [ref=e1127]:
+                    - paragraph [ref=e1128]: Commandes non payées au plus par client
+                    - paragraph [ref=e1129]: Au-delà, le client doit payer une commande ou attendre qu’elle se libère. Entier de 1 à 10.
+                    - paragraph [ref=e1130]:
+                      - text: "Par défaut : 3 commandes · Modifié le"
+                      - time [ref=e1131]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e1132]:
+                    - generic [ref=e1133]: 3 commandes
+                    - button "Modifier Commandes non payées au plus par client" [ref=e1134] [cursor=pointer]:
+                      - generic [ref=e1139]: Modifier
+              - listitem [ref=e1140]:
+                - generic [ref=e1141]:
+                  - generic [ref=e1142]:
+                    - paragraph [ref=e1143]: Portions d’un plat du jour tenues sans paiement
+                    - paragraph [ref=e1144]: Par client et par plat, toutes ses commandes non payées comprises. Au-delà, il doit payer ou attendre. Entier de 1 à 99.
+                    - paragraph [ref=e1145]:
+                      - text: "Par défaut : 10 portions · Modifié le"
+                      - time [ref=e1146]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e1147]:
+                    - generic [ref=e1148]: 10 portions
+                    - button "Modifier Portions d’un plat du jour tenues sans paiement" [ref=e1149] [cursor=pointer]:
+                      - generic [ref=e1154]: Modifier
+              - listitem [ref=e1155]:
+                - generic [ref=e1156]:
+                  - generic [ref=e1157]:
+                    - paragraph [ref=e1158]: Invitations de livreurs par jour
+                    - paragraph [ref=e1159]: Par partenaire, à l’heure de Dakar. Au-delà, elle doit attendre le lendemain. Entier de 1 à 50.
+                    - paragraph [ref=e1160]:
+                      - text: "Par défaut : 10 invitations · Modifié le"
+                      - time [ref=e1161]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e1162]:
+                    - generic [ref=e1163]: 10 invitations
+                    - button "Modifier Invitations de livreurs par jour" [ref=e1164] [cursor=pointer]:
+                      - generic [ref=e1169]: Modifier
+              - listitem [ref=e1170]:
+                - generic [ref=e1171]:
+                  - generic [ref=e1172]:
+                    - paragraph [ref=e1173]: Commande prête non retirée close après l’heure prévue
+                    - paragraph [ref=e1174]: Heures après l’heure prévue. La commande est alors close sans remboursement. Entier de 2 à 168.
+                    - paragraph [ref=e1175]:
+                      - text: "Par défaut : 24 h · Modifié le"
+                      - time [ref=e1176]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e1177]:
+                    - generic [ref=e1178]: 24 h
+                    - button "Modifier Commande prête non retirée close après l’heure prévue" [ref=e1179] [cursor=pointer]:
+                      - generic [ref=e1184]: Modifier
+              - listitem [ref=e1185]:
+                - generic [ref=e1186]:
+                  - generic [ref=e1187]:
+                    - paragraph [ref=e1188]: Client prévenu avant la clôture d’une commande non retirée
+                    - paragraph [ref=e1189]: Heures avant la clôture. Entier de 1 à 24.
+                    - paragraph [ref=e1190]:
+                      - text: "Par défaut : 2 h · Modifié le"
+                      - time [ref=e1191]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e1192]:
+                    - generic [ref=e1193]: 2 h
+                    - button "Modifier Client prévenu avant la clôture d’une commande non retirée" [ref=e1194] [cursor=pointer]:
+                      - generic [ref=e1199]: Modifier
+              - listitem [ref=e1200]:
+                - generic [ref=e1201]:
+                  - generic [ref=e1202]:
+                    - paragraph [ref=e1203]: Adresse et téléphone du client masqués après la remise
+                    - paragraph [ref=e1204]: Jours après la remise. Ensuite, ni la partenaire ni le livreur ne les voient. Entier de 1 à 90.
+                    - paragraph [ref=e1205]:
+                      - text: "Par défaut : 7 jours · Modifié le"
+                      - time [ref=e1206]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e1207]:
+                    - generic [ref=e1208]: 7 jours
+                    - button "Modifier Adresse et téléphone du client masqués après la remise" [ref=e1209] [cursor=pointer]:
+                      - generic [ref=e1214]: Modifier
+              - listitem [ref=e1215]:
+                - generic [ref=e1216]:
+                  - generic [ref=e1217]:
+                    - paragraph [ref=e1218]: Essais au plus du code de remise
+                    - paragraph [ref=e1219]: Au-delà, la remise est bloquée et le client doit demander un nouveau code. Entier de 3 à 10.
+                    - paragraph [ref=e1220]:
+                      - text: "Par défaut : 5 essais · Modifié le"
+                      - time [ref=e1221]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e1222]:
+                    - generic [ref=e1223]: 5 essais
+                    - button "Modifier Essais au plus du code de remise" [ref=e1224] [cursor=pointer]:
+                      - generic [ref=e1229]: Modifier
+              - listitem [ref=e1230]:
+                - generic [ref=e1231]:
+                  - generic [ref=e1232]:
+                    - paragraph [ref=e1233]: Nouveaux codes de remise au plus par commande
+                    - paragraph [ref=e1234]: Nombre de fois où le client peut demander un nouveau code. Entier de 1 à 10.
+                    - paragraph [ref=e1235]:
+                      - text: "Par défaut : 3 codes · Modifié le"
+                      - time [ref=e1236]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e1237]:
+                    - generic [ref=e1238]: 3 codes
+                    - button "Modifier Nouveaux codes de remise au plus par commande" [ref=e1239] [cursor=pointer]:
+                      - generic [ref=e1244]: Modifier
+              - listitem [ref=e1245]:
+                - generic [ref=e1246]:
+                  - generic [ref=e1247]:
+                    - paragraph [ref=e1248]: Préparation d’une commande par défaut
+                    - paragraph [ref=e1249]: Sert à calculer l’heure estimée quand l’établissement n’a pas choisi la sienne. Entier de 10 à 240.
+                    - paragraph [ref=e1250]:
+                      - text: "Par défaut : 30 min · Modifié le"
+                      - time [ref=e1251]: mer. 16 déc. 2026 à 14:43
+                  - generic [ref=e1252]:
+                    - generic [ref=e1253]: 30 min
+                    - button "Modifier Préparation d’une commande par défaut" [ref=e1254] [cursor=pointer]:
+                      - generic [ref=e1259]: Modifier
+          - region [ref=e1260]:
+            - generic [ref=e1261]:
+              - heading "Services" [level=2] [ref=e1262]
+              - paragraph [ref=e1266]: Quand un service est désactivé, il n’est ni visible ni utilisable par les clients et les partenaires, et ses pages répondent « page introuvable ». L’activation ou la désactivation demande un motif et se confirme dans la fenêtre suivante.
+            - list [ref=e1267]:
+              - listitem [ref=e1268]:
+                - generic [ref=e1269]:
+                  - generic [ref=e1270]:
+                    - paragraph [ref=e1271]: Salles de fête
+                    - paragraph [ref=e1272]: "Réservation de salles par les clients et gestion des salles par les partenaires. Désactivé : les pages répondent « page introuvable » et les entrées de menu disparaissent."
+                    - paragraph [ref=e1273]:
+                      - text: "Par défaut : Désactivé · Modifié le"
+                      - time [ref=e1274]: mer. 16 déc. 2026 à 15:15
+                  - generic [ref=e1275]:
+                    - generic [ref=e1276]: Désactivé
+                    - button "Modifier Salles de fête" [ref=e1277] [cursor=pointer]:
+                      - generic [ref=e1282]: Modifier
+                - status [ref=e1283]:
+                  - generic [ref=e1288]:
+                    - paragraph [ref=e1289]: Effet du réglage
+                    - generic [ref=e1290]: "Désactivé : le service n’est ni visible ni utilisable par les clients et les partenaires ; ses pages répondent « page introuvable »."
+              - listitem [ref=e1291]:
+                - generic [ref=e1292]:
+                  - generic [ref=e1293]:
+                    - paragraph [ref=e1294]: Réservation de tables
+                    - paragraph [ref=e1295]: "Réservation de tables dans les restaurants et gestion des tables par les partenaires. Désactivé : les pages répondent « page introuvable » et les entrées de menu disparaissent."
+                    - paragraph [ref=e1296]:
+                      - text: "Par défaut : Désactivé · Modifié le"
+                      - time [ref=e1297]: mer. 16 déc. 2026 à 15:15
+                  - generic [ref=e1298]:
+                    - generic [ref=e1299]: Désactivé
+                    - button "Modifier Réservation de tables" [ref=e1300] [cursor=pointer]:
+                      - generic [ref=e1305]: Modifier
+                - status [ref=e1306]:
+                  - generic [ref=e1311]:
+                    - paragraph [ref=e1312]: Effet du réglage
+                    - generic [ref=e1313]: "Désactivé : le service n’est ni visible ni utilisable par les clients et les partenaires ; ses pages répondent « page introuvable »."
+              - listitem [ref=e1314]:
+                - generic [ref=e1315]:
+                  - generic [ref=e1316]:
+                    - paragraph [ref=e1317]: Tables des événements
+                    - paragraph [ref=e1318]: "Vente de tables (par exemple une table de 6 places) sur la fiche d’un événement, à côté des billets. Désactivé : aucune table n’est proposée ni modifiable ; les tables déjà vendues restent valables à l’entrée."
+                    - paragraph [ref=e1319]:
+                      - text: "Par défaut : Désactivé · Modifié le"
+                      - time [ref=e1320]: mer. 16 déc. 2026 à 14:52
+                  - generic [ref=e1321]:
+                    - generic [ref=e1322]: Désactivé
+                    - button "Modifier Tables des événements" [ref=e1323] [cursor=pointer]:
+                      - generic [ref=e1328]: Modifier
+                - status [ref=e1329]:
+                  - generic [ref=e1334]:
+                    - paragraph [ref=e1335]: Effet du réglage
+                    - generic [ref=e1336]: "Désactivé : le service n’est ni visible ni utilisable par les clients et les partenaires ; ses pages répondent « page introuvable »."
+              - listitem [ref=e1337]:
+                - generic [ref=e1338]:
+                  - generic [ref=e1339]:
+                    - paragraph [ref=e1340]: Commandes de repas
+                    - paragraph [ref=e1341]: "Menus, produits et commandes de repas. Désactivé : les pages répondent « page introuvable » et les entrées de menu disparaissent. Les achats de billets ne sont pas concernés."
+                    - paragraph [ref=e1342]:
+                      - text: "Par défaut : Désactivé · Modifié le"
+                      - time [ref=e1343]: mer. 16 déc. 2026 à 14:52
+                  - generic [ref=e1344]:
+                    - generic [ref=e1345]: Désactivé
+                    - button "Modifier Commandes de repas" [ref=e1346] [cursor=pointer]:
+                      - generic [ref=e1351]: Modifier
+                - status [ref=e1352]:
+                  - generic [ref=e1357]:
+                    - paragraph [ref=e1358]: Effet du réglage
+                    - generic [ref=e1359]: "Désactivé : le service n’est ni visible ni utilisable par les clients et les partenaires ; ses pages répondent « page introuvable »."
+          - region [ref=e1360]:
+            - heading "Historique des modifications" [level=2] [ref=e1361]
+            - list [ref=e1366]:
+              - listitem [ref=e1367]:
+                - paragraph [ref=e1368]: Réservation de tables
+                - paragraph [ref=e1369]:
+                  - text: Activé →
+                  - generic [ref=e1370]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1371]:
+                  - time [ref=e1372]: mer. 16 déc. 2026 à 15:15
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1373]:
+                - paragraph [ref=e1374]: Salles de fête
+                - paragraph [ref=e1375]:
+                  - text: Activé →
+                  - generic [ref=e1376]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1377]:
+                  - time [ref=e1378]: mer. 16 déc. 2026 à 15:15
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1379]:
+                - paragraph [ref=e1380]: Réservation de tables
+                - paragraph [ref=e1381]:
+                  - text: Désactivé →
+                  - generic [ref=e1382]: devient
+                  - text: Activé
+                - paragraph [ref=e1383]:
+                  - time [ref=e1384]: mer. 16 déc. 2026 à 15:15
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1385]:
+                - paragraph [ref=e1386]: Salles de fête
+                - paragraph [ref=e1387]:
+                  - text: Désactivé →
+                  - generic [ref=e1388]: devient
+                  - text: Activé
+                - paragraph [ref=e1389]:
+                  - time [ref=e1390]: mer. 16 déc. 2026 à 15:15
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1391]:
+                - paragraph [ref=e1392]: Réservation de tables
+                - paragraph [ref=e1393]:
+                  - text: Activé →
+                  - generic [ref=e1394]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1395]:
+                  - time [ref=e1396]: mer. 16 déc. 2026 à 15:15
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1397]:
+                - paragraph [ref=e1398]: Salles de fête
+                - paragraph [ref=e1399]:
+                  - text: Activé →
+                  - generic [ref=e1400]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1401]:
+                  - time [ref=e1402]: mer. 16 déc. 2026 à 15:15
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1403]:
+                - paragraph [ref=e1404]: Réservation de tables
+                - paragraph [ref=e1405]:
+                  - text: Désactivé →
+                  - generic [ref=e1406]: devient
+                  - text: Activé
+                - paragraph [ref=e1407]:
+                  - time [ref=e1408]: mer. 16 déc. 2026 à 15:15
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1409]:
+                - paragraph [ref=e1410]: Salles de fête
+                - paragraph [ref=e1411]:
+                  - text: Désactivé →
+                  - generic [ref=e1412]: devient
+                  - text: Activé
+                - paragraph [ref=e1413]:
+                  - time [ref=e1414]: mer. 16 déc. 2026 à 15:15
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1415]:
+                - paragraph [ref=e1416]: Réservation de tables
+                - paragraph [ref=e1417]:
+                  - text: Activé →
+                  - generic [ref=e1418]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1419]:
+                  - time [ref=e1420]: mer. 16 déc. 2026 à 15:15
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1421]:
+                - paragraph [ref=e1422]: Salles de fête
+                - paragraph [ref=e1423]:
+                  - text: Activé →
+                  - generic [ref=e1424]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1425]:
+                  - time [ref=e1426]: mer. 16 déc. 2026 à 15:15
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1427]:
+                - paragraph [ref=e1428]: Réservation de tables
+                - paragraph [ref=e1429]:
+                  - text: Désactivé →
+                  - generic [ref=e1430]: devient
+                  - text: Activé
+                - paragraph [ref=e1431]:
+                  - time [ref=e1432]: mer. 16 déc. 2026 à 15:15
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1433]:
+                - paragraph [ref=e1434]: Salles de fête
+                - paragraph [ref=e1435]:
+                  - text: Désactivé →
+                  - generic [ref=e1436]: devient
+                  - text: Activé
+                - paragraph [ref=e1437]:
+                  - time [ref=e1438]: mer. 16 déc. 2026 à 15:15
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1439]:
+                - paragraph [ref=e1440]: Réservation de tables
+                - paragraph [ref=e1441]:
+                  - text: Activé →
+                  - generic [ref=e1442]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1443]:
+                  - time [ref=e1444]: mer. 16 déc. 2026 à 15:15
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1445]:
+                - paragraph [ref=e1446]: Salles de fête
+                - paragraph [ref=e1447]:
+                  - text: Activé →
+                  - generic [ref=e1448]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1449]:
+                  - time [ref=e1450]: mer. 16 déc. 2026 à 15:15
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1451]:
+                - paragraph [ref=e1452]: Réservation de tables
+                - paragraph [ref=e1453]:
+                  - text: Désactivé →
+                  - generic [ref=e1454]: devient
+                  - text: Activé
+                - paragraph [ref=e1455]:
+                  - time [ref=e1456]: mer. 16 déc. 2026 à 15:15
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1457]:
+                - paragraph [ref=e1458]: Salles de fête
+                - paragraph [ref=e1459]:
+                  - text: Désactivé →
+                  - generic [ref=e1460]: devient
+                  - text: Activé
+                - paragraph [ref=e1461]:
+                  - time [ref=e1462]: mer. 16 déc. 2026 à 15:15
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1463]:
+                - paragraph [ref=e1464]: Réservation de tables
+                - paragraph [ref=e1465]:
+                  - text: Activé →
+                  - generic [ref=e1466]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1467]:
+                  - time [ref=e1468]: mer. 16 déc. 2026 à 15:15
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1469]:
+                - paragraph [ref=e1470]: Salles de fête
+                - paragraph [ref=e1471]:
+                  - text: Activé →
+                  - generic [ref=e1472]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1473]:
+                  - time [ref=e1474]: mer. 16 déc. 2026 à 15:15
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1475]:
+                - paragraph [ref=e1476]: Réservation de tables
+                - paragraph [ref=e1477]:
+                  - text: Désactivé →
+                  - generic [ref=e1478]: devient
+                  - text: Activé
+                - paragraph [ref=e1479]:
+                  - time [ref=e1480]: mer. 16 déc. 2026 à 15:14
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1481]:
+                - paragraph [ref=e1482]: Salles de fête
+                - paragraph [ref=e1483]:
+                  - text: Désactivé →
+                  - generic [ref=e1484]: devient
+                  - text: Activé
+                - paragraph [ref=e1485]:
+                  - time [ref=e1486]: mer. 16 déc. 2026 à 15:14
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1487]:
+                - paragraph [ref=e1488]: Réservation de tables
+                - paragraph [ref=e1489]:
+                  - text: Activé →
+                  - generic [ref=e1490]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1491]:
+                  - time [ref=e1492]: mer. 16 déc. 2026 à 15:12
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1493]:
+                - paragraph [ref=e1494]: Salles de fête
+                - paragraph [ref=e1495]:
+                  - text: Activé →
+                  - generic [ref=e1496]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1497]:
+                  - time [ref=e1498]: mer. 16 déc. 2026 à 15:12
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1499]:
+                - paragraph [ref=e1500]: Réservation de tables
+                - paragraph [ref=e1501]:
+                  - text: Désactivé →
+                  - generic [ref=e1502]: devient
+                  - text: Activé
+                - paragraph [ref=e1503]:
+                  - time [ref=e1504]: mer. 16 déc. 2026 à 15:12
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1505]:
+                - paragraph [ref=e1506]: Salles de fête
+                - paragraph [ref=e1507]:
+                  - text: Désactivé →
+                  - generic [ref=e1508]: devient
+                  - text: Activé
+                - paragraph [ref=e1509]:
+                  - time [ref=e1510]: mer. 16 déc. 2026 à 15:12
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1511]:
+                - paragraph [ref=e1512]: Réservation de tables
+                - paragraph [ref=e1513]:
+                  - text: Activé →
+                  - generic [ref=e1514]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1515]:
+                  - time [ref=e1516]: mer. 16 déc. 2026 à 15:12
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1517]:
+                - paragraph [ref=e1518]: Salles de fête
+                - paragraph [ref=e1519]:
+                  - text: Activé →
+                  - generic [ref=e1520]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1521]:
+                  - time [ref=e1522]: mer. 16 déc. 2026 à 15:12
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1523]:
+                - paragraph [ref=e1524]: Réservation de tables
+                - paragraph [ref=e1525]:
+                  - text: Désactivé →
+                  - generic [ref=e1526]: devient
+                  - text: Activé
+                - paragraph [ref=e1527]:
+                  - time [ref=e1528]: mer. 16 déc. 2026 à 15:12
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1529]:
+                - paragraph [ref=e1530]: Salles de fête
+                - paragraph [ref=e1531]:
+                  - text: Désactivé →
+                  - generic [ref=e1532]: devient
+                  - text: Activé
+                - paragraph [ref=e1533]:
+                  - time [ref=e1534]: mer. 16 déc. 2026 à 15:12
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1535]:
+                - paragraph [ref=e1536]: Réservation de tables
+                - paragraph [ref=e1537]:
+                  - text: Activé →
+                  - generic [ref=e1538]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1539]:
+                  - time [ref=e1540]: mer. 16 déc. 2026 à 15:08
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1541]:
+                - paragraph [ref=e1542]: Salles de fête
+                - paragraph [ref=e1543]:
+                  - text: Activé →
+                  - generic [ref=e1544]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1545]:
+                  - time [ref=e1546]: mer. 16 déc. 2026 à 15:08
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1547]:
+                - paragraph [ref=e1548]: Réservation de tables
+                - paragraph [ref=e1549]:
+                  - text: Désactivé →
+                  - generic [ref=e1550]: devient
+                  - text: Activé
+                - paragraph [ref=e1551]:
+                  - time [ref=e1552]: mer. 16 déc. 2026 à 15:08
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1553]:
+                - paragraph [ref=e1554]: Salles de fête
+                - paragraph [ref=e1555]:
+                  - text: Désactivé →
+                  - generic [ref=e1556]: devient
+                  - text: Activé
+                - paragraph [ref=e1557]:
+                  - time [ref=e1558]: mer. 16 déc. 2026 à 15:08
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1559]:
+                - paragraph [ref=e1560]: Réservation de tables
+                - paragraph [ref=e1561]:
+                  - text: Activé →
+                  - generic [ref=e1562]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1563]:
+                  - time [ref=e1564]: mer. 16 déc. 2026 à 15:06
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1565]:
+                - paragraph [ref=e1566]: Salles de fête
+                - paragraph [ref=e1567]:
+                  - text: Activé →
+                  - generic [ref=e1568]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1569]:
+                  - time [ref=e1570]: mer. 16 déc. 2026 à 15:06
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1571]:
+                - paragraph [ref=e1572]: Réservation de tables
+                - paragraph [ref=e1573]:
+                  - text: Désactivé →
+                  - generic [ref=e1574]: devient
+                  - text: Activé
+                - paragraph [ref=e1575]:
+                  - time [ref=e1576]: mer. 16 déc. 2026 à 15:06
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1577]:
+                - paragraph [ref=e1578]: Salles de fête
+                - paragraph [ref=e1579]:
+                  - text: Désactivé →
+                  - generic [ref=e1580]: devient
+                  - text: Activé
+                - paragraph [ref=e1581]:
+                  - time [ref=e1582]: mer. 16 déc. 2026 à 15:06
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1583]:
+                - paragraph [ref=e1584]: Réservation de tables
+                - paragraph [ref=e1585]:
+                  - text: Activé →
+                  - generic [ref=e1586]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1587]:
+                  - time [ref=e1588]: mer. 16 déc. 2026 à 15:06
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1589]:
+                - paragraph [ref=e1590]: Salles de fête
+                - paragraph [ref=e1591]:
+                  - text: Activé →
+                  - generic [ref=e1592]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1593]:
+                  - time [ref=e1594]: mer. 16 déc. 2026 à 15:06
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1595]:
+                - paragraph [ref=e1596]: Réservation de tables
+                - paragraph [ref=e1597]:
+                  - text: Désactivé →
+                  - generic [ref=e1598]: devient
+                  - text: Activé
+                - paragraph [ref=e1599]:
+                  - time [ref=e1600]: mer. 16 déc. 2026 à 15:06
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1601]:
+                - paragraph [ref=e1602]: Salles de fête
+                - paragraph [ref=e1603]:
+                  - text: Désactivé →
+                  - generic [ref=e1604]: devient
+                  - text: Activé
+                - paragraph [ref=e1605]:
+                  - time [ref=e1606]: mer. 16 déc. 2026 à 15:06
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1607]:
+                - paragraph [ref=e1608]: Réservation de tables
+                - paragraph [ref=e1609]:
+                  - text: Activé →
+                  - generic [ref=e1610]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1611]:
+                  - time [ref=e1612]: mer. 16 déc. 2026 à 15:04
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1613]:
+                - paragraph [ref=e1614]: Salles de fête
+                - paragraph [ref=e1615]:
+                  - text: Activé →
+                  - generic [ref=e1616]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1617]:
+                  - time [ref=e1618]: mer. 16 déc. 2026 à 15:04
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1619]:
+                - paragraph [ref=e1620]: Réservation de tables
+                - paragraph [ref=e1621]:
+                  - text: Désactivé →
+                  - generic [ref=e1622]: devient
+                  - text: Activé
+                - paragraph [ref=e1623]:
+                  - time [ref=e1624]: mer. 16 déc. 2026 à 15:04
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1625]:
+                - paragraph [ref=e1626]: Salles de fête
+                - paragraph [ref=e1627]:
+                  - text: Désactivé →
+                  - generic [ref=e1628]: devient
+                  - text: Activé
+                - paragraph [ref=e1629]:
+                  - time [ref=e1630]: mer. 16 déc. 2026 à 15:04
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1631]:
+                - paragraph [ref=e1632]: Réservation de tables
+                - paragraph [ref=e1633]:
+                  - text: Activé →
+                  - generic [ref=e1634]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1635]:
+                  - time [ref=e1636]: mer. 16 déc. 2026 à 15:02
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1637]:
+                - paragraph [ref=e1638]: Salles de fête
+                - paragraph [ref=e1639]:
+                  - text: Activé →
+                  - generic [ref=e1640]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1641]:
+                  - time [ref=e1642]: mer. 16 déc. 2026 à 15:02
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1643]:
+                - paragraph [ref=e1644]: Réservation de tables
+                - paragraph [ref=e1645]:
+                  - text: Désactivé →
+                  - generic [ref=e1646]: devient
+                  - text: Activé
+                - paragraph [ref=e1647]:
+                  - time [ref=e1648]: mer. 16 déc. 2026 à 15:01
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1649]:
+                - paragraph [ref=e1650]: Salles de fête
+                - paragraph [ref=e1651]:
+                  - text: Désactivé →
+                  - generic [ref=e1652]: devient
+                  - text: Activé
+                - paragraph [ref=e1653]:
+                  - time [ref=e1654]: mer. 16 déc. 2026 à 15:01
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1655]:
+                - paragraph [ref=e1656]: Réservation de tables
+                - paragraph [ref=e1657]:
+                  - text: Activé →
+                  - generic [ref=e1658]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1659]:
+                  - time [ref=e1660]: mer. 16 déc. 2026 à 14:59
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1661]:
+                - paragraph [ref=e1662]: Salles de fête
+                - paragraph [ref=e1663]:
+                  - text: Activé →
+                  - generic [ref=e1664]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1665]:
+                  - time [ref=e1666]: mer. 16 déc. 2026 à 14:59
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1667]:
+                - paragraph [ref=e1668]: Réservation de tables
+                - paragraph [ref=e1669]:
+                  - text: Désactivé →
+                  - generic [ref=e1670]: devient
+                  - text: Activé
+                - paragraph [ref=e1671]:
+                  - time [ref=e1672]: mer. 16 déc. 2026 à 14:58
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1673]:
+                - paragraph [ref=e1674]: Salles de fête
+                - paragraph [ref=e1675]:
+                  - text: Désactivé →
+                  - generic [ref=e1676]: devient
+                  - text: Activé
+                - paragraph [ref=e1677]:
+                  - time [ref=e1678]: mer. 16 déc. 2026 à 14:58
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1679]:
+                - paragraph [ref=e1680]: Réservation de tables
+                - paragraph [ref=e1681]:
+                  - text: Activé →
+                  - generic [ref=e1682]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1683]:
+                  - time [ref=e1684]: mer. 16 déc. 2026 à 14:58
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1685]:
+                - paragraph [ref=e1686]: Salles de fête
+                - paragraph [ref=e1687]:
+                  - text: Activé →
+                  - generic [ref=e1688]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1689]:
+                  - time [ref=e1690]: mer. 16 déc. 2026 à 14:58
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1691]:
+                - paragraph [ref=e1692]: Réservation de tables
+                - paragraph [ref=e1693]:
+                  - text: Désactivé →
+                  - generic [ref=e1694]: devient
+                  - text: Activé
+                - paragraph [ref=e1695]:
+                  - time [ref=e1696]: mer. 16 déc. 2026 à 14:58
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1697]:
+                - paragraph [ref=e1698]: Salles de fête
+                - paragraph [ref=e1699]:
+                  - text: Désactivé →
+                  - generic [ref=e1700]: devient
+                  - text: Activé
+                - paragraph [ref=e1701]:
+                  - time [ref=e1702]: mer. 16 déc. 2026 à 14:58
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1703]:
+                - paragraph [ref=e1704]: Réservation de tables
+                - paragraph [ref=e1705]:
+                  - text: Activé →
+                  - generic [ref=e1706]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1707]:
+                  - time [ref=e1708]: mer. 16 déc. 2026 à 14:55
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1709]:
+                - paragraph [ref=e1710]: Salles de fête
+                - paragraph [ref=e1711]:
+                  - text: Activé →
+                  - generic [ref=e1712]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1713]:
+                  - time [ref=e1714]: mer. 16 déc. 2026 à 14:55
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1715]:
+                - paragraph [ref=e1716]: Réservation de tables
+                - paragraph [ref=e1717]:
+                  - text: Désactivé →
+                  - generic [ref=e1718]: devient
+                  - text: Activé
+                - paragraph [ref=e1719]:
+                  - time [ref=e1720]: mer. 16 déc. 2026 à 14:54
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1721]:
+                - paragraph [ref=e1722]: Salles de fête
+                - paragraph [ref=e1723]:
+                  - text: Désactivé →
+                  - generic [ref=e1724]: devient
+                  - text: Activé
+                - paragraph [ref=e1725]:
+                  - time [ref=e1726]: mer. 16 déc. 2026 à 14:54
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1727]:
+                - paragraph [ref=e1728]: Réservation de tables
+                - paragraph [ref=e1729]:
+                  - text: Activé →
+                  - generic [ref=e1730]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1731]:
+                  - time [ref=e1732]: mer. 16 déc. 2026 à 14:52
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1733]:
+                - paragraph [ref=e1734]: Salles de fête
+                - paragraph [ref=e1735]:
+                  - text: Activé →
+                  - generic [ref=e1736]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1737]:
+                  - time [ref=e1738]: mer. 16 déc. 2026 à 14:52
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1739]:
+                - paragraph [ref=e1740]: Commandes de repas
+                - paragraph [ref=e1741]:
+                  - text: Activé →
+                  - generic [ref=e1742]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1743]:
+                  - time [ref=e1744]: mer. 16 déc. 2026 à 14:52
+                  - text: "· Par Elhadji SuperAdmin · Motif : Captures lot12e1 (clair)"
+              - listitem [ref=e1745]:
+                - paragraph [ref=e1746]: Tables des événements
+                - paragraph [ref=e1747]:
+                  - text: Activé →
+                  - generic [ref=e1748]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1749]:
+                  - time [ref=e1750]: mer. 16 déc. 2026 à 14:52
+                  - text: "· Par Elhadji SuperAdmin · Motif : Captures du lot 12e-2"
+              - listitem [ref=e1751]:
+                - paragraph [ref=e1752]: Tables des événements
+                - paragraph [ref=e1753]:
+                  - text: Désactivé →
+                  - generic [ref=e1754]: devient
+                  - text: Activé
+                - paragraph [ref=e1755]:
+                  - time [ref=e1756]: mer. 16 déc. 2026 à 14:52
+                  - text: "· Par Elhadji SuperAdmin · Motif : Captures du lot 12e-2"
+              - listitem [ref=e1757]:
+                - paragraph [ref=e1758]: Commandes de repas
+                - paragraph [ref=e1759]:
+                  - text: Désactivé →
+                  - generic [ref=e1760]: devient
+                  - text: Activé
+                - paragraph [ref=e1761]:
+                  - time [ref=e1762]: mer. 16 déc. 2026 à 14:52
+                  - text: "· Par Elhadji SuperAdmin · Motif : Captures lot12e1 (clair)"
+              - listitem [ref=e1763]:
+                - paragraph [ref=e1764]: Commandes de repas
+                - paragraph [ref=e1765]:
+                  - text: Activé →
+                  - generic [ref=e1766]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1767]:
+                  - time [ref=e1768]: mer. 16 déc. 2026 à 14:52
+                  - text: "· Par Elhadji SuperAdmin · Motif : Captures lot12d (clair)"
+              - listitem [ref=e1769]:
+                - paragraph [ref=e1770]: Tables des événements
+                - paragraph [ref=e1771]:
+                  - text: Activé →
+                  - generic [ref=e1772]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1773]:
+                  - time [ref=e1774]: mer. 16 déc. 2026 à 14:52
+                  - text: "· Par Elhadji SuperAdmin · Motif : Captures lot12d (clair)"
+              - listitem [ref=e1775]:
+                - paragraph [ref=e1776]: Tables des événements
+                - paragraph [ref=e1777]:
+                  - text: Désactivé →
+                  - generic [ref=e1778]: devient
+                  - text: Activé
+                - paragraph [ref=e1779]:
+                  - time [ref=e1780]: mer. 16 déc. 2026 à 14:52
+                  - text: "· Par Elhadji SuperAdmin · Motif : Captures lot12d (clair)"
+              - listitem [ref=e1781]:
+                - paragraph [ref=e1782]: Tables des événements
+                - paragraph [ref=e1783]:
+                  - text: Activé →
+                  - generic [ref=e1784]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1785]:
+                  - time [ref=e1786]: mer. 16 déc. 2026 à 14:52
+                  - text: "· Par Elhadji SuperAdmin · Motif : Captures du lot 11c-c"
+              - listitem [ref=e1787]:
+                - paragraph [ref=e1788]: Commandes de repas
+                - paragraph [ref=e1789]:
+                  - text: Désactivé →
+                  - generic [ref=e1790]: devient
+                  - text: Activé
+                - paragraph [ref=e1791]:
+                  - time [ref=e1792]: mer. 16 déc. 2026 à 14:51
+                  - text: "· Par Elhadji SuperAdmin · Motif : Captures du lot 12b (clair)"
+              - listitem [ref=e1793]:
+                - paragraph [ref=e1794]: Réservation de tables
+                - paragraph [ref=e1795]:
+                  - text: Désactivé →
+                  - generic [ref=e1796]: devient
+                  - text: Activé
+                - paragraph [ref=e1797]:
+                  - time [ref=e1798]: mer. 16 déc. 2026 à 14:51
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1799]:
+                - paragraph [ref=e1800]: Salles de fête
+                - paragraph [ref=e1801]:
+                  - text: Désactivé →
+                  - generic [ref=e1802]: devient
+                  - text: Activé
+                - paragraph [ref=e1803]:
+                  - time [ref=e1804]: mer. 16 déc. 2026 à 14:51
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1805]:
+                - paragraph [ref=e1806]: Tables des événements
+                - paragraph [ref=e1807]:
+                  - text: Désactivé →
+                  - generic [ref=e1808]: devient
+                  - text: Activé
+                - paragraph [ref=e1809]:
+                  - time [ref=e1810]: mer. 16 déc. 2026 à 14:51
+                  - text: "· Par Elhadji SuperAdmin · Motif : Captures du lot 11c-b"
+              - listitem [ref=e1811]:
+                - paragraph [ref=e1812]: Réservation de tables
+                - paragraph [ref=e1813]:
+                  - text: Activé →
+                  - generic [ref=e1814]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1815]:
+                  - time [ref=e1816]: mer. 16 déc. 2026 à 14:47
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1817]:
+                - paragraph [ref=e1818]: Salles de fête
+                - paragraph [ref=e1819]:
+                  - text: Activé →
+                  - generic [ref=e1820]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1821]:
+                  - time [ref=e1822]: mer. 16 déc. 2026 à 14:47
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1823]:
+                - paragraph [ref=e1824]: Réservation de tables
+                - paragraph [ref=e1825]:
+                  - text: Désactivé →
+                  - generic [ref=e1826]: devient
+                  - text: Activé
+                - paragraph [ref=e1827]:
+                  - time [ref=e1828]: mer. 16 déc. 2026 à 14:47
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1829]:
+                - paragraph [ref=e1830]: Salles de fête
+                - paragraph [ref=e1831]:
+                  - text: Désactivé →
+                  - generic [ref=e1832]: devient
+                  - text: Activé
+                - paragraph [ref=e1833]:
+                  - time [ref=e1834]: mer. 16 déc. 2026 à 14:47
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1835]:
+                - paragraph [ref=e1836]: Réservation de tables
+                - paragraph [ref=e1837]:
+                  - text: Activé →
+                  - generic [ref=e1838]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1839]:
+                  - time [ref=e1840]: mer. 16 déc. 2026 à 14:47
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1841]:
+                - paragraph [ref=e1842]: Salles de fête
+                - paragraph [ref=e1843]:
+                  - text: Activé →
+                  - generic [ref=e1844]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1845]:
+                  - time [ref=e1846]: mer. 16 déc. 2026 à 14:47
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1847]:
+                - paragraph [ref=e1848]: Réservation de tables
+                - paragraph [ref=e1849]:
+                  - text: Désactivé →
+                  - generic [ref=e1850]: devient
+                  - text: Activé
+                - paragraph [ref=e1851]:
+                  - time [ref=e1852]: mer. 16 déc. 2026 à 14:47
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1853]:
+                - paragraph [ref=e1854]: Salles de fête
+                - paragraph [ref=e1855]:
+                  - text: Désactivé →
+                  - generic [ref=e1856]: devient
+                  - text: Activé
+                - paragraph [ref=e1857]:
+                  - time [ref=e1858]: mer. 16 déc. 2026 à 14:47
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1859]:
+                - paragraph [ref=e1860]: Réservation de tables
+                - paragraph [ref=e1861]:
+                  - text: Activé →
+                  - generic [ref=e1862]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1863]:
+                  - time [ref=e1864]: mer. 16 déc. 2026 à 14:47
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1865]:
+                - paragraph [ref=e1866]: Salles de fête
+                - paragraph [ref=e1867]:
+                  - text: Activé →
+                  - generic [ref=e1868]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1869]:
+                  - time [ref=e1870]: mer. 16 déc. 2026 à 14:47
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1871]:
+                - paragraph [ref=e1872]: Réservation de tables
+                - paragraph [ref=e1873]:
+                  - text: Désactivé →
+                  - generic [ref=e1874]: devient
+                  - text: Activé
+                - paragraph [ref=e1875]:
+                  - time [ref=e1876]: mer. 16 déc. 2026 à 14:47
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1877]:
+                - paragraph [ref=e1878]: Salles de fête
+                - paragraph [ref=e1879]:
+                  - text: Désactivé →
+                  - generic [ref=e1880]: devient
+                  - text: Activé
+                - paragraph [ref=e1881]:
+                  - time [ref=e1882]: mer. 16 déc. 2026 à 14:47
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1883]:
+                - paragraph [ref=e1884]: Réservation de tables
+                - paragraph [ref=e1885]:
+                  - text: Activé →
+                  - generic [ref=e1886]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1887]:
+                  - time [ref=e1888]: mer. 16 déc. 2026 à 14:47
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1889]:
+                - paragraph [ref=e1890]: Salles de fête
+                - paragraph [ref=e1891]:
+                  - text: Activé →
+                  - generic [ref=e1892]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1893]:
+                  - time [ref=e1894]: mer. 16 déc. 2026 à 14:47
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1895]:
+                - paragraph [ref=e1896]: Réservation de tables
+                - paragraph [ref=e1897]:
+                  - text: Désactivé →
+                  - generic [ref=e1898]: devient
+                  - text: Activé
+                - paragraph [ref=e1899]:
+                  - time [ref=e1900]: mer. 16 déc. 2026 à 14:46
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1901]:
+                - paragraph [ref=e1902]: Salles de fête
+                - paragraph [ref=e1903]:
+                  - text: Désactivé →
+                  - generic [ref=e1904]: devient
+                  - text: Activé
+                - paragraph [ref=e1905]:
+                  - time [ref=e1906]: mer. 16 déc. 2026 à 14:46
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1907]:
+                - paragraph [ref=e1908]: Réservation de tables
+                - paragraph [ref=e1909]:
+                  - text: Activé →
+                  - generic [ref=e1910]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1911]:
+                  - time [ref=e1912]: mer. 16 déc. 2026 à 14:46
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1913]:
+                - paragraph [ref=e1914]: Salles de fête
+                - paragraph [ref=e1915]:
+                  - text: Activé →
+                  - generic [ref=e1916]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1917]:
+                  - time [ref=e1918]: mer. 16 déc. 2026 à 14:46
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1919]:
+                - paragraph [ref=e1920]: Réservation de tables
+                - paragraph [ref=e1921]:
+                  - text: Désactivé →
+                  - generic [ref=e1922]: devient
+                  - text: Activé
+                - paragraph [ref=e1923]:
+                  - time [ref=e1924]: mer. 16 déc. 2026 à 14:46
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1925]:
+                - paragraph [ref=e1926]: Salles de fête
+                - paragraph [ref=e1927]:
+                  - text: Désactivé →
+                  - generic [ref=e1928]: devient
+                  - text: Activé
+                - paragraph [ref=e1929]:
+                  - time [ref=e1930]: mer. 16 déc. 2026 à 14:46
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1931]:
+                - paragraph [ref=e1932]: Réservation de tables
+                - paragraph [ref=e1933]:
+                  - text: Activé →
+                  - generic [ref=e1934]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1935]:
+                  - time [ref=e1936]: mer. 16 déc. 2026 à 14:46
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1937]:
+                - paragraph [ref=e1938]: Salles de fête
+                - paragraph [ref=e1939]:
+                  - text: Activé →
+                  - generic [ref=e1940]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1941]:
+                  - time [ref=e1942]: mer. 16 déc. 2026 à 14:46
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1943]:
+                - paragraph [ref=e1944]: Réservation de tables
+                - paragraph [ref=e1945]:
+                  - text: Désactivé →
+                  - generic [ref=e1946]: devient
+                  - text: Activé
+                - paragraph [ref=e1947]:
+                  - time [ref=e1948]: mer. 16 déc. 2026 à 14:46
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1949]:
+                - paragraph [ref=e1950]: Salles de fête
+                - paragraph [ref=e1951]:
+                  - text: Désactivé →
+                  - generic [ref=e1952]: devient
+                  - text: Activé
+                - paragraph [ref=e1953]:
+                  - time [ref=e1954]: mer. 16 déc. 2026 à 14:46
+                  - text: "· Par Elhadji SuperAdmin · Motif : Pages des salles de fête et des tables contrôlées par l’e2e : interrupteurs ouverts le temps de leurs tests."
+              - listitem [ref=e1955]:
+                - paragraph [ref=e1956]: Réservation de tables
+                - paragraph [ref=e1957]:
+                  - text: Activé →
+                  - generic [ref=e1958]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1959]:
+                  - time [ref=e1960]: mer. 16 déc. 2026 à 14:46
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+              - listitem [ref=e1961]:
+                - paragraph [ref=e1962]: Salles de fête
+                - paragraph [ref=e1963]:
+                  - text: Activé →
+                  - generic [ref=e1964]: devient
+                  - text: Désactivé
+                - paragraph [ref=e1965]:
+                  - time [ref=e1966]: mer. 16 déc. 2026 à 14:46
+                  - text: "· Par Elhadji SuperAdmin · Motif : Remise en état après les pages des salles de fête et des tables de l’e2e (interrupteur fermé, sa valeur d’origine)."
+    - navigation "Navigation rapide":
+      - generic [ref=e1967]:
+        - link "Accueil" [ref=e1968] [cursor=pointer]:
+          - /url: /admin/dashboard
+        - link "Validation" [ref=e1975] [cursor=pointer]:
+          - /url: /admin/events
+        - link "Comptes" [ref=e1979] [cursor=pointer]:
+          - /url: /admin/users
+        - link "Finance" [ref=e1986] [cursor=pointer]:
+          - /url: /admin/finance
+        - link "Audit" [ref=e1990] [cursor=pointer]:
+          - /url: /admin/audit
+  - alert [ref=e1994]
+```
+
+# Test source
+
+```ts
+  267 |                     }
+  268 |                     // Retenue jusqu'à la fermeture de la page : ni réponse ni erreur (réseau lent, téléchargement en cours)
+  269 |                     await new Promise<void>((resolve) => { page.once('close', () => resolve()); });
+  270 |                 });
+  271 |             }
+  272 |             if (screen.fakePush) {
+  273 |                 const subscription = screen.fakePush === 'granted' ? await fakePushSubscriber() : null;
+  274 |                 record.notes.push(screen.fakePush === 'granted'
+  275 |                     ? `push simulé (granted) : permission accordée au clic sans fenêtre, inscription du service worker et pushManager.subscribe remplacés ; abonnement du faux service push ${subscription?.endpoint ?? '?'} ; configuration VAPID, route d'inscription et base réelles`
+  276 |                     : screen.fakePush === 'denied'
+  277 |                         ? 'push simulé (denied) : Notification.permission = « denied », appels à requestPermission comptés'
+  278 |                         : 'push simulé (unsupported) : window.PushManager et window.Notification supprimés');
+  279 |                 await context.addInitScript(installFakePush, { mode: screen.fakePush, subscription });
+  280 |             }
+  281 |             if (screen.fakeCamera) {
+  282 |                 const mode = screen.fakeCamera === 'barcode-detector' ? 'barcode-detector' : fakeScanMode();
+  283 |                 record.notes.push(`caméra simulée (${mode})${mode === 'barcode-detector' ? ' : faux BarcodeDetector, payload posé par le test' : ''}`);
+  284 |                 await context.addInitScript(installFakeCamera, { mode });
+  285 |             }
+  286 |             if (screen.offline === 'before-load') {
+  287 |                 record.notes.push('connexion coupée avant le chargement (collecte d’erreurs arrêtée)');
+  288 |                 guard.freeze();
+  289 |                 await context.setOffline(true);
+  290 |             }
+  291 |             if (screen.beforeLoad) await screen.beforeLoad({ page, context });
+  292 |             const response = await page.goto(record.url, { waitUntil: 'load' });
+  293 |             record.status = response ? response.status() : null;
+  294 |             if (screen.expectStatus !== undefined) {
+  295 |                 expect(record.status, `statut HTTP du document ${record.url}`).toBe(screen.expectStatus);
+  296 |             }
+  297 |             if (screen.offline === 'after-load') {
+  298 |                 record.notes.push('connexion coupée après le chargement (collecte d’erreurs arrêtée)');
+  299 |                 guard.freeze();
+  300 |                 await context.setOffline(true);
+  301 |             }
+  302 |             const sc = { page, context, guard, ids: demo };
+  303 |             if (screen.ready) await screen.ready(sc);
+  304 |             await settle(page, guard, record.notes);
+  305 |             if (screen.actions) {
+  306 |                 await screen.actions(sc);
+  307 |                 await settle(page, guard, record.notes);
+  308 |             }
+  309 |             if (screen.id === 'cloche-ouverte' && vue === 'mobile') {
+  310 |                 const problem = await markAllOnOneLine(page);
+  311 |                 if (problem) record.blocking.push(problem);
+  312 |             }
+  313 |             // Design 1e (décision du 21/11, modification signalée) : contrôles toujours faits page en HAUT (position fixe) :
+  314 |             // selon le défilement laissé par l'écran, une cible pouvait se trouver à moitié sous l'en-tête collant et le
+  315 |             // verdict d'axe changeait d'un run à l'autre. Aucune règle d'axe changée ; la capture garde ensuite la position
+  316 |             // de l'écran (barre d'achat sur page défilée…).
+  317 |             // Finition 5 (point 1) : la page capturée est-elle vraiment dans le thème demandé ? (classe dark et fond lus sur la
+  318 |             // page ; bloquant : depuis le design 1a, les captures « sombre » des comptes connectés sortaient en clair)
+  319 |             // Lot « Next 16 » (capture « pilotage — aperçu », axe document-title, intermittente depuis le run 810) : Next sert les
+  320 |             // métadonnées en flux à un navigateur ordinaire (`serveStreamingMetadata`, next/dist/server/app-render/app-render.js) ;
+  321 |             // le <title> peut arriver après le contenu, et axe le cherchait avant lui. Les contrôles attendent donc le vrai
+  322 |             // titre du document (non vide), sans délai fixe ; un titre qui n'arrive jamais reste un échec, nommé.
+  323 |             const titleWait = Date.now();
+  324 |             await expect(page, `titre du document de ${file}`).toHaveTitle(/\S/, { timeout: 30_000 });
+  325 |             const titleMs = Date.now() - titleWait;
+  326 |             if (titleMs >= 200) record.notes.push(`titre du document arrivé ${titleMs} ms après la fin des actions (métadonnées en flux)`);
+  327 |             record.themeLu = await readTheme(page);
+  328 |             const themeIssue = themeProblem(record.themeLu, theme.key);
+  329 |             if (themeIssue) record.blocking.push(themeIssue);
+  330 |             const scrolledTo = await page.evaluate(() => { const y = window.scrollY; window.scrollTo({ top: 0, behavior: 'instant' }); return y; });
+  331 |             const checks = await runPageChecks(page, { mobile: vue === 'mobile', axe: true, references: screen.references });
+  332 |             if (scrolledTo > 0) await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), scrolledTo);
+  333 |             record.blocking.push(...checks.blocking);
+  334 |             record.warnings.push(...checks.warnings);
+  335 |             record.axeDetails = checks.axeDetails;
+  336 |             record.smallTextDetails = checks.smallTextDetails;
+  337 |             record.metrics = checks.metrics;
+  338 |             const shot = await capture(page, screen, file);
+  339 |             record.captured = true;
+  340 |             await testInfo.attach(file, { path: shot, contentType: 'image/png' });
+  341 |         } catch (err) {
+  342 |             record.error = err instanceof Error ? err.message.split('\n')[0] : String(err);
+  343 |             if (!record.captured && !page.isClosed()) {
+  344 |                 await capture(page, screen, file).then(
+  345 |                     async (shot) => {
+  346 |                         record.captured = true;
+  347 |                         record.notes.push('capture prise après l’erreur (état de la page au moment de l’échec)');
+  348 |                         await testInfo.attach(file, { path: shot, contentType: 'image/png' });
+  349 |                     },
+  350 |                     (shotErr: Error) => { record.notes.push(`capture impossible après l’erreur : ${shotErr.message.split('\n')[0]}`); },
+  351 |                 );
+  352 |             }
+  353 |             throw err;
+  354 |         } finally {
+  355 |             record.blocking.push(...hydration.errors.map((h) => `erreur d'hydratation sur ${screen.id} (${vue}, ${theme.key}) : ${h}`));
+  356 |             if (hydration.errors.length > 0 && !page.isClosed()) {
+  357 |                 const report = formatProbe(await readProbe(page).catch((err: unknown) => ({ mismatches: [{ erreurSonde: String(err) }], writes: [] })));
+  358 |                 console.log(`[hydratation] sonde · ${file}
+  359 | ${report}`);
+  360 |                 record.notes.push(`sonde d'hydratation : ${report.slice(0, 4000)}`);
+  361 |             }
+  362 |             record.blocking.push(...guard.blockingIssues());
+  363 |             record.warnings.push(...guard.nonBlockingIssues());
+  364 |             record.durationMs = Date.now() - started;
+  365 |             writeCaptureRecord(record);
+  366 |         }
+> 367 |         expect(record.blocking, `contrôles bloquants de ${file}`).toEqual([]);
+      |                                                                   ^ Error: contrôles bloquants de admin-reglages__mobile__sombre.png
+  368 |     });
+  369 | }
+  370 | 
+  371 | for (const theme of THEMES) {
+  372 |     for (const role of ROLE_ORDER) {
+  373 |         const screens = SCREENS.filter((s) => s.role === role);
+  374 |         if (screens.length === 0) continue;
+  375 |         test.describe(`${theme.key} · ${role}`, () => {
+  376 |             test.use({ colorScheme: theme.colorScheme, evTheme: theme.key, evRole: role });
+  377 | 
+  378 |             for (const screen of screens) {
+  379 |                 if (screen.serviceWorkers === 'allow') {
+  380 |                     // Lot 7 (D7) : service worker autorisé seulement dans le contexte de cet écran
+  381 |                     test.describe(`${screen.id} (service worker autorisé)`, () => {
+  382 |                         test.use({ serviceWorkers: 'allow' });
+  383 |                         defineCapture(screen, theme, role);
+  384 |                     });
+  385 |                 } else {
+  386 |                     defineCapture(screen, theme, role);
+  387 |                 }
+  388 |             }
+  389 |         });
+  390 |     }
+  391 | }
+  392 | 
+```
