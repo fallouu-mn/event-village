@@ -317,7 +317,7 @@ export function HallBookingPanel({ hall, today }: { hall: { id: string; name: st
                         {/* Lot UX-B : estimation du prix de base dès le choix fait (aucun total inventé : frais en plus). */}
                         {date && unitPrice !== null && !(mode === 'HEURE' && !time) && (
                             <span className="mt-1 block font-semibold text-foreground-strong">
-                                {`Estimation avant frais : ${unitsText(mode, units)} × ${fcfaText(unitPrice)} = ${fcfaText(units * unitPrice)} — frais de service en plus, total exact ci-dessous après lecture du prix.`}
+                                {`Estimation avant frais : ${unitsText(mode, units)} × ${fcfaText(unitPrice)} = ${fcfaText(units * unitPrice)} — frais de service en plus, le total exact s’affiche plus bas.`}
                             </span>
                         )}
                     </p>

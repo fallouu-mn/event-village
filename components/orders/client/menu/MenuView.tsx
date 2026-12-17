@@ -45,7 +45,7 @@ import type { TimeChip } from './TimePicker';
  *  - Fermeture exceptionnelle en cours (idée 9) : annoncée en tête de la carte, avec le premier créneau proposé.
  */
 
-const NETWORK = 'Le serveur est injoignable. Vérifiez votre connexion puis réessayez : votre commande ne sera pas envoyée deux fois.';
+const NETWORK = 'Connexion impossible. Vérifiez votre réseau, puis réessayez : votre commande ne sera pas envoyée deux fois.';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function droppedText(names: string[]): string {
@@ -306,13 +306,13 @@ export function MenuView({ menu, reorderId, highlightId = null }: { menu: VenueM
                         icon={<CalendarClock size={20} />}
                         title={closureText(menu.ordering.closedUntil, today)}
                         action={firstSlot && checkout.scheduledFor !== firstSlot ? (
-                            <Button variant="secondary" size="sm" onClick={() => onTime('other', firstSlot)}>Choisir ce créneau</Button>
+                            <Button variant="secondary" size="sm" onClick={() => onTime('other', firstSlot)}>Choisir cette heure</Button>
                         ) : undefined}
                     >
                         <p data-testid="fermeture-exceptionnelle">
                             {firstSlot
-                                ? `Premier créneau proposé : ${slotLabel(firstSlot, today)}.${checkout.scheduledFor === firstSlot ? ' Il est retenu pour votre commande.' : ''}`
-                                : 'Aucun créneau dans les 7 prochains jours : revenez un peu plus tard.'}
+                                ? `Première heure possible : ${slotLabel(firstSlot, today)}.${checkout.scheduledFor === firstSlot ? ' Elle est retenue pour votre commande.' : ''}`
+                                : 'Aucune heure possible dans les 7 prochains jours : revenez un peu plus tard.'}
                         </p>
                     </StatusBanner>
                 )}

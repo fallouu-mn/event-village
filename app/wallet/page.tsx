@@ -292,10 +292,10 @@ function parseReferral(body: unknown): ReferralInfo | null {
 const ENTRY_LABELS: Record<string, string> = {
   COMMISSION: 'Commission de parrainage',
   COMMISSION_ANNULEE: 'Commission annulée (achat remboursé)',
-  REGULARISATION: 'Régularisation (achat remboursé)',
+  REGULARISATION: 'Correction (achat remboursé)',
   RETRAIT: 'Retrait demandé',
   RETRAIT_ANNULE: 'Retrait refusé : montant rendu',
-  COMPENSATION_CREANCE: 'Compensation d’une créance',
+  COMPENSATION_CREANCE: 'Somme due, reprise sur vos gains',
   VENTE: 'Vente en ligne',
   REMBOURSEMENT: 'Remboursement',
 };
@@ -575,7 +575,7 @@ export default function WalletPage() {
     } catch (err) {
       // Sort incertain : la même clé sera réutilisée, la demande ne sera pas dupliquée.
       console.error('[portefeuille] demande de retrait impossible :', err);
-      setFlowError('Connexion interrompue : la demande n’a peut-être pas abouti. Réessayez, elle ne sera pas dupliquée.');
+      setFlowError('Connexion interrompue : la demande n’a peut-être pas abouti. Réessayez : elle ne partira pas deux fois.');
     } finally {
       setIsSubmitting(false);
     }
@@ -645,7 +645,7 @@ export default function WalletPage() {
               )}
             </div>
             <p className="text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{formatFcfa(balance.withdrawable)}</p>
-            <p className="text-sm font-medium">Commissions validées, retirables dès maintenant.</p>
+            <p className="text-sm font-medium">Vos gains, à retirer dès maintenant.</p>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className={statClass}>
@@ -969,7 +969,7 @@ export default function WalletPage() {
                 </p>
                 <p className="text-sm leading-relaxed text-foreground-strong">
                   {result.status === 'PAID'
-                    ? 'Le montant net a été envoyé sur votre compte Mobile Money.'
+                    ? 'Le montant, frais déduits, a été envoyé sur votre compte Mobile Money.'
                     : result.status === 'REJECTED'
                     ? 'Le montant a été rendu à votre solde disponible. Vérifiez le numéro puis refaites une demande.'
                     : 'Le montant reste réservé jusqu’à la confirmation de l’opérateur. Il ne sera jamais versé deux fois ; suivez son état ci-dessous.'}
@@ -1042,14 +1042,14 @@ export default function WalletPage() {
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="rounded-2xl border border-border bg-muted p-4">
-                <p className="text-sm font-semibold text-muted-foreground">Génération 1 (filleuls directs)</p>
+                <p className="text-sm font-semibold text-muted-foreground">Vos filleuls</p>
                 <div className="mt-1 flex items-baseline justify-between gap-2">
                   <span className="text-xl font-bold tabular-nums text-primary-text">{referral.rates.level1.toLocaleString('fr-FR')} %</span>
                   <span className="text-sm font-semibold text-muted-foreground">{referral.network.level1Count} filleul{referral.network.level1Count > 1 ? 's' : ''}</span>
                 </div>
               </div>
               <div className="rounded-2xl border border-border bg-muted p-4">
-                <p className="text-sm font-semibold text-muted-foreground">Génération 2 (sous-filleuls)</p>
+                <p className="text-sm font-semibold text-muted-foreground">Les filleuls de vos filleuls</p>
                 <div className="mt-1 flex items-baseline justify-between gap-2">
                   <span className="text-xl font-bold tabular-nums text-warning-text">{(referral.rates.level2Ticket ?? referral.rates.level2).toLocaleString('fr-FR')} %</span>
                   <span className="text-sm font-semibold text-muted-foreground">{referral.network.level2Count} filleul{referral.network.level2Count > 1 ? 's' : ''}</span>

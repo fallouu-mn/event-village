@@ -60,9 +60,9 @@ Règles communes à tout le fichier :
    - en-tête « Mes billets » / « Présentez le QR code de votre billet à l’entrée. Il se renouvelle tout seul : gardez la
      page ouverte. », indicateur « En direct », boutons « Afficher mes billets hors ligne », « Comment marche le
      transfert ? », « Réserver un billet » (`app/tickets/page.tsx:277-295`) ;
-   - onglets « À venir » (billets valables d'un événement pas encore fini), « Tous mes billets », « Historique »
+   - onglets « À venir » (billets valables d'un événement pas encore fini), « Passés »
      (utilisés, remboursés, annulés ou événement passé), « Reçus » (billets transférés ou invitations à accepter, avec
-     leur nombre) (`:75`, `:246-257`). L'onglet est dans l'adresse (`?tab=a-venir`, `tous`, `historique`, `recus`). Au
+     leur nombre) (`:75`, `:246-257`). L'onglet est dans l'adresse (`?tab=a-venir`, `historique` pour « Passés », `recus`). Au
      premier chargement, si un billet attend dans « Reçus » et qu'aucun onglet n'est demandé, « Reçus » s'ouvre
      (`:186-205`).
    - « Comment marche le transfert ? » ouvre « Comment marche le transfert ? » / « Donnez un billet à un proche en

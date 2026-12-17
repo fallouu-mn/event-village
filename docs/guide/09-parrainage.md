@@ -33,7 +33,7 @@ Règles communes à tout le fichier :
   « ORGANISATEUR » d'une partenaire (`M/20261101000006_lot3_commissions.sql:1-19`,
   `M/20261110000007_lot9ter_evenements.sql:154-195`). Une partenaire peut donc aussi parrainer : son code existe comme
   pour tout compte (09.1).
-- **Vocabulaire à l'écran.** « Génération 1 (filleuls directs) » = niveau N1 ; « Génération 2 (sous-filleuls) » = niveau
+- **Vocabulaire à l'écran.** « Vos filleuls » = niveau N1 ; « Les filleuls de vos filleuls » = niveau
   N2 ; les codes N1 et N2 ne sont jamais montrés au client (`app/wallet/page.tsx:300-304`, `:1028`, `:1035`).
 
 ---
@@ -86,7 +86,7 @@ Règles communes à tout le fichier :
    - L'inscription **partenaire** n'a pas de champ de parrainage : une partenaire ne peut pas être filleule
      (`app/partner/register/page.tsx:35-38`).
 4. **Messages envoyés.** Aucun au parrain ni au filleul pour le parrainage (09.13).
-5. **Ce que voient les autres rôles.** Le parrain voit son compteur « Génération 1 » augmenter au rechargement de son
+5. **Ce que voient les autres rôles.** Le parrain voit son compteur « Vos filleuls » augmenter au rechargement de son
    Portefeuille (09.3).
 6. **Refus.** Code inconnu : « Code de parrainage inconnu. Vérifiez-le ou laissez le champ vide. », sous le champ
    (`app/api/auth/register/route.ts:141-146`, `app/register/page.tsx:189-193`). Code de plus de 64 caractères : « Code de
@@ -95,7 +95,7 @@ Règles communes à tout le fichier :
 
 ## 09.3 Filleuls et niveaux (N1, N2) : qui compte, qui rapporte
 
-1. **Qui, où.** Parrain, `/wallet`, cartes « Génération 1 (filleuls directs) » et « Génération 2 (sous-filleuls) » :
+1. **Qui, où.** Parrain, `/wallet`, cartes « Vos filleuls » et « Les filleuls de vos filleuls » :
    taux et « {n} filleul » / « {n} filleuls » (`app/wallet/page.tsx:1026-1040`).
 2. **Ce qu'il saisit.** Rien.
 3. **Ce que fait le système.**
@@ -221,7 +221,7 @@ Règles communes à tout le fichier :
    - **déjà retirée, même en partie** : une **régularisation** négative est débitée tout de suite ; si le solde ne suffit
      pas, une **créance** est ouverte et sera prise sur les gains futurs (`:179-189`, `M/20261101000006_lot3_commissions.sql:8-12`).
    - Le prorata ne peut jamais dépasser ce qui reste du revenu net d'Event Village sur l'achat (`M/20261106000004_lot8_commissions.sql:139-155`).
-   À l'écran, l'historique affiche « Commission annulée (achat remboursé) » ou « Régularisation (achat remboursé) », et la
+   À l'écran, l'historique affiche « Commission annulée (achat remboursé) » ou « Correction (achat remboursé) », et la
    carte « À compenser » : « Commission déjà versée sur un achat remboursé : déduite de vos prochains gains. »
    (`app/wallet/page.tsx:281-290`, `:654-662`).
 4. **Messages envoyés.**
@@ -247,14 +247,14 @@ Règles communes à tout le fichier :
    | Bloc | Contenu exact | Preuve |
    |---|---|---|
    | Bandeau du gel (si positif) | « Commissions gelées : {montant}. » (09.7) | `app/wallet/page.tsx:617-621` |
-   | Carte principale | « Disponible au retrait », montant, badge « Ambassadeur » ou « Client standard », « Commissions validées, retirables dès maintenant. » | `:622-634` |
+   | Carte principale | « Disponible au retrait », montant, badge « Ambassadeur » ou « Client standard », « Vos gains, à retirer dès maintenant. » | `:622-634` |
    | « En attente » | montant ; « Prochaine disponibilité : {date}. » ou « Chaque commission devient disponible après son délai de validation. » | `:636-646` |
    | « Retraits en cours » | montant brut réservé ; « Montant réservé sur votre solde, frais compris, pendant l’envoi vers Wave ou Orange Money. » | `:647-653`, `M/20261110000007_lot9ter_evenements.sql:177-179` |
    | « À compenser » | créance ; texte de 09.8 ou « Aucune somme à compenser. » | `:654-662` |
    | « Retirer mes commissions » | formulaire (09.10) | `:666-` |
    | « Votre lien de parrainage » | lien, « Copier mon lien », cartes N1 et N2 (09.3), « Dernières commissions » : 10 dernières lignes, « Commission sur un filleul direct » ou « Commission sur un filleul indirect » · « En attente », « Disponible », « Versée » ou « Annulée », date, « + {montant} » | `:996-1070`, `app/api/referrals/my-stats/route.ts:93-99`, `:144-145` |
    | « Mes retraits » | statut (« En attente », « En cours d’envoi », « Versé », « Refusé, montant rendu », « Annulé », « Retardé »), opérateur, numéro masqué, dates, brut, puis (design 1c, E-03) « Versé le {date} : {net} · frais : {frais} » pour un retrait versé seulement, « Montant envoyé : {net} · frais : {frais} » en attente, en cours d'envoi ou retardé, « Montant prévu : {net} · frais : {frais} » refusé ou annulé (`lib/finance/withdrawal-text.ts`) ; vide : « Aucun retrait », « Vous n’avez pas encore retiré de commissions. » | `:292-299`, `:1075-1114` |
-   | « Historique du compte » | « Commission de parrainage », « Commission annulée (achat remboursé) », « Régularisation (achat remboursé) », « Retrait demandé », « Retrait refusé : montant rendu », « Compensation d’une créance » ; vide : « Aucune opération », « Partagez votre lien : les commissions de vos filleuls apparaîtront ici. » | `:281-290`, `:1116-1160` |
+   | « Historique du compte » | « Commission de parrainage », « Commission annulée (achat remboursé) », « Correction (achat remboursé) », « Retrait demandé », « Retrait refusé : montant rendu », « Somme due, reprise sur vos gains » ; vide : « Aucune opération », « Partagez votre lien : les commissions de vos filleuls apparaîtront ici. » | `:281-290`, `:1116-1160` |
 
    « Dernières commissions » affiche « + » devant chaque ligne, y compris une commission annulée et une régularisation
    négative (« + -… ») (`app/wallet/page.tsx:1065` ; constat W3-06).

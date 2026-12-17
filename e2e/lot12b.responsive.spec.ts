@@ -432,7 +432,7 @@ for (const theme of THEMES) {
                         await expect(page.getByText(/^Fermé exceptionnellement jusqu’au \d{2}\/\d{2} à 18 h — commandez pour plus tard$/).first()).toBeVisible({ timeout: 30_000 });
                         // Carte alignée sur le devis du 12c : premier créneau = fin de la fermeture + préparation (25 min) → 18 h 25 ;
                         // au quart d'heure : 18 h 30
-                        await expect(page.getByTestId('fermeture-exceptionnelle').first()).toContainText('Premier créneau proposé : Demain à 18 h 30');
+                        await expect(page.getByTestId('fermeture-exceptionnelle').first()).toContainText('Première heure possible : Demain à 18 h 30');
                         await expect(page.getByText('Ouvert maintenant', { exact: true })).toHaveCount(0);
                         await settle(page);
                         await checkLayout(page, w.width, w.phone, 'fermeture exceptionnelle');

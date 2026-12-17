@@ -170,7 +170,7 @@ export function BookingPanel({ venue, today }: { venue: BookingVenue; today: str
     useEffect(() => {
         if (!time || !slotsFresh || !slotsData) return;
         if (chosenSlot?.state !== 'LIBRE') {
-            setNotice(chosenSlot?.state === 'COMPLET' ? `Le créneau de ${hmText(time)} est complet : choisissez une autre heure.` : null);
+            setNotice(chosenSlot?.state === 'COMPLET' ? `Complet à ${hmText(time)} : choisissez une autre heure.` : null);
             writeChoice({ time: '', tableId: '' });
         }
     }, [time, slotsFresh, slotsData, chosenSlot]);
@@ -332,7 +332,7 @@ export function BookingPanel({ venue, today }: { venue: BookingVenue; today: str
                         ))}
                     </div>
                 )}
-                <p className="sr-only" role="status">{slots.pending ? 'Recherche des créneaux…' : ''}</p>
+                <p className="sr-only" role="status">{slots.pending ? 'Recherche des heures libres…' : ''}</p>
                 <SlotPicker
                     result={slotsData}
                     loading={slots.pending || slots.key !== slotsKey}
