@@ -18,26 +18,28 @@
  *    permet, sinon un message simple ; sortie en un geste : bouton « Quitter » ou Échap) ;
  *  - point 11 : rappel sonore 5 et 2 minutes avant la fin du délai de réponse (même interrupteur que le son) ;
  *  - point 12 : « Plus de … » en un geste dans « Ma journée » (DaySummary).
+ * Lot « Pouce » : les commandes d'abord. Au-dessus d'elles, seulement ce qui presse (fiche suspendue, pause en cours ou
+ * proposée, réseau) ; le réglage de la pause et « Ma journée » viennent ensuite ; mode comptoir, son, livreurs et
+ * statistiques sont sous « Plus ».
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { BarChart3, BellRing, Bike, ClipboardList, LogOut, MonitorSmartphone, Volume2, VolumeX, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
-import { IconButton } from '@/components/ui/IconButton';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { TabPanel, Tabs } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/components/ui/cn';
-import { IconSwap } from '@/components/ui/IconSwap';
+import { MoreMenu } from '@/components/ui/MoreMenu';
 import { errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { formatDateTime, formatFcfa, formatTime } from '@/lib/format';
 import { BOARD_COLUMNS, ORDER_MODE_LABELS, boardColumnOf, type BoardColumn } from '@/lib/orders/partner-ui';
 import { Badge } from '@/components/ui/Badge';
 import { DaySummary } from './DaySummary';
-import { OrdersPause } from './OrdersPause';
+import { OrdersPause, useOrdersPause } from './OrdersPause';
 import { OrderCard, STATE_BADGE, shortOrderNumber, type QuickAction } from './OrderCard';
 import { useOrderSound } from './useOrderSound';
 import { usePolledJson, useServerClock } from './usePolledJson';
@@ -192,6 +194,7 @@ export function OrdersBoard() {
     const day = usePolledJson<DayReply>('/api/partner/orders/day', DAY_MS);
     const closed = usePolledJson<OrdersReply>(view === 'terminees' ? '/api/partner/orders?filter=closed' : null, CLOSED_MS);
     const now = useServerClock(open.skewMs);
+    const pause = useOrdersPause();
 
     const orders = useMemo(() => open.data?.orders ?? [], [open.data]);
 
@@ -337,21 +340,24 @@ export function OrdersBoard() {
                         {sound.enabled && !sound.ready && (
                             <Button variant="primary" leftIcon={<BellRing size={18} />} onClick={sound.unlock}>Activer le son</Button>
                         )}
-                        <IconButton
-                            variant="secondary"
-                            aria-label={sound.enabled ? 'Couper le son des nouvelles commandes' : 'Remettre le son des nouvelles commandes'}
-                            aria-pressed={!sound.enabled}
-                            onClick={() => {
-                                sound.setEnabled(!sound.enabled);
-                                if (!sound.enabled) sound.unlock();
-                            }}
-                        >
-                            <IconSwap on={sound.enabled} off={<VolumeX size={20} />} onIcon={<Volume2 size={20} />} />
-                        </IconButton>
-                        <Button variant="secondary" leftIcon={<MonitorSmartphone size={18} aria-hidden="true" />} onClick={enterCounter}>Mode comptoir</Button>
-                        <LinkButton href="/partner/orders/livreurs" variant="secondary" leftIcon={<Bike size={18} />}>Livreurs</LinkButton>
-                        {/* Lot 12e-1 : statistiques des commandes */}
-                        <LinkButton href="/partner/orders/stats" variant="secondary" leftIcon={<BarChart3 size={18} />}>Statistiques</LinkButton>
+                        <MoreMenu
+                            about="Commandes"
+                            actions={[
+                                { id: 'comptoir', label: 'Mode comptoir', hint: 'Plein écran, grands boutons, pour une tablette posée au comptoir.', icon: <MonitorSmartphone size={18} />, onSelect: enterCounter },
+                                {
+                                    id: 'son',
+                                    label: sound.enabled ? 'Couper le son des nouvelles commandes' : 'Remettre le son des nouvelles commandes',
+                                    icon: sound.enabled ? <VolumeX size={18} /> : <Volume2 size={18} />,
+                                    onSelect: () => {
+                                        sound.setEnabled(!sound.enabled);
+                                        if (!sound.enabled) sound.unlock();
+                                    },
+                                },
+                                { id: 'livreurs', label: 'Livreurs', icon: <Bike size={18} />, href: '/partner/orders/livreurs' },
+                                // Lot 12e-1 : statistiques des commandes
+                                { id: 'statistiques', label: 'Statistiques', icon: <BarChart3 size={18} />, href: '/partner/orders/stats' },
+                            ]}
+                        />
                     </>
                 }
             />
@@ -372,10 +378,8 @@ export function OrdersBoard() {
                 </StatusBanner>
             )}
 
-            {/* Lot 12d : pause des commandes en un geste (15, 30 ou 60 minutes, fin automatique) */}
-            <OrdersPause readOnly={day.data?.partnerStatus === 'SUSPENDU'} />
-
-            <DaySummary day={day.data?.day ?? null} loading={day.loading} readOnly={day.data?.partnerStatus === 'SUSPENDU'} onChanged={day.reload} />
+            {/* Lot 12d : pause en cours ou proposée ; son réglage est sous les commandes (lot « Pouce ») */}
+            <OrdersPause pause={pause} part="alerte" readOnly={day.data?.partnerStatus === 'SUSPENDU'} />
 
             {open.error && open.data && (
                 <StatusBanner tone="warning" title="Mise à jour impossible pour le moment">{errorMessage(open.error)}</StatusBanner>
@@ -453,7 +457,7 @@ export function OrdersBoard() {
                             Quitter le mode comptoir
                         </Button>
                     </div>
-                    <OrdersPause large readOnly={day.data?.partnerStatus === 'SUSPENDU'} />
+                    <OrdersPause pause={pause} large readOnly={day.data?.partnerStatus === 'SUSPENDU'} />
                     {orders.length === 0 ? (
                         <EmptyState
                             illustrated
@@ -516,6 +520,11 @@ export function OrdersBoard() {
                     </ul>
                 )}
             </TabPanel>
+
+            {/* Lot 12d : pause des commandes en un geste (15, 30 ou 60 minutes, fin automatique) */}
+            <OrdersPause pause={pause} part="reglage" readOnly={day.data?.partnerStatus === 'SUSPENDU'} />
+
+            <DaySummary day={day.data?.day ?? null} loading={day.loading} readOnly={day.data?.partnerStatus === 'SUSPENDU'} onChanged={day.reload} />
         </div>
     );
 }
