@@ -20,9 +20,9 @@ const NETWORK_MESSAGE = 'Connexion impossible. Vérifiez votre réseau, puis ré
 function fallbackMessage(status: number): string {
     if (status === 401) return 'Votre session a expiré. Reconnectez-vous.';
     if (status === 403) return 'Vous n’avez pas accès à ces informations.';
-    if (status === 404) return 'Élément introuvable ou non autorisé.';
+    if (status === 404) return 'Cet élément n’existe plus, ou il n’est pas à vous.';
     if (status === 429) return 'Trop de demandes. Patientez quelques secondes, puis réessayez.';
-    return 'Le serveur n’a pas pu traiter la demande. Réessayez dans un instant.';
+    return 'La demande n’a pas abouti. Réessayez dans un instant.';
 }
 
 async function readBody(res: Response): Promise<Record<string, unknown> | null> {
@@ -55,7 +55,7 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
     }
     if (!res.ok) throw await apiErrorOf(res);
     const body = await readBody(res);
-    if (body === null) throw new ApiError('Réponse du serveur illisible. Réessayez.', res.status, 'INVALID_RESPONSE', null);
+    if (body === null) throw new ApiError('La réponse n’a pas pu être lue. Réessayez.', res.status, 'INVALID_RESPONSE', null);
     return body as T;
 }
 

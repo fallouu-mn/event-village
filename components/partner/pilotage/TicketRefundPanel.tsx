@@ -77,7 +77,7 @@ const MODE_COPY: Record<RefundMode, ModeCopy> = {
         reasonTitle: 'Motif du remboursement',
         confirmTitle: 'Confirmer le remboursement ?',
         confirmLabel: 'Annuler le billet et rembourser',
-        effect: (amount) => `Billet payé hors plateforme : Event Village ne verse rien, vous remettez vous-même ${amount} au client. Le billet sera annulé.`,
+        effect: (amount) => `Billet payé sur place : Event Village ne verse rien, vous remettez vous-même ${amount} au client. Le billet sera annulé.`,
     },
     AUCUN: {
         action: 'Annuler ce billet gratuit',

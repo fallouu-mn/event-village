@@ -322,3 +322,9 @@ l'administration (`/admin/orders/stats`), relevé tableur ; la ligne « Statisti
 | Mise en avant payée par une prestataire parrainée : la cible de paiement n'existe pas encore. | Lot 13b : la règle s'appliquera d'elle-même (côté acheteur, taux de sa relation, aucune commission côté vendeur pour un achat de la propriétaire de la fiche). | Lot 13c-1 |
 | « Invitée par Awa D. » aussi sur l'inscription client (`/register`). | Le code y est déjà lu depuis le lien ; ajout simple avec le même composant. | Lot 13c-1 |
 | Simulateur : nombre de billets au choix parmi 50, 100 et 500 ; prix parmi 2 000, 5 000, 10 000 et 20 000 F. | Les quatre prix sont calculés par la base en une lecture ; une saisie libre demanderait un appel par changement. | Lot 13c-1 |
+
+## Écrans pro (lot « Pouce »)
+
+| Sujet | Pourquoi plus tard | Origine |
+|---|---|---|
+| « Mes événements », au téléphone : mettre les cinq blocs de chiffres sous la liste des événements, comme le résumé du jour sous les commandes. Aujourd'hui, ils passent avant le premier événement. | Décision de Fallou du 17/12/2026 : les blocs restent en place pour l'instant. | `docs/pouce-pro-rapport.md`, § 9 |

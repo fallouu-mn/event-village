@@ -419,7 +419,9 @@ describe('A10 — scan partenaire : plus de liste tenue dans la page ; middlewar
         const src = code(PARTNER_PAGE);
         assert.ok(!/Scans de la session/.test(src), 'liste « Scans de la session » supprimée');
         assert.ok(!/\bsetHistory\b|\bsetValidated\b|\bsetRefused\b/.test(src), 'aucun compteur ni historique tenu dans la page');
-        assert.match(src, /<ScanHistoryList\b/, 'historique servi par le serveur (ScanHistoryList)');
+        // Lot « Pouce » (modification signalée au rapport) : les derniers scans se lisent sous « Plus » (ScannerMoreSheet)
+        assert.match(src, /<ScannerMoreSheet\b[\s\S]*?history=\{\{/, 'historique servi par le serveur, sous « Plus »');
+        assert.match(code('components/scan/ScannerMoreSheet.tsx'), /<ScanHistoryList\b/, 'historique servi par le serveur (ScanHistoryList)');
     });
 
     test('middleware : GET /api/controller/scans dans la voie de contrôle partagée, chemin exact', () => {

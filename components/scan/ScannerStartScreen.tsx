@@ -8,10 +8,13 @@
  * Lot 9 ter (9t.15, contrat C.1.4) : sur un événement à zones, porte, zone et type de zone de l'affectation ; sans porte,
  * bandeau « Aucune porte attribuée » (le bouton reste actif : le serveur décide) ; « Changer de porte » quand
  * l'organisateur l'autorise (GET /api/controller/gates, POST /api/controller/gate). Sans zone : textes du lot 7.
+ * Lot « Pouce » : l'événement ouvert est déjà choisi et « Commencer le contrôle » reste fixé en bas, sans défiler : un seul
+ * toucher dès l'ouverture, la caméra prend l'écran.
  */
 import React, { useEffect, useId, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { DoorOpen, Play, ScanLine } from 'lucide-react';
+import { ActionBar } from '@/components/ui/ActionBar';
 import { Button } from '@/components/ui/Button';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { useToast } from '@/components/ui/Toast';
@@ -206,9 +209,11 @@ export function ScannerStartScreen({ choices, selectedId, onSelect, onStart, con
                 <Button variant="secondary" fullWidth leftIcon={<DoorOpen size={18} />} onClick={() => setPicking(true)}>Changer de porte</Button>
             )}
 
-            <Button variant="primary" size="lg" fullWidth disabled={!selected} onClick={onStart} leftIcon={<Play size={18} />}>
-                Commencer le contrôle
-            </Button>
+            <ActionBar form label="Départ du contrôle">
+                <Button variant="primary" size="lg" fullWidth disabled={!selected} onClick={onStart} leftIcon={<Play size={18} />}>
+                    Commencer le contrôle
+                </Button>
+            </ActionBar>
 
             {picking && selected?.eventId && (
                 <GatePicker eventId={selected.eventId} onClose={() => setPicking(false)} onChanged={() => onGateChanged?.()} />

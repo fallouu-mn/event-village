@@ -179,7 +179,7 @@ export function CashTab({ eventId, signal }: { eventId: string; signal: number }
             const res = await sendJson<{ pin?: string }>(`/api/partner/events/${eventId}/regisseur-pin`, 'POST', { confirm: true, confirmOpenShifts });
             setPinStep(null);
             if (!res.pin) {
-                toast.error('Le code n’a pas été renvoyé par le serveur. Réessayez.');
+                toast.error('Le code n’a pas pu être affiché. Réessayez.');
                 return;
             }
             setPin(res.pin);
@@ -285,13 +285,13 @@ export function CashTab({ eventId, signal }: { eventId: string; signal: number }
                 )}
             </PilotageSection>
 
-            <PilotageSection title="Sessions de caisse" description="Le récapitulatif détaillé de chaque caisse figure dans l’onglet Clôture.">
+            <PilotageSection title="Caisses de l’événement" description="Le récapitulatif détaillé de chaque caisse figure dans l’onglet Clôture.">
                 <DataList
                     items={data.shifts}
                     columns={columns}
                     getKey={(s) => s.id}
                     breakpoint="xl"
-                    caption="Sessions de caisse de l’événement"
+                    caption="Caisses de l’événement"
                     cardTitle={(s) => SHIFT_COLUMNS[0].render(s)}
                     empty={<EmptyState title="Aucune caisse" description="Les caisses ouvertes par vos contrôleurs s’affichent ici en direct." className="my-0" />}
                 />

@@ -33,7 +33,8 @@ interface PauseVenue {
 const CHOICES = [15, 30, 60] as const;
 const SUGGEST_EVERY_MS = 60_000;
 
-export function OrdersPause({ large = false, readOnly = false }: { large?: boolean; readOnly?: boolean }) {
+/** Lot « Pouce » : une seule lecture de la pause, partagée par l'alerte (au-dessus des commandes) et le réglage (dessous). */
+export function useOrdersPause() {
     const toast = useToast();
     const [venues, setVenues] = useState<PauseVenue[] | null>(null);
     const [venueId, setVenueId] = useState<string>('');
@@ -75,12 +76,8 @@ export function OrdersPause({ large = false, readOnly = false }: { large?: boole
         return () => clearTimeout(t);
     }, [paused, until, load]);
 
-    if (!venues || venues.length === 0 || !venue) return null;
-
-    const suggested = readOnly ? null : venues.find((v) => v.suggest_pause === true && !later.has(v.id)) ?? null;
-
-    const set = async (minutes: number, target: PauseVenue = venue) => {
-        if (busy !== null) return;
+    const set = async (minutes: number, target: PauseVenue | null = venue) => {
+        if (busy !== null || !target) return;
         setBusy(minutes);
         setError(null);
         try {
@@ -93,6 +90,31 @@ export function OrdersPause({ large = false, readOnly = false }: { large?: boole
             setBusy(null);
         }
     };
+
+    return {
+        venues, venue, venueId, setVenueId, paused, busy, error, set,
+        suggested: venues?.find((v) => v.suggest_pause === true && !later.has(v.id)) ?? null,
+        postpone: (id: string) => setLater((cur) => new Set(cur).add(id)),
+    };
+}
+
+/**
+ * `part` (lot « Pouce ») : « alerte » = ce qui demande une réponse maintenant (pause en cours, proposition de pause), au-dessus
+ * des commandes ; « reglage » = les durées à choisir quand rien ne presse, après les commandes. Sans `part` (mode comptoir) :
+ * tout ensemble.
+ */
+export function OrdersPause({ pause, large = false, readOnly = false, part }: {
+    pause: ReturnType<typeof useOrdersPause>;
+    large?: boolean;
+    readOnly?: boolean;
+    part?: 'alerte' | 'reglage';
+}) {
+    const { venues, venue, venueId, setVenueId, paused, busy, error, set, postpone } = pause;
+    if (!venues || venues.length === 0 || !venue) return null;
+
+    const suggested = readOnly || part === 'reglage' ? null : pause.suggested;
+    const showPanel = part === undefined || (part === 'alerte') === paused;
+    if (!suggested && !showPanel) return null;
 
     const titleId = `pause-commandes-titre${large ? '-comptoir' : ''}`;
     const suggestTitleId = `pause-proposee-titre${large ? '-comptoir' : ''}`;
@@ -122,7 +144,7 @@ export function OrdersPause({ large = false, readOnly = false }: { large?: boole
                             variant="ghost"
                             size="lg"
                             className={cn(large && 'min-h-16 text-lg')}
-                            onClick={() => setLater((cur) => new Set(cur).add(suggested.id))}
+                            onClick={() => postpone(suggested.id)}
                             disabled={busy !== null}
                         >
                             Plus tard
@@ -143,7 +165,7 @@ export function OrdersPause({ large = false, readOnly = false }: { large?: boole
                 </div>
             </section>
         )}
-        <section
+        {showPanel && <section
             aria-labelledby={titleId}
             className={cn('rounded-2xl border p-4 transition-colors duration-base', paused ? 'border-warning-border bg-warning-soft' : 'border-border bg-card')}
         >
@@ -207,7 +229,7 @@ export function OrdersPause({ large = false, readOnly = false }: { large?: boole
                 )}
             </div>
             {error && <p role="alert" className="mt-2 break-words text-sm font-medium text-danger-text">{error}</p>}
-        </section>
+        </section>}
         </div>
     );
 }

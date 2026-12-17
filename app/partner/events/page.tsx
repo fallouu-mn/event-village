@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Banknote, CalendarRange, CalendarPlus, Search, Smartphone, Ticket, TrendingUp } from 'lucide-react';
+import { Banknote, CalendarRange, CalendarPlus, Megaphone, Search, Smartphone, Ticket, TrendingUp } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { Button } from '@/components/ui/Button';
@@ -24,6 +24,7 @@ import { PartnerEventCard, type EventAction, type PartnerEventItem } from '@/com
 import type { PromotionPartnerBody } from '@/lib/promotions/mise-en-avant-view';
 import { ApiError, errorMessage, fetchJson, sendJson } from '@/components/partner/fetch-json';
 import { ListMotion } from '@/components/ui/ListMotion';
+import { FloatingAction } from '@/components/ui/ActionBar';
 
 /**
  * Lot 5, tâche 5.11 (contrat H) — liste des événements de l'organisateur.
@@ -230,15 +231,16 @@ export default function PartnerEventsPage() {
     const totals = overview?.totals;
 
     return (
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 py-6 lg:py-8">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 pb-20 pt-6 lg:py-8">
             <PageHeader
                 title="Mes événements"
-                description="Soumettez, publiez et pilotez vos événements. Les indicateurs portent sur tous vos événements."
+                description="Chaque événement, ses ventes et la prochaine chose à faire."
                 eyebrow={<LiveIndicator status={liveStatus} salesLive={false} updatedTime={lastLoadedAt ? formatTime(lastLoadedAt) : null} />}
                 actions={
                     <>
-                        <LinkButton href="/partner/mise-en-avant" variant="ghost">Mes mises en avant</LinkButton>
-                        <LinkButton href="/partner/events/new" variant="primary" leftIcon={<CalendarPlus size={18} />}>
+                        <LinkButton href="/partner/mise-en-avant" variant="ghost" leftIcon={<Megaphone size={18} />} className="-ml-3 lg:ml-0">Mes mises en avant</LinkButton>
+                        {/* Lot « Pouce » : au téléphone, « Créer » est le bouton flottant du bas */}
+                        <LinkButton href="/partner/events/new" variant="primary" leftIcon={<CalendarPlus size={18} />} className="hidden lg:inline-flex">
                             Créer un événement
                         </LinkButton>
                     </>
@@ -255,7 +257,7 @@ export default function PartnerEventsPage() {
                 />
             ) : (
                 <>
-                    <section aria-label="Indicateurs sur tous vos événements" className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+                    <section aria-label="Chiffres de tous vos événements" className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                         {loading && !totals ? (
                             <>
                                 <KpiCardSkeleton />
@@ -278,7 +280,7 @@ export default function PartnerEventsPage() {
                                     icon={<Smartphone size={18} />}
                                     tone="success"
                                 />
-                                <KpiCard label="Ventes au guichet" value={<KpiAmount value={formatFcfa(totals?.revenue_cash)} />} hint="Espèces, Wave ou Orange Money reçus au guichet, hors solde" icon={<Banknote size={18} />} tone="warning" />
+                                <KpiCard label="Ventes au guichet" value={<KpiAmount value={formatFcfa(totals?.revenue_cash)} />} hint="Espèces, Wave ou Orange Money reçus sur place, non versés dans votre solde" icon={<Banknote size={18} />} tone="warning" />
                             </>
                         )}
                     </section>
@@ -350,6 +352,10 @@ export default function PartnerEventsPage() {
                 </>
             )}
 
+            <FloatingAction>
+                <LinkButton href="/partner/events/new" size="lg" leftIcon={<CalendarPlus size={20} />}>Créer</LinkButton>
+            </FloatingAction>
+
             <Modal
                 isOpen={confirmTransition !== null}
                 onClose={() => {
@@ -381,7 +387,7 @@ export default function PartnerEventsPage() {
             >
                 <p className="text-sm leading-relaxed text-muted-foreground">
                     La page publique sera visible de tous et la billetterie ouverte selon les dates de vente de chaque catégorie.
-                    Après la publication, les changements de date, de lieu ou de titre seront notifiés aux acheteurs.
+                    Ensuite, les acheteurs seront prévenus de tout changement de date, de lieu ou de titre.
                 </p>
             </Modal>
 

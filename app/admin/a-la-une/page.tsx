@@ -13,9 +13,12 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, CalendarClock, History, Plus, ShieldAlert, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarClock, History, Plus, Settings2, ShieldAlert, Sparkles, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { FloatingAction } from '@/components/ui/ActionBar';
 import { Button } from '@/components/ui/Button';
+import { FoldSection } from '@/components/ui/FoldSection';
+import { MoreMenu } from '@/components/ui/MoreMenu';
 import { IconButton } from '@/components/ui/IconButton';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
@@ -132,7 +135,7 @@ export default function AlaUnePage() {
             description="Les événements que vous mettez en tête de l’accueil, dans cet ordre. Seuls les événements publiés et pas encore terminés peuvent y figurer ; ils en sortent tout seuls s’ils sont annulés, suspendus ou terminés."
             back={{ href: '/admin/dashboard', label: 'Accueil' }}
             actions={isSuperadmin && data ? (
-                <Button variant="primary" leftIcon={<Plus size={18} aria-hidden="true" />} onClick={() => setAdding(true)}>Ajouter un événement</Button>
+                <Button variant="primary" className="hidden lg:inline-flex" leftIcon={<Plus size={18} aria-hidden="true" />} onClick={() => setAdding(true)}>Ajouter un événement</Button>
             ) : undefined}
         />
     );
@@ -203,6 +206,10 @@ export default function AlaUnePage() {
                         onAction={() => setAdding(true)}
                     />
                 ) : (
+                    <>
+                    <FloatingAction>
+                        <Button variant="primary" size="lg" leftIcon={<Plus size={20} aria-hidden="true" />} onClick={() => setAdding(true)}>Ajouter un événement</Button>
+                    </FloatingAction>
                     <ListMotion as="ol" className="ev-stagger space-y-3" aria-label="Événements à la une, dans l’ordre de l’accueil">
                         {order.map((item, index) => {
                             const state = displayStateMeta(item.display_state);
@@ -251,29 +258,32 @@ export default function AlaUnePage() {
                                         >
                                             <ArrowDown size={18} />
                                         </IconButton>
-                                        <div className="ml-auto flex flex-wrap gap-2">
-                                            <Button variant="secondary" size="sm" leftIcon={<CalendarClock size={16} aria-hidden="true" />}
-                                                onClick={() => setEditing(item)} aria-label={`Dates d’affichage de « ${item.title} »`}>
-                                                Dates
-                                            </Button>
-                                            <Button variant="ghost" size="sm" className="text-danger-text hover:bg-danger-soft"
-                                                leftIcon={<Trash2 size={16} aria-hidden="true" />}
-                                                onClick={() => setRemoving(item)} aria-label={`Retirer « ${item.title} » de la une`}>
-                                                Retirer
-                                            </Button>
-                                        </div>
+                                        <MoreMenu
+                                            className="ml-auto"
+                                            label="Gérer"
+                                            about={item.title}
+                                            size="sm"
+                                            icon={<Settings2 size={16} />}
+                                            actions={[
+                                                { id: 'dates', label: 'Dates d’affichage', icon: <CalendarClock size={18} />, onSelect: () => setEditing(item) },
+                                                { id: 'retirer', label: 'Retirer de la une', icon: <Trash2 size={18} />, danger: true, onSelect: () => setRemoving(item) },
+                                            ]}
+                                        />
                                     </div>
                                 </li>
                             );
                         })}
                     </ListMotion>
+                    </>
                 )}
             </section>
 
-            <section aria-labelledby="suivi-titre" className="space-y-3">
-                <h2 id="suivi-titre" className="flex items-center gap-2 text-lg font-bold tracking-tight text-foreground-strong">
-                    <History size={20} aria-hidden="true" /> Suivi
-                </h2>
+            <FoldSection
+                id="suivi-titre"
+                title="Suivi"
+                icon={<History size={20} />}
+                state={`${data.history.length} ${data.history.length > 1 ? 'retirés' : 'retiré'}, ${data.journal.length} ${data.journal.length > 1 ? 'actions' : 'action'} au journal`}
+            >
                 <Tabs
                     ariaLabel="Historique et journal de la une"
                     idPrefix={TABS_PREFIX}
@@ -327,7 +337,7 @@ export default function AlaUnePage() {
                         )}
                     </TabPanel>
                 )}
-            </section>
+            </FoldSection>
 
             {adding && <AddFeaturedDialog onClose={() => setAdding(false)} onAdded={reloadAfter(() => setAdding(false))} />}
             {editing && <WindowDialog item={editing} onClose={() => setEditing(null)} onSaved={reloadAfter(() => setEditing(null))} />}

@@ -12,10 +12,11 @@
  */
 import React, { useRef, useState } from 'react';
 import { CalendarDays, Phone, StickyNote, User, Wallet, XCircle } from 'lucide-react';
+import { ActionBar } from '@/components/ui/ActionBar';
 import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/EmptyState';
 import { LinkButton } from '@/components/ui/LinkButton';
+import { MoreMenu } from '@/components/ui/MoreMenu';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { ReasonDialog } from '@/components/ui/ReasonDialog';
 import { StatusBanner } from '@/components/ui/StatusBanner';
@@ -119,13 +120,37 @@ export function ReservationDetailView({ reservationId }: { reservationId: string
         }
     };
 
+    // Lot « Pouce » : joindre le client d'abord ; l'annulation, rare, est sous « Plus » (fenêtre de motif inchangée)
+    const phone = r.clientPhone ? `tel:${r.clientPhone.replace(/\s+/g, '')}` : null;
+    const reservationActions = (className: string): React.ReactNode => (
+        <>
+            {phone
+                ? <LinkButton href={phone} className={className} leftIcon={<Phone size={18} />}>Appeler le client</LinkButton>
+                : <LinkButton href={back} variant="secondary" className={className} leftIcon={<CalendarDays size={18} />}>Voir le calendrier</LinkButton>}
+            <MoreMenu
+                about={reservationRef(r.id)}
+                busy={cancelling}
+                actions={[
+                    phone !== null && { id: 'calendrier', label: 'Voir le calendrier', icon: <CalendarDays size={18} />, href: back },
+                    { id: 'recettes', label: 'Recettes des salles', icon: <Wallet size={18} />, href: '/partner/halls/recettes' },
+                    r.canCancel && {
+                        id: 'annuler', label: 'Annuler la réservation', icon: <XCircle size={18} />, danger: true,
+                        hint: 'Le client est remboursé en entier et la date redevient libre. Le motif lui est envoyé.',
+                        onSelect: () => { setCancelError(undefined); setCancelOpen(true); },
+                    },
+                ]}
+            />
+        </>
+    );
+
     return (
-        <div className="mx-auto w-full max-w-3xl pb-10">
+        <div className="mx-auto w-full max-w-3xl pb-24 lg:pb-10">
             <PageHeader
                 back={{ href: back, label: 'Calendrier de la salle' }}
                 eyebrow={<Badge variant={toneVariant(r.stateTone)}>{r.stateLabel}</Badge>}
                 title={r.hallName}
                 description={period}
+                actions={<div className="hidden items-center gap-3 lg:flex">{reservationActions('')}</div>}
             />
 
             {done && (
@@ -203,27 +228,9 @@ export function ReservationDetailView({ reservationId }: { reservationId: string
                     </Panel>
                 )}
 
-                {r.canCancel && (
-                    <section aria-labelledby="resa-annuler" className="rounded-xl border border-danger-border bg-danger-soft p-4 sm:p-5">
-                        <h2 id="resa-annuler" className="text-lg font-bold text-danger-text">Annuler la réservation</h2>
-                        <p className="mt-1 text-sm leading-relaxed text-foreground-strong">
-                            Si vous annulez, le client est remboursé en entier de ce qu’il a payé, et la date redevient libre. Le motif lui est envoyé.
-                        </p>
-                        <Button
-                            variant="danger"
-                            className="mt-3"
-                            onClick={() => { setCancelError(undefined); setCancelOpen(true); }}
-                            disabled={cancelling}
-                        >
-                            Annuler la réservation
-                        </Button>
-                    </section>
-                )}
-
-                <div>
-                    <LinkButton href="/partner/halls/recettes" variant="ghost">Voir les recettes des salles</LinkButton>
-                </div>
             </div>
+
+            <ActionBar label="Actions de la réservation">{reservationActions('min-h-12 flex-1')}</ActionBar>
 
             <ReasonDialog
                 isOpen={cancelOpen}

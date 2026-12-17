@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
+import { expectScanMode } from './pouce';
 import { fumeePayerPhone } from './accounts';
 import { APP_URL, e2eConfig, E2E_ENV_FILE } from './env';
 import { outboxByProviderIds, serviceClient, type OutboxLine, type SentSmsLine } from './service';
@@ -277,8 +278,7 @@ export async function openBell(client: Page): Promise<Locator> {
 export async function expectResumed(page: Page, title: string, mode: 'camera' | 'manual', what: string): Promise<void> {
     await expect(page.getByRole('heading', { level: 1, name: title }), `${what} : même événement repris (barre d'état du scanner)`).toBeVisible({ timeout: 45_000 });
     await expect(page.getByRole('heading', { level: 1, name: /^commencer le contr[ôo]le$/i }), `${what} : l'écran de choix n'est pas réaffiché`).toHaveCount(0);
-    const pressed = page.getByRole('button', { name: mode === 'camera' ? /^caméra$/i : /^saisie manuelle$/i });
-    await expect(pressed, `${what} : même mode (${mode === 'camera' ? 'caméra' : 'saisie manuelle'})`).toHaveAttribute('aria-pressed', 'true');
+    await expectScanMode(page, mode, what);
     if (mode === 'camera') {
         await expect(page.getByRole('button', { name: /^reprendre le contr[ôo]le$/i }), `${what} : écran « Reprendre le contrôle »`).toBeVisible();
     }

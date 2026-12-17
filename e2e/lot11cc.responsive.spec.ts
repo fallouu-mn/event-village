@@ -21,6 +21,7 @@ import { test, expect, projectContextOptions, type ThemeKey } from './support/fi
 import { E2E_OUTPUT_DIR, readDemoIds } from './support/demo-ids';
 import { createClientAccount, createControllerAccount, createPublishedEvent, partnerPosterOf, rpcOk, serviceClient, userIdByEmail, type ControllerAccount } from './support/service';
 import { fakeServices } from './support/parcours';
+import { moreRow, openMore } from './support/pouce';
 import { runResponsiveChecks } from './support/responsive-checks';
 import { openTablesService, releaseTablesService } from './support/tables-service';
 import { installFakeCamera } from './support/fake-camera';
@@ -331,7 +332,11 @@ for (const theme of THEMES) {
             await expect(startOrResume).toBeVisible({ timeout: 30_000 });
             await startOrResume.click();
             await cpage.waitForFunction(() => Array.from(document.querySelectorAll('video')).some((v) => v.readyState >= 2), null, { timeout: 30_000 });
-            await expect(cpage.getByRole('link', { name: 'Liste des tables' })).toHaveAttribute('href', `/controller/porte/${data.eventId}`);
+            // Lot « Pouce » (recalé, signalé au rapport) : la liste des tables est sous « Plus »
+            const more = await openMore(cpage);
+            await expect(moreRow(more, /^Liste des tables/)).toHaveAttribute('href', `/controller/porte/${data.eventId}`);
+            await cpage.keyboard.press('Escape');
+            await expect(more).toBeHidden();
             await cpage.evaluate((p) => {
                 const cam = (window as unknown as { __evFakeCamera?: { setPayload: (x: string) => void } }).__evFakeCamera;
                 if (!cam) throw new Error('caméra simulée absente');

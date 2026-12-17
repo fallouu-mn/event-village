@@ -74,7 +74,8 @@ describe('4c. écart de caisse : « Valider l’écart » à l’écran d’un a
         const start = cash.indexOf('function DiscrepancyValidation');
         const end = cash.indexOf('\nfunction ', start + 10);
         assert.match(cash.slice(start, end === -1 ? undefined : end), /Valider l’écart/);
-        assert.match(read('app/partner/events/[id]/page.tsx'), /\{ id: 'caisse', label: 'Caisse' \}/, 'onglet Caisse proposé à tous');
+        // Lot « Pouce » (modification signalée au rapport) : cinq onglets ; « Caisse » réunit « Caisses » et « Clôture »
+        assert.match(read('app/partner/events/[id]/page.tsx'), /\{ id: 'caisse', label: 'Caisse', rubriques: \[\{ id: 'caisse', label: 'Caisses' \}/, 'onglet Caisse proposé à tous');
     });
 });
 
@@ -184,7 +185,8 @@ describe('2. téléphone perdu : écrans', () => {
 
     test('« Changer le numéro » : sur la ligne d’un ADMIN, pour le SUPERADMIN, jamais sur la sienne', () => {
         const page = read('app/admin/users/page.tsx');
-        assert.match(page, /isSuperadmin && isAdmin && !isDeleted && user\.id !== me\?\.id && \(\s*<Button[\s\S]{0,120}?setPhoneTarget\(user\)/);
+        // Lot « Pouce » (modification signalée au rapport) : même condition, l'action est une ligne du menu « Gérer »
+        assert.match(page, /isSuperadmin && isAdmin && !isDeleted && user\.id !== me\?\.id && \{\s*id: 'numero', label: 'Changer le numéro'[\s\S]{0,80}?setPhoneTarget\(user\)/);
         assert.match(page, /<AdminPhoneChangeDialog\b/);
     });
 

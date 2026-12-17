@@ -1,15 +1,17 @@
 'use client';
 
 import React from 'react';
-import { Ban, CalendarDays, CalendarPlus, Gauge, ImageOff, MapPin, Megaphone, Pencil, Send, Trash2, Undo2, Upload } from 'lucide-react';
+import { Ban, CalendarDays, CalendarPlus, ChartNoAxesColumn, DoorOpen, FileCheck2, Gauge, ImageOff, MapPin, Megaphone, Pencil, RotateCcw, Send, Trash2, Undo2, Upload } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { CardImage } from '@/components/ui/CardImage';
 import { LinkButton } from '@/components/ui/LinkButton';
+import { MoreMenu, type MoreAction } from '@/components/ui/MoreMenu';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { formatDate, formatDateTime, formatEventDateTime } from '@/lib/format';
 import { isProjectStorageImage } from '@/lib/events/event-image';
+import { dakarDay, nextStep } from '@/lib/events/next-step';
 
 /** Action possible lue dans event_actions (contrat D5) : statut visé, motif exigé, libellé du serveur. */
 export interface EventAction {
@@ -47,7 +49,7 @@ export interface PartnerEventItem {
 /** Statuts sans exploitation (rien à piloter) : la carte ne propose pas « Piloter ». */
 const NOT_PILOTABLE = new Set(['BROUILLON', 'EN_ATTENTE']);
 
-function actionIcon(to: string): React.ReactNode {
+export function actionIcon(to: string): React.ReactNode {
     if (to === 'EN_ATTENTE') return <Send size={18} />;
     if (to === 'PUBLIE') return <Upload size={18} />;
     return <Undo2 size={18} />;
@@ -72,12 +74,36 @@ export interface PartnerEventCardProps {
 /**
  * Carte d'un événement de la liste de l'organisateur (tâche 5.11) : statut en libellé humain, motif de
  * refus ou de suspension, actions tirées de event_actions (jamais codées en dur).
+ * Lot « Pouce » : une action principale selon l'état (lib/events/next-step.ts), toutes les autres sous « Plus ».
  */
 export function PartnerEventCard({ event, pendingTo, onTransition, onCancel, onDelete, promotion = null, today = null }: PartnerEventCardProps) {
     const titleId = `evenement-${event.id}-titre`;
     const place = [event.location, event.city].filter(Boolean).join(', ');
     const busy = pendingTo !== null;
     const reason = event.last_reason;
+    const href = `/partner/events/${event.id}`;
+    const step = nextStep({ ...event, refused: reason?.kind === 'REFUS' }, today ?? dakarDay());
+    const mainAction = step.kind === 'transition' ? event.actions.find((a) => a.to === step.to) ?? null : null;
+    const mainLink = {
+        modifier: { href: `${href}/edit`, label: 'Modifier', icon: <Pencil size={18} /> },
+        ventes: { href: `${href}?tab=ventes`, label: 'Voir les ventes', icon: <ChartNoAxesColumn size={18} /> },
+        entrees: { href: `${href}?tab=entrees`, label: 'Voir les entrées', icon: <DoorOpen size={18} /> },
+        cloture: { href: `${href}?tab=cloture`, label: 'Voir la clôture', icon: <FileCheck2 size={18} /> },
+        remboursements: { href, label: 'Suivre les remboursements', icon: <RotateCcw size={18} /> },
+        fiche: { href, label: 'Ouvrir la fiche', icon: <Gauge size={18} /> },
+        transition: null,
+    }[step.kind];
+    const more: Array<MoreAction | false> = [
+        ...event.actions.filter((a) => a !== mainAction).map((a) => ({ id: a.to, label: a.label, icon: actionIcon(a.to), onSelect: () => onTransition(event, a) })),
+        !NOT_PILOTABLE.has(event.status) && mainLink?.href !== href && { id: 'piloter', label: 'Piloter l’événement', icon: <Gauge size={18} />, href: `/partner/events/${event.id}` },
+        promotion
+            ? { id: 'prolonger', label: 'Prolonger la mise en avant', icon: <CalendarPlus size={18} />, href: `/partner/mise-en-avant/${event.id}?prolonger=1` }
+            : event.status === 'PUBLIE' && today !== null && (event.start_date ?? '') >= today
+                && { id: 'avant', label: 'Mettre en avant', icon: <Megaphone size={18} />, href: `/partner/mise-en-avant/${event.id}` },
+        event.can_edit && step.kind !== 'modifier' && { id: 'modifier', label: 'Modifier', icon: <Pencil size={18} />, href: `/partner/events/${event.id}/edit` },
+        event.can_cancel && { id: 'annuler', label: 'Annuler l’événement', icon: <Ban size={18} />, danger: true, onSelect: () => onCancel(event) },
+        event.can_delete === true && { id: 'supprimer', label: 'Supprimer le brouillon', icon: <Trash2 size={18} />, danger: true, onSelect: () => onDelete(event) },
+    ];
 
     return (
         <article aria-labelledby={titleId} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card sm:flex-row">
@@ -130,49 +156,24 @@ export function PartnerEventCard({ event, pendingTo, onTransition, onCancel, onD
                     </StatusBanner>
                 )}
 
-                <div className="mt-auto flex flex-wrap gap-2 pt-1">
-                    {event.actions.map((action) => (
+                <div className="mt-auto flex items-center gap-2 pt-1">
+                    {mainAction ? (
                         <Button
-                            key={action.to}
-                            variant={action.to === 'PUBLIE' || action.to === 'EN_ATTENTE' ? 'primary' : 'secondary'}
-                            size="sm"
-                            leftIcon={actionIcon(action.to)}
-                            isLoading={pendingTo === action.to}
+                            variant={mainAction.to === 'BROUILLON' ? 'secondary' : 'primary'}
+                            leftIcon={actionIcon(mainAction.to)}
+                            isLoading={pendingTo === mainAction.to}
                             disabled={busy}
-                            onClick={() => onTransition(event, action)}
+                            onClick={() => onTransition(event, mainAction)}
+                            className="min-h-12 flex-1 sm:flex-none"
                         >
-                            {action.label}
+                            {mainAction.label}
                         </Button>
-                    ))}
-                    {!NOT_PILOTABLE.has(event.status) && (
-                        <LinkButton href={`/partner/events/${event.id}`} variant="secondary" size="sm" leftIcon={<Gauge size={18} />}>
-                            Piloter
+                    ) : mainLink && (
+                        <LinkButton href={mainLink.href} leftIcon={mainLink.icon} aria-describedby={titleId} className="min-h-12 flex-1 sm:flex-none">
+                            {mainLink.label}
                         </LinkButton>
                     )}
-                    {promotion ? (
-                        <LinkButton href={`/partner/mise-en-avant/${event.id}?prolonger=1`} variant="secondary" size="sm" leftIcon={<CalendarPlus size={18} />}>
-                            Prolonger
-                        </LinkButton>
-                    ) : event.status === 'PUBLIE' && today !== null && (event.start_date ?? '') >= today && (
-                        <LinkButton href={`/partner/mise-en-avant/${event.id}`} variant="secondary" size="sm" leftIcon={<Megaphone size={18} />}>
-                            Mettre en avant
-                        </LinkButton>
-                    )}
-                    {event.can_edit && (
-                        <LinkButton href={`/partner/events/${event.id}/edit`} variant="ghost" size="sm" leftIcon={<Pencil size={18} />}>
-                            Modifier
-                        </LinkButton>
-                    )}
-                    {event.can_cancel && (
-                        <Button variant="ghost" size="sm" leftIcon={<Ban size={18} />} disabled={busy} onClick={() => onCancel(event)} className="text-danger-text">
-                            Annuler l’événement
-                        </Button>
-                    )}
-                    {event.can_delete === true && (
-                        <Button variant="ghost" size="sm" leftIcon={<Trash2 size={18} />} disabled={busy} onClick={() => onDelete(event)} className="text-danger-text">
-                            Supprimer le brouillon
-                        </Button>
-                    )}
+                    <MoreMenu about={event.title} actions={more} disabled={busy} busy={busy && pendingTo !== mainAction?.to} />
                 </div>
             </div>
         </article>

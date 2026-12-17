@@ -9,17 +9,21 @@
  * libérée ». Aujourd'hui, un repère « Maintenant » se place entre les heures.
  */
 import React from 'react';
-import Link from 'next/link';
 import {
     Banknote, CalendarX2, CheckCircle2, ChevronRight, Clock, Hand, Phone, ShieldCheck, StickyNote, UserCheck, UserX, Users, XCircle,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { LinkButton } from '@/components/ui/LinkButton';
+import { MoreMenu } from '@/components/ui/MoreMenu';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { cn } from '@/components/ui/cn';
 import { fcfaText, guestsText, hmText, instantHm } from '@/lib/tables/views';
 import { actionsAt, startMs, tableFreed, telHref, toneVariant, type PartnerTableReservationView } from './venue-api';
 import type { ReservationActions } from './useReservationActions';
+
+/** Action principale d'une carte : toute la largeur du téléphone, sa propre largeur au-delà. */
+const MAIN_ACTION = 'min-h-12 flex-1 sm:flex-none';
 
 function BookingCard({ r, now, isToday, actions, highlighted, previousDay }: {
     r: PartnerTableReservationView;
@@ -128,9 +132,11 @@ function BookingCard({ r, now, isToday, actions, highlighted, previousDay }: {
                     )}
                 </div>
             </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-                {can.arrived && (
+            {/* Lot « Pouce » : l'action suivante logique (arrivée, puis paiement sur place, puis détail) et « Plus » */}
+            <div className="mt-3 flex gap-2">
+                {can.arrived ? (
                     <Button
+                        className={MAIN_ACTION}
                         leftIcon={<UserCheck size={18} />}
                         isLoading={busy && actions.busyAction === 'ARRIVEE'}
                         disabled={anyBusy}
@@ -139,39 +145,28 @@ function BookingCard({ r, now, isToday, actions, highlighted, previousDay }: {
                     >
                         Client arrivé
                     </Button>
-                )}
-                {can.absent && (
-                    <Button variant="secondary" leftIcon={<UserX size={18} />} disabled={anyBusy} onClick={() => actions.run('ABSENT', r)} aria-describedby={titleId}>
-                        Client absent
-                    </Button>
-                )}
-                {r.client.phone && !freed && (
-                    <a
-                        href={telHref(r.client.phone)}
-                        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 text-sm font-semibold text-foreground-strong hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                        <Phone size={16} aria-hidden="true" />
-                        <span className="tabular-nums">{r.client.phone}</span>
-                    </a>
-                )}
-                {can.onsite && (
-                    <Button variant="ghost" leftIcon={<Banknote size={18} />} disabled={anyBusy} onClick={() => actions.run('PAIEMENT_SUR_PLACE', r)} aria-describedby={titleId}>
+                ) : can.onsite ? (
+                    <Button variant="secondary" className={MAIN_ACTION} leftIcon={<Banknote size={18} />} isLoading={busy && actions.busyAction === 'PAIEMENT_SUR_PLACE'} disabled={anyBusy} onClick={() => actions.run('PAIEMENT_SUR_PLACE', r)} aria-describedby={titleId}>
                         Paiement sur place
                     </Button>
+                ) : (
+                    <LinkButton href={detailHref} variant="secondary" className={MAIN_ACTION} rightIcon={<ChevronRight size={18} />}>
+                        Détail<span className="sr-only">{` de la réservation de ${r.client.name} à ${hmText(r.time)}`}</span>
+                    </LinkButton>
                 )}
-                {can.cancel && !pendingAnswer && (
-                    <Button variant="ghost" leftIcon={<XCircle size={18} />} className="text-danger-text hover:bg-danger-soft" disabled={anyBusy} onClick={() => actions.run('ANNULER', r)} aria-describedby={titleId}>
-                        Annuler
-                    </Button>
-                )}
-                <Link
-                    href={`${detailHref}`}
-                    className="inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-semibold text-foreground-strong hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                    Détail
-                    <span className="sr-only">{` de la réservation de ${r.client.name} à ${hmText(r.time)}`}</span>
-                    <ChevronRight size={18} aria-hidden="true" />
-                </Link>
+                <MoreMenu
+                    about={`${r.client.name}, ${hmText(r.time)}`}
+                    variant="ghost"
+                    className="[&>button]:min-h-12"
+                    disabled={anyBusy}
+                    actions={[
+                        can.absent && { id: 'absent', label: 'Client absent', icon: <UserX size={18} />, onSelect: () => actions.run('ABSENT', r) },
+                        can.arrived && can.onsite && { id: 'paiement', label: 'Paiement sur place', icon: <Banknote size={18} />, onSelect: () => actions.run('PAIEMENT_SUR_PLACE', r) },
+                        r.client.phone !== null && !freed && { id: 'appeler', label: `Appeler ${r.client.phone}`, icon: <Phone size={18} />, href: telHref(r.client.phone) },
+                        (can.arrived || can.onsite) && { id: 'detail', label: 'Détail de la réservation', icon: <StickyNote size={18} />, href: detailHref },
+                        can.cancel && !pendingAnswer && { id: 'annuler', label: 'Annuler la réservation', icon: <XCircle size={18} />, danger: true, onSelect: () => actions.run('ANNULER', r) },
+                    ]}
+                />
             </div>
         </li>
     );

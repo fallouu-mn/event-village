@@ -99,6 +99,7 @@
  */
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
+import { chooseMore, expectPilotage, expectScanMode, openPilotage, openScannerArea, type Pilotage } from './pouce';
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
@@ -239,7 +240,7 @@ async function scannerStartReady(page: Page): Promise<void> {
 async function startScanner(page: Page): Promise<void> {
     await scannerStartReady(page);
     await page.getByRole('button', { name: /^commencer le contr[ôo]le$/i }).click();
-    await expect(page.getByRole('button', { name: /^caméra$/i })).toHaveAttribute('aria-pressed', 'true');
+    await expectScanMode(page, 'camera');
     await page.waitForFunction(() => Array.from(document.querySelectorAll('video')).some((v) => v.readyState >= 2), null, { timeout: 30_000 });
 }
 
@@ -791,11 +792,11 @@ const GUEST_SEARCH_STUB = {
 };
 
 /**
- * Liste des invités du scanner (C.3.5) : ouverture hors du groupe « Mode de contrôle », saisie des 4 derniers chiffres,
+ * Liste des invités du scanner (C.3.5) : ouverture depuis « Plus » (lot « Pouce »), saisie des 4 derniers chiffres,
  * recherche envoyée avec `query` (corps de la route, C.3.4), carte de l'invité de la réponse imposée.
  */
 async function searchGuestList(page: Page): Promise<void> {
-    await page.getByRole('button', { name: /^liste des invités$/i }).click();
+    await chooseMore(page, /^liste des invités/i);
     await expect(page.getByRole('heading', { name: /^liste des invités$/i })).toBeVisible();
     await page.getByLabel(/^numéro de l.invité/i).fill('4567');
     const sent = page.waitForRequest((r) => GUESTS_URL.test(new URL(r.url()).pathname) && r.method() === 'POST');
@@ -967,7 +968,7 @@ function zonesStepPath(i: DemoIds | null): string {
 
 /** Onglet Équipe ouvert (?tab=equipe). */
 async function teamTabReady(page: Page): Promise<void> {
-    await expect(page.getByRole('tab', { name: /^équipe/i })).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
+    await expectPilotage(page, 'equipe'); // lot « Pouce » (recalé, signalé au rapport) : onglet « Entrées », rubrique « Équipe »
 }
 
 /** Éditeur des zones chargé avec les deux zones et les trois portes de la graine v4 (D.3.2), à l'étape du formulaire. */
@@ -1137,10 +1138,10 @@ async function printOfflineJournal(page: Page, ticketId: string, verdict: string
     console.log(lines.join('\n'));
 }
 
-function tabScreen(id: string, titre: string, tab: RegExp): Screen {
+function tabScreen(id: string, titre: string, where: Pilotage): Screen {
     return {
         id, titre, role: 'organisateur', needsIds: true, path: pilotage('ceSoir'),
-        actions: async ({ page }) => openTab(page, tab),
+        actions: async ({ page }) => openPilotage(page, where),
     };
 }
 
@@ -1636,13 +1637,13 @@ export const SCREENS: readonly Screen[] = [
             await c.page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
         },
     },
-    tabScreen('pilotage-apercu', 'Pilotage — Aperçu', /^aperçu/i),
-    tabScreen('pilotage-ventes', 'Pilotage — Ventes', /^ventes/i),
+    tabScreen('pilotage-apercu', 'Pilotage — Aperçu', 'apercu'),
+    tabScreen('pilotage-ventes', 'Pilotage — Ventes', 'ventes'),
     {
         id: 'pilotage-rembourser-billet', titre: 'Pilotage — Ventes : fiche d’un billet à rembourser', role: 'organisateur', needsIds: true, path: pilotage('ceSoir'),
         actions: async (c) => {
             const { number } = ids(c.ids).tickets.manualLookup;
-            await openTab(c.page, /^ventes/i);
+            await openPilotage(c.page, 'ventes');
             await c.page.getByLabel(/^numéro du billet/i).fill(number);
             const found = c.page.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/tickets/lookup'));
             await c.page.getByRole('button', { name: /^rechercher le billet$/i }).click();
@@ -1658,14 +1659,14 @@ export const SCREENS: readonly Screen[] = [
             await revealCenter(refund);
         },
     },
-    tabScreen('pilotage-entrees', 'Pilotage — Entrées en direct', /^entrées/i),
-    tabScreen('pilotage-equipe', 'Pilotage — Équipe', /^équipe/i),
-    tabScreen('pilotage-caisse', 'Pilotage — Caisse', /^caisse/i),
-    tabScreen('pilotage-cloture', 'Pilotage — Clôture et export', /^clôture/i),
+    tabScreen('pilotage-entrees', 'Pilotage — Entrées en direct', 'entrees'),
+    tabScreen('pilotage-equipe', 'Pilotage — Équipe', 'equipe'),
+    tabScreen('pilotage-caisse', 'Pilotage — Caisse', 'caisse'),
+    tabScreen('pilotage-cloture', 'Pilotage — Clôture et export', 'cloture'),
     {
         id: 'pilotage-annulation', titre: 'Modale « Annuler l’événement » (impact, titre à retaper)', role: 'organisateur', needsIds: true, path: pilotage('publie'),
         actions: async ({ page }) => {
-            await page.getByRole('button', { name: /annuler l[’']événement/i }).click();
+            await chooseMore(page, /^annuler l[’']événement/i);
             await expect(page.getByRole('dialog').or(page.getByRole('alertdialog'))).toBeVisible();
         },
     },
@@ -1921,7 +1922,7 @@ export const SCREENS: readonly Screen[] = [
         },
         actions: async ({ page }) => {
             const row = page.getByRole('listitem').filter({ hasText: 'Mamadou Kébé' });
-            await row.getByRole('button', { name: /^changer le rôle$/i }).click();
+            await chooseMore(page, /^changer le rôle/i, { label: 'Gérer', within: row });
             const dialog = anyDialog(page, /^changer le rôle de mamadou kébé \?$/i);
             await expect(dialog).toBeVisible();
             await dialog.getByRole('radio', { name: /^administrateur/i }).check();
@@ -1930,6 +1931,8 @@ export const SCREENS: readonly Screen[] = [
             const rights = anyDialog(page, /^permissions de mamadou kébé/i); // lot UX-A : permissions (glossaire)
             await expect(rights).toBeVisible({ timeout: 30_000 });
             await rights.getByRole('button', { name: /^validation$/i }).click();
+            // Lot « Pouce » (recalé, signalé au rapport) : groupes repliés, le nombre de permissions données se lit fermé
+            await rights.locator('summary').filter({ hasText: 'Événements et partenaires' }).click();
             await expect(rights.getByRole('checkbox', { name: /^gérer les événements/i })).toBeChecked();
             await expect(rights.getByRole('checkbox', { name: /^consulter les événements/i }), 'la lecture suit l’écriture').toBeChecked();
         },
@@ -1944,7 +1947,7 @@ export const SCREENS: readonly Screen[] = [
         },
         actions: async ({ page }) => {
             const row = page.getByRole('listitem').filter({ hasText: 'Ousmane Faye' });
-            await row.getByRole('button', { name: /^changer le rôle$/i }).click();
+            await chooseMore(page, /^changer le rôle/i, { label: 'Gérer', within: row });
             const dialog = anyDialog(page, /^changer le rôle de ousmane faye \?$/i);
             await expect(dialog).toBeVisible();
             await expect(dialog.getByRole('radio')).toHaveCount(4);
@@ -1968,7 +1971,7 @@ export const SCREENS: readonly Screen[] = [
             await expect(page.getByText(/^1 compte d’administration sans adresse e-mail vérifiée$/i)).toBeVisible();
             await expect(page.getByText(/^e-mail non vérifié$/i).filter({ visible: true }).first()).toBeVisible();
             const row = page.getByRole('listitem').filter({ hasText: 'Mamadou Kébé' });
-            await row.getByRole('button', { name: /^changer le rôle$/i }).click();
+            await chooseMore(page, /^changer le rôle/i, { label: 'Gérer', within: row });
             const dialog = anyDialog(page, /^changer le rôle de mamadou kébé \?$/i);
             await expect(dialog).toBeVisible();
             // Correctif d'écran (modification signalée au rapport) : le bandeau reste à l'écran (plus de motif qui prend le
@@ -2080,7 +2083,7 @@ export const SCREENS: readonly Screen[] = [
         role: 'fumee-superadmin', needsIds: true, path: pilotage('ceSoir'),
         stubResponses: [F3D_CASH],
         actions: async ({ page }) => {
-            await openTab(page, /^caisse/i);
+            await openPilotage(page, 'caisse');
             const heading = page.getByRole('heading', { name: /^écarts à valider$/i });
             await expect(heading).toBeVisible({ timeout: 30_000 });
             await expect(page.getByRole('button', { name: /^valider l[’']écart de la caisse de moussa ndiaye$/i })).toBeVisible();
@@ -2245,7 +2248,7 @@ export const SCREENS: readonly Screen[] = [
         path: () => '/controller/scanner', views: DARK_VIEWS, fakeCamera: true,
         ready: async ({ page }) => startScanner(page),
         actions: async ({ page }) => {
-            await openTab(page, /^guichet$/i);
+            await openScannerArea(page, 'guichet');
             await page.getByRole('button', { name: /^ajouter un billet standard$/i }).click();
             await expect(page.getByRole('region', { name: /^total à encaisser$/i })).toBeVisible();
             // Lot 8 (T23) : catégorie vendue au guichet seulement, reconnue d'un coup d'œil
@@ -2262,7 +2265,7 @@ export const SCREENS: readonly Screen[] = [
         stubResponses: [{ url: /\/api\/controller\/shifts\/active(\?.*)?$/, method: 'GET', status: 200, body: { success: true, shift: null, expected_cash_in_drawer: null } }],
         ready: async ({ page }) => startScanner(page),
         actions: async ({ page }) => {
-            await openTab(page, /^caisse$/i);
+            await openScannerArea(page, 'caisse');
             await page.getByRole('button', { name: /^ouvrir ma caisse$/i }).click();
             const dialog = page.getByRole('dialog', { name: /^ouvrir ma caisse$/i });
             await expect(dialog).toBeVisible();
@@ -2281,7 +2284,7 @@ export const SCREENS: readonly Screen[] = [
         allowFailures: [/\/api\/controller\/shifts\/close$/],
         ready: async ({ page }) => startScanner(page),
         actions: async ({ page }) => {
-            await openTab(page, /^caisse$/i);
+            await openScannerArea(page, 'caisse');
             await page.getByRole('button', { name: /^clôturer ma caisse$/i }).click();
             const dialog = page.getByRole('dialog', { name: /^clôturer ma caisse$/i });
             await expect(dialog).toBeVisible();
@@ -2311,7 +2314,7 @@ export const SCREENS: readonly Screen[] = [
         }],
         ready: async ({ page }) => startScanner(page),
         actions: async ({ page }) => {
-            await openTab(page, /^caisse$/i);
+            await openScannerArea(page, 'caisse');
             await page.getByRole('button', { name: /^clôturer ma caisse$/i }).click();
             const dialog = page.getByRole('dialog', { name: /^clôturer ma caisse$/i });
             await dialog.getByLabel(/^espèces encaissées comptées/i).fill('21000');
@@ -2799,7 +2802,7 @@ export const SCREENS: readonly Screen[] = [
         path: () => '/partner/team',
         ready: async ({ page }) => expectPageTitle(page),
         actions: async ({ page }) => {
-            await page.getByRole('button', { name: /^retirer de l’équipe$/i }).filter({ visible: true }).first().click();
+            await chooseMore(page, /^retirer de l’équipe$/i);
             await expect(page.getByRole('alertdialog').or(page.getByRole('dialog')).filter({ hasText: /de votre équipe\s\?/ }).first(), 'fenêtre de retrait').toBeVisible();
         },
     },

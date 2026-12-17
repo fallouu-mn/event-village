@@ -11,11 +11,14 @@
  * pourcentage réel (hallDefaults, lu par la page serveur).
  */
 import React, { useEffect, useState } from 'react';
-import { Building2, MapPin, Pencil, PencilLine, Send, Wallet } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Building2, CalendarDays, MapPin, Pencil, PencilLine, Send, ShoppingBag, Store, Trash2, Wallet } from 'lucide-react';
+import { ActionBar } from '@/components/ui/ActionBar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/EmptyState';
 import { LinkButton } from '@/components/ui/LinkButton';
+import { MoreMenu } from '@/components/ui/MoreMenu';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
@@ -108,7 +111,8 @@ export function HallSheetView({ hallId, policyTexts, saved, defaultPercent = nul
 }) {
     const base = `/partner/halls/${encodeURIComponent(hallId)}`;
     const { data, error, loading, refreshing, reload } = useServerData<{ hall: OwnHall }>(`/api/partner/halls/${encodeURIComponent(hallId)}`);
-    const actions = useHallActions({ onChanged: () => void reload() });
+    const router = useRouter();
+    const actions = useHallActions({ onChanged: () => void reload(), onDeleted: () => router.replace('/partner/halls') });
     const [savedShown, setSavedShown] = useState<SavedNotice>(saved);
 
     // Lien « Calendrier » (#calendrier) : la section n'existe qu'une fois la salle chargée, on s'y rend alors
@@ -148,8 +152,32 @@ export function HallSheetView({ hallId, policyTexts, saved, defaultPercent = nul
     const amenities = Array.isArray(hall.amenities) ? hall.amenities.filter((a): a is string => typeof a === 'string' && !!a) : [];
     const policy = hall.cancellation_policy && POLICY_LABELS[hall.cancellation_policy] ? hall.cancellation_policy as PolicyKey : null;
 
+    const ref = { id: hall.id, name: hall.name };
+    // Lot « Pouce » : une action principale ; le reste sous « Plus ». Barre du bas au téléphone, en-tête sur ordinateur.
+    const sheetActions = (className: string): React.ReactNode => (
+        <>
+            {refused
+                ? <LinkButton href={`${base}/edit`} className={className} leftIcon={<PencilLine size={18} />}>Corriger et renvoyer</LinkButton>
+                : <LinkButton href={`${base}/edit`} className={className} leftIcon={<Pencil size={18} />}>Modifier</LinkButton>}
+            <MoreMenu
+                about={hall.name}
+                busy={actions.busyId === hall.id}
+                disabled={actions.busyId !== null}
+                actions={[
+                    refused && { id: 'renvoyer', label: 'Renvoyer sans modifier', icon: <Send size={18} />, onSelect: () => void actions.submit(ref) },
+                    { id: 'calendrier', label: 'Calendrier', icon: <CalendarDays size={18} />, onSelect: () => document.getElementById('calendrier')?.scrollIntoView({ block: 'start' }) },
+                    { id: 'recettes', label: 'Recettes des salles', icon: <Wallet size={18} />, href: '/partner/halls/recettes' },
+                    hall.is_active
+                        ? { id: 'retirer', label: 'Retirer de la vente', icon: <ShoppingBag size={18} />, onSelect: () => actions.ask('deactivate', ref) }
+                        : { id: 'remettre', label: 'Remettre en vente', icon: <Store size={18} />, onSelect: () => actions.ask('activate', ref) },
+                    { id: 'supprimer', label: 'Supprimer', icon: <Trash2 size={18} />, danger: true, onSelect: () => actions.ask('delete', ref) },
+                ]}
+            />
+        </>
+    );
+
     return (
-        <div className="mx-auto w-full max-w-5xl pb-10">
+        <div className="mx-auto w-full max-w-5xl pb-24 lg:pb-10">
             <PageHeader
                 back={{ href: '/partner/halls', label: 'Mes salles' }}
                 eyebrow={(
@@ -160,22 +188,7 @@ export function HallSheetView({ hallId, policyTexts, saved, defaultPercent = nul
                 )}
                 title={hall.name}
                 description={[hall.city, hall.capacity ? `${formatInteger(hall.capacity)} personnes` : null].filter(Boolean).join(' · ') || undefined}
-                actions={refused ? (
-                    <>
-                        <LinkButton href={`${base}/edit`} leftIcon={<PencilLine size={18} />}>Corriger et renvoyer</LinkButton>
-                        <Button
-                            variant="secondary"
-                            leftIcon={<Send size={18} />}
-                            isLoading={actions.busyId === hall.id}
-                            disabled={actions.busyId !== null}
-                            onClick={() => void actions.submit({ id: hall.id, name: hall.name })}
-                        >
-                            Renvoyer sans modifier
-                        </Button>
-                    </>
-                ) : (
-                    <LinkButton href={`${base}/edit`} variant="secondary" leftIcon={<Pencil size={18} />}>Modifier</LinkButton>
-                )}
+                actions={<div className="hidden items-center gap-3 lg:flex">{sheetActions('')}</div>}
             />
 
             {savedShown && (
@@ -215,7 +228,7 @@ export function HallSheetView({ hallId, policyTexts, saved, defaultPercent = nul
                         Touchez « Corriger et renvoyer » : vos corrections sont enregistrées et la salle repart en validation en une seule fois.
                     </span>
                     {!hall.is_active && (
-                        <span className="mt-2 block">La salle est aussi retirée de la vente : remettez-la en vente depuis « Mes salles » une fois validée.</span>
+                        <span className="mt-2 block">La salle est aussi retirée de la vente : remettez-la en vente avec « Plus » une fois validée.</span>
                     )}
                 </StatusBanner>
             ) : (
@@ -228,7 +241,7 @@ export function HallSheetView({ hallId, policyTexts, saved, defaultPercent = nul
                         </span>
                     )}
                     {!hall.is_active && (
-                        <span className="mt-2 block">La salle est retirée de la vente : les clients ne peuvent pas la réserver. Remettez-la en vente depuis « Mes salles ».</span>
+                        <span className="mt-2 block">La salle est retirée de la vente : les clients ne peuvent pas la réserver. Remettez-la en vente avec « Plus ».</span>
                     )}
                 </StatusBanner>
             )}
@@ -286,6 +299,8 @@ export function HallSheetView({ hallId, policyTexts, saved, defaultPercent = nul
             <div className="mt-8">
                 <HallCalendar hallId={hall.id} />
             </div>
+
+            <ActionBar label="Actions de la salle">{sheetActions('min-h-12 flex-1')}</ActionBar>
 
             {actions.dialog}
         </div>

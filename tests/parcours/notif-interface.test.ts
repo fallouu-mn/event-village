@@ -631,9 +631,11 @@ describe('6.0 g — détails du lot 5 (A7)', () => {
         assert.ok(group, `${SCANNER} : groupe role="group" aria-label="Mode de contrôle" introuvable`);
         const buttons: JsxTag[] = [];
         walk(elementOf(group), (n) => {
-            if ((ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) && /^(?:Button|button)$/.test(tagOf(n)) && attrOf(n, 'aria-pressed')) buttons.push(n);
+            if ((ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) && /^(?:Button|button)$/.test(tagOf(n)) && attrOf(n, 'onClick')) buttons.push(n);
         });
-        assert.equal(buttons.length, 2, `${SCANNER} : ${buttons.length} bouton(s) aria-pressed dans le groupe « Mode de contrôle » (2 attendus)`);
+        // Lot « Pouce » (modification signalée au rapport) : un seul des deux boutons à la fois, à côté de « Plus » ; plus
+        // d'aria-pressed (le bouton dit ce qu'il ouvre)
+        assert.equal(buttons.length, 2, `${SCANNER} : ${buttons.length} bouton(s) dans le groupe « Mode de contrôle » (2 attendus : « Caméra » ou « Saisie manuelle »)`);
         assert.ok(buttons.some((b) => childTexts(b).includes('Saisie manuelle')), `${SCANNER} : aucun bouton « Saisie manuelle » dans le groupe`);
         const faults: string[] = [];
         for (const b of buttons) {

@@ -131,7 +131,7 @@ describe('9t.18 T4 — écrans du tableau de bord des entrées', () => {
 
     test('description de l’export à jour', () => {
         const src = source(CLOSING_TAB, 'onglet Clôture');
-        assertTexts(src, CLOSING_TAB, ['Fichier CSV : nom, catégorie, origine, statut du billet, heure d’entrée, zone et porte. Aucune donnée de paiement ni numéro de billet.']);
+        assertTexts(src, CLOSING_TAB, ['Fichier à ouvrir dans un tableur (Excel) : nom, catégorie, origine, statut du billet, heure d’entrée, zone et porte. Aucune donnée de paiement ni numéro de billet.']);
         assert.ok(!src.includes(norm('statut du billet et heure d’entrée.')), `${CLOSING_TAB} : ancienne description de l’export (5 colonnes)`);
     });
 });

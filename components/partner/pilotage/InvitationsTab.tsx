@@ -162,7 +162,7 @@ function sendFailure(err: unknown): SendFailure {
         case 'EVENT_NOT_ACTIVE':
             return { tone: 'warning', title: 'Envoi fermé pour cet événement', lines: [err.message] };
         case 'FORBIDDEN':
-            return { tone: 'danger', title: 'Action non autorisée', lines: [err.message] };
+            return { tone: 'danger', title: 'Vous ne pouvez pas faire cette action', lines: [err.message] };
         case 'NETWORK_ERROR':
             // La réponse s'est perdue : l'envoi a pu aboutir, et le relancer doublerait billets et SMS.
             return { tone: 'warning', title: 'Envoi non confirmé', lines: ['La connexion a été interrompue. Consultez l’historique ci-dessous avant de recommencer.'], refresh: true };

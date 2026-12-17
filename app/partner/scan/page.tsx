@@ -29,19 +29,25 @@
  * Lot 9 ter (9t.15, contrat C.1.4) : événement à zones (GET /api/partner/events/[id]/zones) → liste requise « Porte de
  * contrôle » (portes groupées par zone) ; `gateId` envoyé avec chaque scan et chaque vérification. La règle des zones est
  * appliquée par le serveur (sans porte choisie : « Aucune porte… », rien n'est validé).
+ *
+ * Lot « Pouce » : la caméra, prête dès que l'événement est lu, prend l'écran ; l'événement et la porte se changent dans la
+ * ligne du haut ; en bas, « Saisie manuelle » (ou « Caméra ») et « Plus » (guichet, derniers scans, tableau de bord). Aucune
+ * règle de contrôle ne change.
  */
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { Banknote, Camera, ChevronLeft, Keyboard, Loader2, QrCode, ShieldAlert, Ticket } from 'lucide-react';
+import { Camera, ChevronDown, Ellipsis, Keyboard, Loader2, ScanLine, ShieldAlert } from 'lucide-react';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { ActionBar } from '@/components/ui/ActionBar';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Field';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { CameraQrScanner, type CameraReadVerdict } from '@/components/scan/CameraQrScanner';
 import { ManualEntryForm } from '@/components/scan/ManualEntryForm';
-import { ScanHistoryList, type ServedRefusal, type ServedScan } from '@/components/scan/ScanHistoryList';
+import type { ServedRefusal, ServedScan } from '@/components/scan/ScanHistoryList';
+import { ScannerMoreSheet } from '@/components/scan/ScannerMoreSheet';
 import { ScanResultPanel } from '@/components/scan/ScanResultPanel';
 import { newIdempotencyKey, postScan, recoveredTimeOf, type ScanOutcome, type ScanRequest } from '@/components/scan/scan-client';
 import { formatInteger, formatShortDate, formatTime } from '@/lib/format';
@@ -84,6 +90,8 @@ interface ServedStats {
  */
 interface Shown { outcome: ScanOutcome; recoveredAt: number | null; resumed: boolean }
 
+/** Grand bouton du bas (« Saisie manuelle », « Caméra ») : toute la largeur libre. */
+const MODE_BUTTON = 'flex-1 gap-2 whitespace-nowrap px-4 text-sm';
 const PAGE_PATH = '/partner/scan';
 const SURFACE = 'partenaire' as const;
 const FEEDBACK_DISPLAY_MS = 4000;
@@ -114,6 +122,8 @@ export default function PartnerScanPage() {
     const [scanMode, setScanMode] = useState<ScanInputMode>('camera');
     /** Finition 1 (complément 12) : guichet (vente au guichet) à la place du contrôle. */
     const [counterOpen, setCounterOpen] = useState(false);
+    /** Lot « Pouce » : feuille « Plus » ouverte (la lecture est en pause). */
+    const [moreOpen, setMoreOpen] = useState(false);
     const [showOpenShift, setShowOpenShift] = useState(false);
     const [counterSignal, setCounterSignal] = useState(0);
     const [isVerifying, setIsVerifying] = useState(false);
@@ -190,7 +200,7 @@ export default function PartnerScanPage() {
             return list;
         } catch (err) {
             console.warn('[partner/scan] événements : réseau indisponible', errText(err));
-            if (!quiet) setEventsError('Erreur réseau : vos événements n’ont pas pu être chargés.');
+            if (!quiet) setEventsError('Connexion impossible : vos événements n’ont pas pu être chargés.');
             return null;
         } finally {
             setLoadingEvents(false);
@@ -429,6 +439,7 @@ export default function PartnerScanPage() {
 
     const chooseMode = (mode: ScanInputMode) => {
         setResumeGate(false);
+        setCounterOpen(false);
         setScanMode(mode);
     };
 
@@ -436,22 +447,43 @@ export default function PartnerScanPage() {
     const outcome = shown?.outcome ?? null;
     const counter = stats ? `${stats.doorLabel} : ${formatInteger(stats.doorEntries)} entrée${stats.doorEntries > 1 ? 's' : ''}` : 'Compteur en cours de lecture…';
 
+    const gateName = zoneGates?.zones.flatMap((z) => z.gates).find((g) => g.id === gateId)?.name ?? 'Toutes les portes';
+    const choice = (
+        <div className="flex flex-col gap-4">
+            <Select
+                id="partner-scan-event"
+                label="Événement contrôlé"
+                value={eventId}
+                placeholder={eventId ? undefined : 'Choisissez un événement'}
+                onChange={(e) => { setEventId(e.target.value); setShown(null); setRestoreNotice(null); }}
+                options={events.map((e) => ({
+                    value: e.id,
+                    label: `${e.title}${e.start_date ? ` — ${formatShortDate(e.start_date)}` : ''}`,
+                }))}
+            />
+            {selectedEvent && zoneGates && (
+                <Select
+                    id="partner-scan-gate"
+                    label="Porte de contrôle"
+                    hint="« Toutes les portes » : vous laissez entrer tout billet valable de votre événement. Choisissez une porte pour appliquer la règle de sa zone."
+                    value={gateId}
+                    onChange={(e) => { setGateId(e.target.value); setShown(null); }}
+                >
+                    {/* Finition 1 (complément 12) : la propriétaire contrôle toutes les portes (porte envoyée vide) */}
+                    <option value="">Toutes les portes</option>
+                    {zoneGates.zones.map((z) => (
+                        <optgroup key={z.id} label={z.name}>
+                            {z.gates.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                        </optgroup>
+                    ))}
+                </Select>
+            )}
+        </div>
+    );
+
     return (
-        <div className="mx-auto flex max-w-2xl flex-col gap-6 pb-16">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-                <div className="min-w-0">
-                    <h1 className="flex items-center gap-2 text-xl font-black tracking-tight text-foreground-strong sm:text-2xl">
-                        <QrCode aria-hidden="true" className="text-primary-text" size={24} />
-                        <span>Contrôle des entrées</span>
-                    </h1>
-                    <p className="mt-0.5 text-sm text-muted-foreground">
-                        QR dynamique de l’application, ou numéro du billet avec pièce d’identité.
-                    </p>
-                </div>
-                <LinkButton href="/partner/dashboard" variant="secondary" size="sm" leftIcon={<ChevronLeft size={16} aria-hidden="true" />}>
-                    Tableau de bord
-                </LinkButton>
-            </div>
+        <div data-scan-mode={selectedEvent && !counterOpen ? scanMode : undefined} className="mx-auto flex max-w-2xl flex-col gap-3 pb-24 pt-3 lg:gap-5 lg:pb-0 lg:pt-8">
+            <h1 className="text-lg font-bold tracking-tight text-foreground-strong lg:text-2xl">Contrôle des entrées</h1>
 
             {restoreNotice && (
                 <StatusBanner tone="warning" title="Contrôle précédent non repris">
@@ -470,92 +502,40 @@ export default function PartnerScanPage() {
                         <ShieldAlert size={18} aria-hidden="true" /> {eventsError}
                     </p>
                     <p className="text-sm text-foreground-strong">
-                        Contrôleur d’un événement ? Utilisez le scanner contrôleur, depuis votre espace contrôleur.
+                        Vous contrôlez l’événement de quelqu’un d’autre ? Ouvrez votre scanner de contrôleur.
                     </p>
                     <div>
-                        <LinkButton href="/controller/scanner" variant="secondary" size="sm">Ouvrir le scanner contrôleur</LinkButton>
+                        <LinkButton href="/controller/scanner" variant="secondary" size="sm">Ouvrir mon scanner de contrôleur</LinkButton>
                     </div>
                 </div>
             ) : events.length === 0 ? (
                 <div role="status" className="rounded-2xl border border-border bg-card p-4 text-sm text-foreground-strong">
                     Aucun événement ouvert au contrôle en ce moment : le contrôle ouvre quelques heures avant le début et ferme quelques heures après la fin.
                 </div>
-            ) : (
-                <Select
-                    id="partner-scan-event"
-                    label="Événement contrôlé"
-                    value={eventId}
-                    placeholder={eventId ? undefined : 'Choisissez un événement'}
-                    onChange={(e) => { setEventId(e.target.value); setShown(null); setRestoreNotice(null); }}
-                    options={events.map((e) => ({
-                        value: e.id,
-                        label: `${e.title}${e.start_date ? ` — ${formatShortDate(e.start_date)}` : ''}`,
-                    }))}
-                />
-            )}
+            ) : selectedEvent ? (
+                <details className="group rounded-2xl border border-border bg-card">
+                    <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-2xl px-4 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                        <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="line-clamp-2 text-base font-semibold leading-snug text-foreground-strong">{selectedEvent.title}</span>
+                            <span className="text-sm text-muted-foreground">
+                                {zoneGates ? `${gateName} · ` : ''}
+                                <span role="status" aria-atomic="true" className="font-semibold tabular-nums text-foreground-strong">{counter}{statsError && stats ? ' (non actualisé)' : ''}</span>
+                            </span>
+                        </span>
+                        <span className="inline-flex flex-shrink-0 items-center gap-1 text-sm font-semibold text-primary-text">
+                            Changer<ChevronDown size={18} aria-hidden="true" className="transition-transform duration-200 group-open:rotate-180" />
+                        </span>
+                    </summary>
+                    <div className="px-4 pb-4 pt-2">{choice}</div>
+                </details>
+            ) : choice}
 
             {selectedEvent && zonesError && (
                 <StatusBanner tone="warning" title="Portes de l’événement non lues">{zonesError}</StatusBanner>
             )}
 
-            {selectedEvent && zoneGates && (
-                <Select
-                    id="partner-scan-gate"
-                    label="Porte de contrôle"
-                    hint="« Toutes les portes » : vous laissez entrer tout billet valable de votre événement. Choisissez une porte pour appliquer la règle de sa zone."
-                    value={gateId}
-                    onChange={(e) => { setGateId(e.target.value); setShown(null); }}
-                >
-                    {/* Finition 1 (complément 12) : la propriétaire contrôle toutes les portes (porte envoyée vide) */}
-                    <option value="">Toutes les portes</option>
-                    {zoneGates.zones.map((z) => (
-                        <optgroup key={z.id} label={z.name}>
-                            {z.gates.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-                        </optgroup>
-                    ))}
-                </Select>
-            )}
-
             {selectedEvent && (
                 <>
-                    <p role="status" aria-atomic="true" className="flex items-center gap-2 text-sm font-semibold tabular-nums text-foreground-strong">
-                        <Ticket size={16} aria-hidden="true" className="text-primary-text" />
-                        {counter}{statsError && stats ? ' (non actualisé)' : ''}
-                    </p>
-
-                    <div className="grid grid-cols-3 gap-2" role="group" aria-label="Mode de contrôle">
-                        <Button
-                            variant={scanMode === 'camera' ? 'primary' : 'secondary'}
-                            size="lg"
-                            className="flex-col gap-1 px-2 py-2 text-center text-sm leading-tight"
-                            aria-pressed={scanMode === 'camera'}
-                            onClick={() => chooseMode('camera')}
-                            leftIcon={<Camera size={18} />}
-                        >
-                            Caméra
-                        </Button>
-                        <Button
-                            variant={scanMode === 'manual' ? 'primary' : 'secondary'}
-                            size="lg"
-                            className="flex-col gap-1 px-2 py-2 text-center text-sm leading-tight"
-                            aria-pressed={scanMode === 'manual'}
-                            onClick={() => chooseMode('manual')}
-                            leftIcon={<Keyboard size={18} />}
-                        >
-                            Saisie manuelle
-                        </Button>
-                        <Button
-                            variant={counterOpen ? 'primary' : 'secondary'}
-                            size="lg"
-                            className="flex-col gap-1 px-2 py-2 text-center text-sm leading-tight"
-                            aria-pressed={counterOpen}
-                            onClick={() => setCounterOpen((v) => !v)}
-                            leftIcon={<Banknote size={18} />}
-                        >
-                            Guichet
-                        </Button>
-                    </div>
-
                     {counterOpen && (
                         <div className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-5">
                             <CounterSalePanel
@@ -586,27 +566,64 @@ export default function PartnerScanPage() {
                         <ScanResultPanel outcome={outcome} recoveredAt={shown?.recoveredAt ?? null} />
                     )}
 
-                    <div className="rounded-3xl border border-border bg-card p-5">
-                        {scanMode === 'camera' ? (
-                            <CameraQrScanner
-                                onScan={handleCameraScan}
-                                paused={isVerifying || outcome !== null}
-                                onSwitchToManual={() => chooseMode('manual')}
-                                autoStart={!resumeGate}
-                                onResume={() => setResumeGate(false)}
-                            />
-                        ) : (
+                    {counterOpen ? null : scanMode === 'camera' ? (
+                        <CameraQrScanner
+                            onScan={handleCameraScan}
+                            paused={isVerifying || outcome !== null || moreOpen}
+                            onSwitchToManual={() => chooseMode('manual')}
+                            autoStart={!resumeGate}
+                            onResume={() => setResumeGate(false)}
+                            className="h-[calc(100svh-18rem)] min-h-72 paysage:h-auto"
+                        />
+                    ) : (
+                        <div className="rounded-3xl border border-border bg-card p-5">
                             <ManualEntryForm eventId={eventId} gateId={scanGate} onValidate={handleManualValidate} isSubmitting={isVerifying} onSessionExpired={goToLogin} />
-                        )}
-                    </div>
+                        </div>
+                    )}
 
-                    <ScanHistoryList
-                        recent={stats?.recent ?? []}
-                        myEntries={stats?.myEntries ?? null}
-                        myRefusals={stats?.myRefusals ?? null}
-                        refusalsByResult={stats?.refusalsByResult ?? []}
-                        loading={stats === null}
-                        error={statsError}
+                    <ActionBar form label="Mode de contrôle">
+                        {counterOpen ? (
+                            <Button variant="secondary" size="lg" className={MODE_BUTTON} onClick={() => setCounterOpen(false)} leftIcon={<ScanLine size={18} />}>
+                                Revenir au contrôle
+                            </Button>
+                        ) : scanMode === 'camera' ? (
+                            <Button variant="secondary" size="lg" className={MODE_BUTTON} onClick={() => chooseMode('manual')} leftIcon={<Keyboard size={18} />}>
+                                Saisie manuelle
+                            </Button>
+                        ) : (
+                            <Button variant="secondary" size="lg" className={MODE_BUTTON} onClick={() => chooseMode('camera')} leftIcon={<Camera size={18} />}>
+                                Caméra
+                            </Button>
+                        )}
+                        <Button
+                            variant="secondary"
+                            size="lg"
+                            className="gap-2 whitespace-nowrap px-4 text-sm"
+                            aria-haspopup="dialog"
+                            aria-expanded={moreOpen}
+                            onClick={() => setMoreOpen(true)}
+                            leftIcon={<Ellipsis size={18} />}
+                        >
+                            Plus<span className="sr-only"> : {selectedEvent.title}</span>
+                        </Button>
+                    </ActionBar>
+
+                    <ScannerMoreSheet
+                        open={moreOpen}
+                        onClose={() => setMoreOpen(false)}
+                        about={selectedEvent.title}
+                        actions={[
+                            !counterOpen && { id: 'guichet', label: 'Guichet', hint: 'Vendre un billet sur place, en espèces.', onSelect: () => setCounterOpen(true) },
+                            { id: 'retour', label: 'Tableau de bord', href: '/partner/dashboard' },
+                        ]}
+                        history={{
+                            recent: stats?.recent ?? [],
+                            myEntries: stats?.myEntries ?? null,
+                            myRefusals: stats?.myRefusals ?? null,
+                            refusalsByResult: stats?.refusalsByResult ?? [],
+                            loading: stats === null,
+                            error: statsError,
+                        }}
                     />
                 </>
             )}

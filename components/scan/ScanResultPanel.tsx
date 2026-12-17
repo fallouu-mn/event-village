@@ -107,7 +107,7 @@ export function ScanResultPanel({ outcome, title, recoveredAt }: ScanResultPanel
                     {showMessage && <p className={cn('text-sm font-medium', classes.body)}>{detail}</p>}
                     {technical && (
                         <p className={cn('text-sm', classes.body)}>
-                            Incident technique : le billet n’est pas en cause. Ne refusez pas le spectateur pour ce motif, réessayez.
+                            Un souci de notre côté : le billet n’est pas en cause. Ne refusez pas le spectateur pour ce motif, réessayez.
                         </p>
                     )}
                     {/* Lot UX-B : un refus à la porte dit où trouver de l’aide, sans quitter le résultat des yeux. */}

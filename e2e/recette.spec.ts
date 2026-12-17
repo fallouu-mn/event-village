@@ -53,6 +53,7 @@ import {
     acceptSignupTerms, actionWithConfirm, assertInvariants, buyThroughUi, cardOf, dakarDayFrom, dakarParts, drainOutbox, escapeRe, expectResumed, fakeServices, fakeSmsTo, fillOtp, kpi,
     openTab, payloadFromLot, readStoredLots, restoreSetting, settingValue, smsCode, smsSeen, type StoredLot,
 } from './support/parcours';
+import { chooseMore, expectPilotage, expectScanMode, moreRow, openMore, openPilotage, openScannerArea } from './support/pouce';
 import { posterHtml, POSTER_SIZE } from './support/poster';
 import {
     clearPasswordConfirmations, createControllerAccount, createPublishedEvent, eventImageUrl, outboxOfEvent, partnerPosterOf, serviceClient, ticketNumbers, unusedPhone, userIdByEmail, userIdByPhone,
@@ -282,7 +283,7 @@ async function videoPlaying(page: Page, what: string): Promise<void> {
 /** Remboursement unitaire à l'écran (A4) : recherche, motif, confirmation ; le POST ne part que de la seconde étape. */
 async function refundOnScreen(page: Page, ticketNumber: string, reason: string, expectedNotice: RegExp): Promise<void> {
     await page.goto(`/partner/events/${r.e1.id}`);
-    await openTab(page, /^ventes/i);
+    await openPilotage(page, 'ventes');
     await page.getByLabel(/^numéro du billet/i).fill(ticketNumber);
     await expectRoute(page, 'GET', /\/tickets\/lookup$/, () => page.getByRole('button', { name: /^rechercher le billet$/i }).click(), 200, `recherche du billet ${ticketNumber}`);
     await page.getByRole('button', { name: /^rembourser ce billet$/i }).click();
@@ -522,7 +523,7 @@ test('acte 2 [partenaire] [admin] : inscription avec pièces, validation, E1 et 
 test('acte 3 [partenaire] : invitation de K1, permission espèces, point d’entrée, PIN régisseur', async () => {
     const partner = known('P1');
     await partner.goto(`/partner/events/${r.e1.id}`);
-    await openTab(partner, /^équipe/i);
+    await openPilotage(partner, 'equipe');
 
     await test.step('invitation de K1 avec la permission espèces, SMS d’activation', async () => {
         // Finition 1 (E-14) : l'invitation passe dans la fenêtre « Inviter un contrôleur » (étape recalée, signalée)
@@ -549,7 +550,7 @@ test('acte 3 [partenaire] : invitation de K1, permission espèces, point d’ent
     });
 
     await test.step('PIN régisseur généré, affiché une fois', async () => {
-        await openTab(partner, /^caisse/i);
+        await openPilotage(partner, 'caisse');
         await partner.getByRole('button', { name: /^générer le code pin$/i }).click();
         await expectRoute(partner, 'POST', `/api/partner/events/${r.e1.id}/regisseur-pin`, () => partner.getByRole('alertdialog').getByRole('button', { name: /^générer le code$/i }).click(), 200, 'génération du PIN');
         const dialog = partner.getByRole('dialog', { name: /^nouveau code pin régisseur$/i });
@@ -750,7 +751,7 @@ test('acte 5 [contrôleur] : activation, caisse, scan en ligne et hors ligne, an
 
     await test.step('ouverture du contrôle à sa porte et de la caisse', async () => {
         await openScanner(page, r.e1.title);
-        await openTab(page, /^caisse$/i);
+        await openScannerArea(page, 'caisse');
         await page.getByRole('button', { name: /^ouvrir ma caisse$/i }).click();
         const dialog = page.getByRole('dialog', { name: /^ouvrir ma caisse$/i });
         await expect(dialog).toBeVisible();
@@ -758,7 +759,7 @@ test('acte 5 [contrôleur] : activation, caisse, scan en ligne et hors ligne, an
         // Lot 9 bis (R42, A11) : PIN du régisseur obligatoire, celui généré par P1 à l'acte 3
         await dialog.getByLabel(/^code pin du régisseur/i).fill(r.pin);
         await expectRoute(page, 'POST', '/api/controller/shifts/open', () => dialog.getByRole('button', { name: /^ouvrir la caisse$/i }).click(), 200, 'ouverture de la caisse');
-        await openTab(page, /^contrôle$/i);
+        await openScannerArea(page, 'contrôle');
         await videoPlaying(page, 'retour au contrôle après l’ouverture de la caisse');
     });
 
@@ -803,7 +804,7 @@ test('acte 5 [contrôleur] : activation, caisse, scan en ligne et hors ligne, an
     });
 
     await test.step('guichet : Sur place avec sa mention, Invitations et Découverte absentes, vente, reçu', async () => {
-        await openTab(page, /^guichet$/i);
+        await openScannerArea(page, 'guichet');
         const list = page.getByRole('list', { name: /^catégories en vente$/i });
         const onSite = list.getByRole('listitem').filter({ hasText: 'Sur place' });
         await expect(onSite.getByText('Sur place uniquement', { exact: true }), 'mention de la catégorie vendue au guichet seulement').toBeVisible();
@@ -820,7 +821,7 @@ test('acte 5 [contrôleur] : activation, caisse, scan en ligne et hors ligne, an
     });
 
     await test.step('reprise de session : sortie puis retour, même événement, « Reprendre le contrôle »', async () => {
-        await openTab(page, /^contrôle$/i);
+        await openScannerArea(page, 'contrôle');
         await videoPlaying(page, 'retour au contrôle après le guichet');
         await page.goto('/controller/profile');
         await expect(page.getByRole('heading', { level: 1 }).first(), 'page du profil du contrôleur ouverte').toBeVisible({ timeout: 30_000 });
@@ -831,7 +832,7 @@ test('acte 5 [contrôleur] : activation, caisse, scan en ligne et hors ligne, an
     });
 
     await test.step('clôture de caisse sans écart, récapitulatif de caisse', async () => {
-        await openTab(page, /^caisse$/i);
+        await openScannerArea(page, 'caisse');
         await page.getByRole('button', { name: /^clôturer ma caisse$/i }).click();
         const dialog = page.getByRole('dialog', { name: /^clôturer ma caisse$/i });
         await expect(dialog).toBeVisible();
@@ -854,23 +855,23 @@ test('acte 6 [partenaire] : pilotage, rapport de clôture, export, retrait, remb
 
     await test.step('pilotage : vendus, entrées, espèces, caisse clôturée', async () => {
         await partner.goto(`/partner/events/${r.e1.id}`);
-        await openTab(partner, /^aperçu/i);
+        await openPilotage(partner, 'apercu');
         const panel = partner.getByRole('tabpanel');
         // 2 Standard de C1, 2 du second client, 1 gratuit, 1 au guichet ; entrées : gratuit, hors ligne, saisie manuelle, guichet
         await expect(kpi(panel, /billets vendus/i)).toContainText(/(^|\D)6(\D|$)/);
         await expect(kpi(panel, /^entrées/i)).toContainText(/(^|\D)4(\D|$)/);
-        await openTab(partner, /^caisse/i);
+        await openPilotage(partner, 'caisse');
         await expect(kpi(partner.getByRole('tabpanel'), /^espèces encaissées/i)).toContainText(/5\s000/);
         await expect(kpi(partner.getByRole('tabpanel'), /^caisses clôturées/i)).toContainText(/(^|\D)1(\D|$)/);
         // Lot 9 bis (R50, B66) : ventes par canal comptées par le serveur ; au guichet, le billet « Sur place » de l'acte 5
-        await openTab(partner, /^ventes/i);
+        await openPilotage(partner, 'ventes');
         await expect(partner.getByRole('heading', { name: /^par origine$/i }), 'section « Par origine »').toBeVisible(); // lot UX-A : origine (glossaire)
         const counter = partner.getByRole('table', { name: /^ventes par origine$/i }).getByRole('row').filter({ hasText: /^\s*au guichet/i });
         await expect(counter, 'ligne « Au guichet » : 1 billet, 5 000 F CFA').toContainText(/au guichet\s+1\s+5\s000\sF\sCFA/i, { useInnerText: true });
     });
 
     await test.step('export des participants, journalisé', async () => {
-        await openTab(partner, /^clôture/i);
+        await openPilotage(partner, 'cloture');
         const exported = partner.waitForResponse((res) => pathOf(res.url()) === `/api/partner/events/${r.e1.id}/participants-export`);
         const [download] = await Promise.all([partner.waitForEvent('download'), partner.getByRole('button', { name: /^exporter les participants$/i }).click()]);
         const res = await exported;
@@ -932,7 +933,7 @@ test('acte 7 [client] [partenaire] : annulation de E2, envoyeur par la vraie rou
 
     await test.step('annulation par P1 dans la modale', async () => {
         await partner.goto(`/partner/events/${r.e2.id}`);
-        await partner.getByRole('button', { name: /annuler l[’']événement/i }).click();
+        await chooseMore(partner, /^annuler l[’']événement/i);
         const dialog = partner.getByRole('dialog').or(partner.getByRole('alertdialog'));
         await expect(dialog).toBeVisible();
         await expect(dialog.getByText(/acheteurs à prévenir/i)).toBeVisible();
@@ -1071,7 +1072,7 @@ test('acte 9 [partenaire] [client] [contrôleur] : invitation d’un numéro san
 
     await test.step('K1 scanne le billet réclamé : entrée validée, sans caisse', async () => {
         // K1 est resté sur le scanner de E1 depuis l'acte 5 ; openScanner attendrait l'écran de départ, que la reprise de session (A10) n'affiche pas
-        await openTab(controller, /^contrôle$/i);
+        await openScannerArea(controller, 'contrôle');
         await videoPlaying(controller, 'retour au contrôle après la clôture de caisse');
         await expectScan(controller, await livePayload(invitee, ticketId), 'invitation réclamée', 'valid');
         expect(await ticketStatus(ticketId), 'invitation compostée').toBe('UTILISE');
@@ -1168,10 +1169,12 @@ test('acte 8 [admin] : supervision et relance d’une notification, remboursemen
         await superadmin.getByPlaceholder(/rechercher par nom/i).fill(r.p1.local);
         const row = superadmin.locator('li, article, tr, section, div')
             .filter({ has: superadmin.getByText(r.p1.phone, { exact: true }) })
-            .filter({ has: superadmin.getByRole('link', { name: /^voir la fiche partenaire$/i }) })
+            .filter({ has: superadmin.getByRole('button', { name: /^gérer\s*: /i }) })
             .last();
-        await expect(row.getByRole('button', { name: /^suspendre$/i }), 'aucune suspension d’une partenaire depuis la liste des comptes').toHaveCount(0);
-        await row.getByRole('link', { name: /^voir la fiche partenaire$/i }).click();
+        // Lot « Pouce » (recalé, signalé au rapport) : les actions du compte sont sous « Gérer »
+        const manage = await openMore(superadmin, { label: 'Gérer', within: row });
+        await expect(manage.getByRole('button', { name: /^suspendre/i }), 'aucune suspension d’une partenaire depuis la liste des comptes').toHaveCount(0);
+        await moreRow(manage, /^voir la fiche partenaire/i).click();
         await superadmin.waitForURL(/\/admin\/partners\?.*dossier=/);
         const dossier = superadmin.getByRole('dialog', { name: /^dossier du partenaire/i });
         await expect(dossier, 'fiche de P1 ouverte par le lien profond').toBeVisible({ timeout: 30_000 });
@@ -1310,7 +1313,7 @@ test('acte 10 [partenaire] [contrôleur] [client] : grande soirée, deux zones, 
 
         // Équipe : onglet Équipe du pilotage
         await partner.goto(`/partner/events/${eventId}?tab=equipe`);
-        await expect(partner.getByRole('tab', { name: /^équipe/i }), 'onglet Équipe ouvert par ?tab=equipe').toHaveAttribute('aria-selected', 'true');
+        await expectPilotage(partner, 'equipe'); // ?tab=equipe : onglet « Entrées », rubrique « Équipe » (lot « Pouce »)
         // fumee-controleur, déjà de l'équipe de PARTNER_A : affecté directement
         // Finition 1 (E-14, E-18) : invitations dans la fenêtre « Inviter un contrôleur » (étapes recalées, signalées)
         const inviteDialog = partner.getByRole('dialog', { name: /^inviter un contrôleur$/i });
@@ -1335,7 +1338,7 @@ test('acte 10 [partenaire] [contrôleur] [client] : grande soirée, deux zones, 
         await expect(k2Page.getByText(/^vous contrôlez maintenant les événements de /i), 'acceptation annoncée').toBeVisible();
 
         await partner.reload();
-        await expect(partner.getByRole('tab', { name: /^équipe/i })).toHaveAttribute('aria-selected', 'true');
+        await expectPilotage(partner, 'equipe');
         const team = partner.getByRole('table', { name: /^contrôleurs de l’équipe$/i });
         await setGate(partner, team, controllerA.firstName, 'Porte Nord — Entrée générale', false);
         await setGate(partner, team, k2.firstName, 'Porte Sud — Entrée générale', true);
@@ -1431,7 +1434,7 @@ test('acte 10 [partenaire] [contrôleur] [client] : grande soirée, deux zones, 
     });
 
     await test.step('5. K2 à « Accès carré » : mauvaise zone, pas encore entré ; VIP à la Porte Nord avec sa consigne ; accès autorisé', async () => {
-        await k2Page.getByRole('button', { name: 'Changer d’événement' }).click();
+        await chooseMore(k2Page, /^changer d’événement$/i);
         await chooseEvent(k2Page, title, /^Votre porte : Porte Sud · Entrée générale \(Entrée\)\./, true);
         await k2Page.getByRole('button', { name: /^changer de porte$/i }).click();
         const picker = k2Page.getByRole('dialog', { name: /^choisir ma porte$/i });
@@ -1469,7 +1472,7 @@ test('acte 10 [partenaire] [contrôleur] [client] : grande soirée, deux zones, 
     });
 
     await test.step('6. Porte Nord : liste des invités, « Awa Diop », pièce vérifiée, entrée validée ; plus rien à valider ensuite', async () => {
-        await north.getByRole('button', { name: /^liste des invités$/i }).click();
+        await chooseMore(north, /^liste des invités/i);
         const search = north.getByRole('region', { name: /^liste des invités$/i });
         await expect(search).toBeVisible();
         await search.getByLabel(/^numéro de l.invité/i).fill(guestDigits);
@@ -1582,10 +1585,7 @@ async function chooseEvent(page: Page, title: string, gateLine: RegExp, canChang
 /** « Commencer le contrôle », mode caméra, flux vidéo en lecture (comme openScanner, sans revenir à l'écran de départ). */
 async function startControl(page: Page, title: string): Promise<void> {
     await page.getByRole('button', { name: /^commencer le contr[ôo]le$/i }).click();
-    const camera = page.getByRole('button', { name: /^caméra$/i });
-    await expect(camera, 'bascule « Caméra / Saisie manuelle »').toBeVisible({ timeout: 30_000 });
-    if ((await camera.getAttribute('aria-pressed')) !== 'true') await camera.click();
-    await expect(camera).toHaveAttribute('aria-pressed', 'true');
+    await expectScanMode(page, 'camera', `contrôle de « ${title} »`); // lot « Pouce » : la caméra est prête, sans bascule à toucher
     await expect(page.getByText(title).filter({ visible: true }).first(), `contrôle de « ${title} »`).toBeVisible();
     await videoPlaying(page, `contrôle de « ${title} »`);
 }

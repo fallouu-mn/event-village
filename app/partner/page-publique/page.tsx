@@ -3,8 +3,9 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowDown, ArrowUp, Copy, ExternalLink, Film, ImagePlus, Link2, Store, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, ExternalLink, Film, ImagePlus, Link2, Save, Store, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { ActionBar } from '@/components/ui/ActionBar';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { LinkButton } from '@/components/ui/LinkButton';
@@ -265,8 +266,6 @@ export default function PartnerPublicPageEditor() {
                             <TextInput label="Numéro professionnel" type="tel" inputMode="tel" autoComplete="off" value={form.publicPhone} maxLength={20} onChange={(e) => set('publicPhone', e.target.value)} placeholder="77 123 45 67" />
                             <TextInput label="E-mail professionnel" type="email" autoComplete="off" value={form.publicEmail} maxLength={160} onChange={(e) => set('publicEmail', e.target.value)} placeholder="contact@…" />
                         </div>
-                        {fieldError && <p role="alert" className="text-sm font-medium text-danger-text">{fieldError}</p>}
-                        <Button onClick={() => void save()} isLoading={saving}>Enregistrer</Button>
                     </section>
 
                     <section aria-labelledby="photos-titre" className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6">
@@ -340,6 +339,12 @@ export default function PartnerPublicPageEditor() {
                     </div>
                 </aside>
             </div>
+
+            {/* Lot « Pouce » : adresse et informations s'enregistrent ici ; photos et vidéos le sont dès leur ajout */}
+            <ActionBar form label="Enregistrement" className="flex-wrap">
+                {fieldError && <p role="alert" className="w-full text-sm font-medium text-danger-text lg:w-auto lg:flex-1">{fieldError}</p>}
+                <Button size="lg" className="flex-1 lg:flex-none" onClick={() => void save()} isLoading={saving} leftIcon={<Save size={18} aria-hidden="true" />}>Enregistrer</Button>
+            </ActionBar>
         </div>
     );
 }

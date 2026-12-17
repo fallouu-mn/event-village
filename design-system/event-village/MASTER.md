@@ -165,6 +165,10 @@ et `bg-[#FF7900]`. Le nom de l'opérateur reste écrit sur le bouton (jamais la 
 | `BottomNav` | Barre du bas PLATE (< 1024 px) : fond `--nav-bar`, filet supérieur, 64 px + zone sûre, libellés sur une ligne ; client = Accueil · Explorer · Billets · Favoris · Portefeuille ; aucun compteur (la cloche seule) ; absente quand une barre d'action l'occupe (formulaire, achat) |
 | `Pagination` | `<nav aria-label>`, Précédent / « Page X sur Y » / Suivant, 44 px |
 | `PageHeader` | `<h1>`, description, actions en `flex-wrap`, lien de retour |
+| `MoreMenu` (`MoreSheet`) | « Plus » (« Gérer » dans l'administration) : toutes les actions secondaires d'une carte, d'une ligne ou d'un écran ; feuille du bas au téléphone, liste sous le bouton au-delà, lignes de 48 px, flèches et Échap ; `about` = ce que vise le menu (lu après le nom du bouton) ; jamais pour une seule action (bouton direct) |
+| `ActionBar` | Action principale en barre fixe en bas (< 1024 px), les mêmes actions dans `PageHeader` au-delà ; `form` : barre d'enregistrement d'un formulaire long, à toutes les largeurs. Elle remplace la barre du bas (`data-form-action-bar`) : une seule barre fixe à la fois |
+| `FloatingAction` | « Créer », « Inviter », « Ajouter » d'une liste : bouton flottant en bas à droite (< 1024 px), au-dessus de la barre du bas ; en tête de page au-delà |
+| `FoldSection` | Section repliée (`<details>` natif) : titre et état en une ligne (« Facultatif », « 3 sur 5 »), détail au toucher |
 | `Field`, `TextInput`, `Textarea`, `Select` | libellé lié (`htmlFor` / `id`), aide et erreur reliées par `aria-describedby`, `aria-invalid`, erreur sous le champ |
 | `DataList` | tableau `hidden md:block`, cartes `md:hidden` ; jamais de `<table>` ailleurs |
 | `StatusBanner` | `role="status"` (ou `alert`) ; bandeaux de la page publique, motif de refus ou de suspension |
@@ -229,6 +233,16 @@ Elles s'appliquent à **tout** l'écran, de chaque lot. Source : `docs/design/ma
 10. **Réponse en moins d'une seconde.** Tout toucher donne un retour visuel en moins de 100 ms (état appuyé). Tout écran affiche quelque chose d'utile en moins d'une seconde (squelette à la bonne forme, données en cache), même si le chargement complet prend plus longtemps.
 
 **Toujours :** durées de 150 à 300 ms, courbes douces, tout est coupé ou réduit avec « réduire les animations », et aucune animation ne doit faire baisser les mesures de vitesse (on anime uniquement la transformation et l'opacité).
+
+### Une action, le reste sous « Plus » (lot « Pouce », 17/12/2026 ; règles 6, 8 et 9)
+
+- **Une carte** : une action principale (celle qui suit logiquement, choisie selon l'état) et `MoreMenu`. Pour un événement, la
+  règle est unique : `lib/events/next-step.ts` (carte et fiche).
+- **Une liste** : l'ajout en `FloatingAction`. **Une fiche** : `ActionBar`. **Un formulaire long** : `ActionBar form`.
+- **Cinq onglets au plus** ; deux contenus proches partagent un onglet, avec un `SegmentedControl` en tête. Une ancienne
+  adresse (`?tab=`) mène toujours au même contenu.
+- **Deux réponses de même poids** (accepter, refuser une demande) restent côte à côte ; tout le reste sous « Plus ».
+- **L'état se lit sans ouvrir** : une `FoldSection` fermée dit sa valeur.
 
 ### Briques partagées (lot « Mouvement et retours », 17/12/2026)
 

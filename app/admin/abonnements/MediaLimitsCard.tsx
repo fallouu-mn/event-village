@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Images } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { TextInput } from '@/components/ui/Field';
+import { FoldSection } from '@/components/ui/FoldSection';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage, fetchJson, sendJson } from '@/components/partner/fetch-json';
@@ -58,14 +59,14 @@ export function MediaLimitsCard() {
     };
 
     return (
-        <section aria-labelledby="adm-page-publique" className="space-y-4 rounded-xl border border-border bg-card p-5">
-            <div className="space-y-1">
-                <h2 id="adm-page-publique" className="flex items-center gap-2 text-lg font-semibold text-foreground-strong">
-                    <Images size={20} aria-hidden="true" className="text-primary-text" />
-                    Page publique : photos et vidéos par offre
-                </h2>
-                <p className="text-sm text-muted-foreground">Sans abonnement, un professionnel a les limites de Starter. Une baisse ne retire rien : les éléments en trop ne s’affichent plus.</p>
-            </div>
+        <FoldSection
+            as="h3"
+            id="adm-page-publique"
+            title="Page publique : photos et vidéos par offre"
+            icon={<Images size={20} />}
+            state={limits ? limits.map((l) => `${PLAN_NAMES[l.plan_code]} ${l.max_photos} et ${l.max_videos}`).join(', ') : undefined}
+        >
+            <p className="text-sm text-muted-foreground">Sans abonnement, un professionnel a les limites de Starter. Une baisse ne retire rien : les éléments en trop ne s’affichent plus.</p>
             {!limits ? (
                 error ? <p role="alert" className="text-sm font-medium text-danger-text">{error}</p> : <Skeleton className="h-32 rounded-xl" />
             ) : (
@@ -101,6 +102,6 @@ export function MediaLimitsCard() {
                 </>
             )}
             {dialog}
-        </section>
+        </FoldSection>
     );
 }

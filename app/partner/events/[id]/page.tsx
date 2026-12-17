@@ -2,10 +2,13 @@
 
 import React, { useCallback, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { Ban, CalendarDays, MapPin, Megaphone, Pencil, Send, Undo2, Upload } from 'lucide-react';
+import { Ban, CalendarDays, FileCheck2, MapPin, Megaphone, Pencil, QrCode, Send, Undo2, Upload } from 'lucide-react';
+import { ActionBar } from '@/components/ui/ActionBar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { LinkButton } from '@/components/ui/LinkButton';
+import { MoreMenu, type MoreAction } from '@/components/ui/MoreMenu';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { MISSING_POSITION_TEXT } from '@/lib/places/place-texts';
@@ -19,6 +22,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh';
 import { formatDateTime, formatEventDateTime, formatTime } from '@/lib/format';
+import { dakarDay, nextStep } from '@/lib/events/next-step';
 import { EventCancelDialog } from '@/components/events/EventCancelDialog';
 import { RefundProgress } from '@/components/events/RefundProgress';
 import { ApiError, errorMessage, sendJson } from '@/components/partner/fetch-json';
@@ -47,8 +51,10 @@ const TablesPilotage = dynamic(() => loadEventTables().then((m) => ({ default: m
 
 /**
  * Lot 5, tâche 5.10 (contrat I) — page de pilotage d'un événement par son organisateur.
- *  - Onglets dans `?tab=` : Aperçu, Infos (finition 2a : dates, fin retenue, lieu), Ventes, Invitations (lot 9),
- *    Entrées, Équipe, Caisse, Clôture (les anciennes pages …/team et …/caisse redirigent ici).
+ *  - Rubriques dans `?tab=` : Aperçu, Infos (finition 2a : dates, fin retenue, lieu), Ventes, Tables, Invitations (lot 9),
+ *    Entrées, Équipe, Caisse, Clôture (les anciennes pages …/team et …/caisse redirigent ici), réunies en cinq onglets.
+ *  - Lot « Pouce » : action principale selon l'état (lib/events/next-step.ts) dans la barre du bas au téléphone, dans
+ *    l'en-tête sur ordinateur ; les autres sous « Plus ».
  *  - Une seule source de vérité : les routes …/pilotage/* (RPC pilotage_*), jamais de calcul ici.
  *  - Temps réel : ticket_scans, scan_incidents, controller_shifts, l'historique des statuts et (lot 9 ter, R49)
  *    ticket_categories de CET événement (filtre event_id) déclenchent le rechargement de l'en-tête et de l'onglet
@@ -64,17 +70,20 @@ const TablesPilotage = dynamic(() => loadEventTables().then((m) => ({ default: m
 
 const TAB_IDS = ['apercu', 'infos', 'ventes', 'invitations', 'entrees', 'equipe', 'caisse', 'cloture', 'tables'] as const;
 type PilotageTabId = (typeof TAB_IDS)[number];
-const TABS: TabItem[] = [
-    { id: 'apercu', label: 'Aperçu' },
-    { id: 'infos', label: 'Infos' },
-    { id: 'ventes', label: 'Ventes' },
-    { id: 'invitations', label: 'Invitations' },
-    { id: 'entrees', label: 'Entrées' },
-    { id: 'equipe', label: 'Équipe' },
-    { id: 'caisse', label: 'Caisse' },
-    { id: 'cloture', label: 'Clôture' },
+/**
+ * Lot « Pouce » : cinq onglets au lieu de neuf. Chaque onglet réunit ce qu'on consulte au même moment ; quand il a deux
+ * rubriques, un choix en tête du panneau passe de l'une à l'autre. L'adresse garde la rubrique (`?tab=equipe`, `?tab=cloture`…) :
+ * les liens déjà envoyés par les avis ouvrent toujours le bon écran.
+ */
+interface Rubrique { id: PilotageTabId; label: string }
+const GROUPS: ReadonlyArray<{ id: string; label: string; rubriques: readonly Rubrique[] }> = [
+    { id: 'apercu', label: 'Aperçu', rubriques: [{ id: 'apercu', label: 'Chiffres' }, { id: 'infos', label: 'Infos' }] },
+    { id: 'ventes', label: 'Ventes', rubriques: [{ id: 'ventes', label: 'Billets' }, { id: 'tables', label: 'Tables' }] },
+    { id: 'invitations', label: 'Invitations', rubriques: [{ id: 'invitations', label: 'Invitations' }] },
+    { id: 'entrees', label: 'Entrées', rubriques: [{ id: 'entrees', label: 'Passages' }, { id: 'equipe', label: 'Équipe' }] },
+    { id: 'caisse', label: 'Caisse', rubriques: [{ id: 'caisse', label: 'Caisses' }, { id: 'cloture', label: 'Clôture' }] },
 ];
-const TABLES_TAB: TabItem = { id: 'tables', label: 'Tables' };
+const TABS: TabItem[] = GROUPS.map(({ id, label }) => ({ id, label }));
 const TABS_PREFIX = 'pilotage';
 
 function actionIcon(to: string): React.ReactNode {
@@ -98,6 +107,9 @@ export default function PartnerEventPilotagePage() {
     // Lot 11c-c : tables de l'événement (onglet proposé, puis données de l'onglet), relues au même signal
     const tables = useTablesReport(eventId || null, signal);
     const showTables = tablesTabVisible(tables.data);
+    const group = GROUPS.find((g) => g.rubriques.some((r) => r.id === activeTab)) ?? GROUPS[0];
+    // « Tables » seulement si l'événement en a (ou si son adresse est ouverte) ; seule, une rubrique ne se choisit pas
+    const rubriques = group.rubriques.filter((r) => r.id !== 'tables' || showTables || activeTab === 'tables');
 
     const onSignal = useCallback(() => {
         setSignal((n) => n + 1);
@@ -193,7 +205,7 @@ export default function PartnerEventPilotagePage() {
                 <PageHeader title="Pilotage de l’événement" back={{ href: '/partner/events', label: 'Mes événements' }} className="pb-0 sm:pb-0" />
                 <ErrorState
                     title="Le pilotage n’a pas pu être chargé"
-                    description={overview.error ?? 'Événement introuvable ou non autorisé.'}
+                    description={overview.error ?? 'Cet événement n’existe plus, ou il n’est pas à vous.'}
                     onRetry={() => void overview.reload()}
                     isRetrying={overview.refreshing}
                 />
@@ -205,6 +217,46 @@ export default function PartnerEventPilotagePage() {
     const place = [ev.location, ev.city].filter(Boolean).join(', ');
     const reason = ov.last_reason;
     const busy = pendingTo !== null;
+
+    // Lot « Pouce » : une action principale selon l'état, le reste sous « Plus ». Sur la fiche, les ventes et les entrées sont
+    // déjà à l'écran : publié, on modifie ; le jour même, l'organisatrice scanne.
+    const today = dakarDay();
+    const step = nextStep({ status: ov.status, start_date: ev.start_date, can_edit: ov.can_edit, refused: reason?.kind === 'REFUS', actions: ov.actions }, today);
+    const mainAction = step.kind === 'transition' ? ov.actions.find((a) => a.to === step.to) ?? null : null;
+    const scanToday = step.kind === 'entrees' && !viewerIsAdmin;
+    const editIsMain = !mainAction && !scanToday && ov.can_edit;
+    const closingIsMain = !mainAction && step.kind === 'cloture' && activeTab !== 'cloture';
+    const moreActions: Array<MoreAction | false> = [
+        ...ov.actions.filter((a) => a !== mainAction).map((a) => ({ id: a.to, label: a.label, icon: actionIcon(a.to), onSelect: () => onAction(a) })),
+        // Lot 13b : mise en avant payante (l'écran dit si l'événement est éligible : publié, à venir, billets en vente)
+        ov.status === 'PUBLIE' && !viewerIsAdmin && { id: 'avant', label: 'Mettre en avant', icon: <Megaphone size={18} />, href: `/partner/mise-en-avant/${eventId}` },
+        ov.can_edit && !editIsMain && { id: 'modifier', label: 'Modifier', icon: <Pencil size={18} />, href: `/partner/events/${eventId}/edit` },
+        ov.can_cancel && { id: 'annuler', label: 'Annuler l’événement', icon: <Ban size={18} />, danger: true, onSelect: () => setCancelOpen(true) },
+    ];
+    const hasActions = Boolean(mainAction) || scanToday || editIsMain || closingIsMain || moreActions.some(Boolean);
+    const actions = (className: string): React.ReactNode => (
+        <>
+            {mainAction ? (
+                <Button
+                    variant={mainAction.to === 'BROUILLON' ? 'secondary' : 'primary'}
+                    leftIcon={actionIcon(mainAction.to)}
+                    isLoading={pendingTo === mainAction.to}
+                    disabled={busy}
+                    onClick={() => onAction(mainAction)}
+                    className={className}
+                >
+                    {mainAction.label}
+                </Button>
+            ) : scanToday ? (
+                <LinkButton href="/partner/scan" leftIcon={<QrCode size={18} />} className={className}>Scanner les billets</LinkButton>
+            ) : editIsMain ? (
+                <LinkButton href={`/partner/events/${eventId}/edit`} leftIcon={<Pencil size={18} />} className={className}>Modifier</LinkButton>
+            ) : closingIsMain && (
+                <Button leftIcon={<FileCheck2 size={18} />} onClick={() => setActiveTab('cloture')} className={className}>Voir la clôture</Button>
+            )}
+            <MoreMenu about={ev.title} actions={moreActions} disabled={busy} busy={busy && pendingTo !== mainAction?.to} />
+        </>
+    );
 
     return (
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 py-6 lg:py-8">
@@ -233,38 +285,7 @@ export default function PartnerEventPilotagePage() {
                         )}
                     </span>
                 }
-                actions={
-                    <>
-                        {ov.actions.map((action) => (
-                            <Button
-                                key={action.to}
-                                variant={action.to === 'PUBLIE' || action.to === 'EN_ATTENTE' ? 'primary' : 'secondary'}
-                                leftIcon={actionIcon(action.to)}
-                                isLoading={pendingTo === action.to}
-                                disabled={busy}
-                                onClick={() => onAction(action)}
-                            >
-                                {action.label}
-                            </Button>
-                        ))}
-                        {/* Lot 13b : mise en avant payante (l'écran dit si l'événement est éligible : publié, à venir, billets en vente) */}
-                        {ov.status === 'PUBLIE' && !viewerIsAdmin && (
-                            <LinkButton href={`/partner/mise-en-avant/${eventId}`} variant="secondary" leftIcon={<Megaphone size={18} />}>
-                                Mettre en avant
-                            </LinkButton>
-                        )}
-                        {ov.can_edit && (
-                            <LinkButton href={`/partner/events/${eventId}/edit`} variant="secondary" leftIcon={<Pencil size={18} />}>
-                                Modifier
-                            </LinkButton>
-                        )}
-                        {ov.can_cancel && (
-                            <Button variant="ghost" leftIcon={<Ban size={18} />} onClick={() => setCancelOpen(true)} disabled={busy} className="text-danger-text">
-                                Annuler l’événement
-                            </Button>
-                        )}
-                    </>
-                }
+                actions={hasActions ? <div className="hidden items-center gap-3 lg:flex">{actions('')}</div> : undefined}
                 className="pb-0 sm:pb-0"
             />
 
@@ -307,8 +328,17 @@ export default function PartnerEventPilotagePage() {
             {ov.status === 'ANNULE' && <CashRefundsList eventId={eventId} signal={signal} />}
 
             <div className="flex flex-col gap-5">
-                <ScrollableTabs tabs={showTables ? [...TABS, TABLES_TAB] : TABS} value={activeTab} onChange={(id) => setActiveTab(id as PilotageTabId)} ariaLabel="Rubriques du pilotage" idPrefix={TABS_PREFIX} />
-                <TabPanel idPrefix={TABS_PREFIX} tabIdValue={activeTab}>
+                <ScrollableTabs tabs={TABS} value={group.id} onChange={(id) => setActiveTab(id as PilotageTabId)} ariaLabel="Rubriques de l’événement" idPrefix={TABS_PREFIX} />
+                <TabPanel idPrefix={TABS_PREFIX} tabIdValue={group.id}>
+                    {rubriques.length > 1 && (
+                        <SegmentedControl
+                            label={`Rubriques de l’onglet ${group.label}`}
+                            value={activeTab}
+                            onChange={(id) => setActiveTab(id as PilotageTabId)}
+                            options={rubriques.map((r) => ({ value: r.id, label: r.label }))}
+                            className="mb-5 w-full sm:w-80"
+                        />
+                    )}
                     {activeTab === 'apercu' && <OverviewTab data={ov} saleStopped={ov.status === 'ANNULE'} />}
                     {activeTab === 'infos' && <InfosTab eventId={eventId} />}
                     {activeTab === 'ventes' && <SalesTab eventId={eventId} signal={signal} />}
@@ -326,6 +356,8 @@ export default function PartnerEventPilotagePage() {
                                 : <EmptyState title="Aucune table pour cet événement" description="La vente de tables n’est pas ouverte pour cet événement." />)}
                 </TabPanel>
             </div>
+
+            {hasActions && <ActionBar label="Actions de l’événement">{actions('min-h-12 flex-1')}</ActionBar>}
 
             <Modal
                 isOpen={publishAction !== null}
@@ -358,7 +390,7 @@ export default function PartnerEventPilotagePage() {
             >
                 <p className="text-sm leading-relaxed text-muted-foreground">
                     La page publique sera visible de tous et la billetterie ouverte selon les dates de vente de chaque catégorie.
-                    Après la publication, les changements de date, de lieu ou de titre seront notifiés aux acheteurs.
+                    Ensuite, les acheteurs seront prévenus de tout changement de date, de lieu ou de titre.
                 </p>
             </Modal>
 

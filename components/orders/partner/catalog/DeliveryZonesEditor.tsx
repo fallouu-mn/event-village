@@ -2,17 +2,17 @@
 
 /**
  * Lot 12c — zones de livraison d'un établissement (liste de quartiers : nom, frais, minimum, active), ordre choisi par la
- * partenaire : glisser la poignée à la souris ou au doigt, ou boutons « Monter » / « Descendre » (et flèches du clavier sur
- * la poignée). Écritures par les routes serveur (order_delivery_zone_set / _remove / zones_reorder en base) ; frais et
+ * partenaire. Lot « Pouce » : par ligne, la poignée à glisser (souris, doigt, flèches du clavier) et « Modifier » ; frais,
+ * minimum, proposée ou non, position (« Monter » / « Descendre », sans glisser) et retrait sont dans la fenêtre. Écritures par les routes serveur (order_delivery_zone_set / _remove / zones_reorder en base) ; frais et
  * minimums affichés tels que servis. Une zone d'une commande en cours ne s'efface pas : la base la désactive.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, ChevronUp, GripVertical, MapPin, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, GripVertical, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { IconButton } from '@/components/ui/IconButton';
 import { TextInput } from '@/components/ui/Field';
+import { Modal } from '@/components/ui/Modal';
 import { Switch } from '@/components/ui/Switch';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/components/ui/cn';
@@ -40,13 +40,14 @@ export function DeliveryZonesEditor({ venueId, zones, readOnly, onChanged }: {
     const toast = useToast();
     const [list, setList] = useState<CatalogZone[]>([...zones]);
     const [draft, setDraft] = useState<Draft>({ name: '', fee: '', minOrder: '' });
-    const [editing, setEditing] = useState<(Draft & { id: string }) | null>(null);
+    const [editing, setEditing] = useState<(Draft & { id: string; isActive: boolean }) | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState<string | null>(null);
     const [removing, setRemoving] = useState<CatalogZone | null>(null);
     const [dragging, setDragging] = useState<string | null>(null);
     const [announce, setAnnounce] = useState('');
     const rows = useRef(new Map<string, HTMLLIElement>());
+    const editIndex = editing ? list.findIndex((z) => z.id === editing.id) : -1;
     const listRef = useRef(list);
     listRef.current = list;
 
@@ -147,18 +148,19 @@ export function DeliveryZonesEditor({ venueId, zones, readOnly, onChanged }: {
         }
     }
 
-    async function saveEdit() {
+    async function saveEdit(e: React.FormEvent) {
+        e.preventDefault();
         if (!editing) return;
         const v = validDraft(editing);
         if (!v) return;
-        if (await run(editing.id, () => sendJson(`/api/partner/venues/${venueId}/zones/${editing.id}`, 'PATCH', v), 'Zone modifiée.')) setEditing(null);
+        if (await run(editing.id, () => sendJson(`/api/partner/venues/${venueId}/zones/${editing.id}`, 'PATCH', { ...v, isActive: editing.isActive }), 'Zone modifiée.')) setEditing(null);
     }
 
     async function confirmRemove() {
         if (!removing) return;
         const done = await run(`retrait-${removing.id}`, () => sendJson<{ message?: string }>(`/api/partner/venues/${venueId}/zones/${removing.id}`, 'DELETE'),
             (r) => (r as { message?: string }).message ?? 'Zone retirée.');
-        if (done) setRemoving(null);
+        if (done) { setRemoving(null); setEditing(null); }
     }
 
     return (
@@ -182,61 +184,53 @@ export function DeliveryZonesEditor({ venueId, zones, readOnly, onChanged }: {
                                 !z.isActive && 'bg-background',
                             )}
                         >
-                            {editing?.id === z.id ? (
-                                <div className="grid gap-3 sm:grid-cols-[1fr_8rem_9rem_auto] sm:items-end">
-                                    <TextInput label="Quartier" maxLength={80} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
-                                    <TextInput label="Frais (F CFA)" inputMode="numeric" value={editing.fee} onChange={(e) => setEditing({ ...editing, fee: e.target.value.replace(/\D/g, '') })} />
-                                    <TextInput label="Minimum (F CFA)" inputMode="numeric" value={editing.minOrder} onChange={(e) => setEditing({ ...editing, minOrder: e.target.value.replace(/\D/g, '') })} />
-                                    <div className="flex gap-2">
-                                        <IconButton aria-label="Enregistrer la zone" variant="primary" isLoading={busy === z.id} onClick={() => void saveEdit()}><Check size={18} aria-hidden="true" /></IconButton>
-                                        <IconButton aria-label="Annuler la modification" onClick={() => setEditing(null)} disabled={busy === z.id}><X size={18} aria-hidden="true" /></IconButton>
-                                    </div>
+                            <div className="flex items-center gap-2">
+                                {!readOnly && (
+                                    <button
+                                        type="button"
+                                        aria-label={`Déplacer ${z.name} (position ${i + 1} sur ${list.length}) : glissez, ou flèches haut et bas`}
+                                        className="flex h-12 w-11 flex-shrink-0 cursor-grab touch-none items-center justify-center rounded-xl text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+                                        onPointerDown={(e) => onHandlePointerDown(e, z.id)}
+                                        aria-disabled={busy !== null || undefined}
+                                        onKeyDown={(e) => {
+                                            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                                            e.preventDefault();
+                                            if (busy === null) move(i, e.key === 'ArrowUp' ? -1 : 1);
+                                        }}
+                                    >
+                                        <GripVertical size={20} aria-hidden="true" />
+                                    </button>
+                                )}
+                                <div className="min-w-0 flex-1">
+                                    <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground-strong">
+                                        <span className="break-words">{z.name}</span>
+                                        {!z.isActive && <Badge variant="neutral" size="sm">Désactivée</Badge>}
+                                    </p>
+                                    <p className="text-sm text-muted-foreground">
+                                        Livraison <span className="tabular-nums">{z.fee > 0 ? formatFcfa(z.fee) : 'offerte'}</span>
+                                        {' · '}{z.minOrder > 0 ? <>minimum <span className="tabular-nums">{formatFcfa(z.minOrder)}</span></> : 'sans minimum'}
+                                    </p>
                                 </div>
-                            ) : (
-                                <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-                                    {!readOnly && (
-                                        <button
-                                            type="button"
-                                            aria-label={`Déplacer ${z.name} (position ${i + 1} sur ${list.length}) : glissez, ou flèches haut et bas`}
-                                            className="flex h-11 w-11 flex-shrink-0 cursor-grab touch-none items-center justify-center rounded-xl text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
-                                            onPointerDown={(e) => onHandlePointerDown(e, z.id)}
-                                            onKeyDown={(e) => {
-                                                if (e.key === 'ArrowUp') { e.preventDefault(); move(i, -1); }
-                                                if (e.key === 'ArrowDown') { e.preventDefault(); move(i, 1); }
-                                            }}
-                                        >
-                                            <GripVertical size={20} aria-hidden="true" />
-                                        </button>
-                                    )}
-                                    <div className="min-w-0 flex-1 basis-40">
-                                        <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground-strong">
-                                            <span className="break-words">{z.name}</span>
-                                            {!z.isActive && <Badge variant="neutral" size="sm">Désactivée</Badge>}
-                                        </p>
-                                        <p className="text-sm text-muted-foreground">
-                                            Livraison <span className="tabular-nums">{z.fee > 0 ? formatFcfa(z.fee) : 'offerte'}</span>
-                                            {' · '}{z.minOrder > 0 ? <>minimum <span className="tabular-nums">{formatFcfa(z.minOrder)}</span></> : 'sans minimum'}
-                                        </p>
-                                    </div>
-                                    {!readOnly && (
-                                        <div className="flex flex-wrap items-center gap-1">
-                                            <Switch label={<span className="sr-only">Proposer {z.name}</span>} checked={z.isActive} loading={busy === `actif-${z.id}`}
-                                                onChange={(next) => void run(`actif-${z.id}`, () => sendJson(`/api/partner/venues/${venueId}/zones/${z.id}`, 'PATCH', { isActive: next }),
-                                                    next ? `Zone « ${z.name} » proposée.` : `Zone « ${z.name} » désactivée.`)} />
-                                            <IconButton aria-label={`Monter ${z.name}`} onClick={() => move(i, -1)} disabled={i === 0 || busy !== null}><ChevronUp size={18} aria-hidden="true" /></IconButton>
-                                            <IconButton aria-label={`Descendre ${z.name}`} onClick={() => move(i, 1)} disabled={i === list.length - 1 || busy !== null}><ChevronDown size={18} aria-hidden="true" /></IconButton>
-                                            <IconButton aria-label={`Modifier ${z.name}`} onClick={() => setEditing({ id: z.id, name: z.name, fee: String(z.fee), minOrder: String(z.minOrder) })}><Pencil size={18} aria-hidden="true" /></IconButton>
-                                            <IconButton aria-label={`Retirer ${z.name}`} variant="danger" onClick={() => setRemoving(z)}><Trash2 size={18} aria-hidden="true" /></IconButton>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
+                                {!readOnly && (
+                                    <Button
+                                        variant="secondary"
+                                        className="flex-shrink-0"
+                                        leftIcon={<Pencil size={18} aria-hidden="true" />}
+                                        onClick={() => {
+                                            setError(null);
+                                            setEditing({ id: z.id, name: z.name, fee: String(z.fee), minOrder: String(z.minOrder), isActive: z.isActive });
+                                        }}
+                                    >
+                                        Modifier<span className="sr-only">{` ${z.name}`}</span>
+                                    </Button>
+                                )}
+                            </div>
                         </li>
                     ))}
                 </ol>
             )}
 
-            {error && <p role="alert" className="text-sm font-medium text-danger-text">{error}</p>}
+            {error && !editing && <p role="alert" className="text-sm font-medium text-danger-text">{error}</p>}
 
             {!readOnly && (
                 <form onSubmit={(e) => void add(e)} className="grid gap-3 rounded-xl border border-dashed border-border p-3 sm:grid-cols-[1fr_8rem_9rem_auto] sm:items-end">
@@ -245,6 +239,43 @@ export function DeliveryZonesEditor({ venueId, zones, readOnly, onChanged }: {
                     <TextInput label="Minimum (F CFA)" inputMode="numeric" placeholder="0" value={draft.minOrder} onChange={(e) => setDraft({ ...draft, minOrder: e.target.value.replace(/\D/g, '') })} />
                     <Button type="submit" variant="secondary" leftIcon={<Plus size={18} aria-hidden="true" />} isLoading={busy === 'ajout'}>Ajouter</Button>
                 </form>
+            )}
+
+            {editing && (
+                <Modal
+                    isOpen={removing === null}
+                    onClose={() => { setEditing(null); setError(null); }}
+                    title="Modifier la zone"
+                    subtitle={list[editIndex]?.name}
+                    maxWidth="sm"
+                    busy={busy !== null}
+                >
+                    <form onSubmit={(e) => void saveEdit(e)} className="space-y-4" noValidate>
+                        <TextInput label="Quartier" maxLength={80} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+                        <div className="grid grid-cols-2 gap-3">
+                            <TextInput label="Frais (F CFA)" inputMode="numeric" value={editing.fee} onChange={(e) => setEditing({ ...editing, fee: e.target.value.replace(/\D/g, '') })} />
+                            <TextInput label="Minimum (F CFA)" inputMode="numeric" value={editing.minOrder} onChange={(e) => setEditing({ ...editing, minOrder: e.target.value.replace(/\D/g, '') })} />
+                        </div>
+                        <Switch label="Proposée aux clients" checked={editing.isActive} onChange={(isActive) => setEditing({ ...editing, isActive })} />
+                        {list.length > 1 && (
+                            <div className="space-y-2">
+                                <p className="text-sm text-muted-foreground">
+                                    Position <span className="tabular-nums">{editIndex + 1} sur {list.length}</span> dans la liste vue par les clients.
+                                </p>
+                                <div className="grid grid-cols-2 gap-3">
+                                    <Button variant="secondary" leftIcon={<ChevronUp size={18} aria-hidden="true" />} onClick={() => move(editIndex, -1)} disabled={editIndex <= 0 || busy !== null}>Monter</Button>
+                                    <Button variant="secondary" leftIcon={<ChevronDown size={18} aria-hidden="true" />} onClick={() => move(editIndex, 1)} disabled={editIndex === list.length - 1 || busy !== null}>Descendre</Button>
+                                </div>
+                            </div>
+                        )}
+                        {error && <p role="alert" className="text-sm font-medium text-danger-text">{error}</p>}
+                        <Button type="submit" variant="primary" size="lg" fullWidth isLoading={busy === editing.id} disabled={busy !== null}>Enregistrer</Button>
+                        <Button variant="ghost" fullWidth className="text-danger-text hover:bg-danger-soft" leftIcon={<Trash2 size={18} aria-hidden="true" />}
+                            onClick={() => setRemoving(list[editIndex] ?? null)} disabled={busy !== null}>
+                            Retirer cette zone
+                        </Button>
+                    </form>
+                </Modal>
             )}
 
             <ConfirmDialog

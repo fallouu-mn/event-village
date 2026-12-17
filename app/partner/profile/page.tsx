@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import { Bell, Briefcase, Building2, Check, ImageIcon, MapPin, Save } from 'lucide-react';
+import { ActionBar } from '@/components/ui/ActionBar';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/EmptyState';
 import { TextInput, Textarea } from '@/components/ui/Field';
@@ -84,13 +85,13 @@ export default function PartnerProfilePage() {
       const res = await fetch('/api/partner/profile', { cache: 'no-store' });
       const body = await readJson(res, 'lecture');
       if (!res.ok) {
-        setLoadError(isRecord(body) && typeof body.error === 'string' && res.status < 500 ? body.error : `Profil indisponible (erreur ${res.status}).`);
+        setLoadError(isRecord(body) && typeof body.error === 'string' && res.status < 500 ? body.error : 'Votre profil n’a pas pu être chargé. Réessayez.');
         return;
       }
       const parsed = parsePartner(body);
       if (!parsed) {
         console.error('[profil partenaire] réponse inattendue :', body);
-        setLoadError('Réponse inattendue du serveur.');
+        setLoadError('Votre profil n’a pas pu être chargé. Réessayez.');
         return;
       }
       setForm(parsed.form);
@@ -152,7 +153,7 @@ export default function PartnerProfilePage() {
       });
       const body = await readJson(res, 'enregistrement');
       if (!res.ok) {
-        const message = isRecord(body) && typeof body.error === 'string' ? body.error : `Profil non enregistré (erreur ${res.status}).`;
+        const message = isRecord(body) && typeof body.error === 'string' ? body.error : 'Votre profil n’a pas été enregistré. Réessayez.';
         if (isRecord(body) && body.code === 'INVALID_FIELD' && typeof body.field === 'string') setFieldError({ field: body.field, message });
         setSaveError(message);
         return;
@@ -225,7 +226,7 @@ export default function PartnerProfilePage() {
             <TextInput
               label="Nom commercial (enseigne)"
               required
-              hint="C’est le seul nom que voit le public. La raison sociale n’est jamais affichée."
+              hint="C’est le seul nom que voit le public. Le nom de l’entreprise n’est jamais affiché."
               maxLength={150}
               placeholder="Prestige Events"
               value={form.commercial_name}
@@ -364,11 +365,11 @@ export default function PartnerProfilePage() {
           </StatusBanner>
         )}
 
-        <div className="flex justify-end">
-          <Button type="submit" variant="primary" size="lg" isLoading={isSaving} leftIcon={<Save size={18} aria-hidden="true" />}>
+        <ActionBar form label="Enregistrement">
+          <Button type="submit" variant="primary" size="lg" className="flex-1 lg:flex-none" isLoading={isSaving} leftIcon={<Save size={18} aria-hidden="true" />}>
             Enregistrer
           </Button>
-        </div>
+        </ActionBar>
       </form>
     </div>
   );

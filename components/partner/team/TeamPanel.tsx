@@ -9,7 +9,8 @@
  * Boutons d'action seulement si le serveur dit can_manage ; un admin hors de sa fiche donne un motif (journal).
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { MessageCircle, Phone, RefreshCw, Search, UserPlus } from 'lucide-react';
+import { CalendarX2, MessageCircle, Pencil, Phone, RefreshCw, Search, Send, UserMinus, UserPlus, X } from 'lucide-react';
+import { FloatingAction } from '@/components/ui/ActionBar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { DataList } from '@/components/ui/DataList';
@@ -19,6 +20,7 @@ import { KpiCardSkeleton } from '@/components/ui/KpiCard';
 import { LiveIndicator } from '@/components/ui/LiveIndicator';
 import type { RealtimeStatus } from '@/hooks/useRealtimeRefresh';
 import { StatusBanner } from '@/components/ui/StatusBanner';
+import { MoreMenu } from '@/components/ui/MoreMenu';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/components/ui/cn';
 import { formatTime } from '@/lib/format';
@@ -180,6 +182,7 @@ export function TeamPanel({ scope, eventId, partnerId, signal = 0, onOpenTab, li
         setInviteSeed(seed ?? { eventIds: scope === 'event' && eventId ? [eventId] : [] });
         setInviteOpen(true);
     };
+    const canInvite = canManage && eventOpen && assignableEvents.length > 0;
     const ask = (p: Pending): void => {
         setReason('');
         setReasonError(undefined);
@@ -232,20 +235,30 @@ export function TeamPanel({ scope, eventId, partnerId, signal = 0, onOpenTab, li
 
     const dialog = pendingDialog(pending, data);
 
-    const memberActions = (m: TeamMember, compact = false) => canManage && (
-        <div className={cn('flex flex-wrap gap-2', compact && 'justify-end')}>
-            {m.account_state === 'PENDING_ACTIVATION' && (
-                <Button variant="secondary" size="sm" onClick={() => ask({ kind: 'resend-activation', member: m })}>Renvoyer le SMS d’activation</Button>
-            )}
-            <Button variant="ghost" size="sm" className="text-danger-text" onClick={() => ask({ kind: 'remove-team', member: m })}>Retirer de l’équipe</Button>
-        </div>
-    );
+    // Lot « Pouce » : sur chaque personne, l'action suivante logique ; les retraits sous « Plus »
+    const memberActions = (m: TeamMember) => {
+        if (!canManage) return null;
+        const here = scope === 'event' ? m.assignments.find((a) => !a.past) : undefined;
+        return (
+            <div className="flex flex-wrap gap-2">
+                {m.account_state === 'PENDING_ACTIVATION' && (
+                    <Button variant="secondary" size="sm" leftIcon={<Send size={16} />} onClick={() => ask({ kind: 'resend-activation', member: m })}>Renvoyer le SMS d’activation</Button>
+                )}
+                <MoreMenu
+                    about={memberName(m)}
+                    size="sm"
+                    variant="ghost"
+                    actions={[
+                        here && { id: 'retirer-evenement', label: 'Retirer de cet événement', icon: <CalendarX2 size={18} />, danger: true, onSelect: () => ask({ kind: 'remove-event', member: m, slot: here }) },
+                        { id: 'retirer-equipe', label: 'Retirer de l’équipe', icon: <UserMinus size={18} />, danger: true, onSelect: () => ask({ kind: 'remove-team', member: m }) },
+                    ]}
+                />
+            </div>
+        );
+    };
     const assignmentActions = (m: TeamMember, a: TeamAssignment) => canManage && !a.past && (
         <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setSettingsTarget({ member: m, slot: a })}>Modifier</Button>
-            {scope === 'event' && (
-                <Button variant="ghost" size="sm" className="text-danger-text" onClick={() => ask({ kind: 'remove-event', member: m, slot: a })}>Retirer de cet événement</Button>
-            )}
+            <Button variant="secondary" size="sm" leftIcon={<Pencil size={16} />} onClick={() => setSettingsTarget({ member: m, slot: a })}>Modifier</Button>
         </div>
     );
 
@@ -331,8 +344,8 @@ export function TeamPanel({ scope, eventId, partnerId, signal = 0, onOpenTab, li
                     {scope === 'all' && (
                         <Button variant="secondary" leftIcon={<RefreshCw size={16} aria-hidden="true" />} onClick={() => void reload()} isLoading={refreshing}>Actualiser</Button>
                     )}
-                    {canManage && eventOpen && assignableEvents.length > 0 && (
-                        <Button variant="primary" leftIcon={<UserPlus size={18} aria-hidden="true" />} onClick={() => openInvite()}>Inviter un contrôleur</Button>
+                    {canInvite && (
+                        <Button variant="primary" className={scope === 'all' ? 'hidden lg:inline-flex' : undefined} leftIcon={<UserPlus size={18} aria-hidden="true" />} onClick={() => openInvite()}>Inviter un contrôleur</Button>
                     )}
                 </div>
             </header>
@@ -515,7 +528,7 @@ export function TeamPanel({ scope, eventId, partnerId, signal = 0, onOpenTab, li
                                                         {inv.state === 'PENDING' ? (
                                                             <>
                                                                 <Button variant="secondary" size="sm" onClick={() => ask({ kind: 'resend-invitation', invitation: inv })}>Renvoyer l’invitation</Button>
-                                                                <Button variant="ghost" size="sm" className="text-danger-text" onClick={() => ask({ kind: 'cancel-invitation', invitation: inv })}>Annuler l’invitation</Button>
+                                                                <MoreMenu about={inv.display_name} size="sm" variant="ghost" actions={[{ id: 'annuler', label: 'Annuler l’invitation', icon: <X size={18} />, danger: true, onSelect: () => ask({ kind: 'cancel-invitation', invitation: inv }) }]} />
                                                             </>
                                                         ) : (
                                                             <>
@@ -536,6 +549,13 @@ export function TeamPanel({ scope, eventId, partnerId, signal = 0, onOpenTab, li
                     )}
                     {filter === 'followup' && invitations.length === 0 && <p className="text-sm text-muted-foreground">Aucune invitation à relancer.</p>}
                 </>
+            )}
+
+            {/* Lot « Pouce » : « Inviter » à portée du pouce sur la page Équipe ; la fiche d'un événement a déjà sa barre d'actions */}
+            {scope === 'all' && canInvite && (
+                <FloatingAction>
+                    <Button size="lg" leftIcon={<UserPlus size={20} aria-hidden="true" />} onClick={() => openInvite()}>Inviter<span className="sr-only"> un contrôleur</span></Button>
+                </FloatingAction>
             )}
 
             <InviteDialog

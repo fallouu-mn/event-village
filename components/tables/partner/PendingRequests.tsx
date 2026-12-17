@@ -7,9 +7,9 @@
  * « Refuser » (motif obligatoire). Sans réponse à temps, la base annule la demande et rembourse le client.
  */
 import React from 'react';
-import Link from 'next/link';
-import { BellRing, Check, ChevronRight, Phone, StickyNote, Timer, X } from 'lucide-react';
+import { BellRing, Check, Phone, StickyNote, Timer, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { MoreMenu } from '@/components/ui/MoreMenu';
 import { cn } from '@/components/ui/cn';
 import { fcfaText, guestsText, hmText } from '@/lib/tables/views';
 import { useClock } from './useClock';
@@ -99,10 +99,11 @@ function RequestCard({ r, today, skewMs, actions, highlighted }: {
                 </p>
             )}
 
-            <div className="mt-4 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:flex sm:flex-wrap">
+            {/* Sous 400 px, les trois boutons ne tiennent pas côte à côte : « Accepter » prend sa ligne */}
+            <div className="mt-4 flex flex-wrap gap-2">
                 <Button
                     size="lg"
-                    className="px-4"
+                    className="flex-1 basis-full px-3 xs:basis-0 sm:flex-none sm:px-6"
                     leftIcon={<Check size={20} />}
                     isLoading={busy && actions.busyAction === 'ACCEPTER'}
                     disabled={actions.busyId !== null}
@@ -115,30 +116,25 @@ function RequestCard({ r, today, skewMs, actions, highlighted }: {
                     size="lg"
                     variant="secondary"
                     leftIcon={<X size={20} />}
-                    className="px-4 text-danger-text"
+                    className="flex-1 px-3 text-danger-text sm:flex-none sm:px-6"
                     disabled={actions.busyId !== null}
                     onClick={() => actions.run('REFUSER', r)}
                     aria-describedby={titleId}
                 >
                     Refuser
                 </Button>
-                {r.client.phone && (
-                    <a
-                        href={telHref(r.client.phone)}
-                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-primary-text underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-[360px]:col-span-2 sm:col-span-1"
-                    >
-                        <Phone size={18} aria-hidden="true" />
-                        <span className="tabular-nums">{`Appeler ${r.client.phone}`}</span>
-                    </a>
-                )}
-                <Link
-                    href={`/partner/tables/reservations/${encodeURIComponent(r.id)}`}
-                    className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl px-3 text-sm font-semibold text-foreground-strong hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-[360px]:col-span-2 sm:col-span-1"
-                >
-                    Détail
-                    <span className="sr-only">{` de la demande de ${r.client.name}, ${hmText(r.time)}`}</span>
-                    <ChevronRight size={18} aria-hidden="true" />
-                </Link>
+                <MoreMenu
+                    about={`${r.client.name}, ${hmText(r.time)}`}
+                    variant="ghost"
+                    size="lg"
+                    compact
+                    className="[&>button]:px-3"
+                    disabled={actions.busyId !== null}
+                    actions={[
+                        Boolean(r.client.phone) && { id: 'appeler', label: `Appeler ${r.client.phone}`, icon: <Phone size={18} />, href: telHref(r.client.phone ?? '') },
+                        { id: 'detail', label: 'Détail de la demande', icon: <StickyNote size={18} />, href: `/partner/tables/reservations/${encodeURIComponent(r.id)}` },
+                    ]}
+                />
             </div>
         </li>
     );
