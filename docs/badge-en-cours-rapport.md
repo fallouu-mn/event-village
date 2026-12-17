@@ -1,6 +1,6 @@
 # Correctif « badge En cours » — rapport
 
-Branche `correctif/badge-en-cours`, partie de main `555a432ed9`, mise à jour avec main `df6d8e0e17` (Mouvement et retours). **Non fusionnée : attend le feu vert de Fallou.**
+Branche `correctif/badge-en-cours`, partie de main `555a432ed9`, mise à jour avec main `df6d8e0e17` (Mouvement et retours). **Fusionnée dans main le 17/12/2026 par un commit de fusion sans squash, feu vert de Fallou.**
 
 ## 1. La cause
 
@@ -50,7 +50,7 @@ Aucun test retiré ni adapté, aucun seuil baissé, aucun budget JS relevé.
 
 ## 6. Runs
 
-Budget : 1 complet, 3 rapides. **Utilisés : complets 1/1, rapides 2/3.**
+Budget : 1 complet, 3 rapides. **Utilisés avant la fusion : complets 1/1, rapides 2/3.** Le rapide 3/3 vérifie main après la fusion, affichage compris.
 
 | Run | Type | Résultat |
 |---|---|---|
@@ -62,7 +62,7 @@ Budget : 1 complet, 3 rapides. **Utilisés : complets 1/1, rapides 2/3.**
 
 - Le code de l'application est le même qu'au run 1244, où ce test passe : seuls ce rapport et les captures ont été ajoutés entre les deux. Il passe aussi au run 1242.
 - La page n'écrit ce lien qu'une fois et n'utilise aucun fichier touché ici. Le relevé pris juste après l'échec n'en montre plus qu'un.
-- Cause probable, non prouvée : la copie du serveur et celle du navigateur présentes un court instant, comme le champ de recherche d'Explorer (`docs/explorer-recherche-rapport.md`). Le test n'a pas été modifié.
+- Cause probable, non prouvée : la copie du serveur et celle du navigateur présentes un court instant, comme le champ de recherche d'Explorer (`docs/explorer-recherche-rapport.md`). Le test n'a pas été modifié ; il est inscrit à `docs/audit-final-intermittents.md`.
 
 Poids de `/p/[nom]` avec le calcul de l'heure : 184 217 octets pour un budget de 200 991 (179 577 au run 1237, avant le correctif et « Mouvement »).
 
