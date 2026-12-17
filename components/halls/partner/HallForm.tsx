@@ -26,6 +26,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, History, Plus, Save, Send, Trash2 } from 'lucide-react';
+import { ActionBar } from '@/components/ui/ActionBar';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FilterChip } from '@/components/ui/FilterChip';
@@ -965,24 +966,24 @@ export function HallForm({ mode, hall, policyTexts, defaults }: HallFormProps) {
                     )}
                 </section>
 
-                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">
-                    <LinkButton href={isEdit && hall ? `/partner/halls/${encodeURIComponent(hall.id)}` : '/partner/halls'} variant="secondary" size="lg">
+                <ActionBar form label="Enregistrement">
+                    <LinkButton href={isEdit && hall ? `/partner/halls/${encodeURIComponent(hall.id)}` : '/partner/halls'} variant="secondary" size="lg" className="px-4 lg:px-7">
                         Annuler
                     </LinkButton>
                     {resubmit ? (
-                        <Button type="submit" size="lg" isLoading={saving} disabled={saving} leftIcon={<Send size={18} />}>
+                        <Button type="submit" size="lg" className="min-w-0 flex-1 px-4 lg:flex-none lg:px-7" isLoading={saving} disabled={saving} leftIcon={<Send size={18} />}>
                             Enregistrer et renvoyer en validation
                         </Button>
                     ) : isEdit ? (
-                        <Button type="submit" size="lg" isLoading={saving} disabled={saving} leftIcon={<Save size={18} />}>
+                        <Button type="submit" size="lg" className="min-w-0 flex-1 px-4 lg:flex-none lg:px-7" isLoading={saving} disabled={saving} leftIcon={<Save size={18} />}>
                             Enregistrer les modifications
                         </Button>
                     ) : (
-                        <Button type="submit" variant="primary" size="lg" isLoading={saving} disabled={saving} leftIcon={<Send size={18} />}>
+                        <Button type="submit" variant="primary" size="lg" className="min-w-0 flex-1 px-4 lg:flex-none lg:px-7" isLoading={saving} disabled={saving} leftIcon={<Send size={18} />}>
                             Envoyer la salle
                         </Button>
                     )}
-                </div>
+                </ActionBar>
             </form>
 
             <ConfirmDialog

@@ -17,6 +17,9 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/EmptyState';
 import { LinkButton } from '@/components/ui/LinkButton';
+import { ActionBar } from '@/components/ui/ActionBar';
+import { MoreMenu } from '@/components/ui/MoreMenu';
+import { cn } from '@/components/ui/cn';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { useServerData } from '@/components/partner/useServerData';
@@ -85,15 +88,60 @@ export function TableReservationDetailView({ reservationId }: { reservationId: s
     const anyBusy = actions.busyId !== null;
     const freed = tableFreed(r.state);
     const titleId = 'reservation-titre';
-    const hasActions = can.accept || can.refuse || can.arrived || can.absent || can.onsite || can.cancel;
+    const answer = can.accept || can.refuse;
+    const hasMain = can.accept || can.arrived || can.onsite;
+    // Lot « Pouce » : l'action suivante logique et « Plus », dans la barre du bas au téléphone, dans l'en-tête sur ordinateur
+    const serviceActions = (className: string): React.ReactNode => (
+        <>
+            {can.accept && (
+                <Button className={className} leftIcon={<Check size={20} />} isLoading={busy && actions.busyAction === 'ACCEPTER'} disabled={anyBusy} onClick={() => actions.run('ACCEPTER', r)} aria-describedby={titleId}>
+                    Accepter
+                </Button>
+            )}
+            {can.refuse && (
+                <Button variant="secondary" leftIcon={<X size={20} />} className={cn(className, 'text-danger-text')} disabled={anyBusy} onClick={() => actions.run('REFUSER', r)} aria-describedby={titleId}>
+                    Refuser
+                </Button>
+            )}
+            {can.arrived ? (
+                <Button className={className} leftIcon={<UserCheck size={20} />} isLoading={busy && actions.busyAction === 'ARRIVEE'} disabled={anyBusy} onClick={() => actions.run('ARRIVEE', r)} aria-describedby={titleId}>
+                    Client arrivé
+                </Button>
+            ) : can.onsite && (
+                <Button className={className} leftIcon={<Banknote size={18} />} isLoading={busy && actions.busyAction === 'PAIEMENT_SUR_PLACE'} disabled={anyBusy} onClick={() => actions.run('PAIEMENT_SUR_PLACE', r)} aria-describedby={titleId}>
+                    Paiement sur place
+                </Button>
+            )}
+            {!hasMain && !can.refuse && (
+                <LinkButton href={back} variant="secondary" className={className} leftIcon={<CalendarDays size={18} />}>Planning du jour</LinkButton>
+            )}
+            <MoreMenu
+                about={`${r.client.name}, ${hmText(r.time)}`}
+                compact={answer}
+                disabled={anyBusy}
+                actions={[
+                    can.absent && { id: 'absent', label: 'Client absent', icon: <UserX size={18} />, onSelect: () => actions.run('ABSENT', r) },
+                    can.arrived && can.onsite && { id: 'paiement', label: 'Paiement sur place', icon: <Banknote size={18} />, onSelect: () => actions.run('PAIEMENT_SUR_PLACE', r) },
+                    (hasMain || can.refuse) && { id: 'planning', label: 'Planning du jour', icon: <CalendarDays size={18} />, href: back },
+                    { id: 'recettes', label: 'Recettes', icon: <Wallet size={18} />, href: '/partner/tables/recettes' },
+                    can.cancel && !can.accept && {
+                        id: 'annuler', label: 'Annuler la réservation', icon: <XCircle size={18} />, danger: true,
+                        hint: 'Le client récupère en entier ce qu’il a payé et reçoit votre motif.',
+                        onSelect: () => actions.run('ANNULER', r),
+                    },
+                ]}
+            />
+        </>
+    );
 
     return (
-        <div className="mx-auto w-full max-w-2xl pb-10">
+        <div className="mx-auto w-full max-w-2xl pb-24 lg:pb-10">
             <PageHeader
                 back={{ href: back, label: 'Planning de l’établissement' }}
                 eyebrow={<Badge variant={toneVariant(r.tone)}>{r.stateLabel}</Badge>}
                 title={<span id={titleId} className="tabular-nums">{`${guestsText(r.guests)} à ${hmText(r.time)}`}</span>}
                 description={`${capitalize(dayText(r.date, true))} · ${r.venueName}`}
+                actions={<div className="hidden items-center gap-3 lg:flex">{serviceActions('')}</div>}
             />
 
             <div className="flex flex-col gap-4">
@@ -137,51 +185,6 @@ export function TableReservationDetailView({ reservationId }: { reservationId: s
                     <StatusBanner tone={toneBanner(r.tone)} title={r.stateLabel}>
                         {`Motif : ${r.cancelReason}`}
                     </StatusBanner>
-                )}
-
-                {hasActions && (
-                    <section aria-labelledby="reservation-actions" className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-                        <h2 id="reservation-actions" className="mb-3 text-lg font-bold text-foreground-strong">
-                            {can.accept ? 'Votre réponse' : 'Pendant le service'}
-                        </h2>
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                            {can.accept && (
-                                <Button size="lg" leftIcon={<Check size={20} />} isLoading={busy && actions.busyAction === 'ACCEPTER'} disabled={anyBusy} onClick={() => actions.run('ACCEPTER', r)} aria-describedby={titleId}>
-                                    Accepter
-                                </Button>
-                            )}
-                            {can.refuse && (
-                                <Button size="lg" variant="secondary" leftIcon={<X size={20} />} className="text-danger-text" disabled={anyBusy} onClick={() => actions.run('REFUSER', r)} aria-describedby={titleId}>
-                                    Refuser
-                                </Button>
-                            )}
-                            {can.arrived && (
-                                <Button size="lg" leftIcon={<UserCheck size={20} />} isLoading={busy && actions.busyAction === 'ARRIVEE'} disabled={anyBusy} onClick={() => actions.run('ARRIVEE', r)} aria-describedby={titleId}>
-                                    Client arrivé
-                                </Button>
-                            )}
-                            {can.absent && (
-                                <Button size="lg" variant="secondary" leftIcon={<UserX size={20} />} disabled={anyBusy} onClick={() => actions.run('ABSENT', r)} aria-describedby={titleId}>
-                                    Client absent
-                                </Button>
-                            )}
-                            {can.onsite && (
-                                <Button variant="secondary" leftIcon={<Banknote size={18} />} disabled={anyBusy} onClick={() => actions.run('PAIEMENT_SUR_PLACE', r)} aria-describedby={titleId}>
-                                    Paiement sur place
-                                </Button>
-                            )}
-                            {can.cancel && !can.accept && (
-                                <Button variant="ghost" leftIcon={<XCircle size={18} />} className="text-danger-text hover:bg-danger-soft" disabled={anyBusy} onClick={() => actions.run('ANNULER', r)} aria-describedby={titleId}>
-                                    Annuler la réservation
-                                </Button>
-                            )}
-                        </div>
-                        {can.cancel && !can.accept && (
-                            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                                Si vous annulez, le client récupère en entier ce qu’il a payé et reçoit votre motif.
-                            </p>
-                        )}
-                    </section>
                 )}
 
                 <Panel id="reservation-client" title="Client" icon={<User size={20} />}>
@@ -241,11 +244,9 @@ export function TableReservationDetailView({ reservationId }: { reservationId: s
                     </dl>
                 </Panel>
 
-                <div className="flex flex-wrap gap-2">
-                    <LinkButton href={back} variant="secondary" leftIcon={<CalendarDays size={18} />}>Planning du jour</LinkButton>
-                    <LinkButton href="/partner/tables/recettes" variant="ghost" leftIcon={<Wallet size={18} />}>Recettes</LinkButton>
-                </div>
             </div>
+
+            <ActionBar label="Actions de la réservation">{serviceActions('min-h-12 flex-1')}</ActionBar>
 
             {actions.dialogs}
         </div>

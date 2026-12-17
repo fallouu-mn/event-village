@@ -3,7 +3,7 @@
 /**
  * Lot 11b : fiche de l'établissement = planning du jour en temps réel.
  *  - Fiche (GET /api/partner/venues/[id]) : nom, genre, ville, statut de validation en bandeau (refusé : motif et
- *    « Corriger et renvoyer » ; suspendu : motif), liens Modifier, Plan de salle, Fermetures, Recettes.
+ *    « Corriger et renvoyer » ; suspendu : motif) ; Modifier, Plan de salle, Fermetures et Recettes sous « Plus ».
  *  - Planning (GET /api/partner/venues/[id]/planning?date=) relu toutes les 20 secondes tant que l'onglet est visible, et
  *    au retour sur l'onglet ; LiveIndicator (« Mis à jour à 14:32 » : relecture, pas d'abonnement temps réel, jamais « En direct », règle R49 ; « Hors ligne » sinon).
  *  - Jour choisi dans l'adresse (?date=), aujourd'hui par défaut ; demandes à accepter en tête (tous les jours, compte à
@@ -22,6 +22,7 @@ import { ErrorState } from '@/components/ui/EmptyState';
 import { IconButton } from '@/components/ui/IconButton';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { LiveIndicator } from '@/components/ui/LiveIndicator';
+import { MoreMenu } from '@/components/ui/MoreMenu';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { Switch } from '@/components/ui/Switch';
@@ -238,14 +239,17 @@ export function PlanningView({ venueId, initialDate }: { venueId: string; initia
                 description={[venue.kindLabel, venue.city].filter(Boolean).join(' · ') || undefined}
                 actions={(
                     <>
-                        {refused ? (
-                            <LinkButton href={editBase} leftIcon={<PencilLine size={18} />}>Corriger et renvoyer</LinkButton>
-                        ) : (
-                            <LinkButton href={editBase} variant="secondary" size="sm" leftIcon={<Pencil size={16} />}>Modifier</LinkButton>
-                        )}
-                        <LinkButton href={`${editBase}/plan`} variant="secondary" size="sm" leftIcon={<LayoutGrid size={16} />}>Plan de salle</LinkButton>
-                        <LinkButton href={`${editBase}/fermetures`} variant="secondary" size="sm" leftIcon={<CalendarOff size={16} />}>Fermetures</LinkButton>
-                        <LinkButton href="/partner/tables/recettes" variant="ghost" size="sm" leftIcon={<Wallet size={16} />}>Recettes</LinkButton>
+                        {refused && <LinkButton href={editBase} leftIcon={<PencilLine size={18} />}>Corriger et renvoyer</LinkButton>}
+                        {/* Lot « Pouce » : le planning d'abord ; les réglages de l'établissement sous « Plus » */}
+                        <MoreMenu
+                            about={venue.name}
+                            actions={[
+                                !refused && { id: 'modifier', label: 'Modifier', icon: <Pencil size={18} />, href: editBase },
+                                { id: 'plan', label: 'Plan de salle', icon: <LayoutGrid size={18} />, href: `${editBase}/plan` },
+                                { id: 'fermetures', label: 'Fermetures', icon: <CalendarOff size={18} />, href: `${editBase}/fermetures` },
+                                { id: 'recettes', label: 'Recettes', icon: <Wallet size={18} />, href: '/partner/tables/recettes' },
+                            ]}
+                        />
                     </>
                 )}
             />
@@ -363,7 +367,7 @@ export function PlanningView({ venueId, initialDate }: { venueId: string; initia
                     ) : (
                         <p className="flex items-start gap-2 rounded-2xl border border-border bg-card p-4 text-sm leading-relaxed text-muted-foreground">
                             <LayoutGrid size={18} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
-                            L’état des tables en direct s’affiche sur le planning d’aujourd’hui.
+                            L’état des tables s’affiche sur le planning d’aujourd’hui.
                         </p>
                     )}
 

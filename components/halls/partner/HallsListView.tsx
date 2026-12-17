@@ -9,14 +9,18 @@
  * Lot 10b (correctifs, point 2) : salle refusée : bandeau d'erreur avec le motif tel quel et bouton principal
  * « Corriger et renvoyer » (ouvre la modification, qui enregistre puis renvoie en validation) ; « Renvoyer sans
  * modifier » reste possible. Salle suspendue : motif dans un bandeau.
+ * Lot « Pouce » : sur chaque carte, l'action suivante logique (corriger si elle est refusée, le calendrier si elle a des
+ * réservations, la modifier sinon) et « Plus » pour le reste ; « Ajouter une salle » flotte en bas au téléphone.
  */
 import React from 'react';
-import { Building2, CalendarDays, Eye, MapPin, Pencil, PencilLine, Plus, Send, Trash2, Users, Wallet } from 'lucide-react';
+import { Building2, CalendarDays, Eye, MapPin, Pencil, PencilLine, Plus, Send, ShoppingBag, Store, Trash2, Users, Wallet } from 'lucide-react';
+import { FloatingAction } from '@/components/ui/ActionBar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { CardImage } from '@/components/ui/CardImage';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { LinkButton } from '@/components/ui/LinkButton';
+import { MoreMenu } from '@/components/ui/MoreMenu';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { useServerData } from '@/components/partner/useServerData';
@@ -32,11 +36,15 @@ function upcomingText(n: number): string {
     return n === 1 ? '1 réservation à venir' : `${formatInteger(n)} réservations à venir`;
 }
 
+/** Action principale d'une carte : toute la largeur du téléphone, sa propre largeur au-delà. */
+const MAIN_ACTION = 'min-h-12 flex-1 sm:flex-none';
+
 function HallCard({ hall, first, actions }: { hall: PartnerHallRow; first: boolean; actions: ReturnType<typeof useHallActions> }) {
     const href = `/partner/halls/${encodeURIComponent(hall.id)}`;
     const photo = Array.isArray(hall.images) ? hall.images.find((u) => typeof u === 'string' && u) ?? null : null;
     const busy = actions.busyId === hall.id;
     const refused = hall.validation_status === 'REFUSEE';
+    const booked = !refused && hall.upcomingCount > 0;
     const ref = { id: hall.id, name: hall.name };
     const titleId = `salle-${hall.id}`;
     const meta = [
@@ -91,40 +99,31 @@ function HallCard({ hall, first, actions }: { hall: PartnerHallRow; first: boole
                     {upcomingText(hall.upcomingCount)}
                 </p>
 
-                <div className="mt-auto flex flex-wrap gap-2 pt-1">
-                    {refused && (
-                        <LinkButton href={`${href}/edit`} size="sm" leftIcon={<PencilLine size={16} />} aria-describedby={titleId}>Corriger et renvoyer</LinkButton>
+                <div className="mt-auto flex gap-2 pt-1">
+                    {refused ? (
+                        <LinkButton href={`${href}/edit`} className={MAIN_ACTION} leftIcon={<PencilLine size={18} />} aria-describedby={titleId}>Corriger et renvoyer</LinkButton>
+                    ) : booked ? (
+                        <LinkButton href={`${href}#calendrier`} variant="secondary" className={MAIN_ACTION} leftIcon={<CalendarDays size={18} />} aria-describedby={titleId}>Voir le calendrier</LinkButton>
+                    ) : (
+                        <LinkButton href={`${href}/edit`} variant="secondary" className={MAIN_ACTION} leftIcon={<Pencil size={18} />} aria-describedby={titleId}>Modifier</LinkButton>
                     )}
-                    <LinkButton href={href} variant="secondary" size="sm" leftIcon={<Eye size={16} />} aria-describedby={titleId}>Voir</LinkButton>
-                    {!refused && (
-                        <LinkButton href={`${href}/edit`} variant="secondary" size="sm" leftIcon={<Pencil size={16} />} aria-describedby={titleId}>Modifier</LinkButton>
-                    )}
-                    <LinkButton href={`${href}#calendrier`} variant="ghost" size="sm" leftIcon={<CalendarDays size={16} />} aria-describedby={titleId}>Calendrier</LinkButton>
-                    {refused && (
-                        <Button variant="secondary" size="sm" leftIcon={<Send size={16} />} aria-describedby={titleId} isLoading={busy} disabled={actions.busyId !== null} onClick={() => void actions.submit(ref)}>
-                            Renvoyer sans modifier
-                        </Button>
-                    )}
-                    <Button
-                        variant="ghost"
-                        size="sm"
+                    <MoreMenu
+                        about={hall.name}
+                        busy={busy}
                         disabled={actions.busyId !== null}
-                        onClick={() => actions.ask(hall.is_active ? 'deactivate' : 'activate', ref)}
-                        aria-describedby={titleId}
-                    >
-                        {hall.is_active ? 'Retirer de la vente' : 'Remettre en vente'}
-                    </Button>
-                    <Button
                         variant="ghost"
-                        size="sm"
-                        leftIcon={<Trash2 size={16} />}
-                        className="text-danger-text hover:bg-danger-soft"
-                        disabled={actions.busyId !== null}
-                        onClick={() => actions.ask('delete', ref)}
-                        aria-describedby={titleId}
-                    >
-                        Supprimer
-                    </Button>
+                        className="[&>button]:min-h-12"
+                        actions={[
+                            { id: 'voir', label: 'Voir la fiche', icon: <Eye size={18} />, href },
+                            refused && { id: 'renvoyer', label: 'Renvoyer sans modifier', icon: <Send size={18} />, onSelect: () => void actions.submit(ref) },
+                            booked && { id: 'modifier', label: 'Modifier', icon: <Pencil size={18} />, href: `${href}/edit` },
+                            !booked && { id: 'calendrier', label: 'Calendrier', icon: <CalendarDays size={18} />, href: `${href}#calendrier` },
+                            hall.is_active
+                                ? { id: 'retirer', label: 'Retirer de la vente', icon: <ShoppingBag size={18} />, onSelect: () => actions.ask('deactivate', ref) }
+                                : { id: 'remettre', label: 'Remettre en vente', icon: <Store size={18} />, onSelect: () => actions.ask('activate', ref) },
+                            { id: 'supprimer', label: 'Supprimer', icon: <Trash2 size={18} />, danger: true, onSelect: () => actions.ask('delete', ref) },
+                        ]}
+                    />
                 </div>
             </div>
         </article>
@@ -151,7 +150,7 @@ export function HallsListView() {
     const upcoming = halls.reduce((n, h) => n + (h.upcomingCount > 0 ? 1 : 0), 0);
 
     return (
-        <div className="mx-auto w-full max-w-5xl pb-10">
+        <div className="mx-auto w-full max-w-5xl pb-24 lg:pb-10">
             <PageHeader
                 title="Mes salles"
                 description={halls.length > 0
@@ -161,7 +160,7 @@ export function HallsListView() {
                     <>
                         <LinkButton href="/partner/halls/recettes" variant="secondary" leftIcon={<Wallet size={18} />}>Recettes</LinkButton>
                         {flags === null ? null : hallsOpen ? (
-                            <LinkButton href="/partner/halls/new" leftIcon={<Plus size={18} />}>Ajouter une salle</LinkButton>
+                            <LinkButton href="/partner/halls/new" className="max-lg:hidden" leftIcon={<Plus size={18} />}>Ajouter une salle</LinkButton>
                         ) : (
                             <Button variant="secondary" disabled leftIcon={<Plus size={18} />}>Ajouter une salle</Button>
                         )}
@@ -206,6 +205,12 @@ export function HallsListView() {
                         Les coordonnées d’un client s’affichent dans le détail d’une réservation, une fois l’acompte payé.
                     </p>
                 </div>
+            )}
+
+            {hallsOpen && halls.length > 0 && (
+                <FloatingAction>
+                    <LinkButton href="/partner/halls/new" size="lg" leftIcon={<Plus size={20} />}>Ajouter<span className="sr-only"> une salle</span></LinkButton>
+                </FloatingAction>
             )}
 
             {actions.dialog}

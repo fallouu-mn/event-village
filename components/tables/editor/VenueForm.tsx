@@ -17,6 +17,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { CalendarCheck, Clock, Hand, History, Save, Send, Store, Wine, Trees } from 'lucide-react';
+import { ActionBar } from '@/components/ui/ActionBar';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { LinkButton } from '@/components/ui/LinkButton';
@@ -635,7 +636,7 @@ export function VenueForm({ mode, venue, defaults, onSaved }: VenueFormProps) {
                             inputMode="numeric"
                             value={values.deposit}
                             onChange={(e) => set('deposit', e.target.value)}
-                            placeholder="Vide = réservation gratuite"
+                            placeholder="Laissez vide si c’est gratuit"
                             hint={defaults.serviceFeeRate !== null
                                 ? `Facultatif, de 100 à 1 000 000 F CFA. Des frais de service de ${rateText(defaults.serviceFeeRate)} sont payés par le client en plus.`
                                 : 'Facultatif, de 100 à 1 000 000 F CFA. Des frais de service sont payés par le client en plus.'}
@@ -663,22 +664,22 @@ export function VenueForm({ mode, venue, defaults, onSaved }: VenueFormProps) {
                     </p>
                 </section>
 
-                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">
-                    <LinkButton href={backHref} variant="secondary" size="lg">Annuler</LinkButton>
+                <ActionBar form label="Enregistrement">
+                    <LinkButton href={backHref} variant="secondary" size="lg" className="px-4 lg:px-7">Annuler</LinkButton>
                     {resubmit ? (
-                        <Button type="submit" size="lg" isLoading={saving} disabled={saving} leftIcon={<Send size={18} />}>
+                        <Button type="submit" size="lg" className="min-w-0 flex-1 px-4 lg:flex-none lg:px-7" isLoading={saving} disabled={saving} leftIcon={<Send size={18} />}>
                             {saving ? 'Envoi en cours…' : 'Enregistrer et renvoyer en validation'}
                         </Button>
                     ) : isEdit ? (
-                        <Button type="submit" size="lg" isLoading={saving} disabled={saving || !dirty} leftIcon={<Save size={18} />}>
+                        <Button type="submit" size="lg" className="min-w-0 flex-1 px-4 lg:flex-none lg:px-7" isLoading={saving} disabled={saving || !dirty} leftIcon={<Save size={18} />}>
                             {saving ? 'Enregistrement…' : dirty ? 'Enregistrer les modifications' : 'Aucune modification'}
                         </Button>
                     ) : (
-                        <Button type="submit" variant="primary" size="lg" isLoading={saving} disabled={saving} leftIcon={<Send size={18} />}>
+                        <Button type="submit" variant="primary" size="lg" className="min-w-0 flex-1 px-4 lg:flex-none lg:px-7" isLoading={saving} disabled={saving} leftIcon={<Send size={18} />}>
                             {saving ? 'Envoi en cours…' : 'Envoyer en validation'}
                         </Button>
                     )}
-                </div>
+                </ActionBar>
             </form>
 
             <ConfirmDialog

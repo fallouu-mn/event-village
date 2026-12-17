@@ -5,15 +5,19 @@
  * validation en mots avec son ton et son explication, motif s'il est refusé ou suspendu, nombre de tables, réservations
  * du jour, demandes à accepter (pastille), puis le bouton principal « Planning du jour » et « Modifier » (ou « Corriger
  * et renvoyer » s'il est refusé). Liens « Recettes » et « Ajouter un établissement ». Page ouverte même service fermé.
+ * Lot « Pouce » : une action par carte (le planning, ou « Corriger et renvoyer » s'il est refusé), le reste sous « Plus » ;
+ * « Ajouter » flotte en bas au téléphone.
  * États : chargement (squelette), erreur avec « Réessayer », aucun établissement (état vide illustré).
  */
 import React from 'react';
-import { BellRing, CalendarClock, ChevronRight, LayoutGrid, MapPin, Pencil, PencilLine, Plus, Store, Utensils, Wallet } from 'lucide-react';
+import { BellRing, CalendarClock, CalendarOff, ChevronRight, LayoutGrid, MapPin, Pencil, PencilLine, Plus, Store, Utensils, Wallet } from 'lucide-react';
+import { FloatingAction } from '@/components/ui/ActionBar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { CardImage } from '@/components/ui/CardImage';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { LinkButton } from '@/components/ui/LinkButton';
+import { MoreMenu } from '@/components/ui/MoreMenu';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
@@ -103,13 +107,23 @@ function VenueCard({ venue, first }: { venue: PartnerVenueRow; first: boolean })
                     <Stat label="à accepter" value={venue.pendingCount} tone={venue.pendingCount > 0 ? 'warning' : 'neutral'} icon={<BellRing size={16} />} />
                 </dl>
 
-                <div className="mt-auto flex flex-wrap gap-2 pt-1">
-                    <LinkButton href={href} rightIcon={<ChevronRight size={18} />} aria-describedby={titleId}>Planning du jour</LinkButton>
+                <div className="mt-auto flex gap-2 pt-1">
                     {refused ? (
-                        <LinkButton href={editHref} variant="secondary" leftIcon={<PencilLine size={18} />} aria-describedby={titleId}>Corriger et renvoyer</LinkButton>
+                        <LinkButton href={editHref} className="min-h-12 flex-1 sm:flex-none" leftIcon={<PencilLine size={18} />} aria-describedby={titleId}>Corriger et renvoyer</LinkButton>
                     ) : (
-                        <LinkButton href={editHref} variant="secondary" leftIcon={<Pencil size={18} />} aria-describedby={titleId}>Modifier</LinkButton>
+                        <LinkButton href={href} className="min-h-12 flex-1 sm:flex-none" rightIcon={<ChevronRight size={18} />} aria-describedby={titleId}>Planning du jour</LinkButton>
                     )}
+                    <MoreMenu
+                        about={venue.name}
+                        variant="ghost"
+                        className="[&>button]:min-h-12"
+                        actions={[
+                            refused && { id: 'planning', label: 'Planning du jour', icon: <CalendarClock size={18} />, href },
+                            !refused && { id: 'modifier', label: 'Modifier', icon: <Pencil size={18} />, href: editHref },
+                            { id: 'plan', label: 'Plan de salle', icon: <LayoutGrid size={18} />, href: `${editHref}/plan` },
+                            { id: 'fermetures', label: 'Fermetures', icon: <CalendarOff size={18} />, href: `${editHref}/fermetures` },
+                        ]}
+                    />
                 </div>
             </div>
         </article>
@@ -143,7 +157,7 @@ export function VenuesListView() {
         ].join(' · ') + '.';
 
     return (
-        <div className="mx-auto w-full max-w-5xl pb-10">
+        <div className="mx-auto w-full max-w-5xl pb-24 lg:pb-10">
             <PageHeader
                 title="Mes établissements"
                 description={description}
@@ -151,7 +165,7 @@ export function VenuesListView() {
                     <>
                         <LinkButton href="/partner/tables/recettes" variant="secondary" leftIcon={<Wallet size={18} />}>Recettes</LinkButton>
                         {flags === null ? null : tablesOpen ? (
-                            <LinkButton href="/partner/tables/edition/nouveau" leftIcon={<Plus size={18} />}>Ajouter un établissement</LinkButton>
+                            <LinkButton href="/partner/tables/edition/nouveau" className="max-lg:hidden" leftIcon={<Plus size={18} />}>Ajouter un établissement</LinkButton>
                         ) : (
                             <Button variant="secondary" disabled leftIcon={<Plus size={18} />}>Ajouter un établissement</Button>
                         )}
@@ -195,6 +209,12 @@ export function VenuesListView() {
                     )}
                     {venues.map((v, i) => <VenueCard key={v.id} venue={v} first={i === 0} />)}
                 </div>
+            )}
+
+            {tablesOpen && venues.length > 0 && (
+                <FloatingAction>
+                    <LinkButton href="/partner/tables/edition/nouveau" size="lg" leftIcon={<Plus size={20} />}>Ajouter<span className="sr-only"> un établissement</span></LinkButton>
+                </FloatingAction>
             )}
         </div>
     );
