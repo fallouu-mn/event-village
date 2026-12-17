@@ -1,5 +1,6 @@
 import { isFree, matchesWhen, type FilterableEvent } from '@/lib/events/catalog-filters';
 import type { EventCategory } from '@/lib/events/event-categories';
+import { isLiveAt, liveWindowFromIso } from '@/lib/events/live-status';
 
 /**
  * Design 1b (point 3) — sections de l'accueil, calculées sur le catalogue public (fonctions pures, testées sans base).
@@ -49,11 +50,9 @@ function section<T>(all: T[], max: number): HomeSection<T> {
     return { events: all.slice(0, max), total: all.length };
 }
 
-/** Vrai entre le début (compris) et la fin retenue (exclue). */
+/** « En cours » à l'heure `now` (ms) : règle unique de lib/events/live-status.ts. */
 export function isLiveAtMs(evt: Pick<FilterableEvent, 'startsAt' | 'endsAt'>, now: number): boolean {
-    const start = Date.parse(evt.startsAt);
-    const end = Date.parse(evt.endsAt);
-    return Number.isFinite(start) && Number.isFinite(end) && start <= now && now < end;
+    return isLiveAt(liveWindowFromIso(evt.startsAt, evt.endsAt), new Date(now));
 }
 
 export function homeSections<T extends HomeEvent>(catalog: readonly T[], now: Date, categories: readonly EventCategory[]): HomeSections<T> {

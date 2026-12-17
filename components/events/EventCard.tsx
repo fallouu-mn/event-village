@@ -126,7 +126,7 @@ export const EventCard: React.FC<EventCardProps> = ({
             data-starts={startsAt}
             data-ends={endsAt}
             hidden
-            className={cn('pointer-events-none absolute left-2.5 inline-flex items-center gap-1.5 rounded-full bg-black/80 px-2.5 py-1 text-caption font-bold text-white shadow-sm', highlight ? 'top-11' : 'top-2.5')}
+            className={cn('pointer-events-none absolute left-2.5 inline-flex [&[hidden]]:hidden items-center gap-1.5 rounded-full bg-black/80 px-2.5 py-1 text-caption font-bold text-white shadow-sm', highlight ? 'top-11' : 'top-2.5')}
           >
             <span aria-hidden="true" className="ev-live-dot relative inline-flex h-2 w-2 rounded-full bg-scan-accept-bg" />
             En cours
