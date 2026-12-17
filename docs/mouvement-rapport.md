@@ -93,3 +93,87 @@ Rien de cette liste n'a été changé : chaque ligne modifie un parcours ou la p
 
 Ajoutés : `tests/schema/mouvement.test.ts` (14), `e2e/mouvement.responsive.spec.ts` (4 parcours), `e2e/mouvement-sequences.responsive.spec.ts` (images). Modifié : `tests/helpers/design-files.ts`, trois fichiers nouveaux ajoutés à la liste. Aucune attente changée.
 
+## 9. Mesures
+
+| | Avant (run 1230, main) | Après (run complet 1241) | Seuil |
+|---|---|---|---|
+| Accueil, score mobile | 99 | **99** | 90 |
+| Fiche événement | 99 | **99** | 90 |
+| Mes billets | 99 | **99** | 90 |
+| Sauts de mise en page, trois pages | 0 | **0** | 0,1 |
+| Réaction au toucher | 64 ms | **88 ms** | 200 ms |
+
+La réaction au toucher varie d'un run à l'autre sur le même code : 88 et 112 ms sur main (runs 1222 et 1215), 64 à 112 ms sur l'accueil v3 et les catégories. L'écart est dans ce bruit.
+
+Poids JavaScript (compressé, en octets), aucun budget changé :
+
+| Page | Avant | Après | Budget |
+|---|---|---|---|
+| Accueil | 183 485 | 184 399 | 192 591 |
+| Fiche événement | 194 600 | 195 639 | 200 991 |
+| Mes billets | 208 353 | 209 335 | 216 327 |
+| Scanner | 193 650 | 194 680 | 200 702 |
+| Billet hors ligne | 183 770 | 184 682 | 190 972 |
+| Explorer | 198 375 | 200 073 | 203 000 |
+| Page publique | 179 561 | 180 492 | 200 991 |
+
+Run complet 1241, tout vert : 750 suites (argent comprises), 799 captures, 359 contrôles responsive, parcours d'achat, transfert et contrôle (fumée et terrain), hors ligne, déconnexion, courriels, recette.
+
+## 10. Séquences avant et après
+
+Chaque bande montre l'écran juste avant le toucher, puis 0, 60, 140, 260, 500 et 900 ms après le résultat. « Avant » vient du code de main (run 1239), « Après » du run 1241. Les réponses du transfert et de la réservation sont simulées par le test ; rien n'est écrit en base.
+
+**Ouverture d'une feuille** : elle arrivait de tout en bas ; elle arrive de 16 px, déjà lisible à 140 ms.
+
+![Ouverture d'une feuille](captures-mouvement/feuille-ouverture.jpg)
+
+**Fermeture d'une feuille** : elle disparaissait d'un coup ; elle s'efface en 150 ms.
+
+![Fermeture d'une feuille](captures-mouvement/feuille-fermeture.jpg)
+
+**Transfert** : l'étape suivante arrive en glissant, la coche du message se dessine.
+
+![Transfert](captures-mouvement/transfert.jpg)
+
+**Favori** : le cœur qui rebondit existait déjà et il est gardé ; la coche du message se dessine.
+
+![Favori](captures-mouvement/favori.jpg)
+
+**Réservation** : la coche dessinée existait déjà, inchangée.
+
+![Réservation](captures-mouvement/reservation.jpg)
+
+**Paiement réussi** : identique avant et après, comme demandé. Les confettis volent en haut de page pendant la fête ; aucune coche ne s'y ajoute.
+
+![Paiement réussi](captures-mouvement/paiement-reussi.jpg)
+
+**Vitrine** : [téléphone, clair](captures-mouvement/vitrine-telephone-clair.jpg), [téléphone, sombre, animations réduites](captures-mouvement/vitrine-telephone-sombre-reduit.jpg), [ordinateur](captures-mouvement/vitrine-ordinateur-clair.jpg).
+
+## 11. Défauts trouvés en route et corrigés
+
+| Trouvé par | Défaut | Correction |
+|---|---|---|
+| Run 1240, contrôle à 1 024 px | Les +/− de 48 px poussaient le compteur sur le prix dans la colonne d'achat | 48 px au doigt, 44 px sur ordinateur |
+| Images du run 1240 | Après un transfert, la coche cachait « Terminer », que la personne n'avait pas touché | Pas de coche sur un bouton qui a changé de nom |
+| Images du run 1240 | Le bandeau vert du transfert arrivait en retard (deux fondus superposés) | Un seul fondu par étape |
+| Relecture du suivi de paiement | Une coche pouvait s'ajouter aux confettis | « Annuler ce paiement » exclu |
+
+## 12. Runs
+
+**Runs complets : 1/2. Runs rapides : 2/6.**
+
+| Run | Type | Résultat |
+|---|---|---|
+| 1239 | rapide, images « avant » sur le code de main | vert |
+| 1240 | rapide, suites concernées, responsive, mesure, parcours | 142 suites vertes, mesures vertes, 2 rouges responsive à 1 024 px (corrigés) |
+| 1241 | complet | **tout vert** |
+
+## 13. Essai sur le téléphone
+
+1. Explorer, « Filtres » : la feuille glisse, puis s'efface quand on la ferme.
+2. Un cœur : il rebondit, petite vibration (Android).
+3. Mes billets, transférer un billet : les étapes glissent.
+4. Profil, « Enregistrer » : le bouton devient une coche puis reprend son texte.
+5. Rangée de catégories, tirée au-delà du bout : elle résiste puis revient ; la page ne bouge pas.
+6. Réglage du téléphone « Réduire les animations » : tout change d'un coup.
+7. Un achat : « Glisser pour payer » et les confettis sont comme avant.
