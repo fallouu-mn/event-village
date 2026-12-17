@@ -27,6 +27,8 @@
  * navigation ou la réouverture de l'application : `autoStart` faux, même écran « Reprendre le contrôle ». La phase
  * est exposée par `data-scan-camera` (starting, live, error, asleep, background, restored).
  * Fonds opaques (jetons --scan-tech-*), ligne de visée fixe, aucune animation.
+ * Lot « Pouce » : le cadre prend toute la hauteur que la page lui laisse (`className`), largeur entière ; en paysage, il
+ * reste un carré limité à la hauteur de l'écran.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, Flashlight, FlashlightOff, PauseCircle, PowerOff, RefreshCw, ShieldAlert, SwitchCamera } from 'lucide-react';
@@ -44,6 +46,9 @@ export const CAMERA_INACTIVITY_TIMEOUT_MS = 3 * 60_000;
 const HOLD_RELEASE_MS = 2000;
 /** Largeur maximale de l'image analysée par ZXing. */
 const ZXING_MAX_WIDTH = 640;
+
+/** Cadre de la caméra, partagé avec son repli pendant le chargement (aucun décalage). */
+export const CAMERA_FRAME = 'relative mx-auto flex min-h-72 w-full flex-1 items-center justify-center overflow-hidden rounded-3xl border-2 border-input bg-scan-tech-bg paysage:aspect-square paysage:min-h-0 paysage:flex-none paysage:max-w-[min(24rem,calc(100svh-9rem))]';
 
 export type CameraReadVerdict = 'accepted' | 'ignored';
 
@@ -72,7 +77,7 @@ type Phase = 'starting' | 'live' | 'error' | 'asleep' | 'background' | 'restored
 /** Écrans de la caméra coupée : titre et explication, un seul bouton « Reprendre le contrôle ». */
 const STOPPED_TEXT: Record<'asleep' | 'background' | 'restored', { title: string; text: string }> = {
   asleep: { title: 'Caméra en veille', text: 'Aucun billet lu depuis 3 minutes : la caméra est coupée pour la batterie.' },
-  background: { title: 'Caméra coupée', text: 'Application en arrière-plan : la caméra est coupée, votre contrôle reste ouvert.' },
+  background: { title: 'Caméra coupée', text: 'Vous avez quitté l’écran : la caméra est coupée, votre contrôle reste ouvert.' },
   restored: { title: 'Contrôle retrouvé', text: 'Même événement, même mode : rallumez la caméra.' },
 };
 
@@ -112,7 +117,7 @@ function cameraErrorMessage(err: unknown): string {
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
     return 'Accès à la caméra refusé. Autorisez la caméra dans les réglages du navigateur, ou passez en saisie manuelle.';
   }
-  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return 'Aucune caméra compatible n’a été détectée sur cet appareil.';
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return 'Aucune caméra trouvée sur cet appareil. Passez en saisie manuelle.';
   if (name === 'NotReadableError' || name === 'TrackStartError') return 'La caméra est utilisée par une autre application.';
   return 'La caméra n’a pas pu démarrer. Réessayez ou passez en saisie manuelle.';
 }
@@ -353,7 +358,8 @@ export const CameraQrScanner: React.FC<CameraQrScannerProps> = ({
 
     const support = detectScannerSupport();
     if (support.mode === 'manual_only') {
-      setCameraError(support.reason || 'Caméra non prise en charge par ce navigateur.');
+      console.warn('[camera] caméra non utilisable :', support.reason ?? 'raison inconnue');
+      setCameraError('Ce navigateur ne peut pas utiliser la caméra. Passez en saisie manuelle.');
       setPhase('error');
       return;
     }
@@ -404,7 +410,7 @@ export const CameraQrScanner: React.FC<CameraQrScannerProps> = ({
       if (session !== sessionRef.current) return;
       console.error('[camera] décodeur indisponible :', err instanceof Error ? err.message : String(err));
       stopCamera();
-      setCameraError('Le décodeur de QR n’a pas pu démarrer. Passez en saisie manuelle.');
+      setCameraError('La lecture des QR n’a pas pu démarrer. Passez en saisie manuelle.');
       setPhase('error');
       return;
     }
@@ -486,8 +492,8 @@ export const CameraQrScanner: React.FC<CameraQrScannerProps> = ({
 
   return (
     <div className={cn('flex flex-col gap-3', className)} data-scan-decoder={decoderKind ?? undefined} data-scan-camera={phase}>
-      <div className="relative mx-auto flex aspect-square w-full max-w-sm items-center justify-center overflow-hidden rounded-3xl border-2 border-input bg-scan-tech-bg paysage:max-w-[min(24rem,calc(100svh-9rem))]">
-        <video ref={videoRef} autoPlay playsInline muted aria-label="Image de la caméra" className="h-full w-full object-cover" />
+      <div className={CAMERA_FRAME}>
+        <video ref={videoRef} autoPlay playsInline muted aria-label="Image de la caméra" className="absolute inset-0 h-full w-full object-cover" />
 
         {phase === 'starting' && (
           <div role="status" className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-scan-tech-bg p-6 text-center text-scan-tech-fg">

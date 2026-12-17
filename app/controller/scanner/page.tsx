@@ -5,9 +5,10 @@
  * décisions D39 à D54, amendement A6).
  *
  * Parcours (390 × 844, une main) : écran « Commencer le contrôle » (événement, porte ; le premier toucher
- * autorise la vibration), puis en-tête compact (événement, « Porte A : 312 entrées », réseau), caméra en
- * haut, bascule « Caméra / Saisie manuelle », onglets Guichet et Caisse si l'affectation permet les espèces,
- * historique repliable.
+ * autorise la vibration), puis en-tête compact (événement, « Porte A : 312 entrées », réseau) et la caméra, qui prend
+ * l'écran (lot « Pouce »). Sous elle, à portée du pouce : « Saisie manuelle » (ou « Caméra ») et « Plus », qui réunit liste
+ * des invités, liste des tables, guichet et caisse (si l'affectation permet les espèces), changement d'événement,
+ * déconnexion, derniers scans et réglages (components/scan/ScannerMoreSheet).
  *
  * Une lecture : « Envoi… » au rendu suivant, « Réseau lent » après 1,5 s (nouvel essai automatique, même clé
  * d'idempotence), puis résultat plein écran (jetons --scan-*), une vibration distincte par catégorie (aucune
@@ -62,10 +63,11 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { Calendar, Camera, Keyboard, Loader2, LogOut, Settings2, Users } from 'lucide-react';
+import { Calendar, Camera, Ellipsis, Keyboard, Loader2, LogOut, ScanLine, Settings2 } from 'lucide-react';
 import { afterDisplay, loadBrowserClient, peekBrowserClient, type BrowserClient } from '@/lib/supabase/browser';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { Button, buttonClasses } from '@/components/ui/Button';
+import { ActionBar } from '@/components/ui/ActionBar';
+import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/EmptyState';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { StatusBanner } from '@/components/ui/StatusBanner';
@@ -73,7 +75,7 @@ import { CONTROL_ENDED_MESSAGE, controlClosedMessage } from '@/lib/scan/control-
 import type { CameraReadVerdict } from '@/components/scan/CameraQrScanner';
 import type { ServedShift } from '@/components/scan/ScannerShiftBanner';
 import { ScanStatusBar } from '@/components/scan/ScanStatusBar';
-import { ScanHistoryList, type ServedRefusal, type ServedScan } from '@/components/scan/ScanHistoryList';
+import type { ServedRefusal, ServedScan } from '@/components/scan/ScanHistoryList';
 import { ScannerStartScreen, type StartChoice } from '@/components/scan/ScannerStartScreen';
 import {
     categoryFor, isTechnicalOutcome, newIdempotencyKey, postScan, recoveredTimeOf, SCAN_INCIDENTS_ENDPOINT,
@@ -124,9 +126,8 @@ const CounterSalePanel = dynamic(() => import('@/components/scan/CounterSalePane
 const cameraPart = deferredPart('caméra', () => import('@/components/scan/CameraQrScanner').then((m) => m.CameraQrScanner));
 const overlayPart = deferredPart('plein écran du résultat', () => import('@/components/scan/CombatFlashOverlay').then((m) => m.CombatFlashOverlay));
 const shiftBannerPart = deferredPart('bandeau de caisse', () => import('@/components/scan/ScannerShiftBanner').then((m) => m.ScannerShiftBanner));
-// Onglets Contrôle, Guichet, Caisse (affectation qui accepte les espèces) : tant qu'ils ne sont pas arrivés, l'espace
-// courant est affiché seul, sans la barre d'onglets
-const tabsPart = deferredPart('onglets', () => import('@/components/ui/Tabs').then((m) => ({ Tabs: m.Tabs, TabPanel: m.TabPanel })));
+// Lot « Pouce » : feuille « Plus », préchargée dès le départ du contrôle (elle s'ouvre aussi hors ligne)
+const ScannerMoreSheet = dynamic(() => import('@/components/scan/ScannerMoreSheet').then((m) => m.ScannerMoreSheet), { ssr: false });
 
 // ── Types ─────────────────────────────────────────────────────────
 
@@ -239,7 +240,7 @@ function closedLabel(a: Assignment): string | null {
 /** Bandeau d'un contrôle fermé, d'après l'état servi (jamais d'après le seul statut de l'événement). */
 function closedBanner(scan: ScanState | null): { tone: 'danger' | 'warning'; title: string; text: string } {
     if (!scan) {
-        return { tone: 'warning', title: 'État du contrôle inconnu', text: 'Le serveur n’a pas indiqué si le contrôle est ouvert : rechargez la page.' };
+        return { tone: 'warning', title: 'État du contrôle inconnu', text: 'Nous ne savons pas si le contrôle est ouvert : rechargez la page.' };
     }
     if (scan.problem === 'event_cancelled') {
         return { tone: 'danger', title: 'Événement annulé', text: 'Événement annulé : aucune entrée n’est possible, les billets sont remboursés.' };
@@ -307,7 +308,6 @@ export default function ControllerScannerPage() {
     const CameraQrScanner = useDeferredPart(cameraPart, !loading);
     const CombatFlashOverlay = useDeferredPart(overlayPart, !loading);
     const ScannerShiftBanner = useDeferredPart(shiftBannerPart, !loading);
-    const tabsUi = useDeferredPart(tabsPart, !loading);
     const [loadError, setLoadError] = useState('');
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [started, setStarted] = useState(false);
@@ -345,6 +345,8 @@ export default function ControllerScannerPage() {
     const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
     // Réglages de l'appareil : le menu n'est rendu (et son code chargé) que replié ouvert
     const [settingsOpen, setSettingsOpen] = useState(false);
+    /** Lot « Pouce » : feuille « Plus » ouverte (la lecture est en pause). */
+    const [moreOpen, setMoreOpen] = useState(false);
 
     const selected = assignments.find((a) => a.id === selectedId) ?? null;
     const eventId = selected?.events?.id ?? null;
@@ -580,6 +582,7 @@ export default function ControllerScannerPage() {
         if (canCashRef.current) void fetchActiveShift();
         else setActiveShift(null);
         resumePendingRef.current('montage');
+        import('@/components/scan/ScannerMoreSheet').catch((err: unknown) => console.warn('[scanner] feuille « Plus » non préchargée :', err instanceof Error ? err.message : String(err)));
         import('@/components/scan/ManualEntryForm').catch((err: unknown) => console.warn('[scanner] saisie manuelle non préchargée :', err instanceof Error ? err.message : String(err)));
         // Lot « poids 2 » : client Supabase hors du premier chargement (lib/supabase/browser.ts) ; déjà chargé : abonnement
         // tout de suite, sinon après l'affichage de l'écran de contrôle. Les chiffres viennent de fetchStats ci-dessus.
@@ -899,6 +902,7 @@ export default function ControllerScannerPage() {
     };
 
     const backToStart = () => {
+        setMoreOpen(false);
         dismissResult();
         lastValidRef.current = null;
         // Changement d'événement voulu : la session retenue est oubliée (un rechargement ramène à l'écran de choix)
@@ -1013,7 +1017,7 @@ export default function ControllerScannerPage() {
                     controllerName={controllerName || undefined}
                     onGateChanged={() => { void fetchAssignments(); }}
                 />
-                {logoutButton}
+                <div className="pb-24 lg:pb-0">{logoutButton}</div>
                 {logoutDialog}
             </>
         );
@@ -1029,13 +1033,13 @@ export default function ControllerScannerPage() {
     const canCashTab = canCash || selected.open_shift !== null;
     const showCounter = canCash && selected.counter_sale_enabled;
     const outcome = shown?.outcome ?? null;
-    const modalOpen = showOpenShift || showCloseShift || zSummary !== null;
+    const modalOpen = showOpenShift || showCloseShift || zSummary !== null || moreOpen || showLogoutConfirm;
     // Hors ligne, la caméra continue de lire : chaque lecture affiche « Hors ligne : rien n'est validé »
     const cameraPaused = stage !== 'idle' || modalOpen || guestOpen;
     // Lot 9 ter : liste des invités à une porte d'entrée, ou sans zone (le serveur décide de tout le reste)
     const guestList = selected.gate?.zone.kind !== 'CONTROLE';
-    // Lot UX-B : l’onglet Guichet est toujours visible ; désactivé avec son motif quand l’affectation ou la
-    // plateforme ne permet pas l’encaissement (au lieu d’un onglet absent sans explication).
+    // Lot UX-B : le guichet est toujours annoncé ; désactivé avec son motif quand l’affectation ou la plateforme ne permet
+    // pas l’encaissement. Lot « Pouce » : ces espaces s'ouvrent depuis « Plus ».
     const tabs: Array<{ id: string; label: string; disabled?: boolean }> = [
         { id: 'controle', label: 'Contrôle' },
         { id: 'guichet', label: 'Guichet', disabled: !showCounter },
@@ -1060,11 +1064,26 @@ export default function ControllerScannerPage() {
         </div>
     ) : null;
 
+    const cameraOnScreen = currentArea === 'controle' && !banner && !guestOpen && inputMode === 'camera';
+    const plusButton = (
+        <Button
+            variant="secondary"
+            size="lg"
+            className="gap-2 whitespace-nowrap px-4 text-sm"
+            aria-haspopup="dialog"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen(true)}
+            leftIcon={<Ellipsis size={18} />}
+        >
+            Plus<span className="sr-only"> : {selected.events?.title || 'contrôle'}</span>
+        </Button>
+    );
+
     // Design 1c (point 3) : en paysage (téléphone tenu en largeur), caméra à gauche et commandes à droite, sans défilement
-    // pour viser ; en portrait, une colonne dans le même ordre qu'avant.
+    // pour viser ; en portrait, une colonne : la caméra prend la hauteur libre (lot « Pouce »).
     const control = (
-        <div className="flex flex-col gap-3 paysage:grid paysage:grid-cols-2 paysage:items-start paysage:gap-4">
-            <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex flex-1 flex-col gap-3 paysage:grid paysage:grid-cols-2 paysage:items-start paysage:gap-4">
+            <div className="flex min-w-0 flex-1 flex-col gap-3">
             {banner ? (
                 <StatusBanner tone={banner.tone} title={banner.title}>
                     {banner.text}
@@ -1086,11 +1105,12 @@ export default function ControllerScannerPage() {
                             overlay={pendingLayer}
                             autoStart={!resumeGate}
                             onResume={() => setResumeGate(false)}
+                            className="flex-1"
                         />
                     ) : (
                         // Repli (caméra préchargée pas encore arrivée) : même cadre que la caméra, aucun décalage
                         <div role="status" aria-busy="true"
-                            className="mx-auto flex aspect-square w-full max-w-sm flex-col items-center justify-center gap-3 rounded-3xl border-2 border-input bg-scan-tech-bg p-6 text-center text-scan-tech-fg paysage:max-w-[min(24rem,calc(100svh-9rem))]">
+                            className="mx-auto flex min-h-72 w-full flex-1 flex-col items-center justify-center gap-3 rounded-3xl border-2 border-input bg-scan-tech-bg p-6 text-center text-scan-tech-fg paysage:aspect-square paysage:min-h-0 paysage:flex-none paysage:max-w-[min(24rem,calc(100svh-9rem))]">
                             <Loader2 size={32} aria-hidden="true" className="motion-safe:animate-spin" />
                             <p className="text-base font-semibold">Préparation de la caméra…</p>
                         </div>
@@ -1128,72 +1148,34 @@ export default function ControllerScannerPage() {
                         </p>
                     )}
 
-                    {/* Mode : caméra ou saisie manuelle */}
-                    <div className="grid grid-cols-2 gap-2" role="group" aria-label="Mode de contrôle">
-                        <Button
-                            variant={inputMode === 'camera' ? 'primary' : 'secondary'}
-                            size="lg"
-                            className="gap-2 whitespace-nowrap px-4 text-sm"
-                            aria-pressed={inputMode === 'camera'}
-                            onClick={() => chooseMode('camera')}
-                            leftIcon={<Camera size={18} />}
-                        >
-                            Caméra
-                        </Button>
-                        <Button
-                            variant={inputMode === 'manual' ? 'primary' : 'secondary'}
-                            size="lg"
-                            className="gap-2 whitespace-nowrap px-4 text-sm"
-                            aria-pressed={inputMode === 'manual'}
-                            onClick={() => chooseMode('manual')}
-                            leftIcon={<Keyboard size={18} />}
-                        >
-                            Saisie manuelle
-                        </Button>
-                    </div>
-
-                    {guestList && !guestOpen && (
-                        <div className="flex flex-col gap-1">
-                            <Button variant="secondary" size="lg" fullWidth leftIcon={<Users size={18} />} disabled={!online} onClick={() => setGuestOpen(true)}>
-                                Liste des invités
-                            </Button>
-                            {!online && <p className="text-sm text-muted-foreground">Hors ligne : la liste des invités reprendra au retour du réseau.</p>}
-                        </div>
-                    )}
-                    {/* Contre-vérification 11c-c (T1) : la liste des tables suit la plage du contrôle, comme la liste des invités */}
-                    {selected.tables_sold > 0 && selected.scan?.open === true && (
-                        <a href={`/controller/porte/${encodeURIComponent(selected.events.id)}`} className={buttonClasses({ variant: 'secondary', size: 'lg', fullWidth: true })}>
-                            Liste des tables
-                        </a>
-                    )}
                 </>
             )}
 
-            <ScanHistoryList
-                recent={stats?.recent ?? []}
-                myEntries={stats?.myEntries ?? null}
-                myRefusals={stats?.myRefusals ?? null}
-                refusalsByResult={stats?.refusalsByResult ?? []}
-                loading={stats === null}
-                error={statsError}
-            />
-
-            <details className="rounded-2xl border border-border bg-card" onToggle={(e) => setSettingsOpen(e.currentTarget.open)}>
-                <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-4 text-base font-semibold text-foreground-strong">
-                    <Settings2 size={18} aria-hidden="true" className="text-muted-foreground" />
-                    Réglages de cet appareil
-                </summary>
-                <div className="px-4 pb-4">
-                    {settingsOpen && <Select
-                        id="scanner-auto-return"
-                        label="Retour au scan après une entrée validée"
-                        hint="Un refus reste affiché 3 secondes. Touchez l’écran pour revenir tout de suite."
-                        value={String(autoReturnMs)}
-                        onChange={(e) => changeAutoReturn(Number(e.target.value))}
-                        options={ACCEPT_RETURN_CHOICES.map((ms) => ({ value: String(ms), label: `${String(ms / 1000).replace('.', ',')} s` }))}
-                    />}
-                </div>
-            </details>
+            {/* À portée du pouce : l'autre façon de contrôler, et « Plus » pour tout le reste */}
+            <div className="flex gap-2" role="group" aria-label="Mode de contrôle" data-scan-mode={inputMode}>
+                {!banner && (guestOpen || inputMode === 'manual' ? (
+                    <Button
+                        variant="secondary"
+                        size="lg"
+                        className="flex-1 gap-2 whitespace-nowrap px-4 text-sm"
+                        onClick={() => chooseMode('camera')}
+                        leftIcon={<Camera size={18} />}
+                    >
+                        Caméra
+                    </Button>
+                ) : (
+                    <Button
+                        variant="secondary"
+                        size="lg"
+                        className="flex-1 gap-2 whitespace-nowrap px-4 text-sm"
+                        onClick={() => chooseMode('manual')}
+                        leftIcon={<Keyboard size={18} />}
+                    >
+                        Saisie manuelle
+                    </Button>
+                ))}
+                {plusButton}
+            </div>
             </div>
         </div>
     );
@@ -1230,7 +1212,6 @@ export default function ControllerScannerPage() {
         : REFUSAL_RETURN_MS;
     const areaContent = (
         <>
-            {currentArea === 'controle' && control}
             {currentArea === 'guichet' && (
                 <CounterSalePanel
                     eventId={selected.events.id}
@@ -1246,7 +1227,8 @@ export default function ControllerScannerPage() {
         ? Date.now() - Date.parse(outcome.ticket.checked_in_at) < 30_000 : false;
 
     return (
-        <div className="flex flex-col gap-3">
+        // Caméra à l'écran : la page fait exactement la hauteur du téléphone (en-tête de 57 px et marges déduits)
+        <div className={cameraOnScreen ? 'flex min-h-[calc(100svh-5.125rem)] flex-col gap-3 paysage:min-h-0' : 'flex flex-col gap-3'}>
             <ScanStatusBar
                 eventTitle={selected.events?.title || 'Événement sans titre'}
                 doorLabel={stats?.doorLabel ?? null}
@@ -1254,8 +1236,6 @@ export default function ControllerScannerPage() {
                 doorChecks={stats?.doorChecks ?? null}
                 online={online}
                 statsStale={statsError !== null && stats !== null}
-                onChangeEvent={backToStart}
-                onLogout={() => setShowLogoutConfirm(true)}
             />
 
             {!online && (
@@ -1266,21 +1246,69 @@ export default function ControllerScannerPage() {
                 </div>
             )}
 
-            {tabs.length > 1 && tabsUi ? (
-                <>
-                    <tabsUi.Tabs tabs={tabs} value={currentArea} onChange={(id) => setArea(id as Area)} ariaLabel="Espace du contrôleur" idPrefix="scanner" />
-                    {!showCounter && (
-                        <p role="status" className="text-sm text-muted-foreground">
-                            {canCash
-                                ? 'La vente au guichet est désactivée pour la plateforme.'
-                                : 'Votre affectation n’autorise pas l’encaissement d’espèces : le guichet est fermé pour vous.'}
-                        </p>
-                    )}
-                    <tabsUi.TabPanel idPrefix="scanner" tabIdValue={currentArea}>
-                        {areaContent}
-                    </tabsUi.TabPanel>
-                </>
-            ) : tabs.length > 1 ? areaContent : control}
+            {currentArea === 'controle' ? control : (
+                <section aria-label={currentArea === 'guichet' ? 'Guichet' : 'Caisse'} className="flex flex-col gap-3 pb-24 lg:pb-0">
+                    <h2 className="text-lg font-semibold text-foreground-strong">{currentArea === 'guichet' ? 'Guichet' : 'Caisse'}</h2>
+                    {areaContent}
+                    <ActionBar form label="Revenir au contrôle">
+                        <Button variant="secondary" size="lg" className="flex-1 gap-2 whitespace-nowrap px-4 text-sm" leftIcon={<ScanLine size={18} />} onClick={() => setArea('controle')}>
+                            Revenir au contrôle
+                        </Button>
+                        {plusButton}
+                    </ActionBar>
+                </section>
+            )}
+
+            <ScannerMoreSheet
+                open={moreOpen}
+                onClose={() => setMoreOpen(false)}
+                about={selected.events?.title || 'Événement sans titre'}
+                actions={[
+                    guestList && eligible && {
+                        id: 'invites', label: 'Liste des invités', disabled: !online,
+                        hint: online ? undefined : 'Hors ligne : la liste des invités reprendra au retour du réseau.',
+                        onSelect: () => { setArea('controle'); setGuestOpen(true); },
+                    },
+                    // Contre-vérification 11c-c (T1) : la liste des tables suit la plage du contrôle, comme la liste des invités
+                    selected.tables_sold > 0 && selected.scan?.open === true && ({
+                        id: 'tables', label: 'Liste des tables', href: `/controller/porte/${encodeURIComponent(selected.events.id)}`,
+                    }),
+                    ...tabs.filter((t) => t.id !== 'controle' && t.id !== currentArea).map((t) => ({
+                        id: t.id as 'guichet' | 'caisse', label: t.label, disabled: t.disabled,
+                        hint: !t.disabled ? undefined : canCash
+                            ? 'La vente au guichet est fermée pour le moment sur Event Village.'
+                            : 'L’organisateur ne vous a pas autorisé à encaisser des espèces : le guichet est fermé pour vous.',
+                        onSelect: () => setArea(t.id as Area),
+                    })),
+                    { id: 'evenement', label: 'Changer d’événement', onSelect: backToStart },
+                    { id: 'deconnexion', label: 'Se déconnecter', danger: true, onSelect: () => setShowLogoutConfirm(true) },
+                ]}
+                history={{
+                    recent: stats?.recent ?? [],
+                    myEntries: stats?.myEntries ?? null,
+                    myRefusals: stats?.myRefusals ?? null,
+                    refusalsByResult: stats?.refusalsByResult ?? [],
+                    loading: stats === null,
+                    error: statsError,
+                }}
+            >
+                <details className="rounded-2xl border border-border bg-card" onToggle={(e) => setSettingsOpen(e.currentTarget.open)}>
+                    <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-4 text-base font-semibold text-foreground-strong">
+                        <Settings2 size={18} aria-hidden="true" className="text-muted-foreground" />
+                        Réglages de cet appareil
+                    </summary>
+                    <div className="px-4 pb-4">
+                        {settingsOpen && <Select
+                            id="scanner-auto-return"
+                            label="Retour au scan après une entrée validée"
+                            hint="Un refus reste affiché 3 secondes. Touchez l’écran pour revenir tout de suite."
+                            value={String(autoReturnMs)}
+                            onChange={(e) => changeAutoReturn(Number(e.target.value))}
+                            options={ACCEPT_RETURN_CHOICES.map((ms) => ({ value: String(ms), label: `${String(ms / 1000).replace('.', ',')} s` }))}
+                        />}
+                    </div>
+                </details>
+            </ScannerMoreSheet>
 
             {/* Résultat plein écran : un seul à la fois, neuf à chaque scan (préchargé au montage : rendu sans attente) */}
             {outcome && CombatFlashOverlay && (

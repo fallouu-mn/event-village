@@ -3,14 +3,13 @@
 /**
  * En-tête compact du scanner (lot 7, tâche 7.2, contrat 6.2 ; décision D42) : événement contrôlé, porte et
  * compteur servi par le serveur (« Porte A : 312 entrées », sans porte : « Vos entrées : 12 »), état du
- * réseau, changement d'événement et déconnexion (seul bouton de déconnexion de l'écran de scan).
+ * réseau. Lot « Pouce » : changer d'événement et se déconnecter sont sous « Plus » (ScannerMoreSheet).
  * Le compteur est annoncé par une seule région role="status" (phrase complète, aria-atomic).
  * Lot 9 ter (9t.15, contrat C.1.4) : à une porte de contrôle de zone, le compteur dit les contrôles de la porte
  * (« Accès carré : 12 contrôles », `door_checks` servi par le serveur) au lieu des entrées.
  */
 import React from 'react';
-import { ArrowLeftRight, LogOut, Wifi, WifiOff } from 'lucide-react';
-import { IconButton } from '@/components/ui/IconButton';
+import { Wifi, WifiOff } from 'lucide-react';
 import { cn } from '@/components/ui/cn';
 import { IconSwap } from '@/components/ui/IconSwap';
 import { formatInteger } from '@/lib/format';
@@ -26,15 +25,13 @@ export interface ScanStatusBarProps {
     doorChecks?: number | null;
     /** Les chiffres n'ont pas pu être relus (affichés tels quels, marqués comme anciens). */
     statsStale?: boolean;
-    onChangeEvent?: () => void;
-    onLogout: () => void;
 }
 
 function entriesLabel(n: number): string {
     return `${formatInteger(n)} entrée${n > 1 ? 's' : ''}`;
 }
 
-export function ScanStatusBar({ eventTitle, doorLabel, doorEntries, doorChecks = null, online, statsStale = false, onChangeEvent, onLogout }: ScanStatusBarProps) {
+export function ScanStatusBar({ eventTitle, doorLabel, doorEntries, doorChecks = null, online, statsStale = false }: ScanStatusBarProps) {
     const counter = !doorLabel || doorEntries === null ? 'Compteur en cours de lecture…'
         : doorChecks !== null ? `${doorLabel} : ${formatInteger(doorChecks)} contrôle${doorChecks > 1 ? 's' : ''}`
         : `${doorLabel} : ${entriesLabel(doorEntries)}`;
@@ -52,14 +49,6 @@ export function ScanStatusBar({ eventTitle, doorLabel, doorEntries, doorChecks =
                     </span>
                 </p>
             </div>
-            {onChangeEvent && (
-                <IconButton aria-label="Changer d’événement" variant="secondary" onClick={onChangeEvent}>
-                    <ArrowLeftRight size={18} />
-                </IconButton>
-            )}
-            <IconButton aria-label="Se déconnecter" variant="danger" onClick={onLogout}>
-                <LogOut size={18} />
-            </IconButton>
         </header>
     );
 }

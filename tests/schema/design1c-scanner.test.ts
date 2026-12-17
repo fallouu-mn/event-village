@@ -48,8 +48,9 @@ describe('design 1c — scanner', () => {
     test('paysage : variante « paysage », caméra et commandes côte à côte, caméra limitée à la hauteur de l’écran', () => {
         assert.match(read('tailwind.config.ts'), /paysage: \{ raw: '\(orientation: landscape\) and \(max-height: 520px\)' \}/);
         const page = read('app/controller/scanner/page.tsx');
-        assert.match(page, /<div className="flex flex-col gap-3 paysage:grid paysage:grid-cols-2 paysage:items-start paysage:gap-4">/);
-        assert.match(read('components/scan/CameraQrScanner.tsx'), /aspect-square w-full max-w-sm[^"]*paysage:max-w-\[min\(24rem,calc\(100svh-9rem\)\)\]/);
+        // Lot « Pouce » (modification signalée au rapport) : debout, la caméra prend la hauteur libre (flex-1) au lieu d'un carré
+        assert.match(page, /<div className="flex flex-1 flex-col gap-3 paysage:grid paysage:grid-cols-2 paysage:items-start paysage:gap-4">/);
+        assert.match(read('components/scan/CameraQrScanner.tsx'), /min-h-72 w-full flex-1[^']*paysage:aspect-square[^']*paysage:max-w-\[min\(24rem,calc\(100svh-9rem\)\)\]/);
         assert.match(read('app/controller/layout.tsx'), /paysage:max-w-4xl/);
     });
 });

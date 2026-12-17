@@ -199,8 +199,8 @@ describe('UX-B — contrôleur et livreur', () => {
     test('scanner : onglet Guichet visible mais désactivé avec son motif', () => {
         const scanner = read('app/controller/scanner/page.tsx');
         assert.match(scanner, /\{ id: 'guichet', label: 'Guichet', disabled: !showCounter \}/, 'onglet toujours présent');
-        assert.match(scanner, /La vente au guichet est désactivée pour la plateforme\./);
-        assert.match(scanner, /Votre affectation n’autorise pas l’encaissement d’espèces/);
+        assert.match(scanner, /La vente au guichet est fermée pour le moment sur Event Village\./); // lot « Pouce » (modification signalée au rapport) : mots simples
+        assert.match(scanner, /L’organisateur ne vous a pas autorisé à encaisser des espèces/); // lot « Pouce » (modification signalée au rapport)
     });
 
     test('résultat avec consigne d’entrée : affiché au moins 5 s', () => {

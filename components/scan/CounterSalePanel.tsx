@@ -127,7 +127,7 @@ export function CounterSalePanel({ eventId, onOpenShift, onSold, onSessionExpire
                 if (seq !== quoteSeqRef.current) return;
                 if (res.status === 401) { onSessionExpired(); return; }
                 if (!res.ok) {
-                    setQuoteError(typeof body.error === 'string' ? body.error : 'Devis refusé.');
+                    setQuoteError(typeof body.error === 'string' ? body.error : 'Le total n’a pas pu être calculé. Réessayez.');
                     return;
                 }
                 setQuote({ total: Number(body.total), lines: Array.isArray(body.lines) ? (body.lines as Quote['lines']) : [] });
@@ -201,7 +201,7 @@ export function CounterSalePanel({ eventId, onOpenShift, onSold, onSessionExpire
     if (!state.enabled || !state.can_accept_cash) {
         return (
             <StatusBanner tone="neutral" title="Vente au guichet fermée">
-                {state.enabled ? 'Votre affectation n’autorise pas l’encaissement d’espèces.' : 'La vente au guichet est désactivée pour la plateforme.'}
+                {state.enabled ? 'L’organisateur ne vous a pas autorisé à encaisser des espèces.' : 'La vente au guichet est fermée pour le moment sur Event Village.'}
             </StatusBanner>
         );
     }
