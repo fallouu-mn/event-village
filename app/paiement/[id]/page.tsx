@@ -75,6 +75,7 @@ import { REFUND_DELAYED_LABEL } from '@/lib/payments/payment-labels';
 import { OPERATOR_LABELS } from '@/lib/samirpay/types';
 import { TICKETS_AFTER_PURCHASE } from '@/components/event-page/signals';
 import { joyKindOf, joyMessage, joySeen, markJoySeen, shouldCelebrate, withoutCelebrationParam } from '@/lib/ui/joie';
+import { IconSwap } from '@/components/ui/IconSwap';
 
 // Lot « joie/confettis » : l'explosion de joie n'est chargée qu'au succès confirmé, jamais avec la page.
 const JoyBurst = dynamic(() => import('@/components/ui/JoyBurst').then((m) => m.JoyBurst), { ssr: false });
@@ -561,7 +562,7 @@ function ProgressSteps({ done, label }: { done: boolean; label: string | null })
           <span
             aria-hidden="true"
             className={cn(
-              'relative z-10 flex h-6 w-6 items-center justify-center rounded-full',
+              'relative z-10 flex h-6 w-6 items-center justify-center rounded-full transition-colors duration-200',
               step.state === 'done'
                 ? 'bg-success text-on-tone'
                 : step.state === 'active'
@@ -569,13 +570,13 @@ function ProgressSteps({ done, label }: { done: boolean; label: string | null })
                 : 'bg-background text-muted-foreground ring-1 ring-inset ring-border',
             )}
           >
-            {step.state === 'done' ? (
-              <Check size={14} strokeWidth={3} />
-            ) : step.state === 'active' ? (
-              <span className="h-2 w-2 rounded-full bg-on-tone motion-safe:animate-pulse" />
-            ) : (
-              <span className="h-1.5 w-1.5 rounded-full bg-current" />
-            )}
+            <IconSwap
+              on={step.state === 'done'}
+              off={step.state === 'active'
+                ? <span className="h-2 w-2 rounded-full bg-on-tone motion-safe:animate-pulse" />
+                : <span className="h-1.5 w-1.5 rounded-full bg-current" />}
+              onIcon={<Check size={14} strokeWidth={3} />}
+            />
           </span>
           <span className={cn('text-sm font-semibold leading-tight', step.state === 'todo' ? 'text-muted-foreground' : 'text-foreground-strong')}>
             {step.title}
@@ -1047,6 +1048,7 @@ export default function PaymentStatusPage(props: { params: Promise<{ id: string 
                 leftIcon={<XCircle size={16} aria-hidden="true" />}
                 disabled={isCancelling}
                 onClick={() => setConfirmCancel(true)}
+                data-ev-action={undefined}
               >
                 Annuler ce paiement
               </Button>
@@ -1064,6 +1066,7 @@ export default function PaymentStatusPage(props: { params: Promise<{ id: string 
                 fullWidth
                 disabled={isCancelling}
                 onClick={() => setConfirmCancel(true)}
+                data-ev-action={undefined}
                 className="text-danger-text hover:bg-danger-soft"
               >
                 Annuler ce paiement
