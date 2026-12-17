@@ -18,6 +18,7 @@ import type { ClientTableReservationDetail } from '@/lib/tables/queries';
 import { capitalize, durationText, remainingText } from './format';
 import { SuccessCheck } from './SuccessCheck';
 import { TablePayButton } from './TablePayButton';
+import { PriceBar } from '@/components/ui/ActionBar';
 import { msUntil, useNow } from './useNow';
 
 export interface CreatedReservation {
@@ -166,7 +167,10 @@ export function BookingConfirmation({ created, detail, manual, responseMinutes }
 
             {canPay && (
                 <div className="space-y-2">
-                    <TablePayButton reservationId={created.id} venueName={created.venueName} depositAmount={created.depositAmount} totalAmount={created.totalToPay} />
+                    <TablePayButton reservationId={created.id} venueName={created.venueName} depositAmount={created.depositAmount} totalAmount={created.totalToPay} className="hidden lg:inline-flex" />
+                    <PriceBar label="Paiement de l’acompte" caption="Acompte, frais compris" amount={fcfaText(created.totalToPay)}>
+                        <TablePayButton reservationId={created.id} venueName={created.venueName} depositAmount={created.depositAmount} totalAmount={created.totalToPay} label="Payer l’acompte" className="flex-auto" />
+                    </PriceBar>
                     <p className="text-sm text-muted-foreground">
                         {manual
                             ? `Paiement par Wave ou Orange Money. Ensuite, l’établissement a ${durationText(responseMinutes)} pour accepter ; s’il refuse, l’acompte vous est rendu.`

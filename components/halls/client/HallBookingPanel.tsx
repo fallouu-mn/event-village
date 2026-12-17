@@ -12,6 +12,8 @@
  *     fenêtre de paiement (PaymentModal chargée à la demande, part ACOMPTE ou INTEGRAL ; le serveur relit le montant).
  *     Sans session : /login?redirect=<fiche avec le choix>. La réservation créée reste visible avec le lien vers son
  *     détail (« Mes réservations »).
+ * Lot « Pouce », côté client (décision 4) : sous 1 024 px, le montant et le bouton sont dans une barre fixe en bas (PriceBar),
+ * dès l'arrivée sur la fiche ; son bouton mène à l'étape qui manque (date, heure, conditions), puis réserve.
  * Correctifs du lot 10b :
  *  - Prix recalculé en direct pendant le choix (date, durée, mode, heure) : devis demandé au serveur 300 ms après la
  *    dernière modification, demande précédente annulée (AbortController). Pendant le calcul, le dernier devis reste à
@@ -37,6 +39,8 @@ import type { HallQuoteView } from '@/lib/halls/queries';
 import { DAY_RE, START_TIMES, loginHref, maxHoursFrom, readChoice, writeChoice } from './booking-url';
 import { capitalize, unitsText } from './format';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { PriceBar } from '@/components/ui/ActionBar';
+import { bringToView } from '@/lib/ui/amener';
 
 // La fenêtre de paiement n'est chargée qu'au premier paiement (poids de la fiche).
 const PaymentModal = dynamic(
@@ -220,13 +224,18 @@ export function HallBookingPanel({ hall, today }: { hall: { id: string; name: st
                         <p className="mt-1">{`La date vous est gardée jusqu’à ${dakarTime(created.holdExpiresAt)}. Sans paiement d’ici là, elle est libérée.`}</p>
                     )}
                 </StatusBanner>
-                <Button variant="primary" size="lg" fullWidth onClick={() => setPayOpen(true)}>
+                <Button variant="primary" size="lg" fullWidth className="hidden lg:inline-flex" onClick={() => setPayOpen(true)}>
                     {created.part === 'INTEGRAL' ? `Payer ${fcfaText(created.amount)}` : `Payer l’acompte de ${fcfaText(created.amount)}`}
                 </Button>
                 <LinkButton href={`/halls/reservations/${created.id}`} variant="secondary" fullWidth>
                     Voir ma réservation
                 </LinkButton>
                 <p className="text-sm text-muted-foreground">Vous la retrouvez à tout moment dans « Mes réservations ».</p>
+                <PriceBar label="Paiement de la réservation" caption={created.part === 'INTEGRAL' ? 'À payer maintenant' : 'Acompte à payer'} amount={fcfaText(created.amount)}>
+                    <Button variant="primary" size="lg" className="flex-auto" onClick={() => setPayOpen(true)}>
+                        {created.part === 'INTEGRAL' ? 'Payer' : 'Payer l’acompte'}
+                    </Button>
+                </PriceBar>
                 {payOpen && (
                     <PaymentModal
                         isOpen={payOpen}
@@ -269,6 +278,7 @@ export function HallBookingPanel({ hall, today }: { hall: { id: string; name: st
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                 <TextInput
+                    id="reserver-date"
                     label="Date"
                     type="date"
                     min={today}
@@ -282,6 +292,7 @@ export function HallBookingPanel({ hall, today }: { hall: { id: string; name: st
                 ) : (
                     <>
                         <Select
+                            id="reserver-heure"
                             label="Heure de début"
                             value={time}
                             placeholder="Choisir une heure"
@@ -379,7 +390,7 @@ export function HallBookingPanel({ hall, today }: { hall: { id: string; name: st
                             )}
                         </div>
 
-                        <div className="space-y-2 rounded-xl border border-border p-4">
+                        <div id="reserver-conditions" className="scroll-mt-24 space-y-2 rounded-xl border border-border p-4">
                             <h3 className="flex items-center gap-2 text-base font-semibold text-foreground-strong">
                                 <ShieldCheck size={18} aria-hidden="true" />
                                 Conditions d’annulation
@@ -406,7 +417,7 @@ export function HallBookingPanel({ hall, today }: { hall: { id: string; name: st
             )}
 
             <div className="space-y-2">
-                <Button variant="primary" size="lg" fullWidth disabled={!canReserve} isLoading={submitting} onClick={reserve}>
+                <Button variant="primary" size="lg" fullWidth className="hidden lg:inline-flex" disabled={!canReserve} isLoading={submitting} onClick={reserve}>
                     {part === 'INTEGRAL' ? 'Réserver et payer' : 'Réserver et payer l’acompte'}
                 </Button>
                 {q && !accepted && <p className="text-sm text-muted-foreground">Cochez « J’ai lu les conditions d’annulation » pour continuer.</p>}
@@ -414,6 +425,25 @@ export function HallBookingPanel({ hall, today }: { hall: { id: string; name: st
                 {q && <p className="text-sm text-muted-foreground">Ensuite, au paiement, vous accepterez les conditions générales.</p>}
                 <p className="text-sm text-muted-foreground">{`Après la réservation, la date vous est gardée ${minutesText(hall.holdMinutes)}, le temps de payer par Wave ou Orange Money.`}</p>
             </div>
+
+            <PriceBar
+                label="Réservation de la salle"
+                caption={q ? 'Total' : 'Location'}
+                amount={q ? fcfaText(q.totalAmount) : mode === 'HEURE' ? `${fcfaText(hall.pricePerHour)} par heure` : `${fcfaText(hall.pricePerDay)} par jour`}
+                detail={calculating ? 'Calcul du prix…' : q ? (part === 'INTEGRAL' ? 'À payer en une fois' : `Acompte : ${fcfaText(q.depositAmount)}`) : undefined}
+            >
+                {refusal?.retry ? (
+                    <Button variant="primary" size="lg" className="flex-auto" isLoading={calculating} onClick={() => setAttempt((n) => n + 1)}>Réessayer</Button>
+                ) : refusal || !quoteKey ? (
+                    <Button variant="primary" size="lg" className="flex-auto" onClick={() => bringToView('reserver', date && !refusal && mode === 'HEURE' ? 'reserver-heure' : 'reserver-date')}>
+                        {refusal ? 'Changer de date' : date && mode === 'HEURE' ? 'Choisir l’heure' : 'Choisir une date'}
+                    </Button>
+                ) : q && !accepted ? (
+                    <Button variant="primary" size="lg" className="flex-auto" onClick={() => bringToView('reserver-conditions')}>Voir les conditions</Button>
+                ) : (
+                    <Button variant="primary" size="lg" className="flex-auto" disabled={!canReserve} isLoading={submitting} onClick={reserve}>Réserver et payer</Button>
+                )}
+            </PriceBar>
         </div>
     );
 }

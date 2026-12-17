@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/Button';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { PriceBar } from '@/components/ui/ActionBar';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { useToast } from '@/components/ui/Toast';
 import { apiErrorOf, errorMessage, fetchJson, sendJson } from '@/components/partner/fetch-json';
@@ -40,6 +41,7 @@ const PaymentModal = dynamic(
 
 type Part = 'ACOMPTE' | 'SOLDE' | 'INTEGRAL';
 
+const PART_CAPTION: Record<Part, string> = { ACOMPTE: 'Acompte à payer', SOLDE: 'Solde à payer', INTEGRAL: 'Total à payer' };
 const PART_LABEL: Record<Part, string> = {
     ACOMPTE: 'Payer l’acompte',
     SOLDE: 'Payer le solde',
@@ -307,7 +309,7 @@ export function ReservationDetailView({ reservation: r }: { reservation: ClientR
                             const amount = amountOf(p);
                             const label = amount !== undefined ? `${PART_LABEL[p]} (${fcfaText(amount)})` : PART_LABEL[p];
                             return (
-                                <Button key={p} variant={i === 0 ? 'gradient' : 'secondary'} size={i === 0 ? 'lg' : 'md'} fullWidth onClick={() => setPayPart(p)}>
+                                <Button key={p} variant={i === 0 ? 'gradient' : 'secondary'} size={i === 0 ? 'lg' : 'md'} fullWidth className={i === 0 ? 'hidden lg:inline-flex' : undefined} onClick={() => setPayPart(p)}>
                                     {label}
                                 </Button>
                             );
@@ -329,6 +331,18 @@ export function ReservationDetailView({ reservation: r }: { reservation: ClientR
                     </aside>
                 )}
             </div>
+
+            {/* Lot « Pouce », côté client (décision 4) : acompte, solde ou totalité à payer, dans la barre fixe (< 1 024 px) */}
+            {parts.length > 0 && (
+                <PriceBar
+                    label="Paiement de la réservation"
+                    caption={PART_CAPTION[parts[0]]}
+                    amount={fcfaText(amountOf(parts[0]) ?? r.remainingAmount)}
+                    detail={parts[0] === 'SOLDE' && r.balanceDueAt ? `Avant le ${dakarDate(r.balanceDueAt)}` : undefined}
+                >
+                    <Button variant="primary" size="lg" className="flex-auto" onClick={() => setPayPart(parts[0])}>{PART_LABEL[parts[0]]}</Button>
+                </PriceBar>
+            )}
 
             {payPart && (
                 <PaymentModal

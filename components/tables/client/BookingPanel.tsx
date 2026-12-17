@@ -12,6 +12,8 @@
  *  4. « Réserver » → POST /api/restaurants/reserve-table { venueId, date, time, guests, tableId?, zoneId?, notes? }. Sans
  *     session : /login?redirect=<fiche avec le choix>, la demande particulière est gardée dans l'onglet. Refus : message
  *     de la base sous le bouton, créneaux relus. Réservation faite : confirmation animée (BookingConfirmation).
+ * Lot « Pouce », côté client (décision 4) : sous 1 024 px, le montant et le bouton sont dans une barre fixe en bas (PriceBar),
+ * dès l'arrivée sur la fiche ; sans heure choisie, son bouton mène aux heures.
  * Le choix vit dans l'adresse (booking-choice) : il survit à la connexion, au retour arrière et au partage.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -36,6 +38,8 @@ import { SlotPicker, type SlotsResult } from './SlotPicker';
 import { NOTES_MAX, clearNotes, loginHref, readChoice, readNotes, writeChoice, writeNotes } from './booking-choice';
 import { capitalize, durationText, minutesText } from './format';
 import { lightVibration } from '@/lib/ui/haptics';
+import { PriceBar } from '@/components/ui/ActionBar';
+import { bringToView } from '@/lib/ui/amener';
 
 // Plan de salle chargé seulement si l'établissement le montre et qu'un créneau est choisi (poids de la fiche)
 // Lot 11c-b : par le chargeur unique du plan (components/tables/plan/load.ts), partagé avec le choix d'une table d'un événement
@@ -106,9 +110,9 @@ function useLoaded<T>(key: string, url: string | null, pick: (body: Record<strin
 
 function Step({ n, title, children, aside }: { n: number; title: string; children: React.ReactNode; aside?: React.ReactNode }) {
     return (
-        <section className="space-y-3" aria-labelledby={`etape-${n}`}>
+        <section id={`reserver-etape-${n}`} className="scroll-mt-20 space-y-3" aria-labelledby={`etape-${n}`}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 id={`etape-${n}`} className="flex items-center gap-2 text-base font-bold text-foreground-strong">
+                <h3 id={`etape-${n}`} tabIndex={-1} className="flex focus-visible:outline-none items-center gap-2 text-base font-bold text-foreground-strong">
                     <span className="inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-primary-text" aria-hidden="true">{n}</span>
                     {title}
                 </h3>
@@ -453,7 +457,7 @@ export function BookingPanel({ venue, today }: { venue: BookingVenue; today: str
             )}
 
             <div className="space-y-2">
-                <Button variant="primary" size="lg" fullWidth disabled={!canReserve} isLoading={submitting} onClick={reserve}>
+                <Button variant="primary" size="lg" fullWidth className="hidden lg:inline-flex" disabled={!canReserve} isLoading={submitting} onClick={reserve}>
                     {cta}
                 </Button>
                 {!time && <p className="text-sm text-muted-foreground">Choisissez une heure pour réserver.</p>}
@@ -466,6 +470,21 @@ export function BookingPanel({ venue, today }: { venue: BookingVenue; today: str
                             : 'Votre table est confirmée tout de suite.'}
                 </p>
             </div>
+
+            <PriceBar
+                label="Réservation de la table"
+                caption={[time ? hmText(time) : capitalize(dayText(date)), guestsText(guests)].join(' · ')}
+                amount={!deposit ? 'Gratuit' : q ? fcfaText(q.totalAmount) : `${fcfaText(venue.depositPerPerson)} par personne`}
+                detail={!deposit ? undefined : quote.pending ? 'Calcul du montant…' : q ? 'Total à payer' : 'Acompte'}
+            >
+                {time ? (
+                    <Button variant="primary" size="lg" className="flex-auto" disabled={!canReserve} isLoading={submitting} onClick={reserve}>
+                        {deposit ? 'Réserver et payer' : cta}
+                    </Button>
+                ) : (
+                    <Button variant="primary" size="lg" className="flex-auto" onClick={() => bringToView('reserver-etape-3', 'etape-3')}>Choisir l’heure</Button>
+                )}
+            </PriceBar>
         </div>
     );
 }
