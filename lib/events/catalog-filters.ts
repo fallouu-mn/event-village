@@ -1,4 +1,4 @@
-import { EVENT_CATEGORIES } from '@/lib/constants/event-categories';
+import { CATEGORY_ID_RE } from '@/lib/events/event-categories';
 import { foldText } from '@/lib/text/fold';
 
 /**
@@ -35,7 +35,7 @@ export interface CatalogFilterState {
     /** Texte cherché (titre, lieu, organisateur, ville), 120 caractères au plus ; '' sans recherche. */
     q: string;
     quand: CatalogWhen | null;
-    /** Identifiant de catégorie (EVENT_CATEGORIES) ou null. */
+    /** Identifiant de catégorie (table event_categories) ou null. */
     categorie: string | null;
     gratuit: boolean;
     /** Ville telle qu'affichée par le catalogue, ou null. */
@@ -69,9 +69,10 @@ function first(params: RawParams, key: string): string {
     return typeof value === 'string' ? value : '';
 }
 
-const CATEGORY_IDS = new Set<string>(EVENT_CATEGORIES.map((c) => c.id));
-
-/** Paramètres d'adresse → filtres valides (valeur inconnue : ignorée ; page bornée de 1 à EXPLORE_MAX_PAGE). */
+/**
+ * Paramètres d'adresse → filtres valides (valeur inconnue : ignorée ; page bornée de 1 à EXPLORE_MAX_PAGE). Catégorie : forme
+ * d'un identifiant seulement ; l'écran, qui a lu la table, ignore une catégorie inconnue ou masquée (withKnownCategory).
+ */
 export function parseCatalogParams(params: RawParams): CatalogFilterState {
     const quand = first(params, 'quand');
     const categorie = first(params, 'categorie').trim().toUpperCase();
@@ -81,12 +82,17 @@ export function parseCatalogParams(params: RawParams): CatalogFilterState {
     return {
         q: first(params, 'q').trim().slice(0, QUERY_MAX),
         quand: (CATALOG_WHEN as readonly string[]).includes(quand) ? quand as CatalogWhen : null,
-        categorie: CATEGORY_IDS.has(categorie) ? categorie : null,
+        categorie: CATEGORY_ID_RE.test(categorie) ? categorie : null,
         gratuit: first(params, 'gratuit') === '1',
         ville: ville.length >= 2 ? ville : null,
         tri: tri === 'prix' ? 'prix' : 'date',
         page: Number.isFinite(page) ? Math.min(EXPLORE_MAX_PAGE, Math.max(1, page)) : 1,
     };
+}
+
+/** Lot « Catégories » : filtres sans la catégorie demandée si elle n'existe pas ou n'est plus visible (ancien lien). */
+export function withKnownCategory(f: CatalogFilterState, categories: ReadonlyArray<{ id: string; visible: boolean }>): CatalogFilterState {
+    return f.categorie && !categories.some((c) => c.visible && c.id === f.categorie) ? { ...f, categorie: null } : f;
 }
 
 /** Paramètres d'adresse des filtres, dans un ordre stable, sans les valeurs par défaut. */

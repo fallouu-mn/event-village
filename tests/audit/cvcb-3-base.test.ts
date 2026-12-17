@@ -24,7 +24,7 @@ import { callMiddleware } from '../helpers/middleware';
 import { readMapEntries } from '../../lib/events/map-data.server';
 import { parseMapQuery, selectMapEvents } from '../../lib/events/map-data';
 import { PUBLIC_MAP_FIELDS, type PublicMapEvent } from '../../lib/events/map-shared';
-import { EVENT_CATEGORIES } from '../../lib/constants/event-categories';
+import { CATEGORIES_D_ORIGINE as EVENT_CATEGORIES } from '../helpers/categories-evenement';
 
 const STAMP = Date.now();
 const CATS = [{ name: 'Standard', price: 2500, total: 40 }];

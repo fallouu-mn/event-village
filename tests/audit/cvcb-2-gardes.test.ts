@@ -24,7 +24,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { parseMapQuery, selectMapEvents, toMapEntry, type MapEntry, type MapRow } from '../../lib/events/map-data';
 import { MAP_MAX_RANGE_DAYS, MAP_RESULT_LIMIT, PUBLIC_MAP_FIELDS, SENEGAL_BOUNDS } from '../../lib/events/map-shared';
-import { EVENT_CATEGORIES } from '../../lib/constants/event-categories';
+import { CATEGORIES_D_ORIGINE as EVENT_CATEGORIES } from '../helpers/categories-evenement';
 import { tileOrigins } from '../../lib/map/tiles';
 
 const ROOT = process.cwd();

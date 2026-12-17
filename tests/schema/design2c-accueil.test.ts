@@ -507,7 +507,7 @@ describe('recherche groupée et carte d’installation de l’accueil', () => {
         const search = code('components/search/InstantSearch.tsx');
         assert.match(search, /removeRecentSearch\(r\)/);
         assert.match(search, /aria-label=\{`Retirer « \$\{r\} » des recherches récentes`\}/);
-        assert.match(search, /EVENT_CATEGORIES\.map/);
+        assert.match(search, /fetch[\s\S]*\/api\/events\/categories[\s\S]*\.map\(/, 'raccourcis : catégories visibles avec un événement à venir (lot « Catégories »)');
         assert.match(search, /bare dropdownOnDesktop/);
         assert.match(search, /Voir tous les résultats dans Explorer/);
         assert.match(search, /aria-label="Effacer la recherche"/);

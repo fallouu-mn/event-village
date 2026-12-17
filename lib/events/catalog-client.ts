@@ -4,6 +4,8 @@
  * l'écran l'affiche (état d'erreur avec « Réessayer », ou bandeau si une liste est déjà affichée).
  */
 
+import type { CategoryOption } from '@/lib/events/event-categories';
+
 export interface CatalogEvent {
     id: string;
     title: string;
@@ -32,8 +34,11 @@ export interface CatalogEvent {
     paidFrom: number | null;
 }
 
-/** `total` : nombre de résultats après filtres (design 1b), absent d'une ancienne réponse. */
-export type CatalogResult = { ok: true; events: CatalogEvent[]; cities: string[]; total: number } | { ok: false; message: string };
+/**
+ * `total` : nombre de résultats après filtres (design 1b), absent d'une ancienne réponse. `categories` (lot « Catégories ») :
+ * puces d'Explorer, null si le serveur n'a pas pu les lire (l'écran garde les siennes).
+ */
+export type CatalogResult = { ok: true; events: CatalogEvent[]; cities: string[]; total: number; categories: CategoryOption[] | null } | { ok: false; message: string };
 
 /**
  * Filtres du serveur (lot 9, A28). `tous`, la valeur « sans filtre » des écrans, n'est jamais envoyée.
@@ -125,7 +130,7 @@ async function readEvents(tag: string, url: string): Promise<CatalogResult> {
         console.error(`[${tag}] réponse illisible du catalogue (HTTP ${res.status}) :`, err instanceof Error ? err.message : String(err));
         return { ok: false, message: `Réponse inattendue du serveur (erreur ${res.status}).` };
     }
-    const payload = (typeof body === 'object' && body !== null ? body : {}) as { events?: unknown; cities?: unknown; total?: unknown; error?: unknown };
+    const payload = (typeof body === 'object' && body !== null ? body : {}) as { events?: unknown; cities?: unknown; categories?: unknown; total?: unknown; error?: unknown };
     if (!res.ok) {
         return { ok: false, message: text(payload.error) ?? `Le catalogue n’a pas pu être chargé (erreur ${res.status}).` };
     }
@@ -136,5 +141,8 @@ async function readEvents(tag: string, url: string): Promise<CatalogResult> {
     const events = payload.events.map(toCatalogEvent).filter((e): e is CatalogEvent => e !== null);
     const cities = Array.isArray(payload.cities) ? payload.cities.filter((c): c is string => text(c) !== null) : [];
     const total = typeof payload.total === 'number' && Number.isFinite(payload.total) ? payload.total : events.length;
-    return { ok: true, events, cities, total };
+    const categories = Array.isArray(payload.categories)
+        ? payload.categories.filter((c): c is CategoryOption => text((c as CategoryOption | null)?.id) !== null && text((c as CategoryOption | null)?.label) !== null)
+        : null;
+    return { ok: true, events, cities, total, categories };
 }

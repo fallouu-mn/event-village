@@ -126,7 +126,7 @@ describe('cache public : jamais une lecture antérieure à la dernière invalida
         const pub = read('lib/events/public-cache.server.ts');
         assert.match(pub, /tag: \(t\) => \{\n\s*noteTagInvalidated\(t\);\n\s*revalidateTag\(t, \{ expire: 0 \}\);\n\s*\}/);
         assert.match(read('lib/events/catalog-cache.server.ts'),
-            /const cachedRead = invalidationSafeCache\(readCatalogEvents, \['catalogue-public', 'v3'\], \{ revalidate: PUBLIC_REVALIDATE_SECONDS, tags: \['catalogue-public'\] \}\);/);
+            /const cachedRead = invalidationSafeCache\(readCatalogEvents, \['catalogue-public', 'v4'\], \{ revalidate: PUBLIC_REVALIDATE_SECONDS, tags: \['catalogue-public'\] \}\);/);
         assert.match(read('lib/events/map-data.server.ts'),
             /const cachedRead = invalidationSafeCache\(readMapEntries, \['carte-publique', 'v2'\], \{ revalidate: PUBLIC_REVALIDATE_SECONDS, tags: \['catalogue-public'\] \}\);/);
         const guard = read('lib/cache/invalidation-safe-cache.server.ts');

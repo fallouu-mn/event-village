@@ -232,4 +232,12 @@ export const ECRITURES_ARGENT: readonly EcritureArgent[] = [
         raison: 'recopie : paiement hors plateforme de la vente au guichet (espèces, Wave ou Orange Money direct), aucun frais, billet rattaché',
         rapport: 'docs/cdc-ajustements-rapport.md',
     },
+    // ── Lot « Catégories gérées par le super-administrateur » ──
+    {
+        fichier: '20270303000002_lcat_evenements.sql',
+        fonction: 'public.event_update',
+        table: 'finance_ledger',
+        raison: 'recopie : l’écriture existante (disponibilité repoussée quand la fin recule) est inchangée ; seul le contrôle de la catégorie de l’événement change',
+        rapport: 'docs/admin-categories-rapport.md',
+    },
 ];

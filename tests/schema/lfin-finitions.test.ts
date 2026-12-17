@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { homeSections } from '../../lib/events/catalog-home';
 import { homeCategories } from '../../lib/events/home-categories';
+import { CATEGORIES_D_ORIGINE, categorySection, originale } from '../helpers/categories-evenement';
 import { themeCircleCapable } from '../../components/ui/ThemeToggle';
 import { NOTIFICATION_CATALOG as CATALOG } from '../../lib/notifications/catalog';
 import { promotionSalesReport } from '../../lib/promotions/mise-en-avant-view';
@@ -28,7 +29,7 @@ describe('lot « Finitions » — rangée de catégories', () => {
             mk('b', 'CONCERT', '2026-12-26T00:00:00Z'),
             mk('c', 'FOOD', '2026-12-26T00:00:00Z'),
             mk('d', 'FESTIVAL', '2026-12-19T00:00:00Z'), // terminée : ne compte pas
-        ], now);
+        ], now, CATEGORIES_D_ORIGINE);
         assert.deepEqual(sections.byCategory.map((c) => [c.id, c.total]), [['CONCERT', 2], ['FOOD', 1]]);
     });
 
@@ -38,7 +39,7 @@ describe('lot « Finitions » — rangée de catégories', () => {
         const row = read('app/_accueil/CategoryRow.tsx');
         assert.match(row, /<ul className="ev-ronds no-scrollbar">/);
         assert.match(read('app/_accueil/accueil.css'), /\.ev-rangee,\n\.ev-ronds \{[^}]*overflow-x: auto;[^}]*scroll-snap-type: x proximity;/, 'défilement horizontal');
-        const list = homeCategories([{ id: 'CONCERT', label: 'Concerts', total: 2 }, { id: 'FOOD', label: 'Gastronomie', total: 0 }]);
+        const list = homeCategories([categorySection(originale('CONCERT'), 2), categorySection(originale('FOOD'), 0)]);
         assert.deepEqual(list.map((c) => [c.id, c.href]), [['CONCERT', '/explore?categorie=CONCERT']], 'lien Explorer filtré, catégories vides absentes');
         assert.match(read('app/page.tsx'), /<CategoryRow categories=\{data\.sections\.byCategory\} \/>/, 'rangée des catégories (données du cache de l’accueil)');
         assert.doesNotMatch(row, /supabase|rpc\(|fetch\(|priority/, 'aucune lecture supplémentaire, aucune photo prioritaire');

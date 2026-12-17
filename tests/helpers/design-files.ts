@@ -715,4 +715,8 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'app/_accueil/Poster.tsx',
     'app/_accueil/PosterCard.tsx',
     'app/_accueil/WeekList.tsx',
+    // Lot « Catégories » : écran du super-administrateur
+    'app/admin/categories/page.tsx',
+    'app/admin/categories/CategoryEditor.tsx',
+    'app/admin/categories/CategoryPreview.tsx',
 ];

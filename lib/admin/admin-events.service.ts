@@ -27,7 +27,7 @@ export class AdminEventsService {
     static async getEventSheet(eventId: string, adminId: string): Promise<Row> {
         const supabase = getServiceRoleClient();
 
-        const { data: event, error: evErr } = await supabase.from('events').select('*').eq('id', eventId).maybeSingle();
+        const { data: event, error: evErr } = await supabase.from('events').select('*, event_categories(name)').eq('id', eventId).maybeSingle();
         if (evErr) throw failed(`événement ${eventId}`, evErr.message);
         if (!event) throw new PilotageError(404, 'EVENT_NOT_FOUND', 'Événement introuvable.');
 

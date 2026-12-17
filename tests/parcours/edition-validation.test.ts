@@ -370,10 +370,14 @@ describe('F1 — schéma partagé lib/validations/event.ts', () => {
         }
     });
 
-    test('catégorie d’événement obligatoire, parmi CONCERT, FESTIVAL, FOOD et SALLE', async () => {
+    // Lot « Catégories » : la liste est la table event_categories. Le schéma juge la forme de l'identifiant ; l'existence et la
+    // visibilité sont jugées par la base (event_create, event_update : tests/parcours/categories.test.ts), même message
+    test('catégorie d’événement obligatoire, identifiant bien formé (CONCERT, FESTIVAL, FOOD, SALLE, SPORT…)', async () => {
         expectIssue(await parseCreate(variant(base(), 'category', undefined)), 'catégorie absente', { path: 'category' });
-        expectIssue(await parseCreate(variant(base(), 'category', 'SPORT')), 'catégorie hors liste', { path: 'category' });
-        for (const c of ['CONCERT', 'FESTIVAL', 'FOOD', 'SALLE']) {
+        for (const c of ['', 'sport', 'SPORT !', 'S', '1SPORT', 'X'.repeat(41)]) {
+            expectIssue(await parseCreate(variant(base(), 'category', c)), `catégorie mal formée « ${c} »`, { path: 'category' });
+        }
+        for (const c of ['CONCERT', 'FESTIVAL', 'FOOD', 'SALLE', 'SPORT']) {
             expectValid(await parseCreate(variant(base(), 'category', c)), `catégorie ${c}`);
         }
     });

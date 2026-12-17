@@ -14,6 +14,7 @@
  * (voir parseWithFrenchErrors et validationFailure, utilisés par les routes).
  */
 import { z } from 'zod';
+import { CATEGORY_ID_RE } from '@/lib/events/event-categories';
 import { eventEndAt } from '@/lib/events/event-end';
 import { STORED_IMAGE_NAME_RE } from '@/lib/images/stored-name';
 import { SENEGAL_BOUNDS, canonicalCity, inSenegal } from '@/lib/events/senegal-cities';
@@ -23,9 +24,6 @@ import { INVALID_SN_CONTACT_PHONE_MESSAGE, toSenegaleseContactE164 } from '@/lib
 import { contactInfoMessage, hasContactInfo } from '@/lib/validations/contact-info';
 
 // ── Valeurs et bornes ──────────────────────────────────────────────────────
-
-export const EVENT_CATEGORY_VALUES = ['CONCERT', 'FESTIVAL', 'FOOD', 'SALLE'] as const;
-export type EventCategoryValue = (typeof EVENT_CATEGORY_VALUES)[number];
 
 export const PROGRAM_KINDS = ['ARTISTE', 'INTERVENANT', 'ACTIVITE'] as const;
 export type ProgramKind = (typeof PROGRAM_KINDS)[number];
@@ -219,8 +217,10 @@ const cityField = z.string().trim()
     .max(EVENT_LIMITS.cityMax, `La ville compte au plus ${EVENT_LIMITS.cityMax} caractères.`)
     .refine((v) => !hasContactInfo(v), contactInfoMessage('La ville'))
     .transform(canonicalCity);
-// Finition 2b (E-66) : « Type d'événement » à l'écran
-const categoryField = z.enum(EVENT_CATEGORY_VALUES, { error: 'Choisissez un type d’événement dans la liste.' });
+// Finition 2b (E-66) : « Type d'événement » à l'écran. Lot « Catégories » : forme d'un identifiant ; la base vérifie que la
+// catégorie existe et qu'elle est visible (event_create, event_update), avec le refus rangé sous le même champ
+const CATEGORY_MESSAGE = 'Choisissez un type d’événement dans la liste.';
+const categoryField = z.string({ error: CATEGORY_MESSAGE }).regex(CATEGORY_ID_RE, CATEGORY_MESSAGE);
 // Finition 2a (3) : bornes du Sénégal contrôlées avec la paire (checkPosition), plus de bornes -90/90 et -180/180 ici
 const latitudeField = z.number().finite().nullable();
 const longitudeField = z.number().finite().nullable();

@@ -651,4 +651,37 @@ export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
         raison: 'lot UX-A (§2 point 15) : la coquille « mettre en ligne de nouvelles offres » devient « publier de nouveaux événements et produits », comme dans l’avis d’offre terminée ; lib/api/public-error.ts suit le même texte',
         rapport: 'docs/ux-a-rapport.md',
     },
+    // ── Lot « Catégories gérées par le super-administrateur » ──
+    {
+        fichier: '20270303000002_lcat_evenements.sql',
+        fonction: 'public.event_create',
+        ligneOrigine: 'v_category event_category;',
+        nouvelleLigne: 'v_category text;',
+        raison: 'events.category est désormais un texte tenu par la table event_categories : la variable suit le type de la colonne',
+        rapport: 'docs/admin-categories-rapport.md',
+    },
+    {
+        fichier: '20270303000002_lcat_evenements.sql',
+        fonction: 'public.event_create',
+        ligneOrigine: "v_category := (v_ev->>'category')::event_category;",
+        nouvelleLigne: "v_category := NULLIF(btrim(COALESCE(v_ev->>'category', '')), '');",
+        raison: 'la catégorie est contrôlée dans la table event_categories (existe et visible) juste après, plus par le type énuméré',
+        rapport: 'docs/admin-categories-rapport.md',
+    },
+    {
+        fichier: '20270303000002_lcat_evenements.sql',
+        fonction: 'public.event_update',
+        ligneOrigine: 'n_category event_category;',
+        nouvelleLigne: 'n_category text;',
+        raison: 'events.category est désormais un texte tenu par la table event_categories : la variable suit le type de la colonne',
+        rapport: 'docs/admin-categories-rapport.md',
+    },
+    {
+        fichier: '20270303000002_lcat_evenements.sql',
+        fonction: 'public.event_update',
+        ligneOrigine: "IF v_patch ? 'category' THEN n_category := (v_patch->>'category')::event_category; END IF;",
+        nouvelleLigne: "IF v_patch ? 'category' THEN n_category := NULLIF(btrim(COALESCE(v_patch->>'category', '')), ''); END IF;",
+        raison: 'une catégorie changée est contrôlée dans la table event_categories (existe et visible) juste après, plus par le type énuméré',
+        rapport: 'docs/admin-categories-rapport.md',
+    },
 ];

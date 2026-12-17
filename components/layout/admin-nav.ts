@@ -1,4 +1,4 @@
-import { Activity, Award, Banknote, BellRing, Building2, Calendar, CreditCard, DollarSign, FileText, Flag, HandCoins, KeyRound, LayoutDashboard, Megaphone, Scale, Settings2, ShieldCheck, ShoppingBag, Sparkles, Ticket, Users } from 'lucide-react';
+import { Activity, Award, Banknote, BellRing, Building2, Calendar, CreditCard, DollarSign, FileText, Flag, HandCoins, KeyRound, LayoutDashboard, Megaphone, Scale, Settings2, ShieldCheck, Shapes, ShoppingBag, Sparkles, Ticket, Users } from 'lucide-react';
 import type { NavItem } from './AppLayout';
 
 export interface AdminNav {
@@ -17,7 +17,7 @@ export interface AdminNav {
  * n'est pas contrôleur) ; « Réglages » avec settings.read ; « Mes
  * droits » pour un ADMIN ; plus de « Tarification » (retirée). Finition 3d (point 2) : « Sécurité du compte » (codes de
  * secours, son numéro) pour un SUPERADMIN. Design 1b : « À la une » (événements en tête de l'accueil) pour un
- * SUPERADMIN. Le menu n'est qu'un confort : chaque page et chaque route refusent toujours côté serveur sans le droit (tests/parcours/f3b-securite.test.ts).
+ * SUPERADMIN. Lot « Catégories » : « Catégories » (catégories d'événement) pour un SUPERADMIN. Le menu n'est qu'un confort : chaque page et chaque route refusent toujours côté serveur sans le droit (tests/parcours/f3b-securite.test.ts).
  */
 export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin: boolean): AdminNav {
   const finance = can('payments.read') || can('refunds.manage');
@@ -31,6 +31,8 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
       label: 'Gestion',
       items: [
         ...(can('events.read') ? [{ name: 'Événements', href: '/admin/events', icon: Calendar }] : []),
+        // Lot « Catégories » : types d'événement proposés aux organisateurs et sur l'accueil (super-administrateur)
+        ...(isSuperAdmin ? [{ name: 'Catégories', href: '/admin/categories', icon: Shapes }] : []),
         ...(can('partners.read') ? [{ name: 'Partenaires', href: '/admin/partners', icon: Building2 }] : []),
         ...(can('payments.read') ? [{ name: 'Support billets', href: '/admin/support', icon: Ticket }] : []),
         ...(can('users.read') ? [{ name: 'Comptes', href: '/admin/users', icon: Users }] : []),
@@ -84,6 +86,7 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
 
   const proItems: NavItem[] = [{ name: 'Administration', href: '/admin/dashboard', icon: LayoutDashboard }];
   if (can('events.read')) proItems.push({ name: 'Événements à valider', href: '/admin/events', icon: Calendar });
+  if (isSuperAdmin) proItems.push({ name: 'Catégories d’événement', href: '/admin/categories', icon: Shapes });
   if (can('partners.read')) proItems.push({ name: 'Partenaires', href: '/admin/partners', icon: Building2 });
   if (can('users.read')) proItems.push({ name: 'Comptes et administrateurs', href: '/admin/users', icon: Users });
   if (can('events.read')) proItems.push({ name: 'Catalogues et services', href: '/admin/services', icon: Building2 });

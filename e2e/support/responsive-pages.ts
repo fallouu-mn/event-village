@@ -438,6 +438,8 @@ const ADMINISTRATION: Array<Omit<ResponsivePage, 'groupe'>> = [
     P({ id: 'adm-services', titre: 'Services', role: 'fumee-superadmin', path: () => '/admin/services' }),
     P({ id: 'adm-securite', titre: 'Sécurité', role: 'fumee-superadmin', path: () => '/admin/securite' }),
     P({ id: 'adm-a-la-une', titre: 'À la une', role: 'fumee-superadmin', path: () => '/admin/a-la-une' }),
+    // Lot « Catégories » : liste réordonnable ; la fenêtre de saisie est contrôlée par e2e/categories.responsive.spec.ts
+    P({ id: 'adm-categories', titre: 'Catégories', role: 'fumee-superadmin', path: () => '/admin/categories' }),
     // Lot 13g-1 : candidatures sur leur page, outils de support, retraits et commissions
     P({ id: 'adm-partenaires', titre: 'Partenaires', role: 'fumee-superadmin', path: () => '/admin/partners' }),
     P({ id: 'adm-support', titre: 'Support billets', role: 'fumee-superadmin', path: () => '/admin/support' }),

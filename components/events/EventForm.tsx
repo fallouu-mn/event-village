@@ -11,6 +11,7 @@ import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { IconButton } from '@/components/ui/IconButton';
 import { ImageUpload } from '@/components/ui/ImageUpload';
 import { LinkButton } from '@/components/ui/LinkButton';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { StatusBanner } from '@/components/ui/StatusBanner';
@@ -21,7 +22,7 @@ import { cn } from '@/components/ui/cn';
 import { loadEventTables } from '@/components/event-tables/load';
 import { useTablesReport } from '@/components/event-tables/useTablesReport';
 import { tablesTabVisible } from '@/components/event-tables/types';
-import { EVENT_CATEGORIES } from '@/lib/constants/event-categories';
+import { CATEGORY_ID_RE, type CategoryOption } from '@/lib/events/event-categories';
 import { OTHER_CITY_VALUE, SENEGAL_CITIES, cityCenter, senegalCity } from '@/lib/events/senegal-cities';
 import { PLACE_PUBLIC_NOTICE, PLACE_SEARCH_UNAVAILABLE } from '@/lib/places/place-texts';
 // Types seulement (effacés à la compilation) : la carte reste chargée à la demande (next/dynamic)
@@ -49,7 +50,6 @@ import {
     parseWithFrenchErrors,
     toHHmm,
     updateEventSchema,
-    type EventCategoryValue,
     type FieldError,
     type ProgramKind,
 } from '@/lib/validations/event';
@@ -421,7 +421,8 @@ interface PracticalValues {
 
 interface EventValues {
     title: string;
-    category: EventCategoryValue | '';
+    /** Identifiant de la catégorie (lot « Catégories » : table event_categories), '' tant que rien n'est choisi. */
+    category: string;
     description: string;
     image_url: string;
     start_date: string;
@@ -475,8 +476,9 @@ function str(v: unknown): string {
     return typeof v === 'string' ? v : '';
 }
 
-function isCategoryValue(v: unknown): v is EventCategoryValue {
-    return EVENT_CATEGORIES.some((c) => c.id === v);
+/** Forme d'un identifiant ; l'existence est vérifiée avec la liste du serveur, puis par la base. */
+function isCategoryValue(v: unknown): v is string {
+    return typeof v === 'string' && CATEGORY_ID_RE.test(v);
 }
 
 /** Événement lu en base → valeurs du formulaire (heures HH:mm, programme typé, informations pratiques). */
@@ -785,6 +787,9 @@ export function EventForm(props: EventFormProps) {
     const [leaving, setLeaving] = useState(false);
     /** Finition 2b (A, E-26) : prix minimum d'un billet payant, lu par le serveur (null : pas encore lu, ou illisible). */
     const [minPaidPrice, setMinPaidPrice] = useState<number | null>(null);
+    /** Lot « Catégories » : types proposés (GET /api/partner/event-categories) ; null : pas encore lus. */
+    const [typeOptions, setTypeOptions] = useState<CategoryOption[] | null>(null);
+    const [typeOptionsFailed, setTypeOptionsFailed] = useState(false);
     /** Finition 2b (B) : portes et zones de la création (null : une seule entrée). */
     const [zones, setZones] = useState<ZoneDraft[] | null>(null);
     const zoneSeq = useRef(0);
@@ -892,6 +897,29 @@ export function EventForm(props: EventFormProps) {
             cancelled = true;
         };
     }, []);
+
+    // Lot « Catégories » : types visibles, lus à chaque ouverture (jamais en cache : un type ajouté par le super-administrateur
+    // est proposé aussitôt) ; en édition, le type actuel de l'événement reste proposé même masqué depuis
+    const savedType = load.state === 'ready' && isCategoryValue(load.event.category) ? load.event.category : '';
+    const typesWanted = load.state === 'ready';
+    const loadTypes = useCallback(async () => {
+        setTypeOptionsFailed(false);
+        try {
+            const res = await fetch(`/api/partner/event-categories${savedType ? `?actuelle=${savedType}` : ''}`, { cache: 'no-store' });
+            const body = (await res.json().catch(() => null)) as { categories?: CategoryOption[] } | null;
+            if (!res.ok || !Array.isArray(body?.categories)) throw new Error(`HTTP ${res.status}`);
+            const options = body.categories;
+            setTypeOptions(options);
+            // Brouillon gardé dans le navigateur avec un type retiré depuis : à choisir de nouveau
+            setValues((v) => (v.category !== '' && !options.some((o) => o.id === v.category) ? { ...v, category: '' } : v));
+        } catch (err) {
+            console.error('[EventForm] types d’événement illisibles', err);
+            setTypeOptionsFailed(true);
+        }
+    }, [savedType]);
+    useEffect(() => {
+        if (typesWanted) void loadTypes();
+    }, [typesWanted, loadTypes]);
 
     /** Finition 2b (A, E-26) : prix payants sous le minimum, rangés sous la bonne catégorie (création). */
     const belowMinimumErrors = (): ErrorMap => {
@@ -1436,7 +1464,7 @@ export function EventForm(props: EventFormProps) {
         : [];
     const reviewData: ReviewData = {
         title: values.title,
-        typeLabel: EVENT_CATEGORIES.find((c) => c.id === values.category)?.label ?? '',
+        typeLabel: typeOptions?.find((c) => c.id === values.category)?.label ?? '',
         start: values.start_date ? formatEventDateTime(values.start_date, values.start_time) : '',
         end: values.end_time
             ? formatEventDateTime(values.end_date || values.start_date, values.end_time)
@@ -1632,6 +1660,9 @@ export function EventForm(props: EventFormProps) {
                         />
 
                         <CategoryRadios
+                            options={typeOptions}
+                            failed={typeOptionsFailed}
+                            onRetry={() => void loadTypes()}
                             value={values.category}
                             onChange={(c) => set('category', c)}
                             locked={salesStarted}
@@ -2044,19 +2075,24 @@ export function EventForm(props: EventFormProps) {
 
 // ── Catégorie d'événement (groupe de boutons radio, flèches du clavier) ─────
 
-function CategoryRadios({ value, onChange, locked, error }: {
-    value: EventCategoryValue | '';
-    onChange: (value: EventCategoryValue) => void;
+function CategoryRadios({ options, failed, onRetry, value, onChange, locked, error }: {
+    /** null : liste pas encore lue (places réservées). */
+    options: CategoryOption[] | null;
+    failed: boolean;
+    onRetry: () => void;
+    value: string;
+    onChange: (value: string) => void;
     locked: boolean;
     error?: string;
 }) {
     const refs = useRef<Array<HTMLButtonElement | null>>([]);
-    const selected = EVENT_CATEGORIES.findIndex((c) => c.id === value);
+    const list = options ?? [];
+    const selected = list.findIndex((c) => c.id === value);
     const errorId = 'ev-category-erreur';
     const hintId = 'ev-category-aide';
 
     const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
-        const n = EVENT_CATEGORIES.length;
+        const n = list.length;
         let next = -1;
         if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (index + 1) % n;
         else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (index - 1 + n) % n;
@@ -2064,7 +2100,7 @@ function CategoryRadios({ value, onChange, locked, error }: {
         else if (e.key === 'End') next = n - 1;
         if (next < 0) return;
         e.preventDefault();
-        onChange(EVENT_CATEGORIES[next].id);
+        onChange(list[next].id);
         refs.current[next]?.focus();
     };
 
@@ -2085,7 +2121,8 @@ function CategoryRadios({ value, onChange, locked, error }: {
                 aria-required
                 className="grid grid-cols-1 gap-2 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-2 lg:grid-cols-4"
             >
-                {EVENT_CATEGORIES.map((c, i) => {
+                {options === null && !failed && [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-11 rounded-xl" />)}
+                {list.map((c, i) => {
                     const checked = c.id === value;
                     return (
                         <button
@@ -2111,6 +2148,12 @@ function CategoryRadios({ value, onChange, locked, error }: {
                     );
                 })}
             </div>
+            {options === null && failed && (
+                <div role="alert" className="flex flex-wrap items-center gap-3">
+                    <p className="text-sm text-foreground">Les types d’événement n’ont pas pu être chargés.</p>
+                    <Button type="button" variant="secondary" size="sm" onClick={onRetry}>Réessayer</Button>
+                </div>
+            )}
             {locked && (
                 <p id={hintId} className="flex items-start gap-1.5 text-sm text-muted-foreground">
                     <Lock size={16} className="mt-0.5 flex-shrink-0" aria-hidden="true" />

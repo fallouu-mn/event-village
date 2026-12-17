@@ -1994,6 +1994,15 @@ export const SCREENS: readonly Screen[] = [
             await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
         },
     },
+    // Lot « Catégories » : catégories d'événement, vrais ronds de l'accueil, dans l'ordre (super-administrateur)
+    {
+        id: 'admin-categories', titre: 'Administration — catégories d’événement (super-administrateur)', role: 'fumee-superadmin', needsIds: false,
+        path: () => '/admin/categories',
+        ready: async ({ page }) => {
+            await expect(page.getByRole('button', { name: /^modifier concerts & musique\b/i })).toBeVisible({ timeout: 30_000 });
+            await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
+        },
+    },
     {
         id: 'admin-securite', titre: 'Administration — « Sécurité du compte » du super-administrateur : codes de secours restants, son numéro',
         role: 'fumee-superadmin', needsIds: false, path: () => '/admin/securite',

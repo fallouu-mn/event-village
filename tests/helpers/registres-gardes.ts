@@ -136,11 +136,26 @@ export const REDEFINITIONS_ARGENT: readonly RedefinitionArgent[] = [
         raison: 'recopie par ajouts seuls : les erreurs applicatives de plus de trente jours sont retirées avant l’étape des paiements anciens, inchangée ; aucune écriture d’argent nouvelle, la purge des paiements de plus de dix ans reste celle du lot Légal B',
         rapport: R_LPROD,
     },
+    // ── Lot « Catégories gérées par le super-administrateur » ──
+    {
+        fichier: '20270303000002_lcat_evenements.sql',
+        fonction: 'public.event_update',
+        raison: 'contrôle de la catégorie lu dans event_categories (existe et visible quand elle change) ; l’écriture du grand livre de cette fonction est recopiée telle quelle',
+        rapport: 'docs/admin-categories-rapport.md',
+    },
 ];
 
 export const ALTER_FUNCTIONS: readonly AlterDeclare[] = [];
 
 export const TABLES_CLASSEES: readonly TableClassee[] = [
+    // ── Lot « Catégories gérées par le super-administrateur » ──
+    {
+        fichier: '20270303000001_lcat_categories.sql',
+        table: 'public.event_categories',
+        argent: false,
+        raison: 'catégories d’événement (nom, ordre, visible, photo, icône, couleur) ; aucun montant, RLS active, fermée à anon et authenticated',
+        rapport: 'docs/admin-categories-rapport.md',
+    },
     // ── Lot « Finitions » ──
     {
         fichier: '20270224000001_lfin_avis_schema.sql',

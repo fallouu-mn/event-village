@@ -290,6 +290,8 @@ const EXCEPTIONS_E = new Map<string, string>([
         "garde interne d’une fonction appelée par le serveur seul : l’erreur est journalisée et la route répond par sa propre phrase, jamais ce texte"],
     ["20261119000005_f2b_zones_creation.sql|EVENT_ZONES_REFUSED",
         "signal interne attrapé dans la même fonction (annulation du bloc), jamais renvoyé : la réponse porte sa phrase française"],
+    ["20270303000002_lcat_evenements.sql|EVENT_ZONES_REFUSED",
+        "recopie de la ligne du dessus (lot « Catégories ») : signal interne attrapé dans la même fonction, jamais renvoyé"],
     ["20261119000007_f2b_apercu_avis.sql|EVENT_UPDATE_PREVIEW",
         "signal interne attrapé dans la même fonction (annulation du bloc), jamais renvoyé : la réponse porte sa phrase française"],
     ["20261120000007_f3d_cv_revocation.sql|revoke_user_sessions : p_user_id requis",

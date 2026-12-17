@@ -44,7 +44,9 @@ const webp = async () => sharp({ create: { width: 48, height: 30, channels: 3, b
 const READ = ['events.image_url', 'events.gallery_urls', 'public_event_state.image_url', 'halls.images', 'products.images', 'partners.logo_url',
     'partners.cover_url', 'partners.id_card_url', 'partners.business_doc_url', 'users.avatar_url', 'venues.photos',
     // Lot 13e (ajout signalé au rapport) : photos des pages publiques (migration 20270215000004)
-    'partner_media.image_url'];
+    'partner_media.image_url',
+    // Lot « Catégories » (ajout signalé au rapport) : photos des catégories d'événement (migration 20270303000002)
+    'event_categories.photo_url'];
 const SET_ASIDE: Readonly<Record<string, string>> = {
     // Lot 13e (ajout signalé au rapport) : liens de vidéos externes seulement (YouTube, TikTok, Instagram, Facebook),
     // contrôlés par l'hôte à l'ajout ; jamais une adresse du stockage

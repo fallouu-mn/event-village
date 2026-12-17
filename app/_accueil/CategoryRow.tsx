@@ -1,7 +1,7 @@
 import { getImageProps } from 'next/image';
 import Link from 'next/link';
-import { Music, PartyPopper, Star, Ticket, Utensils, type LucideIcon } from 'lucide-react';
-import { homeCategories, type CategoryIcon } from '@/lib/events/home-categories';
+import { categoryIcon } from '@/components/events/category-icons';
+import { homeCategories } from '@/lib/events/home-categories';
 import type { HomeCategorySection } from '@/lib/events/catalog-home';
 import type { CatalogEventDto } from '@/lib/events/catalog.server';
 import { POSTER_FADE_ATTR } from '@/lib/ui/poster-fade';
@@ -12,15 +12,8 @@ import { POSTER_FADE_ATTR } from '@/lib/ui/poster-fade';
  * Sous la photo, le rond a toujours sa couleur et son icône au centre : sans photo, pendant le chargement ou si elle ne se
  * charge pas, le rond n'est jamais vide (la photo et son voile arrivent en fondu par-dessus).
  * La liste vient d'une seule fonction (lib/events/home-categories.ts). Composant serveur, aucun JavaScript.
+ * Même balisage et mêmes classes dans l'aperçu du super-administrateur (app/admin/categories/CategoryPreview.tsx).
  */
-const ICONS: Readonly<Record<CategoryIcon, LucideIcon>> = {
-  musique: Music,
-  festival: Star,
-  repas: Utensils,
-  reception: PartyPopper,
-  autre: Ticket,
-};
-
 export function CategoryRow({ categories }: { categories: HomeCategorySection<CatalogEventDto>[] }) {
   const list = homeCategories(categories);
   if (list.length === 0) return null;
@@ -29,9 +22,9 @@ export function CategoryRow({ categories }: { categories: HomeCategorySection<Ca
       <h2 id="categories-titre" className="ev-titre">Catégories</h2>
       <ul className="ev-ronds no-scrollbar">
         {list.map((c) => {
-          const Icon = ICONS[c.icon];
+          const Icon = categoryIcon(c.icon);
           const photo = c.photo
-            ? getImageProps({ src: c.photo, alt: '', width: 128, height: 128, style: { objectPosition: c.cadrage, transformOrigin: c.cadrage, transform: `scale(${c.zoom})` }, className: 'ev-rond-photo' }).props
+            ? getImageProps({ src: c.photo, alt: '', width: 128, height: 128, style: { objectPosition: '50% 50%', transformOrigin: '50% 50%', transform: 'scale(1)' }, className: 'ev-rond-photo' }).props
             : null;
           return (
             <li key={c.id}>
