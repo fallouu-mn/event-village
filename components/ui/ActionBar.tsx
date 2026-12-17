@@ -68,11 +68,12 @@ export function ActionBar({ children, label = 'Actions', form = false, className
 /**
  * Lot « Pouce », côté client (décision 5) — bouton d'un formulaire dans la page : barre fixe au-dessus du clavier sous 1 024 px,
  * à sa place dans le formulaire au-delà. `fixed` à false (rien à enregistrer) : il reste dans la page, et la barre du bas de
- * l'application aussi. `keepPlace` : barre qui paraît en cours de saisie, le bouton garde sa place dans la page et rien ne saute.
+ * l'application aussi. `keepPlace` : barre qui paraît en cours de saisie, le bouton garde sa place dans la page et rien ne
+ * saute ; sur ordinateur, il reste au bas de la fenêtre tant que le formulaire se lit.
  */
 export function FormBar({ children, fixed = true, keepPlace = false }: { children: React.ReactNode; fixed?: boolean; keepPlace?: boolean }) {
   return (
-    <div className={keepPlace ? 'min-h-14' : undefined}>
+    <div className={keepPlace ? 'min-h-14 lg:sticky lg:bottom-0 lg:z-10 lg:bg-card lg:py-2' : undefined}>
       <div
         data-ev-barre={fixed ? '' : undefined}
         className={cn(

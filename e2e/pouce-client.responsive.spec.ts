@@ -77,7 +77,8 @@ for (const theme of THEMES) {
             await servicesLock.enter('autres');
             for (const size of SIZES) {
                 await page.setViewportSize(size);
-                await page.goto('/tickets');
+                // « À venir » demandé : sans onglet dans l'adresse, la page passe sur « Reçus » quand un billet attend d'être accepté
+                await page.goto('/tickets?tab=a-venir');
                 const card = page.getByRole('article', { name: /^Billet pour / }).first();
                 const transfer = card.getByRole('button', { name: /^transférer$/i });
                 await expect(transfer).toBeVisible({ timeout: 30_000 });
@@ -107,7 +108,7 @@ for (const theme of THEMES) {
                 await expect(page.getByRole('article', { name: /^Billet pour / }).first()).toBeVisible();
                 await shot(page, 'billets-passes', size.width, theme.key);
             }
-            // Aucun billet hors des deux onglets : le nombre écrit sur les onglets est celui de tous les billets
+            // L'ancienne adresse « Tous », dans des messages déjà envoyés, ouvre « À venir »
             await page.goto('/tickets?tab=tous');
             await expect(page.getByRole('tab', { name: /^à venir/i }), 'ancienne adresse « Tous »').toHaveAttribute('aria-selected', 'true');
         });
