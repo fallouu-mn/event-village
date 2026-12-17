@@ -180,14 +180,14 @@ export function EntriesTab({ eventId, signal }: { eventId: string; signal: numbe
                 />
             </PilotageSection>
 
-            <PilotageSection title="Incidents techniques" description="Coupures réseau, délais dépassés ou erreurs du serveur rencontrés par les scanners (sans effet sur les billets).">
+            <PilotageSection title="Scans sans réponse" description="Coupures ou lenteurs du réseau rencontrées par les scanners, sans effet sur les billets.">
                 <DataList
                     items={data.incidents}
                     columns={INCIDENT_COLUMNS}
                     getKey={(i) => `${i.scanner_id}-${i.kind}`}
-                    caption="Incidents techniques par contrôleur"
+                    caption="Scans sans réponse, par contrôleur"
                     cardTitle={(i) => INCIDENT_COLUMNS[0].render(i)}
-                    empty={<p className="rounded-2xl border border-dashed border-border bg-card p-4 text-sm text-muted-foreground">Aucun incident technique.</p>}
+                    empty={<p className="rounded-2xl border border-dashed border-border bg-card p-4 text-sm text-muted-foreground">Aucun scan sans réponse.</p>}
                 />
             </PilotageSection>
         </div>

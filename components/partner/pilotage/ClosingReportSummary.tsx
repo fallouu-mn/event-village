@@ -28,7 +28,7 @@ export function ClosingReportSummary({ closing }: { closing: PilotageClosing }) 
                 <KpiCard
                     label="Disponibilité des fonds"
                     value={<KpiValue>{fundsFrom ? formatDateTime(fundsFrom) : 'Aucune vente en ligne'}</KpiValue>}
-                    hint={fundsFrom && fundsTo && fundsTo !== fundsFrom ? `jusqu’au ${formatDateTime(fundsTo)} pour les dernières ventes` : 'Selon le délai de versement de la plateforme'}
+                    hint={fundsFrom && fundsTo && fundsTo !== fundsFrom ? `jusqu’au ${formatDateTime(fundsTo)} pour les dernières ventes` : 'Selon le délai de versement d’Event Village'}
                     tone="info"
                     icon={<CalendarClock size={18} />}
                 />

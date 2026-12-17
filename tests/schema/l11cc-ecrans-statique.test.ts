@@ -202,10 +202,12 @@ describe('5. Migration 20261215000001 (lecture des écrans)', () => {
 });
 
 describe('6. Pilotage, éditeur, porte', () => {
-    test('pilotage : « tables » ajouté en dernier, ordre existant inchangé', () => {
+    test('pilotage : « Tables » est une rubrique de « Ventes », montrée seulement si l’événement vend des tables', () => {
         const page = read('app/partner/events/[id]/page.tsx');
+        // Lot « Pouce » (modification signalée au rapport) : cinq onglets au lieu de neuf ; les adresses ?tab= ne changent pas
         assert.match(page, /const TAB_IDS = \['apercu', 'infos', 'ventes', 'invitations', 'entrees', 'equipe', 'caisse', 'cloture', 'tables'\] as const;/);
-        assert.match(page, /tabs=\{showTables \? \[\.\.\.TABS, TABLES_TAB\] : TABS\}/);
+        assert.match(page, /\{ id: 'ventes', label: 'Ventes', rubriques: \[\{ id: 'ventes', label: 'Billets' \}, \{ id: 'tables', label: 'Tables' \}\] \}/);
+        assert.match(page, /group\.rubriques\.filter\(\(r\) => r\.id !== 'tables' \|\| showTables \|\| activeTab === 'tables'\)/);
     });
 
     test('éditeur : les types de tables (kind TABLE) ne sont jamais des catégories de billets', () => {

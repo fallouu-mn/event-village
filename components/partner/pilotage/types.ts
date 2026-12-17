@@ -316,14 +316,14 @@ export function shiftStatusLabel(value: string | null | undefined): string {
 /** Libellés des incidents techniques du scan (scan_incidents.kind, contrat C8). */
 const INCIDENT_LABELS: Record<string, string> = {
     RATE_LIMITED: 'Trop de scans rapprochés',
-    SERVER_ERROR: 'Erreur du serveur',
-    GUARD_UNAVAILABLE: 'Contrôle anti-abus indisponible',
-    NETWORK: 'Coupure réseau',
-    TIMEOUT: 'Délai de réponse dépassé',
+    SERVER_ERROR: 'Pas de réponse d’Event Village',
+    GUARD_UNAVAILABLE: 'Vérification momentanément impossible',
+    NETWORK: 'Coupure du réseau',
+    TIMEOUT: 'Réponse trop lente',
 };
 
 export function incidentLabel(kind: string | null | undefined): string {
-    return (kind && INCIDENT_LABELS[kind]) || 'Autre incident';
+    return (kind && INCIDENT_LABELS[kind]) || 'Autre cause';
 }
 
 /**

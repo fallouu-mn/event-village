@@ -50,7 +50,8 @@ describe('T1. Porte et plage du contrôle', () => {
         const at = page.indexOf('Liste des tables');
         assert.ok(at > 0);
         const before = page.slice(Math.max(0, at - 400), at);
-        assert.match(before, /\{selected\.tables_sold > 0 && selected\.scan\?\.open === true && \(/);
+        // Lot « Pouce » (modification signalée au rapport) : même condition, le lien est une ligne de « Plus »
+        assert.match(before, /selected\.tables_sold > 0 && selected\.scan\?\.open === true && \(\{/);
     });
 });
 

@@ -93,7 +93,7 @@ function SalesFigures({ sales }: { sales: ServerData<PilotageSales> }) {
                 />
             </PilotageSection>
 
-            <PilotageSection title="Par origine" description="Billets valables ou déjà utilisés, comptés par le serveur : vendus en ligne, gratuits pris en ligne, vendus au guichet et invitations.">
+            <PilotageSection title="Par origine" description="Billets valables ou déjà utilisés : vendus en ligne, gratuits pris en ligne, vendus au guichet et invitations.">
                 {byChannel === null ? (
                     <p className="rounded-2xl border border-dashed border-border bg-card p-4 text-sm text-muted-foreground">Répartition par origine indisponible pour le moment.</p>
                 ) : (
