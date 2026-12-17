@@ -2328,9 +2328,8 @@ export const SCREENS: readonly Screen[] = [
         path: (i) => `/events/${ids(i).events.ceSoir.id}`,
         actions: async ({ page }) => {
             await page.getByRole('button', { name: /^ajouter un billet standard/i }).click();
-            // Bouton du panneau de billetterie (« Acheter 1 billet (…) ») : à 390 px la barre d'achat fixe du bas
-            // (lg:hidden) porte aussi « Acheter (…) », même action ; /^acheter/ visait les deux (run 77, mode strict).
-            await page.getByRole('button', { name: /^acheter \d+ billets? \(/i }).click();
+            // Lot « Pouce », côté client (décision 6, modification signalée) : un seul « Acheter » à l'écran, « Acheter (1) » dans la barre du téléphone
+            await page.getByRole('button', { name: /^acheter/i }).click();
             await expect(page.getByRole('dialog').or(page.getByRole('alertdialog'))).toBeVisible();
             // Design 1b (point 7) : opérateur choisi (grand bouton Wave sélectionné)
             // Bouton radio visuellement masqué : on touche son étiquette, comme une personne
@@ -2345,7 +2344,7 @@ export const SCREENS: readonly Screen[] = [
         initStorage: { 'event-village:appareil:paiement': JSON.stringify({ operator: 'ORANGE_MONEY', phone: '781234567' }) },
         actions: async ({ page }) => {
             await page.getByRole('button', { name: /^ajouter un billet standard/i }).click();
-            await page.getByRole('button', { name: /^acheter \d+ billets? \(/i }).click();
+            await page.getByRole('button', { name: /^acheter/i }).click();
             await expect(page.getByRole('dialog').or(page.getByRole('alertdialog'))).toBeVisible();
             await expect(page.getByRole('radio', { name: /^orange money/i }).first()).toBeChecked();
             await expect(page.getByText(/dernier paiement sur ce téléphone/i)).toBeVisible();

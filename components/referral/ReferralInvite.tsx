@@ -181,19 +181,19 @@ function Simulator({ simulation }: { simulation: NonNullable<ReferralInviteData[
         <h3 className="text-base font-bold text-foreground-strong">Combien rapporte un prestataire ?</h3>
       </div>
       <div role="group" aria-label="Choisir un exemple" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        {examples.map((e) => (
+        {examples.map((choice) => (
           <button
-            key={e.name}
+            key={choice.name}
             type="button"
-            aria-pressed={e === example}
-            onClick={() => setName(e.name)}
+            aria-pressed={choice === example}
+            onClick={() => setName(choice.name)}
             className={cn(
               'ev-press min-h-14 rounded-xl border px-3 py-2 text-left transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              e === example ? 'border-primary bg-primary-soft text-primary-text' : 'border-border bg-card text-foreground-strong hover:bg-muted',
+              choice === example ? 'border-primary bg-primary-soft text-primary-text' : 'border-border bg-card text-foreground-strong hover:bg-muted',
             )}
           >
-            <span className="block text-base font-semibold">{e.name}</span>
-            <span className="block text-sm tabular-nums text-muted-foreground">{e.count.toLocaleString('fr-FR')} billets à {formatFcfa(e.unitPrice)}</span>
+            <span className="block text-base font-semibold">{choice.name}</span>
+            <span className="block text-sm tabular-nums text-muted-foreground">{choice.count.toLocaleString('fr-FR')} billets à {formatFcfa(choice.unitPrice)}</span>
           </button>
         ))}
       </div>
