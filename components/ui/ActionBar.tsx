@@ -73,7 +73,7 @@ export function ActionBar({ children, label = 'Actions', form = false, className
  */
 export function FormBar({ children, fixed = true, keepPlace = false }: { children: React.ReactNode; fixed?: boolean; keepPlace?: boolean }) {
   return (
-    <div className={keepPlace ? 'min-h-14 lg:sticky lg:bottom-0 lg:z-10 lg:bg-card lg:py-2' : undefined}>
+    <div className={keepPlace ? 'min-h-14 lg:sticky lg:bottom-0 lg:z-10 lg:border-t lg:border-border lg:bg-card lg:py-2' : undefined}>
       <div
         data-ev-barre={fixed ? '' : undefined}
         className={cn(

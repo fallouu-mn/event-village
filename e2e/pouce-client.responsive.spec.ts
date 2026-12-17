@@ -287,6 +287,10 @@ for (const theme of THEMES) {
                 const before = await first.inputValue();
                 await first.fill(`${before} Essai`);
                 await expect(save).toBeInViewport({ ratio: 1 });
+                await settle(page);
+                const [field, action] = [await first.boundingBox(), await save.boundingBox()];
+                expect((field?.y ?? 9_999) + (field?.height ?? 0), 'le champ modifié reste au-dessus du bouton').toBeLessThanOrEqual(action?.y ?? 0);
+                expect(field?.y ?? 0, 'le champ modifié reste à l’écran').toBeGreaterThanOrEqual(60);
                 if (size === PHONE) {
                     const bar = page.locator('[data-ev-barre]');
                     await expectBar(page, bar, 'enregistrer le profil');
