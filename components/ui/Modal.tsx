@@ -6,6 +6,10 @@ import { X } from 'lucide-react';
 import { cn } from './cn';
 import { IconButton } from './IconButton';
 import { leaveSoftly } from '@/lib/ui/depart';
+import { followKeyboard } from '@/lib/ui/clavier';
+
+/** Lot « Pouce », côté client : la fenêtre et son pied se posent au-dessus du clavier du téléphone (lib/ui/clavier.ts). */
+const ABOVE_KEYBOARD: React.CSSProperties = { bottom: 'var(--ev-clavier, 0px)' };
 
 export interface ModalProps {
   /**
@@ -206,6 +210,8 @@ export const Modal: React.FC<ModalProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, isClient, uid, requestClose]);
 
+  useEffect(() => (isOpen && isClient ? followKeyboard() : undefined), [isOpen, isClient]);
+
   // Lot « Mouvement et retours » : la fenêtre descend et s'efface au lieu de disparaître (copie inerte, lib/ui/depart.ts)
   const scrolled = useRef(0);
   useLayoutEffect(() => {
@@ -218,7 +224,7 @@ export const Modal: React.FC<ModalProps> = ({
   if (!isOpen || !isClient) return null;
 
   return createPortal(
-    <div className={cn('fixed inset-0 z-50 flex items-end justify-center', !fullScreen && 'sm:items-center sm:p-4 md:p-6')}>
+    <div className={cn('fixed inset-0 z-50 flex items-end justify-center', !fullScreen && 'sm:items-center sm:p-4 md:p-6')} style={ABOVE_KEYBOARD}>
       <div
         className={cn('absolute inset-0 ev-voile-entre', anchor ? 'bg-scrim/40' : 'bg-scrim/60 backdrop-blur-sm')}
         aria-hidden="true"
@@ -236,7 +242,7 @@ export const Modal: React.FC<ModalProps> = ({
         tabIndex={-1}
         style={anchor ?? undefined}
         className={cn(
-          'relative z-10 flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-border bg-popover text-left text-foreground-strong shadow-2xl focus:outline-none sm:max-h-[85dvh] sm:rounded-3xl',
+          'relative z-10 flex max-h-[calc(90dvh-var(--ev-clavier,0px))] w-full flex-col overflow-hidden rounded-t-3xl border border-border bg-popover text-left text-foreground-strong shadow-2xl focus:outline-none sm:max-h-[calc(85dvh-var(--ev-clavier,0px))] sm:rounded-3xl',
           'animate-in fade-in zoom-in-95',
           sheetOnMobile && 'ev-sheet-mobile',
           fullScreen ? 'h-[100dvh] max-h-none rounded-none border-0 sm:max-h-none sm:rounded-none' : MAX_WIDTH[maxWidth],
