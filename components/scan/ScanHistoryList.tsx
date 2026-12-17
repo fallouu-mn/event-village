@@ -34,12 +34,12 @@ export interface ScanHistoryListProps {
 }
 
 function dotClass(result: string): string {
-    if (!isScanResult(result)) return 'bg-fg-muted';
+    if (!isScanResult(result)) return 'bg-muted-foreground';
     switch (scanCategoryOf(result)) {
         case 'accepte':
             return 'bg-success';
         case 'technique':
-            return 'bg-fg-muted';
+            return 'bg-muted-foreground';
         case 'hors_fenetre':
         case 'oriente':
             return 'bg-warning';
@@ -56,7 +56,7 @@ export function ScanHistoryList({ recent, myEntries, myRefusals, refusalsByResul
         : `Vous : ${formatInteger(myEntries)} entrée${myEntries > 1 ? 's' : ''}, ${formatInteger(myRefusals)} refus`;
 
     return (
-        <section className="flex flex-col gap-2 rounded-2xl border border-border bg-surface">
+        <section className="flex flex-col gap-2 rounded-2xl border border-border bg-card">
             <button
                 type="button"
                 aria-expanded={open}
@@ -64,42 +64,42 @@ export function ScanHistoryList({ recent, myEntries, myRefusals, refusalsByResul
                 onClick={() => setOpen((v) => !v)}
                 className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-                <History size={18} aria-hidden="true" className="flex-shrink-0 text-fg-muted" />
+                <History size={18} aria-hidden="true" className="flex-shrink-0 text-muted-foreground" />
                 <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-base font-semibold text-fg">Derniers scans</span>
-                    <span className="text-sm text-fg-muted">{summary}</span>
+                    <span className="text-base font-semibold text-foreground-strong">Derniers scans</span>
+                    <span className="text-sm text-muted-foreground">{summary}</span>
                 </span>
-                <ChevronDown size={18} aria-hidden="true" className={cn('flex-shrink-0 text-fg-muted transition-transform duration-200', open && 'rotate-180')} />
+                <ChevronDown size={18} aria-hidden="true" className={cn('flex-shrink-0 text-muted-foreground transition-transform duration-200', open && 'rotate-180')} />
             </button>
 
             {open && (
-                <div id={panelId} className="flex flex-col gap-3 px-4 pb-4">
-                    {error && <p role="status" className="text-sm font-medium text-danger-fg">{error}</p>}
+                <div id={panelId} className="ev-arrive flex flex-col gap-3 px-4 pb-4">
+                    {error && <p role="status" className="text-sm font-medium text-danger-text">{error}</p>}
                     {refusalsByResult.length > 0 && (
                         <ul aria-label="Vos refus par motif" className="flex flex-wrap gap-2">
                             {refusalsByResult.map((r) => (
-                                <li key={r.result} className="rounded-full border border-border bg-surface-sunken px-3 py-1 text-sm text-fg">
+                                <li key={r.result} className="rounded-full border border-border bg-background px-3 py-1 text-sm text-foreground-strong">
                                     {r.label} : <span className="font-semibold tabular-nums">{formatInteger(r.count)}</span>
                                 </li>
                             ))}
                         </ul>
                     )}
                     {loading && recent.length === 0 ? (
-                        <p className="text-sm text-fg-muted">Lecture de l’historique…</p>
+                        <p className="text-sm text-muted-foreground">Lecture de l’historique…</p>
                     ) : recent.length === 0 ? (
-                        <p className="text-sm text-fg-muted">Aucun scan pour le moment sur cet événement.</p>
+                        <p className="text-sm text-muted-foreground">Aucun scan pour le moment sur cet événement.</p>
                     ) : (
                         <ul className="flex flex-col gap-1.5">
                             {recent.map((s) => (
-                                <li key={s.scan_id} className="flex items-center gap-3 rounded-xl border border-border bg-surface-sunken px-3 py-2">
+                                <li key={s.scan_id} className="flex items-center gap-3 rounded-xl border border-border bg-background px-3 py-2">
                                     <span aria-hidden="true" className={cn('h-2.5 w-2.5 flex-shrink-0 rounded-full', dotClass(s.result))} />
                                     <span className="flex min-w-0 flex-1 flex-col">
-                                        <span className="truncate text-sm font-semibold text-fg">{s.label}</span>
-                                        <span className="truncate text-sm text-fg-muted tabular-nums">
+                                        <span className="truncate text-sm font-semibold text-foreground-strong">{s.label}</span>
+                                        <span className="truncate text-sm text-muted-foreground tabular-nums">
                                             {[s.ticket_number, s.category, scanMethodLabel(s.method)].filter(Boolean).join(' · ')}
                                         </span>
                                     </span>
-                                    <time dateTime={s.at} className="flex-shrink-0 text-sm text-fg-muted tabular-nums">{formatTime(s.at)}</time>
+                                    <time dateTime={s.at} className="flex-shrink-0 text-sm text-muted-foreground tabular-nums">{formatTime(s.at)}</time>
                                 </li>
                             ))}
                         </ul>

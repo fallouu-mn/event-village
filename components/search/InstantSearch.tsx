@@ -5,14 +5,15 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Building2, Clock, Search, Store, Utensils, X, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { CardImage } from '@/components/ui/CardImage';
 import { IconButton } from '@/components/ui/IconButton';
 import { Modal } from '@/components/ui/Modal';
-import { cn } from '@/components/ui/cn';
 import { addRecentSearch, clearRecentSearches, readRecentSearches, removeRecentSearch } from '@/lib/device/device-prefs';
 import { EVENT_CATEGORIES } from '@/lib/constants/event-categories';
 import { exploreHref } from '@/lib/events/catalog-filters';
 import { INSTANT_SEARCH_MIN, type InstantGroupedResult, type InstantResult, type InstantSearchResponse } from '@/lib/events/instant-search';
+import { ListMotion } from '@/components/ui/ListMotion';
 
 /** Attente après la dernière frappe avant de demander les résultats au serveur. */
 const DEBOUNCE_MS = 250;
@@ -45,6 +46,7 @@ export function InstantSearch({ initialQuery = '', onClose }: { initialQuery?: s
   const [query, setQuery] = useState(initialQuery);
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [recent, setRecent] = useState<string[]>([]);
+  const [attempt, setAttempt] = useState(0);
   const cache = useRef(new Map<string, InstantSearchResponse>());
 
   useEffect(() => setRecent(readRecentSearches()), []);
@@ -79,7 +81,7 @@ export function InstantSearch({ initialQuery = '', onClose }: { initialQuery?: s
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [query, attempt]);
 
   const remember = (q: string): void => {
     if (q.trim().length >= INSTANT_SEARCH_MIN) setRecent(addRecentSearch(q));
@@ -192,7 +194,7 @@ export function InstantSearch({ initialQuery = '', onClose }: { initialQuery?: s
                     Effacer
                   </Button>
                 </div>
-                <ul className="space-y-1">
+                <ListMotion className="space-y-1">
                   {recent.map((r) => (
                     <li key={r} className="flex items-center gap-1">
                       <button
@@ -208,7 +210,7 @@ export function InstantSearch({ initialQuery = '', onClose }: { initialQuery?: s
                       </IconButton>
                     </li>
                   ))}
-                </ul>
+                </ListMotion>
               </section>
             ) : (
               <p className="text-center text-sm text-muted-foreground">Tapez au moins deux lettres : un artiste, un lieu, une ville…</p>
@@ -231,7 +233,23 @@ export function InstantSearch({ initialQuery = '', onClose }: { initialQuery?: s
             </section>
           </div>
         ) : state.kind === 'error' ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">La recherche est momentanément indisponible. Vérifiez votre connexion, puis réessayez.</p>
+          <div className="flex flex-col items-center gap-3 py-6 text-center">
+            <p className="text-sm text-muted-foreground">La recherche est momentanément indisponible. Vérifiez votre connexion, puis réessayez.</p>
+            <Button variant="secondary" size="sm" onClick={() => setAttempt((n) => n + 1)}>Réessayer</Button>
+          </div>
+        ) : state.kind === 'loading' ? (
+          // Même forme que les résultats : petite affiche, titre, date
+          <div aria-hidden="true" className="space-y-1">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="flex items-center gap-3 p-2">
+                <Skeleton className="aspect-[4/5] w-12 flex-shrink-0 rounded-lg" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Skeleton className="h-4 w-3/4 rounded-md" />
+                  <Skeleton className="h-4 w-1/2 rounded-md" />
+                </div>
+              </div>
+            ))}
+          </div>
         ) : state.kind === 'ready' && results.length === 0 && salles.length === 0 && restaurants.length === 0 && organisateurs.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-6 text-center">
             {/* eslint-disable-next-line @next/next/no-img-element -- symbole SVG local, servi tel quel */}
@@ -240,7 +258,7 @@ export function InstantSearch({ initialQuery = '', onClose }: { initialQuery?: s
             <Button variant="secondary" size="sm" onClick={() => seeAll('')}>Voir tous les événements</Button>
           </div>
         ) : (
-          <div aria-busy={state.kind === 'loading' || undefined} onKeyDown={onResultsKeyDown} className={cn('space-y-4 transition-opacity duration-fast', state.kind === 'loading' && 'opacity-60')}>
+          <div onKeyDown={onResultsKeyDown} className="ev-arrive space-y-4">
             {results.length > 0 && (
               <section aria-label="Événements" className="space-y-1">
                 <h3 className="px-2 text-sm font-semibold text-muted-foreground">Événements</h3>

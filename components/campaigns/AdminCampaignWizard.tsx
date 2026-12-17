@@ -8,6 +8,7 @@ import { Stepper } from '@/components/ui/Stepper';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Select, TextInput, Textarea } from '@/components/ui/Field';
+import { IconSwap } from '@/components/ui/IconSwap';
 import { FilterChip } from '@/components/ui/FilterChip';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { useToast } from '@/components/ui/Toast';
@@ -81,6 +82,8 @@ export function AdminCampaignWizard({ senders, draft, startStep = 0, onDone, onC
     const [mode, setMode] = useState<'NOW' | 'SCHEDULE'>('NOW');
     const [when, setWhen] = useState('');
     const [busy, setBusy] = useState(false);
+    /** Bouton touché : lui seul tourne (règle 1). */
+    const [drafting, setDrafting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     const senderName = visible.find((s) => s.id === senderId)?.name ?? '';
@@ -118,6 +121,7 @@ export function AdminCampaignWizard({ senders, draft, startStep = 0, onDone, onC
 
     async function saveDraft() {
         setBusy(true);
+        setDrafting(true);
         try {
             await save();
             toast.success('Brouillon enregistré. Rien n’est envoyé.');
@@ -126,6 +130,7 @@ export function AdminCampaignWizard({ senders, draft, startStep = 0, onDone, onC
             setError(errorMessage(err));
         } finally {
             setBusy(false);
+            setDrafting(false);
         }
     }
 
@@ -177,7 +182,7 @@ export function AdminCampaignWizard({ senders, draft, startStep = 0, onDone, onC
             {error && <StatusBanner tone="danger" title="Action refusée" announce="alert">{error}</StatusBanner>}
 
             {step === 0 && (
-                <div className="space-y-4">
+                <div className="ev-arrive space-y-4">
                     <Select label="Émetteur" value={senderId} onChange={(e) => setSenderId(e.target.value)}
                         options={visible.map((s) => ({ value: s.id, label: s.name }))} hint="Nom affiché en tête de chaque message." />
                     <TextInput label="Titre" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} required
@@ -209,7 +214,7 @@ export function AdminCampaignWizard({ senders, draft, startStep = 0, onDone, onC
             )}
 
             {step === 1 && (
-                <div className="space-y-4">
+                <div className="ev-arrive space-y-4">
                     <fieldset className="space-y-2">
                         <legend className="text-sm font-semibold text-foreground-strong">Public</legend>
                         <div className="flex flex-wrap gap-2">
@@ -256,7 +261,7 @@ export function AdminCampaignWizard({ senders, draft, startStep = 0, onDone, onC
             )}
 
             {step === 2 && (
-                <div className="space-y-4">
+                <div className="ev-arrive space-y-4">
                     <Reach preview={preview} error={previewError} channels={channels} />
                     {preview && channels.includes('SMS') && (
                         <StatusBanner className="tabular-nums" tone={preview.sms.over ? 'danger' : 'info'} title={`${formatInteger(preview.sms.count)} SMS, coût estimé ${formatFcfa(preview.sms.cost)}`}>
@@ -287,13 +292,13 @@ export function AdminCampaignWizard({ senders, draft, startStep = 0, onDone, onC
                     {step > 0
                         ? <Button variant="ghost" leftIcon={<ArrowLeft className="h-4 w-4" aria-hidden="true" />} onClick={() => setStep((s) => s - 1)} disabled={busy}>Retour</Button>
                         : <Button variant="ghost" onClick={onCancel} disabled={busy}>Fermer</Button>}
-                    <Button variant="secondary" leftIcon={<Save className="h-4 w-4" aria-hidden="true" />} onClick={saveDraft} isLoading={busy}>Enregistrer le brouillon</Button>
+                    <Button variant="secondary" leftIcon={<Save className="h-4 w-4" aria-hidden="true" />} onClick={saveDraft} isLoading={drafting} disabled={busy}>Enregistrer le brouillon</Button>
                 </div>
                 {step < 2
-                    ? <Button rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />} onClick={next} isLoading={busy} disabled={channels.length === 0}>Continuer</Button>
+                    ? <Button rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />} onClick={next} isLoading={busy && !drafting} disabled={busy || channels.length === 0}>Continuer</Button>
                     : (
-                        <Button leftIcon={mode === 'NOW' ? <Send className="h-4 w-4" aria-hidden="true" /> : <CalendarClock className="h-4 w-4" aria-hidden="true" />}
-                            className="tabular-nums" onClick={send} isLoading={busy} disabled={!preview || preview.people === 0 || (channels.includes('SMS') && preview.sms.over)}>
+                        <Button leftIcon={<IconSwap on={mode !== 'NOW'} off={<Send className="h-4 w-4" aria-hidden="true" />} onIcon={<CalendarClock className="h-4 w-4" aria-hidden="true" />} />}
+                            className="tabular-nums" onClick={send} isLoading={busy && !drafting} disabled={busy || !preview || preview.people === 0 || (channels.includes('SMS') && preview.sms.over)}>
                             {mode === 'NOW' ? `Envoyer à ${formatInteger(preview?.people ?? 0)} personne${(preview?.people ?? 0) > 1 ? 's' : ''}` : 'Programmer l’envoi'}
                         </Button>
                     )}

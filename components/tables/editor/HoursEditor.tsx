@@ -116,7 +116,7 @@ export function HoursEditor({ idPrefix, week, onChange, errors }: {
                                 onChange={(open) => setDay(i, { open, ranges: d.ranges.length > 0 ? d.ranges : [{ opens: '12:00', closes: '23:00' }] })}
                             />
                             {d.open && (
-                                <div className="mt-3 flex flex-col gap-3 border-t border-border pt-3">
+                                <div className="ev-arrive mt-3 flex flex-col gap-3 border-t border-border pt-3">
                                     {d.ranges.map((r, j) => {
                                         const overnight = TIME_RE.test(r.opens) && TIME_RE.test(r.closes) && r.closes < r.opens;
                                         return (

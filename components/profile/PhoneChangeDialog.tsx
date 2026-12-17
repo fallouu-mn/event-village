@@ -222,7 +222,7 @@ export function PhoneChangeDialog({ isOpen, onClose, onChanged }: PhoneChangeDia
             numéro, retraits de l'organisatrice et commissions de parrainage), annoncé avant toute validation */}
         <StatusBanner tone="warning" title={WITHDRAWAL_LOCK_NOTICE} />
         {step === 'phone' ? (
-          <form id="changement-numero" noValidate onSubmit={submitPhone}>
+          <form className="ev-arrive" id="changement-numero" noValidate onSubmit={submitPhone}>
             <TextInput
               label="Nouveau numéro de téléphone"
               type="tel"

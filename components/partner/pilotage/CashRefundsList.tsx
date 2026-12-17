@@ -15,6 +15,7 @@ import { errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { useServerData } from '@/components/partner/useServerData';
 import { formatDateTime, formatFcfa, formatInteger } from '@/lib/format';
 import { PilotageSection } from './PilotageBlocks';
+import { ListMotion } from '@/components/ui/ListMotion';
 
 /**
  * Lot 9 bis (R20, B22, contrat 4.1 et 5.4) — espèces des ventes au guichet d'un événement annulé. Event Village ne
@@ -202,7 +203,7 @@ export function CashRefundsList({ eventId, signal = 0 }: CashRefundsListProps) {
                         />
                     ) : (
                         // Une seule liste, en cartes à toute largeur (une case par vente, jamais en double dans le DOM)
-                        <ul aria-label="Ventes au guichet à rembourser en espèces" className="flex flex-col divide-y divide-border rounded-2xl border border-border bg-card">
+                        <ListMotion aria-label="Ventes au guichet à rembourser en espèces" className="flex flex-col divide-y divide-border rounded-2xl border border-border bg-card">
                             {data.items.map((r) => (
                                 <li key={r.payment_id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                                     <div className="min-w-0 space-y-1">
@@ -221,7 +222,7 @@ export function CashRefundsList({ eventId, signal = 0 }: CashRefundsListProps) {
                                     <div className="flex-shrink-0">{stateCell(r)}</div>
                                 </li>
                             ))}
-                        </ul>
+                        </ListMotion>
                     )}
                 </div>
             )}

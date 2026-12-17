@@ -63,6 +63,8 @@ import { SAMIRPAY_OPERATORS, type SamirPayOperatorName } from '@/lib/samirpay/ty
 import { OperatorLogo } from '@/components/payment/OperatorLogo';
 import { isWithdrawalPaid, withdrawalAmountLine } from '@/lib/finance/withdrawal-text';
 import { ReferralInvite, parseReferralInvite, type ReferralInviteData } from '@/components/referral/ReferralInvite';
+import { IconSwap } from '@/components/ui/IconSwap';
+import { lightVibration } from '@/lib/ui/haptics';
 
 const ACCOUNT = 'PARRAINAGE';
 
@@ -467,6 +469,7 @@ export default function WalletPage() {
     try {
       await navigator.clipboard.writeText(referral.referralLink);
       setCopied(true);
+      lightVibration();
       toast.success('Lien de parrainage copié.');
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
@@ -724,7 +727,7 @@ export default function WalletPage() {
               e.preventDefault();
               void requestCode();
             }}
-            className="space-y-4"
+            className="ev-arrive space-y-4"
           >
             <fieldset aria-describedby={errors.operator ? ids.operatorError : undefined}>
               <legend className="mb-2 text-sm font-semibold text-foreground-strong">
@@ -863,7 +866,7 @@ export default function WalletPage() {
               e.preventDefault();
               void confirmWithdrawal();
             }}
-            className="space-y-4"
+            className="ev-arrive space-y-4"
           >
             <dl className="space-y-2 rounded-2xl border border-border bg-muted p-4 text-sm">
               <div className="flex justify-between gap-3">
@@ -942,7 +945,7 @@ export default function WalletPage() {
         )}
 
         {step === 'done' && result && (
-          <div ref={resultRef} tabIndex={-1} role="status" aria-live="polite" className="space-y-4 focus:outline-none">
+          <div ref={resultRef} tabIndex={-1} role="status" aria-live="polite" className="ev-arrive space-y-4 focus:outline-none">
             <div
               className={cn(
                 'flex items-start gap-3 rounded-2xl border p-4',
@@ -1021,7 +1024,10 @@ export default function WalletPage() {
             <Button variant="secondary" size="sm" onClick={() => void loadReferral()}>Réessayer</Button>
           </div>
         ) : !referral ? (
-          <Skeleton className="h-12 rounded-xl" />
+          <div className="grid gap-3 sm:grid-cols-2" aria-busy="true">
+            <Skeleton className="h-48 rounded-2xl" />
+            <Skeleton className="h-48 rounded-2xl" />
+          </div>
         ) : referral.invite ? (
           <ReferralInvite data={referral.invite} />
         ) : (
@@ -1030,7 +1036,7 @@ export default function WalletPage() {
               <p className="flex min-h-12 w-full flex-1 select-all items-center break-all rounded-xl border border-border bg-muted px-4 py-3 text-sm text-foreground-strong">
                 {referral.referralLink}
               </p>
-              <Button variant="primary" onClick={() => void handleCopyLink()} leftIcon={copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}>
+              <Button variant="primary" onClick={() => void handleCopyLink()} data-ev-action={undefined} leftIcon={<IconSwap on={copied} off={<Copy size={16} />} onIcon={<Check size={16} />} />}>
                 {copied ? 'Lien copié' : 'Copier mon lien'}
               </Button>
             </div>

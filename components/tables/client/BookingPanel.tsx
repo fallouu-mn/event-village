@@ -17,7 +17,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CalendarClock, Calculator, Info, LayoutGrid, MapPinned, Wallet, X, Zap } from 'lucide-react';
+import { CalendarClock, Info, LayoutGrid, MapPinned, Wallet, X, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { FilterChip } from '@/components/ui/FilterChip';
 import { Textarea } from '@/components/ui/Field';
@@ -35,6 +35,7 @@ import { GuestStepper } from './GuestStepper';
 import { SlotPicker, type SlotsResult } from './SlotPicker';
 import { NOTES_MAX, clearNotes, loginHref, readChoice, readNotes, writeChoice, writeNotes } from './booking-choice';
 import { capitalize, durationText, minutesText } from './format';
+import { lightVibration } from '@/lib/ui/haptics';
 
 // Plan de salle chargé seulement si l'établissement le montre et qu'un créneau est choisi (poids de la fiche)
 // Lot 11c-b : par le chargeur unique du plan (components/tables/plan/load.ts), partagé avec le choix d'une table d'un événement
@@ -263,6 +264,8 @@ export function BookingPanel({ venue, today }: { venue: BookingVenue; today: str
                 responseDueAt: typeof r.responseDueAt === 'string' ? r.responseDueAt : null,
                 cancellation: typeof r.cancellation === 'string' ? r.cancellation : '',
             };
+            // Rien à payer : c'est fait, le téléphone le dit aussi ; sinon le grand moment reste le paiement
+            if (made.totalToPay === 0) lightVibration();
             setCreated(made);
             document.getElementById('reserver')?.scrollIntoView({ block: 'start' });
             // État exact (garde de la table, paiement possible) : relu, sans bloquer la confirmation
@@ -424,10 +427,12 @@ export function BookingPanel({ venue, today }: { venue: BookingVenue; today: str
                                 <AmountRow label="Total à payer" value={fcfaText(q.totalAmount)} strong />
                             </dl>
                         ) : (
-                            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                                <Calculator size={16} aria-hidden="true" />
-                                Calcul du montant…
-                            </p>
+                            // Même forme que le montant : acompte, frais, total ; l'annonce « Calcul du montant… » est au-dessus
+                            <div className="space-y-3 py-2" aria-hidden="true">
+                                <Skeleton className="h-5 rounded-md" />
+                                <Skeleton className="h-5 rounded-md" />
+                                <Skeleton className="h-6 rounded-md" />
+                            </div>
                         )}
                     </div>
                 ) : (

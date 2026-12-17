@@ -31,6 +31,7 @@ import { TablePayButton } from './TablePayButton';
 import { badgeVariantOf, capitalize, instantDay, instantText, reservationLine } from './format';
 import { useTableCancel } from './useTableCancel';
 import { useNow } from './useNow';
+import { IconSwap } from '@/components/ui/IconSwap';
 
 function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
     return (
@@ -111,11 +112,11 @@ export function ReservationDetail({ reservation: r, reminder }: { reservation: C
                     ref={reminderRef}
                     tabIndex={-1}
                     aria-labelledby="rappel-titre"
-                    className="space-y-4 rounded-2xl border-2 border-primary bg-primary-soft p-5 shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="ev-arrive space-y-4 rounded-2xl border-2 border-primary bg-primary-soft p-5 shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     <div className="flex items-start gap-3">
                         <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground" aria-hidden="true">
-                            {r.clientComing ? <Check size={22} strokeWidth={3} /> : <BellRing size={22} />}
+                            <IconSwap on={r.clientComing} off={<BellRing size={22} />} onIcon={<Check size={22} strokeWidth={3} />} />
                         </span>
                         <div className="min-w-0 space-y-1">
                             <h2 id="rappel-titre" className="text-xl font-extrabold leading-tight text-primary-text">

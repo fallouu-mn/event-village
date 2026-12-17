@@ -12,6 +12,7 @@ import { StatusBanner } from '@/components/ui/StatusBanner';
 import { PasswordStrengthChecklist, allPasswordCriteriaMet } from '@/components/auth/PasswordStrengthChecklist';
 import { ApiError, errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { PASSWORD_HINT } from '@/lib/auth/password-rules';
+import { IconSwap } from '@/components/ui/IconSwap';
 
 /**
  * Lot 9 quinquies (A2 : AUTH-02, T2) — page publique du lien d'activation d'un compte créé par un administrateur,
@@ -138,7 +139,7 @@ export default function ActivationPage() {
                   variant="ghost"
                   onClick={() => setShow((v) => !v)}
                 >
-                  {show ? <EyeOff size={18} /> : <Eye size={18} />}
+                  <IconSwap on={show} off={<Eye size={18} />} onIcon={<EyeOff size={18} />} />
                 </IconButton>
               </div>
               <PasswordStrengthChecklist password={password} id={passwordHelpId} />

@@ -696,7 +696,7 @@ export default function PartnerFinancePage() {
                             e.preventDefault();
                             void requestCode();
                         }}
-                        className="space-y-4"
+                        className="ev-arrive space-y-4"
                     >
                         <fieldset aria-describedby={errors.operator ? ids.operatorError : undefined}>
                             <legend className="mb-2 text-sm font-semibold text-foreground-strong">
@@ -816,7 +816,7 @@ export default function PartnerFinancePage() {
                             e.preventDefault();
                             void confirmWithdrawal();
                         }}
-                        className="space-y-4"
+                        className="ev-arrive space-y-4"
                     >
                         <dl className="space-y-2 rounded-2xl border border-border bg-muted p-4 text-sm">
                             <div className="flex justify-between gap-3">
@@ -885,7 +885,7 @@ export default function PartnerFinancePage() {
                 )}
 
                 {step === 'done' && result && (
-                    <div ref={resultRef} tabIndex={-1} className="space-y-4 focus:outline-none">
+                    <div ref={resultRef} tabIndex={-1} className="ev-arrive space-y-4 focus:outline-none">
                         <StatusBanner
                             tone={result.status === 'REJECTED' ? 'danger' : result.status === 'PAID' ? 'success' : 'warning'}
                             icon={result.status === 'REJECTED' ? <XCircle size={20} /> : result.status === 'PAID' ? <CheckCircle2 size={20} /> : <Hourglass size={20} />}

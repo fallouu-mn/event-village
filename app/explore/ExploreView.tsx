@@ -17,6 +17,7 @@ import { LinkButton } from '@/components/ui/LinkButton';
 import { Modal } from '@/components/ui/Modal';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
+import { IconSwap } from '@/components/ui/IconSwap';
 import { EVENT_CATEGORIES } from '@/lib/constants/event-categories';
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh';
 import { addRecentSearch, clearRecentSearches, readRecentSearches } from '@/lib/device/device-prefs';
@@ -473,10 +474,13 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
                   </li>
                 ))}
               </ul>
-              {hasMore && !waiting && (
+              {hasMore && (
                 <div className="flex justify-center pt-2">
+                  {/* Pendant la lecture, le bouton reste à sa place et le dit (règle 2) */}
                   <LinkButton
                     href={nextHref}
+                    aria-busy={waiting || undefined}
+                    className={waiting ? 'pointer-events-none opacity-60' : undefined}
                     variant="secondary"
                     onClick={(e) => {
                       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -484,13 +488,19 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
                       startTransition(() => router.replace(nextHref, { scroll: false }));
                     }}
                   >
-                    Voir plus d’événements
+                    {waiting ? 'Chargement…' : 'Voir plus d’événements'}
                   </LinkButton>
                 </div>
               )}
             </>
           ) : waiting ? (
-            <p className="py-10 text-center text-base text-muted-foreground">Recherche…</p>
+            <div role="status">
+              <span className="sr-only">Recherche…</span>
+              {/* Même grille que les résultats : aucun saut quand ils arrivent */}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4" aria-hidden="true">
+                {[0, 1, 2, 3].map((i) => <div key={i} className="aspect-[4/5] rounded-2xl bg-muted motion-safe:animate-pulse" />)}
+              </div>
+            </div>
           ) : events.length === 0 && !serverFiltersActive ? (
             <EmptyState illustrated
               title="Aucun événement à venir pour le moment"
@@ -519,9 +529,9 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
         type="button"
         onClick={() => chooseMode(mode === 'liste' ? 'carte' : 'liste')}
         aria-pressed={mode === 'carte'}
-        className="ev-press fixed bottom-24 right-4 z-30 inline-flex min-h-11 items-center gap-2 rounded-full bg-foreground-strong px-4 text-sm font-semibold text-background shadow-lg transition-transform duration-fast hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:bottom-8"
+        className="ev-press fixed bottom-24 right-4 z-30 inline-flex min-h-12 items-center gap-2 rounded-full bg-foreground-strong px-4 text-sm font-semibold text-background shadow-lg transition-transform duration-fast hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:bottom-8"
       >
-        {mode === 'carte' ? <List size={18} aria-hidden="true" /> : <MapIcon size={18} aria-hidden="true" />}
+        <IconSwap on={mode === 'carte'} off={<MapIcon size={18} />} onIcon={<List size={18} />} />
         {mode === 'carte' ? 'Liste' : 'Carte'}
       </button>
 

@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/Modal';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { ApiError, errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { formatRetryDelay, retryAfterOf } from '@/lib/format-delay';
+import { IconSwap } from '@/components/ui/IconSwap';
 
 /**
  * Lot 9 bis, tâche 13 (R57 ; contrat 4.2, 5.13, B35) — saisie du mot de passe avant une action sensible.
@@ -152,7 +153,7 @@ export function PasswordConfirmDialog({ isOpen, onClose, onConfirmed, actionHint
               aria-pressed={visible}
               onClick={() => setVisible((v) => !v)}
             >
-              {visible ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
+              <IconSwap on={visible} off={<Eye size={20} />} onIcon={<EyeOff size={20} />} />
             </IconButton>
           }
         />

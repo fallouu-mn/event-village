@@ -12,6 +12,7 @@ import React from 'react';
 import { ArrowLeftRight, LogOut, Wifi, WifiOff } from 'lucide-react';
 import { IconButton } from '@/components/ui/IconButton';
 import { cn } from '@/components/ui/cn';
+import { IconSwap } from '@/components/ui/IconSwap';
 import { formatInteger } from '@/lib/format';
 
 export interface ScanStatusBarProps {
@@ -38,15 +39,15 @@ export function ScanStatusBar({ eventTitle, doorLabel, doorEntries, doorChecks =
         : doorChecks !== null ? `${doorLabel} : ${formatInteger(doorChecks)} contrôle${doorChecks > 1 ? 's' : ''}`
         : `${doorLabel} : ${entriesLabel(doorEntries)}`;
     return (
-        <header className="flex items-center gap-2 rounded-2xl border border-border bg-surface px-3 py-2">
+        <header className="flex items-center gap-2 rounded-2xl border border-border bg-card px-3 py-2">
             <div className="flex min-w-0 flex-1 flex-col">
-                <h1 className="line-clamp-2 text-base font-semibold leading-snug text-fg">{eventTitle}</h1>
-                <p className="flex flex-wrap items-center gap-x-2 text-sm text-fg">
+                <h1 className="line-clamp-2 text-base font-semibold leading-snug text-foreground-strong">{eventTitle}</h1>
+                <p className="flex flex-wrap items-center gap-x-2 text-sm text-foreground-strong">
                     <span role="status" aria-atomic="true" className="font-semibold tabular-nums">
                         {counter}{statsStale ? ' (non actualisé)' : ''}
                     </span>
-                    <span className={cn('inline-flex items-center gap-1 font-semibold', online ? 'text-success-fg' : 'text-danger-fg')}>
-                        {online ? <Wifi size={14} aria-hidden="true" /> : <WifiOff size={14} aria-hidden="true" />}
+                    <span className={cn('inline-flex items-center gap-1 font-semibold', online ? 'text-success-text' : 'text-danger-text')}>
+                        <IconSwap on={online} off={<WifiOff size={14} />} onIcon={<Wifi size={14} />} />
                         {online ? 'En ligne' : 'Hors ligne'}
                     </span>
                 </p>

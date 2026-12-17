@@ -18,6 +18,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { TextInput } from '@/components/ui/Field';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
+import { IconSwap } from '@/components/ui/IconSwap';
 import { PasswordStrengthChecklist, allPasswordCriteriaMet } from '@/components/auth/PasswordStrengthChecklist';
 import { loadBrowserClient } from '@/lib/supabase/browser';
 import { detachPushSubscription } from '@/lib/push/client';
@@ -440,7 +441,7 @@ export default function ResetPasswordPage() {
                                 disabled={isLockedOut || isLoading}
                                 className="absolute bottom-px right-px"
                             >
-                                {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                                <IconSwap on={showPassword} off={<Eye size={20} />} onIcon={<EyeOff size={20} />} />
                             </IconButton>
                         </div>
 
@@ -469,7 +470,7 @@ export default function ResetPasswordPage() {
                                     disabled={isLockedOut || isLoading}
                                     className="absolute bottom-px right-px"
                                 >
-                                    {showConfirm ? <EyeOff size={20} /> : <Eye size={20} />}
+                                    <IconSwap on={showConfirm} off={<Eye size={20} />} onIcon={<EyeOff size={20} />} />
                                 </IconButton>
                             </div>
                             {confirmPassword.length > 0 && (
@@ -477,9 +478,8 @@ export default function ResetPasswordPage() {
                                     aria-live="polite"
                                     className={cn('flex items-center gap-1.5 text-sm font-semibold', passwordsMatch ? 'text-success-text' : 'text-danger-text')}
                                 >
-                                    {passwordsMatch
-                                        ? <><Check size={16} strokeWidth={3} aria-hidden="true" /> Les mots de passe correspondent</>
-                                        : <><X size={16} strokeWidth={3} aria-hidden="true" /> Les mots de passe ne correspondent pas</>}
+                                    <IconSwap on={passwordsMatch} off={<X size={16} strokeWidth={3} />} onIcon={<Check size={16} strokeWidth={3} />} />
+                                    {passwordsMatch ? 'Les mots de passe correspondent' : 'Les mots de passe ne correspondent pas'}
                                 </p>
                             )}
                         </div>
@@ -491,7 +491,7 @@ export default function ResetPasswordPage() {
                             fullWidth
                             isLoading={isLoading}
                             disabled={isLockedOut || isLoading || !allCriteriaMet || !passwordsMatch}
-                            leftIcon={isLockedOut ? <Lock size={18} /> : <ShieldCheck size={18} />}
+                            leftIcon={<IconSwap on={isLockedOut} off={<ShieldCheck size={18} />} onIcon={<Lock size={18} />} />}
                         >
                             {isLockedOut ? `Bloqué (${lockoutRemaining} s)` : 'Définir le nouveau mot de passe'}
                         </Button>

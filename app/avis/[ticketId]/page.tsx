@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
 import { errorMessage, sendJson } from '@/components/partner/fetch-json';
+import { lightVibration } from '@/lib/ui/haptics';
 
 /**
  * Lot 13e (B.2, avis vérifiés) — « Donner mon avis » depuis un billet utilisé : 1 à 5 étoiles et un texte court (500
@@ -96,6 +97,7 @@ export default function ReviewPage({ params }: { params: Promise<{ ticketId: str
         setBusy(true);
         try {
             await sendJson(`/api/reviews/${encodeURIComponent(ticketId)}`, 'POST', { rating, comment: comment.trim() || null });
+            lightVibration();
             setSent(true);
         } catch (err) {
             setError(errorMessage(err, 'Votre avis n’a pas pu être enregistré. Réessayez.'));
@@ -132,7 +134,7 @@ export default function ReviewPage({ params }: { params: Promise<{ ticketId: str
                                     onClick={() => setRating(n)}
                                     className="ev-press flex h-12 w-12 items-center justify-center rounded-xl text-primary-text hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
-                                    <Star size={30} aria-hidden="true" className={cn(n <= rating ? 'fill-current' : 'text-border')} />
+                                    <Star size={30} aria-hidden="true" className={cn('transition-[fill,color] duration-fast', n <= rating ? 'fill-current' : 'text-border')} />
                                 </button>
                             ))}
                         </div>

@@ -105,7 +105,7 @@ export function VenueSearch({ cities, initial, today, maxDate, dishCount = 0, ch
                         error={guestsError ?? undefined}
                     />
                     <Select label="Ville" value={f.city} onChange={(e) => set('city', e.target.value)} options={cityOptions} />
-                    <div id={moreId} className={cn('space-y-4 sm:col-span-2 lg:col-span-4', more ? 'block' : 'hidden sm:block')}>
+                    <div id={moreId} className={cn('space-y-4 sm:col-span-2 lg:col-span-4', more ? 'ev-arrive block' : 'hidden sm:block')}>
                         <div className="grid gap-4 lg:grid-cols-2">
                             <TextInput
                                 label="Nom ou quartier"

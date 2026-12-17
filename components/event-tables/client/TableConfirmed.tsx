@@ -7,6 +7,7 @@ import { AddToCalendar } from '@/components/tickets/AddToCalendar';
 import { SuccessCheck } from '@/components/tables/client/SuccessCheck';
 import { formatFcfa } from '@/lib/format';
 import type { TablesEventInfo } from '@/components/event-page/TicketingSwitch';
+import { LIGHT_VIBRATION_MS } from '@/lib/ui/haptics';
 
 /**
  * Lot 11c-b — confirmation d'une table payée : coche qui se dessine, carte de la table, puis tout de suite « Envoyez vos 5
@@ -27,7 +28,8 @@ export function TableConfirmed({ table, event }: { table: ConfirmedTable; event:
     useEffect(() => {
         titleRef.current?.focus();
         const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (!reduce && typeof navigator.vibrate === 'function') navigator.vibrate(60);
+        // Même vibration courte que le reste de l'application
+        if (!reduce && typeof navigator.vibrate === 'function') navigator.vibrate(LIGHT_VIBRATION_MS);
     }, []);
     return (
         <div className="space-y-5 text-center">

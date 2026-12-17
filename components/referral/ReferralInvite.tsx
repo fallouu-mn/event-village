@@ -16,9 +16,11 @@ import { Calculator, Check, Copy, Share2, Store, UserPlus } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/components/ui/cn';
+import { IconSwap } from '@/components/ui/IconSwap';
 import { useToast } from '@/components/ui/Toast';
 import { formatFcfa } from '@/lib/format';
 import { inviteMessage, type InviteKind } from '@/lib/referrals/invite';
+import { lightVibration } from '@/lib/ui/haptics';
 
 /* ─────────────────────────────── Données ─────────────────────────────── */
 
@@ -104,6 +106,7 @@ function InviteTile({ kind, link, rate }: { kind: InviteKind; link: string; rate
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
+      lightVibration();
       toast.success(done);
       setTimeout(() => setCopied(false), 2000);
       return true;
@@ -148,7 +151,7 @@ function InviteTile({ kind, link, rate }: { kind: InviteKind; link: string; rate
       <button type="button" onClick={() => void copy(link, 'Lien copié.')} disabled={!link}
         aria-label={provider ? 'Copier le lien pour inviter un prestataire' : 'Copier le lien pour inviter un client'}
         className="mt-auto inline-flex min-h-11 items-center gap-2 self-start rounded-xl px-2 text-sm font-semibold text-primary-text transition-colors duration-200 hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none disabled:opacity-50">
-        {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+        <IconSwap on={copied} off={<Copy size={16} />} onIcon={<Check size={16} />} />
         {copied ? 'Lien copié' : 'Copier le lien'}
       </button>
     </div>
@@ -191,7 +194,7 @@ function Simulator({ simulation }: { simulation: NonNullable<ReferralInviteData[
       </fieldset>
       <p className="rounded-xl bg-muted p-3 text-base text-foreground-strong" aria-live="polite">
         Si votre prestataire vend {count.toLocaleString('fr-FR')} billets à <span className="tabular-nums">{formatFcfa(price)}</span>, vous gagnez environ{' '}
-        <strong key={`${count}-${price}`} className="inline-block font-bold tabular-nums text-success-text animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none">
+        <strong key={`${count}-${price}`} className="ev-count-pop inline-block font-bold tabular-nums text-success-text">
           {formatFcfa(total)}
         </strong>.
       </p>

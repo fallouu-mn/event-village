@@ -16,6 +16,7 @@ import { portionsText } from './DailyBanner';
 import { ProductVisual } from './ProductVisual';
 import { DishFacts } from './DishFacts';
 import { reportHref } from '@/lib/legal/reports';
+import { IconSwap } from '@/components/ui/IconSwap';
 
 /**
  * Lot 12b — fiche d'un plat (feuille du bas sur téléphone, fenêtre sur ordinateur) : photo, description, suppléments
@@ -56,11 +57,11 @@ export function ProductSheet({ product, facts, onClose, onAdd }: {
             ) : (
                 <div className="flex w-full items-center gap-3">
                     <div className="flex items-center rounded-full border border-border bg-card" role="group" aria-label="Quantité">
-                        <IconButton aria-label="Une portion de moins" variant="secondary" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={quantity <= 1}>
+                        <IconButton aria-label="Une portion de moins" variant="secondary" className="h-12 w-12" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={quantity <= 1}>
                             <Minus size={18} />
                         </IconButton>
                         <span className="min-w-8 text-center text-lg font-bold tabular-nums text-foreground-strong" aria-live="polite">{quantity}</span>
-                        <IconButton aria-label="Une portion de plus" variant="secondary" onClick={() => setQuantity((q) => Math.min(MAX_QUANTITY, q + 1))} disabled={quantity >= MAX_QUANTITY}>
+                        <IconButton aria-label="Une portion de plus" variant="secondary" className="h-12 w-12" onClick={() => setQuantity((q) => Math.min(MAX_QUANTITY, q + 1))} disabled={quantity >= MAX_QUANTITY}>
                             <Plus size={18} />
                         </IconButton>
                     </div>
@@ -115,8 +116,8 @@ export function ProductSheet({ product, facts, onClose, onAdd }: {
                                     )}
                                 >
                                     <input type="checkbox" className="sr-only" checked={checked} onChange={() => toggle(o.id)} />
-                                    <span aria-hidden="true" className={cn('flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md border', checked ? 'border-brand-vif bg-brand-vif text-brand-vif-foreground' : 'border-border bg-card')}>
-                                        {checked && <Check size={16} />}
+                                    <span aria-hidden="true" className={cn('flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md border transition-colors duration-fast', checked ? 'border-brand-vif bg-brand-vif text-brand-vif-foreground' : 'border-border bg-card')}>
+                                        <IconSwap on={checked} off={null} onIcon={<Check size={16} />} />
                                     </span>
                                     <span className="flex-1 text-base text-foreground-strong">{o.name}</span>
                                     <span className="text-sm font-semibold tabular-nums text-muted-foreground">{o.price > 0 ? `+ ${formatFcfa(o.price)}` : 'Offert'}</span>

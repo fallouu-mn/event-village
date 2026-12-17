@@ -1,13 +1,14 @@
 'use client';
 
 import React from 'react';
-import { ArrowLeft, Clock, Loader2, LogIn, Minus, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Clock, LogIn, Minus, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { Select, Textarea, TextInput } from '@/components/ui/Field';
 import { cn } from '@/components/ui/cn';
+import { IconSwap } from '@/components/ui/IconSwap';
 import { formatFcfa } from '@/lib/format';
 import { ORDER_MODE_LABELS, type MenuProduct, type OrderMode, type OrderPaymentChoice, type VenueMenu } from '@/lib/orders/menu-types';
 import { COMMENT_MAX, INCOMPLETE_CODES, type CartLine, type Checkout, type PriceChange, type QuoteState, type TimeChoices } from '@/lib/orders/cart-client';
@@ -15,6 +16,8 @@ import { etaLabel } from '@/lib/orders/client-view';
 import { EmptyCart } from './EmptyCart';
 import { TimePicker, chipClass, type TimeChip } from './TimePicker';
 import { PaymentTerms, type PaymentLegalState } from '@/components/legal/PaymentTerms';
+import { ListMotion } from '@/components/ui/ListMotion';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 export type CartStep = 'cart' | 'checkout';
 
@@ -60,9 +63,12 @@ function Amounts({ state, loginHref, onRetry, mode, today }: { state: QuoteState
     const quote = state.status === 'ready' ? state.quote : state.status === 'loading' ? state.previous : null;
     if (!quote) {
         return (
-            <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
-                <Loader2 size={16} className="animate-spin" aria-hidden="true" /> Calcul du total…
-            </p>
+            <div className="space-y-2" role="status">
+                <span className="sr-only">Calcul du total…</span>
+                <Skeleton className="h-5 rounded-md" />
+                <Skeleton className="h-5 rounded-md" />
+                <Skeleton className="h-8 rounded-md" />
+            </div>
         );
     }
     const loading = state.status === 'loading';
@@ -157,7 +163,7 @@ export function CartPanel(props: CartPanelProps) {
             )}
 
             {step === 'cart' && (
-                <ul className="divide-y divide-border" aria-label="Plats du panier">
+                <ListMotion className="ev-arrive divide-y divide-border" aria-label="Plats du panier">
                     {lines.map((l) => {
                         const p = products.get(l.productId);
                         const opts = p ? p.options.filter((o) => l.optionIds.includes(o.id)).map((o) => o.name) : [];
@@ -172,18 +178,18 @@ export function CartPanel(props: CartPanelProps) {
                                     {flagged && <p className="text-sm font-semibold text-warning-text">Ce plat empêche la commande.</p>}
                                 </div>
                                 <div className="flex items-center rounded-full border border-border" role="group" aria-label={`Quantité de ${p?.name ?? 'ce plat'}`}>
-                                    <IconButton aria-label={l.quantity <= 1 ? `Retirer ${p?.name ?? 'ce plat'}` : `Un ${p?.name ?? 'plat'} de moins`} onClick={() => props.onQuantity(l.key, l.quantity - 1)}>
-                                        {l.quantity <= 1 ? <Trash2 size={16} /> : <Minus size={16} />}
+                                    <IconButton aria-label={l.quantity <= 1 ? `Retirer ${p?.name ?? 'ce plat'}` : `Un ${p?.name ?? 'plat'} de moins`} className="h-12 w-12" onClick={() => props.onQuantity(l.key, l.quantity - 1)}>
+                                        <IconSwap on={l.quantity <= 1} off={<Minus size={16} />} onIcon={<Trash2 size={16} />} />
                                     </IconButton>
                                     <span className="min-w-6 text-center font-bold tabular-nums text-foreground-strong">{l.quantity}</span>
-                                    <IconButton aria-label={`Un ${p?.name ?? 'plat'} de plus`} onClick={() => props.onQuantity(l.key, l.quantity + 1)} disabled={l.quantity >= 99}>
+                                    <IconButton aria-label={`Un ${p?.name ?? 'plat'} de plus`} className="h-12 w-12" onClick={() => props.onQuantity(l.key, l.quantity + 1)} disabled={l.quantity >= 99}>
                                         <Plus size={16} />
                                     </IconButton>
                                 </div>
                             </li>
                         );
                     })}
-                </ul>
+                </ListMotion>
             )}
 
             {/* Lot UX-B : sans mode de remise, « Finaliser » reste désactivé — la raison est écrite ici. */}
@@ -313,7 +319,7 @@ export function CartPanel(props: CartPanelProps) {
                 <StatusBanner tone="warning" announce="alert" title="Le prix a changé">Le nouveau prix s’affiche dans un instant : rien n’a été commandé.</StatusBanner>
             )}
             {props.priceChange && (
-                <StatusBanner tone="warning" announce="alert" title="Le prix a changé" className="ev-fade-in">
+                <StatusBanner tone="warning" announce="alert" title="Le prix a changé">
                     <div data-testid="prix-change">
                         <p>Rien n’a été commandé. Voici les nouveaux prix :</p>
                         <ul className="mt-2 space-y-1">

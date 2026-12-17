@@ -9,6 +9,7 @@ import { StatusBanner } from '@/components/ui/StatusBanner';
 import { OtpInput } from '@/components/auth/OtpInput';
 import { ApiError, errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { formatRetryDelay, retryAfterOf } from '@/lib/format-delay';
+import { IconSwap } from '@/components/ui/IconSwap';
 
 /**
  * Finition 3d — « mot de passe et code administrateur » d'une action sensible (changer un rôle, changer le numéro d'un
@@ -136,7 +137,7 @@ function IdentityDialog({ step, onRetry, onCancel }: { step: Step; onRetry: () =
             subtitle={isPassword
                 ? 'Cette action est sensible : saisissez votre mot de passe pour continuer.'
                 : 'Cette action est sensible : confirmez-la avec le code administrateur reçu par SMS.'}
-            icon={isPassword ? <KeyRound size={20} /> : <ShieldCheck size={20} />}
+            icon={<IconSwap on={isPassword} off={<ShieldCheck size={20} />} onIcon={<KeyRound size={20} />} />}
             maxWidth="md"
             busy={busy}
         >

@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Trash2 } from 'lucide-react';
 import { IconButton } from '@/components/ui/IconButton';
 import { ImageUpload } from '@/components/ui/ImageUpload';
+import { ListMotion } from '@/components/ui/ListMotion';
 
 export const MAX_PHOTOS = 12;
 
@@ -36,7 +37,7 @@ export function PhotosEditor({ id, photos, onChange, error }: { id: string; phot
     return (
         <div className="flex flex-col gap-4">
             {photos.length > 0 && (
-                <ol className="grid grid-cols-1 gap-3 xs:grid-cols-2 lg:grid-cols-3" aria-label="Photos de l’établissement, dans l’ordre d’affichage">
+                <ListMotion as="ol" className="grid grid-cols-1 gap-3 xs:grid-cols-2 lg:grid-cols-3" aria-label="Photos de l’établissement, dans l’ordre d’affichage">
                     {photos.map((url, i) => (
                         <li key={url} className="flex flex-col overflow-hidden rounded-xl border border-border bg-background">
                             <div className="relative aspect-[4/3] w-full bg-muted">
@@ -70,7 +71,7 @@ export function PhotosEditor({ id, photos, onChange, error }: { id: string; phot
                             </div>
                         </li>
                     ))}
-                </ol>
+                </ListMotion>
             )}
             <p className="sr-only" aria-live="polite">{notice}</p>
             {photos.length < MAX_PHOTOS ? (

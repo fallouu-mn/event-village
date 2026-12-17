@@ -203,7 +203,7 @@ export default function NotificationPanel(p: NotificationPanelProps) {
                                         const { icon: Icon, tone } = notificationIcon(notif.type);
                                         const showTypeLabel = meta.label.trim().toLowerCase() !== notif.title.trim().toLowerCase();
                                         return (
-                                            <li key={notif.id} className={cn('flex items-start gap-1 pr-2', !notif.isRead && 'bg-primary-soft')}>
+                                            <li key={notif.id} className={cn('flex items-start gap-1 pr-2 transition-colors duration-base', !notif.isRead && 'bg-primary-soft')}>
                                                 <button
                                                     type="button"
                                                     onClick={() => p.onOpenNotification(notif)}

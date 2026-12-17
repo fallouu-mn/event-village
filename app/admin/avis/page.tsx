@@ -54,6 +54,8 @@ export default function AdminReviewsPage() {
     const [error, setError] = useState<string | null>(null);
     const [hiding, setHiding] = useState<HideTarget | null>(null);
     const [busy, setBusy] = useState(false);
+    /** Ligne dont le bouton a été touché : elle seule tourne, les autres attendent (règle 1). */
+    const [busyKey, setBusyKey] = useState<string | null>(null);
     const [dialogError, setDialogError] = useState<string | undefined>(undefined);
 
     const load = useCallback(async () => {
@@ -77,6 +79,7 @@ export default function AdminReviewsPage() {
 
     const decide = async (target: HideTarget, hidden: boolean, reason: string | null): Promise<void> => {
         setBusy(true);
+        setBusyKey(`${target.kind}-${target.item.id}`);
         setDialogError(undefined);
         try {
             await sendJson(endpointOf(target), 'PATCH', { hidden, reason });
@@ -116,7 +119,7 @@ export default function AdminReviewsPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm text-muted-foreground"><time dateTime={r.createdAt} className="tabular-nums">{formatDateTime(r.createdAt)}</time></p>
                 {r.status === 'MASQUE' ? (
-                    <Button variant="secondary" size="sm" isLoading={busy} onClick={() => void decide({ kind, item: r }, false, null)}>Réafficher</Button>
+                    <Button variant="secondary" size="sm" isLoading={busy && busyKey === `${kind}-${r.id}`} disabled={busy} onClick={() => void decide({ kind, item: r }, false, null)}>Réafficher</Button>
                 ) : (
                     <Button variant="secondary" size="sm" onClick={() => { setDialogError(undefined); setHiding({ kind, item: r }); }}>Masquer</Button>
                 )}
@@ -164,7 +167,7 @@ export default function AdminReviewsPage() {
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                             <p className="text-sm text-muted-foreground"><time dateTime={r.createdAt} className="tabular-nums">{formatDateTime(r.createdAt)}</time></p>
                                             {r.status === 'MASQUE' ? (
-                                                <Button variant="secondary" size="sm" isLoading={busy} onClick={() => void decide({ kind: 'reply', item: r }, false, null)}>Réafficher</Button>
+                                                <Button variant="secondary" size="sm" isLoading={busy && busyKey === `reply-${r.id}`} disabled={busy} onClick={() => void decide({ kind: 'reply', item: r }, false, null)}>Réafficher</Button>
                                             ) : (
                                                 <Button variant="secondary" size="sm" onClick={() => { setDialogError(undefined); setHiding({ kind: 'reply', item: r }); }}>Masquer</Button>
                                             )}

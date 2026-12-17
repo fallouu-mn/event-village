@@ -64,7 +64,7 @@ export function HowItWorks({ hallsEnabled, tablesEnabled }: { hallsEnabled: bool
       )}
       <ol className="grid gap-3 sm:grid-cols-3 sm:gap-5">
         {steps.map((step, i) => (
-          <li key={step.text} className="flex items-center gap-3 sm:flex-col sm:items-start">
+          <li key={step.text} className="ev-arrive flex items-center gap-3 sm:flex-col sm:items-start">
             <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary-text sm:h-12 sm:w-12" aria-hidden="true">
               <step.icon size={20} />
             </span>

@@ -12,6 +12,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { TextInput } from '@/components/ui/Field';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
+import { IconSwap } from '@/components/ui/IconSwap';
 import { OtpInput } from '@/components/auth/OtpInput';
 import { PasswordStrengthChecklist, allPasswordCriteriaMet } from '@/components/auth/PasswordStrengthChecklist';
 import { loadBrowserClient } from '@/lib/supabase/browser';
@@ -477,7 +478,7 @@ export default function RegisterPage() {
 
                     {/* ÉTAPE 2 : code reçu et profil */}
                     {step === 'profile' && !created && (
-                        <form noValidate onSubmit={handleCreateAccount} className="space-y-5">
+                        <form noValidate onSubmit={handleCreateAccount} className="ev-arrive space-y-5">
                             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-background px-4 py-2">
                                 <p className="text-sm text-foreground-strong">
                                     Numéro : <span className="whitespace-nowrap font-semibold tabular-nums">{confirmedPhone}</span>
@@ -563,7 +564,7 @@ export default function RegisterPage() {
                                         disabled={isLoading}
                                         className="absolute bottom-px right-px"
                                     >
-                                        {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                                        <IconSwap on={showPassword} off={<Eye size={20} />} onIcon={<EyeOff size={20} />} />
                                     </IconButton>
                                 </div>
                                 <PasswordStrengthChecklist password={password} id="inscription-mot-de-passe-criteres" />
@@ -600,7 +601,7 @@ export default function RegisterPage() {
                                     <ChevronDown size={18} aria-hidden="true" className={cn('shrink-0 transition-transform motion-reduce:transition-none', moreOptions && 'rotate-180')} />
                                 </button>
                                 {moreOptions && (
-                                    <div id="inscription-options" className="space-y-4 border-t border-border p-4">
+                                    <div id="inscription-options" className="ev-arrive space-y-4 border-t border-border p-4">
                                         <TextInput
                                             ref={referralRef}
                                             id="inscription-parrainage"

@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Bike, Check, ChefHat, PackageCheck, ThumbsUp, Home } from 'lucide-react';
 import { cn } from '@/components/ui/cn';
+import { IconSwap } from '@/components/ui/IconSwap';
 import { hourText } from './courier-view';
 
 /**
@@ -63,7 +64,7 @@ export function DeliverySteps({ steps }: { steps: Record<string, unknown> }) {
                                         popped === i && 'ev-count-pop',
                                     )}
                                 >
-                                    {done && i < last ? <Check size={18} strokeWidth={3} /> : <Icon size={18} />}
+                                    <IconSwap on={done && i < last} off={<Icon size={18} />} onIcon={<Check size={18} strokeWidth={3} />} />
                                 </span>
                                 <span className={cn('text-center text-sm font-semibold leading-tight', done ? 'text-foreground-strong' : 'text-muted-foreground')}>
                                     {s.label}

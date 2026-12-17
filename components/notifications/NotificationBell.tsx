@@ -311,7 +311,7 @@ function NotificationBellView() {
                 />
             )}
             {isOpen && !Panel && (
-                <div role={panelError ? 'alert' : 'status'} className="absolute right-0 top-full z-50 mt-2 w-72 rounded-2xl border border-border bg-popover p-4 text-sm text-foreground-strong shadow-lg">
+                <div role={panelError ? 'alert' : 'status'} className="ev-arrive ev-menu-voile absolute right-0 top-full z-50 mt-2 w-72 rounded-2xl border border-border bg-popover p-4 text-sm text-foreground-strong shadow-lg">
                     {panelError ? (
                         <div className="flex flex-col gap-2">
                             <p className="font-semibold">La liste des notifications ne peut pas s’afficher pour le moment.</p>
@@ -321,7 +321,17 @@ function NotificationBellView() {
                                 <button type="button" onClick={() => setIsOpen(false)} className="inline-flex min-h-11 items-center rounded-xl px-3 font-semibold text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Fermer</button>
                             </div>
                         </div>
-                    ) : 'Chargement des notifications…'}
+                    ) : (
+                        <>
+                            <span className="sr-only">Chargement des notifications…</span>
+                            {[0, 1, 2].map((i) => (
+                                <span key={i} aria-hidden="true" className="flex items-center gap-3 py-2 motion-safe:animate-pulse">
+                                    <span className="h-9 w-9 flex-shrink-0 rounded-full bg-muted" />
+                                    <span className="flex-1 space-y-2"><span className="block h-4 w-3/4 rounded-md bg-muted" /><span className="block h-4 w-1/2 rounded-md bg-muted" /></span>
+                                </span>
+                            ))}
+                        </>
+                    )}
                 </div>
             )}
         </div>

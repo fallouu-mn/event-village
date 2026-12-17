@@ -107,7 +107,7 @@ export function TablesNow({ tables, zones, reservations, now, showPlan }: {
             </div>
 
             {showPlan && planTables.length > 0 && (
-                <div className="rounded-2xl border border-border bg-card p-3 shadow-sm sm:p-4">
+                <div className="ev-arrive rounded-2xl border border-border bg-card p-3 shadow-sm sm:p-4">
                     <FloorPlan tables={planTables} zones={planZones} mode="view" onSelect={open} ariaLabel="Plan de salle : état des tables maintenant" />
                     <p className="mt-2 text-sm text-muted-foreground">Touchez une table pour ouvrir sa réservation.</p>
                 </div>

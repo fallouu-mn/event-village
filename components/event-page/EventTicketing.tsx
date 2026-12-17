@@ -665,13 +665,13 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
                     </div>
                     {canBuy && (
                       <div className="flex flex-shrink-0 items-center gap-2" role="group" aria-label={`Quantité ${cat.name}`}>
-                        <IconButton aria-label={`Retirer un billet ${cat.name}`} variant="secondary" onClick={() => updateCartQty(cat.id, -1)} disabled={qty <= 0}>
+                        <IconButton aria-label={`Retirer un billet ${cat.name}`} variant="secondary" className="h-12 w-12" onClick={() => updateCartQty(cat.id, -1)} disabled={qty <= 0}>
                           <Minus size={18} />
                         </IconButton>
                         <output className="w-7 text-center text-base font-bold tabular-nums text-foreground-strong" aria-live="polite">
                           {qty}
                         </output>
-                        <IconButton aria-label={`Ajouter un billet ${cat.name}`} variant="secondary" onClick={() => updateCartQty(cat.id, 1)} disabled={qty >= limitFor(cat)}>
+                        <IconButton aria-label={`Ajouter un billet ${cat.name}`} variant="secondary" className="h-12 w-12" onClick={() => updateCartQty(cat.id, 1)} disabled={qty >= limitFor(cat)}>
                           <Plus size={18} />
                         </IconButton>
                       </div>
@@ -691,7 +691,7 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
 
         {purchasable && (
           cartTotalQty > 0 ? (
-            <div className="space-y-3 border-t border-border pt-4">
+            <div className="ev-arrive space-y-3 border-t border-border pt-4">
               {hasPaidItems && (
                 <dl className="space-y-1.5 text-sm" aria-busy={quoteLoading || undefined}>
                   <div className="flex items-baseline justify-between gap-3">
@@ -750,7 +750,7 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
                 fullWidth
                 className="lg:hidden"
                 disabled={isClaimingFree || buyBlocked}
-                isLoading={isClaimingFree}
+                isLoading={isClaimingFree} data-ev-action={undefined}
                 onClick={() => void handleBuyClick()}
                 leftIcon={<Ticket size={18} />}
               >
@@ -761,7 +761,7 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
                 fullWidth
                 className="ev-press hidden lg:inline-flex"
                 disabled={isClaimingFree || buyBlocked}
-                isLoading={isClaimingFree}
+                isLoading={isClaimingFree} data-ev-action={undefined}
                 onClick={() => void handleBuyClick()}
                 leftIcon={<Ticket size={20} />}
               >
@@ -846,7 +846,7 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
                 variant="primary" size="lg"
                 className="ev-press w-full flex-shrink-0 px-5 min-[390px]:w-auto"
                 disabled={isClaimingFree || buyBlocked}
-                isLoading={isClaimingFree}
+                isLoading={isClaimingFree} data-ev-action={undefined}
                 onClick={() => void handleBuyClick()}
               >
                 {barBuyLabel}

@@ -10,6 +10,7 @@ import { LinkButton } from '@/components/ui/LinkButton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
+import { IconSwap } from '@/components/ui/IconSwap';
 import { OtpInput } from '@/components/auth/OtpInput';
 import { loadBrowserClient } from '@/lib/supabase/browser';
 import { normalizePhoneNumber } from '@/lib/validations/auth';
@@ -230,7 +231,7 @@ export default function ControllerSetupPage({ searchParams: searchParamsPromise 
                                 onClick={() => setShowPwd((v) => !v)}
                                 className="mt-7"
                             >
-                                {showPwd ? <EyeOff size={18} /> : <Eye size={18} />}
+                                <IconSwap on={showPwd} off={<Eye size={18} />} onIcon={<EyeOff size={18} />} />
                             </IconButton>
                         </div>
                         <ul className="space-y-1.5 rounded-2xl border border-border bg-background p-3" aria-label="Règles du mot de passe">
@@ -239,11 +240,11 @@ export default function ControllerSetupPage({ searchParams: searchParamsPromise 
                                     <span
                                         aria-hidden="true"
                                         className={cn(
-                                            'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border',
+                                            'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border transition-colors duration-200',
                                             r.passed ? 'border-success bg-success text-on-tone' : 'border-border bg-card text-muted-foreground',
                                         )}
                                     >
-                                        {r.passed ? <Check size={12} strokeWidth={3} /> : <X size={12} strokeWidth={3} />}
+                                        <IconSwap on={r.passed} off={<X size={12} strokeWidth={3} />} onIcon={<Check size={12} strokeWidth={3} />} />
                                     </span>
                                     <span className={r.passed ? 'font-medium text-success-text' : 'text-muted-foreground'}>
                                         {r.label}

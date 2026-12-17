@@ -31,6 +31,7 @@ import { StatusBanner } from '@/components/ui/StatusBanner';
 import { TabPanel, Tabs } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/components/ui/cn';
+import { IconSwap } from '@/components/ui/IconSwap';
 import { errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { formatDateTime, formatFcfa, formatTime } from '@/lib/format';
 import { BOARD_COLUMNS, ORDER_MODE_LABELS, boardColumnOf, type BoardColumn } from '@/lib/orders/partner-ui';
@@ -141,7 +142,7 @@ function CounterDialog({ open, onClose, subtitle, children }: { open: boolean; o
         <dialog
             ref={ref}
             aria-labelledby="comptoir-titre"
-            className="inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto overscroll-contain border-0 bg-background p-0 text-foreground backdrop:bg-scrim/60"
+            className="ev-fenetre inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto overscroll-contain border-0 bg-background p-0 text-foreground backdrop:bg-scrim/60"
         >
             {open && (
                 <>
@@ -345,7 +346,7 @@ export function OrdersBoard() {
                                 if (!sound.enabled) sound.unlock();
                             }}
                         >
-                            {sound.enabled ? <Volume2 size={20} /> : <VolumeX size={20} />}
+                            <IconSwap on={sound.enabled} off={<VolumeX size={20} />} onIcon={<Volume2 size={20} />} />
                         </IconButton>
                         <Button variant="secondary" leftIcon={<MonitorSmartphone size={18} aria-hidden="true" />} onClick={enterCounter}>Mode comptoir</Button>
                         <LinkButton href="/partner/orders/livreurs" variant="secondary" leftIcon={<Bike size={18} />}>Livreurs</LinkButton>

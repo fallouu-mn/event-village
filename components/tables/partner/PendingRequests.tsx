@@ -15,6 +15,7 @@ import { fcfaText, guestsText, hmText } from '@/lib/tables/views';
 import { useClock } from './useClock';
 import { capitalize, dayOf, dueText, relativeDay, remainingText, telHref, type PartnerTableReservationView } from './venue-api';
 import type { ReservationActions } from './useReservationActions';
+import { ListMotion } from '@/components/ui/ListMotion';
 
 /** Compte à rebours de la réponse : mis à jour toutes les 10 secondes (le texte est à la minute). */
 export function ResponseCountdown({ dueAt, skewMs, className }: { dueAt: string; skewMs: number; className?: string }) {
@@ -162,11 +163,11 @@ export function PendingRequests({ items, today, skewMs, actions, highlighted }: 
             <p className="text-sm leading-relaxed text-muted-foreground">
                 Sans réponse avant l’heure indiquée, la demande est annulée et le client remboursé.
             </p>
-            <ul className="flex flex-col gap-3">
+            <ListMotion className="flex flex-col gap-3">
                 {items.map((r) => (
                     <RequestCard key={r.id} r={r} today={today} skewMs={skewMs} actions={actions} highlighted={highlighted.has(r.id)} />
                 ))}
-            </ul>
+            </ListMotion>
         </section>
     );
 }

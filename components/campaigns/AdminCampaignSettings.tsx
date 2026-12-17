@@ -13,6 +13,7 @@ import { StatusBanner } from '@/components/ui/StatusBanner';
 import { useToast } from '@/components/ui/Toast';
 import { formatDateTime, formatFcfa, formatInteger } from '@/lib/format';
 import { windowText } from './campaign-labels';
+import { IconSwap } from '@/components/ui/IconSwap';
 
 /**
  * Lot 13f-1 — réglages des campagnes. Lecture pour tout administrateur qui gère les communications ; changement par le
@@ -205,7 +206,7 @@ export function AdminCampaignSettings({ data, onChanged }: { data: CampaignSetti
                                                 Renommer
                                             </Button>
                                             <Button size="sm" variant="ghost"
-                                                leftIcon={se.hidden ? <Eye className="h-4 w-4" aria-hidden="true" /> : <EyeOff className="h-4 w-4" aria-hidden="true" />}
+                                                leftIcon={<IconSwap on={se.hidden} off={<EyeOff className="h-4 w-4" />} onIcon={<Eye className="h-4 w-4" />} />}
                                                 onClick={() => { setPendingError(undefined); setPending({ kind: 'sender', title: se.hidden ? 'Proposer de nouveau cet émetteur ?' : 'Masquer cet émetteur ?', payload: { sender_id: se.id, name: se.name, hidden: !se.hidden } }); }}>
                                                 {se.hidden ? 'Afficher' : 'Masquer'}
                                             </Button>

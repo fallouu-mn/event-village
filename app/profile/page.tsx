@@ -136,8 +136,17 @@ export default function ProfilePage() {
       <div className="mx-auto max-w-2xl space-y-6 pb-24 lg:pb-12" aria-busy="true">
         <span className="sr-only">Chargement du profil…</span>
         <Skeleton className="h-10 w-48 rounded-2xl" />
-        <Skeleton className="h-36 w-full rounded-2xl" />
-        <Skeleton className="h-28 w-full rounded-2xl" />
+        {/* Même forme que la page : la photo et le nom, puis les lignes du compte */}
+        <div className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4 sm:p-6">
+          <Skeleton className="h-20 w-20 flex-shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1 space-y-2.5">
+            <Skeleton className="h-6 w-2/3 rounded-md" />
+            <Skeleton className="h-4 w-1/2 rounded-md" />
+          </div>
+        </div>
+        <div className="space-y-5 rounded-2xl border border-border bg-card p-4 sm:p-6">
+          {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-6 rounded-md" />)}
+        </div>
       </div>
     );
   }
