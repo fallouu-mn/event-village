@@ -26,8 +26,8 @@ const BADGE = '[data-ev-live]';
 interface Seeded { id: string; title: string; live: boolean; startsAt: Date }
 
 const VIEWS: ReadonlyArray<{ width: number; height: number; theme: ThemeKey }> = [
-    { width: 390, height: 844, theme: 'clair' },
-    { width: 390, height: 844, theme: 'sombre' },
+    { width: 390, height: 1200, theme: 'clair' },
+    { width: 390, height: 1200, theme: 'sombre' },
     { width: 1440, height: 900, theme: 'clair' },
 ];
 
