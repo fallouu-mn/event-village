@@ -91,6 +91,17 @@ describe('succès sur le bouton touché', () => {
     });
 });
 
+describe('coche : jamais sur un bouton devenu une autre action', () => {
+    test('nom retenu au toucher, comparé avant de dessiner (transfert : « Confirmer et envoyer » devient « Terminer »)', () => {
+        const src = read('lib/ui/retour.ts');
+        assert.match(src, /touched = el\.hasAttribute\(ACTION_ATTR\) \? \{ el, at: Date\.now\(\), name: nameOf\(el\) \} : null;/);
+        assert.match(src, /if \(visible\(last\.el\) && nameOf\(last\.el\) !== last\.name\) return;\n\s+const target/);
+    });
+    test('un seul fondu pour le message en tête d’une étape qui arrive', () => {
+        assert.match(css, /\.ev-arrive > \.ev-arrive:first-child \{\n  animation: none;\n\}/);
+    });
+});
+
 describe('paiement : un seul grand moment', () => {
     test('aucune brique du lot dans components/payment', () => {
         for (const f of files('components/payment')) {

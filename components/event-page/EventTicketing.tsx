@@ -665,13 +665,13 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
                     </div>
                     {canBuy && (
                       <div className="flex flex-shrink-0 items-center gap-2" role="group" aria-label={`Quantité ${cat.name}`}>
-                        <IconButton aria-label={`Retirer un billet ${cat.name}`} variant="secondary" className="h-12 w-12" onClick={() => updateCartQty(cat.id, -1)} disabled={qty <= 0}>
+                        <IconButton aria-label={`Retirer un billet ${cat.name}`} variant="secondary" className="h-12 w-12 lg:h-11 lg:w-11" onClick={() => updateCartQty(cat.id, -1)} disabled={qty <= 0}>
                           <Minus size={18} />
                         </IconButton>
                         <output className="w-7 text-center text-base font-bold tabular-nums text-foreground-strong" aria-live="polite">
                           {qty}
                         </output>
-                        <IconButton aria-label={`Ajouter un billet ${cat.name}`} variant="secondary" className="h-12 w-12" onClick={() => updateCartQty(cat.id, 1)} disabled={qty >= limitFor(cat)}>
+                        <IconButton aria-label={`Ajouter un billet ${cat.name}`} variant="secondary" className="h-12 w-12 lg:h-11 lg:w-11" onClick={() => updateCartQty(cat.id, 1)} disabled={qty >= limitFor(cat)}>
                           <Plus size={18} />
                         </IconButton>
                       </div>

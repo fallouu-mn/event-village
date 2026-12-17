@@ -236,7 +236,7 @@ Aucun écran n'écrit sa propre animation : il prend la brique. Toutes se voient
 
 | Besoin | Brique | À savoir |
 |---|---|---|
-| L'action a réussi | `toast.success` après un `Button` ou un `IconButton` | La coche se dessine toute seule sur le bouton touché (1,1 s) avec 12 ms de vibration (Android), **après** la réponse du serveur. Un bouton maison : `data-ev-action=""` et `relative`. Un bouton à exclure : `data-ev-action={undefined}`. Jamais sur un paiement. |
+| L'action a réussi | `toast.success` après un `Button` ou un `IconButton` | La coche se dessine toute seule sur le bouton touché (1,1 s) avec 12 ms de vibration (Android), **après** la réponse du serveur. Un bouton maison : `data-ev-action=""` et `relative`. Un bouton à exclure : `data-ev-action={undefined}`. Un bouton dont le nom a changé entre-temps (étape suivante, pause devenue reprise) ne reçoit pas de coche : son nouveau nom est déjà le retour. Jamais sur un paiement. |
 | Bouton en attente | `isLoading` | L'icône devient l'indicateur au même endroit ; la largeur ne change pas. Dans une liste, seul le bouton touché charge. |
 | Coche dans une page | `DrawnCheck` (`components/ui/IconSwap.tsx`) | Se dessine une fois. |
 | Une icône en remplace une autre | `IconSwap` | Fondu croisé, flou de 3 px, 180 ms. Jamais `cond ? <A /> : <B />` pour une icône qui change sous le doigt. |

@@ -126,7 +126,7 @@ Mots du tableau : « sec » = remplacement sans transition ; « toast seul » = 
 | Retirer depuis Mes favoris | app/profile/favoris/page.tsx:86-111 | la carte reste en place, cœur vide | 1, 2 | replier la carte + toast « Annuler » | **Traité** : liste vivante ; **Listé** : la carte retirée reste dans Mes favoris jusqu’à la prochaine visite, pour pouvoir la reprendre |
 | Partager (fiche et prestataire) | components/event-page/ShareButton.tsx:18-38, :43-50 | partage natif ; sinon copie, toast seul :33, icône inchangée | 1, 3 | « Lien copié ✓ » dans le bouton | **Traité** : coche sur le bouton Partager |
 | Billets / Tables | components/event-page/TicketingSwitch.tsx:80-116 | couleur seule, panneaux `hidden` secs, pas d'appui | 2, 10 | pastille glissante + glissé | **Traité** : pastille qui glisse, panneau en fondu |
-| Quantité -/+ | components/event-page/EventTicketing.tsx:668, :674 | 44 px, sans appui ; nombre sec (normal) | 10, 8 | 48 px + appui | **Traité** : 48 px, état appuyé |
+| Quantité -/+ | components/event-page/EventTicketing.tsx:668, :674 | 44 px, sans appui ; nombre sec (normal) | 10, 8 | 48 px + appui | **Traité** : 48 px au doigt (44 px sur ordinateur, colonne étroite), état appuyé |
 | Récapitulatif | EventTicketing.tsx:693-777 | remplace sec la phrase « Choisissez… » ; total en squelette | 5 | glissé 8 px | **Traité** : entrée glissée de 8 px avec fondu |
 | Réessayer le total | EventTicketing.tsx:731 | pas d'isLoading | 1 | isLoading | **Listé** : une relecture de 200 ms : pas de chargement visible |
 | Acheter (panneau, téléphone) | EventTicketing.tsx:747-758 | doublon de la barre du bas ; désactivé pendant le devis | 6, 9 | le retirer sous 1024 px | **Listé** : doublon avec la barre du bas : à décider par Fallou (écran de vente) |
@@ -161,7 +161,7 @@ Mots du tableau : « sec » = remplacement sans transition ; « toast seul » = 
 | Fermer le QR | QrFullscreen.tsx:97, :120 | sans appui, 44 px | 10, 8 | ev-press, 48 px | **Traité** : état appuyé commun à tous les boutons |
 | Transférer (ouvrir) | TicketCard.tsx:893-902, TransferModal.tsx:279 | fenêtre centrée, pas une feuille | 8 | sheetOnMobile | **Traité** : feuille au téléphone, départ en 150 ms |
 | Étapes du transfert | TransferModal.tsx:289-406, :233 | formulaire → confirmation → succès secs | 2 | glissé latéral de 16 px | **Traité** : entrée glissée de 8 px avec fondu |
-| Envoyer le billet | TransferModal.tsx:239, :254, :201 | isLoading ; bandeau de succès sec + toast en double | 1 | SuccessCheck + vibration, sans toast | **Traité** : étape « envoyé » en entrée glissée, vibration avec le message |
+| Envoyer le billet | TransferModal.tsx:239, :254, :201 | isLoading ; bandeau de succès sec + toast en double | 1 | SuccessCheck + vibration, sans toast | **Traité** : étape « envoyé » en entrée glissée, vibration et coche du message ; pas de coche sur « Terminer », que la personne n’a pas touché |
 | Prévenir mon proche | TransferModal.tsx:223, :130-146 | partage ou copie, toast seul :142 | 1, 3 | « Message copié ✓ » | **Traité** : coche sur le bouton touché et vibration, après la réponse du serveur |
 | Annuler un transfert | TicketCard.tsx:761, :589-620 | ConfirmDialog, toast seul :607, bloc orange → QR sec | 1, 2 | fondu croisé | **Traité** : coche sur le bouton touché et vibration, après la réponse du serveur |
 | Remboursement | TicketCard.tsx:741, :565-587 | ConfirmDialog, toast seul :574 | 1, 2 | bandeau « Demandé ✓ » sur place | **Traité** : coche sur le bouton touché et vibration, après la réponse du serveur |
