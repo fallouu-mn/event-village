@@ -92,7 +92,7 @@ export function PlanEditDialog({ plan, onClose, onSave, saving, error }: {
             onClose={onClose}
             busy={saving}
             title={`Modifier l’offre ${plan.name}`}
-            subtitle={plan.active_subscriptions > 0 ? `${plan.active_subscriptions} abonnement(s) en cours gardent le prix qu’ils ont payé.` : undefined}
+            subtitle={plan.active_subscriptions > 0 ? `${plan.active_subscriptions > 1 ? `${plan.active_subscriptions} abonnements en cours gardent` : '1 abonnement en cours garde'} le prix déjà payé.` : undefined}
             maxWidth="xl"
             footer={
                 <div className="flex flex-wrap justify-end gap-2">

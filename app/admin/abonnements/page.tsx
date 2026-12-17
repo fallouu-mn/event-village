@@ -7,12 +7,15 @@
  * (useIdentityConfirm) ; la base revérifie le rôle, l'identité et chaque valeur, et journalise avec le motif.
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { CalendarClock, Gift, History, Pencil, Search, Sparkles } from 'lucide-react';
+import { CalendarClock, Gift, Globe, History, Lock, Pencil, Search, Settings2, Sparkles, Store } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { Select, TextInput, Textarea } from '@/components/ui/Field';
+import { FoldSection } from '@/components/ui/FoldSection';
+import { Modal } from '@/components/ui/Modal';
+import { MoreMenu } from '@/components/ui/MoreMenu';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { Switch } from '@/components/ui/Switch';
@@ -86,6 +89,8 @@ export default function AdminSubscriptionsPage() {
     const [query, setQuery] = useState('');
     const [found, setFound] = useState<FoundPartner[] | null>(null);
     const [picked, setPicked] = useState<FoundPartner | null>(null);
+    /** Fenêtre ouverte par « Gérer » sur la fiche choisie : son essai, ou une période offerte. */
+    const [pickedFor, setPickedFor] = useState<'essai' | 'offrir'>('essai');
     const [partnerTrial, setPartnerTrial] = useState('');
     const [grantPlan, setGrantPlan] = useState('');
     const [grantDays, setGrantDays] = useState('90');
@@ -136,6 +141,15 @@ export default function AdminSubscriptionsPage() {
         if (ok) setEditing(null);
     };
 
+    const manage = (f: FoundPartner, what: 'essai' | 'offrir') => {
+        setPicked(f);
+        setPickedFor(what);
+        setPartnerTrial(f.trial_days === null ? '' : String(f.trial_days));
+        setPartnerReason('');
+        setSaveError(null);
+    };
+    const closeManage = () => { setPicked(null); setSaveError(null); };
+
     const search = async (e: React.FormEvent) => {
         e.preventDefault();
         if (query.trim().length < 2) return;
@@ -148,7 +162,7 @@ export default function AdminSubscriptionsPage() {
     };
 
     return (
-        <div className="mx-auto max-w-6xl space-y-8 py-6 pb-24">
+        <div className="mx-auto max-w-6xl space-y-4 py-6 pb-24">
             <PageHeader title="Abonnements" description="Offres, essai gratuit, périodes offertes et abonnements qui arrivent à leur fin." />
             {identityDialog}
 
@@ -181,10 +195,10 @@ export default function AdminSubscriptionsPage() {
                                             {p.price_quarterly !== null && <> · {formatFcfa(p.price_quarterly)} par trimestre</>}
                                         </p>
                                         <p className="text-sm text-muted-foreground">
-                                            {p.max_active_events === null ? 'Événements sans limite' : `${p.max_active_events} événement(s) en ligne`} ·{' '}
-                                            {p.max_active_products === null ? 'produits sans limite' : `${p.max_active_products} produit(s) en vente`}
+                                            {p.max_active_events === null ? 'Événements sans limite' : `${p.max_active_events} ${p.max_active_events > 1 ? 'événements' : 'événement'} en ligne`} ·{' '}
+                                            {p.max_active_products === null ? 'produits sans limite' : `${p.max_active_products} ${p.max_active_products > 1 ? 'produits' : 'produit'} en vente`}
                                         </p>
-                                        <p className="text-sm text-muted-foreground">{p.active_subscriptions} abonnement(s) en cours</p>
+                                        <p className="text-sm text-muted-foreground">{p.active_subscriptions} {p.active_subscriptions > 1 ? 'abonnements' : 'abonnement'} en cours</p>
                                         <div className="mt-auto">
                                             <Button variant="secondary" size="sm" leftIcon={<Pencil size={16} aria-hidden="true" />} onClick={() => { setSaveError(null); setEditing(p); }}>
                                                 Modifier
@@ -197,9 +211,75 @@ export default function AdminSubscriptionsPage() {
                         <p className="text-sm text-muted-foreground">Un changement de prix ne touche jamais un abonnement déjà payé : son prix est figé jusqu’à sa fin.</p>
                     </section>
 
+                    {/* Fiche précise : « Gérer » ouvre une seule fenêtre à la fois */}
+                    <FoldSection id="adm-fiche" title="Pour une fiche précise" icon={<Store size={20} />} state="Régler un essai, offrir une période">
+                        <form onSubmit={search} className="flex flex-wrap items-end gap-3">
+                            <TextInput label="Nom de la fiche" value={query} onChange={(e) => setQuery(e.target.value)} fieldClassName="min-w-0 flex-1" />
+                            <Button type="submit" variant="secondary" leftIcon={<Search size={16} aria-hidden="true" />}>Chercher</Button>
+                        </form>
+                        {found !== null && (found.length === 0 ? (
+                            <p className="text-sm text-muted-foreground">Aucune fiche validée ne porte ce nom.</p>
+                        ) : (
+                            <ul className="divide-y divide-border rounded-xl border border-border">
+                                {found.map((f) => (
+                                    <li key={f.partner_id} className="flex flex-wrap items-center justify-between gap-3 p-3">
+                                        <div className="min-w-0 flex-1 basis-40">
+                                            <p className="break-words text-sm font-semibold text-foreground-strong">{f.name}{f.city ? ` · ${f.city}` : ''}</p>
+                                            <p className="text-sm text-muted-foreground">
+                                                {STATE_TEXT[f.state?.state ?? ''] ?? 'État inconnu'}
+                                                {f.state?.covered_until ? ` jusqu’au ${formatDate(f.state.covered_until)}` : ''}
+                                                {f.is_founder ? ' · fondatrice' : ''}
+                                            </p>
+                                        </div>
+                                        <MoreMenu
+                                            label="Gérer"
+                                            about={f.name}
+                                            size="sm"
+                                            icon={<Settings2 size={16} />}
+                                            actions={[
+                                                { id: 'essai', label: 'Régler son essai', icon: <CalendarClock size={18} />, onSelect: () => manage(f, 'essai') },
+                                                { id: 'offrir', label: 'Offrir une période', icon: <Gift size={18} />, onSelect: () => manage(f, 'offrir') },
+                                            ]}
+                                        />
+                                    </li>
+                                ))}
+                            </ul>
+                        ))}
+                    </FoldSection>
+
+                    {/* Abonnements qui expirent */}
+                    <FoldSection
+                        id="adm-expirent"
+                        title="Fins proches et récentes"
+                        icon={<Sparkles size={20} />}
+                        state={data.expiring.length === 0 ? 'Aucune' : `${data.expiring.length} ${data.expiring.length > 1 ? 'fiches' : 'fiche'}`}
+                    >
+                        {data.expiring.length === 0 ? (
+                            <p className="text-sm text-muted-foreground">Aucun essai ni aucune offre ne se termine dans les 14 prochains jours.</p>
+                        ) : (
+                            <ul className="divide-y divide-border rounded-xl border border-border">
+                                {data.expiring.map((x) => (
+                                    <li key={x.partner_id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-semibold text-foreground-strong">{x.name}{x.is_founder ? ' · fondatrice' : ''}</p>
+                                            <p className="text-sm text-muted-foreground">{x.plan_name ? `Offre ${x.plan_name}` : 'Essai gratuit'}</p>
+                                        </div>
+                                        {x.covered_until ? (
+                                            <Badge variant="warning" size="md">Se termine le {formatDate(x.covered_until)}</Badge>
+                                        ) : (
+                                            <Badge variant="danger" size="md">Terminé le {formatDate(x.ended_at)}</Badge>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </FoldSection>
+
+                    <h2 className="pt-2 text-lg font-bold text-foreground-strong">Réglages</h2>
+
                     {/* Ajustements du cahier (05/12) : abonnement obligatoire ou facultatif */}
-                    <section aria-labelledby="adm-obligatoire" className="space-y-3 rounded-xl border border-border bg-card p-5">
-                        <h2 id="adm-obligatoire" className="text-lg font-bold text-foreground-strong">Abonnement obligatoire</h2>
+                    <FoldSection as="h3" id="adm-obligatoire" title="Abonnement obligatoire" icon={<Lock size={20} />}
+                        state={data.subscription_required ? 'Obligatoire' : 'Facultatif'}>
                         <form
                             className="grid gap-4 sm:grid-cols-[auto_1fr_auto] sm:items-end"
                             onSubmit={(e) => {
@@ -219,11 +299,10 @@ export default function AdminSubscriptionsPage() {
                                 ? 'Actuellement obligatoire : à la fin de l’essai ou d’une offre, un professionnel ne met plus en ligne de nouveaux événements, billets, salles, établissements ni produits tant qu’il n’a pas choisi d’offre. Ses ventes en cours continuent.'
                                 : 'Actuellement facultatif : la fin de l’essai ou d’une offre ne bloque rien. Les rappels invitent doucement à s’abonner et le tableau de bord parle des avantages des offres.'}
                         </p>
-                    </section>
+                    </FoldSection>
 
                     {/* Essai par défaut */}
-                    <section aria-labelledby="adm-essai" className="space-y-3 rounded-xl border border-border bg-card p-5">
-                        <h2 id="adm-essai" className="text-lg font-bold text-foreground-strong">Essai gratuit</h2>
+                    <FoldSection as="h3" id="adm-essai" title="Essai gratuit" icon={<CalendarClock size={20} />} state={`${data.trial_days} jours`}>
                         <form
                             className="grid gap-4 sm:grid-cols-[12rem_1fr_auto] sm:items-end"
                             onSubmit={(e) => {
@@ -237,11 +316,11 @@ export default function AdminSubscriptionsPage() {
                             <Button type="submit" variant="primary" isLoading={savingKey === 'Durée de l’essai enregistrée.'} disabled={saving}>Enregistrer</Button>
                         </form>
                         <p className="text-sm text-muted-foreground">S’applique aux prochains essais. Une fiche fondatrice (offre Founders) a 90 jours, jamais plus.</p>
-                    </section>
+                    </FoldSection>
 
                     {/* Complément 2 du lot 13b : page publique des offres */}
-                    <section aria-labelledby="adm-offres-publiques" className="space-y-3 rounded-xl border border-border bg-card p-5">
-                        <h2 id="adm-offres-publiques" className="text-lg font-bold text-foreground-strong">Page publique des offres</h2>
+                    <FoldSection as="h3" id="adm-offres-publiques" title="Page publique des offres" icon={<Globe size={20} />}
+                        state={data.public_offers_visible ? 'Visible par tous' : 'Réservée aux organisateurs connectés'}>
                         <form
                             className="grid gap-4 sm:grid-cols-[auto_1fr_auto] sm:items-end"
                             onSubmit={(e) => {
@@ -258,129 +337,29 @@ export default function AdminSubscriptionsPage() {
                         </form>
                         <p className="text-sm text-muted-foreground">
                             {data.public_offers_visible
-                                ? 'Actuellement visible par tous sur /offres.'
-                                : 'Actuellement coupée : /offres n’est montrée qu’aux organisateurs connectés et n’est pas indexée.'}
+                                ? 'Actuellement, tout le monde peut lire la page des offres.'
+                                : 'Actuellement, seuls les organisateurs connectés voient la page des offres ; elle ne paraît pas dans les moteurs de recherche.'}
                         </p>
-                    </section>
-
-                    {/* Fiche précise */}
-                    <section aria-labelledby="adm-fiche" className="space-y-4 rounded-xl border border-border bg-card p-5">
-                        <h2 id="adm-fiche" className="text-lg font-bold text-foreground-strong">Pour une fiche précise</h2>
-                        <form onSubmit={search} className="flex flex-wrap items-end gap-3">
-                            <TextInput label="Nom de la fiche" value={query} onChange={(e) => setQuery(e.target.value)} fieldClassName="min-w-0 flex-1" />
-                            <Button type="submit" variant="secondary" leftIcon={<Search size={16} aria-hidden="true" />}>Chercher</Button>
-                        </form>
-                        {found !== null && (found.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">Aucune fiche validée ne porte ce nom.</p>
-                        ) : (
-                            <ul className="divide-y divide-border rounded-xl border border-border">
-                                {found.map((f) => (
-                                    <li key={f.partner_id} className="flex flex-wrap items-center justify-between gap-3 p-3">
-                                        <div className="min-w-0">
-                                            <p className="text-sm font-semibold text-foreground-strong">{f.name}{f.city ? ` · ${f.city}` : ''}</p>
-                                            <p className="text-sm text-muted-foreground">
-                                                {STATE_TEXT[f.state?.state ?? ''] ?? 'État inconnu'}
-                                                {f.state?.covered_until ? ` jusqu’au ${formatDate(f.state.covered_until)}` : ''}
-                                                {f.is_founder ? ' · fondatrice' : ''}
-                                            </p>
-                                        </div>
-                                        <Button variant={picked?.partner_id === f.partner_id ? 'primary' : 'secondary'} size="sm" onClick={() => { setPicked(f); setPartnerTrial(f.trial_days === null ? '' : String(f.trial_days)); }}>
-                                            {picked?.partner_id === f.partner_id ? 'Choisie' : 'Choisir'}
-                                        </Button>
-                                    </li>
-                                ))}
-                            </ul>
-                        ))}
-                        {picked && (
-                            <div className="space-y-4 rounded-xl bg-muted p-4">
-                                <p className="text-sm font-semibold text-foreground-strong">Fiche choisie : {picked.name}</p>
-                                <Textarea label="Motif" hint="Noté au journal (3 caractères au moins)." value={partnerReason} onChange={(e) => setPartnerReason(e.target.value)} rows={2} required />
-                                <div className="grid gap-4 md:grid-cols-2">
-                                    <div className="space-y-3">
-                                        <TextInput label="Durée de son essai (jours)" hint="90 jours au plus. Vide : règle générale. Un essai commencé finit à sa nouvelle date." inputMode="numeric" value={partnerTrial} onChange={(e) => setPartnerTrial(e.target.value)} />
-                                        <Button
-                                            variant="secondary"
-                                            leftIcon={<CalendarClock size={16} aria-hidden="true" />}
-                                            isLoading={savingKey === 'Durée de l’essai de la fiche enregistrée.'}
-                                            disabled={saving}
-                                            onClick={() => {
-                                                // Ajustements du cahier (05/12) : offre Founders, 90 jours au plus (la base refuse aussi)
-                                                const days = whole(partnerTrial);
-                                                if (days !== null && days > FOUNDERS_MAX_DAYS) { toast.error(TOO_LONG_TRIAL); return; }
-                                                void write('Durée de l’essai de la fiche enregistrée.', () => sendJson('/api/admin/subscriptions/trial', 'PATCH', { partner_id: picked.partner_id, days, reason: partnerReason.trim() }));
-                                            }}
-                                        >
-                                            Régler son essai
-                                        </Button>
-                                    </div>
-                                    <div className="space-y-3">
-                                        <Select label="Offre offerte" value={grantPlan} onChange={(e) => setGrantPlan(e.target.value)} options={data.plans.map((p) => ({ value: p.id, label: p.name }))} />
-                                        <TextInput label="Durée offerte (jours)" hint="De 1 à 90 jours." inputMode="numeric" value={grantDays} onChange={(e) => setGrantDays(e.target.value)} />
-                                        <Switch label="Partenaire fondatrice" checked={grantFounder} onChange={setGrantFounder} />
-                                        <Button
-                                            variant="primary"
-                                            leftIcon={<Gift size={16} aria-hidden="true" />}
-                                            isLoading={savingKey === 'Période offerte enregistrée.'}
-                                            disabled={saving}
-                                            onClick={() => {
-                                                const days = whole(grantDays) ?? Number.NaN;
-                                                if (days > FOUNDERS_MAX_DAYS) { toast.error(TOO_LONG_GRANT); return; }
-                                                void write('Période offerte enregistrée.', () => sendJson('/api/admin/subscriptions/grant', 'POST', { partner_id: picked.partner_id, plan_id: grantPlan, days, founder: grantFounder, reason: partnerReason.trim() }));
-                                            }}
-                                        >
-                                            Offrir la période
-                                        </Button>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-                    </section>
+                    </FoldSection>
 
                     {/* Lot 13e (B.4) : photos et vidéos de la page publique par offre */}
                     <MediaLimitsCard />
 
-                    {/* Abonnements qui expirent */}
-                    <section aria-labelledby="adm-expirent" className="space-y-3">
-                        <h2 id="adm-expirent" className="text-lg font-bold text-foreground-strong">Fins proches et récentes</h2>
-                        {data.expiring.length === 0 ? (
-                            <p className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">Aucun essai ni aucune offre ne se termine dans les 14 prochains jours.</p>
-                        ) : (
-                            <ul className="divide-y divide-border rounded-xl border border-border bg-card">
-                                {data.expiring.map((x) => (
-                                    <li key={x.partner_id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-                                        <div className="min-w-0">
-                                            <p className="text-sm font-semibold text-foreground-strong">{x.name}{x.is_founder ? ' · fondatrice' : ''}</p>
-                                            <p className="text-sm text-muted-foreground">{x.plan_name ? `Offre ${x.plan_name}` : 'Essai gratuit'}</p>
-                                        </div>
-                                        {x.covered_until ? (
-                                            <Badge variant="warning" size="md">Se termine le {formatDate(x.covered_until)}</Badge>
-                                        ) : (
-                                            <Badge variant="danger" size="md">Terminé le {formatDate(x.ended_at)}</Badge>
-                                        )}
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </section>
-
                     {/* Historique */}
-                    <section aria-labelledby="adm-historique" className="grid gap-4 md:grid-cols-2">
-                        <h2 id="adm-historique" className="sr-only">Historique</h2>
-                        <div className="space-y-3 rounded-xl border border-border bg-card p-5">
-                            <h3 className="flex items-center gap-2 text-base font-bold text-foreground-strong"><History size={18} aria-hidden="true" /> Modifications des offres</h3>
+                    <h2 className="pt-2 text-lg font-bold text-foreground-strong">Historique</h2>
+                        <FoldSection as="h3" id="adm-historique" title="Modifications des offres" icon={<History size={20} />} state={data.changes.length === 0 ? 'Aucune' : `${data.changes.length}`}>
                             {data.changes.length === 0 ? <p className="text-sm text-muted-foreground">Aucune modification pour le moment.</p> : (
                                 <ul className="space-y-2">
                                     {data.changes.map((c) => (
                                         <li key={c.id} className="text-sm text-foreground">
-                                            <span className="font-semibold">{c.plan_code}</span> · {formatDateTime(c.created_at)}
+                                            <span className="font-semibold">{data.plans.find((p) => p.code === c.plan_code)?.name ?? 'Offre'}</span> · {formatDateTime(c.created_at)}
                                             {c.reason && <span className="block text-muted-foreground">{c.reason}</span>}
                                         </li>
                                     ))}
                                 </ul>
                             )}
-                        </div>
-                        <div className="space-y-3 rounded-xl border border-border bg-card p-5">
-                            <h3 className="flex items-center gap-2 text-base font-bold text-foreground-strong"><Gift size={18} aria-hidden="true" /> Périodes offertes</h3>
+                        </FoldSection>
+                        <FoldSection as="h3" id="adm-offertes" title="Périodes offertes" icon={<Gift size={20} />} state={data.offered.length === 0 ? 'Aucune' : `${data.offered.length}`}>
                             {data.offered.length === 0 ? <p className="text-sm text-muted-foreground">Aucune période offerte pour le moment.</p> : (
                                 <ul className="space-y-2">
                                     {data.offered.map((o) => (
@@ -391,12 +370,64 @@ export default function AdminSubscriptionsPage() {
                                     ))}
                                 </ul>
                             )}
-                        </div>
-                    </section>
+                        </FoldSection>
 
                     {loadError && <StatusBanner tone="danger" announce="alert" title="Actualisation impossible">{loadError}</StatusBanner>}
                 </>
             ) : null}
+
+            {picked && data && (
+                <Modal
+                    isOpen
+                    onClose={closeManage}
+                    busy={saving}
+                    title={pickedFor === 'essai' ? 'Régler son essai' : 'Offrir une période'}
+                    subtitle={picked.name}
+                    maxWidth="md"
+                    footer={(
+                        <>
+                            <Button variant="secondary" onClick={closeManage} disabled={saving}>Annuler</Button>
+                            <Button type="submit" form="adm-fiche-form" variant="primary" isLoading={savingKey === 'essai-fiche' || savingKey === 'periode'} disabled={saving}>
+                                {pickedFor === 'essai' ? 'Enregistrer' : 'Offrir la période'}
+                            </Button>
+                        </>
+                    )}
+                >
+                    <form
+                        id="adm-fiche-form"
+                        className="space-y-4"
+                        noValidate
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            setSaveError(null);
+                            // Ajustements du cahier (05/12) : offre Founders, 90 jours au plus (la base refuse aussi)
+                            if (pickedFor === 'essai') {
+                                const days = whole(partnerTrial);
+                                if (days !== null && days > FOUNDERS_MAX_DAYS) { setSaveError(TOO_LONG_TRIAL); return; }
+                                void write('Durée de l’essai de la fiche enregistrée.', () => sendJson('/api/admin/subscriptions/trial', 'PATCH', { partner_id: picked.partner_id, days, reason: partnerReason.trim() }), 'essai-fiche')
+                                    .then((ok) => { if (ok) closeManage(); });
+                                return;
+                            }
+                            const days = whole(grantDays) ?? Number.NaN;
+                            if (days > FOUNDERS_MAX_DAYS) { setSaveError(TOO_LONG_GRANT); return; }
+                            void write('Période offerte enregistrée.', () => sendJson('/api/admin/subscriptions/grant', 'POST', { partner_id: picked.partner_id, plan_id: grantPlan, days, founder: grantFounder, reason: partnerReason.trim() }), 'periode')
+                                .then((ok) => { if (ok) closeManage(); });
+                        }}
+                    >
+                        {pickedFor === 'essai' ? (
+                            <TextInput label="Durée de son essai (jours)" hint="90 jours au plus. Vide : règle générale. Un essai commencé finit à sa nouvelle date." inputMode="numeric" value={partnerTrial} onChange={(e) => setPartnerTrial(e.target.value)} />
+                        ) : (
+                            <>
+                                <Select label="Offre offerte" value={grantPlan} onChange={(e) => setGrantPlan(e.target.value)} options={data.plans.map((p) => ({ value: p.id, label: p.name }))} />
+                                <TextInput label="Durée offerte (jours)" hint="De 1 à 90 jours." inputMode="numeric" value={grantDays} onChange={(e) => setGrantDays(e.target.value)} />
+                                <Switch label="Partenaire fondatrice" checked={grantFounder} onChange={setGrantFounder} />
+                            </>
+                        )}
+                        <Textarea label="Motif" hint="Noté au journal (3 caractères au moins)." value={partnerReason} onChange={(e) => setPartnerReason(e.target.value)} rows={2} required />
+                        {saveError && <p role="alert" className="text-sm font-medium text-danger-text">{saveError}</p>}
+                    </form>
+                </Modal>
+            )}
 
             {editing && <PlanEditDialog plan={editing} onClose={() => setEditing(null)} onSave={(p) => void savePlan(p)} saving={saving} error={saveError} />}
         </div>

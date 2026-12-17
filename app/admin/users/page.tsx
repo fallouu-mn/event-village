@@ -11,8 +11,13 @@ import {
   Phone,
   Mail,
   Key,
+  MessageSquare,
+  Settings2,
+  Store,
   User,
+  UserCheck,
   UserCog,
+  UserX,
   QrCode,
   Info,
   Trash2,
@@ -22,7 +27,9 @@ import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ReasonDialog } from '@/components/ui/ReasonDialog';
-import { LinkButton } from '@/components/ui/LinkButton';
+import { FloatingAction } from '@/components/ui/ActionBar';
+import { FoldSection } from '@/components/ui/FoldSection';
+import { MoreMenu } from '@/components/ui/MoreMenu';
 import { Badge, type BadgeVariant } from '@/components/ui/Badge';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { FilterChip } from '@/components/ui/FilterChip';
@@ -229,7 +236,7 @@ export default function AdminUsersManagementPage() {
       // Lot « administrateurs par e-mail » : plus d'administrateur créé ici ; la grille des droits s'ouvre après « Changer
       // le rôle » (finition 3b, E-36)
     } catch (err: unknown) {
-      toast.error(errorMessage(err, 'Échec de la création.'));
+      toast.error(errorMessage(err, 'Le compte n’a pas été créé. Réessayez.'));
     } finally {
       setIsCreating(false);
     }
@@ -275,13 +282,13 @@ export default function AdminUsersManagementPage() {
 
       const data: unknown = await res.json().catch(() => null);
       if (!res.ok) {
-        setStatusError(refusalOf(data, 'Erreur lors du changement de statut.'));
+        setStatusError(refusalOf(data, 'Le compte n’a pas changé. Réessayez.'));
         return;
       }
 
       toast.success(
         newStatus === 'ACTIF'
-          ? `Le compte de ${user.first_name} ${user.last_name} a été réactivé avec succès.`
+          ? `Le compte de ${user.first_name} ${user.last_name} est de nouveau actif.`
           : `Le compte de ${user.first_name} ${user.last_name} a été suspendu.`
       );
       setStatusTarget(null);
@@ -343,7 +350,7 @@ export default function AdminUsersManagementPage() {
       toast.success(`Permissions de ${selectedAdmin.first_name} ${selectedAdmin.last_name} enregistrées. Effet immédiat : il voit ses nouveaux écrans en rechargeant la page.`);
       setIsPermModalOpen(false);
     } catch (err: unknown) {
-      toast.error(errorMessage(err, 'Échec de l’enregistrement des permissions.'));
+      toast.error(errorMessage(err, 'Les permissions n’ont pas été enregistrées. Réessayez.'));
     } finally {
       setIsSavingPerms(false);
     }
@@ -372,13 +379,13 @@ export default function AdminUsersManagementPage() {
         method: 'POST',
       });
       const data: unknown = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(refusalOf(data, 'Erreur lors de l\'anonymisation.'));
+      if (!res.ok) throw new Error(refusalOf(data, 'Le compte n’a pas été supprimé. Réessayez.'));
 
       toast.success(`Le compte de ${userToDelete.first_name} ${userToDelete.last_name} est supprimé : ses données personnelles sont effacées.`);
       setUserToDelete(null);
       await fetchUsers();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Échec de l\'anonymisation.';
+      const msg = err instanceof Error ? err.message : 'Le compte n’a pas été supprimé. Réessayez.';
       toast.error(msg);
     } finally {
       setIsDeleting(false);
@@ -406,6 +413,7 @@ export default function AdminUsersManagementPage() {
               <Button
                 variant="primary"
                 size="sm"
+                className="max-lg:hidden"
                 onClick={() => setIsCreateModalOpen(true)}
                 leftIcon={<UserPlus size={16} aria-hidden="true" />}
               >
@@ -415,6 +423,13 @@ export default function AdminUsersManagementPage() {
           </>
         )}
       />
+      {canWrite && (
+        <FloatingAction>
+          <Button variant="primary" size="lg" onClick={() => setIsCreateModalOpen(true)} leftIcon={<UserPlus size={20} aria-hidden="true" />}>
+            Créer un compte
+          </Button>
+        </FloatingAction>
+      )}
 
       {/* Lot « administrateurs par e-mail » (décision de Fallou du 08/12) : comptes d'administration sans adresse vérifiée */}
       {adminsWithoutEmail > 0 && (
@@ -519,83 +534,52 @@ export default function AdminUsersManagementPage() {
                   </div>
                 </div>
 
-                {/* Finition 3d (point 2a) : boutons repliés sur plusieurs lignes (un de plus sur la ligne d'un ADMIN, 390 px)
-                    Lot design 2a : à 1024 px la rangée peut se réduire et se replier (plus de débordement de 20 px). */}
-                <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-                  {/* Droits d'un administrateur */}
-                  {isAdmin && !isDeleted && isSuperadmin && (
-                    <Button variant="secondary" size="sm" onClick={() => handleOpenPermissions(user)} leftIcon={<Key size={16} aria-hidden="true" />}>
-                      Permissions
-                    </Button>
+                {/* Lot « Pouce » : un seul menu « Gérer » par compte. Chaque action garde sa condition ; le serveur décide. */}
+                <div className="flex flex-wrap items-center gap-2 lg:flex-shrink-0 lg:justify-end">
+                  <MoreMenu
+                    label="Gérer"
+                    about={fullName || 'ce compte'}
+                    size="sm"
+                    icon={<Settings2 size={16} />}
+                    busy={resendingId === user.id}
+                    actions={[
+                      // Lot 9 quinquies (A2) : renvoi du lien d'activation d'un compte créé par un admin
+                      user.activation && !isDeleted && canWrite && (!(isAdmin || isSuper) || isSuperadmin) && {
+                        id: 'activation', label: 'Renvoyer le lien', hint: 'Par SMS, pour choisir son mot de passe', icon: <MessageSquare size={18} />,
+                        onSelect: () => void handleResendActivation(user),
+                      },
+                      // Droits d'un administrateur
+                      isAdmin && !isDeleted && isSuperadmin && {
+                        id: 'permissions', label: 'Permissions', icon: <Key size={18} />, onSelect: () => void handleOpenPermissions(user),
+                      },
+                      // Finition 3d (point 3) : changer le rôle (SUPERADMIN seulement ; jamais une organisatrice ; son propre rôle
+                      // seulement pour quitter le rôle de super-administrateur). Le serveur décide (mot de passe, code, motif).
+                      isSuperadmin && !isDeleted && !isPartner && (user.id !== me?.id || isSuper) && {
+                        id: 'role', label: user.id === me?.id ? 'Quitter le rôle de super-administrateur' : 'Changer le rôle', icon: <UserCog size={18} />,
+                        onSelect: () => setRoleTarget(user),
+                      },
+                      // Finition 3d (point 2a) : le SUPERADMIN change le numéro d'un ADMIN (jamais d'un SUPERADMIN, jamais le sien ici)
+                      isSuperadmin && isAdmin && !isDeleted && user.id !== me?.id && {
+                        id: 'numero', label: 'Changer le numéro', icon: <Phone size={18} />, onSelect: () => setPhoneTarget(user),
+                      },
+                      // Lot 9 bis (R6) : une partenaire se suspend ou se réactive depuis sa fiche, avec un motif
+                      isPartner && !isDeleted && partnerId !== undefined && {
+                        id: 'fiche', label: 'Voir la fiche partenaire', hint: 'Pour valider, suspendre ou réactiver', icon: <Store size={18} />,
+                        href: `/admin/partners?partenaires=ALL&dossier=${encodeURIComponent(partnerId)}`,
+                      },
+                      !isSuper && !isDeleted && canWrite && (!isAdmin || isSuperadmin) && !isPartner && {
+                        id: 'statut', label: isSuspended ? 'Réactiver' : 'Suspendre', icon: isSuspended ? <UserCheck size={18} /> : <UserX size={18} />,
+                        onSelect: () => { setStatusError(null); setStatusTarget(user); },
+                      },
+                      // Lot 9 quater (B2 : E-39, AUD-23) : aucune suppression depuis une ligne de partenaire
+                      !isSuper && !isDeleted && canWrite && (!isAdmin || isSuperadmin) && !isPartner && {
+                        id: 'supprimer', label: 'Supprimer', icon: <Trash2 size={18} />, danger: true, onSelect: () => handleDeleteUser(user),
+                      },
+                    ]}
+                  />
+                  {isPartner && !isDeleted && partnerId === undefined && (
+                    <span className="text-sm text-muted-foreground">Statut géré depuis la fiche partenaire</span>
                   )}
-
-                  {/* Finition 3d (point 3) : changer le rôle (SUPERADMIN seulement ; jamais une organisatrice ; son propre rôle
-                      seulement pour quitter le rôle de super-administrateur). Le serveur décide (mot de passe, code, motif). */}
-                  {isSuperadmin && !isDeleted && !isPartner && (user.id !== me?.id || isSuper) && (
-                    <Button variant="secondary" size="sm" onClick={() => setRoleTarget(user)} leftIcon={<UserCog size={16} aria-hidden="true" />}>
-                      {user.id === me?.id ? 'Quitter le rôle de super-administrateur' : 'Changer le rôle'}
-                    </Button>
-                  )}
-
-                  {/* Finition 3d (point 2a) : le SUPERADMIN change le numéro d'un ADMIN (jamais d'un SUPERADMIN, jamais le sien ici) */}
-                  {isSuperadmin && isAdmin && !isDeleted && user.id !== me?.id && (
-                    <Button variant="secondary" size="sm" onClick={() => setPhoneTarget(user)}>
-                      Changer le numéro
-                    </Button>
-                  )}
-
-                  {/* Lot 9 quinquies (A2) : renvoi du lien d'activation d'un compte créé par un admin */}
-                  {user.activation && !isDeleted && canWrite && (!(isAdmin || isSuper) || isSuperadmin) && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      isLoading={resendingId === user.id}
-                      onClick={() => void handleResendActivation(user)}
-                    >
-                      Renvoyer le lien
-                    </Button>
-                  )}
-
-                  {/* Lot 9 bis (R6) : une partenaire se suspend ou se réactive depuis sa fiche, avec un motif */}
-                  {isPartner && !isDeleted && (
-                    partnerId !== undefined ? (
-                      <LinkButton
-                        href={`/admin/partners?partenaires=ALL&dossier=${encodeURIComponent(partnerId)}`}
-                        variant="secondary"
-                        size="sm"
-                      >
-                        Voir la fiche partenaire
-                      </LinkButton>
-                    ) : (
-                      <span className="text-sm text-muted-foreground">Statut géré depuis la fiche partenaire</span>
-                    )
-                  )}
-
-                  {!isSuper && !isDeleted && canWrite && (!isAdmin || isSuperadmin) && !isPartner && (
-                    <>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => {
-                          setStatusError(null);
-                          setStatusTarget(user);
-                        }}
-                      >
-                        {isSuspended ? 'Réactiver' : 'Suspendre'}
-                      </Button>
-                      {/* Lot 9 quater (B2 : E-39, AUD-23) : aucune suppression depuis une ligne de partenaire */}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDeleteUser(user)}
-                        leftIcon={<Trash2 size={16} aria-hidden="true" />}
-                        className="text-danger-text hover:bg-danger-soft"
-                      >
-                        Supprimer
-                      </Button>
-                    </>
-                  )}
-
                   {isDeleted && <span className="text-sm text-muted-foreground">Compte supprimé</span>}
                 </div>
               </li>
@@ -697,6 +681,23 @@ export default function AdminUsersManagementPage() {
           subtitle="Effet immédiat ; la personne voit ses nouveaux écrans en rechargeant la page. Elle n’est pas prévenue."
           icon={<Key size={20} />}
           maxWidth="lg"
+          footer={(
+            <>
+              <Button variant="secondary" type="button" onClick={() => setIsPermModalOpen(false)}>
+                Annuler
+              </Button>
+              <Button
+                variant="primary"
+                size="md"
+                onClick={handleSavePermissions}
+                isLoading={isSavingPerms}
+                disabled={permsState !== 'ready'}
+                leftIcon={<ShieldCheck size={16} aria-hidden="true" />}
+              >
+                Enregistrer les permissions
+              </Button>
+            </>
+          )}
         >
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
@@ -730,50 +731,46 @@ export default function AdminUsersManagementPage() {
                   Aucune permission
                 </Button>
               </div>
-              <div className="max-h-[50vh] space-y-4 overflow-y-auto pr-1">
-                {PERMISSION_GROUPS.map((group) => (
-                  <fieldset key={group.title} className="space-y-2 rounded-xl border border-border p-3">
-                    <legend className="px-1 text-sm font-semibold text-foreground-strong">{group.title}</legend>
-                    {group.permissions.filter((perm) => (ADMIN_PERMISSIONS as readonly string[]).includes(perm)).map((perm) => {
-                      const isChecked = adminPermissions.includes(perm);
-                      const inputId = `droit-${perm.replace('.', '-')}`;
-                      return (
-                        <label key={perm} htmlFor={inputId} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl p-2 hover:bg-muted">
-                          <input
-                            id={inputId}
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={() => togglePermissionItem(perm)}
-                            className="mt-1 h-5 w-5 flex-shrink-0 rounded border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          />
-                          <span className="min-w-0">
-                            <span className="block text-sm font-semibold text-foreground-strong">{permissionLabel(perm)}</span>
-                            <span className="block text-sm text-muted-foreground">{permissionDescription(perm)}</span>
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </fieldset>
-                ))}
+              <div className="space-y-2">
+                {PERMISSION_GROUPS.map((group, i) => {
+                  const shown = group.permissions.filter((perm) => (ADMIN_PERMISSIONS as readonly string[]).includes(perm));
+                  const given = shown.filter((perm) => adminPermissions.includes(perm)).length;
+                  return (
+                    <FoldSection
+                      key={group.title}
+                      as="h3"
+                      id={`droits-groupe-${i}`}
+                      title={group.title}
+                      state={given === 0 ? 'Aucune permission' : `${given} sur ${shown.length}`}
+                    >
+                      <fieldset className="space-y-2">
+                        <legend className="sr-only">{group.title}</legend>
+                        {shown.map((perm) => {
+                          const isChecked = adminPermissions.includes(perm);
+                          const inputId = `droit-${perm.replace('.', '-')}`;
+                          return (
+                            <label key={perm} htmlFor={inputId} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl p-2 hover:bg-muted">
+                              <input
+                                id={inputId}
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => togglePermissionItem(perm)}
+                                className="mt-1 h-5 w-5 flex-shrink-0 rounded border-input accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              />
+                              <span className="min-w-0">
+                                <span className="block text-sm font-semibold text-foreground-strong">{permissionLabel(perm)}</span>
+                                <span className="block text-sm text-muted-foreground">{permissionDescription(perm)}</span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </fieldset>
+                    </FoldSection>
+                  );
+                })}
               </div>
             </div>
             )}
-
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
-              <Button variant="secondary" type="button" onClick={() => setIsPermModalOpen(false)}>
-                Annuler
-              </Button>
-              <Button
-                variant="primary"
-                size="md"
-                onClick={handleSavePermissions}
-                isLoading={isSavingPerms}
-                disabled={permsState !== 'ready'}
-                leftIcon={<ShieldCheck size={16} aria-hidden="true" />}
-              >
-                Enregistrer les permissions
-              </Button>
-            </div>
           </div>
         </Modal>
       )}

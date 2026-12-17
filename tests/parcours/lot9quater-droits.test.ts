@@ -197,7 +197,9 @@ describe('B2 — anonymiser ou suspendre un ADMIN ou une PARTENAIRE : SUPERADMIN
         const page = fs.readFileSync('app/admin/users/page.tsx', 'utf8');
         // Design 1c (modification signalée) : « Suspendre » et « Supprimer » partagent un bloc sous la même condition
         // (… && !isPartner && (<> … </>)) ; le motif accepte le fragment, l'exigence reste : Supprimer sous !isPartner
-        assert.match(page, /!isPartner && \(\s*(?:<>\s*)?<Button[\s\S]*?handleDeleteUser\(user\)/, 'bouton Supprimer sous !isPartner');
+        // Lot « Pouce » (modification signalée au rapport) : « Supprimer » est une ligne du menu « Gérer », sous la même condition
+        assert.match(page, /!isSuper && !isDeleted && canWrite && \(!isAdmin \|\| isSuperadmin\) && !isPartner && \{\s*id: 'supprimer', label: 'Supprimer'[\s\S]{0,120}?handleDeleteUser\(user\)/, 'Supprimer sous !isPartner');
+        assert.equal(page.split('handleDeleteUser(user)').length - 1, 1, 'aucune autre entrée vers la suppression');
     });
 });
 
