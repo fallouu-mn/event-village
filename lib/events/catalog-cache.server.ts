@@ -12,8 +12,8 @@ import { readCatalogEvents } from '@/lib/events/catalog-read.server';
 export const PUBLIC_REVALIDATE_SECONDS = 60;
 
 // Lot « Next 16 » (carte B, runs 918 et 962) : jamais une lecture antérieure à la dernière invalidation (forme des entrées
-// changée : clé v3)
-const cachedRead = invalidationSafeCache(readCatalogEvents, ['catalogue-public', 'v3'], { revalidate: PUBLIC_REVALIDATE_SECONDS, tags: ['catalogue-public'] });
+// changée : clé v3) ; lot « Catégories » : libellé lu dans la table (clé v4)
+const cachedRead = invalidationSafeCache(readCatalogEvents, ['catalogue-public', 'v4'], { revalidate: PUBLIC_REVALIDATE_SECONDS, tags: ['catalogue-public'] });
 
 /**
  * Catalogue mis en cache 60 s pour les pages serveur. Les événements terminés depuis la lecture sont retirés à chaque

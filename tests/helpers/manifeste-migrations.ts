@@ -359,4 +359,7 @@ export const MANIFESTE_MIGRATIONS: Readonly<Record<string, string>> = {
     '20270226000001_lprod_erreurs.sql': '0748a6375c7160af2c6835e3d70fa67c6b2ac1d06429ba243ffe571e43835617',
     // Lot UX-A (les mots et les messages ; fusion du 13/12/2026)
     '20270301000001_uxa_mots_messages.sql': '44d6883894d75b7b5a50d65156c1d9306cfbe3721fcde9d8e141e3c2e8e48db5',
+    // Lot « Catégories gérées par le super-administrateur » (fusion du 17/12/2026)
+    '20270303000001_lcat_categories.sql': 'de071c422b6983e6c46ce4879e97dbc8eea74c93e4665dcf4258df027b80381b',
+    '20270303000002_lcat_evenements.sql': 'd18295391d559590c12f6f90396ddb0c80a4f4d22b5acd0156698828e7a72a37',
 };

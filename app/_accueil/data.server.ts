@@ -3,6 +3,7 @@ import { getFeatureFlags } from '@/lib/features/flags';
 import { cachedCatalogEvents, PUBLIC_REVALIDATE_SECONDS } from '@/lib/events/catalog-cache.server';
 import { catalogCities, type CatalogEventDto } from '@/lib/events/catalog.server';
 import { homeSections, type HomeSections } from '@/lib/events/catalog-home';
+import { cachedEventCategories } from '@/lib/events/event-categories.server';
 import { cachedHeroDetails } from '@/lib/events/hero-details.server';
 import type { HeroDetails } from '@/lib/events/hero-details';
 import { homeWeek, type HomeWeek } from '@/lib/events/home-week';
@@ -97,13 +98,14 @@ async function optional<T>(label: string, read: () => Promise<T>, fallback: T): 
 }
 
 /**
- * Données de l'accueil. Le catalogue est obligatoire (sa panne est levée : en régénération, Next garde la dernière page
- * réussie) ; le parrainage et les interrupteurs des services sont facultatifs.
+ * Données de l'accueil. Le catalogue et les catégories (lot « Catégories ») sont obligatoires (leur panne est levée : en
+ * régénération, Next garde la dernière page réussie) ; le parrainage et les interrupteurs des services sont facultatifs.
  */
 export async function loadHomeData(now = new Date()): Promise<HomeData> {
     const t = now.getTime();
-    const [catalog, referral, services] = await Promise.all([
+    const [catalog, categories, referral, services] = await Promise.all([
         cachedCatalogEvents(t),
+        cachedEventCategories(),
         optional('parrainage', cachedReferral, null),
         optional('interrupteurs des services', cachedServices, { halls: false, tables: false, orders: false }),
     ]);
@@ -120,7 +122,7 @@ export async function loadHomeData(now = new Date()): Promise<HomeData> {
         sponsored,
         heroDetails,
         week: homeWeek(catalog, now),
-        sections: homeSections(catalog, now),
+        sections: homeSections(catalog, now, categories),
         cities: catalogCities(catalog),
         referral,
         hallsEnabled: services.halls,

@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { FilterChip } from '@/components/ui/FilterChip';
 import { cn } from '@/components/ui/cn';
-import { EVENT_CATEGORIES } from '@/lib/constants/event-categories';
+import type { CategoryOption } from '@/lib/events/event-categories';
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -14,7 +14,7 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
  * dans la rangée si elle était hors de vue (défilement de la rangée seulement, jamais de la page). L'état reste dit par
  * aria-pressed et la coche de FilterChip : l'indicateur n'est qu'un repère visuel.
  */
-export function CategoryChipsBar({ selected, onSelect }: { selected: string | null; onSelect: (id: string | null) => void }) {
+export function CategoryChipsBar({ categories, selected, onSelect }: { categories: readonly CategoryOption[]; selected: string | null; onSelect: (id: string | null) => void }) {
   const rowRef = useRef<HTMLDivElement | null>(null);
   const indicatorRef = useRef<HTMLSpanElement | null>(null);
 
@@ -58,7 +58,7 @@ export function CategoryChipsBar({ selected, onSelect }: { selected: string | nu
         <FilterChip pressed={selected === null} onClick={() => onSelect(null)} className="ev-press">
           Toutes les catégories
         </FilterChip>
-        {EVENT_CATEGORIES.map((c) => (
+        {categories.map((c) => (
           <FilterChip key={c.id} pressed={selected === c.id} onClick={() => onSelect(selected === c.id ? null : c.id)} className="ev-press">
             {c.label}
           </FilterChip>

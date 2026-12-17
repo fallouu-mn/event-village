@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import { ExploreView } from './ExploreView';
 import { cachedCatalogEvents } from '@/lib/events/catalog-cache.server';
 import { catalogCities, type CatalogEventDto } from '@/lib/events/catalog.server';
-import { applyCatalogFilters, paginate, parseCatalogParams } from '@/lib/events/catalog-filters';
+import { applyCatalogFilters, paginate, parseCatalogParams, withKnownCategory } from '@/lib/events/catalog-filters';
+import { browsableCategories, type EventCategory } from '@/lib/events/event-categories';
+import { cachedEventCategories } from '@/lib/events/event-categories.server';
 import { parseExploreMode } from '@/lib/events/explore-view';
 import { DishMatches } from '@/components/dishes/DishMatches';
 import { cachedDishSearch } from '@/lib/orders/daily-dishes.server';
@@ -23,6 +25,8 @@ import { foldText } from '@/lib/text/fold';
  *  - Lot 12e-2 : une recherche d'au moins 3 lettres trouve aussi les restaurants qui proposent ce plat ou ce produit
  *    (« yassa », « thieb » pour « Thiéboudienne ») : bloc rendu ici, par le serveur (aucun JavaScript de plus), au-dessus
  *    des événements ; seulement si le service des commandes ou des tables est ouvert. Une panne n'empêche pas les événements.
+ *  - Lot « Catégories » : puces lues dans la table (visibles, avec au moins un événement à venir) ; une catégorie inconnue ou
+ *    masquée dans l'adresse est ignorée. Table illisible : la liste reste entière, sans puces de catégories.
  */
 export const metadata: Metadata = {
   title: 'Explorer les événements — Event Village',
@@ -33,13 +37,20 @@ type SearchParams = Record<string, string | string[] | undefined>;
 
 export default async function ExplorePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
-  const filters = parseCatalogParams(params);
+  let filters = parseCatalogParams(params);
   const mode = parseExploreMode(params);
   let catalog: CatalogEventDto[] | null = null;
   try {
     catalog = await cachedCatalogEvents();
   } catch (err) {
     console.error('[explorer] catalogue indisponible :', err instanceof Error ? err.message : String(err));
+  }
+  let categories: EventCategory[] = [];
+  try {
+    categories = await cachedEventCategories();
+    filters = withKnownCategory(filters, categories);
+  } catch (err) {
+    console.error('[explorer] catégories indisponibles :', err instanceof Error ? err.message : String(err));
   }
   const results = catalog ? applyCatalogFilters(catalog, filters, new Date()) : [];
   const { shown, total, hasMore, page } = paginate(results, filters.page);
@@ -60,6 +71,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       total={total}
       hasMore={hasMore}
       cities={catalog ? catalogCities(catalog) : []}
+      categories={browsableCategories(categories, catalog ?? [], Date.now(), filters.categorie)}
       failed={catalog === null}
       mode={mode}
       dishResults={dishes.length > 0 ? <DishMatches matches={dishes} query={filters.q} /> : null}

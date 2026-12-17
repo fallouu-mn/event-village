@@ -85,6 +85,12 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
     HOME_FEATURED_WINDOW_SET: 'Dates d’affichage changées',
     HOME_FEATURED_REMOVED: 'Retiré de la une',
     HOME_FEATURED_AUTO_REMOVED: 'Retiré de la une automatiquement',
+    EVENT_CATEGORY_CREATED: 'Catégorie d’événement créée',
+    EVENT_CATEGORY_UPDATED: 'Catégorie d’événement modifiée',
+    EVENT_CATEGORY_SHOWN: 'Catégorie d’événement affichée de nouveau',
+    EVENT_CATEGORY_HIDDEN: 'Catégorie d’événement masquée',
+    EVENT_CATEGORY_REORDERED: 'Ordre des catégories d’événement changé',
+    EVENT_CATEGORY_DELETED: 'Catégorie d’événement supprimée',
     // Lot 13g-1 (outils de support)
     SUPPORT_TICKET_SEARCH_BY_PHONE: 'Billets recherchés par téléphone (support)',
     ADMIN_WITHDRAWALS_EXPORTED: 'Retraits exportés (support)',
@@ -102,6 +108,7 @@ export const AUDIT_OBJECT_LABELS: Readonly<Record<string, string>> = {
     admin_permissions: 'Droits',
     campaigns: 'Campagne',
     home_featured: 'À la une',
+    event_categories: 'Catégorie d’événement',
     withdrawals: 'Retrait',
     referral_commissions: 'Commission de parrainage',
 };

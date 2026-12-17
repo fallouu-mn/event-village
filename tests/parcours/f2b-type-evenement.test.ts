@@ -26,8 +26,9 @@ describe('a. « Type d’événement »', () => {
             assert.equal(form.includes(old), false, `ancien libellé encore présent : « ${old} »`);
         }
     });
+    // Lot « Catégories » : « THEATRE » est désormais une forme valide (la base juge s'il existe) ; une forme illisible est refusée ici
     test('schéma : « Choisissez un type d’événement dans la liste. »', () => {
-        const parsed = parseWithFrenchErrors(createEventSchema({ partnerId: '00000000-0000-4000-8000-000000000000' }), { category: 'THEATRE' });
+        const parsed = parseWithFrenchErrors(createEventSchema({ partnerId: '00000000-0000-4000-8000-000000000000' }), { category: 'théâtre' });
         assert.equal(parsed.success, false);
         const issue = fieldErrors(parsed.error!).find((e) => e.path === 'category');
         console.log(`[F2B-A5] refus du type : ${JSON.stringify(issue)}`);

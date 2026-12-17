@@ -18,7 +18,6 @@ import { Modal } from '@/components/ui/Modal';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
 import { IconSwap } from '@/components/ui/IconSwap';
-import { EVENT_CATEGORIES } from '@/lib/constants/event-categories';
 import { useRealtimeRefresh } from '@/hooks/useRealtimeRefresh';
 import { addRecentSearch, clearRecentSearches, readRecentSearches } from '@/lib/device/device-prefs';
 import { readCatalog, type CatalogFilters } from '@/lib/events/catalog-client';
@@ -33,6 +32,7 @@ import {
   type CatalogFilterState,
   type CatalogWhen,
 } from '@/lib/events/catalog-filters';
+import type { CategoryOption } from '@/lib/events/event-categories';
 import { exploreModeHref, type ExploreMode } from '@/lib/events/explore-view';
 import { foldText } from '@/lib/text/fold';
 
@@ -123,14 +123,17 @@ interface LiveList {
   events: CatalogEventDto[];
   total: number;
   cities: string[];
+  categories: CategoryOption[] | null;
 }
 
-export function ExploreView({ filters, events: serverEvents, total: serverTotal, hasMore: serverHasMore, cities: serverCities, failed, mode: serverMode = 'liste', dishResults = null }: {
+export function ExploreView({ filters, events: serverEvents, total: serverTotal, hasMore: serverHasMore, cities: serverCities, categories: serverCategories, failed, mode: serverMode = 'liste', dishResults = null }: {
   filters: CatalogFilterState;
   events: CatalogEventDto[];
   total: number;
   hasMore: boolean;
   cities: string[];
+  /** Lot « Catégories » : puces, dans l'ordre du super-administrateur (catégories visibles qui ont un événement à venir). */
+  categories: CategoryOption[];
   failed: boolean;
   mode?: ExploreMode;
   /** Lot 12e-2 : restaurants trouvés par un plat (rendus par le serveur, app/explore/page.tsx), au-dessus des événements. */
@@ -216,6 +219,7 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
       events: result.events.slice(0, current.page * EXPLORE_PAGE_SIZE) as unknown as CatalogEventDto[],
       total: result.total,
       cities: result.cities,
+      categories: result.categories,
     });
   }, []);
 
@@ -255,6 +259,7 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
   const events = fresh ? fresh.events : serverEvents;
   const total = fresh ? fresh.total : serverTotal;
   const cities = fresh ? fresh.cities : serverCities;
+  const categories = fresh?.categories ?? serverCategories;
   const hasMore = fresh ? fresh.events.length < fresh.total : serverHasMore;
 
   // Filtre choisi, réponse du serveur pas encore arrivée : la liste est restreinte tout de suite (même règle que le serveur).
@@ -370,7 +375,7 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
             <FilterChip pressed={!shown.categorie} onClick={() => choose({ categorie: null })} className="ev-press">
               Toutes
             </FilterChip>
-            {EVENT_CATEGORIES.map((c) => (
+            {categories.map((c) => (
               <FilterChip key={c.id} pressed={shown.categorie === c.id} onClick={() => choose({ categorie: shown.categorie === c.id ? null : c.id })} className="ev-press">
                 {c.label}
               </FilterChip>

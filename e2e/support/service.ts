@@ -67,6 +67,15 @@ export async function clearPasswordConfirmations(userId: string): Promise<void> 
     if (error) throw new Error(`[e2e] saisies récentes du mot de passe de ${userId} : ${error.message}`);
 }
 
+/**
+ * Lot « Catégories » : saisies vieillies de 11 minutes. L'action sensible qui suit redemande le mot de passe, mais la session
+ * d'administration reste ouverte (12 heures) : les autres tests du même compte, en parallèle, ne sont pas touchés.
+ */
+export async function agePasswordConfirmations(userId: string): Promise<void> {
+    const { error } = await serviceClient().from('password_confirmations').update({ confirmed_at: new Date(Date.now() - 11 * 60_000).toISOString() }).eq('user_id', userId);
+    if (error) throw new Error(`[e2e] saisies du mot de passe de ${userId} : ${error.message}`);
+}
+
 export interface PublishedEventInput {
     partnerUserId: string;
     superadminId: string;

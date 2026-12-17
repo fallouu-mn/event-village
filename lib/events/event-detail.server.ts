@@ -1,6 +1,6 @@
 import { unstable_cache } from 'next/cache';
 import { getServiceRoleClient } from '@/lib/supabase/server';
-import { getCategoryLabel } from '@/lib/constants/event-categories';
+import { categoryLabel } from '@/lib/events/event-categories';
 import { formatEventEnd } from '@/lib/events/catalog.server';
 import { eventEndAt } from '@/lib/events/event-end';
 import { eventStartAt } from '@/lib/events/live-status';
@@ -123,6 +123,7 @@ export async function buildPublicEventSnapshot(eventId: string): Promise<PublicE
             created_at,
             partner_id,
             partners(id, commercial_name, logo_url),
+            event_categories(name),
             ticket_categories(id, name, price, total_quantity, sold_quantity, held_quantity, description, is_active, sale_online, sale_counter, sale_start, sale_end, max_per_order, scan_color)
         `)
         .eq('id', eventId)
@@ -236,7 +237,7 @@ export async function buildPublicEventSnapshot(eventId: string): Promise<PublicE
         slug: event.slug || event.id,
         title: event.title,
         category: event.category || null,
-        categoryLabel: getCategoryLabel(event.category),
+        categoryLabel: categoryLabel((event.event_categories as unknown as { name: string } | null)?.name),
         description: event.description || 'Aucune description disponible pour cet événement.',
         subtitle: organizerName,
         organizer: { id: partnerData?.id, name: organizerName, avatar: partnerData?.logo_url || null },

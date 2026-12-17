@@ -1,4 +1,4 @@
-import { getCategoryLabel } from '@/lib/constants/event-categories';
+import { categoryLabel } from '@/lib/events/event-categories';
 import { eventEndAt } from '@/lib/events/event-end';
 import { eventStartAt } from '@/lib/events/live-status';
 import { posterBlurOrNull, posterColorOrFallback } from '@/lib/events/poster-color';
@@ -40,6 +40,7 @@ export const CATALOG_SELECT = `
     created_at,
     partner_id,
     partners(commercial_name, slug, status),
+    event_categories(name),
     ticket_categories(price, is_active, sale_online, sale_counter, total_quantity, sold_quantity, held_quantity, sale_start, sale_end)
 `;
 
@@ -60,6 +61,8 @@ export interface CatalogRow {
     /** Petite image déjà floutée de l'affiche (data: WebP ≤ 3 000 caractères), NULL sans calcul. */
     poster_blur?: string | null;
     status: string;
+    /** Lot « Catégories » : nom de la catégorie, lu dans sa table. */
+    event_categories?: { name: string } | null;
     partners: { commercial_name: string | null; slug?: string | null; status?: string | null } | null;
     ticket_categories: CatalogCategoryRow[] | null;
 }
@@ -291,7 +294,7 @@ export function formatCatalogEvent(evt: CatalogRow, _ancienSeuil?: number): Cata
         timeFormatted,
         venue: filled(evt.location) ?? '',
         category: evt.category || null,
-        categoryLabel: getCategoryLabel(evt.category),
+        categoryLabel: categoryLabel(evt.event_categories?.name),
         city: city ? city.toUpperCase() : null,
         price: minPrice,
         priceFormatted: minPrice === null

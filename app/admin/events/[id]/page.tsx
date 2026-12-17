@@ -34,7 +34,7 @@ import { EventCancelDialog } from '@/components/events/EventCancelDialog';
 import { RefundProgress } from '@/components/events/RefundProgress';
 import { categoryChannelLabel } from '@/lib/events/category-channels';
 import { EVENT_STATUS_META, eventStatusLabel, isEventStatus, type EventStatus } from '@/lib/events/event-status';
-import { getCategoryLabel } from '@/lib/constants/event-categories';
+import { categoryLabel } from '@/lib/events/event-categories';
 import { PROGRAM_KIND_LABELS, type ProgramKind } from '@/lib/validations/event';
 import { formatDateTime, formatEventDateTime, formatFcfa, formatInteger, formatShortDate, toDakarDateTimeLocal } from '@/lib/format';
 import { retainedEnd } from '@/lib/events/event-end';
@@ -67,6 +67,7 @@ interface SheetEvent {
   status: string;
   description: string | null;
   category: string | null;
+  event_categories?: { name: string } | null;
   image_url: string | null;
   start_date: string | null;
   start_time: string | null;
@@ -584,7 +585,7 @@ export default function AdminEventSheetPage() {
         eyebrow={(
           <>
             <StatusBadge domain="event" status={currentStatus} />
-            <span className="text-sm text-muted-foreground">{getCategoryLabel(event.category)}</span>
+            <span className="text-sm text-muted-foreground">{categoryLabel(event.event_categories?.name)}</span>
           </>
         )}
         title={event.title}

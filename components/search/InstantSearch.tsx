@@ -9,9 +9,10 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { CardImage } from '@/components/ui/CardImage';
 import { IconButton } from '@/components/ui/IconButton';
 import { Modal } from '@/components/ui/Modal';
+import { cn } from '@/components/ui/cn';
 import { addRecentSearch, clearRecentSearches, readRecentSearches, removeRecentSearch } from '@/lib/device/device-prefs';
-import { EVENT_CATEGORIES } from '@/lib/constants/event-categories';
 import { exploreHref } from '@/lib/events/catalog-filters';
+import type { CategoryOption } from '@/lib/events/event-categories';
 import { INSTANT_SEARCH_MIN, type InstantGroupedResult, type InstantResult, type InstantSearchResponse } from '@/lib/events/instant-search';
 import { ListMotion } from '@/components/ui/ListMotion';
 
@@ -39,6 +40,9 @@ type State =
  * Salles, Restaurants, Organisateurs (la route pose les groupes selon les services ouverts) et, en bas, « Voir
  * tous les résultats dans Explorer ». Ordinateur (≥ lg) : liste déroulante ancrée sous le champ de l'en-tête
  * (hauteur bornée), mêmes résultats. Flèches haut/bas : résultat suivant/précédent ; Échap et retour ferment.
+ *
+ * Lot « Catégories » : les catégories en puces sont lues à l'ouverture (GET /api/events/categories : visibles, avec au moins un
+ * événement à venir) ; places réservées pendant la lecture, partie absente s'il n'y en a aucune ou en cas de panne.
  */
 export function InstantSearch({ initialQuery = '', onClose }: { initialQuery?: string; onClose: () => void }) {
   const router = useRouter();
@@ -47,9 +51,28 @@ export function InstantSearch({ initialQuery = '', onClose }: { initialQuery?: s
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [recent, setRecent] = useState<string[]>([]);
   const [attempt, setAttempt] = useState(0);
+  /** null : pas encore lues. */
+  const [categories, setCategories] = useState<CategoryOption[] | null>(null);
   const cache = useRef(new Map<string, InstantSearchResponse>());
 
   useEffect(() => setRecent(readRecentSearches()), []);
+
+  useEffect(() => {
+    // Petite lecture, jamais annulée : la recherche fermée avant la réponse l'ignore
+    let closed = false;
+    fetch('/api/events/categories', { cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`réponse ${res.status}`);
+        const body = (await res.json()) as { categories: CategoryOption[] };
+        if (!closed) setCategories(body.categories);
+      })
+      .catch((err: unknown) => {
+        if (closed) return;
+        console.warn('[recherche] catégories indisponibles :', err instanceof Error ? err.message : String(err));
+        setCategories([]);
+      });
+    return () => { closed = true; };
+  }, []);
 
   useEffect(() => {
     const q = query.trim();
@@ -215,10 +238,11 @@ export function InstantSearch({ initialQuery = '', onClose }: { initialQuery?: s
             ) : (
               <p className="text-center text-sm text-muted-foreground">Tapez au moins deux lettres : un artiste, un lieu, une ville…</p>
             )}
-            <section aria-labelledby="recherche-categories-titre" className="space-y-2">
+            {(categories === null || categories.length > 0) && <section aria-labelledby="recherche-categories-titre" aria-busy={categories === null || undefined} className="space-y-2">
               <h3 id="recherche-categories-titre" className="text-sm font-semibold text-muted-foreground">Catégories</h3>
               <div className="flex flex-wrap gap-2">
-                {EVENT_CATEGORIES.map((c) => (
+                {categories === null && ['w-28', 'w-40', 'w-32'].map((w) => <Skeleton key={w} className={cn('h-11 rounded-full', w)} />)}
+                {categories?.map((c) => (
                   <Link
                     key={c.id}
                     href={exploreHref({ categorie: c.id })}
@@ -230,7 +254,7 @@ export function InstantSearch({ initialQuery = '', onClose }: { initialQuery?: s
                   </Link>
                 ))}
               </div>
-            </section>
+            </section>}
           </div>
         ) : state.kind === 'error' ? (
           <div className="flex flex-col items-center gap-3 py-6 text-center">

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { apiFailure } from '@/lib/api/public-error';
 import { catalogCities } from '@/lib/events/catalog.server';
 import { applyCatalogFilters, EXPLORE_MAX_PAGE, NO_FILTERS, parseCatalogParams, type CatalogFilterState } from '@/lib/events/catalog-filters';
+import { browsableCategories, type CategoryOption } from '@/lib/events/event-categories';
+import { cachedEventCategories } from '@/lib/events/event-categories.server';
 import { readCatalogEvents } from '@/lib/events/catalog-read.server';
 
 export const dynamic = 'force-dynamic';
@@ -40,7 +42,8 @@ const PAGE_SIZE_MAX = 50;
  * `quand` (aujourdhui | soir | weekend | semaine), `gratuit=1`, `tri=prix` ; `category` et `city` gardent leur nom (`categorie`
  * et `ville` sont aussi lus). `total` = nombre de résultats après filtres. Avec `page` (1 à 30) : seuls les résultats de
  * cette page (`pageSize`, 12 par défaut, 50 au plus), et `page`, `pageSize` dans la réponse ; sans `page` : tous les
- * résultats (écrans existants). Réponse jamais mise en cache (temps réel des écrans).
+ * résultats (écrans existants). Lot « Catégories » : `categories` liste, comme `cities`, les catégories visibles qui ont un
+ * événement à venir (puces d'Explorer), absente si la table est illisible. Réponse jamais mise en cache (temps réel des écrans).
  */
 export async function GET(req: NextRequest) {
     try {
@@ -58,8 +61,14 @@ export async function GET(req: NextRequest) {
         const formatted = await readCatalogEvents();
         const cities = catalogCities(formatted);
         const results = applyCatalogFilters(formatted, filters, new Date());
+        let categories: CategoryOption[] | null = null;
+        try {
+            categories = browsableCategories(await cachedEventCategories(), formatted, Date.now(), filters.categorie);
+        } catch (err) {
+            console.error('[GET /api/events] catégories indisponibles :', err instanceof Error ? err.message : String(err));
+        }
 
-        const body: Record<string, unknown> = { events: results, cities, total: results.length };
+        const body: Record<string, unknown> = { events: results, cities, total: results.length, ...(categories ? { categories } : {}) };
         if (searchParams.get('page') !== null) {
             const sizeRaw = Number.parseInt(searchParams.get('pageSize') ?? '', 10);
             const pageSize = Number.isFinite(sizeRaw) ? Math.min(PAGE_SIZE_MAX, Math.max(1, sizeRaw)) : PAGE_SIZE_DEFAULT;

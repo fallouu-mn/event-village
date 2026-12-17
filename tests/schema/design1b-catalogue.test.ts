@@ -19,9 +19,10 @@ import { formatCatalogEvent, lowStockLimit, stockOf, type CatalogCategoryRow, ty
 import { cardPrice, cardWhen, featuredBadgeText } from '../../lib/events/catalog-display';
 import {
     applyCatalogFilters, catalogSearchParams, EXPLORE_MAX_PAGE, EXPLORE_PAGE_SIZE, exploreHref, hasActiveFilters, matchesWhen,
-    NO_FILTERS, paginate, parseCatalogParams, whenRange, type CatalogFilterState, type FilterableEvent,
+    NO_FILTERS, paginate, parseCatalogParams, whenRange, withKnownCategory, type CatalogFilterState, type FilterableEvent,
 } from '../../lib/events/catalog-filters';
 import { homeSections } from '../../lib/events/catalog-home';
+import { CATEGORIES_D_ORIGINE } from '../helpers/categories-evenement';
 
 const ROOT = process.cwd();
 const read = (rel: string): string => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -241,9 +242,15 @@ describe('filtres : catégorie, gratuit, ville, recherche, tri', () => {
 
 describe('adresse de l’Explorer', () => {
     test('lecture : valeurs inconnues ignorées, page bornée, texte borné', () => {
-        const f = parseCatalogParams({ quand: 'demain', categorie: 'inconnue', gratuit: 'oui', page: '9999', q: 'x'.repeat(300), ville: 'D' });
+        const f = parseCatalogParams({ quand: 'demain', categorie: 'x;drop', gratuit: 'oui', page: '9999', q: 'x'.repeat(300), ville: 'D' });
         assert.equal(f.quand, null);
         assert.equal(f.categorie, null);
+        // Lot « Catégories » : la liste est en base ; une forme correcte est lue, puis ignorée si la catégorie n'existe pas ou est masquée
+        const read = parseCatalogParams({ categorie: 'inconnue' });
+        assert.equal(read.categorie, 'INCONNUE');
+        assert.equal(withKnownCategory(read, CATEGORIES_D_ORIGINE).categorie, null);
+        assert.equal(withKnownCategory({ ...read, categorie: 'FOOD' }, CATEGORIES_D_ORIGINE).categorie, 'FOOD');
+        assert.equal(withKnownCategory({ ...read, categorie: 'FOOD' }, CATEGORIES_D_ORIGINE.map((c) => ({ ...c, visible: false }))).categorie, null);
         assert.equal(f.gratuit, false);
         assert.equal(f.page, EXPLORE_MAX_PAGE);
         assert.equal(f.q.length, 120);
@@ -291,7 +298,7 @@ describe('sections de l’accueil', () => {
         ev('later', '2026-11-30T20:00:00Z', '2026-12-01T02:00:00Z', { category: 'FOOD' }),
         ev('ended', '2026-11-18T10:00:00Z', '2026-11-18T12:00:00Z'),
     ];
-    const s = homeSections(catalog, now);
+    const s = homeSections(catalog, now, CATEGORIES_D_ORIGINE);
 
     test('« En ce moment » : en cours et dans les 12 h ; état au rendu = en cours seulement ; terminé absent', () => {
         assert.deepEqual(s.liveCandidates.map((e) => e.id), ['live', 'soon']);
@@ -302,11 +309,13 @@ describe('sections de l’accueil', () => {
         assert.equal(s.week.total, 2);
         assert.deepEqual(s.free.events.map((e) => e.id), ['soon']);
     });
-    test('« Par catégorie » : seulement les catégories qui ont des événements, dans l’ordre du référentiel', () => {
+    test('« Par catégorie » : seulement les catégories visibles qui ont des événements, dans l’ordre du super-administrateur', () => {
         assert.deepEqual(s.byCategory.map((c) => [c.id, c.total]), [['CONCERT', 1], ['FESTIVAL', 1], ['FOOD', 1]]);
+        const reordered = CATEGORIES_D_ORIGINE.map((c) => ({ ...c, visible: c.id !== 'FESTIVAL' })).reverse();
+        assert.deepEqual(homeSections(catalog, now, reordered).byCategory.map((c) => c.id), ['FOOD', 'CONCERT'], 'ordre choisi, catégorie masquée absente');
     });
     test('rien en cours : rangée « En ce moment » vide au rendu', () => {
-        assert.deepEqual(homeSections([catalog[2]], now).liveAtRender, []);
+        assert.deepEqual(homeSections([catalog[2]], now, CATEGORIES_D_ORIGINE).liveAtRender, []);
     });
 });
 

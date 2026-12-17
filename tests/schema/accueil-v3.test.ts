@@ -18,6 +18,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { CategoryRow } from '../../app/_accueil/CategoryRow';
 import { HERO_SUMMARY_MAX, HERO_TICKETS_MAX, heroDetails, shortText, type HeroTicketRow } from '../../lib/events/hero-details';
 import { countText, homeCategories } from '../../lib/events/home-categories';
+import { CATEGORIES_D_ORIGINE, SPORT, categorySection, originale } from '../helpers/categories-evenement';
 import { HOME_WEEK_CARDS, homeWeek } from '../../lib/events/home-week';
 import { posterHalo } from '../../lib/events/poster-color';
 
@@ -62,23 +63,22 @@ describe('catégories en ronds (option 3)', () => {
     test('nombre exact, singulier et pluriel ; catégorie vide masquée ; filtre d’Explorer', () => {
         assert.equal(countText(1), '1 événement');
         assert.equal(countText(12), '12 événements');
-        const list = homeCategories([{ id: 'CONCERT', label: 'Concerts', total: 12 }, { id: 'FESTIVAL', label: 'Festivals', total: 0 }, { id: 'SALLE', label: 'Réceptions', total: 1 }]);
+        const list = homeCategories([categorySection(originale('CONCERT'), 12), categorySection(originale('FESTIVAL'), 0), categorySection(originale('SALLE'), 1)]);
         assert.deepEqual(list.map((c) => [c.label, c.nombre, c.href]), [
             ['Musique', '12 événements', '/explore?categorie=CONCERT'], ['Réceptions', '1 événement', '/explore?categorie=SALLE'],
         ]);
     });
 
-    test('chaque photo existe ; catégorie inconnue : icône sur sa couleur, jamais un rond vide', () => {
-        for (const c of homeCategories(['CONCERT', 'FESTIVAL', 'FOOD', 'SALLE'].map((id) => ({ id, label: id, total: 1 })))) {
+    test('chaque photo existe ; catégorie sans photo : icône sur sa couleur, jamais un rond vide', () => {
+        for (const c of homeCategories(CATEGORIES_D_ORIGINE.map((c) => categorySection(c, 1)))) {
             assert.ok(c.photo && fs.existsSync(path.join(ROOT, 'public', c.photo)), c.id);
         }
-        const section = (id: string) => ({ id, label: 'Sport', total: 2, events: [] });
-        const html = renderToStaticMarkup(createElement(CategoryRow, { categories: [section('SPORT')] as never }));
+        const html = renderToStaticMarkup(createElement(CategoryRow, { categories: [categorySection(SPORT, 2)] }));
         assert.doesNotMatch(html, /<img/);
         assert.match(html, /data-ton="jaune"[\s\S]*ev-rond-icone/);
         assert.match(html, />Sport<\/small>/);
         // Avec photo : l'icône et la couleur restent dessous tant que la photo n'est pas arrivée
-        const photo = renderToStaticMarkup(createElement(CategoryRow, { categories: [section('CONCERT')] as never }));
+        const photo = renderToStaticMarkup(createElement(CategoryRow, { categories: [categorySection(originale('CONCERT'), 2)] }));
         assert.match(photo, /ev-rond-icone[\s\S]*<img[\s\S]*ev-rond-voile/);
         assert.equal(renderToStaticMarkup(createElement(CategoryRow, { categories: [] })), '');
     });

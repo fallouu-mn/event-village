@@ -49,6 +49,9 @@ const IS_VISIBLE_ALLOWED: Record<string, { why: string; count?: number }> = {
     'lib/validations/event.ts': { why: 'alias accepté par l’API (contrat 3.3)', count: 2 },
     // Lot 9 (PO10) : components/events/AdjustTicketQuotaModal.tsx, code mort, supprimé (entrée retirée, ligne gardée pour la matrice).
     'components/partner/pilotage/types.ts': { why: 'type de compatibilité : is_visible reste dans la réponse de pilotage_sales (contrat 3.4)', count: 1 },
+    // Lot « Catégories » : colonne de la table event_categories (catégorie d'ÉVÉNEMENT proposée ou masquée), sans rapport avec les
+    // canaux de vente d'une catégorie de billets
+    'lib/events/event-categories.server.ts': { why: 'event_categories.is_visible, autre table (lot « Catégories »)', count: 4 },
 };
 
 type Row = Record<string, unknown>;

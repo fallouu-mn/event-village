@@ -147,7 +147,8 @@ describe('2. E-34 — menu et barre du bas selon les droits ; « Mes droits »',
         // Lot 13e (modification signalée au rapport) : « Avis » (/admin/avis) après « Signalements »
         // Lot 13g-1 (modification signalée au rapport) : « Partenaires » après « Événements », « Support billets »,
         // « Retraits » après « Finance », « Commissions » après « Parrainage » ; « Scanner » retiré du menu admin.
-        assert.deepEqual(hrefs(nav), ['/admin/events', '/admin/partners', '/admin/support', '/admin/users', '/admin/services', '/admin/halls', '/admin/products', '/admin/orders', '/admin/signalements', '/admin/avis', '/admin/finance', '/admin/retraits', '/admin/abonnements', '/admin/mise-en-avant', '/admin/referral', '/admin/commissions',
+        // Lot « Catégories » (modification signalée au rapport) : « Catégories » (/admin/categories) après « Événements »
+        assert.deepEqual(hrefs(nav), ['/admin/events', '/admin/categories', '/admin/partners', '/admin/support', '/admin/users', '/admin/services', '/admin/halls', '/admin/products', '/admin/orders', '/admin/signalements', '/admin/avis', '/admin/finance', '/admin/retraits', '/admin/abonnements', '/admin/mise-en-avant', '/admin/referral', '/admin/commissions',
             '/admin/communications', '/admin/a-la-une', '/admin/finance-settings', '/admin/informations-legales', '/admin/audit', '/admin/erreurs', '/admin/notifications', '/admin/securite']);
         assert.deepEqual(nav.mobile.map((i) => i.href), ['/admin/dashboard', '/admin/events', '/admin/users', '/admin/finance', '/admin/audit']);
         assert.ok(!JSON.stringify(nav).includes('/admin/pricing'), '« Tarification » encore au menu');
