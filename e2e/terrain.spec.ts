@@ -38,6 +38,7 @@ import type { RoleKey } from './support/accounts';
 import { CDP_NO_THROTTLING, cdpNetworkConditions, NET_3G } from './support/devices';
 import { PageGuard } from './support/network';
 import { expectResumed, openTicketThumb } from './support/parcours';
+import { expectScanMode, openMore, openScannerArea } from './support/pouce';
 import { serviceClient } from './support/service';
 import {
     codeOf, computedPayload, describeProbe, expectBuyBarAnchored, fmtMs, forgedPayload, installScanProbe, livePayload, median, openScanner, percentile,
@@ -551,12 +552,16 @@ async function expectDoorCount(page: Page, n: number, what: string): Promise<voi
 
 /** Historique « Derniers scans » (servi par /api/controller/scans) : ouvert au besoin, chaque billet présent. */
 async function expectHistory(page: Page, ticketNumbers: string[], what: string): Promise<void> {
-    const toggle = page.getByRole('button', { name: /derniers scans/i });
+    // Lot « Pouce » (recalé, signalé au rapport) : l'historique est sous « Plus » ; la feuille est refermée après la lecture
+    const sheet = await openMore(page);
+    const toggle = sheet.getByRole('button', { name: /derniers scans/i });
     await expect(toggle, `${what} : historique « Derniers scans » affiché`).toBeVisible({ timeout: 20_000 });
     if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
     for (const number of ticketNumbers) {
-        await expect(page.getByText(number).filter({ visible: true }).first(), `${what} : billet ${number} dans l'historique relu sur le serveur`).toBeVisible({ timeout: 20_000 });
+        await expect(sheet.getByText(number).filter({ visible: true }).first(), `${what} : billet ${number} dans l'historique relu sur le serveur`).toBeVisible({ timeout: 20_000 });
     }
+    await page.keyboard.press('Escape');
+    await expect(sheet, `${what} : « Plus » refermé`).toBeHidden();
 }
 
 async function setVisibility(page: Page, state: 'hidden' | 'visible'): Promise<void> {
@@ -630,7 +635,7 @@ test('7. reprise de session : même événement et même mode après une sortie,
 
         // 2b. Mode « Saisie manuelle » retenu au rechargement ; retour à la caméra (démarrage immédiat : toucher)
         await page.getByRole('button', { name: /^saisie manuelle$/i }).click();
-        await expect(page.getByRole('button', { name: /^saisie manuelle$/i })).toHaveAttribute('aria-pressed', 'true');
+        await expectScanMode(page, 'manual');
         await page.reload();
         await expectResumed(page, ev.title, 'manual', 'rechargement en saisie manuelle');
         await expectDoorCount(page, 1, 'rechargement');
@@ -965,7 +970,7 @@ test('12. clôture de caisse avec écart, sans réponse imposée : refus 400, é
         const page = ctl.page;
         await openScanner(page, ev.title);
 
-        await page.getByRole('tab', { name: /^caisse$/i }).click();
+        await openScannerArea(page, 'caisse');
         await page.getByRole('button', { name: /^ouvrir ma caisse$/i }).click();
         const opening = page.getByRole('dialog', { name: /^ouvrir ma caisse$/i });
         await expect(opening).toBeVisible();

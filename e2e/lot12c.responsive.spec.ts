@@ -31,6 +31,7 @@ import { createClientAccount, rpcOk, serviceClient, userIdByEmail, type Controll
 import { runResponsiveChecks } from './support/responsive-checks';
 import { requireStorageState, TEST_PASSWORD } from './support/accounts';
 import { openOrdersService, releaseOrdersService } from './support/orders-service';
+import { chooseMore } from './support/pouce';
 import { APP_URL } from './support/env';
 import { FIXTURE_USERS } from '../tests/helpers/fixture-data';
 
@@ -237,9 +238,14 @@ for (const theme of THEMES) {
                     .map((el) => el.textContent ?? ''));
                 expect(wrapped, `numéros de commande sur deux lignes (${w.width} px)`).toEqual([]);
                 await shot(page, 'commandes', w.width, theme.key);
+                // Lot « Pouce » (point 2) : les commandes d'abord, la pause et le résumé du jour dessous
+                const firstOrder = await page.locator(`[aria-label="Ouvrir la commande ${data.orders.recue.number}"] >> visible=true`).first().boundingBox();
+                const pauseTitle = await page.getByRole('heading', { name: 'Pause des commandes' }).filter({ visible: true }).first().boundingBox();
+                expect(firstOrder && pauseTitle ? firstOrder.y < pauseTitle.y : null, `commandes au-dessus de la pause (${w.width} px)`).toBe(true);
+                if (w.phone) expect(firstOrder?.y ?? Number.MAX_SAFE_INTEGER, 'première commande à l’écran sans défiler').toBeLessThan(w.height);
 
                 // Contre-vérification du lot 12c (point 10) : mode comptoir, plein écran sans menu, sortie en un geste
-                await page.getByRole('button', { name: 'Mode comptoir' }).click();
+                await chooseMore(page, /^Mode comptoir/); // lot « Pouce » : sous « Plus »
                 const counter = page.getByRole('dialog', { name: 'Mode comptoir' });
                 await expect(counter).toBeVisible({ timeout: 10_000 });
                 await expect(counter.getByRole('button', { name: 'Quitter le mode comptoir' })).toBeVisible();
@@ -315,6 +321,32 @@ for (const theme of THEMES) {
                 await zones.scrollIntoViewIfNeeded();
                 await settle(page);
                 await shot(page, 'zones', w.width, theme.key, false);
+                // Lot « Pouce » (point 7) : une ligne = une poignée (glisser, ou flèches du clavier) et « Modifier »
+                const zoneList = page.getByRole('list', { name: /^Zones de livraison, dans l’ordre/ });
+                const firstZone = zoneList.getByRole('listitem').first();
+                await expect(zoneList.getByRole('listitem')).toHaveCount(3);
+                await expect(firstZone.getByRole('button')).toHaveCount(2);
+                const order = async () => (await zoneList.getByRole('button', { name: /^Déplacer / }).evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') ?? '').replace(/^Déplacer (.+) \(position.*$/, '$1'))));
+                const before = await order();
+                for (const [key, expected] of [['ArrowDown', [before[1], before[0], before[2]]], ['ArrowUp', before]] as const) {
+                    const saved = page.waitForResponse((r) => /\/zones$/.test(r.url()) && r.request().method() === 'PUT');
+                    const handle = zoneList.getByRole('button', { name: new RegExp(`^Déplacer ${before[0]} `) });
+                    await expect(handle, 'enregistrement précédent fini').not.toHaveAttribute('aria-disabled', 'true');
+                    await handle.press(key);
+                    expect((await saved).status(), `ordre des zones enregistré (${key})`).toBe(200);
+                    await expect.poll(order, { message: `zones dans le nouvel ordre (${key})` }).toEqual(expected);
+                }
+                await firstZone.getByRole('button', { name: /^Modifier/ }).click();
+                const zoneDialog = page.getByRole('dialog', { name: 'Modifier la zone' });
+                await expect(zoneDialog).toBeVisible();
+                for (const field of ['Quartier', 'Frais (F CFA)', 'Minimum (F CFA)']) await expect(zoneDialog.getByLabel(field, { exact: true })).toBeVisible();
+                await expect(zoneDialog.getByRole('switch', { name: 'Proposée aux clients' })).toBeVisible();
+                for (const action of ['Monter', 'Descendre', 'Enregistrer', 'Retirer cette zone']) await expect(zoneDialog.getByRole('button', { name: action, exact: true })).toBeVisible();
+                await settle(page);
+                await checkLayout(page, w.width, w.phone, 'modifier une zone');
+                await shot(page, 'zone-modifier', w.width, theme.key, false);
+                await page.keyboard.press('Escape');
+                await expect(zoneDialog).toBeHidden();
 
                 // Tableau de bord : carte des commandes lue par les routes serveur
                 await page.goto('/partner/dashboard', { waitUntil: 'load' });

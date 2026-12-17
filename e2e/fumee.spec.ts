@@ -80,6 +80,7 @@ import { cameraDiagSnapshot, describeCameraScan, fakeScanMode, installCameraDiag
 import { PageGuard } from './support/network';
 import { posterHtml, POSTER_SIZE } from './support/poster';
 import type { SimulatedClock } from './support/clock';
+import { chooseMore, expectScanMode } from './support/pouce';
 import {
     acceptPaymentTerms, actionWithConfirm, brief, buyThroughUi, cardOf, dakarDayFrom, dakarParts, escapeRe, fakeServices, fakeSmsTo, identifySms, inQuietHours, kpi,
     notifSettingInt, OFFLINE_CACHE, openBell, payloadFromLot, payWithSwipeBar, readStoredLots, renderData, smsSince, type StoredLot,
@@ -255,10 +256,12 @@ test('fumée : créer, soumettre, valider, publier, acheter, scanner, piloter', 
             await partner.goto('/partner/scan');
             const select = partner.getByLabel('Événement contrôlé');
             const value = await select.locator('option', { hasText: title }).getAttribute('value');
+            // Lot « Pouce » (recalé, signalé au rapport) : un événement déjà choisi se replie sur une ligne « Changer »
+            if (!(await select.isVisible())) await partner.locator('summary').filter({ hasText: 'Changer' }).click();
             expect(value, 'événement publié proposé au scan').toBeTruthy();
             await select.selectOption(value as string);
-            const cameraMode = partner.getByRole('button', { name: /^caméra$/i });
-            if ((await cameraMode.getAttribute('aria-pressed')) !== 'true') await cameraMode.click();
+            // Lot « Pouce » (recalé, signalé au rapport) : la caméra s'ouvre d'elle-même, sans bouton « Caméra » à toucher
+            await expectScanMode(partner, 'camera', 'scanner de l’organisatrice');
 
             expect(ticketId, 'billet émis, lu dans la réponse de statut du paiement').toMatch(/^[0-9a-f-]{36}$/);
             const liveCode = client.waitForResponse((r) => r.url().includes(`/api/tickets/${ticketId}/live-code`) && r.ok());
@@ -415,7 +418,7 @@ test('fumée : créer, soumettre, valider, publier, acheter, scanner, piloter', 
             const c: SimulatedClock = clock;
             const before = new Set((await fakeSmsTo(clientPhone)).map((m) => m.ticket));
             await partner.goto(`/partner/events/${e2Id}`);
-            await partner.getByRole('button', { name: /annuler l[’']événement/i }).click();
+            await chooseMore(partner, /^annuler l[’']événement/i);
             const dialog = partner.getByRole('dialog').or(partner.getByRole('alertdialog'));
             await expect(dialog).toBeVisible();
             await expect(dialog.getByText(/acheteurs à prévenir/i)).toBeVisible();

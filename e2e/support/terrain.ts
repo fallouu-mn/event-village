@@ -22,6 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
+import { expectScanMode } from './pouce';
 import { E2E_OUTPUT_DIR } from './demo-ids';
 import { e2eConfig } from './env';
 
@@ -466,7 +467,7 @@ function escapeRe(s: string): string {
 /**
  * Ouvre /controller/scanner sur l'écran « Commencer le contrôle » (ScannerStartScreen, D49, écran committé par
  * fix(7.2e)) : bouton radio de l'événement (nom accessible = titre, date, lieu), puis « Commencer le contrôle »,
- * mode caméra (aria-pressed), titre de l'événement dans la barre d'état, flux vidéo en lecture. Les replis du lot 6
+ * mode caméra, titre de l'événement dans la barre d'état, flux vidéo en lecture. Les replis du lot 6
  * (liste déroulante, bouton d'événement) sont retirés : l'écran réel est exigé.
  */
 export async function openScanner(page: Page, eventTitle: string): Promise<void> {
@@ -478,10 +479,8 @@ export async function openScanner(page: Page, eventTitle: string): Promise<void>
     await radio.check();
     await expect(radio, `scanner : événement « ${eventTitle} » choisi`).toBeChecked();
     await page.getByRole('button', { name: /^commencer le contr[ôo]le$/i }).click();
-    const camera = page.getByRole('button', { name: /^caméra$/i });
-    await expect(camera, 'scanner : bascule « Caméra / Saisie manuelle » affichée après le départ').toBeVisible({ timeout: 30_000 });
-    if ((await camera.getAttribute('aria-pressed')) !== 'true') await camera.click();
-    await expect(camera, 'scanner : mode caméra').toHaveAttribute('aria-pressed', 'true');
+    // Lot « Pouce » : un seul geste, la caméra est le mode d'arrivée (plus de bascule à toucher)
+    await expectScanMode(page, 'camera', 'scanner après le départ');
     await expect(page.getByText(eventTitle).filter({ visible: true }).first(), `scanner : événement « ${eventTitle} » affiché`).toBeVisible();
     await page.waitForFunction(() => Array.from(document.querySelectorAll('video')).some((v) => v.readyState >= 2), null, { timeout: 30_000 })
         .catch((err: unknown) => {
