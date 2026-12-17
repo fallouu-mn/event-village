@@ -101,9 +101,10 @@ export default function FavoritesPage() {
                 price={evt.price}
                 paidFrom={evt.paidFrom}
                 saleLabel={evt.saleLabel}
-                stock={evt.stock}
+                stock={evt.status === 'PUBLIE' ? evt.stock : null}
                 startsAt={evt.startsAt}
-                endsAt={evt.endsAt}
+                // Comme la fiche : ni « En cours » ni compte à rebours pour un événement suspendu, annulé ou terminé
+                endsAt={evt.status === 'PUBLIE' ? evt.endsAt : null}
               />
               {STATUS_TEXT[evt.status] && (
                 <p className="rounded-xl border border-border bg-muted px-3 py-2 text-sm font-semibold text-foreground-strong">{STATUS_TEXT[evt.status]}</p>
