@@ -56,7 +56,15 @@ Budget : 1 complet, 3 rapides. **Utilisés : complets 1/1, rapides 2/3.**
 |---|---|---|
 | 1242 | rapide 1/3, tests sans le correctif | Rouge voulu : « En cours » visible sur la soirée à venir. Les 350 autres tests d'affichage sont verts |
 | 1244 | rapide 2/3, avec le correctif et main à jour | **Vert.** 54 suites sur 54 ; affichage : 361 verts, 20 sautés |
-| RUN_COMPLET | complet 1/1 | RESULTAT_COMPLET |
+| 1245 | complet 1/1 | **Rouge d'un seul test, hors du correctif** (ci-dessous). 751 suites sur 751 ; affichage : 360 verts, 1 rouge ; captures : 799 vertes ; tous les parcours verts ; budgets JS et mesure mobile tenus |
+
+**Le rouge du run 1245.** `e2e/lot12d.responsive.spec.ts`, ligne 410, thème sombre : sur la page d'administration « Catalogues et services », le test a vu deux fois le lien « Ouvrir les commandes » au chargement.
+
+- Le code de l'application est le même qu'au run 1244, où ce test passe : seuls ce rapport et les captures ont été ajoutés entre les deux. Il passe aussi au run 1242.
+- La page n'écrit ce lien qu'une fois et n'utilise aucun fichier touché ici. Le relevé pris juste après l'échec n'en montre plus qu'un.
+- Cause probable, non prouvée : la copie du serveur et celle du navigateur présentes un court instant, comme le champ de recherche d'Explorer (`docs/explorer-recherche-rapport.md`). Le test n'a pas été modifié.
+
+Poids de `/p/[nom]` avec le calcul de l'heure : 184 217 octets pour un budget de 200 991 (179 577 au run 1237, avant le correctif et « Mouvement »).
 
 ## 7. Captures
 
