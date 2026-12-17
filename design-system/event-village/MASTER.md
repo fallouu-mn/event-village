@@ -230,6 +230,26 @@ Elles s'appliquent à **tout** l'écran, de chaque lot. Source : `docs/design/ma
 
 **Toujours :** durées de 150 à 300 ms, courbes douces, tout est coupé ou réduit avec « réduire les animations », et aucune animation ne doit faire baisser les mesures de vitesse (on anime uniquement la transformation et l'opacité).
 
+### Briques partagées (lot « Mouvement et retours », 17/12/2026)
+
+Aucun écran n'écrit sa propre animation : il prend la brique. Toutes se voient et se touchent sur `/vitrine-design`, section « Mouvement et retours », animations normales ou réduites.
+
+| Besoin | Brique | À savoir |
+|---|---|---|
+| L'action a réussi | `toast.success` après un `Button` ou un `IconButton` | La coche se dessine toute seule sur le bouton touché (1,1 s) avec 12 ms de vibration (Android), **après** la réponse du serveur. Un bouton maison : `data-ev-action=""` et `relative`. Un bouton à exclure : `data-ev-action={undefined}`. Jamais sur un paiement. |
+| Bouton en attente | `isLoading` | L'icône devient l'indicateur au même endroit ; la largeur ne change pas. Dans une liste, seul le bouton touché charge. |
+| Coche dans une page | `DrawnCheck` (`components/ui/IconSwap.tsx`) | Se dessine une fois. |
+| Une icône en remplace une autre | `IconSwap` | Fondu croisé, flou de 3 px, 180 ms. Jamais `cond ? <A /> : <B />` pour une icône qui change sous le doigt. |
+| Une ligne s'ajoute, part ou change de place | `ListMotion` (`as="ul"` par défaut) | Les voisines glissent ; la donnée est déjà à jour. Au-delà de 40 lignes : rien. |
+| Un bloc se déplie, une étape change, un message arrive | classe `ev-arrive` (et `key` si l'étape change) | 8 px depuis le haut, 200 ms. |
+| Une fenêtre | `Modal`, `ConfirmDialog`, `ReasonDialog` | Feuille de 16 px au téléphone, fond assombri, départ de 150 ms ; focus rendu tout de suite. |
+| Une fenêtre native `<dialog>` | classe `ev-fenetre` | Même entrée, même départ. |
+| Un menu ouvert | classe `ev-menu-voile` | Assombrit toute la page sans élément en plus. |
+| Un choix de deux ou trois cases | `SegmentedControl` | Le fond glisse d'une case à l'autre. |
+| Bout d'une rangée ou d'une liste interne | rien à écrire | `lib/ui/rebond.ts` sur Android, natif sur iPhone. Jamais la page. Pour l'éviter : `data-ev-sans-rebond`. |
+
+**Plus un bouton sert, moins il bouge :** barre du bas, onglets, retour, +/− n'ont que l'état appuyé. **Un seul grand moment :** paiement réussi et premier billet (`JoyBurst`) ; rien ne s'y ajoute. Tout nouveau module de mouvement demande `reducedMotion()` (`lib/ui/mouvement.ts`).
+
 ## Style Guidelines
 
 **Style:** Vibrant & Block-based
