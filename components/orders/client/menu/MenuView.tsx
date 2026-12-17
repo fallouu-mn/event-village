@@ -18,7 +18,7 @@ import {
     addLine, closureText, itemCount, makeLine, orderBody, priceChanges, reconcileLines, refusalText, setLineQuantity, slotLabel, timeChoices,
     useOrderQuote, type CartLine, type Checkout, type OrderQuote,
 } from '@/lib/orders/cart-client';
-import { CartPanel, type CartStep } from './CartPanel';
+import { CartAction, CartPanel, type CartPanelProps, type CartStep } from './CartPanel';
 import type { PaymentLegalState } from '@/components/legal/PaymentTerms';
 import { CategoryTabs, type MenuSection } from './CategoryTabs';
 import { DailyBanner } from './DailyBanner';
@@ -266,35 +266,33 @@ export function MenuView({ menu, reorderId, highlightId = null }: { menu: VenueM
 
     const count = itemCount(lines);
     const inCart = (id: string) => lines.filter((l) => l.productId === id).reduce((n, l) => n + l.quantity, 0);
-    const panel = (
-        <CartPanel
-            menu={menu}
-            products={products}
-            lines={lines}
-            step={step}
-            checkout={checkout}
-            timeChip={timeChip}
-            choices={choices}
-            quote={quote}
-            signedIn={isAuthenticated}
-            loginHref={loginHref}
-            busy={busy}
-            submitError={submitError}
-            priceChange={priceChange}
-            priceChangePending={changedFrom !== null && priceChange === null}
-            highlightProductId={highlight}
-            onQuantity={(key, q) => setLines((cur) => setLineQuantity(cur, key, q))}
-            onStep={setStep}
-            onCheckout={(patch) => setCheckout((c) => ({ ...c, ...patch }))}
-            onTime={onTime}
-            onRetryQuote={reload}
-            onSubmit={() => { void submit(); }}
-            venueId={venueId}
-            legalReady={legal.ready}
-            onLegal={setLegal}
-            onBrowse={() => setSheet(false)}
-        />
-    );
+    const cart: CartPanelProps = {
+        menu,
+        products,
+        lines,
+        step,
+        checkout,
+        timeChip,
+        choices,
+        quote,
+        signedIn: isAuthenticated,
+        loginHref,
+        busy,
+        submitError,
+        priceChange,
+        priceChangePending: changedFrom !== null && priceChange === null,
+        highlightProductId: highlight,
+        onQuantity: (key, q) => setLines((cur) => setLineQuantity(cur, key, q)),
+        onStep: setStep,
+        onCheckout: (patch) => setCheckout((c) => ({ ...c, ...patch })),
+        onTime,
+        onRetryQuote: reload,
+        onSubmit: () => { void submit(); },
+        venueId,
+        legalReady: legal.ready,
+        onLegal: setLegal,
+        onBrowse: () => setSheet(false),
+    };
     const shownTotal = quote.status === 'ready' ? quote.quote.total : null;
 
     return (
@@ -356,7 +354,7 @@ export function MenuView({ menu, reorderId, highlightId = null }: { menu: VenueM
                         <span>Votre panier</span>
                         {count > 0 && <span key={bump} className="ev-count-pop inline-flex min-h-8 min-w-8 items-center justify-center rounded-full bg-brand-vif px-2 text-sm font-bold tabular-nums text-brand-vif-foreground">{count}</span>}
                     </h2>
-                    {panel}
+                    <CartPanel {...cart} />
                 </div>
             </aside>
 
@@ -378,8 +376,8 @@ export function MenuView({ menu, reorderId, highlightId = null }: { menu: VenueM
                 </div>
             )}
             {sheet && (
-                <Modal isOpen onClose={() => setSheet(false)} title="Votre panier" sheetOnMobile maxWidth="lg" busy={busy}>
-                    {panel}
+                <Modal isOpen onClose={() => setSheet(false)} title="Votre panier" sheetOnMobile maxWidth="lg" busy={busy} footer={count > 0 ? <CartAction {...cart} sheet /> : undefined}>
+                    <CartPanel {...cart} sheet />
                 </Modal>
             )}
 
