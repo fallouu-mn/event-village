@@ -147,7 +147,9 @@ describe('c. billetterie et barre d’achat du téléphone', () => {
         // Design 1e (modification signalée) : barre juste au-dessus de la barre du bas flottante (56 px + max(8 px, zone sûre))
         assert.match(src, /className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card[^"]*lg:hidden"/);
         // Design 1c (point 1, modification signalée) : sous 390 px, le grand bouton passe sous le montant : place plus haute
-        assert.match(src, /\{barKind && <div aria-hidden="true" className="h-24 lg:hidden" \/>\}/, 'place réservée sous la barre (lot design 2b : plus de barre du bas sur la fiche)');
+        // Lot « Pouce », côté client (modification signalée) : place à la hauteur réelle de la barre (BarRoom et --ev-barre), au lieu de 96 px fixes
+        assert.match(src, /className="fixed inset-x-0 bottom-0[^>]*>\s*<BarRoom \/>/, 'place réservée sous la barre (lot design 2b : plus de barre du bas sur la fiche)');
+        assert.match(read('app/globals.css'), /body\[data-form-action-bar\] main \{\s*padding-bottom: calc\(var\(--ev-barre, 6rem\) \+ 1rem\);/);
         assert.match(src, /getElementById\('billetterie-titre'\)/, '« Choisir mes billets » amène aux catégories');
     });
 
@@ -158,7 +160,8 @@ describe('c. billetterie et barre d’achat du téléphone', () => {
         const primaries = src.match(/variant="primary" size="lg"[^>]*>/g) ?? [];
         const panel = primaries.filter((g) => /hidden lg:inline-flex/.test(g));
         assert.equal(panel.length, 1, 'le grand bouton du panneau est masqué sur téléphone');
-        assert.match(src, /variant="primary"\s+size="lg"\s+fullWidth\s+className="lg:hidden"/, 'bouton principal du panneau sur téléphone');
+        // Lot « Pouce », côté client (modification signalée), décision 6 de Fallou : sur téléphone, « Acheter » n'est que dans la barre du bas
+        assert.doesNotMatch(src, /variant="primary"\s+size="lg"\s+fullWidth\s+className="lg:hidden"/, 'plus de second bouton d’achat sur téléphone');
     });
 
     test('catégories en cartes avec leur couleur du contrôle (liseré), jamais en aplat', () => {

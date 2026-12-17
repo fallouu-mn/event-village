@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { Compass, Minus, Plus, RefreshCw, ShieldCheck, Store, Ticket, Undo2 } from 'lucide-react';
+import { BarRoom } from '@/components/ui/ActionBar';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { LinkButton } from '@/components/ui/LinkButton';
@@ -743,19 +744,7 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
                 </p>
               )}
 
-              {/* Un seul grand bouton par écran : sur téléphone, c'est celui de la barre du bas ; ici, bouton principal. */}
-              <Button
-                variant="primary"
-                size="lg"
-                fullWidth
-                className="lg:hidden"
-                disabled={isClaimingFree || buyBlocked}
-                isLoading={isClaimingFree} data-ev-action={undefined}
-                onClick={() => void handleBuyClick()}
-                leftIcon={<Ticket size={18} />}
-              >
-                {panelBuyLabel}
-              </Button>
+              {/* Lot « Pouce », côté client (décision 6) : sur téléphone, « Acheter » n'est que dans la barre du bas */}
               <Button
                 variant="primary" size="lg"
                 fullWidth
@@ -803,9 +792,6 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
             Voir d’autres événements
           </LinkButton>
         )}
-
-        {/* Place réservée sous la barre d'achat du téléphone : elle ne masque jamais le contenu. */}
-        {barKind && <div aria-hidden="true" className="h-24 lg:hidden" />}
       </div>
 
       {/* Barre d'achat du téléphone, juste au-dessus de la barre de navigation plate du lot design 2a :
@@ -816,9 +802,10 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
           aria-label="Achat des billets"
           className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] shadow-lg lg:hidden"
         >
-          {/* Design 1c (point 1) : sous 390 px, le grand bouton (19 px, gras : jamais plus petit) passe sous le montant */}
-          <div className="mx-auto flex max-w-xl flex-col items-stretch gap-2 min-[390px]:flex-row min-[390px]:items-center min-[390px]:gap-3">
-            <div className="min-w-0 flex-1">
+          <BarRoom />
+          {/* Design 1c (point 1) : écran trop étroit, le grand bouton (19 px, gras : jamais plus petit) passe sous le montant */}
+          <div className="mx-auto flex max-w-xl flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="min-w-[7.5rem] flex-1">
               <p className="break-words text-sm text-muted-foreground">
                 {barKind === 'buy' ? cartSummary : barKind === 'pending' ? 'Paiement en attente' : 'Billetterie'}
               </p>
@@ -837,14 +824,14 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
               </p>
             </div>
             {barKind === 'choose' && (
-              <Button variant="primary" size="lg" className="ev-press w-full flex-shrink-0 px-5 min-[390px]:w-auto" onClick={goToCategories}>
+              <Button variant="primary" size="lg" className="ev-press flex-auto px-5" onClick={goToCategories}>
                 Choisir mes billets
               </Button>
             )}
             {barKind === 'buy' && (
               <Button
                 variant="primary" size="lg"
-                className="ev-press w-full flex-shrink-0 px-5 min-[390px]:w-auto"
+                className="ev-press flex-auto px-5"
                 disabled={isClaimingFree || buyBlocked}
                 isLoading={isClaimingFree} data-ev-action={undefined}
                 onClick={() => void handleBuyClick()}
@@ -853,7 +840,7 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
               </Button>
             )}
             {barKind === 'pending' && pendingPath && (
-              <LinkButton href={pendingPath} variant="primary" size="lg" className="ev-press w-full flex-shrink-0 px-5 min-[390px]:w-auto">
+              <LinkButton href={pendingPath} variant="primary" size="lg" className="ev-press flex-auto px-5">
                 Suivre le paiement
               </LinkButton>
             )}
