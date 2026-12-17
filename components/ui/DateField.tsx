@@ -87,7 +87,7 @@ export const DayStrip: React.FC<DayStripProps> = ({ value, onChange, from, days 
       role="radiogroup"
       aria-label={label}
       className={cn(
-        'no-scrollbar flex gap-2 overflow-x-auto scroll-smooth pb-1 [-webkit-mask-image:linear-gradient(90deg,#000_88%,transparent)] [mask-image:linear-gradient(90deg,#000_88%,transparent)]',
+        'no-scrollbar flex snap-x snap-proximity gap-2 overflow-x-auto scroll-smooth pb-1 [-webkit-mask-image:linear-gradient(90deg,#000_88%,transparent)] [mask-image:linear-gradient(90deg,#000_88%,transparent)]',
         className,
       )}
     >

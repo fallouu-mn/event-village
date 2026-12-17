@@ -26,8 +26,11 @@ export function FilterChip({
       )}
       {...props}
     >
-      {pressed && <Check size={16} strokeWidth={3} aria-hidden="true" />}
-      {children}
+      {/* Lot « Mouvement et retours » : la coche prend la place libérée par le libellé, la puce ne s'élargit plus */}
+      <span className="ev-libelle inline-flex items-center gap-1.5" data-charge={pressed ? '' : undefined}>
+        {pressed && <span className="ev-icone-entre" aria-hidden="true"><Check size={16} strokeWidth={3} /></span>}
+        {children}
+      </span>
     </button>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { actionSucceeded, watchActions } from '@/lib/ui/retour';
 import { warmWhenIdle } from '@/lib/ui/warm-when-idle';
 
 // Cartes, icônes et minuterie : chargées au premier toast (et préchargées quand le navigateur est libre), jamais avec la page
@@ -103,10 +104,25 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // scanner : lib/ui/warm-when-idle.ts). Sans réseau : rien (le morceau viendra au premier toast, ou le repli en texte).
   useEffect(() => warmWhenIdle(() => { void loadToastList(); }), []);
 
+  // Lot « Mouvement et retours » : dernier bouton touché (la coche s'y dessine au succès) ; rebond des rangées, chargé à
+  // part quand le navigateur est libre, sur Android seulement (l'iPhone l'a d'origine)
+  useEffect(() => watchActions(), []);
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let gone = false;
+    if (!/Android/i.test(navigator.userAgent)) return undefined;
+    const cancel = warmWhenIdle(() => {
+      import('@/lib/ui/rebond')
+        .then((m) => { if (!gone && m.wantsRebound()) stop = m.armRebound(); })
+        .catch(() => undefined); // hors ligne : pas de rebond, jamais d'erreur
+    });
+    return () => { gone = true; cancel(); stop?.(); };
+  }, []);
+
   const toast = useMemo<ToastContextType['toast']>(
     () => ({
-      success: (msg, options) => addToast('success', msg, options),
-      undoable: (msg, onUndo) => addToast('success', msg, { onUndo }),
+      success: (msg, options) => { addToast('success', msg, options); actionSucceeded(); },
+      undoable: (msg, onUndo) => { addToast('success', msg, { onUndo }); actionSucceeded(); },
       error: (msg, options) => addToast('error', msg, options),
       info: (msg) => addToast('info', msg),
       warning: (msg, options) => addToast('warning', msg, options),

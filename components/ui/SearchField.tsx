@@ -70,7 +70,7 @@ export const SearchField = React.forwardRef<HTMLInputElement, SearchFieldProps>(
               }}
               className="absolute right-1 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors duration-fast hover:bg-muted hover:text-foreground-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <X size={18} aria-hidden="true" />
+              <span className="ev-icone-entre" aria-hidden="true"><X size={18} /></span>
             </button>
           )}
         </div>

@@ -49,7 +49,7 @@ export const StatusBanner: React.FC<StatusBannerProps> = ({ tone, title, childre
   return (
     <div
       role={announce === 'alert' ? 'alert' : 'status'}
-      className={cn('flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-start', TONES[tone], className)}
+      className={cn('ev-arrive flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-start', TONES[tone], className)}
     >
       <div className="flex min-w-0 flex-1 items-start gap-3">
         <span className="mt-0.5 flex-shrink-0" aria-hidden="true">

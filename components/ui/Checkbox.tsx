@@ -63,7 +63,7 @@ export function Checkbox({ label, checked, onChange, indeterminate = false, desc
             (checked || indeterminate) && 'border-primary bg-primary text-primary-foreground-large',
           )}
         >
-          {indeterminate ? <Minus size={16} strokeWidth={3} /> : checked ? <Check size={16} strokeWidth={3} /> : null}
+          {(indeterminate || checked) && <span key={indeterminate ? 'moins' : 'coche'} className="ev-icone-entre">{indeterminate ? <Minus size={16} strokeWidth={3} /> : <Check size={16} strokeWidth={3} />}</span>}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold leading-snug text-foreground-strong">{label}</span>

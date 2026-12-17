@@ -50,8 +50,18 @@ export function SegmentedControl({ label, value, onChange, options, className }:
     }
   };
 
+  const chosen = options.findIndex((o) => o.value === value);
+
   return (
-    <div role="radiogroup" aria-label={label} className={cn('inline-flex max-w-full items-stretch gap-1 rounded-full bg-muted p-1', className)}>
+    <div role="radiogroup" aria-label={label} className={cn('relative inline-flex max-w-full items-stretch gap-1 rounded-full bg-muted p-1', className)}>
+      {/* Lot « Mouvement et retours » (règle 2) : le fond du choix glisse d'une case à l'autre (cases de même largeur) */}
+      {chosen >= 0 && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-1 left-1 rounded-full bg-card shadow-sm transition-transform duration-base ease-out"
+          style={{ width: `calc((100% - ${0.25 * (options.length + 1)}rem) / ${options.length})`, transform: `translateX(calc(${chosen} * (100% + 0.25rem)))` }}
+        />
+      )}
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -69,10 +79,10 @@ export function SegmentedControl({ label, value, onChange, options, className }:
             onClick={() => onChange(option.value)}
             onKeyDown={(e) => onKeyDown(e, option.value)}
             className={cn(
-              'inline-flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-center whitespace-normal rounded-full px-2 text-center text-sm leading-tight transition-colors duration-fast ease-standard sm:px-4',
+              'relative inline-flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-center whitespace-normal rounded-full px-2 text-center text-sm leading-tight transition-colors duration-fast ease-standard sm:px-4',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-muted',
               'disabled:cursor-not-allowed disabled:opacity-50',
-              selected ? 'bg-card font-bold text-foreground-strong shadow-sm' : 'font-medium text-muted-foreground hover:text-foreground-strong',
+              selected ? 'font-bold text-foreground-strong' : 'font-medium text-muted-foreground hover:text-foreground-strong',
             )}
           >
             {option.label}
