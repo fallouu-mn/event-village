@@ -32,16 +32,17 @@ En bref :
 
 ### L'action principale d'un événement
 
-| État de l'événement | Action montrée |
-|---|---|
-| Brouillon complet | L'envoyer en validation |
-| Refusé | Modifier (corriger avant de renvoyer) |
-| En attente de validation | Le retirer de la validation, si c'est permis |
-| Prêt à être publié | Publier |
-| Publié | Voir les ventes ; le jour même, voir les entrées |
-| Suspendu | Voir les ventes |
-| Terminé | Voir la clôture |
-| Annulé | Suivre les remboursements |
+| État de l'événement | Sur la carte (liste) | Sur la fiche |
+|---|---|---|
+| Brouillon complet | L'envoyer en validation | Pareil |
+| Refusé | Modifier (corriger avant de renvoyer) | Pareil |
+| En attente de validation | Le retirer de la validation, si c'est permis | Pareil |
+| Prêt à être publié | Publier | Pareil |
+| Publié | Voir les ventes | Modifier (les ventes sont déjà à l'écran) |
+| Le jour de l'événement | Voir les entrées | Scanner les billets |
+| Suspendu | Voir les ventes | Modifier, si c'est permis |
+| Terminé | Voir la clôture | Pareil |
+| Annulé | Suivre les remboursements | « Plus » seulement, s'il reste une action |
 
 Les changements d'état proposés viennent toujours du serveur. L'écran choisit seulement lequel se montre en premier (`lib/events/next-step.ts`).
 
@@ -67,7 +68,43 @@ Les anciennes adresses (`?tab=equipe`, `?tab=cloture`…) ouvrent toujours la bo
 
 ## 2. Captures
 
-@@CAPTURES@@
+Chaque image montre avant et après, en clair et en sombre. « Avant » vient du run 1241 (main), « après » du run 1249. Les données sont fictives.
+
+![Scanner, avant et après](captures-pouce-pro/scan-camera-telephone.jpg)
+
+![Fiche d'un événement, avant et après](captures-pouce-pro/org-pilotage-apercu-telephone.jpg)
+
+Les menus « Plus » et « Gérer » ouverts : [téléphone, clair](captures-pouce-pro/menus-telephone-clair.jpg), [téléphone, sombre](captures-pouce-pro/menus-telephone-sombre.jpg), [ordinateur](captures-pouce-pro/menus-ordinateur.jpg).
+
+| Écran | Téléphone | Ordinateur |
+|---|---|---|
+| Mes événements | [voir](captures-pouce-pro/org-evenements-telephone.jpg) | [voir](captures-pouce-pro/org-evenements-ordinateur.jpg) |
+| Fiche d'un événement, Aperçu | [voir](captures-pouce-pro/org-pilotage-apercu-telephone.jpg) | [voir](captures-pouce-pro/org-pilotage-apercu-ordinateur.jpg) |
+| — Infos | [voir](captures-pouce-pro/org-pilotage-infos-telephone.jpg) | [voir](captures-pouce-pro/org-pilotage-infos-ordinateur.jpg) |
+| — Équipe | [voir](captures-pouce-pro/org-pilotage-equipe-telephone.jpg) | [voir](captures-pouce-pro/org-pilotage-equipe-ordinateur.jpg) |
+| — Clôture | [voir](captures-pouce-pro/org-pilotage-cloture-telephone.jpg) | [voir](captures-pouce-pro/org-pilotage-cloture-ordinateur.jpg) |
+| Équipe de contrôle | [voir](captures-pouce-pro/org-equipe-telephone.jpg) | [voir](captures-pouce-pro/org-equipe-ordinateur.jpg) |
+| Équipe d'un événement | [voir](captures-pouce-pro/org-equipe-evenement-telephone.jpg) | [voir](captures-pouce-pro/org-equipe-evenement-ordinateur.jpg) |
+| Commandes | [voir](captures-pouce-pro/l12c-commandes-telephone.jpg) | [voir](captures-pouce-pro/l12c-commandes-ordinateur.jpg) |
+| Zones de livraison | [voir](captures-pouce-pro/l12c-zones-telephone.jpg) | [voir](captures-pouce-pro/l12c-zones-ordinateur.jpg) |
+| Mes salles | [voir](captures-pouce-pro/org-salles-telephone.jpg) | [voir](captures-pouce-pro/org-salles-ordinateur.jpg) |
+| Fiche d'une salle | [voir](captures-pouce-pro/org-salle-fiche-telephone.jpg) | [voir](captures-pouce-pro/org-salle-fiche-ordinateur.jpg) |
+| Réservation d'une salle | [voir](captures-pouce-pro/org-salle-reservation-telephone.jpg) | [voir](captures-pouce-pro/org-salle-reservation-ordinateur.jpg) |
+| Ajouter une salle | [voir](captures-pouce-pro/org-salle-ajout-telephone.jpg) | [voir](captures-pouce-pro/org-salle-ajout-ordinateur.jpg) |
+| Modifier une salle | [voir](captures-pouce-pro/org-salle-modification-telephone.jpg) | [voir](captures-pouce-pro/org-salle-modification-ordinateur.jpg) |
+| Établissements | [voir](captures-pouce-pro/org-tables-telephone.jpg) | [voir](captures-pouce-pro/org-tables-ordinateur.jpg) |
+| Planning des tables | [voir](captures-pouce-pro/org-tables-planning-telephone.jpg) | [voir](captures-pouce-pro/org-tables-planning-ordinateur.jpg) |
+| Réservation d'une table | [voir](captures-pouce-pro/org-tables-reservation-telephone.jpg) | [voir](captures-pouce-pro/org-tables-reservation-ordinateur.jpg) |
+| Modifier un établissement | [voir](captures-pouce-pro/org-tables-modification-telephone.jpg) | [voir](captures-pouce-pro/org-tables-modification-ordinateur.jpg) |
+| Profil | [voir](captures-pouce-pro/org-profil-telephone.jpg) | [voir](captures-pouce-pro/org-profil-ordinateur.jpg) |
+| Page publique | [voir](captures-pouce-pro/org-page-publique-telephone.jpg) | [voir](captures-pouce-pro/org-page-publique-ordinateur.jpg) |
+| Scanner, départ | [voir](captures-pouce-pro/scan-depart-telephone.jpg) | [voir](captures-pouce-pro/scan-depart-ordinateur.jpg) |
+| Scanner, caméra | [voir](captures-pouce-pro/scan-camera-telephone.jpg) | [voir](captures-pouce-pro/scan-camera-ordinateur.jpg) |
+| Scanner de l'organisatrice | [voir](captures-pouce-pro/org-scan-telephone.jpg) | [voir](captures-pouce-pro/org-scan-ordinateur.jpg) |
+| Comptes | [voir](captures-pouce-pro/adm-comptes-telephone.jpg) | [voir](captures-pouce-pro/adm-comptes-ordinateur.jpg) |
+| Abonnements | [voir](captures-pouce-pro/adm-abonnements-telephone.jpg) | [voir](captures-pouce-pro/adm-abonnements-ordinateur.jpg) |
+| Mises en avant | [voir](captures-pouce-pro/adm-mise-en-avant-telephone.jpg) | [voir](captures-pouce-pro/adm-mise-en-avant-ordinateur.jpg) |
+| À la une | [voir](captures-pouce-pro/adm-a-la-une-telephone.jpg) | [voir](captures-pouce-pro/adm-a-la-une-ordinateur.jpg) |
 
 ## 3. Argent et droits : présentation seulement
 
@@ -209,34 +246,39 @@ Aucun test retiré, aucun seuil baissé.
 
 ## 6. Mesures
 
-| | Avant (run 1241) | Après (@@MR@@) | Seuil |
+| | Avant (run 1241) | Après (run complet 1249) | Seuil |
 |---|---|---|---|
-| Accueil, score mobile | 99 | **@@M1@@** | 90 |
-| Fiche événement | 99 | **@@M2@@** | 90 |
-| Mes billets | 99 | **@@M3@@** | 90 |
-| Sauts de mise en page, trois pages | 0 | **@@M4@@** | 0,1 |
-| Réaction au toucher | 88 ms | **@@M5@@** | 200 ms |
+| Accueil, score mobile | 99 | **99** | 90 |
+| Fiche événement | 99 | **100** | 90 |
+| Mes billets | 99 | **100** | 90 |
+| Sauts de mise en page, trois pages | 0 | **0** | 0,1 |
+| Réaction au toucher | 88 ms | **128 ms** | 200 ms |
+
+La réaction au toucher change d'un run à l'autre : 72 ms au run 1246, 128 ms au run 1249. Sur main, les runs récents allaient de 64 à 112 ms. La dernière valeur est un peu au-dessus, mais sous le seuil de 200 ms.
 
 Poids JavaScript (compressé, en octets), aucun budget changé :
 
 | Page | Avant | Après | Budget |
 |---|---|---|---|
-| Accueil | 184 399 | @@P1@@ | 192 591 |
-| Fiche événement | 195 639 | @@P2@@ | 200 991 |
-| Mes billets | 209 335 | @@P3@@ | 216 327 |
-| Scanner | 194 680 | @@P4@@ | 200 702 |
-| Billet hors ligne | 184 682 | @@P5@@ | 190 972 |
-| Explorer | 200 073 | @@P6@@ | 203 000 |
-| Page publique | 180 492 | @@P7@@ | 200 991 |
+| Accueil | 184 399 | 184 379 | 192 591 |
+| Fiche événement | 195 639 | 195 711 | 200 991 |
+| Mes billets | 209 335 | 209 241 | 216 327 |
+| Scanner | 194 680 | 194 331 | 200 702 |
+| Billet hors ligne | 184 682 | 184 754 | 190 972 |
+| Explorer | 200 073 | 200 409 | 203 000 |
+| Page publique | 180 492 | 184 289 | 200 991 |
+
+Les 3 800 octets de plus de la page publique viennent de main (badge « En cours »), pas de ce lot : 180 564 au run 1246, avant la mise à jour.
 
 ## 7. Runs
 
-**Runs complets : @@C@@/2. Runs rapides : @@R@@/6.**
+**Runs complets : 1/2. Runs rapides : 2/6.**
 
 | Run | Type | Résultat |
 |---|---|---|
 | 1246 | rapide 1/6 : 261 suites, tailles d'écran, captures, mesure, fumée, terrain, recette | 260 suites vertes, 365 contrôles d'écran verts et 8 rouges, 420 captures vertes et 4 rouges, mesure et parcours verts |
-| 1248 | rapide 2/6 : suites corrigées, tailles d'écran, captures | @@1248@@ |
+| 1248 | rapide 2/6 : suites corrigées, tailles d'écran, captures | 16 suites et 424 captures vertes, 373 contrôles d'écran verts ; 2 rouges, un même test en clair et en sombre qui cherchait « gérer » sans majuscule (faute du test, corrigée) |
+| 1249 | **complet 1/2** | **tout vert** : 751 suites sur 751 (argent compris), 799 captures, 375 contrôles d'écran, parcours fumée, terrain et recette, budgets et mesure mobile |
 
 **Défauts trouvés par le run 1246, corrigés**
 
