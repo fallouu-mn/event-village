@@ -6,13 +6,16 @@ import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/components/ui/cn';
 
-export interface AddToCalendarProps {
+export interface CalendarEvent {
   eventId: string;
   title: string;
   /** Début et fin retenue (instants ISO). */
   startsAt: string;
   endsAt: string;
   location?: string | null;
+}
+
+export interface AddToCalendarProps extends CalendarEvent {
   className?: string;
 }
 
@@ -20,8 +23,9 @@ export interface AddToCalendarProps {
  * Design 1d (point 7) — « Ajouter à mon agenda » sur le billet et après l'achat : fichier .ics (iPhone, Android, Outlook)
  * ou lien Google Agenda, à l'heure de Dakar (lib/events/calendar-links.ts). Le fichier est fabriqué sur le téléphone,
  * rien n'est envoyé au serveur. Le module de l'agenda n'est chargé qu'au toucher (poids de Mes billets).
+ * `useAddToCalendar` : les deux mêmes gestes, sous « Plus » dans la carte billet (lot « Pouce », côté client).
  */
-export function AddToCalendar({ eventId, title, startsAt, endsAt, location, className }: AddToCalendarProps) {
+export function useAddToCalendar({ eventId, title, startsAt, endsAt, location }: CalendarEvent): { downloadIcs: () => Promise<void>; openGoogle: () => Promise<void> } {
   const toast = useToast();
 
   const details = async () => {
@@ -74,6 +78,11 @@ export function AddToCalendar({ eventId, title, startsAt, endsAt, location, clas
     }
   };
 
+  return { downloadIcs, openGoogle };
+}
+
+export function AddToCalendar({ className, ...event }: AddToCalendarProps) {
+  const { downloadIcs, openGoogle } = useAddToCalendar(event);
   return (
     <div role="group" aria-label="Ajouter à mon agenda" className={cn('grid grid-cols-1 gap-2 sm:grid-cols-2', className)}>
       <Button variant="secondary" size="sm" onClick={() => void downloadIcs()} leftIcon={<CalendarPlus size={16} aria-hidden="true" />}>

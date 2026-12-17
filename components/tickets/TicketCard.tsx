@@ -35,8 +35,10 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import {
+  CalendarPlus,
   Share2,
   Download,
+  Ellipsis,
   CheckCircle2,
   Send,
   Lock,
@@ -54,6 +56,8 @@ import { Button, buttonClasses } from '@/components/ui/Button';
 import { CardImage } from '@/components/ui/CardImage';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { useToast } from '@/components/ui/Toast';
+import { useMenuAnchor } from '@/components/ui/useMenuAnchor';
+import type { MoreActions } from '@/components/ui/MoreSheet';
 import { cn } from '@/components/ui/cn';
 import { TONE_SOFT } from '@/components/ui/tones';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -77,7 +81,7 @@ import { OfflineStatusBadge } from '@/components/tickets/offline/OfflineStatusBa
 import { categoryClasses, countdownLabel } from '@/components/tickets/wallet';
 // Design 1d : « Ajouter à mon agenda » importé directement (run 489 : un morceau chargé à part coûtait un rendu de plus
 // pendant le chargement de Mes billets) ; le module de l'agenda lui-même n'est chargé qu'au toucher
-import { AddToCalendar } from '@/components/tickets/AddToCalendar';
+import { useAddToCalendar } from '@/components/tickets/AddToCalendar';
 
 // Design 1b (décision du 18/11, temps de blocage de « Mes billets ») : bibliothèque des QR chargée à la demande (au premier
 // QR à dessiner), jamais avec la page ; le QR n'est recalculé que si son contenu change.
@@ -141,10 +145,12 @@ function useStartWhenReady(eager: boolean, ref: React.RefObject<HTMLElement | nu
 const QrFullscreen = dynamic(() => import('@/components/tickets/QrFullscreen').then((m) => m.QrFullscreen), { ssr: false });
 /** Design 1b (point 1, budget JS de /tickets) : fenêtres de confirmation (et Modal) chargées après le premier affichage. */
 const ConfirmDialog = dynamic(() => import('@/components/ui/ConfirmDialog').then((m) => m.ConfirmDialog), { ssr: false });
+/** Lot « Pouce » (côté client) : liste de « Plus », chargée au repos comme les confirmations. */
+const MoreSheet = dynamic(() => import('@/components/ui/MoreSheet').then((m) => m.MoreSheet), { ssr: false });
 
 let islandsWarmed = false;
 /**
- * Lot « Mes billets rapide » : le QR en grand et les confirmations se chargent au repos (une fois pour toutes les cartes), pas
+ * Lot « Mes billets rapide » : le QR en grand, les confirmations et la liste de « Plus » se chargent au repos (une fois pour toutes les cartes), pas
  * avec la carte. Prêts avant que le réseau ne manque : à l'entrée, le QR touché sans réseau s'ouvre en grand.
  */
 function warmCardIslands(): void {
@@ -154,7 +160,7 @@ function warmCardIslands(): void {
     islandsWarmed = false; // réseau coupé : nouvel essai à la carte suivante, sinon au toucher
     console.warn('[TicketCard] morceau non préchargé :', err instanceof Error ? err.message : String(err));
   };
-  Promise.all([import('@/components/tickets/QrFullscreen'), import('@/components/ui/ConfirmDialog')]).catch(failed);
+  Promise.all([import('@/components/tickets/QrFullscreen'), import('@/components/ui/ConfirmDialog'), import('@/components/ui/MoreSheet')]).catch(failed);
 }
 
 export interface TicketCardProps {
@@ -312,6 +318,9 @@ const TicketCardView: React.FC<TicketCardProps> = ({
   refundSeen.current ||= isRefundOpen;
   const cancelSeen = useRef(false);
   cancelSeen.current ||= isCancelConfirmOpen;
+  const more = useMenuAnchor<HTMLDivElement>();
+  const moreSeen = useRef(false);
+  moreSeen.current ||= more.open;
 
   // Lot 7 (7.1) : lot de codes hors ligne enregistré sur ce téléphone
   const offlineEligible = showCode && !isTransferLocked && Boolean(userId);
@@ -619,6 +628,26 @@ const TicketCardView: React.FC<TicketCardProps> = ({
     }
   };
 
+  const { downloadIcs, openGoogle } = useAddToCalendar({ eventId, title: eventTitle, startsAt: startsAt ?? '', endsAt: endsAt ?? '', location: venue || null });
+  const canTransfer = isActive && !isTransferLocked && transferAllowed && Boolean(onTransferClick);
+  const hasCalendar = isActive && Boolean(startsAt) && Boolean(endsAt);
+  // Lot « Pouce » (décision 1) : « Transférer » seul sous le billet, tout le reste sous « Plus »
+  const moreActions: MoreActions = [
+    { id: 'whatsapp', label: 'Envoyer l’événement par WhatsApp', icon: <MessageCircle size={18} />, onSelect: handleShareWhatsapp },
+    { id: 'lien', label: 'Partager le lien de l’événement', icon: <Share2 size={18} />, onSelect: () => { void handleShareLink(); } },
+    {
+      id: 'pdf',
+      label: 'Télécharger le billet en PDF',
+      hint: 'Sans QR code : à l’entrée, montrez le numéro du billet et une pièce d’identité.',
+      icon: <Download size={18} />,
+      disabled: !showCode || isTransferLocked || isDownloadingPdf,
+      onSelect: () => { void handleDownloadPdf(); },
+    },
+    hasCalendar && { id: 'agenda', label: 'Ajouter à mon agenda', icon: <CalendarPlus size={18} />, onSelect: () => { void downloadIcs(); } },
+    hasCalendar && { id: 'google-agenda', label: 'Ajouter à Google Agenda', icon: <CalendarPlus size={18} />, onSelect: () => { void openGoogle(); } },
+    onOpenExplainer && { id: 'aide', label: 'Comment marche le transfert ?', icon: <HelpCircle size={18} />, onSelect: onOpenExplainer },
+  ];
+
   const countdown = isActive ? countdownLabel(startsAt, endsAt, now ?? clock) : null;
   const band = categoryClasses(categoryColor);
   const qrValue = liveCode && showQr ? liveCode.payload : localCode ? localCode.payload : null;
@@ -887,70 +916,29 @@ const TicketCardView: React.FC<TicketCardProps> = ({
         </div>
       </div>
 
-      {/* 2. Actions : transférer, partager l'événement, billet PDF, aide */}
-      <div className="mt-3 grid w-full grid-cols-3 gap-2">
-        {isActive && !isTransferLocked && transferAllowed && onTransferClick && (
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={onTransferClick}
-            leftIcon={<Send size={16} aria-hidden="true" />}
-            className="col-span-3"
-          >
+      {/* 2. Actions : « Transférer » seul, le reste sous « Plus » (partage, PDF, agenda, aide) */}
+      <div ref={more.rootRef} className="mt-3 flex w-full items-center gap-2">
+        {canTransfer && (
+          <Button variant="primary" onClick={onTransferClick} leftIcon={<Send size={18} aria-hidden="true" />} className="min-h-12 flex-1">
             Transférer
           </Button>
         )}
-
         <Button
           variant="secondary"
-          size="sm"
-          onClick={handleShareWhatsapp}
-          leftIcon={<MessageCircle size={16} aria-hidden="true" className="text-success-text" />}
-          aria-label="Partager le lien de l’événement sur WhatsApp"
-        >
-          WhatsApp
-        </Button>
-
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => { void handleShareLink(); }}
-          leftIcon={<Share2 size={16} aria-hidden="true" />}
-          aria-label="Partager ou copier le lien de l’événement"
-        >
-          Lien
-        </Button>
-
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => { void handleDownloadPdf(); }}
+          onClick={() => more.show(moreActions.filter(Boolean).length + 1)}
           isLoading={isDownloadingPdf}
-          disabled={!showCode || isTransferLocked}
-          leftIcon={<Download size={16} aria-hidden="true" />}
-          aria-label="Télécharger le billet en PDF — sans QR code : à l’entrée, présentez le numéro du billet et une pièce d’identité"
+          leftIcon={<Ellipsis size={18} aria-hidden="true" />}
+          aria-haspopup="dialog"
+          aria-expanded={more.open}
+          {...{ [GESTURE_ATTR]: `plus-${id}` }}
+          className={cn('min-h-12', !canTransfer && 'flex-1')}
         >
-          PDF sans QR
+          Plus<span className="sr-only">{` : billet ${ticketNumber}`}</span>
         </Button>
-
-        {/* Design 1d (point 7) : « Ajouter à mon agenda » (.ics ou Google Agenda), heure de Dakar */}
-        {isActive && startsAt && endsAt && (
-          <AddToCalendar eventId={eventId} title={eventTitle} startsAt={startsAt} endsAt={endsAt} location={venue || null} className="col-span-3" />
-        )}
-
-        {onOpenExplainer && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onOpenExplainer}
-            {...{ [GESTURE_ATTR]: `aide-${id}` }}
-            leftIcon={<HelpCircle size={16} aria-hidden="true" />}
-            className="col-span-3"
-          >
-            Aide au transfert
-          </Button>
-        )}
       </div>
+      {moreSeen.current && (
+        <MoreSheet open={more.open} onClose={more.close} title="Plus" about={`${eventTitle}, billet ${ticketNumber}`} actions={moreActions} anchor={more.anchor} />
+      )}
 
       {isQrBig && qrValue && (
         <QrFullscreenLive
