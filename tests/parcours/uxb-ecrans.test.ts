@@ -296,7 +296,9 @@ describe('UX-B — transversal', () => {
     test('Explorer : tri court et filtres empilés dans la feuille sur petit écran', () => {
         const explore = read('app/explore/ExploreView.tsx');
         assert.match(explore, /\{ value: 'date', label: 'Date' \}/, 'libellé court');
-        assert.match(explore, /title="Filtres"/, 'ville et tri dans la feuille de filtres (lot design 2b)');
+        // Lot « Pouce », côté client (modification signalée) : feuille partagée avec les salles et les tables
+        assert.match(explore, /<FiltersSheet\b/, 'ville et tri dans la feuille de filtres (lot design 2b)');
+        assert.match(read('components/ui/FiltersSheet.tsx'), /title="Filtres"/);
         assert.match(explore, /<Select\s+label="Ville"/);
         assert.match(explore, /<Select\s+label="Trier par"/);
     });

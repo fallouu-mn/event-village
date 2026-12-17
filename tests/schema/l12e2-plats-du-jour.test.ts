@@ -95,9 +95,9 @@ describe('pastille « plats du jour » de la porte « Restaurants »', () => {
         assert.match(page, /if \(filters\.dishes\) \{\n\s*content = <DishesView/);
         assert.match(page, /<DailyDishRow id="tables-plats"/);
         const search = code('components/tables/client/VenueSearch.tsx');
-        // Run 1089 : filtre actif à 390 px, « Rechercher » ne se laisse plus écraser par « Effacer » (passage à la ligne)
-        assert.match(search, /className="flex-1 sm:flex-none sm:px-8"/);
-        assert.match(search, /<FilterChip pressed=\{f\.dishes\} onClick=\{\(\) => apply\(\{ dishes: !f\.dishes \}\)\}>\n\s*Plats du jour/);
+        // Lot « Pouce », côté client (modification signalée) : recherche d'Explorer (FilteredSearch), plus de bouton « Rechercher » ni « Effacer » côte à côte
+        assert.match(search, /<FilteredSearch\b/);
+        assert.match(search, /<FilterChip pressed=\{initial\.dishes\} onClick=\{\(\) => go\(\{ \.\.\.initial, dishes: !initial\.dishes \}\)\}[^>]*>\n\s*Plats du jour/);
     });
 
     // Accueil v3 (maquette) : pastille à l'orange de la marque, texte sombre (avant : corail, texte blanc), posée sur la photo

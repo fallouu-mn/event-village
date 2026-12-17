@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { CalendarDays, List, Map as MapIcon, RefreshCw, RotateCcw, Search, SlidersHorizontal, Store } from 'lucide-react';
+import { CalendarDays, List, Map as MapIcon, RefreshCw, RotateCcw, Search, Store } from 'lucide-react';
 import { EventCard, cityLabel } from '@/components/events/EventCard';
 import { CardTransitions } from '@/components/events/CardLink';
 import { CardLiveBadges } from '@/components/events/CardLiveBadge';
@@ -12,6 +12,7 @@ import { CardFavoritesLazy as CardFavorites } from '@/components/events/CardFavo
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { FilterChip } from '@/components/ui/FilterChip';
+import { FiltersButton, FiltersSheet } from '@/components/ui/FiltersSheet';
 import { Select, TextInput } from '@/components/ui/Field';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { Modal } from '@/components/ui/Modal';
@@ -333,20 +334,7 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
             )}
             <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            className="min-h-12 flex-shrink-0"
-            onClick={() => setFiltersOpen(true)}
-            leftIcon={<SlidersHorizontal size={16} aria-hidden="true" />}
-          >
-            Filtres
-            {sheetFilterCount > 0 && (
-              <small className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary-soft px-1.5 text-caption font-bold tabular-nums text-primary-text">
-                {sheetFilterCount} actif{sheetFilterCount > 1 ? 's' : ''}
-              </small>
-            )}
-          </Button>
+          <FiltersButton count={sheetFilterCount} onClick={() => setFiltersOpen(true)} />
         </div>
 
         {recent.length > 0 && query.trim() === '' && (
@@ -541,40 +529,23 @@ export function ExploreView({ filters, events: serverEvents, total: serverTotal,
       </button>
 
       {/* Feuille « Filtres » : ville, tri et gratuit, avec le compte des filtres actifs sur le bouton. */}
-      <Modal
-        isOpen={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
-        title="Filtres"
-        subtitle="Affinez la liste sans quitter l’écran."
-        sheetOnMobile
-        maxWidth="md"
-        footer={(
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-            <Button variant="ghost" onClick={() => { resetFilters(); setFiltersOpen(false); }} leftIcon={<RotateCcw size={16} />}>
-              Tout effacer
-            </Button>
-            <Button onClick={() => setFiltersOpen(false)}>Voir les résultats</Button>
-          </div>
-        )}
-      >
-        <div className="space-y-4">
-          <Select
-            label="Ville"
-            value={selectedCity}
-            onChange={(e) => choose({ ville: e.target.value || null })}
-            options={[{ value: '', label: 'Toutes les villes' }, ...cityOptions]}
-          />
-          <Select
-            label="Trier par"
-            value={shown.tri}
-            onChange={(e) => choose({ tri: e.target.value === 'prix' ? 'prix' : 'date' })}
-            options={SORT_OPTIONS}
-          />
-          <FilterChip pressed={shown.gratuit} onClick={() => choose({ gratuit: !shown.gratuit })} className="ev-press">
-            Gratuit seulement
-          </FilterChip>
-        </div>
-      </Modal>
+      <FiltersSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} onClear={resetFilters} subtitle="Affinez la liste sans quitter l’écran.">
+        <Select
+          label="Ville"
+          value={selectedCity}
+          onChange={(e) => choose({ ville: e.target.value || null })}
+          options={[{ value: '', label: 'Toutes les villes' }, ...cityOptions]}
+        />
+        <Select
+          label="Trier par"
+          value={shown.tri}
+          onChange={(e) => choose({ tri: e.target.value === 'prix' ? 'prix' : 'date' })}
+          options={SORT_OPTIONS}
+        />
+        <FilterChip pressed={shown.gratuit} onClick={() => choose({ gratuit: !shown.gratuit })} className="ev-press">
+          Gratuit seulement
+        </FilterChip>
+      </FiltersSheet>
 
       {/* Feuille « Quand ? » : les raccourcis de date et le calendrier complet (chargé à l'ouverture seulement). */}
       <Modal

@@ -63,6 +63,11 @@ export function readFilters(sp: Record<string, string | string[] | undefined>): 
     };
 }
 
+/** Filtres actifs de la feuille (nombre du bouton « Filtres ») ; le texte et « Plats du jour », visibles, n'en sont pas. */
+export function activeCount(f: VenueFilters): number {
+    return [f.city, f.kind, f.date, f.time, f.guests, f.available].filter(Boolean).length;
+}
+
 /** Adresse de recherche (paramètres vides retirés). */
 export function filtersQuery(f: VenueFilters): string {
     const p = new URLSearchParams();

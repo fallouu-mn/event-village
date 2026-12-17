@@ -729,4 +729,7 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'components/ui/ActionBar.tsx',
     'components/ui/FoldSection.tsx',
     'components/scan/ScannerMoreSheet.tsx',
+    // Lot « Pouce », côté client : feuille de filtres partagée, recherche de salles et de tables
+    'components/ui/FiltersSheet.tsx',
+    'components/search/FilteredSearch.tsx',
 ];

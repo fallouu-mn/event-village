@@ -127,7 +127,7 @@ export default async function HallsSearchPage({ searchParams }: { searchParams: 
                     </LinkButton>
                 }
             />
-            <HallSearch key={query} cities={cities} initial={filters} today={today}>
+            <HallSearch cities={cities} initial={filters} today={today}>
                 {content}
             </HallSearch>
         </div>
