@@ -723,4 +723,10 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'app/admin/categories/page.tsx',
     'app/admin/categories/CategoryEditor.tsx',
     'app/admin/categories/CategoryPreview.tsx',
+    // Lot « Pouce » (partenaires, équipe, administration) : actions à portée du pouce, menu « Plus », sections repliées
+    'components/ui/MoreMenu.tsx',
+    'components/ui/MoreSheet.tsx',
+    'components/ui/ActionBar.tsx',
+    'components/ui/FoldSection.tsx',
+    'components/scan/ScannerMoreSheet.tsx',
 ];

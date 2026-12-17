@@ -47,6 +47,8 @@ export interface ModalProps {
   bare?: boolean;
   /** Lot design 2c : dès lg, fenêtre ancrée sous l'en-tête en liste déroulante (hauteur max bornée, corps défilant). */
   dropdownOnDesktop?: boolean;
+  /** Lot « Pouce » (menu « Plus ») : place de la fenêtre près du bouton qui l'ouvre, sans barre de titre ; null : fenêtre ordinaire. */
+  anchor?: React.CSSProperties | null;
 }
 
 const FOCUSABLE = [
@@ -131,6 +133,7 @@ export const Modal: React.FC<ModalProps> = ({
   fullScreen = false,
   bare = false,
   dropdownOnDesktop = false,
+  anchor = null,
 }) => {
   const uid = useId();
   const titleId = `${uid}-titre`;
@@ -217,7 +220,7 @@ export const Modal: React.FC<ModalProps> = ({
   return createPortal(
     <div className={cn('fixed inset-0 z-50 flex items-end justify-center', !fullScreen && 'sm:items-center sm:p-4 md:p-6')}>
       <div
-        className="absolute inset-0 bg-scrim/60 backdrop-blur-sm ev-voile-entre"
+        className={cn('absolute inset-0 ev-voile-entre', anchor ? 'bg-scrim/40' : 'bg-scrim/60 backdrop-blur-sm')}
         aria-hidden="true"
         onClick={closeOnOverlayClick ? requestClose : undefined}
       />
@@ -231,6 +234,7 @@ export const Modal: React.FC<ModalProps> = ({
         aria-describedby={subtitle ? subtitleId : undefined}
         aria-busy={busy || undefined}
         tabIndex={-1}
+        style={anchor ?? undefined}
         className={cn(
           'relative z-10 flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-border bg-popover text-left text-foreground-strong shadow-2xl focus:outline-none sm:max-h-[85dvh] sm:rounded-3xl',
           'animate-in fade-in zoom-in-95',
@@ -238,9 +242,10 @@ export const Modal: React.FC<ModalProps> = ({
           fullScreen ? 'h-[100dvh] max-h-none rounded-none border-0 sm:max-h-none sm:rounded-none' : MAX_WIDTH[maxWidth],
           bare && 'max-lg:h-[100dvh] max-lg:max-h-[100dvh] max-lg:rounded-none max-lg:border-0',
           dropdownOnDesktop && 'lg:self-start lg:mt-16 lg:max-h-[min(70vh,36rem)]',
+          anchor && 'absolute w-72 sm:rounded-2xl',
         )}
       >
-        <div className={cn('flex flex-shrink-0 items-start justify-between gap-3 border-b border-border px-4 py-3 sm:px-6 sm:py-4', bare && 'hidden')}>
+        <div className={cn('flex flex-shrink-0 items-start justify-between gap-3 border-b border-border px-4 py-3 sm:px-6 sm:py-4', (bare || anchor) && 'hidden')}>
           <div className="flex min-w-0 items-center gap-3">
             {icon && (
               <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-text" aria-hidden="true">
