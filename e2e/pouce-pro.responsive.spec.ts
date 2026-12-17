@@ -329,7 +329,7 @@ for (const theme of THEMES) {
                 const create = page.getByRole('button', { name: /^créer un compte$/i });
                 if (size === PHONE) await expectThumb(page, create, 'Créer un compte');
                 else await expect(create).toBeInViewport({ timeout: 30_000 });
-                await expect(page.getByRole('button', { name: /^gérer\s*: / }).first()).toBeVisible({ timeout: 30_000 });
+                await expect(page.getByRole('button', { name: /^gérer\s*: /i }).first()).toBeVisible({ timeout: 30_000 });
                 await expect(page.getByRole('button', { name: /^(suspendre|réactiver|supprimer|changer le rôle|changer le numéro|permissions)$/i }).filter({ visible: true }), 'aucune de ces actions hors du menu').toHaveCount(0);
                 let sheet = await openMore(page, { label: 'Gérer' });
                 await noBlocking(page, size.width, 'comptes, menu ouvert');
