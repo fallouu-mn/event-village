@@ -2101,7 +2101,7 @@ export const SCREENS: readonly Screen[] = [
     // ── Lot 7 : billet hors ligne (7.1, E2) ─────────────────────────────────
     {
         id: 'billet-hors-ligne-disponible', titre: 'Mes billets — billet disponible hors ligne (service worker actif)', role: 'client', needsIds: true,
-        path: () => '/tickets?tab=a-venir', serviceWorkers: 'allow', // A10 (R45) : onglet des billets demandé, sinon « Reçus » d'office
+        path: () => '/tickets?tab=a-venir', serviceWorkers: 'allow', // onglet des billets demandé dans l'adresse
         ready: async ({ page }) => {
             const state = page.locator('[data-ev-offline-state="available"]').first();
             await expect(state).toBeVisible({ timeout: 45_000 });
@@ -2112,7 +2112,7 @@ export const SCREENS: readonly Screen[] = [
     },
     {
         id: 'billet-hors-ligne-a-telecharger', titre: 'Mes billets — billet pas encore enregistré sur le téléphone (téléchargement en cours)', role: 'client', needsIds: true,
-        path: () => '/tickets?tab=a-venir', holdRequests: [{ url: OFFLINE_CODES_URL, method: 'GET' }], // A10 (R45)
+        path: () => '/tickets?tab=a-venir', holdRequests: [{ url: OFFLINE_CODES_URL, method: 'GET' }],
         ready: async ({ page }) => {
             const state = page.locator('[data-ev-offline-state="missing"]').first();
             await expect(state).toBeVisible({ timeout: 30_000 });
@@ -2122,7 +2122,7 @@ export const SCREENS: readonly Screen[] = [
     },
     {
         id: 'billet-hors-ligne-qr', titre: 'Billet hors ligne — QR affiché sans réseau (page servie par le service worker)', role: 'client', needsIds: true,
-        path: () => '/tickets?tab=a-venir', serviceWorkers: 'allow', // A10 (R45)
+        path: () => '/tickets?tab=a-venir', serviceWorkers: 'allow',
         // Billet de « ce soir » (contrôle déjà ouvert), pas celui de « la veille » : le seed ne modifie pas
         // access.scan_window_before_hours, donc le lot téléchargé la veille commence à l'ouverture du contrôle
         // (début − before_hours, D31) et la page affiche à juste titre « Le code d'entrée s'affichera ici à partir
@@ -2631,7 +2631,7 @@ export const SCREENS: readonly Screen[] = [
     },
     {
         id: 'confirmation-mot-de-passe', titre: 'Mes billets — transfert : boîte « mot de passe » avant l’envoi (réponse imposée, rien ne part)', role: 'client', needsIds: true,
-        path: () => '/tickets?tab=a-venir', // A10 (R45) : la carte et son bouton « Transférer » sont dans « À venir »
+        path: () => '/tickets?tab=a-venir', // la carte et son bouton « Transférer » sont dans « À venir »
         // Le transfert ne part jamais au serveur : réponse 403 du contrat 4.2 imposée (le seed reste intact)
         stubResponses: [{ url: TRANSFER_URL, method: 'POST', status: 403, body: PASSWORD_CONFIRMATION_REQUIRED }],
         allowFailures: [TRANSFER_URL],

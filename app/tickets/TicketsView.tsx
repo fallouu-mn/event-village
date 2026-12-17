@@ -83,8 +83,8 @@ const IncomingTransfers = dynamic(() => import('@/components/tickets/IncomingTra
  *    chaque chargement réussi, les billets enregistrés sur le téléphone sont réconciliés avec la liste (billet
  *    disparu, transféré ou d'une autre version : lot supprimé). Lien « Afficher mes billets hors ligne » en
  *    navigation complète (<a href>, servie par le service worker sans réseau).
- *  - Lot 9 bis : R45 (A10) au premier chargement, un billet reçu qui attend et aucun onglet demandé dans l'URL
- *    ouvrent « Reçus » (les SMS gardent leur lien) ; R25, R66, R32, B9 : la carte reçoit ce que le serveur sert
+ *  - Lot « Pouce », côté client (décision de Fallou, 17/12, à la place de R45) : la page reste sur l'onglet ouvert quand un billet
+ *    reçu attend ; une pastille sur « Billets reçus » et une annonce le disent. Lot 9 bis, R25, R66, R32, B9 : la carte reçoit ce que le serveur sert
  *    (codeVisible, transferAllowed, eventNotice, prix, frais, refundDelayed, postponementRefund).
  *  - Design 1b (point 8) : portefeuille façon Wallet (TicketWallet : on glisse d'un billet à l'autre, boutons et flèches
  *    du clavier) ; « À venir » trié du plus proche au plus lointain (le jour J, le QR du prochain billet d'abord, E-58) ;
@@ -610,9 +610,6 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
     return () => { alive = false; };
   }, [tab, complete, phase, applyList, fullAttempt]);
 
-  /** R45 : la bascule vers « Reçus » n'a lieu qu'une fois, au premier chargement. */
-  const autoTabDoneRef = useRef(false);
-
   /** Billets reçus : erreur affichée dans l'onglet « Reçus », la liste précédente reste sinon. */
   const loadIncoming = useCallback(async (mode: 'initial' | 'silent') => {
     const result = await readIncomingTransfers();
@@ -625,16 +622,11 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
       }
       setIncomingError(null);
       setIncomingPhase('ready');
-      // R45 (A10) : un billet attend et aucun onglet n'est demandé (lien du SMS ou ouverture directe) → « Reçus »
-      if (mode === 'initial' && !autoTabDoneRef.current) {
-        autoTabDoneRef.current = true;
-        if (result.items.length > 0 && !new URLSearchParams(window.location.search).has('tab')) setTab('recus');
-      }
       return;
     }
     setIncomingError(result.message);
     if (mode === 'initial') setIncomingPhase('error');
-  }, [setTab]);
+  }, []);
 
   const refreshAll = useCallback(async () => {
     await Promise.all([load('silent'), loadIncoming('silent')]);
@@ -642,7 +634,7 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
 
   // Lot design 2a (audit D6, H2) : les billets reçus ne se chargent plus en concurrence du premier écran ;
   // ils partent au premier moment libre (1,5 s au plus tard), ou tout de suite si l'adresse vise « Reçus »
-  // (lien du SMS). R45 est gardée : le basculement automatique se fait quand la réponse arrive.
+  // (lien du SMS). L'onglet ouvert ne change jamais tout seul : le QR montré à l'entrée reste à l'écran.
   const incomingStartedRef = useRef(false);
   const startIncoming = useCallback(() => {
     if (incomingStartedRef.current) return;
@@ -733,12 +725,13 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
 
   // Lot UX-B : compteurs par onglet quand ils sont fiables — « à venir » dès la liste chargée ; « passés »
   // seulement avec la liste complète (avant, son chiffre serait faux).
+  const waitingCount = incomingPhase === 'ready' ? incoming.items.length : 0;
   const tabItems = useMemo(() => [
     { id: 'a-venir', label: 'À venir', ...(phase === 'ready' ? { count: tickets.filter(isActiveUpcoming).length } : {}) },
     { id: 'historique', label: 'Passés', ...(complete ? { count: tickets.filter((t) => !isActiveUpcoming(t)).length } : {}) },
-    { id: 'recus', label: 'Billets reçus', ...(incomingPhase === 'ready' && incoming.items.length > 0 ? { count: incoming.items.length } : {}) },
+    { id: 'recus', label: 'Billets reçus', waiting: waitingCount > 0 ? { count: waitingCount, text: `${waitingCount} à accepter` } : null },
     ...(hasTables || tab === 'tables' ? [{ id: 'tables', label: 'Tables' }] : []),
-  ], [phase, tickets, complete, incomingPhase, incoming.items.length, hasTables, tab]);
+  ], [phase, tickets, complete, waitingCount, hasTables, tab]);
 
   // Aide ou onglet touchés avant l'arrivée du JavaScript : refaits une fois l'écran prêt. Jamais une action (transfert, remboursement…)
   const rootRef = useRef<HTMLDivElement>(null);
@@ -774,6 +767,10 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
         reserveCountSpace
         replayable
       />
+      {/* Billet reçu en attente : annoncé aux lecteurs d'écran quand la réponse arrive, sans quitter l'onglet ouvert */}
+      <p role="status" className="sr-only" data-ev-recus-annonce="">
+        {waitingCount > 0 && tab !== 'recus' ? `${waitingCount} ${waitingCount > 1 ? 'billets reçus' : 'billet reçu'} à accepter dans l’onglet « Billets reçus ».` : ''}
+      </p>
 
       {/* CV 11c-b (T2) : remboursement d'une table après un report, atteignable depuis Mes billets même sans aucun billet */}
       {refundTable && tab !== 'tables' && (

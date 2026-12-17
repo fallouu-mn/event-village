@@ -12,7 +12,8 @@
  *     même refus que l'acceptation (aucune fuite) ; échu : 410 TRANSFER_EXPIRED au texte du contrat.
  *  5. R44 : transfert échu non traité par le cron : GET /api/tickets l'expire (EXPIRED, verrou levé, un seul
  *     TRANSFER_EXPIRED par canal, même clé que le cron) ; le scan l'expire aussi et accepte l'entrée.
- *  6. R45 : Mes billets ouvre « Reçus » d'office quand un transfert attend et qu'aucun onglet n'est demandé (statique).
+ *  6. R45, remplacée le 17/12 (lot « Pouce », décision de Fallou) : Mes billets reste sur l'onglet ouvert ; une pastille et une
+ *     annonce disent qu'un transfert attend (statique).
  * Rouge avant correctif : ticket_scan et ticket_manual_lookup ne lisent pas transfer_locked
  * (M/20261108000005:137-214, :255-296) ; live-code ne contrôle que VALIDE (`live-code/route.ts:42-45`) ;
  * ticket_refund_request et account_phone_finalize ne touchent pas aux transferts ; statut DECLINED et route decline
@@ -370,15 +371,15 @@ describe('R44 — transfert échu traité dès sa lecture', () => {
 
 // ── 6. R45 : onglet « Reçus » ──────────────────────────────────────────────
 
-describe('R45 — Mes billets ouvre « Reçus » quand un transfert attend (contrôle statique)', () => {
-    test('après la lecture des transferts entrants, bascule vers recus si au moins un attend et qu’aucun onglet n’est demandé', () => {
+describe('R45 remplacée — Mes billets reste sur l’onglet ouvert et prévient quand un transfert attend (contrôle statique)', () => {
+    test('la lecture des transferts entrants ne change jamais l’onglet ; pastille lue et annonce quand au moins un attend', () => {
         assert.ok(fs.existsSync(TICKETS_PAGE), `${TICKETS_PAGE} absent`);
         const src = stripComments(fs.readFileSync(TICKETS_PAGE, 'utf8'));
         const at = src.indexOf('readIncomingTransfers()');
         assert.ok(at >= 0, 'lecture des transferts entrants (readIncomingTransfers)');
-        const around = src.slice(Math.max(0, at - 1500), at + 1500);
-        assert.match(around, /items\.length\s*>\s*0/, 'au moins un transfert attend');
-        assert.match(around, /(?:get|has)\(\s*['"]tab['"]\s*\)/, 'aucun onglet demandé dans l’URL');
-        assert.match(around, /['"]recus['"]/, 'bascule vers l’onglet « Reçus » (aujourd’hui onglet par défaut a-venir, SMS vers /tickets)');
+        // Modification signalée (lot « Pouce », côté client) : la bascule retirait le QR de l'écran à l'entrée
+        assert.ok(!/setTab\(\s*['"]recus['"]\s*\)/.test(src), 'aucune bascule automatique vers « Reçus »');
+        assert.match(src, /id: 'recus', label: 'Billets reçus', waiting: waitingCount > 0 \? \{ count: waitingCount, text: `\$\{waitingCount\} à accepter` \} : null/, 'pastille lue « N à accepter »');
+        assert.match(src, /<p role="status" className="sr-only" data-ev-recus-annonce="">/, 'annonce aux lecteurs d’écran');
     });
 });

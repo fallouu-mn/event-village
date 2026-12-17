@@ -62,9 +62,9 @@ Règles communes à tout le fichier :
      transfert ? », « Réserver un billet » (`app/tickets/page.tsx:277-295`) ;
    - onglets « À venir » (billets valables d'un événement pas encore fini), « Passés »
      (utilisés, remboursés, annulés ou événement passé), « Reçus » (billets transférés ou invitations à accepter, avec
-     leur nombre) (`:75`, `:246-257`). L'onglet est dans l'adresse (`?tab=a-venir`, `historique` pour « Passés », `recus`). Au
-     premier chargement, si un billet attend dans « Reçus » et qu'aucun onglet n'est demandé, « Reçus » s'ouvre
-     (`:186-205`).
+     leur nombre) (`:75`, `:246-257`). L'onglet est dans l'adresse (`?tab=a-venir`, `historique` pour « Passés », `recus`). La
+     page reste sur l'onglet ouvert : si un billet attend d'être accepté, une pastille orange avec leur nombre apparaît sur
+     « Billets reçus » et les lecteurs d'écran l'annoncent.
    - « Comment marche le transfert ? » ouvre « Comment marche le transfert ? » / « Donnez un billet à un proche en
      trois étapes. » : « Indiquez le destinataire », « Il est prévenu par SMS », « Le billet est à lui », « Capture
      d’écran : refusée », « Transfert : accepté », foire aux questions, « J’ai compris »

@@ -10,6 +10,11 @@ export interface TabItem {
   label: string;
   /** Compteur affiché à côté du libellé (et lu : « Publié, 4 »). */
   count?: number;
+  /**
+   * Lot « Pouce », côté client : quelque chose attend une action derrière cet onglet. Pastille pleine AVANT le libellé (visible à
+   * 320 px, hors de la flèche de défilement), lue avec ses mots (« Billets reçus, 1 à accepter »). `null` : rien n'attend, place gardée.
+   */
+  waiting?: { count: number; text: string } | null;
   disabled?: boolean;
 }
 
@@ -132,8 +137,17 @@ export function Tabs({ tabs, value, onChange, ariaLabel, idPrefix, className, re
                   : 'border-transparent text-muted-foreground hover:border-input hover:text-foreground-strong',
               )}
             >
-              <span>{tab.label}</span>
-              {typeof tab.count === 'number' ? (
+              {tab.waiting !== undefined && (
+                <span
+                  aria-hidden="true"
+                  data-ev-attente={tab.waiting ? '' : undefined}
+                  className={cn('inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-sm font-bold tabular-nums', tab.waiting && 'bg-primary text-primary-foreground animate-in fade-in zoom-in-75')}
+                >
+                  {tab.waiting?.count}
+                </span>
+              )}
+              <span>{tab.label}{tab.waiting && <span className="sr-only">{`, ${tab.waiting.text}`}</span>}</span>
+              {tab.waiting !== undefined ? null : typeof tab.count === 'number' ? (
                 <span
                   className={cn(
                     'inline-flex min-w-6 items-center justify-center rounded-full px-1.5 text-sm font-semibold tabular-nums',

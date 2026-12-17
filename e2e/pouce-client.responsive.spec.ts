@@ -77,8 +77,7 @@ for (const theme of THEMES) {
             await servicesLock.enter('autres');
             for (const size of SIZES) {
                 await page.setViewportSize(size);
-                // « À venir » demandé : sans onglet dans l'adresse, la page passe sur « Reçus » quand un billet attend d'être accepté
-                await page.goto('/tickets?tab=a-venir');
+                await page.goto('/tickets');
                 const card = page.getByRole('article', { name: /^Billet pour / }).first();
                 const transfer = card.getByRole('button', { name: /^transférer$/i });
                 await expect(transfer).toBeVisible({ timeout: 30_000 });
@@ -111,6 +110,45 @@ for (const theme of THEMES) {
             // L'ancienne adresse « Tous », dans des messages déjà envoyés, ouvre « À venir »
             await page.goto('/tickets?tab=tous');
             await expect(page.getByRole('tab', { name: /^à venir/i }), 'ancienne adresse « Tous »').toHaveAttribute('aria-selected', 'true');
+        });
+
+        test('Mes billets — un billet attend d’être accepté : la page reste sur « À venir », le QR reste affiché, la pastille le dit', async ({ page, servicesLock }) => {
+            test.setTimeout(120_000);
+            await servicesLock.enter('autres');
+            for (const size of SIZES) {
+                await page.setViewportSize(size);
+                await page.goto('/tickets');
+                const upcoming = page.getByRole('tab', { name: /^à venir/i });
+                const received = page.getByRole('tab', { name: /^billets reçus, \d+ à accepter$/i });
+                const code = page.getByRole('article', { name: /^Billet pour / }).first().getByRole('button', { name: /^agrandir le qr/i });
+                await expect(code, 'QR affiché').toBeVisible({ timeout: 30_000 });
+                // La réponse « un billet attend » est arrivée : c'est là que la page changeait d'onglet
+                await expect(received, 'pastille lue avec ses mots').toBeVisible({ timeout: 30_000 });
+                await expect(page.locator('[data-ev-recus-annonce]'), 'annonce aux lecteurs d’écran').toHaveText(/^\d+ billets? reçus? à accepter dans l’onglet « Billets reçus »\.$/);
+                await page.waitForTimeout(2_000);
+                await expect(upcoming, 'onglet inchangé').toHaveAttribute('aria-selected', 'true');
+                await expect(received).toHaveAttribute('aria-selected', 'false');
+                await expect(code, 'le QR reste affiché').toBeVisible();
+                expect(new URL(page.url()).searchParams.get('tab'), 'adresse inchangée').toBeNull();
+                await noBlocking(page, size.width, 'mes billets, un billet attend');
+                await shot(page, 'billet-en-attente', size.width, theme.key);
+                // Pastille entière et non cachée, jusqu'au plus petit téléphone (la flèche de défilement couvre 32 px à droite)
+                if (size === PHONE) {
+                    for (const width of [390, 360, 320]) {
+                        await page.setViewportSize({ width, height: 740 });
+                        await settle(page);
+                        const badge = await received.locator('[data-ev-attente]').boundingBox();
+                        expect(badge, `pastille à ${width} px`).not.toBeNull();
+                        expect((badge?.x ?? width) + (badge?.width ?? 0), `pastille entière à ${width} px`).toBeLessThanOrEqual(width - 32);
+                    }
+                    await page.setViewportSize(size);
+                }
+                // Toucher l'onglet mène au billet, et l'annonce se tait
+                await received.click();
+                await expect(received).toHaveAttribute('aria-selected', 'true');
+                await expect(page.getByRole('button', { name: /^accepter le billet$/i }).first()).toBeVisible();
+                await expect(page.locator('[data-ev-recus-annonce]')).toHaveText('');
+            }
         });
 
         test('point 3 — salles et tables : recherche d’Explorer, filtres dans une feuille, nombre sur le bouton', async ({ page, servicesLock }) => {
