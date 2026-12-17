@@ -120,6 +120,7 @@ export function Tabs({ tabs, value, onChange, ariaLabel, idPrefix, className, re
               role="tab"
               id={tabId(prefix, tab.id)}
               {...(replayable ? { [GESTURE_ATTR]: tabId(prefix, tab.id) } : {})}
+              aria-label={tab.waiting ? `${tab.label}, ${tab.waiting.text}` : undefined}
               aria-selected={selected}
               aria-controls={tabPanelId(prefix, tab.id)}
               tabIndex={selected ? 0 : -1}
@@ -146,7 +147,7 @@ export function Tabs({ tabs, value, onChange, ariaLabel, idPrefix, className, re
                   {tab.waiting?.count}
                 </span>
               )}
-              <span>{tab.label}{tab.waiting && <span className="sr-only">{`, ${tab.waiting.text}`}</span>}</span>
+              <span>{tab.label}</span>
               {tab.waiting !== undefined ? null : typeof tab.count === 'number' ? (
                 <span
                   className={cn(
