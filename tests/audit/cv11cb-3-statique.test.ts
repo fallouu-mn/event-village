@@ -102,7 +102,9 @@ describe('G-S — garde-fous sans base', () => {
         assert.match(modal, /guestName\?\.onSent\(guest\)/, 'prénom remis à l’écran appelant seulement');
         const myTables = strip(read('components/event-tables/client/MyTables.tsx'));
         assert.doesNotMatch(myTables, /fetch\([^)]*\{[^}]*body:[^}]*name/i, 'aucun prénom dans une requête de « Ma table »');
-        assert.match(myTables, /href=\{table\.whatsappUrl\}/, 'lien WhatsApp du serveur tel quel');
+        // Lot « Pouce », côté client (modification signalée) : le partage du téléphone d'abord, WhatsApp sinon ; texte et lien restent ceux du serveur
+        assert.match(myTables, /new URL\(table\.whatsappUrl\)\.searchParams\.get\('text'\)/, 'texte partagé : celui du serveur');
+        assert.match(myTables, /window\.open\(table\.whatsappUrl, /, 'lien WhatsApp du serveur tel quel');
     });
 
     test('modale ordinaire et fenêtre de transfert : classes d’avant inchangées hors plein écran', () => {

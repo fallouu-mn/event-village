@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookUser, Check, Clock, MessageCircle, Plus, Undo2, Users } from 'lucide-react';
+import { BookUser, Check, Clock, MessageCircle, Phone, Plus, Share2, Undo2, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
+import { FoldSection } from '@/components/ui/FoldSection';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
@@ -23,6 +24,8 @@ import { isRecord, nonEmptyString, readAmount, readJsonBody, serverErrorMessage 
  *    invités) : place envoyée = avatar plein aux initiales de l'invité, en attente = pointillés et « •• 42 », à envoyer =
  *    pointillés et « + Inviter », entrée = coche. Un avatar se remplit (courte animation, coupée si « réduire les
  *    animations ») quand l'invité accepte sa place.
+ *  - Une façon principale d'inviter (lot « Pouce », côté client) : le partage du téléphone, ou WhatsApp sans partage possible ;
+ *    sous « Autres moyens », l'envoi du billet lui-même.
  *  - Envoi d'une place par le transfert existant (numéro, prénom gardé sur ce téléphone), par le carnet du téléphone quand
  *    le navigateur le permet (Contact Picker), ou annonce par WhatsApp (lien du serveur, sans jeton : la place elle-même
  *    arrive par le transfert).
@@ -125,11 +128,12 @@ export function MyTables({ focusId, ticketInfo, refreshKey, onChanged }: {
     const [refundOf, setRefundOf] = useState<MyTable | null>(null);
     const [refunding, setRefunding] = useState(false);
     const [canPickContact, setCanPickContact] = useState(false);
+    const [canShare, setCanShare] = useState(false);
     const listRef = useRef<HTMLUListElement>(null);
     const prevStates = useRef(new Map<string, SeatState>());
     const focusedRef = useRef(false);
 
-    useEffect(() => { setNames(readInviteNames()); setCanPickContact(contactsApi() !== null); }, []);
+    useEffect(() => { setNames(readInviteNames()); setCanPickContact(contactsApi() !== null); setCanShare(typeof navigator.share === 'function'); }, []);
 
     const load = useCallback(async (mode: 'initial' | 'silent') => {
         let res: Response;
@@ -204,6 +208,22 @@ export function MyTables({ focusId, ticketInfo, refreshKey, onChanged }: {
             phone,
             name,
         });
+    };
+
+    /** Invitation à la table (texte et lien du serveur, sans jeton) : partage du téléphone ; sinon WhatsApp. */
+    const shareTable = async (table: MyTable) => {
+        if (!table.whatsappUrl) return;
+        const text = new URL(table.whatsappUrl).searchParams.get('text');
+        if (canShare && text) {
+            try {
+                await navigator.share({ title: `Table ${table.tableNumber} · ${table.event.title}`, text });
+                return;
+            } catch (err) {
+                if (err instanceof Error && err.name === 'AbortError') return; // partage fermé sans choisir
+                console.warn('[ma table] partage du téléphone indisponible :', err instanceof Error ? err.message : String(err));
+            }
+        }
+        window.open(table.whatsappUrl, '_blank', 'noopener,noreferrer');
     };
 
     const pickContact = async (table: MyTable, seat: Seat) => {
@@ -375,19 +395,20 @@ export function MyTables({ focusId, ticketInfo, refreshKey, onChanged }: {
                                             <p className="text-base font-semibold text-foreground-strong">
                                                 {table.inviteLeft > 1 ? `Envoyez vos ${table.inviteLeft} places` : 'Envoyez votre dernière place'}
                                             </p>
-                                            <p className="text-sm text-muted-foreground">Chaque invité reçoit son billet par SMS sur son numéro. Vous pouvez aussi faire entrer vos invités avec vous.</p>
-                                            <div className="grid gap-2 sm:grid-cols-2">
-                                                <Button variant="primary" size="sm" leftIcon={<Plus size={16} />} onClick={() => openTransfer(table, firstFree)}>Inviter par son numéro</Button>
-                                                {canPickContact && (
-                                                    <Button variant="secondary" size="sm" leftIcon={<BookUser size={16} />} onClick={() => void pickContact(table, firstFree)}>Depuis mes contacts</Button>
-                                                )}
-                                                {table.whatsappUrl && (
-                                                    <a href={table.whatsappUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground-strong hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:col-span-2">
-                                                        <MessageCircle size={16} aria-hidden="true" className="text-success-text" />
-                                                        Prévenir mes invités par WhatsApp
-                                                    </a>
-                                                )}
-                                            </div>
+                                            <p className="text-sm text-muted-foreground">Prévenez vos invités, puis touchez une place pour envoyer son billet. Vous pouvez aussi les faire entrer avec vous.</p>
+                                            {table.whatsappUrl && (
+                                                <Button variant="primary" size="lg" fullWidth leftIcon={canShare ? <Share2 size={18} /> : <MessageCircle size={18} />} onClick={() => void shareTable(table)}>
+                                                    {canShare ? 'Inviter mes amis' : 'Inviter par WhatsApp'}
+                                                </Button>
+                                            )}
+                                            <FoldSection id={`autres-moyens-${table.bookingId}`} as="h3" title="Autres moyens" state="Envoyer un billet directement à un invité">
+                                                <div className="grid gap-2 sm:grid-cols-2">
+                                                    <Button variant="secondary" leftIcon={<Phone size={16} />} onClick={() => openTransfer(table, firstFree)}>Envoyer à son numéro</Button>
+                                                    {canPickContact && (
+                                                        <Button variant="secondary" leftIcon={<BookUser size={16} />} onClick={() => void pickContact(table, firstFree)}>Choisir dans mes contacts</Button>
+                                                    )}
+                                                </div>
+                                            </FoldSection>
                                         </div>
                                     )}
 
