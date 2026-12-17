@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { CalendarDays, MapPin, Star, Users, UtensilsCrossed } from 'lucide-react';
 import { CardRow, SectionHead } from '@/app/_accueil/sections';
 import { ShareButton } from '@/components/event-page/ShareButton';
+import { CardLiveBadges } from '@/components/events/CardLiveBadge';
 import { CardImage } from '@/components/ui/CardImage';
 import { PartnerHero, ratingText } from '@/components/partner-page/PartnerHero';
 import { PhotoWall } from '@/components/partner-page/PhotoWall';
@@ -134,6 +135,8 @@ export default async function PartnerPublicPage(props: { params: Promise<{ nom: 
 
             {events.length > 0 && (
                 <Section id="evenements" title="Prochains événements">
+                    {/* Même îlot que l'accueil et Explorer : « En cours » et compte à rebours à l'heure du téléphone */}
+                    <CardLiveBadges />
                     <CardRow events={events} />
                 </Section>
             )}
