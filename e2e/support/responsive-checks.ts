@@ -86,7 +86,23 @@ function inspectLayout(arg: LayoutArg): LayoutReport {
     const offscreen: string[] = [];
     const clipped: string[] = [];
     const truncated: string[] = [];
-    const items: Array<{ el: Element; layer: Element | null; r: DOMRect }> = [];
+    const items: Array<{ el: Element; layer: Element | null; scroller: Element | null; seen: { top: number; bottom: number }; r: DOMRect }> = [];
+    // Lot « Pouce », côté client (modification signalée au rapport du lot) : partie VISIBLE d'un texte placé dans des zones qui
+    // défilent en hauteur (corps d'une fenêtre). Un texte passé derrière le pied de la fenêtre n'est pas affiché : il ne
+    // recouvre pas le texte de ce pied. Entre deux textes de la même zone, rien ne change (rectangles entiers).
+    const seenIn = (el: Element, r: DOMRect): { scroller: Element | null; seen: { top: number; bottom: number } } => {
+        let scroller: Element | null = null;
+        let { top, bottom } = r;
+        for (let cur: Element | null = el.parentElement; cur && cur !== document.body; cur = cur.parentElement) {
+            const y = getComputedStyle(cur).overflowY;
+            if ((y !== 'auto' && y !== 'scroll') || cur.scrollHeight <= cur.clientHeight + 1) continue;
+            scroller ??= cur;
+            const box = cur.getBoundingClientRect();
+            top = Math.max(top, box.top);
+            bottom = Math.min(bottom, box.bottom);
+        }
+        return { scroller, seen: { top, bottom } };
+    };
     const seenClip = new Set<Element>();
 
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -142,7 +158,7 @@ function inspectLayout(arg: LayoutArg): LayoutReport {
             }
         }
         const layer = layerOf(el);
-        for (const r of rects) items.push({ el, layer, r });
+        for (const r of rects) items.push({ el, layer, ...seenIn(el, r), r });
     }
 
     // Chevauchements : textes d'éléments différents, même couche, recouvrement réel (> 2 px dans les deux sens)
@@ -156,7 +172,8 @@ function inspectLayout(arg: LayoutArg): LayoutReport {
             if (b.r.top >= a.r.bottom - 2) break;
             if (a.el === b.el || a.layer !== b.layer || a.el.contains(b.el) || b.el.contains(a.el)) continue;
             const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
-            const h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+            const [va, vb] = a.scroller === b.scroller ? [a.r, b.r] : [a.seen, b.seen];
+            const h = Math.min(va.bottom, vb.bottom) - Math.max(va.top, vb.top);
             if (w <= 2 || h <= 2) continue;
             const key = `${label(a.el, a.el.textContent ?? '')}|${label(b.el, b.el.textContent ?? '')}`;
             if (seenPair.has(key)) continue;

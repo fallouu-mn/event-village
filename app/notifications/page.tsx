@@ -333,18 +333,20 @@ export default function NotificationsPage() {
       />
 
       {/* Lot « Pouce », côté client (décision 9) : un seul bouton pour choisir, « Tout marquer comme lu » discret à côté */}
-      <div ref={filterMenu.rootRef} className="flex flex-wrap items-center justify-between gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          size="lg"
-          aria-haspopup="dialog"
-          aria-expanded={filterMenu.open}
-          onClick={() => filterMenu.show(filters.length)}
-          leftIcon={<ListFilter size={18} aria-hidden="true" />}
-        >
-          {`Filtrer : ${filterLabel}`}
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div ref={filterMenu.rootRef}>
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            aria-haspopup="dialog"
+            aria-expanded={filterMenu.open}
+            onClick={() => filterMenu.show(filters.length, 'start')}
+            leftIcon={<ListFilter size={18} aria-hidden="true" />}
+          >
+            {`Filtrer : ${filterLabel}`}
+          </Button>
+        </div>
         {result.unreadCount > 0 && phase === 'ready' && (
           <Button
             variant="ghost"

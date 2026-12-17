@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { Select } from '@/components/ui/Field';
 import { cn } from '@/components/ui/cn';
+import { reducedMotion } from '@/lib/ui/mouvement';
 import { clockLabel, dayLabel, slotLabel, type TimeChoices } from '@/lib/orders/cart-client';
 
 export type TimeChip = 'asap' | 'noon' | 'evening' | 'other';
@@ -29,6 +30,14 @@ export function TimePicker({ choices, today, chip, value, onChange }: {
     const days = useMemo(() => [...new Set(choices.slots.map((s) => s.slice(0, 10)))], [choices.slots]);
     const day = value ? value.slice(0, 10) : days[0] ?? null;
     const daySlots = choices.slots.filter((s) => s.slice(0, 10) === day);
+    // « Autre heure » touché : les deux choix viennent à l'écran au lieu de s'ouvrir derrière le pied de la feuille
+    const picker = useRef<HTMLDivElement>(null);
+    const opened = useRef(false);
+    useEffect(() => {
+        if (chip !== 'other' || !opened.current) return;
+        opened.current = false;
+        picker.current?.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    }, [chip]);
     const none = !choices.asap && choices.slots.length === 0;
 
     if (none) {
@@ -54,13 +63,13 @@ export function TimePicker({ choices, today, chip, value, onChange }: {
                 )}
                 {choices.slots.length > 0 && (
                     <button type="button" role="radio" aria-checked={chip === 'other'} className={chipClass(chip === 'other')}
-                        onClick={() => onChange('other', value ?? choices.slots[0])}>
+                        onClick={() => { opened.current = true; onChange('other', value ?? choices.slots[0]); }}>
                         Autre heure
                     </button>
                 )}
             </div>
             {chip === 'other' && day && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div ref={picker} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Select
                         label="Jour"
                         value={day}

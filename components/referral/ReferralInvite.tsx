@@ -178,7 +178,7 @@ function Simulator({ simulation }: { simulation: NonNullable<ReferralInviteData[
     <div className="space-y-3 rounded-2xl border border-border bg-card p-4" data-simulateur>
       <div className="flex items-center gap-2">
         <Calculator size={18} className="text-primary-text" aria-hidden="true" />
-        <h3 className="text-base font-bold text-foreground-strong">Combien rapporte un prestataire ?</h3>
+        <h3 className="text-base font-bold text-foreground-strong">Combien rapporte un prestataire&nbsp;?</h3>
       </div>
       <div role="group" aria-label="Choisir un exemple" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {examples.map((choice) => (

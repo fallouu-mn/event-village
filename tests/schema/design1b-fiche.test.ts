@@ -149,7 +149,7 @@ describe('c. billetterie et barre d’achat du téléphone', () => {
         // Design 1c (point 1, modification signalée) : sous 390 px, le grand bouton passe sous le montant : place plus haute
         // Lot « Pouce », côté client (modification signalée) : place à la hauteur réelle de la barre (BarRoom et --ev-barre), au lieu de 96 px fixes
         assert.match(src, /className="fixed inset-x-0 bottom-0[^>]*>\s*<BarRoom \/>/, 'place réservée sous la barre (lot design 2b : plus de barre du bas sur la fiche)');
-        assert.match(read('app/globals.css'), /body\[data-form-action-bar\] main \{\s*padding-bottom: calc\(var\(--ev-barre, 6rem\) \+ 1rem\);/);
+        assert.match(read('app/globals.css'), /body\[data-form-action-bar\] main,\s*body\[data-form-action-bar\] \[data-site-footer\] \{\s*padding-bottom: calc\(var\(--ev-barre, 6rem\) \+ 1rem\);/);
         assert.match(src, /getElementById\('billetterie-titre'\)/, '« Choisir mes billets » amène aux catégories');
     });
 

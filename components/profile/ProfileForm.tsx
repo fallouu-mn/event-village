@@ -324,12 +324,12 @@ export function ProfileForm({ profile }: { profile: UserProfile }) {
             </StatusBanner>
           </div>
         )}
-        <FormBar fixed={changed}>
-          <Button type="submit" size="lg" className={cn(changed && 'flex-1 lg:flex-none')} isLoading={isSaving} leftIcon={<Save size={18} aria-hidden="true" />}>
+        <FormBar fixed={changed} keepPlace>
+          <Button type="submit" size="lg" className={cn(changed && 'flex-1 px-4 lg:flex-none lg:px-7')} isLoading={isSaving} leftIcon={<Save size={18} aria-hidden="true" />}>
             Enregistrer le profil
           </Button>
           {changed && (
-            <Button type="button" variant="ghost" size="lg" onClick={undo} disabled={isSaving}>Annuler</Button>
+            <Button type="button" variant="ghost" size="lg" className="px-3 lg:px-7" onClick={undo} disabled={isSaving}>Annuler</Button>
           )}
         </FormBar>
       </form>

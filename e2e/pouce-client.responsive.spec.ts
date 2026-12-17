@@ -81,7 +81,10 @@ for (const theme of THEMES) {
                 const card = page.getByRole('article', { name: /^Billet pour / }).first();
                 const transfer = card.getByRole('button', { name: /^transférer$/i });
                 await expect(transfer).toBeVisible({ timeout: 30_000 });
-                const [qr, button] = [await card.getByRole('img', { name: /QR/i }).first().boundingBox(), await transfer.boundingBox()];
+                // Le QR est dans le bouton « Agrandir » : c'est lui qu'un lecteur d'écran (et ce test) nomme
+                const code = card.getByRole('button', { name: /^agrandir le qr/i });
+                await expect(code, 'QR affiché').toBeVisible({ timeout: 30_000 });
+                const [qr, button] = [await code.boundingBox(), await transfer.boundingBox()];
                 expect(qr && button && qr.y < button.y, 'le QR reste avant les actions').toBeTruthy();
                 expect(button?.height ?? 0, '« Transférer » : 48 px et plus').toBeGreaterThanOrEqual(48);
                 // Sous le QR : deux boutons, pas sept
@@ -316,6 +319,11 @@ for (const theme of THEMES) {
                 await expect(sheet.getByRole('button', { name: /^toutes$/i })).toHaveAttribute('aria-current', 'true');
                 for (const row of [/^non lues/i, /^événements$/i, /^billets$/i, /^paiements et remboursements$/i, /^réservations et commandes$/i, /^compte$/i, /^alertes$/i, /^informations$/i]) {
                     await expect(sheet.getByRole('button', { name: row })).toHaveCount(1);
+                }
+                if (size === DESKTOP) {
+                    await settle(page); // fin de l'ouverture
+                    const [menu, button] = [await sheet.boundingBox(), await filter.boundingBox()];
+                    expect(Math.abs((menu?.x ?? 0) - (button?.x ?? 9_999)), 'le menu s’ouvre sous « Filtrer »').toBeLessThanOrEqual(2);
                 }
                 await noBlocking(page, size.width, 'notifications, filtre ouvert');
                 await shot(page, 'notifications-filtrer', size.width, theme.key);
