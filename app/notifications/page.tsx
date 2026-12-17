@@ -103,18 +103,18 @@ async function readNotifications(tab: TabKey, page: number): Promise<LoadResult>
     body = await res.json();
   } catch (err) {
     console.error(`[Notifications] réponse illisible (HTTP ${res.status}) :`, err instanceof Error ? err.message : String(err));
-    return { ok: false, message: `Réponse inattendue du serveur (erreur ${res.status}).` };
+    return { ok: false, message: 'Vos notifications ne peuvent pas être affichées pour le moment. Réessayez dans un instant.' };
   }
   const payload = (typeof body === 'object' && body !== null ? body : {}) as {
     notifications?: unknown; unreadCount?: unknown; total?: unknown; page?: unknown; error?: unknown;
   };
   if (!res.ok) {
-    const message = typeof payload.error === 'string' && payload.error ? payload.error : `Vos notifications n’ont pas pu être chargées (erreur ${res.status}).`;
+    const message = typeof payload.error === 'string' && payload.error ? payload.error : 'Vos notifications ne peuvent pas être affichées pour le moment. Réessayez dans un instant.';
     return { ok: false, message };
   }
   if (!Array.isArray(payload.notifications)) {
     console.error('[Notifications] réponse sans liste de notifications :', body);
-    return { ok: false, message: 'Réponse inattendue du serveur.' };
+    return { ok: false, message: 'Vos notifications ne peuvent pas être affichées pour le moment. Réessayez dans un instant.' };
   }
   return {
     ok: true,

@@ -74,7 +74,8 @@ describe('A. Mes billets dessiné par le serveur', () => {
         assert.equal((rest.match(/data-ev-ticket-thumb/g) ?? []).length, 2, 'billets 2 et 3 en vignettes');
         assert.match(rest, /data-ev-qr-wait/, 'place du QR réservée (le code ne vient jamais du serveur)');
         assert.doesNotMatch(rest, /EVT1:/, 'aucun code d’entrée dans le HTML');
-        for (const t of ['Transférer', 'WhatsApp', 'PDF sans QR', 'Ajouter à mon agenda', 'Dans 1 jour']) assert.ok(rest.includes(t), `carte complète : ${t}`);
+        // Lot « Pouce », côté client (modification signalée au rapport) : WhatsApp, PDF et agenda sont sous « Plus »
+        for (const t of ['Transférer', 'Plus<span class="sr-only"> : billet EV-TEST', 'Dans 1 jour']) assert.ok(rest.includes(t), `carte complète : ${t}`);
         assert.match(rest, /Billet 1 sur 3/);
         // Seule la liste attend : l'en-tête et les onglets ne sont ni renvoyés ni remplacés (aucune nouvelle mise en page)
         assert.doesNotMatch(rest, /<h1|role="tablist"/);
@@ -220,7 +221,7 @@ describe('B. premier geste : aide et onglets seulement, jamais une action', () =
     test('transfert, remboursement, annulation, billet reçu, paiement : jamais notés, jamais refaits', () => {
         for (const name of ['Transférer', 'Me faire rembourser', 'Annuler le transfert', 'Accepter le billet', 'Refuser', 'Payer', 'Voir ma table']) {
             run();
-            const help = button('Aide au transfert', 'aide-1');
+            const help = button('Plus', 'plus-1');
             const b = button(name);
             tap(b);
             assert.equal(win.__evGeste, null, `${name} : non noté`);
@@ -234,7 +235,7 @@ describe('B. premier geste : aide et onglets seulement, jamais une action', () =
             assert.deepEqual([b.clicks, help.clicks], [0, 0], name);
         }
     });
-    test('écran rendu par le serveur, tous les états : seuls l’aide et les onglets portent la marque', async () => {
+    test('écran rendu par le serveur, tous les états : seuls l’aide, « Plus » et les onglets portent la marque', async () => {
         const list: MyTicket[] = [
             ticket(1, { table: { label: 'Table 12', bookingId: 'b0000000-0000-4000-8000-000000000001', invitedBy: null }, postponementRefund: { amount: 5000, until: '2026-12-30T00:00:00Z', toOriginalBuyer: false } as MyTicket['postponementRefund'] }),
         ];
@@ -251,8 +252,8 @@ describe('B. premier geste : aide et onglets seulement, jamais une action', () =
             assert.ok(found.every((b) => b.key === null), `${action} : sans marque`);
         }
         const marked = seen.filter((b) => b.key !== null);
-        assert.ok(marked.some((b) => b.key === 'aide') && marked.some((b) => b.key?.startsWith('aide-')) && marked.some((b) => b.key === 'mes-billets-onglet-tous'));
-        for (const b of marked) assert.match(b.key as string, /^(aide|aide-[0-9a-f-]{36}|mes-billets-onglet-(a-venir|tous|historique|recus|tables))$/, `${b.name} (${b.key})`);
+        assert.ok(marked.some((b) => b.key === 'aide') && marked.some((b) => b.key?.startsWith('plus-')) && marked.some((b) => b.key === 'mes-billets-onglet-historique'));
+        for (const b of marked) assert.match(b.key as string, /^(aide|plus-[0-9a-f-]{36}|mes-billets-onglet-(a-venir|historique|recus|tables))$/, `${b.name} (${b.key})`);
     });
     test('liste fermée dans tout le code : trois endroits posent la marque, aucun dans le paiement', () => {
         const uses: string[] = [];
@@ -267,23 +268,24 @@ describe('B. premier geste : aide et onglets seulement, jamais une action', () =
         assert.deepEqual(uses.sort(), [
             "app/tickets/TicketsView.tsx [GESTURE_ATTR]: 'aide' }",
             'app/tickets/TicketsView.tsx replayable',
-            // `aide-${id}` : coupé à la première accolade fermante par le motif ci-dessus
-            'components/tickets/TicketCard.tsx [GESTURE_ATTR]: `aide-${id}',
+            // `plus-${id}` : coupé à la première accolade fermante par le motif ci-dessus. Lot « Pouce », côté client (modification signalée au rapport) : « Aide au
+            // transfert » est passée sous « Plus », bouton d'affichage lui aussi (il ouvre une liste, rien d'autre)
+            'components/tickets/TicketCard.tsx [GESTURE_ATTR]: `plus-${id}',
             'components/ui/Tabs.tsx [GESTURE_ATTR]: tabId(prefix, tab.id) }',
             'lib/ui/premier-geste.ts data-ev-rejouable',
         ].sort());
     });
     test('bouton redessiné : retrouvé par sa clé (jamais par son texte)', () => {
         run();
-        tap(button('Tous mes billets', 'mes-billets-onglet-tous'));
-        const tab = button('Tous mes billets 12', 'mes-billets-onglet-tous');
-        const other = button('Tous mes billets', 'aide-2');
+        tap(button('Passés', 'mes-billets-onglet-historique'));
+        const tab = button('Passés 12', 'mes-billets-onglet-historique');
+        const other = button('Passés', 'plus-2');
         assert.equal(replayGesture(rootOf(other, tab)), true);
         assert.deepEqual([tab.clicks, other.clicks], [1, 0]);
     });
     test('partie pas encore reprise par React : le toucher est gardé, refait plus tard, puis oublié', () => {
         run();
-        const b = button('Aide au transfert', 'aide-1');
+        const b = button('Plus', 'plus-1');
         b.ready = false;
         tap(b);
         assert.equal(replayGesture(rootOf(b)), false, 'non traité : à refaire');
@@ -299,7 +301,7 @@ describe('B. premier geste : aide et onglets seulement, jamais une action', () =
     });
     test('toucher déjà traité par la page, ancien, ou bouton grisé : rien', () => {
         run();
-        const b = button('Aide au transfert', 'aide-1');
+        const b = button('Plus', 'plus-1');
         tap(b); forgetGesture();
         assert.equal(replayGesture(rootOf(b)), true);
         tap(b); win.__evGeste!.t -= 11_000;
@@ -333,7 +335,7 @@ describe('C. îlots : au repos ou au premier geste', () => {
         assert.match(card, /\{cancelSeen\.current && \(\s*<ConfirmDialog/);
         assert.match(card, /postponementRefund && refundSeen\.current && \(\s*<ConfirmDialog/);
         assert.match(card, /useEffect\(\(\) => warmWhenIdle\(warmCardIslands\), \[\]\);/);
-        assert.match(card, /Promise\.all\(\[import\('@\/components\/tickets\/QrFullscreen'\), import\('@\/components\/ui\/ConfirmDialog'\)\]\)\.catch\(failed\)/);
+        assert.match(card, /Promise\.all\(\[import\('@\/components\/tickets\/QrFullscreen'\), import\('@\/components\/ui\/ConfirmDialog'\), import\('@\/components\/ui\/MoreSheet'\)\]\)\.catch\(failed\)/);
     });
     test('première annonce de la session en transition (la reprise du HTML reste par tranches) ; les suivantes tout de suite', () => {
         const auth = code('components/providers/AuthProvider.tsx');

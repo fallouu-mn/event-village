@@ -1,7 +1,7 @@
 /**
  * Design 1e (point B, décision du 21/11) — Mes billets rapide quel que soit le nombre de billets :
  *  - premier affichage : les billets À VENIR seulement (même règle que l'onglet : valable et pas encore terminé), servis
- *    par le serveur dans la même réponse ; « Tous mes billets » et « Historique » (billets passés) chargés à leur
+ *    par le serveur dans la même réponse ; « Passés » (anciens « Tous mes billets » et « Historique ») chargé à son
  *    ouverture seulement (GET /api/tickets complet) ;
  *  - portefeuille affiché par 10 billets, la suite au défilement (et par un bouton, pour le clavier) ;
  *  - hors ligne INCHANGÉ : la synchronisation en arrière-plan lit toujours la liste complète et enregistre tous les

@@ -84,15 +84,15 @@ export async function readIncomingTransfers(): Promise<IncomingLoadResult> {
     body = await res.json();
   } catch (err) {
     console.error(`[Billets reçus] réponse illisible (HTTP ${res.status}) :`, err instanceof Error ? err.message : String(err));
-    return { ok: false, message: `Réponse inattendue du serveur (erreur ${res.status}).` };
+    return { ok: false, message: 'Vos billets reçus ne peuvent pas être affichés pour le moment. Réessayez dans un instant.' };
   }
   if (!res.ok) {
-    const message = isRecord(body) && typeof body.error === 'string' && body.error ? body.error : `Les billets reçus n’ont pas pu être chargés (erreur ${res.status}).`;
+    const message = isRecord(body) && typeof body.error === 'string' && body.error ? body.error : 'Vos billets reçus ne peuvent pas être affichés pour le moment. Réessayez dans un instant.';
     return { ok: false, message };
   }
   if (!isRecord(body) || !Array.isArray(body.items)) {
     console.error('[Billets reçus] réponse sans liste :', body);
-    return { ok: false, message: 'Réponse inattendue du serveur.' };
+    return { ok: false, message: 'Vos billets reçus ne peuvent pas être affichés pour le moment. Réessayez dans un instant.' };
   }
   return {
     ok: true,

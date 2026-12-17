@@ -79,7 +79,7 @@ export function PhoneVerifyDialog({ isOpen, onClose, phone, onVerified }: PhoneV
         body: JSON.stringify({ phone, purpose: 'LOGIN' }),
       });
       if (!res.ok) {
-        setError(await serverMessage(res, `Le code n’a pas pu être envoyé (erreur ${res.status}).`));
+        setError(await serverMessage(res, 'Le code n’a pas pu être envoyé. Réessayez dans un instant.'));
         return;
       }
       setStep('code');
@@ -110,7 +110,7 @@ export function PhoneVerifyDialog({ isOpen, onClose, phone, onVerified }: PhoneV
         body: JSON.stringify({ phone, otpCode: code, purpose: 'LOGIN' }),
       });
       if (!res.ok) {
-        setError(await serverMessage(res, `Le code n’a pas pu être vérifié (erreur ${res.status}).`));
+        setError(await serverMessage(res, 'Le code n’a pas pu être vérifié. Réessayez dans un instant.'));
         return;
       }
       reset();

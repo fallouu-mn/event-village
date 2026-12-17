@@ -15,8 +15,8 @@ import { TABS, type TabKey } from './tabs';
  * Run 426 : la page n'attend plus la liste ; l'en-tête et le squelette partent aussitôt et la liste suit dans la même réponse
  * (promesse transmise à TicketsView), sans aller-retour du navigateur vers /api/tickets.
  * Design 1e (point B) : onglet « À venir » (par défaut) : seuls les billets à venir partent avec la page (le navigateur en
- * dessine moins, quel que soit le nombre de billets passés) ; « Tous mes billets » et « Historique » chargent la liste
- * complète à leur ouverture. Un autre onglet demandé dans l'adresse : liste complète, comme avant.
+ * dessine moins, quel que soit le nombre de billets passés) ; « Passés » charge la liste complète
+ * à son ouverture. Un autre onglet demandé dans l'adresse : liste complète, comme avant.
  * Lot « Mes billets rapide » (16/12) : la liste et les cartes sont dessinées par le serveur. L'en-tête, les onglets et les
  * squelettes partent toujours aussitôt ; la liste remplace les squelettes dans la même réponse, en HTML, sans attendre le
  * JavaScript (TicketsView, WalletPanel). Toujours rien de mis en cache : le HTML porte les billets du compte.

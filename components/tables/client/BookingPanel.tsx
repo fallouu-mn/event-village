@@ -88,7 +88,7 @@ function useLoaded<T>(key: string, url: string | null, pick: (body: Record<strin
                 const body = await fetchJson<Record<string, unknown>>(url, { signal: c.signal });
                 if (c.signal.aborted) return;
                 const data = pickRef.current(body);
-                if (data === null) throw new ApiError('Réponse du serveur illisible. Réessayez.', 200, null, null);
+                if (data === null) throw new ApiError('La réponse n’est pas arrivée en entier. Réessayez.', 200, null, null);
                 setState({ key, data, error: null, pending: false });
             } catch (err) {
                 if (c.signal.aborted) return;

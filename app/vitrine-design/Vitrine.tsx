@@ -303,13 +303,12 @@ export function Vitrine() {
           reserveCountSpace
           tabs={[
             { id: 'a-venir', label: 'À venir', count: 3 },
-            { id: 'tous', label: 'Tous mes billets' },
-            { id: 'historique', label: 'Historique' },
+            { id: 'historique', label: 'Passés' },
             { id: 'recus', label: 'Billets reçus' },
           ]}
         />
         <TabPanel idPrefix="vitrine-billets" tabIdValue={scrollTab} className="text-sm text-muted-foreground">
-          {scrollTab === 'a-venir' ? '3 billets à venir.' : scrollTab === 'recus' ? 'Aucun billet reçu en attente.' : 'La liste complète des billets.'}
+          {scrollTab === 'a-venir' ? '3 billets à venir.' : scrollTab === 'recus' ? 'Aucun billet reçu en attente.' : 'Les billets utilisés, remboursés ou d’événements terminés.'}
         </TabPanel>
         <div className="flex flex-wrap gap-2">
           <Badge variant="success">Gratuit</Badge>

@@ -38,7 +38,7 @@ import type { RoleKey } from './support/accounts';
 import { CDP_NO_THROTTLING, cdpNetworkConditions, NET_3G } from './support/devices';
 import { PageGuard } from './support/network';
 import { expectResumed, openTicketThumb } from './support/parcours';
-import { expectScanMode, openMore, openScannerArea } from './support/pouce';
+import { chooseMore, expectScanMode, openMore, openScannerArea } from './support/pouce';
 import { serviceClient } from './support/service';
 import {
     codeOf, computedPayload, describeProbe, expectBuyBarAnchored, fmtMs, forgedPayload, installScanProbe, livePayload, median, openScanner, percentile,
@@ -1239,7 +1239,7 @@ test('18. Mes billets ouvert, réseau coupé : QR calculé sur le téléphone et
         // Agenda : fichier .ics du bon événement
         const [download] = await Promise.all([
             page.waitForEvent('download', { timeout: 20_000 }),
-            card.getByRole('button', { name: 'Ajouter à mon agenda' }).click(),
+            chooseMore(page, /^ajouter à mon agenda/i, { within: card }),
         ]);
         expect(download.suggestedFilename(), 'fichier de l’agenda').toMatch(/\.ics$/);
         const chunks: Buffer[] = [];
@@ -1327,9 +1327,9 @@ test('19. Mes billets avant l’arrivée du JavaScript : billet déjà affiché 
 
         gate = new Promise<void>((r) => { release = r; });
         await page.goto('/tickets?tab=a-venir', { waitUntil: 'commit' });
-        await page.getByRole('tab', { name: /Tous mes billets/ }).click();
+        await page.getByRole('tab', { name: /^Passés/ }).click();
         release();
-        await expect(page.getByRole('tab', { name: /Tous mes billets/ }), 'onglet touché trop tôt : ouvert').toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
+        await expect(page.getByRole('tab', { name: /^Passés/ }), 'onglet touché trop tôt : ouvert').toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
     } finally {
         await s.close();
         restoreTerrainSetting(ev);

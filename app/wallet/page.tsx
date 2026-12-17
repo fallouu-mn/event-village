@@ -411,13 +411,13 @@ export default function WalletPage() {
       const res = await fetch(`/api/finance/balance?account=${ACCOUNT}`, { cache: 'no-store' });
       const body = await readJsonBody(res, 'portefeuille');
       if (!res.ok) {
-        setLoadError(serverErrorMessage(body) ?? `Le solde n’a pas pu être chargé (erreur ${res.status}).`);
+        setLoadError(serverErrorMessage(body) ?? 'Votre solde ne peut pas être affiché pour le moment. Réessayez dans un instant.');
         return;
       }
       const view = parseAccount(body);
       if (!view) {
         console.error('[portefeuille] réponse de solde inattendue :', body);
-        setLoadError('Réponse inattendue du serveur : le solde n’a pas pu être affiché.');
+        setLoadError('Votre solde ne peut pas être affiché pour le moment. Réessayez dans un instant.');
         return;
       }
       setAccount(view);
@@ -505,7 +505,7 @@ export default function WalletPage() {
       const body = await readJsonBody(res, 'portefeuille/code');
       if (!res.ok) {
         // Refus du devis (minimum, solde, verrou de 24 h…) : aucun code n'est parti.
-        const message = serverErrorMessage(body) ?? `Le code de confirmation n’a pas pu être envoyé (erreur ${res.status}).`;
+        const message = serverErrorMessage(body) ?? 'Le code de confirmation n’a pas pu être envoyé. Réessayez dans un instant.';
         if (fieldForCode(isRecord(body) ? text(body.code) : null) === 'amount') {
           setErrors({ amount: message });
           setStep('form');
@@ -549,7 +549,7 @@ export default function WalletPage() {
       const body = await readJsonBody(res, 'portefeuille/retrait');
       if (!res.ok) {
         if (!isUncertainOutcome(res.status)) attempt.reset();
-        const message = serverErrorMessage(body) ?? `Le retrait n’a pas pu être demandé (erreur ${res.status}).`;
+        const message = serverErrorMessage(body) ?? 'Le retrait n’a pas pu être demandé. Réessayez dans un instant.';
         const field = fieldForCode(isRecord(body) ? text(body.code) : null);
         if (field === 'otp') {
           setErrors({ otp: message });
@@ -565,7 +565,7 @@ export default function WalletPage() {
       const parsed = parseResult(body);
       if (!parsed) {
         console.error('[portefeuille] réponse de retrait inattendue :', body);
-        setFlowError('Réponse inattendue du serveur. Actualisez la page : votre demande ne sera pas dupliquée.');
+        setFlowError('Nous n’avons pas reçu la confirmation. Actualisez la page : votre demande ne partira pas deux fois.');
         return;
       }
       attempt.reset();

@@ -960,7 +960,7 @@ test('acte 7 [client] [partenaire] : annulation de E2, envoyeur par la vraie rou
     });
 
     await test.step('Mes billets : billet Remboursé', async () => {
-        await client.goto('/tickets?tab=tous');
+        await client.goto('/tickets?tab=historique'); // lot « Pouce » : onglet « Passés »
         const card = client.locator('li, article').filter({ hasText: r.e2.title }).last();
         await expect(card, 'billet de E2 dans Mes billets').toBeVisible({ timeout: 30_000 });
         await expect(card, 'statut affiché').toContainText(/remboursé/i);

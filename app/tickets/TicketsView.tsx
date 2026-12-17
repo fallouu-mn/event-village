@@ -75,7 +75,7 @@ const IncomingTransfers = dynamic(() => import('@/components/tickets/IncomingTra
  *  - Temps réel : les billets du porteur (filtre user_id : émission, compostage, transfert,
  *    remboursement) et ses notifications (transfert reçu ou accepté) ; chaque signal recharge la liste
  *    par le serveur, sans recharger la page. Indicateur « En direct » / « Hors ligne ».
- *  - Onglets dans ?tab= : à venir, tous, historique (simple tri de la liste reçue, aucun agrégat), et
+ *  - Onglets dans ?tab= : à venir, passés (simple tri de la liste reçue, aucun agrégat), et
  *    « Reçus » (lot 6, contrat B5 et amendement 2 : transferts entrants vers le numéro vérifié du compte,
  *    GET /api/tickets/transfers/incoming, acceptation par « Accepter le billet », confirmation du numéro par
  *    code SMS). Le SMS d'un transfert renvoie vers /tickets?tab=recus.
@@ -144,17 +144,14 @@ const EMPTY_COPY: Record<TicketTabKey, { title: string; description: string }> =
     title: 'Aucun billet à venir',
     description: 'Vos prochains billets apparaîtront ici dès l’achat, sans recharger la page.',
   },
-  tous: {
-    title: 'Vous n’avez encore aucun billet',
-    description: 'Choisissez un événement dans le catalogue : votre billet arrive ici aussitôt payé.',
-  },
   historique: {
-    title: 'Aucun billet dans l’historique',
-    description: 'Les billets utilisés, remboursés ou d’événements passés apparaîtront ici.',
+    title: 'Aucun billet passé',
+    description: 'Vos billets utilisés, annulés, remboursés ou d’événements terminés se rangeront ici.',
   },
 };
 
 const NETWORK_MESSAGE = 'Connexion impossible : vérifiez votre réseau, puis réessayez.';
+const UNREADABLE_MESSAGE = 'Vos billets ne peuvent pas être affichés pour le moment. Réessayez dans un instant.';
 
 /** Design 1e (point B) : liste reçue et si elle est COMPLÈTE (tous les billets) ou limitée aux billets à venir. */
 export interface TicketList { tickets: MyTicket[]; complete: boolean; tables?: MyTablesInfo | null }
@@ -181,16 +178,16 @@ async function readTickets(scope: Scope): Promise<LoadResult> {
     body = await res.json();
   } catch (err) {
     console.error(`[Mes billets] réponse illisible (HTTP ${res.status}) :`, err instanceof Error ? err.message : String(err));
-    return { ok: false, message: `Réponse inattendue du serveur (erreur ${res.status}).` };
+    return { ok: false, message: UNREADABLE_MESSAGE };
   }
   const payload = (typeof body === 'object' && body !== null ? body : {}) as { tickets?: unknown; tables?: unknown; error?: unknown };
   if (!res.ok) {
-    const message = typeof payload.error === 'string' && payload.error ? payload.error : `Vos billets n’ont pas pu être chargés (erreur ${res.status}).`;
+    const message = typeof payload.error === 'string' && payload.error ? payload.error : UNREADABLE_MESSAGE;
     return { ok: false, message };
   }
   if (!Array.isArray(payload.tickets)) {
     console.error('[Mes billets] réponse sans liste de billets :', body);
-    return { ok: false, message: 'Réponse inattendue du serveur.' };
+    return { ok: false, message: UNREADABLE_MESSAGE };
   }
   return { ok: true, tickets: payload.tickets as MyTicket[], complete: scope === 'tout', tables: readTablesInfo(payload.tables) };
 }
@@ -328,8 +325,8 @@ function WalletContent({ firstList, tab, now, loadError, refreshError, fullError
 
   const shown = useMemo(() => {
     if (tab === 'a-venir') return tickets.filter(isActiveUpcoming).sort(byStart);
-    if (tab === 'historique') return tickets.filter((t) => !isActiveUpcoming(t));
-    return tickets;
+    // « Passés » : tout ce qui n'est pas « À venir » (aucun billet hors des deux onglets), le plus récent d'abord
+    return tickets.filter((t) => !isActiveUpcoming(t)).sort((a, b) => byStart(b, a));
   }, [tickets, tab]);
 
   // Portefeuille gardé tel quel tant que les billets, l'onglet et la minute ne changent pas : la session, les billets reçus ou
@@ -439,7 +436,7 @@ function WalletContent({ firstList, tab, now, loadError, refreshError, fullError
     ) : shown.length > 0 ? (
       <>
       <TicketWallet
-        label={tab === 'a-venir' ? 'Billets à venir' : tab === 'historique' ? 'Historique de vos billets' : 'Tous vos billets'}
+        label={tab === 'a-venir' ? 'Billets à venir' : 'Billets passés'}
         total={shown.length}
         dots={Math.min(shown.length, page)}
         onEndReached={more}
@@ -596,7 +593,7 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
     void reconcileWithServerTickets(userId, tickets);
   }, [phase, tickets, userId, complete]);
 
-  // Design 1e (point B) : « Tous mes billets » et « Historique » chargent la liste complète à leur première ouverture
+  // Design 1e (point B) : « Passés » charge la liste complète à sa première ouverture
   const [fullError, setFullError] = useState<string | null>(null);
   const [fullAttempt, setFullAttempt] = useState(0);
   const retryFull = useCallback(() => setFullAttempt((n) => n + 1), []);
@@ -734,12 +731,11 @@ export function TicketsView({ ticketsPromise, initialTab, serverNow }: { tickets
   }, [tickets]);
   const openTable = useCallback((bookingId: string) => { setTableFocus(bookingId); setTab('tables'); }, [setTab]);
 
-  // Lot UX-B : compteurs par onglet quand ils sont fiables — « à venir » dès la liste chargée ; « tous » et
-  // « historique » seulement avec la liste complète (avant, leurs chiffres seraient faux).
+  // Lot UX-B : compteurs par onglet quand ils sont fiables — « à venir » dès la liste chargée ; « passés »
+  // seulement avec la liste complète (avant, son chiffre serait faux).
   const tabItems = useMemo(() => [
     { id: 'a-venir', label: 'À venir', ...(phase === 'ready' ? { count: tickets.filter(isActiveUpcoming).length } : {}) },
-    { id: 'tous', label: 'Tous mes billets', ...(complete ? { count: tickets.length } : {}) },
-    { id: 'historique', label: 'Historique', ...(complete ? { count: tickets.filter((t) => !isActiveUpcoming(t)).length } : {}) },
+    { id: 'historique', label: 'Passés', ...(complete ? { count: tickets.filter((t) => !isActiveUpcoming(t)).length } : {}) },
     { id: 'recus', label: 'Billets reçus', ...(incomingPhase === 'ready' && incoming.items.length > 0 ? { count: incoming.items.length } : {}) },
     ...(hasTables || tab === 'tables' ? [{ id: 'tables', label: 'Tables' }] : []),
   ], [phase, tickets, complete, incomingPhase, incoming.items.length, hasTables, tab]);

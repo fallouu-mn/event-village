@@ -231,7 +231,7 @@ export default function RegisterPage() {
                     setAlreadyRegistered(true);
                     setStep('phone');
                 }
-                setErrorMessage(messageOf(result, `Le code n’a pas pu être envoyé (erreur ${result.status}). Réessayez.`));
+                setErrorMessage(messageOf(result, 'Le code n’a pas pu être envoyé. Réessayez dans un instant.'));
                 return;
             }
             const servedPhone = typeof result.body?.phone === 'string' ? result.body.phone : normalizePhoneNumber(target);
@@ -289,7 +289,7 @@ export default function RegisterPage() {
             const result = await postJson('/api/auth/register', payload);
             if (!result.ok) {
                 const code = codeOf(result);
-                const message = messageOf(result, `Le compte n’a pas pu être créé (erreur ${result.status}).`);
+                const message = messageOf(result, 'Votre compte n’a pas pu être créé. Réessayez dans un instant.');
                 const field = fieldNameOf(result.body?.field);
                 if (code === 'INVALID_CODE' || code === 'CODE_EXPIRED' || code === 'TOO_MANY_ATTEMPTS' || code === 'REGISTRATION_CODE_REQUIRED') {
                     setCodeError(code === 'TOO_MANY_ATTEMPTS' ? `${message} Demandez un nouveau code.` : message);
