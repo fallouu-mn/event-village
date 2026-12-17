@@ -25,7 +25,7 @@ export function GuestStepper({ value, onChange, hint }: { value: number; onChang
         <div className="space-y-2">
             <label htmlFor={id} className="block text-sm font-semibold text-foreground-strong">Personnes</label>
             <div className="flex items-center gap-2 sm:gap-3">
-                <IconButton aria-label="Une personne de moins" variant="secondary" disabled={value <= MIN_GUESTS} onClick={() => onChange(Math.max(MIN_GUESTS, value - 1))}>
+                <IconButton aria-label="Une personne de moins" variant="secondary" className="h-12 w-12" disabled={value <= MIN_GUESTS} onClick={() => onChange(Math.max(MIN_GUESTS, value - 1))}>
                     <Minus size={20} aria-hidden="true" />
                 </IconButton>
                 <div className="flex min-w-0 items-baseline gap-2">
@@ -49,7 +49,7 @@ export function GuestStepper({ value, onChange, hint }: { value: number; onChang
                     />
                     <span className="text-base text-foreground" aria-hidden="true">{value > 1 ? 'personnes' : 'personne'}</span>
                 </div>
-                <IconButton aria-label="Une personne de plus" variant="secondary" disabled={value >= MAX_GUESTS} onClick={() => onChange(Math.min(MAX_GUESTS, value + 1))}>
+                <IconButton aria-label="Une personne de plus" variant="secondary" className="h-12 w-12" disabled={value >= MAX_GUESTS} onClick={() => onChange(Math.min(MAX_GUESTS, value + 1))}>
                     <Plus size={20} aria-hidden="true" />
                 </IconButton>
             </div>

@@ -17,8 +17,10 @@ import { IconButton } from '@/components/ui/IconButton';
 import { Select, TextInput } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/components/ui/cn';
+import { IconSwap } from '@/components/ui/IconSwap';
 import { sendJson } from '@/components/partner/fetch-json';
 import { apiMessage, wholeNumber, type OwnVenueTable, type OwnVenueZone } from './venue-api';
+import { ListMotion } from '@/components/ui/ListMotion';
 
 const API = '/api/partner/tables';
 
@@ -62,7 +64,7 @@ function ZoneRow({ zone, busy, error, onRename, onToggle, onDelete }: {
                         </Button>
                     )}
                     <IconButton aria-label={zone.isActive ? `Désactiver la zone ${zone.name}` : `Réactiver la zone ${zone.name}`} variant="secondary" onClick={onToggle} disabled={busy}>
-                        {zone.isActive ? <EyeOff size={18} /> : <RotateCcw size={18} />}
+                        <IconSwap on={zone.isActive} off={<RotateCcw size={18} />} onIcon={<EyeOff size={18} />} />
                     </IconButton>
                     <IconButton aria-label={`Supprimer la zone ${zone.name}`} variant="danger" onClick={onDelete} disabled={busy}>
                         <Trash2 size={18} />
@@ -113,7 +115,7 @@ function TableRow({ table, zones, busy, error, onSave, onToggle, onDelete }: {
                         </Button>
                     )}
                     <IconButton aria-label={table.isActive ? `Désactiver la table ${table.number}` : `Réactiver la table ${table.number}`} variant="secondary" onClick={onToggle} disabled={busy}>
-                        {table.isActive ? <EyeOff size={18} /> : <RotateCcw size={18} />}
+                        <IconSwap on={table.isActive} off={<RotateCcw size={18} />} onIcon={<EyeOff size={18} />} />
                     </IconButton>
                     <IconButton aria-label={`Supprimer la table ${table.number}`} variant="danger" onClick={onDelete} disabled={busy}>
                         <Trash2 size={18} />
@@ -277,7 +279,7 @@ export function ZonesTablesManager({ venueId, zones, tables, onChanged }: {
                     <p className="text-sm text-muted-foreground">Terrasse, salle, étage : le client peut choisir où s’asseoir.</p>
                 </div>
                 {zones.length > 0 && (
-                    <ul className="flex flex-col gap-2">
+                    <ListMotion className="flex flex-col gap-2">
                         {zones.map((z) => (
                             <ZoneRow
                                 key={`${z.id}:${z.name}:${z.isActive}`}
@@ -289,7 +291,7 @@ export function ZonesTablesManager({ venueId, zones, tables, onChanged }: {
                                 onDelete={() => setPending({ kind: 'zone', id: z.id, label: `La zone « ${z.name} »` })}
                             />
                         ))}
-                    </ul>
+                    </ListMotion>
                 )}
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
                     <TextInput
@@ -320,7 +322,7 @@ export function ZonesTablesManager({ venueId, zones, tables, onChanged }: {
                     </p>
                 </div>
                 {activeTables.length > 0 ? (
-                    <ul className="flex flex-col gap-2">
+                    <ListMotion className="flex flex-col gap-2">
                         {activeTables.map((t) => (
                             <TableRow
                                 key={`${t.id}:${t.number}:${t.capacity}:${t.minCapacity}:${t.zoneId ?? ''}:${t.isActive}`}
@@ -333,7 +335,7 @@ export function ZonesTablesManager({ venueId, zones, tables, onChanged }: {
                                 onDelete={() => setPending({ kind: 'table', id: t.id, label: `La table ${t.number}` })}
                             />
                         ))}
-                    </ul>
+                    </ListMotion>
                 ) : (
                     <p className="rounded-xl border border-dashed border-input bg-background p-4 text-sm text-muted-foreground">
                         Aucune table proposée : ajoutez-en une ci-dessous pour recevoir des réservations.
@@ -379,7 +381,7 @@ export function ZonesTablesManager({ venueId, zones, tables, onChanged }: {
                             {showInactive ? 'Masquer les tables désactivées' : `Voir les tables désactivées (${inactiveTables.length})`}
                         </Button>
                         {showInactive && (
-                            <ul className="flex flex-col gap-2">
+                            <ul className="ev-arrive flex flex-col gap-2">
                                 {inactiveTables.map((t) => (
                                     <TableRow
                                         key={`${t.id}:${t.number}:${t.capacity}:${t.minCapacity}:${t.zoneId ?? ''}:${t.isActive}`}

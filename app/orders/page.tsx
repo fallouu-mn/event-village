@@ -230,9 +230,16 @@ export default function OrdersPage() {
         {isLoading || isAuthLoading ? (
           <div className="space-y-4" role="status" aria-busy="true">
             <span className="sr-only">Chargement de vos commandes…</span>
-            <Skeleton className="h-28 rounded-3xl" />
-            <Skeleton className="h-28 rounded-3xl" />
-            <Skeleton className="h-28 rounded-3xl" />
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="space-y-3 rounded-3xl border border-border bg-card p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <Skeleton className="h-6 w-2/5 rounded-md" />
+                  <Skeleton className="h-6 w-24 rounded-full" />
+                </div>
+                <Skeleton className="h-4 w-3/5 rounded-md" />
+                <Skeleton className="h-5 w-1/3 rounded-md" />
+              </div>
+            ))}
           </div>
         ) : loadError ? (
           <ErrorState
@@ -252,7 +259,7 @@ export default function OrdersPage() {
                   <span>{`Non payées à temps (${unpaid.length})`}</span>
                   <ChevronDown size={18} className="text-muted-foreground transition-transform duration-fast group-open:rotate-180" aria-hidden="true" />
                 </summary>
-                <div className="space-y-3 px-3 pb-3 sm:px-5 sm:pb-5">
+                <div className="ev-arrive space-y-3 px-3 pb-3 sm:px-5 sm:pb-5">
                   <p className="text-sm text-muted-foreground">Ces commandes n’ont pas été payées dans le délai : rien n’a été débité et les plats ont été remis en vente.</p>
                   <OrderList rows={unpaid} />
                 </div>

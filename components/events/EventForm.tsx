@@ -70,6 +70,7 @@ import {
     type CategoryField,
     type Row,
 } from './EventTicketing';
+import { IconSwap } from '@/components/ui/IconSwap';
 
 /**
  * Lot 5 (5.5, 5.6, 5.9 ; contrat F6) — formulaire unique de création et d'édition d'un événement.
@@ -1586,7 +1587,7 @@ export function EventForm(props: EventFormProps) {
                                             state === 'a-venir' && 'border-input bg-background text-muted-foreground group-hover:text-foreground-strong',
                                         )}
                                     >
-                                        {hasError && !active ? <AlertCircle size={16} /> : done ? <Check size={16} strokeWidth={3} /> : s.id === 'verifier' ? <ListChecks size={16} /> : i + 1}
+                                        <IconSwap on={done} off={hasError && !active ? <AlertCircle size={16} /> : s.id === 'verifier' ? <ListChecks size={16} /> : i + 1} onIcon={<Check size={16} strokeWidth={3} />} />
                                     </span>
                                     <span
                                         aria-hidden="true"
@@ -1757,7 +1758,7 @@ export function EventForm(props: EventFormProps) {
                 )}
 
                 {step === 'programme' && (
-                    <div className="flex flex-col gap-4">
+                    <div className="ev-arrive flex flex-col gap-4">
                         <p className="text-sm leading-relaxed text-muted-foreground">
                             Facultatif. Les lignes vides sont ignorées et le programme est trié par heure à l’enregistrement.
                         </p>
@@ -1828,7 +1829,7 @@ export function EventForm(props: EventFormProps) {
                 )}
 
                 {step === 'acces' && (
-                    <div className="flex flex-col gap-5">
+                    <div className="ev-arrive flex flex-col gap-5">
                         <fieldset className="flex flex-col gap-3">
                             <legend className="mb-1 text-base font-semibold text-foreground-strong">Position sur la carte</legend>
                             <p className="text-sm leading-snug text-muted-foreground">Obligatoire pour soumettre l’événement à la validation.</p>
@@ -1907,7 +1908,7 @@ export function EventForm(props: EventFormProps) {
                 )}
 
                 {step === 'billetterie' && !isEdit && (
-                    <div className="flex flex-col gap-4">
+                    <div className="ev-arrive flex flex-col gap-4">
                         <p className="text-sm leading-relaxed text-muted-foreground">
                             Ajoutez au moins une catégorie de billets pour pouvoir soumettre l’événement. Les catégories sont enregistrées avec le brouillon.
                         </p>

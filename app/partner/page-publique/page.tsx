@@ -21,6 +21,7 @@ import { errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { eventImageSrc } from '@/lib/events/event-image';
 import { VIDEO_PROVIDER_LABELS, type VideoProvider } from '@/lib/partner-page/video';
 import { slugFromText, slugProblem } from '@/lib/partner-page/slug';
+import { ListMotion } from '@/components/ui/ListMotion';
 
 /**
  * Lot 13e (B.6) — « Ma page publique » : lien de la page (nom court modifiable, l'ancien lien renvoie vers le nouveau),
@@ -276,7 +277,7 @@ export default function PartnerPublicPageEditor() {
                             </h2>
                             <Counter used={quota.photos} max={quota.max_photos} what="photos" />
                         </div>
-                        {photos.length > 0 && <ul className="space-y-2">{photos.map((m, i) => mediaRow(m, i, photos))}</ul>}
+                        {photos.length > 0 && <ListMotion className="space-y-2">{photos.map((m, i) => mediaRow(m, i, photos))}</ListMotion>}
                         {quota.photos < quota.max_photos ? (
                             <ImageUpload
                                 label="Ajouter une photo"
@@ -303,7 +304,7 @@ export default function PartnerPublicPageEditor() {
                             <Counter used={quota.videos} max={quota.max_videos} what="vidéos" />
                         </div>
                         <p className="text-sm text-muted-foreground">Collez le lien d’une vidéo YouTube, TikTok, Instagram ou Facebook. Elle ne se charge qu’au toucher : votre page reste rapide.</p>
-                        {videos.length > 0 && <ul className="space-y-2">{videos.map((m, i) => mediaRow(m, i, videos))}</ul>}
+                        {videos.length > 0 && <ListMotion className="space-y-2">{videos.map((m, i) => mediaRow(m, i, videos))}</ListMotion>}
                         {quota.videos < quota.max_videos ? (
                             <form
                                 className="flex flex-col gap-3 sm:flex-row sm:items-end"

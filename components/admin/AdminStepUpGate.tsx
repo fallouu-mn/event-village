@@ -11,6 +11,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { ApiError, errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { formatRetryDelay, retryAfterOf } from '@/lib/format-delay';
 import { INPUT_AGE_HEADER } from '@/lib/admin/input-age';
+import { IconSwap } from '@/components/ui/IconSwap';
 
 /**
  * Lot 9 quinquies (A3 : AUTH-05 ; A4 : AUTH-04) — fenêtre de sécurité de l'administration.
@@ -329,7 +330,7 @@ function StepUpDialog({ required, reason, phone, onDone }: { required: Exclude<R
       role="alertdialog"
       title={title}
       subtitle={subtitle}
-      icon={isPassword ? <KeyRound size={20} /> : <ShieldCheck size={20} />}
+      icon={<IconSwap on={isPassword} off={<ShieldCheck size={20} />} onIcon={<KeyRound size={20} />} />}
       maxWidth="md"
       busy={busy}
     >

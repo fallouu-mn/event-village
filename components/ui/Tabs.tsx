@@ -175,8 +175,11 @@ export interface TabPanelProps {
 
 /** Panneau d'un onglet, relié à son onglet (aria-labelledby). */
 export function TabPanel({ idPrefix, tabIdValue, children, className }: TabPanelProps) {
+  // Lot « Mouvement et retours » : rien au premier affichage ; à chaque changement d'onglet, le contenu glisse de 6 px
+  const [seen, setSeen] = useState({ id: tabIdValue, n: 0 });
+  if (seen.id !== tabIdValue) setSeen({ id: tabIdValue, n: seen.n + 1 });
   return (
-    <div role="tabpanel" id={tabPanelId(idPrefix, tabIdValue)} aria-labelledby={tabId(idPrefix, tabIdValue)} tabIndex={0} className={cn('min-h-11 focus-visible:outline-none', className)}>
+    <div role="tabpanel" id={tabPanelId(idPrefix, tabIdValue)} aria-labelledby={tabId(idPrefix, tabIdValue)} tabIndex={0} className={cn('min-h-11 focus-visible:outline-none', seen.n > 0 && (seen.n % 2 ? 'ev-panneau-a' : 'ev-panneau-b'), className)}>
       {children}
     </div>
   );

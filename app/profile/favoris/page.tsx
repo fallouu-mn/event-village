@@ -11,6 +11,7 @@ import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
 import type { CatalogEventDto } from '@/lib/events/catalog.server';
 import Loading from './loading';
+import { ListMotion } from '@/components/ui/ListMotion';
 
 /**
  * Design 1d (point 8) — Mes favoris : les événements gardés avec le cœur, du plus récent au plus ancien. Lus par
@@ -83,7 +84,7 @@ export default function FavoritesPage() {
           actionHref="/explore"
         />
       ) : (
-        <ul className="ev-stagger grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4" aria-label="Vos événements favoris">
+        <ListMotion className="ev-stagger grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4" aria-label="Vos événements favoris">
           {data.events.map((evt) => (
             <li key={evt.id} className="flex flex-col gap-2">
               <EventCard
@@ -110,7 +111,7 @@ export default function FavoritesPage() {
               )}
             </li>
           ))}
-        </ul>
+        </ListMotion>
       )}
     </div>
   );

@@ -114,7 +114,7 @@ export function AccountDeletionDialog({ isOpen, onClose, onDeleted }: AccountDel
         )}
 
         {phase === 'blocked' && (
-          <>
+          <div className="ev-arrive flex flex-col gap-4">
             {error && <StatusBanner tone="danger" title="Vérification impossible">{error}</StatusBanner>}
             {status && status.blockers.length > 0 ? (
               <>
@@ -141,11 +141,11 @@ export function AccountDeletionDialog({ isOpen, onClose, onDeleted }: AccountDel
               <Button variant="secondary" onClick={() => void loadStatus()} className="flex-1 sm:flex-none">Réessayer</Button>
               <Button variant="primary" onClick={onClose} className="flex-1 sm:flex-none">Fermer</Button>
             </div>
-          </>
+          </div>
         )}
 
         {phase === 'ready' && (
-          <>
+          <div className="ev-arrive flex flex-col gap-4">
             <p className="text-sm leading-relaxed text-foreground-strong">
               Votre profil, votre photo et vos informations personnelles seront effacés, et toutes vos sessions
               seront fermées sur tous vos appareils. Vous ne pourrez plus vous connecter avec ce compte.
@@ -184,11 +184,11 @@ export function AccountDeletionDialog({ isOpen, onClose, onDeleted }: AccountDel
                 Recevoir le code SMS
               </Button>
             </div>
-          </>
+          </div>
         )}
 
         {phase === 'code' && (
-          <>
+          <div className="ev-arrive flex flex-col gap-4">
             <p className="text-sm leading-relaxed text-foreground-strong">
               Un code vient d’être envoyé par SMS au numéro de votre compte. Saisissez-le pour confirmer la suppression définitive.
             </p>
@@ -207,18 +207,18 @@ export function AccountDeletionDialog({ isOpen, onClose, onDeleted }: AccountDel
                 Supprimer définitivement
               </Button>
             </div>
-          </>
+          </div>
         )}
 
         {phase === 'done' && (
-          <>
+          <div className="ev-arrive flex flex-col gap-4">
             <p className="text-sm leading-relaxed text-foreground-strong">
               Votre compte est supprimé et toutes vos sessions sont fermées. Merci de votre confiance.
             </p>
             <div className="flex justify-end">
               <Button variant="primary" onClick={onDeleted} className="flex-1 sm:flex-none">Fermer</Button>
             </div>
-          </>
+          </div>
         )}
       </div>
     </Modal>

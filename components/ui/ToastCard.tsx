@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, XCircle, Info, AlertTriangle, X, type LucideIcon } from 'lucide-react';
+import { XCircle, Info, AlertTriangle, X } from 'lucide-react';
 import { IconButton } from './IconButton';
+import { DrawnCheck } from './IconSwap';
 import { cn } from './cn';
 import type { ToastItem, ToastType } from './Toast';
 
@@ -12,8 +13,8 @@ import type { ToastItem, ToastType } from './Toast';
  */
 const EXIT_MS = 150;
 
-const TOAST_CONFIG: Record<ToastType, { icon: LucideIcon; label: string; role: 'status' | 'alert'; iconClass: string; labelClass: string; borderClass: string }> = {
-  success: { icon: CheckCircle2, label: 'C’est fait', role: 'status', iconClass: 'bg-success-soft text-success-text', labelClass: 'text-success-text', borderClass: 'border-success-border' },
+const TOAST_CONFIG: Record<ToastType, { icon: React.ComponentType<{ size?: number; className?: string }>; label: string; role: 'status' | 'alert'; iconClass: string; labelClass: string; borderClass: string }> = {
+  success: { icon: DrawnCheck, label: 'C’est fait', role: 'status', iconClass: 'bg-success-soft text-success-text', labelClass: 'text-success-text', borderClass: 'border-success-border' },
   error: { icon: XCircle, label: 'Erreur', role: 'alert', iconClass: 'bg-danger-soft text-danger-text', labelClass: 'text-danger-text', borderClass: 'border-danger-border' },
   info: { icon: Info, label: 'Information', role: 'status', iconClass: 'bg-info-soft text-info-text', labelClass: 'text-info-text', borderClass: 'border-info-border' },
   warning: { icon: AlertTriangle, label: 'Attention', role: 'alert', iconClass: 'bg-warning-soft text-warning-text', labelClass: 'text-warning-text', borderClass: 'border-warning-border' },

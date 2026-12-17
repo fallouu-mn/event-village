@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useCallback, useEffect, useId, useRef, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from './cn';
 import { IconButton } from './IconButton';
+import { leaveSoftly } from '@/lib/ui/depart';
 
 export interface ModalProps {
   /**
@@ -30,7 +31,8 @@ export interface ModalProps {
   initialFocusRef?: React.RefObject<HTMLElement>;
   /** Le clic sur le voile ferme la modale (oui par défaut, jamais pendant `busy`). */
   closeOnOverlayClick?: boolean;
-  /** Design 1d (point 6) : sur téléphone, la fenêtre monte du bas de l'écran (translation seule, 260 ms). */
+  /** Design 1d (point 6), généralisé au lot « Mouvement et retours » : sur téléphone, toute fenêtre est une feuille collée en
+   *  bas, qui arrive de 16 px avec un fondu (260 ms). `false` : l'entrée courte des ordinateurs (8 px). */
   sheetOnMobile?: boolean;
   /**
    * Lot 11c-b : fenêtre plein écran (plan de salle d'un événement : plan et feuille du devis). Corps sans marge ni
@@ -125,7 +127,7 @@ export const Modal: React.FC<ModalProps> = ({
   initialFocusRef,
   closeOnOverlayClick = true,
   scrollRegionLabel,
-  sheetOnMobile = false,
+  sheetOnMobile = true,
   fullScreen = false,
   bare = false,
   dropdownOnDesktop = false,
@@ -201,12 +203,21 @@ export const Modal: React.FC<ModalProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, isClient, uid, requestClose]);
 
+  // Lot « Mouvement et retours » : la fenêtre descend et s'efface au lieu de disparaître (copie inerte, lib/ui/depart.ts)
+  const scrolled = useRef(0);
+  useLayoutEffect(() => {
+    const root = isOpen && isClient ? dialogRef.current?.parentElement : null;
+    if (!root) return undefined;
+    scrolled.current = 0;
+    return () => leaveSoftly(root, scrolled.current);
+  }, [isOpen, isClient]);
+
   if (!isOpen || !isClient) return null;
 
   return createPortal(
     <div className={cn('fixed inset-0 z-50 flex items-end justify-center', !fullScreen && 'sm:items-center sm:p-4 md:p-6')}>
       <div
-        className="absolute inset-0 bg-scrim/60 backdrop-blur-sm animate-in fade-in"
+        className="absolute inset-0 bg-scrim/60 backdrop-blur-sm ev-voile-entre"
         aria-hidden="true"
         onClick={closeOnOverlayClick ? requestClose : undefined}
       />
@@ -260,6 +271,8 @@ export const Modal: React.FC<ModalProps> = ({
           className={fullScreen
             ? 'relative min-h-0 flex-1 overflow-hidden'
             : 'min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:p-6'}
+          data-modal-corps=""
+          onScroll={(e) => { if (e.target === e.currentTarget) scrolled.current = e.currentTarget.scrollTop; }}
           {...(scrollRegionLabel ? { tabIndex: 0, role: 'group', 'aria-label': scrollRegionLabel } : {})}
         >
           {children}

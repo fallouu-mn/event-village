@@ -169,7 +169,7 @@ export function PhoneVerifyDialog({ isOpen, onClose, phone, onVerified }: PhoneV
             </p>
             {info && !error && <StatusBanner tone="info" title={info} />}
             {step === 'code' && (
-              <form id="verification-numero" noValidate onSubmit={(e) => void verifyCode(e)}>
+              <form className="ev-arrive" id="verification-numero" noValidate onSubmit={(e) => void verifyCode(e)}>
                 <TextInput
                   label="Code reçu par SMS"
                   inputMode="numeric"

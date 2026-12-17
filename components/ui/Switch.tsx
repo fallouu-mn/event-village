@@ -78,7 +78,7 @@ export function Switch({ label, checked, onChange, description, loading = false,
               )}
               aria-hidden="true"
             >
-              {loading && <Loader2 size={14} className="text-muted-foreground motion-safe:animate-spin" />}
+              {loading && <span className="ev-icone-entre"><Loader2 size={14} className="text-muted-foreground motion-safe:animate-spin" /></span>}
             </span>
           </button>
         </div>

@@ -80,7 +80,7 @@ export function HallSearch({ cities, initial, today, children }: { cities: strin
                         onChange={(e) => set('capacity', e.target.value)}
                         placeholder="Par exemple 200"
                     />
-                    <div id={moreId} className={cn(more ? 'contents' : 'hidden sm:contents')}>
+                    <div id={moreId} className={cn(more ? 'ev-stagger contents' : 'hidden sm:contents')}>
                         <TextInput
                             label="Nom de la salle ou quartier"
                             type="search"

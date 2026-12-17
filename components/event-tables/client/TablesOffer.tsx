@@ -482,7 +482,7 @@ export function TablesOffer({ event, active }: { event: TablesEventInfo; active:
                         Détail du prix
                         <ChevronDown size={16} aria-hidden="true" className={cn('transition-transform duration-fast', details && 'rotate-180')} />
                     </button>
-                    <div className={cn('space-y-3', !details && 'hidden lg:block')}>
+                    <div className={cn('space-y-3', details ? 'ev-arrive' : 'hidden lg:block')}>
                         {quote && (
                             <dl className="space-y-1.5 rounded-xl bg-muted p-3 text-sm">
                                 <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Table ({quote.seats} places)</dt><dd className="tabular-nums text-foreground-strong">{formatFcfa(quote.price)}</dd></div>

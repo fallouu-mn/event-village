@@ -20,6 +20,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { TextInput } from '@/components/ui/Field';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
+import { IconSwap } from '@/components/ui/IconSwap';
 import { OtpInput } from '@/components/auth/OtpInput';
 import { loadBrowserClient } from '@/lib/supabase/browser';
 import { INVALID_SN_PHONE_MESSAGE, normalizePhoneNumber } from '@/lib/validations/auth';
@@ -434,7 +435,7 @@ export default function ForgotPasswordPage() {
                                                         : 'border-border bg-card text-muted-foreground',
                                             )}
                                         >
-                                            {stepNum > s ? <Check size={16} strokeWidth={3} /> : s}
+                                            <IconSwap on={stepNum > s} off={s} onIcon={<Check size={16} strokeWidth={3} />} />
                                         </span>
                                         {s < 2 && (
                                             <span className={cn('h-0.5 w-14 rounded-full transition-colors duration-200', stepNum > s ? 'bg-success' : 'bg-border')} />
@@ -552,7 +553,7 @@ export default function ForgotPasswordPage() {
                                 fullWidth
                                 isLoading={isLoading}
                                 disabled={isLockedOut || isLoading || otpCode.length !== 6}
-                                leftIcon={isLockedOut ? <Lock size={18} /> : <ShieldCheck size={18} />}
+                                leftIcon={<IconSwap on={isLockedOut} off={<ShieldCheck size={18} />} onIcon={<Lock size={18} />} />}
                             >
                                 {isLockedOut ? `Bloqué (${formatDelayWords(lockoutRemaining)})` : 'Valider le code'}
                             </Button>
@@ -587,7 +588,7 @@ export default function ForgotPasswordPage() {
                     {/* LIEN ENVOYÉ — écran de confirmation                    */}
                     {/* ===================================================== */}
                     {step === 'email-sent' && (
-                        <div className="space-y-5">
+                        <div className="ev-arrive space-y-5">
                             <StatusBanner tone="success" icon={<CheckCircle2 size={20} />} title="Lien envoyé">
                                 Si un compte correspond à cette adresse, un lien de récupération vient de lui être envoyé.
                                 Ouvrez-le pour choisir un nouveau mot de passe.

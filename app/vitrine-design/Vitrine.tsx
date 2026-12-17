@@ -55,6 +55,7 @@ import { ColumnChart } from '@/components/orders/stats/StatsCharts';
 import { EventCard } from '@/components/events/EventCard';
 import { CardTransitions } from '@/components/events/CardLink';
 import { CardLiveBadges } from '@/components/events/CardLiveBadge';
+import { Mouvement } from './Mouvement';
 
 const QRCodeSVG = React.memo(
   dynamic(() => import('qrcode.react').then((m) => m.QRCodeSVG), {
@@ -128,6 +129,10 @@ export function Vitrine() {
       <CardTransitions />
       <CardLiveBadges />
       <h1 className="text-3xl font-extrabold tracking-tight text-foreground-strong lg:text-4xl">Composants</h1>
+
+      <Section id="v-mouvement" title="Mouvement et retours" wide>
+        <Mouvement />
+      </Section>
 
       <Section id="v-boutons" title="Boutons — variantes, tailles, états">
         <div className="flex flex-wrap items-center gap-3">

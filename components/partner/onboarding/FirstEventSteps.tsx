@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { ArrowRight, CheckCircle2, Circle, Hourglass, Rocket } from 'lucide-react';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { cn } from '@/components/ui/cn';
+import { IconSwap } from '@/components/ui/IconSwap';
 
 export type FirstEventStepKey = 'PROFILE' | 'CREATE' | 'POSTER' | 'CATEGORY' | 'SUBMIT' | 'VALIDATED' | 'PUBLISH' | 'CONTROLLERS';
 
@@ -137,7 +138,7 @@ export function FirstEventSteps({ onboarding, className }: FirstEventStepsProps)
                             aria-current={isNext ? 'step' : undefined}
                         >
                             <span className={cn('mt-0.5 flex-shrink-0', step.done ? 'text-success-text' : 'text-muted-foreground')} aria-hidden="true">
-                                {step.done ? <CheckCircle2 size={20} /> : <Circle size={20} />}
+                                <IconSwap on={step.done} off={<Circle size={20} />} onIcon={<CheckCircle2 size={20} />} />
                             </span>
                             <div className="min-w-0 flex-1">
                                 <Link

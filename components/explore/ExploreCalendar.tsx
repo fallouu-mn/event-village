@@ -68,7 +68,7 @@ function DaySheet({ open, title, subtitle, onClose, children }: {
                 returnTo.current?.focus();
             }}
             onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}
-            className="ev-sheet-up mx-0 mb-0 mt-auto max-h-[85vh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-border bg-popover p-0 text-foreground shadow-popover backdrop:bg-scrim/60 sm:m-auto sm:max-w-lg sm:rounded-2xl"
+            className="ev-fenetre mx-0 mb-0 mt-auto max-h-[85vh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-border bg-popover p-0 text-foreground shadow-popover backdrop:bg-scrim/60 sm:m-auto sm:max-w-lg sm:rounded-2xl"
         >
             <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-border bg-popover px-5 py-4">
                 <div className="min-w-0">
@@ -295,11 +295,14 @@ export default function ExploreCalendar({ filtersQuery, weekend, refreshKey = 0 
                 {sheet?.error ? (
                     <p role="alert" className="text-base text-foreground">{sheet.error}</p>
                 ) : sheet?.events === null ? (
-                    <p className="text-base text-muted-foreground">Chargement…</p>
+                    <div role="status" className="space-y-2">
+                        <span className="sr-only">Chargement…</span>
+                        {[0, 1, 2].map((i) => <div key={i} className="h-24 rounded-xl bg-muted motion-safe:animate-pulse" aria-hidden="true" />)}
+                    </div>
                 ) : sheet && sheet.events.length === 0 ? (
                     <p className="text-base text-muted-foreground">Aucun événement pour ces filtres.</p>
                 ) : (
-                    <ul className="space-y-2">
+                    <ul className="ev-arrive space-y-2">
                         {(sheet?.events ?? []).map((e) => (
                             <li key={e.id}><MapEventCard event={e} action="Acheter" /></li>
                         ))}

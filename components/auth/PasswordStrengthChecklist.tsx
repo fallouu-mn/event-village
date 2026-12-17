@@ -4,6 +4,7 @@ import React from 'react';
 import { Check, X } from 'lucide-react';
 import { cn } from '@/components/ui/cn';
 import { obviousPasswordReason, PASSWORD_CRITERIA_LABELS, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/auth/password-rules';
+import { IconSwap } from '@/components/ui/IconSwap';
 
 // Lot 9 quinquies (A7 : AUTH-11) : la liste suit la règle commune (lib/auth/password-rules.ts) : 10 caractères au moins,
 // 64 au plus, pas un mot de passe évident ; plus aucune règle de composition (casse, chiffres, signes). La liste des
@@ -38,8 +39,8 @@ export function PasswordStrengthChecklist({ password, id }: PasswordStrengthChec
     const criteria = getPasswordCriteriaStatus(password);
 
     return (
-        <div id={id} className="space-y-2 rounded-2xl border border-border bg-surface-sunken p-3.5">
-            <p className="text-sm font-semibold text-fg">Robustesse du mot de passe</p>
+        <div id={id} className="ev-arrive space-y-2 rounded-2xl border border-border bg-background p-3.5">
+            <p className="text-sm font-semibold text-foreground-strong">Robustesse du mot de passe</p>
             <ul className="space-y-1.5">
                 {criteria.map((c) => (
                     <li key={c.key} className="flex items-center gap-2">
@@ -47,12 +48,12 @@ export function PasswordStrengthChecklist({ password, id }: PasswordStrengthChec
                             aria-hidden="true"
                             className={cn(
                                 'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border transition-colors duration-200',
-                                c.passed ? 'border-success bg-success text-on-tone' : 'border-danger-border bg-danger-bg text-danger-fg',
+                                c.passed ? 'border-success bg-success text-on-tone' : 'border-danger-border bg-danger-soft text-danger-text',
                             )}
                         >
-                            {c.passed ? <Check size={12} strokeWidth={3} /> : <X size={12} strokeWidth={3} />}
+                            <IconSwap on={c.passed} off={<X size={12} strokeWidth={3} />} onIcon={<Check size={12} strokeWidth={3} />} />
                         </span>
-                        <span className={cn('text-sm font-medium', c.passed ? 'text-success-fg' : 'text-danger-fg')}>
+                        <span className={cn('text-sm font-medium', c.passed ? 'text-success-text' : 'text-danger-text')}>
                             {c.label}
                             <span className="sr-only">{c.passed ? ' : respecté' : ' : manquant'}</span>
                         </span>

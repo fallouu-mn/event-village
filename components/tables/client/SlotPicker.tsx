@@ -137,7 +137,7 @@ export function SlotPicker({ result, loading, failed, onRetry, selected, onSelec
                                         )}
                                     >
                                         <span className="inline-flex items-center gap-1">
-                                            {pressed && <Check size={16} strokeWidth={3} aria-hidden="true" />}
+                                            {pressed && <span aria-hidden="true" className="ev-icone-entre -ml-1.5"><Check size={16} strokeWidth={3} /></span>}
                                             {hmText(s.time)}
                                         </span>
                                         {last && <small className="text-caption font-semibold" aria-hidden="true">Dernière table</small>}

@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
 import { errorMessage, sendJson } from '@/components/partner/fetch-json';
+import { lightVibration } from '@/lib/ui/haptics';
 
 /**
  * Lot « Finitions » — « Donner mon avis » sur une salle ou un établissement, depuis la cloche (invitation) ou le
@@ -99,6 +100,7 @@ export default function VenueReviewPage({ params }: { params: Promise<{ kind: st
         setBusy(true);
         try {
             await sendJson(`/api/venue-reviews/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`, 'POST', { rating, comment: comment.trim() || null });
+            lightVibration();
             setSent(true);
         } catch (err) {
             setError(errorMessage(err, 'Votre avis n’a pas pu être enregistré. Réessayez.'));
@@ -135,7 +137,7 @@ export default function VenueReviewPage({ params }: { params: Promise<{ kind: st
                                     onClick={() => setRating(n)}
                                     className="ev-press flex h-12 w-12 items-center justify-center rounded-xl text-primary-text hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
-                                    <Star size={30} aria-hidden="true" className={cn(n <= rating ? 'fill-current' : 'text-border')} />
+                                    <Star size={30} aria-hidden="true" className={cn('transition-[fill,color] duration-fast', n <= rating ? 'fill-current' : 'text-border')} />
                                 </button>
                             ))}
                         </div>

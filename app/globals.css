@@ -456,11 +456,20 @@ html[data-sidebar='replie'] .ev-side-hide {
 /* ==========================================================================
    ANIMATIONS FLUIDES SYSTÈME TOASTS & NOTIFICATIONS
    ========================================================================== */
+/* Lot « Mouvement et retours » (règle 5) : 16 px depuis le bord d'où vient le message, en bas au téléphone, à droite sur
+   ordinateur (avant : toute la largeur de l'écran). */
+@media (min-width: 1024px) {
+  .toast-enter,
+  .toast-exit {
+    --toast-x: 16px;
+    --toast-y: 0;
+  }
+}
 /* Entrée sans réduction d'échelle (run 414 : cibles d'un bouton sous 44 px pendant l'animation) */
 @keyframes toastSlideInRight {
   from {
     opacity: 0;
-    transform: translate3d(100%, 0, 0);
+    transform: translate3d(var(--toast-x, 0), var(--toast-y, 16px), 0);
   }
   to {
     opacity: 1;
@@ -471,11 +480,11 @@ html[data-sidebar='replie'] .ev-side-hide {
 @keyframes toastSlideOutRight {
   from {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
   to {
     opacity: 0;
-    transform: translate3d(80%, 0, 0) scale(0.92);
+    transform: translate3d(var(--toast-x, 0), var(--toast-y, 16px), 0);
   }
 }
 
@@ -503,8 +512,9 @@ html[data-sidebar='replie'] .ev-side-hide {
 
 
 
+/* Règle 5 (jamais un fondu seul) : 8 px vers le haut avec le fondu ; `backwards` : aucune transformation gardée après */
 .ev-fade-in {
-  animation: evFadeIn var(--duration-base) var(--ease-out) both;
+  animation: evRise var(--duration-base) var(--ease-out) backwards;
 }
 
 
@@ -559,7 +569,9 @@ html[data-sidebar='replie'] .ev-side-hide {
   animation-fill-mode: both;
 }
 
-.animate-in.fade-in { animation-name: evFadeIn; }
+/* Lot « Mouvement et retours » : plus de fondu seul (règle 5) ; seuls les voiles (.ev-voile-entre) ne glissent pas */
+.animate-in.fade-in { animation-name: evArrive; }
+.ev-voile-entre { animation: evFadeIn var(--duration-base) var(--ease-out) backwards; }
 .animate-in.fade-in.slide-in-from-top-2 { animation-name: evFadeInSlideDown; }
 .animate-in.zoom-in-95 { animation-name: evZoomIn; }
 
@@ -748,7 +760,7 @@ html[data-sidebar='replie'] .ev-side-hide {
 
 /* Pression au toucher : léger enfoncement (98 %), 150 ms */
 .ev-press {
-  transition: transform 150ms var(--ease-standard);
+  transition: transform 150ms var(--ease-standard), background-color 150ms var(--ease-standard), border-color 150ms var(--ease-standard), color 150ms var(--ease-standard);
 }
 .ev-press:active {
   transform: scale(0.98);
@@ -784,7 +796,7 @@ html[data-sidebar='replie'] .ev-side-hide {
 
 /* Fenêtres et feuilles qui montent (250 ms) ; ce qui part : 150 ms, accéléré */
 @keyframes evSheetUp {
-  from { opacity: 0; transform: translateY(24px); }
+  from { opacity: 0; transform: translateY(16px); }
   to { opacity: 1; transform: none; }
 }
 .ev-sheet-up {
@@ -976,10 +988,11 @@ img[data-ev-fade][data-ev-loaded] {
   transition: transform 220ms var(--ease-out), opacity 150ms var(--ease-standard);
 }
 
-/* Fenêtre de paiement : sur téléphone, elle monte du bas de l'écran (260 ms) ; sur ordinateur, ouverture habituelle */
+/* Fenêtre en feuille : sur téléphone, déjà collée en bas, elle glisse de 16 px avec un fondu (règle 5) ; sur ordinateur,
+   ouverture habituelle */
 @keyframes evSheetIn {
-  from { transform: translateY(100%); }
-  to { transform: none; }
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
 }
 @media (max-width: 639.98px) {
   .animate-in.fade-in.zoom-in-95.ev-sheet-mobile {
@@ -1101,6 +1114,241 @@ html.ev-theme-circle::view-transition-new(root) {
 }
 
 /* ==========================================================================
+   LOT « MOUVEMENT ET RETOURS » — BRIQUES PARTAGÉES (règles de MASTER.md, « Règles de mouvement et d'expérience »)
+   150 à 300 ms par geste, transform et opacity (flou de 3 px pour le seul échange d'icônes, règle 3), jamais en boucle.
+   Tout est coupé par le bloc « mouvement réduit » plus bas : l'état final s'affiche d'un coup, rien n'est perdu.
+   Vitrine : /vitrine-design, section « Mouvement et retours ».
+   ========================================================================== */
+
+/* État appuyé (règles 7 et 10) : immédiat, sans transition. :where() : aucune priorité, toute classe d'un écran l'emporte.
+   La poignée « Glisser pour payer » garde son propre geste. */
+:where(button, summary, [role='button'], [role='tab'], [role='radio'], a[data-ev-action]):where(:not(:disabled, [aria-disabled='true'], .ev-swipe-knob)):active {
+  opacity: 0.72;
+}
+
+/* Coche dessinée (règle 1) : deux traits qui s'étirent l'un après l'autre (scaleX). Boîte de 20 px, couleur du texte.
+   Même dessin dans .ev-coche (composant DrawnCheck) et au milieu d'un bouton marqué « fait » (lib/ui/retour.ts). */
+.ev-coche {
+  position: relative;
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.ev-coche::before,
+.ev-coche::after,
+[data-ev-fait]::before,
+[data-ev-fait]::after {
+  content: '';
+  position: absolute;
+  height: 3px;
+  border-radius: 1.5px;
+  background: currentColor;
+  transform-origin: 1.5px 1.5px;
+  pointer-events: none;
+}
+.ev-coche::before,
+[data-ev-fait]::before {
+  top: calc(50% - 0.5px);
+  left: calc(50% - 9.5px);
+  width: 10px;
+  transform: rotate(45deg);
+}
+.ev-coche::after,
+[data-ev-fait]::after {
+  top: calc(50% + 4.5px);
+  left: calc(50% - 4.5px);
+  width: 17px;
+  transform: rotate(-48deg);
+}
+@keyframes evCocheCourt {
+  from { transform: rotate(45deg) scaleX(0); }
+  to { transform: rotate(45deg) scaleX(1); }
+}
+@keyframes evCocheLong {
+  from { transform: rotate(-48deg) scaleX(0); }
+  to { transform: rotate(-48deg) scaleX(1); }
+}
+.ev-coche::before { animation: evCocheCourt 150ms var(--ease-standard) 120ms backwards; }
+.ev-coche::after { animation: evCocheLong 200ms var(--ease-out) 250ms backwards; }
+
+/* Bouton « fait » (règle 2) : son contenu monte et s'efface, la coche se dessine à sa place, puis le contenu revient d'en
+   bas. Même largeur du début à la fin. L'attribut vit 1 080 ms (DONE_MS), juste moins que l'animation : aucun éclair. */
+[data-ev-fait]:not(:disabled) {
+  opacity: 1;
+}
+[data-ev-fait] > * {
+  opacity: 0;
+  animation: evFaitContenu 1100ms linear;
+}
+[data-ev-fait]::before { animation: evFaitCourt 1100ms linear; }
+[data-ev-fait]::after { animation: evFaitLong 1100ms linear; }
+@keyframes evFaitContenu {
+  0% { opacity: 1; transform: none; animation-timing-function: var(--ease-in); }
+  14% { opacity: 0; transform: translateY(-8px); }
+  82% { opacity: 0; transform: translateY(8px); animation-timing-function: var(--ease-out); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes evFaitCourt {
+  0%, 10% { opacity: 1; transform: rotate(45deg) scaleX(0); animation-timing-function: var(--ease-standard); }
+  22%, 76% { opacity: 1; transform: rotate(45deg) scaleX(1); }
+  88%, 100% { opacity: 0; transform: rotate(45deg) scaleX(1); }
+}
+@keyframes evFaitLong {
+  0%, 22% { opacity: 1; transform: rotate(-48deg) scaleX(0); animation-timing-function: var(--ease-out); }
+  42%, 76% { opacity: 1; transform: rotate(-48deg) scaleX(1); }
+  88%, 100% { opacity: 0; transform: rotate(-48deg) scaleX(1); }
+}
+
+/* Échange de deux icônes au même endroit (règle 3) : fondu croisé, flou de 3 px, légère échelle, 180 ms (IconSwap) */
+.ev-echange {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+}
+.ev-echange > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out), filter 180ms var(--ease-out);
+}
+.ev-echange[data-etat='a'] > span:last-child,
+.ev-echange[data-etat='b'] > span:first-child {
+  opacity: 0;
+  filter: blur(3px);
+  transform: scale(0.7);
+}
+
+/* Bouton en attente (règle 2) : l'icône devient l'indicateur au même endroit ; sans icône, le libellé glisse de 10 px et
+   l'indicateur prend la place libérée : la largeur du bouton ne change pas. */
+.ev-attente {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+}
+.ev-attente > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out), filter 180ms var(--ease-out);
+}
+.ev-attente[data-charge] > span:first-child {
+  opacity: 0;
+  filter: blur(3px);
+  transform: scale(0.7);
+}
+@keyframes evIconeEntre {
+  from { opacity: 0; filter: blur(3px); transform: scale(0.7); }
+  to { opacity: 1; filter: none; transform: none; }
+}
+.ev-icone-entre {
+  animation: evIconeEntre 180ms var(--ease-out) backwards;
+}
+.ev-libelle {
+  position: relative;
+  transition: transform 180ms var(--ease-out);
+}
+.ev-libelle[data-charge] {
+  transform: translateX(10px);
+}
+.ev-libelle > .ev-icone-entre {
+  position: absolute;
+  right: 100%;
+  top: calc(50% - 8px);
+  margin-right: 4px;
+}
+
+/* Chevron d'un bloc qui s'ouvre : il tourne, il n'est pas remplacé */
+.ev-chevron {
+  transition: transform 200ms var(--ease-out);
+}
+.ev-chevron[data-ouvert] {
+  transform: rotate(180deg);
+}
+
+/* Bloc déplié, message ou réponse qui apparaît dans la page (règle 5) : 8 px depuis le haut, avec un fondu */
+@keyframes evArrive {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
+}
+.ev-arrive {
+  animation: evArrive 200ms var(--ease-out) backwards;
+}
+
+/* Message en tête d'une étape qui arrive : un seul fondu, pas deux superposés */
+.ev-arrive > .ev-arrive:first-child {
+  animation: none;
+}
+
+/* Fenêtre native <dialog> (calendrier, photos, comptoir) : elle arrive de 16 px et repart de même, son voile avec elle ;
+   là où le navigateur ne sait pas encore animer la fermeture, elle se ferme d'un coup, comme avant */
+.ev-fenetre,
+.ev-fenetre::backdrop {
+  opacity: 0;
+  transition: opacity 150ms var(--ease-standard), transform 150ms var(--ease-standard);
+  transition: opacity 150ms var(--ease-standard), transform 150ms var(--ease-standard), display 150ms allow-discrete, overlay 150ms allow-discrete;
+}
+.ev-fenetre { transform: translateY(16px); }
+.ev-fenetre[open],
+.ev-fenetre[open]::backdrop {
+  opacity: 1;
+  transform: none;
+  transition-duration: 220ms;
+}
+@starting-style {
+  .ev-fenetre[open],
+  .ev-fenetre[open]::backdrop { opacity: 0; }
+  .ev-fenetre[open] { transform: translateY(16px); }
+}
+
+/* Voile d'un menu ouvert (règle 6) : le menu porte lui-même l'ombre qui assombrit toute la page (aucun élément de plus,
+   et l'en-tête, dont le flou enferme les éléments fixes, est couvert aussi) ; il arrive et part avec le menu */
+.ev-menu-voile::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: 0 0 0 200vmax rgb(var(--scrim) / 0.4);
+  pointer-events: none;
+}
+/* Menu latéral : la page reculée s'assombrit avec le mouvement */
+.ev-push-page.ev-push-fixed::before {
+  content: '';
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  flex: none;
+  width: 100%;
+  height: 100dvh;
+  margin-bottom: -100dvh;
+  background-color: rgb(var(--scrim));
+  opacity: 0;
+  transition: opacity 280ms var(--ease-out);
+  pointer-events: none;
+}
+.ev-push-page.ev-push-fixed[data-menu='ouvert']::before {
+  opacity: 0.4;
+}
+
+/* Contenu d'un onglet : 150 ms, à peine visible (règle 7) ; deux noms pour que l'animation reparte à chaque changement */
+@keyframes evPanneauA {
+  from { opacity: 0.3; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes evPanneauB {
+  from { opacity: 0.3; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.ev-panneau-a { animation: evPanneauA 150ms var(--ease-out) backwards; }
+.ev-panneau-b { animation: evPanneauB 150ms var(--ease-out) backwards; }
+
+/* Bout de défilement (règle 4) : une rangée ne fait jamais reculer la page ni le navigateur ; l'iPhone garde son rebond
+   d'origine, Android reçoit le sien (lib/ui/rebond.ts) */
+.overflow-x-auto,
+.overflow-x-scroll {
+  overscroll-behavior-x: contain;
+}
+
+/* ==========================================================================
    LOT 5 — MOUVEMENT RÉDUIT (contrat Q, DoD 7)
    ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
@@ -1116,6 +1364,15 @@ html.ev-theme-circle::view-transition-new(root) {
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
+}
+/* Même règle, demandée par l'interrupteur de /vitrine-design (lib/ui/mouvement.ts) et jamais ailleurs */
+[data-ev-reduit] *,
+[data-ev-reduit] *::before,
+[data-ev-reduit] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
 }
 
 /* ==========================================================================

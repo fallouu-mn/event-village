@@ -11,6 +11,7 @@ import { PasswordStrengthChecklist, allPasswordCriteriaMet } from '@/components/
 import { ApiError, errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { PASSWORD_HINT } from '@/lib/auth/password-rules';
 import { formatRetryDelay, retryAfterOf } from '@/lib/format-delay';
+import { IconSwap } from '@/components/ui/IconSwap';
 
 /**
  * Lot 9 bis, tâche 42 (R85 ; contrat 4.4, 5.42, B89) — « Changer mon mot de passe » une fois connecté.
@@ -172,7 +173,7 @@ export function PasswordChangeDialog({ isOpen, onClose, onChanged }: PasswordCha
       aria-pressed={visible}
       onClick={() => setVisible((v) => !v)}
     >
-      {visible ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
+      <IconSwap on={visible} off={<Eye size={20} />} onIcon={<EyeOff size={20} />} />
     </IconButton>
   );
   const type = visible ? 'text' : 'password';

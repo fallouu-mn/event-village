@@ -28,9 +28,11 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
  * bouton (`gradient`) : UN SEUL par écran ; dégradé signature tout orange #F05A1A → #D9480F, pilule de 56 px, texte blanc
  * gras de 19 px (3,40:1 au pire point, jamais plus petit). Focus : anneau orange doublé d'un liseré sombre
  * (app/globals.css). Appui : léger enfoncement à 98 %, 150 ms, coupé si « réduire les animations ».
+ * Lot « Mouvement et retours » : attente sur place (icône → indicateur, largeur inchangée) ; au succès de l'action, la coche
+ * se dessine dans le bouton touché (`data-ev-action`, lib/ui/retour.ts).
  */
 const baseStyles =
-  'inline-flex min-h-11 items-center justify-center gap-2 font-semibold cursor-pointer select-none transition-[background-color,border-color,color,filter,transform] duration-fast ease-standard motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+  'relative inline-flex min-h-11 items-center justify-center gap-2 font-semibold cursor-pointer select-none transition-[background-color,border-color,color,filter,transform] duration-fast ease-standard motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 const variants: Record<ButtonVariant, string> = {
   primary: 'bg-primary text-primary-foreground hover:bg-primary-hover border border-transparent shadow-sm',
@@ -83,21 +85,29 @@ export const Button: React.FC<ButtonProps> = ({
   disabled,
   ...props
 }) => {
+  const hasLabel = children !== undefined && children !== null && children !== false;
   return (
     <button
-      className={buttonClasses({ variant, size, fullWidth, className })}
+      data-ev-action=""
+      className={buttonClasses({ variant, size, fullWidth, className: isLoading ? cn(className, 'disabled:opacity-80') : className })}
       disabled={disabled || isLoading}
       aria-busy={isLoading || undefined}
       {...props}
     >
-      {isLoading ? (
-        <Spinner size={16} />
-      ) : (
-        leftIcon && <span className="inline-flex flex-shrink-0 items-center" aria-hidden="true">{leftIcon}</span>
+      {(leftIcon || (isLoading && !hasLabel)) && (
+        <span className="ev-attente" data-charge={isLoading ? '' : undefined} aria-hidden="true">
+          <span>{leftIcon}</span>
+          {isLoading && <span className="ev-icone-entre"><Spinner size={16} /></span>}
+        </span>
       )}
-      {children !== undefined && children !== null && children !== false && <span className="min-w-0">{children}</span>}
-      {!isLoading && rightIcon && (
-        <span className="inline-flex flex-shrink-0 items-center" aria-hidden="true">{rightIcon}</span>
+      {hasLabel && (
+        <span className="ev-libelle min-w-0" data-charge={isLoading && !leftIcon ? '' : undefined}>
+          {isLoading && !leftIcon && <span className="ev-icone-entre" aria-hidden="true"><Spinner size={16} /></span>}
+          {children}
+        </span>
+      )}
+      {rightIcon && (
+        <span className={cn('inline-flex flex-shrink-0 items-center', isLoading && 'opacity-0')} aria-hidden="true">{rightIcon}</span>
       )}
     </button>
   );

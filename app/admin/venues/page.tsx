@@ -279,7 +279,7 @@ export default function AdminVenuesPage() {
             </div>
           )}
           {showReason && (
-            <div className="mt-1 flex flex-col gap-0.5 rounded-xl bg-muted px-3 py-2">
+            <div className="ev-arrive mt-1 flex flex-col gap-0.5 rounded-xl bg-muted px-3 py-2">
               <dt className="font-medium text-foreground-strong">{reasonHeader}</dt>
               <dd className="break-words text-foreground-strong">{v.reason ?? 'Aucun motif enregistré.'}</dd>
             </div>

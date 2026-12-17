@@ -66,10 +66,10 @@ export function ActivitySwitcher({ spaces, activities, flags }: {
             >
                 <Icon size={18} aria-hidden="true" className="flex-shrink-0 text-primary-text" />
                 <span className="hidden max-w-[11rem] truncate sm:inline" aria-hidden="true">{label(active)}</span>
-                <ChevronDown size={16} aria-hidden="true" className="hidden flex-shrink-0 text-muted-foreground sm:block" />
+                <ChevronDown size={16} aria-hidden="true" data-ouvert={open ? '' : undefined} className="ev-chevron hidden flex-shrink-0 text-muted-foreground sm:block" />
             </button>
             {open && (
-                <ul className="absolute left-0 top-full z-30 mt-2 w-64 space-y-0.5 rounded-xl border border-border bg-popover p-1.5 shadow-lg" aria-label="Mes activités">
+                <ul className="ev-arrive ev-menu-voile absolute left-0 top-full z-30 mt-2 w-64 space-y-0.5 rounded-xl border border-border bg-popover p-1.5 shadow-lg" aria-label="Mes activités">
                     {choices.map((s) => {
                         const ChoiceIcon = ICONS[s];
                         const current = s === active;

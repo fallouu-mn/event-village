@@ -18,6 +18,7 @@ import { DefinitionRow, KpiAmount, PilotageSection } from './PilotageBlocks';
 import type { ShiftSummary } from '@/lib/shifts/shift.service';
 import { ecartCaisseText, ecartCaisseTone } from '@/lib/partner/ecart-caisse';
 import { shiftStatusLabel, type CashShift, type PilotageCash } from './types';
+import { IconSwap } from '@/components/ui/IconSwap';
 
 // Fenêtres de clôture et de récapitulatif de caisse (lot 9 bis, R17) chargées à l'ouverture seulement : même route que le scanner
 const CloseShiftModal = dynamic(() => import('@/components/shifts/ShiftModals').then((m) => m.CloseShiftModal), { ssr: false });
@@ -335,7 +336,7 @@ export function CashTab({ eventId, signal }: { eventId: string; signal: number }
                     <p className="rounded-2xl border border-border bg-muted px-6 py-4 font-mono text-3xl font-bold tracking-widest text-foreground-strong tabular-nums" aria-label={pin ? `Code PIN : ${pin.split('').join(' ')}` : undefined}>
                         {pin}
                     </p>
-                    <Button variant="secondary" leftIcon={copied ? <Check size={18} /> : <Copy size={18} />} onClick={() => void copyPin()}>
+                    <Button variant="secondary" leftIcon={<IconSwap on={copied} off={<Copy size={18} />} onIcon={<Check size={18} />} />} onClick={() => void copyPin()}>
                         {copied ? 'Code copié' : 'Copier le code'}
                     </Button>
                 </div>

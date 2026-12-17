@@ -23,6 +23,7 @@ import { EventCancelDialog } from '@/components/events/EventCancelDialog';
 import { PartnerEventCard, type EventAction, type PartnerEventItem } from '@/components/partner/events-list/PartnerEventCard';
 import type { PromotionPartnerBody } from '@/lib/promotions/mise-en-avant-view';
 import { ApiError, errorMessage, fetchJson, sendJson } from '@/components/partner/fetch-json';
+import { ListMotion } from '@/components/ui/ListMotion';
 
 /**
  * Lot 5, tâche 5.11 (contrat H) — liste des événements de l'organisateur.
@@ -328,7 +329,7 @@ export default function PartnerEventsPage() {
                                     onAction={search ? () => { setSearch(''); setSearchInput(''); } : undefined}
                                 />
                             ) : (
-                                <ul className="flex flex-col gap-4" aria-label="Événements">
+                                <ListMotion className="flex flex-col gap-4" aria-label="Événements">
                                     {events.map((ev) => (
                                         <li key={ev.id}>
                                             <PartnerEventCard
@@ -342,7 +343,7 @@ export default function PartnerEventsPage() {
                                             />
                                         </li>
                                     ))}
-                                </ul>
+                                </ListMotion>
                             )}
                         </TabPanel>
                     </div>

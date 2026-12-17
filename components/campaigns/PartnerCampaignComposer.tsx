@@ -15,6 +15,7 @@ import { CampaignPreviews, SmsCounter } from './CampaignPreviews';
 import {
     CAMPAIGN_CHANNELS, CHANNEL_LABELS, dakarLocalToIso, windowText, type CampaignChannel, type CampaignRow,
 } from './campaign-labels';
+import { IconSwap } from '@/components/ui/IconSwap';
 
 /**
  * Lot 13f-1 — « Écrire à mes clients » : trois étapes (le message, vos clients, l'envoi). L'organisateur voit le nombre de
@@ -55,6 +56,8 @@ export function PartnerCampaignComposer({ preview, draft, onDone, onCancel }: {
     const [mode, setMode] = useState<'NOW' | 'SCHEDULE'>('NOW');
     const [when, setWhen] = useState('');
     const [busy, setBusy] = useState(false);
+    /** Bouton touché : lui seul tourne (règle 1). */
+    const [action, setAction] = useState<'draft' | 'go'>('go');
     const [error, setError] = useState<string | null>(null);
 
     // Nombre exact de personnes distinctes sur les canaux choisis (lu à l'étape 2, jamais la liste)
@@ -83,13 +86,14 @@ export function PartnerCampaignComposer({ preview, draft, onDone, onCancel }: {
         return r.campaign_id;
     }
 
-    async function withBusy(fn: () => Promise<void>) {
+    async function withBusy(fn: () => Promise<void>, which: 'draft' | 'go' = 'go') {
         setBusy(true);
+        setAction(which);
         try { await fn(); } catch (err) { setError(errorMessage(err)); } finally { setBusy(false); }
     }
 
     const next = () => withBusy(async () => { if (step === 0) await save(); setStep((s) => Math.min(s + 1, 2)); });
-    const saveDraft = () => withBusy(async () => { await save(); toast.success('Brouillon enregistré. Rien n’est envoyé.'); onDone(); });
+    const saveDraft = () => withBusy(async () => { await save(); toast.success('Brouillon enregistré. Rien n’est envoyé.'); onDone(); }, 'draft');
     const send = () => withBusy(async () => {
         const id = await save();
         const scheduled = mode === 'SCHEDULE' ? dakarLocalToIso(when) : null;
@@ -111,7 +115,7 @@ export function PartnerCampaignComposer({ preview, draft, onDone, onCancel }: {
             {error && <StatusBanner tone="danger" title="Message refusé" announce="alert">{error}</StatusBanner>}
 
             {step === 0 && (
-                <div className="space-y-4">
+                <div className="ev-arrive space-y-4">
                     <p className="text-sm text-muted-foreground">{`Vos clients verront votre nom, « ${sender} », en tête du message.`}</p>
                     <TextInput label="Titre" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} required
                         hint="Par exemple : « Notre soirée du 31 décembre est ouverte »." />
@@ -143,7 +147,7 @@ export function PartnerCampaignComposer({ preview, draft, onDone, onCancel }: {
             )}
 
             {step === 1 && (
-                <div className="space-y-4">
+                <div className="ev-arrive space-y-4">
                     <div className="rounded-xl border border-border bg-muted p-4" role="status" aria-atomic="true">
                         <p className="flex items-center gap-2 text-base font-bold text-foreground-strong">
                             <Users className="h-5 w-5 text-primary-text" aria-hidden="true" />
@@ -171,7 +175,7 @@ export function PartnerCampaignComposer({ preview, draft, onDone, onCancel }: {
             )}
 
             {step === 2 && (
-                <div className="space-y-4">
+                <div className="ev-arrive space-y-4">
                     {reached === 0 && (
                         <StatusBanner tone="warning" title="Aucun destinataire">
                             Aucun de vos clients n’a accepté vos messages sur les canaux choisis : l’envoi est impossible pour le moment.
@@ -205,13 +209,13 @@ export function PartnerCampaignComposer({ preview, draft, onDone, onCancel }: {
                     {step > 0
                         ? <Button variant="ghost" leftIcon={<ArrowLeft className="h-4 w-4" aria-hidden="true" />} onClick={() => setStep((s) => s - 1)} disabled={busy}>Retour</Button>
                         : <Button variant="ghost" onClick={onCancel} disabled={busy}>Fermer</Button>}
-                    <Button variant="secondary" leftIcon={<Save className="h-4 w-4" aria-hidden="true" />} onClick={() => void saveDraft()} isLoading={busy}>Enregistrer le brouillon</Button>
+                    <Button variant="secondary" leftIcon={<Save className="h-4 w-4" aria-hidden="true" />} onClick={() => void saveDraft()} isLoading={busy && action === 'draft'} disabled={busy}>Enregistrer le brouillon</Button>
                 </div>
                 {step < 2
-                    ? <Button rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />} onClick={() => void next()} isLoading={busy} disabled={channels.length === 0 || (step === 1 && smsOver)}>Continuer</Button>
+                    ? <Button rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />} onClick={() => void next()} isLoading={busy && action === 'go'} disabled={busy || channels.length === 0 || (step === 1 && smsOver)}>Continuer</Button>
                     : (
-                        <Button leftIcon={mode === 'NOW' ? <Send className="h-4 w-4" aria-hidden="true" /> : <CalendarClock className="h-4 w-4" aria-hidden="true" />}
-                            onClick={() => void send()} isLoading={busy} disabled={reached === 0 || weeklyLeft === 0 || smsOver}>
+                        <Button leftIcon={<IconSwap on={mode !== 'NOW'} off={<Send className="h-4 w-4" />} onIcon={<CalendarClock className="h-4 w-4" />} />}
+                            onClick={() => void send()} isLoading={busy && action === 'go'} disabled={busy || reached === 0 || weeklyLeft === 0 || smsOver}>
                             {mode === 'NOW' ? `Envoyer à ${formatInteger(reached)} client${reached > 1 ? 's' : ''}` : 'Programmer l’envoi'}
                         </Button>
                     )}

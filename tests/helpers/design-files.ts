@@ -307,6 +307,10 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'components/ui/FilterChip.tsx',
     'components/ui/BottomSheet.tsx',
     'app/vitrine-design/Vitrine.tsx',
+    // Lot « Mouvement et retours » : briques partagées et leur section de vitrine
+    'app/vitrine-design/Mouvement.tsx',
+    'components/ui/IconSwap.tsx',
+    'components/ui/ListMotion.tsx',
     'app/vitrine-design/page.tsx',
     // Design 1b : pages publiques (socle, catalogue, À la une)
     'components/events/LiveBadge.tsx',

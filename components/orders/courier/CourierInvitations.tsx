@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { errorMessage, fetchJson } from '@/components/partner/fetch-json';
 import { COURIER_PATHS, hourText, readDay, type CourierInvitationRef } from './courier-view';
+import { ListMotion } from '@/components/ui/ListMotion';
 
 /**
  * Lot 12d — invitations en attente du compte (/courier/invitations, lien du SMS d'invitation d'un livreur) :
@@ -86,7 +87,7 @@ export function CourierInvitations() {
                     actionHref={COURIER_PATHS.home}
                 />
             ) : (
-                <ul className="space-y-3" aria-label="Invitations en attente">
+                <ListMotion className="space-y-3" aria-label="Invitations en attente">
                     {list.map((inv) => (
                         <li key={inv.id}>
                             <Link
@@ -102,7 +103,7 @@ export function CourierInvitations() {
                             </Link>
                         </li>
                     ))}
-                </ul>
+                </ListMotion>
             )}
         </div>
     );

@@ -7,6 +7,7 @@ import { errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { IconSwap } from '@/components/ui/IconSwap';
 import { ReasonDialog } from '@/components/ui/ReasonDialog';
 import { useToast } from '@/components/ui/Toast';
 import { formatDateTime, formatInteger } from '@/lib/format';
@@ -149,13 +150,14 @@ export function CampaignList({ rows, controlUrl, canSuspend = false, ownerContro
                                         Reprendre
                                     </Button>
                                 )}
-                                {ownerControls && row.status === 'RUNNING' && (
-                                    <Button size="sm" variant="secondary" leftIcon={<Pause className="h-4 w-4" aria-hidden="true" />}
-                                        isLoading={busy === `${row.id}:PAUSE`} onClick={() => void act(row, 'PAUSE')}>Mettre en pause</Button>
-                                )}
-                                {ownerControls && row.status === 'PAUSED' && (
-                                    <Button size="sm" variant="secondary" leftIcon={<Play className="h-4 w-4" aria-hidden="true" />}
-                                        isLoading={busy === `${row.id}:RESUME`} onClick={() => void act(row, 'RESUME')}>Reprendre l’envoi</Button>
+                                {/* Pause et reprise : un seul bouton qui change d'état sur place (il garde le focus) */}
+                                {ownerControls && (row.status === 'RUNNING' || row.status === 'PAUSED') && (
+                                    <Button size="sm" variant="secondary"
+                                        leftIcon={<IconSwap on={row.status === 'PAUSED'} off={<Pause className="h-4 w-4" aria-hidden="true" />} onIcon={<Play className="h-4 w-4" aria-hidden="true" />} />}
+                                        isLoading={busy === `${row.id}:PAUSE` || busy === `${row.id}:RESUME`}
+                                        onClick={() => void act(row, row.status === 'PAUSED' ? 'RESUME' : 'PAUSE')}>
+                                        {row.status === 'PAUSED' ? 'Reprendre l’envoi' : 'Mettre en pause'}
+                                    </Button>
                                 )}
                                 {ownerControls && (live || row.status === 'PAUSED') && (
                                     <Button size="sm" variant="ghost" leftIcon={<Ban className="h-4 w-4" aria-hidden="true" />}

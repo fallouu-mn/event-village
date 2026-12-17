@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Expand, Shrink } from 'lucide-react';
 import { IconButton } from './IconButton';
 import { Modal } from './Modal';
 import { cn } from './cn';
+import { IconSwap } from './IconSwap';
 import { EVENT_IMAGE_PLACEHOLDER } from '@/lib/events/event-image';
 
 export interface GalleryProps {
@@ -166,7 +167,7 @@ export function Gallery({ photos, name, emptySrc = EVENT_IMAGE_PLACEHOLDER, clas
             </span>
             <span aria-hidden="true" className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5">
               {list.map((_, i) => (
-                <span key={i} className={cn('h-2 rounded-full transition-all duration-fast', i === index ? 'w-6 bg-primary-foreground-large' : 'w-2 bg-primary-foreground-large/50')} />
+                <span key={i} className={cn('h-2 w-2 rounded-full bg-primary-foreground-large transition-[transform,opacity] duration-base ease-out', i === index ? 'scale-125' : 'opacity-50')} />
               ))}
             </span>
           </>
@@ -246,7 +247,7 @@ export function Gallery({ photos, name, emptySrc = EVENT_IMAGE_PLACEHOLDER, clas
                 </>
               )}
               <IconButton aria-label={zoomed ? 'Réduire le zoom' : 'Zoomer sur la photo'} variant="secondary" aria-pressed={zoomed} onClick={() => setZoomed((z) => !z)}>
-                <Shrink size={18} />
+                <IconSwap on={zoomed} off={<Expand size={18} />} onIcon={<Shrink size={18} />} />
               </IconButton>
             </span>
           </div>

@@ -10,6 +10,7 @@ import { ApiError, fetchJson } from '@/components/partner/fetch-json';
 import { humanToastMessage } from '@/components/ui/human-message';
 import { formatDateTime, formatInteger, formatTime } from '@/lib/format';
 import type { DoorItem, DoorList as DoorListData } from './types';
+import { IconSwap } from '@/components/ui/IconSwap';
 
 /**
  * Lot 11c-c — liste de la porte des tables d'un événement (GET /api/events/[id]/tables/door : propriétaire, ses
@@ -151,7 +152,7 @@ export function DoorList({ eventId, title }: DoorListProps) {
                 </div>
                 <div className="flex flex-wrap gap-2">
                     <Button variant="secondary" leftIcon={<RefreshCw size={18} />} onClick={() => void load()} isLoading={loading}>Actualiser</Button>
-                    <Button variant="secondary" leftIcon={full ? <Minimize2 size={18} /> : <Maximize2 size={18} />} onClick={() => void toggleFull()} aria-pressed={full}>
+                    <Button variant="secondary" leftIcon={<IconSwap on={full} off={<Maximize2 size={18} />} onIcon={<Minimize2 size={18} />} />} onClick={() => void toggleFull()} aria-pressed={full}>
                         {full ? 'Quitter le plein écran' : 'Plein écran'}
                     </Button>
                     <Button variant="secondary" leftIcon={<Printer size={18} />} onClick={() => window.print()}>Imprimer</Button>

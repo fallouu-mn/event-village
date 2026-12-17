@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { SIDEBAR_KEY, SIDEBAR_COLLAPSED } from './sidebar-state';
+import { IconSwap } from '@/components/ui/IconSwap';
 
 /**
  * Design 1e (point 3) — barre latérale des espaces organisatrice et administration (≥ 1024 px).
@@ -80,7 +81,7 @@ export function ProSidebar({ pathname, header, children, footer }: {
             aria-expanded={!collapsed}
             className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {collapsed ? <PanelLeftOpen size={20} aria-hidden="true" /> : <PanelLeftClose size={20} aria-hidden="true" />}
+            <IconSwap on={collapsed} off={<PanelLeftClose size={20} />} onIcon={<PanelLeftOpen size={20} />} />
           </button>
         </div>
         <div

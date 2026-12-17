@@ -15,7 +15,9 @@ import { usePageSettled } from '@/hooks/usePageSettled';
 const Skeleton = () => (
   <div className="space-y-4" aria-hidden="true">
     <div className="h-7 w-48 rounded-md bg-muted motion-safe:animate-pulse" />
-    <div className="aspect-[16/10] w-[78%] rounded-xl bg-muted motion-safe:animate-pulse sm:w-1/3" />
+    <div className="flex gap-4 overflow-hidden">
+      {[0, 1].map((i) => <div key={i} className="aspect-[16/10] w-[78%] flex-shrink-0 rounded-xl bg-muted motion-safe:animate-pulse sm:w-1/3" />)}
+    </div>
   </div>
 );
 

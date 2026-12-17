@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Bike, Check, ChefHat, PackageCheck, Send, ThumbsUp, Utensils } from 'lucide-react';
 import { cn } from '@/components/ui/cn';
+import { IconSwap } from '@/components/ui/IconSwap';
 import { formatTime } from '@/lib/format';
 import { clientTimeline, type TimelineKey } from '@/lib/orders/client-view';
 
@@ -57,7 +58,7 @@ export function OrderTimeline({ mode, steps, closed }: { mode: string; steps: Re
                                 popped === i && 'ev-count-pop',
                             )}
                         >
-                            {done && step.key !== 'REMISE' && i < reached - 1 ? <Check size={20} strokeWidth={3} /> : <Icon size={20} />}
+                            <IconSwap on={done && step.key !== 'REMISE' && i < reached - 1} off={<Icon size={20} />} onIcon={<Check size={20} strokeWidth={3} />} />
                         </span>
                         <div className="min-w-0 flex-1 pt-2">
                             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
