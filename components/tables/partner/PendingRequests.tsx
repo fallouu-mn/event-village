@@ -99,10 +99,11 @@ function RequestCard({ r, today, skewMs, actions, highlighted }: {
                 </p>
             )}
 
-            <div className="mt-4 flex gap-2">
+            {/* Sous 400 px, les trois boutons ne tiennent pas côte à côte : « Accepter » prend sa ligne */}
+            <div className="mt-4 flex flex-wrap gap-2">
                 <Button
                     size="lg"
-                    className="flex-1 px-3 sm:flex-none sm:px-6"
+                    className="flex-1 basis-full px-3 xs:basis-0 sm:flex-none sm:px-6"
                     leftIcon={<Check size={20} />}
                     isLoading={busy && actions.busyAction === 'ACCEPTER'}
                     disabled={actions.busyId !== null}

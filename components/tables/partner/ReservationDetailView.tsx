@@ -118,6 +118,7 @@ export function TableReservationDetailView({ reservationId }: { reservationId: s
             <MoreMenu
                 about={`${r.client.name}, ${hmText(r.time)}`}
                 compact={answer}
+                className={answer && className !== '' ? '[&>button]:px-3' : undefined}
                 disabled={anyBusy}
                 actions={[
                     can.absent && { id: 'absent', label: 'Client absent', icon: <UserX size={18} />, onSelect: () => actions.run('ABSENT', r) },
@@ -246,7 +247,7 @@ export function TableReservationDetailView({ reservationId }: { reservationId: s
 
             </div>
 
-            <ActionBar label="Actions de la réservation">{serviceActions('min-h-12 flex-1')}</ActionBar>
+            <ActionBar label="Actions de la réservation">{serviceActions(answer ? 'min-h-12 flex-1 gap-1.5 px-2.5' : 'min-h-12 flex-1')}</ActionBar>
 
             {actions.dialogs}
         </div>

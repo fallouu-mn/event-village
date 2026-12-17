@@ -160,7 +160,7 @@ export function HallsListView() {
                     <>
                         <LinkButton href="/partner/halls/recettes" variant="secondary" leftIcon={<Wallet size={18} />}>Recettes</LinkButton>
                         {flags === null ? null : hallsOpen ? (
-                            <LinkButton href="/partner/halls/new" className="max-lg:hidden" leftIcon={<Plus size={18} />}>Ajouter une salle</LinkButton>
+                            <LinkButton href="/partner/halls/new" className="hidden lg:inline-flex" leftIcon={<Plus size={18} />}>Ajouter une salle</LinkButton>
                         ) : (
                             <Button variant="secondary" disabled leftIcon={<Plus size={18} />}>Ajouter une salle</Button>
                         )}

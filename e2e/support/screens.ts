@@ -99,7 +99,7 @@
  */
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
-import { chooseMore, expectScanMode, openPilotage, openScannerArea, type Pilotage } from './pouce';
+import { chooseMore, expectPilotage, expectScanMode, openPilotage, openScannerArea, type Pilotage } from './pouce';
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
@@ -968,7 +968,7 @@ function zonesStepPath(i: DemoIds | null): string {
 
 /** Onglet Équipe ouvert (?tab=equipe). */
 async function teamTabReady(page: Page): Promise<void> {
-    await expect(page.getByRole('tab', { name: /^équipe/i })).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
+    await expectPilotage(page, 'equipe'); // lot « Pouce » (recalé, signalé au rapport) : onglet « Entrées », rubrique « Équipe »
 }
 
 /** Éditeur des zones chargé avec les deux zones et les trois portes de la graine v4 (D.3.2), à l'étape du formulaire. */

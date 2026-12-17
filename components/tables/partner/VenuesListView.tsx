@@ -165,7 +165,7 @@ export function VenuesListView() {
                     <>
                         <LinkButton href="/partner/tables/recettes" variant="secondary" leftIcon={<Wallet size={18} />}>Recettes</LinkButton>
                         {flags === null ? null : tablesOpen ? (
-                            <LinkButton href="/partner/tables/edition/nouveau" className="max-lg:hidden" leftIcon={<Plus size={18} />}>Ajouter un établissement</LinkButton>
+                            <LinkButton href="/partner/tables/edition/nouveau" className="hidden lg:inline-flex" leftIcon={<Plus size={18} />}>Ajouter un établissement</LinkButton>
                         ) : (
                             <Button variant="secondary" disabled leftIcon={<Plus size={18} />}>Ajouter un établissement</Button>
                         )}

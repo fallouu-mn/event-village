@@ -240,7 +240,7 @@ export default function PartnerEventsPage() {
                     <>
                         <LinkButton href="/partner/mise-en-avant" variant="ghost" leftIcon={<Megaphone size={18} />} className="-ml-3 lg:ml-0">Mes mises en avant</LinkButton>
                         {/* Lot « Pouce » : au téléphone, « Créer » est le bouton flottant du bas */}
-                        <LinkButton href="/partner/events/new" variant="primary" leftIcon={<CalendarPlus size={18} />} className="max-lg:hidden">
+                        <LinkButton href="/partner/events/new" variant="primary" leftIcon={<CalendarPlus size={18} />} className="hidden lg:inline-flex">
                             Créer un événement
                         </LinkButton>
                     </>

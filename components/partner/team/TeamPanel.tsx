@@ -345,7 +345,7 @@ export function TeamPanel({ scope, eventId, partnerId, signal = 0, onOpenTab, li
                         <Button variant="secondary" leftIcon={<RefreshCw size={16} aria-hidden="true" />} onClick={() => void reload()} isLoading={refreshing}>Actualiser</Button>
                     )}
                     {canInvite && (
-                        <Button variant="primary" className={scope === 'all' ? 'max-lg:hidden' : undefined} leftIcon={<UserPlus size={18} aria-hidden="true" />} onClick={() => openInvite()}>Inviter un contrôleur</Button>
+                        <Button variant="primary" className={scope === 'all' ? 'hidden lg:inline-flex' : undefined} leftIcon={<UserPlus size={18} aria-hidden="true" />} onClick={() => openInvite()}>Inviter un contrôleur</Button>
                     )}
                 </div>
             </header>

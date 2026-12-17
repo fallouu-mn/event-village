@@ -413,7 +413,7 @@ export default function AdminUsersManagementPage() {
               <Button
                 variant="primary"
                 size="sm"
-                className="max-lg:hidden"
+                className="hidden lg:inline-flex"
                 onClick={() => setIsCreateModalOpen(true)}
                 leftIcon={<UserPlus size={16} aria-hidden="true" />}
               >

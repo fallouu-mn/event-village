@@ -135,7 +135,7 @@ export default function AlaUnePage() {
             description="Les événements que vous mettez en tête de l’accueil, dans cet ordre. Seuls les événements publiés et pas encore terminés peuvent y figurer ; ils en sortent tout seuls s’ils sont annulés, suspendus ou terminés."
             back={{ href: '/admin/dashboard', label: 'Accueil' }}
             actions={isSuperadmin && data ? (
-                <Button variant="primary" className="max-lg:hidden" leftIcon={<Plus size={18} aria-hidden="true" />} onClick={() => setAdding(true)}>Ajouter un événement</Button>
+                <Button variant="primary" className="hidden lg:inline-flex" leftIcon={<Plus size={18} aria-hidden="true" />} onClick={() => setAdding(true)}>Ajouter un événement</Button>
             ) : undefined}
         />
     );

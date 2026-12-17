@@ -50,6 +50,18 @@ async function expectThumb(page: Page, action: Locator, what: string): Promise<v
     expect(b.height, `${what} : 48 px et plus`).toBeGreaterThanOrEqual(48);
 }
 
+/** Petit téléphone (320 px) : chaque bouton de la barre fixe reste entier dans l'écran, marge comprise. */
+async function expectBarFits(page: Page, bar: Locator, what: string): Promise<void> {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const edges = await bar.locator('a, button').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => ({ left: r.left, right: r.right })));
+    expect(edges.length, `${what} : barre remplie`).toBeGreaterThan(0);
+    for (const e of edges) {
+        expect(e.left, `${what} : bord gauche à 320 px`).toBeGreaterThanOrEqual(15);
+        expect(e.right, `${what} : bord droit à 320 px`).toBeLessThanOrEqual(305);
+    }
+    await page.setViewportSize(PHONE);
+}
+
 /** Une seule barre fixe à la fois : la barre d'actions remplace « Navigation rapide ». */
 async function expectOneBar(page: Page, what: string): Promise<void> {
     await expect(page.getByRole('navigation', { name: 'Navigation rapide' }), `${what} : « Navigation rapide » effacée`).toBeHidden();
@@ -116,6 +128,7 @@ for (const theme of THEMES) {
                 if (size === PHONE) {
                     await expectThumb(page, bar.locator('a, button').first(), 'action principale de la fiche');
                     await expectOneBar(page, 'fiche d’un événement');
+                    await expectBarFits(page, bar, 'fiche d’un événement');
                 } else {
                     await expect(bar).toBeHidden();
                 }
@@ -173,6 +186,7 @@ for (const theme of THEMES) {
                 if (size === PHONE) {
                     await expectThumb(page, hallBar.locator('a, button').first(), 'action principale de la salle');
                     await expectOneBar(page, 'fiche d’une salle');
+                    await expectBarFits(page, hallBar, 'fiche d’une salle');
                 } else {
                     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 30_000 });
                     await expect(hallBar).toBeHidden();
@@ -180,8 +194,10 @@ for (const theme of THEMES) {
 
                 await page.goto(`/partner/halls/reservations/${ids.halls.reservation.id}`);
                 const bookingBar = page.getByRole('region', { name: 'Actions de la réservation' });
-                if (size === PHONE) await expectThumb(page, bookingBar.locator('a, button').first(), 'action principale de la réservation de salle');
-                else {
+                if (size === PHONE) {
+                    await expectThumb(page, bookingBar.locator('a, button').first(), 'action principale de la réservation de salle');
+                    await expectBarFits(page, bookingBar, 'réservation d’une salle');
+                } else {
                     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 30_000 });
                     await expect(bookingBar).toBeHidden();
                 }
@@ -210,6 +226,7 @@ for (const theme of THEMES) {
                 if (size === PHONE) {
                     await expectThumb(page, answer.getByRole('button', { name: /^accepter/i }), 'Accepter la demande');
                     await expectOneBar(page, 'détail d’une demande');
+                    await expectBarFits(page, answer, 'détail d’une demande');
                 } else {
                     await expect(page.getByRole('button', { name: /^accepter/i }).filter({ visible: true }).first()).toBeInViewport({ timeout: 30_000 });
                     await expect(answer).toBeHidden();
@@ -239,6 +256,7 @@ for (const theme of THEMES) {
                     if (size === PHONE) {
                         await expectThumb(page, save, `${form.what} : enregistrer`);
                         await expectOneBar(page, form.what);
+                        await expectBarFits(page, bar, form.what);
                     } else {
                         await expect(save, `${form.what} : enregistrer sans défiler`).toBeInViewport({ ratio: 1, timeout: 30_000 });
                     }
