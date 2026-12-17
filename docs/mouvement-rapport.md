@@ -1,6 +1,6 @@
 # Lot « Mouvement et retours » — rapport
 
-Branche `design/mouvement`, partie de main `9f00135952`, mise à jour avec main `555a432ed9` (catégories gérées par le super-administrateur). **Non fusionnée : elle attend l'essai de Fallou sur son téléphone et son feu vert.**
+Branche `design/mouvement`, partie de main `9f00135952`, mise à jour avec main `555a432ed9` (catégories gérées par le super-administrateur). **Fusionnée dans main le 17/12/2026, feu vert de Fallou.** Le code fusionné est celui du run complet 1241 ; seuls ce rapport et ses images ont changé ensuite.
 
 ## 1. En bref
 
