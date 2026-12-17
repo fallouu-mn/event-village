@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef } from 'react';
+import { Check } from 'lucide-react';
 import Link from './IntentLink';
 import { Modal } from './Modal';
 import { cn } from './cn';
@@ -18,6 +19,8 @@ export interface MoreAction {
   /** Action grave (annuler, supprimer) : en rouge, à mettre en dernier. */
   danger?: boolean;
   disabled?: boolean;
+  /** Liste de choix (« Filtrer ») : le choix en cours, coché. */
+  current?: boolean;
 }
 
 /** Vrai, l'action s'affiche ; faux et null sont ignorés : l'appelant écrit `condition && { … }`. */
@@ -64,6 +67,7 @@ export function MoreSheet({ open, onClose, title, about, actions, anchor = null,
         {a.label}
         {a.hint && <span className="block text-sm font-normal leading-snug text-muted-foreground">{a.hint}</span>}
       </span>
+      {a.current && <Check size={18} aria-hidden="true" className="ml-auto flex-shrink-0 text-primary-text" />}
     </>
   );
 
@@ -80,6 +84,7 @@ export function MoreSheet({ open, onClose, title, about, actions, anchor = null,
                 data-ev-action=""
                 className={cn('relative', rowClass(a))}
                 disabled={a.disabled}
+                aria-current={a.current ? 'true' : undefined}
                 onClick={() => {
                   onClose();
                   a.onSelect?.();
