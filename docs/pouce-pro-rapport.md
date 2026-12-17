@@ -1,6 +1,6 @@
 # Lot « Pouce » — partenaires, équipe et administration
 
-Branche `design/pouce-pro`, partie de main `df6d8e0e177bd4c04f1abc19348450237d6da801` (après la fusion de « Mouvement et retours »), mise à jour avec main `8bd7caa449` (badge « En cours »). Non fusionnée : elle attend l'essai et le feu vert de Fallou.
+Branche `design/pouce-pro`, partie de main `df6d8e0e177bd4c04f1abc19348450237d6da801` (après la fusion de « Mouvement et retours »), mise à jour avec main `8bd7caa449` (badge « En cours »). **Fusionnée dans main le 17/12/2026, feu vert de Fallou.** Le code fusionné est celui du run complet 1249.
 
 En bref :
 
@@ -312,6 +312,6 @@ Comptes de `docs/essai-local.md` (§ 7). Ces pages demandent la caméra : ouvrez
 
 ## 9. Vu au passage, non touché
 
-- **Mes événements, au téléphone** : cinq blocs de chiffres passent avant le premier événement. Les mettre sous la liste, comme pour les commandes, rapprocherait l'action. À décider.
+- **Mes événements, au téléphone** : cinq blocs de chiffres passent avant le premier événement. Les mettre sous la liste, comme pour les commandes, rapprocherait l'action. Décision de Fallou du 17/12 : ils restent en place pour l'instant ; noté dans `docs/apres-lancement.md`.
 - Les classes `max-lg:` et `min-[…px]:` n'ont aucun effet dans ce projet. Il en reste d'anciennes : fenêtre de recherche (`components/ui/Modal.tsx`) et grilles de chiffres de quelques écrans.
 - `docs/guide/` décrit encore les anciens emplacements.
