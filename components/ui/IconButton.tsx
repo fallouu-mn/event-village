@@ -28,11 +28,12 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(f
     <button
       ref={ref}
       type={type}
+      data-ev-action=""
       aria-label={label}
       aria-busy={isLoading || undefined}
       disabled={disabled || isLoading}
       className={cn(
-        'inline-flex h-11 w-11 min-h-11 min-w-11 flex-shrink-0 items-center justify-center rounded-full cursor-pointer transition-colors duration-200',
+        'relative inline-flex h-11 w-11 min-h-11 min-w-11 flex-shrink-0 items-center justify-center rounded-full cursor-pointer transition-colors duration-200',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card',
         'disabled:cursor-not-allowed disabled:opacity-50',
         variants[variant],
@@ -41,7 +42,10 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(f
       {...props}
     >
       <span aria-hidden="true" className="inline-flex items-center justify-center">
-        {isLoading ? <Spinner size={16} /> : children}
+        <span className="ev-attente" data-charge={isLoading ? '' : undefined}>
+          <span>{children}</span>
+          {isLoading && <span className="ev-icone-entre"><Spinner size={16} /></span>}
+        </span>
       </span>
     </button>
   );

@@ -127,7 +127,9 @@ export default function AdminPromotionPage() {
     const [data, setData] = useState<Overview | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
-    const [saving, setSaving] = useState(false);
+    /** Action en cours : seul le bouton touché tourne, les autres attendent (règle 1). */
+    const [savingKey, setSavingKey] = useState<string | null>(null);
+    const saving = savingKey !== null;
     const [slots, setSlots] = useState('');
     const [slotsReason, setSlotsReason] = useState('');
     const [query, setQuery] = useState('');
@@ -158,8 +160,8 @@ export default function AdminPromotionPage() {
 
     useEffect(() => { void load(); }, [load]);
 
-    const write = async (label: string, action: () => Promise<unknown>): Promise<boolean> => {
-        setSaving(true);
+    const write = async (label: string, action: () => Promise<unknown>, key: string = label): Promise<boolean> => {
+        setSavingKey(key);
         try {
             const done = await run(action);
             if (done === null) return false;
@@ -170,7 +172,7 @@ export default function AdminPromotionPage() {
             toast.error(errorMessage(err, 'Enregistrement impossible. Réessayez.'));
             return false;
         } finally {
-            setSaving(false);
+            setSavingKey(null);
         }
     };
 
@@ -203,15 +205,15 @@ export default function AdminPromotionPage() {
                                 <PlanRow
                                     key={`${p.id}-${p.name}-${p.days}-${p.price}-${String(p.is_active)}`}
                                     plan={p}
-                                    saving={saving}
-                                    onSave={(input) => write('Forfait enregistré.', () => sendJson('/api/admin/mise-en-avant/forfait', 'POST', { plan_id: p.id, ...input }))}
-                                    onRemove={(reason) => write('Forfait retiré.', () => sendJson('/api/admin/mise-en-avant/forfait/retirer', 'POST', { plan_id: p.id, reason }))}
+                                    saving={savingKey === p.id}
+                                    onSave={(input) => write('Forfait enregistré.', () => sendJson('/api/admin/mise-en-avant/forfait', 'POST', { plan_id: p.id, ...input }), p.id)}
+                                    onRemove={(reason) => write('Forfait retiré.', () => sendJson('/api/admin/mise-en-avant/forfait/retirer', 'POST', { plan_id: p.id, reason }), p.id)}
                                 />
                             ))}
                             {data.plans.length < MAX_PLANS && (
                                 <li className="space-y-3 rounded-xl border border-dashed border-border bg-card p-5">
                                     <h3 className="text-base font-bold text-foreground-strong">Ajouter un forfait</h3>
-                                    <PlanForm plan={null} saving={saving} submitLabel="Ajouter" onSave={(input) => write('Forfait ajouté.', () => sendJson('/api/admin/mise-en-avant/forfait', 'POST', input))} />
+                                    <PlanForm plan={null} saving={savingKey === 'Forfait ajouté.'} submitLabel="Ajouter" onSave={(input) => write('Forfait ajouté.', () => sendJson('/api/admin/mise-en-avant/forfait', 'POST', input))} />
                                 </li>
                             )}
                         </ul>
@@ -233,7 +235,7 @@ export default function AdminPromotionPage() {
                         >
                             <TextInput label="Sorties le même jour (1 à 10)" inputMode="numeric" value={slots} onChange={(e) => setSlots(e.target.value)} required />
                             <TextInput label="Motif" value={slotsReason} onChange={(e) => setSlotsReason(e.target.value)} required />
-                            <Button type="submit" variant="primary" isLoading={saving}>Enregistrer</Button>
+                            <Button type="submit" variant="primary" isLoading={savingKey === 'Nombre d’emplacements enregistré.'} disabled={saving}>Enregistrer</Button>
                         </form>
                         <p className="text-sm text-muted-foreground">S’il y a au moins une sortie sponsorisée, le bandeau de l’accueil n’affiche qu’elles. Les jours déjà réservés restent acquis.</p>
                     </section>
@@ -272,7 +274,7 @@ export default function AdminPromotionPage() {
                                 <TextInput label="Durée offerte (jours, 1 à 60)" inputMode="numeric" value={grantDays} onChange={(e) => setGrantDays(e.target.value)} required />
                                 <TextInput label="Premier jour" type="date" value={grantStart} min={data.today} onChange={(e) => setGrantStart(e.target.value)} required />
                                 <Textarea label="Motif" hint="Noté au journal (3 caractères au moins)." value={grantReason} onChange={(e) => setGrantReason(e.target.value)} rows={2} required />
-                                <div className="md:col-span-3"><Button type="submit" variant="primary" leftIcon={<Gift size={16} aria-hidden="true" />} isLoading={saving}>Offrir</Button></div>
+                                <div className="md:col-span-3"><Button type="submit" variant="primary" leftIcon={<Gift size={16} aria-hidden="true" />} isLoading={savingKey === 'Mise en avant offerte enregistrée.'} disabled={saving}>Offrir</Button></div>
                             </form>
                         )}
                     </section>
@@ -308,7 +310,7 @@ export default function AdminPromotionPage() {
                                     <Select label="Mise en avant" value={extendOrder} onChange={(e) => setExtendOrder(e.target.value)} options={data.running.map((r) => ({ value: r.order_id, label: `${r.event_title} (jusqu’au ${formatDate(r.end_day)})` }))} />
                                     <TextInput label="Jours ajoutés (1 à 14)" inputMode="numeric" value={extendDays} onChange={(e) => setExtendDays(e.target.value)} required />
                                     <TextInput label="Motif" value={extendReason} onChange={(e) => setExtendReason(e.target.value)} required />
-                                    <div className="md:col-span-3"><Button type="submit" variant="secondary" leftIcon={<CalendarPlus size={16} aria-hidden="true" />} isLoading={saving}>Prolonger</Button></div>
+                                    <div className="md:col-span-3"><Button type="submit" variant="secondary" leftIcon={<CalendarPlus size={16} aria-hidden="true" />} isLoading={savingKey === 'Prolongation enregistrée.'} disabled={saving}>Prolonger</Button></div>
                                 </form>
                             </>
                         )}

@@ -24,6 +24,7 @@ import { StatusBanner } from '@/components/ui/StatusBanner';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage, fetchJson, sendJson } from '@/components/partner/fetch-json';
 import { formatDateTime } from '@/lib/format';
+import { ListMotion } from '@/components/ui/ListMotion';
 
 interface ControllerInvitation {
     id: string;
@@ -120,7 +121,7 @@ export default function ControllerInvitationsPage() {
             {phase === 'loading' ? (
                 <div className="space-y-3" role="status" aria-busy="true">
                     <span className="sr-only">Chargement de vos invitations…</span>
-                    <div className="h-40 rounded-2xl bg-surface-sunken motion-safe:animate-pulse" aria-hidden="true" />
+                    <div className="h-40 rounded-2xl bg-muted motion-safe:animate-pulse" aria-hidden="true" />
                 </div>
             ) : phase === 'error' ? (
                 <ErrorState
@@ -136,30 +137,30 @@ export default function ControllerInvitationsPage() {
                     description="Quand un organisateur vous invite à contrôler ses événements, vous recevez un SMS et l’invitation apparaît ici."
                 />
             ) : (
-                <ul className="space-y-4">
+                <ListMotion className="space-y-4">
                     {items.map((inv) => (
                         <li key={inv.id}>
-                            <article aria-labelledby={`invitation-${inv.id}`} className="space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+                            <article aria-labelledby={`invitation-${inv.id}`} className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
                                 <div className="space-y-1">
-                                    <h2 id={`invitation-${inv.id}`} className="break-words text-base font-semibold text-fg">{inv.company}</h2>
-                                    <p className="text-sm text-fg-muted">
+                                    <h2 id={`invitation-${inv.id}`} className="break-words text-base font-semibold text-foreground-strong">{inv.company}</h2>
+                                    <p className="text-sm text-muted-foreground">
                                         Vous invite à contrôler l’entrée de {plural(inv.events.length, 'événement', 'événements')}.
                                     </p>
                                 </div>
                                 {inv.events.length > 0 && (
-                                    <ul className="space-y-2 rounded-xl border border-border bg-surface-sunken p-3 text-sm">
+                                    <ul className="space-y-2 rounded-xl border border-border bg-background p-3 text-sm">
                                         {inv.events.map((ev) => (
-                                            <li key={ev.id} className="flex items-start gap-2 text-fg">
-                                                <CalendarClock size={16} className="mt-0.5 flex-shrink-0 text-fg-muted" aria-hidden="true" />
+                                            <li key={ev.id} className="flex items-start gap-2 text-foreground-strong">
+                                                <CalendarClock size={16} className="mt-0.5 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
                                                 <span className="min-w-0">
                                                     <span className="block break-words font-semibold">{ev.title}</span>
-                                                    {ev.start_at && <time dateTime={ev.start_at} className="text-fg-muted">{formatDateTime(ev.start_at)}</time>}
+                                                    {ev.start_at && <time dateTime={ev.start_at} className="text-muted-foreground">{formatDateTime(ev.start_at)}</time>}
                                                 </span>
                                             </li>
                                         ))}
                                     </ul>
                                 )}
-                                <p className="flex items-start gap-2 text-sm font-semibold text-warning-fg">
+                                <p className="flex items-start gap-2 text-sm font-semibold text-warning-text">
                                     <Hourglass size={16} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
                                     <span>À accepter avant le <time dateTime={inv.expires_at}>{formatDateTime(inv.expires_at)}</time></span>
                                 </p>
@@ -187,7 +188,7 @@ export default function ControllerInvitationsPage() {
                             </article>
                         </li>
                     ))}
-                </ul>
+                </ListMotion>
             )}
 
             <ConfirmDialog

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { KeyRound, Loader2, Maximize2, RefreshCw } from 'lucide-react';
+import { KeyRound, Maximize2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -139,10 +139,10 @@ export function HandoverCode({ orderId, active, resendsLeft, version, onResent, 
                         ))}
                     </>
                 ) : loading ? (
-                    <span className="flex min-h-20 items-center gap-2 text-base text-muted-foreground" role="status">
-                        <Loader2 size={18} className="animate-spin" aria-hidden="true" />
-                        Affichage du code…
-                    </span>
+                    <>
+                        <span className="sr-only" role="status">Affichage du code…</span>
+                        {[0, 1, 2, 3].map((i) => <span key={i} aria-hidden="true" className="h-20 w-16 rounded-2xl bg-muted motion-safe:animate-pulse sm:h-24 sm:w-20" />)}
+                    </>
                 ) : null}
             </div>
 
@@ -161,15 +161,16 @@ export function HandoverCode({ orderId, active, resendsLeft, version, onResent, 
                 </StatusBanner>
             )}
             {problem && !code && <p className="mt-4 text-center text-sm font-medium text-danger-text" role="alert">{problem}</p>}
-            {notice && <p className="mt-4 text-center text-sm text-success-text" role="status">{notice}</p>}
+            {notice && <p className="ev-arrive mt-4 text-center text-sm text-success-text" role="status">{notice}</p>}
 
             <div className="mt-4 flex flex-col items-center gap-1">
                 <Button
                     variant="secondary"
                     size="sm"
                     onClick={() => void resend()}
-                    disabled={sending || resendsLeft <= 0}
-                    leftIcon={sending ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
+                    isLoading={sending}
+                    disabled={resendsLeft <= 0}
+                    leftIcon={<RefreshCw size={16} />}
                 >
                     Recevoir un nouveau code
                 </Button>

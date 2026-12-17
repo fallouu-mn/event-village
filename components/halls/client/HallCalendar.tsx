@@ -45,13 +45,12 @@ const DAY_STYLE: Record<DayKind, string> = {
     choisi: 'border-primary bg-primary font-bold text-primary-foreground ring-2 ring-primary ring-offset-2 ring-offset-card',
 };
 
+const DAY_ICON: Partial<Record<DayKind, typeof Check>> = { libre: Check, partiel: Clock, pris: X, choisi: CalendarCheck };
+
+/** Icône de l'état du jour ; quand l'état change (jour choisi), la nouvelle arrive en fondu et en netteté (règle 3). */
 function DayMark({ kind }: { kind: DayKind }) {
-    const props = { size: 14, 'aria-hidden': true, strokeWidth: 2.5 } as const;
-    if (kind === 'libre') return <Check {...props} />;
-    if (kind === 'partiel') return <Clock {...props} />;
-    if (kind === 'pris') return <X {...props} />;
-    if (kind === 'choisi') return <CalendarCheck {...props} />;
-    return <Minus {...props} />;
+    const Icon = DAY_ICON[kind] ?? Minus;
+    return <span key={kind} aria-hidden="true" className="ev-icone-entre"><Icon size={14} strokeWidth={2.5} /></span>;
 }
 
 const LEGEND: { kind: DayKind; label: string }[] = [
@@ -267,7 +266,7 @@ export function HallCalendar({ hallId, today, hourly }: { hallId: string; today:
                                         <span key={w} className="text-center text-sm font-semibold text-muted-foreground">{w}</span>
                                     ))}
                                 </div>
-                                <ul className="grid grid-cols-7 gap-1" aria-label={`Jours de ${label}`}>
+                                <ul key={label} className="ev-arrive grid grid-cols-7 gap-1" aria-label={`Jours de ${label}`}>
                                     {Array.from({ length: info.offset }).map((_, i) => (
                                         <li key={`vide-${i}`} aria-hidden="true" />
                                     ))}
@@ -315,7 +314,7 @@ export function HallCalendar({ hallId, today, hourly }: { hallId: string; today:
             </ul>
 
             {selected && (
-                <div className="space-y-3 rounded-xl border border-border bg-muted p-4" role="status">
+                <div className="ev-arrive space-y-3 rounded-xl border border-border bg-muted p-4" role="status">
                     <p className="text-base text-foreground">
                         {'Date choisie : '}
                         <span className="font-semibold text-foreground-strong">{capitalize(longDate(selected))}</span>

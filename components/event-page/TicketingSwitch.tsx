@@ -69,14 +69,19 @@ export function TicketingSwitch({ event, fromPrice, children }: { event: TablesE
   };
 
   const tabCls = (active: boolean) => cn(
-    'flex min-h-11 flex-col items-center justify-center rounded-lg px-3 py-1.5 text-center transition-[background-color,color,box-shadow] duration-fast',
+    'relative flex min-h-11 flex-col items-center justify-center rounded-lg px-3 py-1.5 text-center transition-colors duration-fast',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-muted',
-    active ? 'bg-card text-foreground-strong shadow-sm' : 'text-muted-foreground hover:text-foreground-strong',
+    active ? 'text-foreground-strong' : 'text-muted-foreground hover:text-foreground-strong',
   );
 
   return (
     <div className="space-y-5">
-      <div role="tablist" aria-label="Billets ou tables" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+      <div role="tablist" aria-label="Billets ou tables" className="relative grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+        {/* Le fond du choix glisse d'un onglet à l'autre (règle 2) */}
+        <span
+          aria-hidden="true"
+          className={cn('pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.375rem)] rounded-lg bg-card shadow-sm transition-transform duration-base ease-out', tab === 'tables' && 'translate-x-[calc(100%+0.25rem)]')}
+        />
         <button
           type="button"
           role="tab"
@@ -108,10 +113,10 @@ export function TicketingSwitch({ event, fromPrice, children }: { event: TablesE
         </button>
       </div>
 
-      <div role="tabpanel" id={`${uid}-panneau-billets`} aria-labelledby={`${uid}-billets`} hidden={tab !== 'billets'}>
+      <div role="tabpanel" id={`${uid}-panneau-billets`} aria-labelledby={`${uid}-billets`} hidden={tab !== 'billets'} className={tablesMounted ? 'ev-arrive' : undefined}>
         {children}
       </div>
-      <div role="tabpanel" id={`${uid}-panneau-tables`} aria-labelledby={`${uid}-tables`} hidden={tab !== 'tables'}>
+      <div role="tabpanel" id={`${uid}-panneau-tables`} aria-labelledby={`${uid}-tables`} hidden={tab !== 'tables'} className="ev-arrive">
         {tablesMounted && <TablesOffer event={event} active={tab === 'tables'} />}
       </div>
     </div>

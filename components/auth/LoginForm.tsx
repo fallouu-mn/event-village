@@ -18,6 +18,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import { TextInput } from '@/components/ui/Field';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { cn } from '@/components/ui/cn';
+import { IconSwap } from '@/components/ui/IconSwap';
 import { OtpInput } from '@/components/auth/OtpInput';
 import { afterDisplay, loadBrowserClient } from '@/lib/supabase/browser';
 import { detachPushSubscription } from '@/lib/push/client';
@@ -587,16 +588,21 @@ export function LoginForm({ redirectUrl, errorParam, messageParam, resetParam, m
             )}
 
             {/* Mode de connexion : mot de passe ou code SMS */}
-            <div role="group" aria-label="Mode de connexion" className="grid grid-cols-2 gap-1 rounded-2xl bg-background p-1">
+            <div role="group" aria-label="Mode de connexion" className="relative grid grid-cols-2 gap-1 rounded-2xl bg-background p-1">
+                {/* Le fond du choix glisse d'un côté à l'autre (règle 2) */}
+                <span
+                    aria-hidden="true"
+                    className={cn('pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.375rem)] rounded-xl bg-card shadow-sm ring-1 ring-border transition-transform duration-base ease-out', isOtpMode && 'translate-x-[calc(100%+0.25rem)]')}
+                />
                 <button
                     type="button"
                     disabled={isLockedOut}
                     aria-pressed={!isOtpMode}
                     onClick={() => switchMode(false)}
                     className={cn(
-                        'min-h-11 cursor-pointer rounded-xl px-3 text-sm font-semibold transition-colors duration-200',
+                        'relative min-h-11 cursor-pointer rounded-xl px-3 text-sm font-semibold transition-colors duration-200',
                         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
-                        !isOtpMode ? 'bg-card text-foreground-strong shadow-sm ring-1 ring-border' : 'text-muted-foreground hover:text-foreground-strong',
+                        !isOtpMode ? 'text-foreground-strong' : 'text-muted-foreground hover:text-foreground-strong',
                     )}
                 >
                     Mot de passe
@@ -607,9 +613,9 @@ export function LoginForm({ redirectUrl, errorParam, messageParam, resetParam, m
                     aria-pressed={isOtpMode}
                     onClick={() => switchMode(true)}
                     className={cn(
-                        'min-h-11 cursor-pointer rounded-xl px-3 text-sm font-semibold transition-colors duration-200',
+                        'relative min-h-11 cursor-pointer rounded-xl px-3 text-sm font-semibold transition-colors duration-200',
                         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
-                        isOtpMode ? 'bg-card text-foreground-strong shadow-sm ring-1 ring-border' : 'text-muted-foreground hover:text-foreground-strong',
+                        isOtpMode ? 'text-foreground-strong' : 'text-muted-foreground hover:text-foreground-strong',
                     )}
                 >
                     Code SMS
@@ -663,7 +669,7 @@ export function LoginForm({ redirectUrl, errorParam, messageParam, resetParam, m
                             disabled={inputsDisabled}
                             className="absolute bottom-px right-px"
                         >
-                            {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                            <IconSwap on={showPassword} off={<Eye size={20} />} onIcon={<EyeOff size={20} />} />
                         </IconButton>
                     </div>
 
@@ -674,7 +680,7 @@ export function LoginForm({ redirectUrl, errorParam, messageParam, resetParam, m
                         fullWidth
                         isLoading={isLoading}
                         disabled={inputsDisabled}
-                        leftIcon={isLockedOut ? <Lock size={18} /> : <LogIn size={18} />}
+                        leftIcon={<IconSwap on={isLockedOut} off={<LogIn size={18} />} onIcon={<Lock size={18} />} />}
                     >
                         {isLockedOut ? `Bloqué (${formatDelayWords(lockoutRemaining)})` : 'Se connecter'}
                     </Button>
@@ -683,7 +689,7 @@ export function LoginForm({ redirectUrl, errorParam, messageParam, resetParam, m
 
             {/* Connexion par code SMS */}
             {isOtpMode && (
-                <div className="space-y-4">
+                <div className="ev-arrive space-y-4">
                     {!otpSent ? (
                         <form onSubmit={handleSendOtp} className="space-y-4" noValidate>
                             <TextInput
@@ -706,7 +712,7 @@ export function LoginForm({ redirectUrl, errorParam, messageParam, resetParam, m
                                 fullWidth
                                 isLoading={isLoading}
                                 disabled={inputsDisabled}
-                                leftIcon={isLockedOut ? <Lock size={18} /> : <KeyRound size={18} />}
+                                leftIcon={<IconSwap on={isLockedOut} off={<KeyRound size={18} />} onIcon={<Lock size={18} />} />}
                             >
                                 {isLockedOut ? `Bloqué (${formatDelayWords(lockoutRemaining)})` : 'Recevoir le code SMS'}
                             </Button>
@@ -732,7 +738,7 @@ export function LoginForm({ redirectUrl, errorParam, messageParam, resetParam, m
                                 fullWidth
                                 isLoading={isLoading}
                                 disabled={inputsDisabled || otpCode.length !== 6}
-                                leftIcon={isLockedOut ? <Lock size={18} /> : <ShieldCheck size={18} />}
+                                leftIcon={<IconSwap on={isLockedOut} off={<ShieldCheck size={18} />} onIcon={<Lock size={18} />} />}
                             >
                                 {isLockedOut ? `Bloqué (${formatDelayWords(lockoutRemaining)})` : 'Valider et se connecter'}
                             </Button>

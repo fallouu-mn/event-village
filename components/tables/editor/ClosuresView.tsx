@@ -355,7 +355,7 @@ export function ClosuresView({ venueId }: { venueId: string }) {
                                     ))}
                                 </div>
                                 {!allDay && (
-                                    <div className="grid grid-cols-2 gap-3">
+                                    <div className="ev-arrive grid grid-cols-2 gap-3">
                                         <Select
                                             id="fermeture-startTime"
                                             label={span === 'JOUR' ? 'De' : 'Le premier jour, à partir de'}

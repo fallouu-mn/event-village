@@ -36,6 +36,7 @@ import { senderLine } from '@/components/tickets/wallet';
  */
 
 import { NETWORK_MESSAGE, readIncomingTransfers, type IncomingLoadResult, type IncomingTransfer, type IncomingTransfersData } from './incoming-read';
+import { ListMotion } from '@/components/ui/ListMotion';
 
 // Lot design 2b (D6, H2) : la lecture vit dans incoming-read.ts (chargée avec la page), le rendu reste ici
 // (chargé à l'ouverture de l'onglet « Reçus » par un import dynamique).
@@ -178,7 +179,7 @@ export function IncomingTransfers({ phase, data, error, onRetry, isRetrying = fa
           />
         )
       ) : (
-        <ul className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+        <ListMotion className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
           {data.items.map((t) => {
             const place = [t.event.location, t.event.city].filter(Boolean).join(', ');
             return (
@@ -276,7 +277,7 @@ export function IncomingTransfers({ phase, data, error, onRetry, isRetrying = fa
               </li>
             );
           })}
-        </ul>
+        </ListMotion>
       )}
 
       <ConfirmDialog

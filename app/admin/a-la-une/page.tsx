@@ -30,6 +30,7 @@ import { formatDateTime, formatEventDateTime, toDakarDateTimeLocal } from '@/lib
 import type { FeaturedAdminItem, FeaturedAdminList } from '@/lib/events/featured.server';
 import { AddFeaturedDialog, FeaturedLabelPreview, RemoveDialog, WindowDialog } from './FeaturedDialogs';
 import { displayStateMeta, journalActionLabel, moveItem, removalLabel } from './featured-labels';
+import { ListMotion } from '@/components/ui/ListMotion';
 
 const EMPTY_TEXT = 'Sans choix, l’accueil montre les événements les plus vendus de la semaine.';
 const TABS_PREFIX = 'a-la-une';
@@ -202,7 +203,7 @@ export default function AlaUnePage() {
                         onAction={() => setAdding(true)}
                     />
                 ) : (
-                    <ol className="ev-stagger space-y-3" aria-label="Événements à la une, dans l’ordre de l’accueil">
+                    <ListMotion as="ol" className="ev-stagger space-y-3" aria-label="Événements à la une, dans l’ordre de l’accueil">
                         {order.map((item, index) => {
                             const state = displayStateMeta(item.display_state);
                             return (
@@ -265,7 +266,7 @@ export default function AlaUnePage() {
                                 </li>
                             );
                         })}
-                    </ol>
+                    </ListMotion>
                 )}
             </section>
 

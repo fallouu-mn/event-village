@@ -69,7 +69,9 @@ export default function AdminSubscriptionsPage() {
     const [loadError, setLoadError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [editing, setEditing] = useState<AdminPlan | null>(null);
-    const [saving, setSaving] = useState(false);
+    /** Action en cours : seul le bouton touché tourne, les autres attendent (règle 1). */
+    const [savingKey, setSavingKey] = useState<string | null>(null);
+    const saving = savingKey !== null;
     const [saveError, setSaveError] = useState<string | null>(null);
     // Essai par défaut
     const [trialDays, setTrialDays] = useState('');
@@ -109,8 +111,8 @@ export default function AdminSubscriptionsPage() {
 
     useEffect(() => { void load(); }, [load]);
 
-    const write = async (label: string, action: () => Promise<unknown>): Promise<boolean> => {
-        setSaving(true);
+    const write = async (label: string, action: () => Promise<unknown>, key: string = label): Promise<boolean> => {
+        setSavingKey(key);
         try {
             const done = await run(action);
             if (done === null) return false;
@@ -123,7 +125,7 @@ export default function AdminSubscriptionsPage() {
             toast.error(message);
             return false;
         } finally {
-            setSaving(false);
+            setSavingKey(null);
         }
     };
 
@@ -203,14 +205,14 @@ export default function AdminSubscriptionsPage() {
                             onSubmit={(e) => {
                                 e.preventDefault();
                                 void write(required ? 'Abonnement rendu obligatoire.' : 'Abonnement rendu facultatif.',
-                                    () => sendJson('/api/admin/subscriptions/required', 'PATCH', { required, reason: requiredReason.trim() }))
+                                    () => sendJson('/api/admin/subscriptions/required', 'PATCH', { required, reason: requiredReason.trim() }), 'obligatoire')
                                     .then((ok) => { if (ok) setRequiredReason(''); });
                             }}
                         >
                             <Switch label="Abonnement obligatoire" checked={required} onChange={setRequired} />
                             <TextInput label="Motif" value={requiredReason} onChange={(e) => setRequiredReason(e.target.value)} required />
-                            <Button type="submit" variant="primary" isLoading={saving}
-                                disabled={data.subscription_required === required}>Enregistrer</Button>
+                            <Button type="submit" variant="primary" isLoading={savingKey === 'obligatoire'}
+                                disabled={saving || data.subscription_required === required}>Enregistrer</Button>
                         </form>
                         <p className="text-sm text-muted-foreground">
                             {data.subscription_required
@@ -232,7 +234,7 @@ export default function AdminSubscriptionsPage() {
                         >
                             <TextInput label="Durée par défaut (jours)" inputMode="numeric" value={trialDays} onChange={(e) => setTrialDays(e.target.value)} required />
                             <TextInput label="Motif" value={trialReason} onChange={(e) => setTrialReason(e.target.value)} required />
-                            <Button type="submit" variant="primary" isLoading={saving}>Enregistrer</Button>
+                            <Button type="submit" variant="primary" isLoading={savingKey === 'Durée de l’essai enregistrée.'} disabled={saving}>Enregistrer</Button>
                         </form>
                         <p className="text-sm text-muted-foreground">S’applique aux prochains essais. Une fiche fondatrice (offre Founders) a 90 jours, jamais plus.</p>
                     </section>
@@ -245,14 +247,14 @@ export default function AdminSubscriptionsPage() {
                             onSubmit={(e) => {
                                 e.preventDefault();
                                 void write(offersVisible ? 'Page des offres visible par tous.' : 'Page des offres réservée aux organisateurs connectés.',
-                                    () => sendJson('/api/admin/subscriptions/public-offers', 'PATCH', { visible: offersVisible, reason: offersReason.trim() }))
+                                    () => sendJson('/api/admin/subscriptions/public-offers', 'PATCH', { visible: offersVisible, reason: offersReason.trim() }), 'offres')
                                     .then((ok) => { if (ok) setOffersReason(''); });
                             }}
                         >
                             <Switch label="Page publique des offres visible" checked={offersVisible} onChange={setOffersVisible} />
                             <TextInput label="Motif" value={offersReason} onChange={(e) => setOffersReason(e.target.value)} required />
-                            <Button type="submit" variant="primary" isLoading={saving}
-                                disabled={data.public_offers_visible === offersVisible}>Enregistrer</Button>
+                            <Button type="submit" variant="primary" isLoading={savingKey === 'offres'}
+                                disabled={saving || data.public_offers_visible === offersVisible}>Enregistrer</Button>
                         </form>
                         <p className="text-sm text-muted-foreground">
                             {data.public_offers_visible
@@ -299,7 +301,8 @@ export default function AdminSubscriptionsPage() {
                                         <Button
                                             variant="secondary"
                                             leftIcon={<CalendarClock size={16} aria-hidden="true" />}
-                                            isLoading={saving}
+                                            isLoading={savingKey === 'Durée de l’essai de la fiche enregistrée.'}
+                                            disabled={saving}
                                             onClick={() => {
                                                 // Ajustements du cahier (05/12) : offre Founders, 90 jours au plus (la base refuse aussi)
                                                 const days = whole(partnerTrial);
@@ -317,7 +320,8 @@ export default function AdminSubscriptionsPage() {
                                         <Button
                                             variant="primary"
                                             leftIcon={<Gift size={16} aria-hidden="true" />}
-                                            isLoading={saving}
+                                            isLoading={savingKey === 'Période offerte enregistrée.'}
+                                            disabled={saving}
                                             onClick={() => {
                                                 const days = whole(grantDays) ?? Number.NaN;
                                                 if (days > FOUNDERS_MAX_DAYS) { toast.error(TOO_LONG_GRANT); return; }

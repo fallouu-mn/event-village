@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/components/ui/cn';
+import { IconSwap } from '@/components/ui/IconSwap';
 import { formatDate, formatEventDateTime } from '@/lib/format';
 import { obviousPasswordReason, PASSWORD_CRITERIA_LABELS, PASSWORD_HINT, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/auth/password-rules';
 
@@ -345,7 +346,7 @@ export default function ControllerProfilePage() {
                             onClick={() => setShowPwd((v) => !v)}
                             className="mt-7"
                         >
-                            {showPwd ? <EyeOff size={18} /> : <Eye size={18} />}
+                            <IconSwap on={showPwd} off={<Eye size={18} />} onIcon={<EyeOff size={18} />} />
                         </IconButton>
                     </div>
 
@@ -364,11 +365,11 @@ export default function ControllerProfilePage() {
                                 <span
                                     aria-hidden="true"
                                     className={cn(
-                                        'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border',
+                                        'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border transition-colors duration-200',
                                         r.passed ? 'border-success bg-success text-on-tone' : 'border-border bg-card text-muted-foreground',
                                     )}
                                 >
-                                    {r.passed ? <Check size={12} strokeWidth={3} /> : <X size={12} strokeWidth={3} />}
+                                    <IconSwap on={r.passed} off={<X size={12} strokeWidth={3} />} onIcon={<Check size={12} strokeWidth={3} />} />
                                 </span>
                                 <span className={r.passed ? 'font-medium text-success-text' : 'text-muted-foreground'}>
                                     {r.label}

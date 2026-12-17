@@ -127,7 +127,7 @@ export const EventCalendar: React.FC<EventCalendarProps> = ({ events }) => {
               <span key={d} className="text-sm font-semibold text-muted-foreground">{d}</span>
             ))}
           </div>
-          <ul className="grid grid-cols-7 gap-1" aria-label={`Jours de ${title}`}>
+          <ul key={title} className="ev-arrive grid grid-cols-7 gap-1" aria-label={`Jours de ${title}`}>
             {Array.from({ length: offset }).map((_, i) => (
               <li key={`vide-${i}`} aria-hidden="true" />
             ))}

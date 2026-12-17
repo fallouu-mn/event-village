@@ -287,7 +287,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, t
       maxWidth="lg"
     >
       {success ? (
-        <div className="space-y-4">
+        <div key="fait" className="ev-arrive space-y-4">
           <StatusBanner tone="success" title="Transfert lancé">
             Le billet est réservé pour le numéro {displayRecipient(success.recipient)}, qui va recevoir un SMS.
           </StatusBanner>
@@ -316,7 +316,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, t
           </p>
         </div>
       ) : step === 'confirm' ? (
-        <div className="space-y-4">
+        <div key="verifier" className="ev-arrive space-y-4">
           <StatusBanner tone="warning" title={`Vous envoyez ce billet au ${displayRecipient(recipient.trim())} ?`}>
             Le billet sera bloqué 48 h, jusqu’à son acceptation. Sans acceptation sous 48 h, il vous revient
             automatiquement. Vérifiez chaque chiffre avant de confirmer.

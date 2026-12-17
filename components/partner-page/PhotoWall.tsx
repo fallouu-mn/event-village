@@ -72,7 +72,7 @@ export function PhotoWall({ photos, owner }: { photos: WallPhoto[]; owner: strin
                 onClick={(e) => {
                     if (e.target === e.currentTarget) close();
                 }}
-                className="m-auto h-[100dvh] max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-scrim/90"
+                className="ev-fenetre m-auto h-[100dvh] max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-scrim/90"
             >
                 {current && index !== null && (
                     <div className="flex h-full flex-col">

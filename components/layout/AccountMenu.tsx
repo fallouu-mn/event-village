@@ -83,7 +83,7 @@ export function AccountMenu({
         data-ev-account=""
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          'flex min-h-11 min-w-11 items-center rounded-full border border-border bg-background text-sm font-semibold text-foreground-strong transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          'ev-press flex min-h-11 min-w-11 items-center rounded-full border border-border bg-background text-sm font-semibold text-foreground-strong transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           compact ? 'h-11 w-11 justify-center' : 'ev-compte-large justify-center',
         )}
       >
@@ -96,7 +96,7 @@ export function AccountMenu({
         id={panelId}
         data-open={shown ? '' : undefined}
         className={cn(
-          'ev-account-menu absolute right-0 top-full z-50 mt-2 w-80 rounded-2xl border border-border bg-popover p-2 shadow-lg',
+          'ev-account-menu ev-menu-voile absolute right-0 top-full z-50 mt-2 w-80 rounded-2xl border border-border bg-popover p-2 shadow-lg',
           shown ? 'visible translate-y-0 opacity-100' : 'invisible -translate-y-2 opacity-0',
         )}
       >

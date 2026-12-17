@@ -145,7 +145,7 @@ export function PushMenu({
             type="button"
             onClick={onClose}
             aria-label="Fermer le menu"
-            className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ev-press inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X size={20} aria-hidden="true" />
           </button>

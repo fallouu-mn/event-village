@@ -1,6 +1,7 @@
 import React from 'react';
 import { Check } from 'lucide-react';
 import { cn } from './cn';
+import { IconSwap } from './IconSwap';
 
 export interface StepperStep {
   id: string;
@@ -48,7 +49,7 @@ export const Stepper: React.FC<StepperProps> = ({ steps, current, onSelect, labe
                   !active && !done && 'border-input bg-card text-muted-foreground',
                 )}
               >
-                {done ? <Check size={16} strokeWidth={3} /> : i + 1}
+                <IconSwap on={done} off={i + 1} onIcon={<Check size={16} strokeWidth={3} />} />
               </span>
               <span className="sr-only">
                 {step.label}
@@ -58,7 +59,7 @@ export const Stepper: React.FC<StepperProps> = ({ steps, current, onSelect, labe
           );
           return (
             <React.Fragment key={step.id}>
-              {i > 0 && <span aria-hidden="true" className={cn('h-0.5 min-w-3 flex-1', i <= currentIndex ? 'bg-primary' : 'bg-border')} />}
+              {i > 0 && <span aria-hidden="true" className="h-0.5 min-w-3 flex-1 bg-border"><span className={cn('block h-full origin-left bg-primary transition-transform duration-slow ease-out', i <= currentIndex ? 'scale-x-100' : 'scale-x-0')} /></span>}
               <li className="flex flex-shrink-0 items-center">
                 {clickable ? (
                   <button

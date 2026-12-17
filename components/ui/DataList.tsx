@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from './cn';
+import { ListMotion } from '@/components/ui/ListMotion';
 
 export interface DataColumn<T> {
   key: string;
@@ -82,7 +83,7 @@ export function DataList<T>({ items, columns, getKey, caption, captionHidden = t
         </table>
       </div>
 
-      <ul className={cn(SHOW_CARDS[breakpoint], 'flex flex-col gap-3')} aria-label={caption}>
+      <ListMotion className={cn(SHOW_CARDS[breakpoint], 'flex flex-col gap-3')} aria-label={caption}>
         {items.map((item) => (
           <li key={getKey(item)} className="rounded-xl border border-border bg-card p-4">
             {renderCard ? (
@@ -102,7 +103,7 @@ export function DataList<T>({ items, columns, getKey, caption, captionHidden = t
             )}
           </li>
         ))}
-      </ul>
+      </ListMotion>
     </div>
   );
 }

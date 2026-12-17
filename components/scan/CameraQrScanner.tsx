@@ -32,6 +32,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, Flashlight, FlashlightOff, PauseCircle, PowerOff, RefreshCw, ShieldAlert, SwitchCamera } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/components/ui/cn';
+import { IconSwap } from '@/components/ui/IconSwap';
 import { detectScannerSupport } from '@/lib/scanner/support';
 import { isTorchSupported, setTorchState } from '@/lib/hardware/torch';
 
@@ -548,13 +549,13 @@ export const CameraQrScanner: React.FC<CameraQrScannerProps> = ({
                 aria-pressed={torchOn}
                 className="absolute right-3 top-3 z-30 flex min-h-11 items-center gap-2 rounded-2xl border border-input bg-scan-tech-bg px-3.5 text-sm font-semibold text-scan-tech-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {torchOn ? <Flashlight size={18} aria-hidden="true" /> : <FlashlightOff size={18} aria-hidden="true" />}
+                <IconSwap on={torchOn} off={<FlashlightOff size={18} />} onIcon={<Flashlight size={18} />} />
                 <span>{torchOn ? 'Torche allumée' : 'Torche éteinte'}</span>
               </button>
             )}
             <div className="absolute inset-x-3 bottom-3 z-20 flex items-center justify-between gap-2">
               <span className="flex min-h-11 items-center gap-1.5 rounded-full bg-scan-tech-bg px-3 text-sm font-semibold text-scan-tech-fg">
-                {paused ? <PauseCircle size={16} aria-hidden="true" /> : <Camera size={16} aria-hidden="true" />}
+                <IconSwap on={paused} off={<Camera size={16} />} onIcon={<PauseCircle size={16} />} />
                 {paused ? 'Détection en pause' : 'Présentez le QR'}
               </span>
               {cameraCount > 1 && (

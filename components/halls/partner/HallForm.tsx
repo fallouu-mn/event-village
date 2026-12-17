@@ -47,6 +47,7 @@ import { PLACE_PUBLIC_NOTICE, PLACE_SEARCH_UNAVAILABLE } from '@/lib/places/plac
 import type { PlaceSearchOutcome, PlaceSearchResult } from '@/components/ui/MapPicker';
 import { POLICY_KEYS, daysText, minutesText, percentText, putJson, type HallDefaults, type OwnHall, type PolicyKey } from './hall-api';
 import { useHallDraft } from './useHallDraft';
+import { ListMotion } from '@/components/ui/ListMotion';
 
 const MapPicker = dynamic(() => import('@/components/ui/MapPicker').then((m) => m.MapPicker), {
     ssr: false,
@@ -908,7 +909,7 @@ export function HallForm({ mode, hall, policyTexts, defaults }: HallFormProps) {
                         text={`De 1 à ${LIMITS.photos} photos. La première est la photo principale, montrée sur la carte de la salle. Photos : ${values.images.length} sur ${LIMITS.photos}.`}
                     />
                     {values.images.length > 0 && (
-                        <ol className="grid grid-cols-2 gap-3 lg:grid-cols-3" aria-label="Photos de la salle, dans l’ordre d’affichage">
+                        <ListMotion as="ol" className="grid grid-cols-2 gap-3 lg:grid-cols-3" aria-label="Photos de la salle, dans l’ordre d’affichage">
                             {values.images.map((url, i) => (
                                 <li key={url} className="flex flex-col overflow-hidden rounded-xl border border-border bg-background">
                                     <div className="relative aspect-[4/3] w-full bg-muted">
@@ -942,7 +943,7 @@ export function HallForm({ mode, hall, policyTexts, defaults }: HallFormProps) {
                                     </div>
                                 </li>
                             ))}
-                        </ol>
+                        </ListMotion>
                     )}
                     <p className="sr-only" aria-live="polite">{photoNotice}</p>
                     {values.images.length < LIMITS.photos ? (

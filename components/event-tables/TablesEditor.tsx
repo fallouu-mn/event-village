@@ -18,6 +18,7 @@ import { TableTypeDialog } from './TableTypeDialog';
 import { PlanWorkbench, type DraftTable, type DraftZone } from './PlanWorkbench';
 import { nextFreeNumber, renumber } from './plan-templates';
 import { plural, STATE_LABEL, type TableTypeRow, type TablesReport } from './types';
+import { IconSwap } from '@/components/ui/IconSwap';
 
 /**
  * Lot 11c-c — onglet « Tables » de la billetterie (organisatrice) : types de tables, tables numérotées, zones d'accès,
@@ -365,7 +366,7 @@ export function TablesEditor({ eventId, report, reload, onDirtyChange }: TablesE
             )}
 
             <p className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-                {view === 'plan' ? <MapIcon size={16} aria-hidden="true" /> : <Rows3 size={16} aria-hidden="true" />}
+                <IconSwap on={view === 'plan'} off={<Rows3 size={16} />} onIcon={<MapIcon size={16} />} />
                 Aucune commission sur les tables. Le client paie la table en entier, plus les frais de service habituels ; chaque invité reçoit son billet.
             </p>
 

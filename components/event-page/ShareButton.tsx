@@ -2,6 +2,7 @@
 
 import { Share2 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
+import { ACTION_ATTR } from '@/lib/ui/retour';
 
 /**
  * Partage de la fiche (feuille de partage du téléphone, sinon copie du lien). Lot 13e : libellés réglables (page publique
@@ -42,9 +43,10 @@ export function ShareButton({ title, label = 'Partager l’événement', copied 
   return (
     <button
       type="button"
+      {...{ [ACTION_ATTR]: '' }}
       aria-label={label}
       onClick={() => void share()}
-      className={`${surface ? 'border border-border bg-card text-foreground-strong hover:bg-muted' : 'ev-fav'} ev-press inline-flex h-11 min-w-11 flex-shrink-0 items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:px-4`}
+      className={`${surface ? 'border border-border bg-card text-foreground-strong hover:bg-muted' : 'ev-fav'} ev-press relative inline-flex h-11 min-w-11 flex-shrink-0 items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:px-4`}
     >
       <Share2 size={18} aria-hidden="true" />
       <span className="hidden sm:inline" aria-hidden="true">Partager</span>

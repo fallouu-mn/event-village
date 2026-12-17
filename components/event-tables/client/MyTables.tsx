@@ -251,7 +251,11 @@ export function MyTables({ focusId, ticketInfo, refreshKey, onChanged }: {
         return (
             <div className="space-y-4" aria-busy="true">
                 <span className="sr-only">Chargement de vos tables…</span>
-                <div className="h-48 rounded-2xl bg-muted" />
+                <div className="space-y-4 rounded-2xl border border-border bg-card p-4">
+                    <div className="h-6 w-2/3 rounded-md bg-muted motion-safe:animate-pulse" />
+                    <div className="h-4 w-1/2 rounded-md bg-muted motion-safe:animate-pulse" />
+                    <div className="flex gap-3">{[0, 1, 2, 3].map((i) => <div key={i} className="h-12 w-12 rounded-full bg-muted motion-safe:animate-pulse" />)}</div>
+                </div>
             </div>
         );
     }

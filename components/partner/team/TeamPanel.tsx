@@ -33,6 +33,7 @@ import {
 } from './team-format';
 import { removedFromText, type TeamAssignment, type TeamInvitation, type TeamMember, type TeamScope, type TeamView } from './team-types';
 import { eveningCashText, eveningEntriesText } from '@/lib/shifts/evening-format';
+import { ListMotion } from '@/components/ui/ListMotion';
 
 type Filter = 'all' | 'ready' | 'pending' | 'nogate' | 'followup';
 const FILTERS: Array<{ id: Filter; label: string }> = [
@@ -494,7 +495,7 @@ export function TeamPanel({ scope, eventId, partnerId, signal = 0, onOpenTab, li
                     {invitations.length > 0 && (
                         <section className="flex flex-col gap-3" aria-labelledby="equipe-invitations">
                             <h3 id="equipe-invitations" className="text-base font-semibold text-foreground-strong">Invitations</h3>
-                            <ul className="flex flex-col gap-3" aria-label="Invitations">
+                            <ListMotion className="flex flex-col gap-3" aria-label="Invitations">
                                 {invitations.map((inv) => {
                                     const st = invitationState(inv);
                                     return (
@@ -530,7 +531,7 @@ export function TeamPanel({ scope, eventId, partnerId, signal = 0, onOpenTab, li
                                         </li>
                                     );
                                 })}
-                            </ul>
+                            </ListMotion>
                         </section>
                     )}
                     {filter === 'followup' && invitations.length === 0 && <p className="text-sm text-muted-foreground">Aucune invitation à relancer.</p>}

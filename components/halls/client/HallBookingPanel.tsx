@@ -36,6 +36,7 @@ import { dakarDate, dakarTime, fcfaText, longDate, periodText } from '@/lib/hall
 import type { HallQuoteView } from '@/lib/halls/queries';
 import { DAY_RE, START_TIMES, loginHref, maxHoursFrom, readChoice, writeChoice } from './booking-url';
 import { capitalize, unitsText } from './format';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 // La fenêtre de paiement n'est chargée qu'au premier paiement (poids de la fiche).
 const PaymentModal = dynamic(
@@ -311,10 +312,13 @@ export function HallBookingPanel({ hall, today }: { hall: { id: string; name: st
                     </p>
                 )}
                 {quoteKey && !q && !refusal && (
-                    <p className="flex items-center gap-2 rounded-xl border border-border p-4 text-sm text-muted-foreground">
-                        <Calculator size={18} className="flex-shrink-0" aria-hidden="true" />
-                        Calcul du prix…
-                    </p>
+                    // Même forme que le devis : période, prix, frais, total ; l'annonce « Calcul du prix… » est au-dessus
+                    <div className="space-y-3 rounded-xl border border-border p-4" aria-hidden="true">
+                        <Skeleton className="h-5 w-3/4 rounded-md" />
+                        <Skeleton className="h-5 rounded-md" />
+                        <Skeleton className="h-5 rounded-md" />
+                        <Skeleton className="h-6 rounded-md" />
+                    </div>
                 )}
                 {refusal && (
                     <StatusBanner
@@ -327,7 +331,7 @@ export function HallBookingPanel({ hall, today }: { hall: { id: string; name: st
                     </StatusBanner>
                 )}
                 {q && (
-                    <div className="space-y-4">
+                    <div className="ev-arrive space-y-4">
                         <div className="rounded-xl border border-border p-4">
                             <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                                 <p className="flex min-w-0 items-start gap-2 text-sm font-semibold text-foreground-strong">
