@@ -12,7 +12,7 @@ export interface TabItem {
   count?: number;
   /**
    * Lot « Pouce », côté client : quelque chose attend une action derrière cet onglet. Pastille pleine AVANT le libellé (visible à
-   * 320 px, hors de la flèche de défilement), lue avec ses mots (« Billets reçus, 1 à accepter »). `null` : rien n'attend, place gardée.
+   * 320 px, hors de la flèche de défilement), lue avec ses mots (« Billets reçus : 1 à accepter »). `null` : rien n'attend, place gardée.
    */
   waiting?: { count: number; text: string } | null;
   disabled?: boolean;
@@ -120,7 +120,6 @@ export function Tabs({ tabs, value, onChange, ariaLabel, idPrefix, className, re
               role="tab"
               id={tabId(prefix, tab.id)}
               {...(replayable ? { [GESTURE_ATTR]: tabId(prefix, tab.id) } : {})}
-              aria-label={tab.waiting ? `${tab.label}, ${tab.waiting.text}` : undefined}
               aria-selected={selected}
               aria-controls={tabPanelId(prefix, tab.id)}
               tabIndex={selected ? 0 : -1}
@@ -147,7 +146,7 @@ export function Tabs({ tabs, value, onChange, ariaLabel, idPrefix, className, re
                   {tab.waiting?.count}
                 </span>
               )}
-              <span>{tab.label}</span>
+              <span>{tab.label}{tab.waiting && <span className="sr-only">{`: ${tab.waiting.text}`}</span>}</span>
               {tab.waiting !== undefined ? null : typeof tab.count === 'number' ? (
                 <span
                   className={cn(

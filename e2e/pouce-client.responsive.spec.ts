@@ -119,7 +119,7 @@ for (const theme of THEMES) {
                 await page.setViewportSize(size);
                 await page.goto('/tickets');
                 const upcoming = page.getByRole('tab', { name: /^à venir/i });
-                const received = page.getByRole('tab', { name: /^billets reçus, \d+ à accepter$/i });
+                const received = page.getByRole('tab', { name: /^billets reçus : \d+ à accepter$/i });
                 const code = page.getByRole('article', { name: /^Billet pour / }).first().getByRole('button', { name: /^agrandir le qr/i });
                 await expect(code, 'QR affiché').toBeVisible({ timeout: 30_000 });
                 // La réponse « un billet attend » est arrivée : c'est là que la page changeait d'onglet
@@ -278,10 +278,22 @@ for (const theme of THEMES) {
             await servicesLock.enter('autres');
             for (const size of SIZES) {
                 await page.setViewportSize(size);
-                await page.goto('/profile');
                 const save = page.getByRole('button', { name: /^enregistrer le profil$/i });
                 const nav = page.getByRole('navigation', { name: 'Navigation rapide' });
                 const first = page.getByLabel(/^prénom/i);
+                // Le formulaire ne bouge pas quand la synthèse « Votre année » arrive au-dessus de lui (squelette à sa hauteur)
+                let answer: () => void = () => {};
+                const held = new Promise<void>((r) => { answer = r; });
+                await page.route('**/api/account/activity', async (route) => { await held; await route.continue(); });
+                await page.goto('/profile');
+                await expect(first).toBeVisible({ timeout: 30_000 });
+                await settle(page);
+                const place = (await first.boundingBox())?.y ?? 0;
+                answer();
+                await expect(page.getByRole('heading', { name: /^votre année/i })).toBeVisible({ timeout: 30_000 });
+                await settle(page);
+                expect(Math.abs(((await first.boundingBox())?.y ?? 9_999) - place), 'le formulaire ne bouge pas').toBeLessThanOrEqual(2);
+                await page.unroute('**/api/account/activity');
                 await expect(save).toBeVisible({ timeout: 30_000 });
                 if (size === PHONE) await expect(nav, 'rien à enregistrer : la barre du bas reste').toBeVisible();
                 const before = await first.inputValue();

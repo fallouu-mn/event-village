@@ -1052,7 +1052,7 @@ test('acte 9 [partenaire] [client] [contrôleur] : invitation d’un numéro san
 
         // Lot « Pouce » (décision de Fallou, à la place de R45) : Mes billets reste sur « À venir », la pastille dit qu'un billet attend
         await invitee.goto('/tickets');
-        const received = invitee.getByRole('tab', { name: /^billets reçus, 1 à accepter$/i });
+        const received = invitee.getByRole('tab', { name: /^billets reçus : 1 à accepter$/i });
         await expect(received, 'pastille de « Billets reçus »').toBeVisible({ timeout: 30_000 });
         await expect(invitee.getByRole('tab', { name: /^à venir/i }), '« À venir » reste ouvert').toHaveAttribute('aria-selected', 'true');
         await received.click();
