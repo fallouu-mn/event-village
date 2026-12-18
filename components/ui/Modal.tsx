@@ -6,9 +6,12 @@ import { X } from 'lucide-react';
 import { cn } from './cn';
 import { IconButton } from './IconButton';
 import { leaveSoftly } from '@/lib/ui/depart';
-import { followKeyboard } from '@/lib/ui/clavier';
 
-/** Lot « Pouce », côté client : la fenêtre et son pied se posent au-dessus du clavier du téléphone (lib/ui/clavier.ts). */
+/**
+ * Lot « Pouce », côté client : la fenêtre et son pied se posent au-dessus du clavier du téléphone (lib/ui/clavier.ts).
+ * Le suivi du clavier n'est chargé qu'à l'ouverture d'une fenêtre : les pages qui n'en ouvrent pas (Explorer au premier
+ * affichage) ne l'emportent pas dans leur code de départ, compté par scripts/js-budget.mjs.
+ */
 const ABOVE_KEYBOARD: React.CSSProperties = { bottom: 'var(--ev-clavier, 0px)' };
 
 export interface ModalProps {
@@ -210,7 +213,20 @@ export const Modal: React.FC<ModalProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, isClient, uid, requestClose]);
 
-  useEffect(() => (isOpen && isClient ? followKeyboard() : undefined), [isOpen, isClient]);
+  useEffect(() => {
+    if (!isOpen || !isClient) return undefined;
+    let stop: (() => void) | undefined;
+    let closed = false;
+    import('@/lib/ui/clavier')
+      .then(({ followKeyboard }) => {
+        if (!closed) stop = followKeyboard();
+      })
+      .catch(() => undefined); // sans réseau : la fenêtre s'ouvre quand même, le clavier peut la recouvrir
+    return () => {
+      closed = true;
+      stop?.();
+    };
+  }, [isOpen, isClient]);
 
   // Lot « Mouvement et retours » : la fenêtre descend et s'efface au lieu de disparaître (copie inerte, lib/ui/depart.ts)
   const scrolled = useRef(0);
