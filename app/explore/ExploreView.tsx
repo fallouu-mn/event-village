@@ -12,7 +12,7 @@ import { CardFavoritesLazy as CardFavorites } from '@/components/events/CardFavo
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorState } from '@/components/ui/EmptyState';
 import { FilterChip } from '@/components/ui/FilterChip';
-import { FiltersButton, FiltersSheet } from '@/components/ui/FiltersSheet';
+import { FiltersButton } from '@/components/ui/FiltersButton';
 import { Select, TextInput } from '@/components/ui/Field';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { Modal } from '@/components/ui/Modal';
@@ -69,6 +69,9 @@ const ExploreMap = dynamic(() => import('@/components/explore/lazy').then((m) =>
   ssr: false,
   loading: () => <ViewSkeleton label="Chargement de la carte…" />,
 });
+// Lot « Pouce », côté client : la feuille de filtres partagée est chargée juste après l'affichage (rendue fermée dès le départ),
+// hors du code de départ d'Explorer dont la marge de poids est petite ; elle est prête avant le premier toucher de « Filtres ».
+const FiltersSheet = dynamic(() => import('@/components/ui/FiltersSheet').then((m) => m.FiltersSheet), { ssr: false });
 const ExploreCalendar = dynamic(() => import('@/components/explore/lazy').then((m) => m.ExploreCalendar), {
   ssr: false,
   loading: () => <ViewSkeleton label="Chargement du calendrier…" />,

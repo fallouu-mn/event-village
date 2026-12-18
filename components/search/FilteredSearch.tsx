@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { FiltersButton } from '@/components/ui/FiltersSheet';
+import { FiltersButton } from '@/components/ui/FiltersButton';
 import { SearchField } from '@/components/ui/SearchField';
 import { cn } from '@/components/ui/cn';
 

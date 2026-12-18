@@ -1,37 +1,16 @@
 'use client';
 
 import React, { useId } from 'react';
-import { RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { Button } from './Button';
 import { Modal } from './Modal';
-import { cn } from './cn';
-
-/** Bouton « Filtres » à côté de la recherche, avec le nombre de filtres actifs. */
-export function FiltersButton({ count, onClick, className }: { count: number; onClick: () => void; className?: string }) {
-  return (
-    <Button
-      type="button"
-      variant="secondary"
-      size="sm"
-      className={cn('min-h-12 flex-shrink-0', className)}
-      onClick={onClick}
-      leftIcon={<SlidersHorizontal size={16} aria-hidden="true" />}
-    >
-      Filtres
-      {count > 0 && (
-        <small className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary-soft px-1.5 text-caption font-bold tabular-nums text-primary-text">
-          {count} actif{count > 1 ? 's' : ''}
-        </small>
-      )}
-    </Button>
-  );
-}
 
 /**
  * Lot « Pouce », côté client (décision 3) — feuille de filtres d'Explorer, partagée avec la recherche de salles et de tables :
  * « Tout effacer » et « Voir les résultats » en pied, toujours visibles. `onApply` : les choix ne partent qu'au toucher de
  * « Voir les résultats » (ou d'Entrée) ; `false` garde la feuille ouverte (choix à corriger). Sans lui (Explorer), chaque
- * choix s'applique aussitôt et le bouton ne fait que fermer.
+ * choix s'applique aussitôt et le bouton ne fait que fermer. Explorer la charge juste après son affichage (next/dynamic) :
+ * elle ne pèse pas sur son code de départ, et le bouton « Filtres » est dans FiltersButton.tsx.
  */
 export function FiltersSheet({ open, onClose, onClear, onApply, subtitle, initialFocusRef, children }: {
   open: boolean;

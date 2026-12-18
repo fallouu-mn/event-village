@@ -731,5 +731,6 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'components/scan/ScannerMoreSheet.tsx',
     // Lot « Pouce », côté client : feuille de filtres partagée, recherche de salles et de tables
     'components/ui/FiltersSheet.tsx',
+    'components/ui/FiltersButton.tsx',
     'components/search/FilteredSearch.tsx',
 ];
