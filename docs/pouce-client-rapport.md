@@ -226,7 +226,9 @@ Run complet 1257 (commit `b8e65d5d77`), téléphone 390 × 844, 4G simulée, pro
 
 Tous les budgets sont tenus ; aucun n'a été relevé.
 
-**Explorer a pris 731 octets.** La feuille de filtres, elle, n'est pas plus lourde : elle a seulement quitté Explorer pour un fichier partagé (`components/ui/FiltersSheet.tsx`). Les 731 octets viennent de la fenêtre commune (`components/ui/Modal.tsx`), qui suit maintenant le clavier du téléphone (`lib/ui/clavier.ts`, décision 5) : toutes les fenêtres en profitent, Explorer compris. Il reste 1 860 octets de marge à Explorer, au lieu de 2 591. Si Fallou préfère garder cette marge, la fenêtre peut charger ce suivi seulement à l'ouverture ; ce serait un petit lot à part.
+**Explorer a pris 731 octets.** La feuille de filtres, elle, n'est pas plus lourde : elle a seulement quitté Explorer pour un fichier partagé (`components/ui/FiltersSheet.tsx`). Les 731 octets viennent de la fenêtre commune (`components/ui/Modal.tsx`), qui suit maintenant le clavier du téléphone (`lib/ui/clavier.ts`, décision 5) : toutes les fenêtres en profitent, Explorer compris. Il restait 1 860 octets de marge à Explorer, au lieu de 2 591.
+
+**Après le feu vert de Fallou (run rapide 1258)** : la fenêtre ne charge plus le suivi du clavier qu'à son ouverture. Explorer pèse 200 816 octets (+407 sur main, marge **2 184**). Le comportement est gardé : les 393 contrôles des écrans, dont ceux du clavier ouvert, sont verts. Les 407 octets restants viennent de la feuille de filtres partagée, qui porte aussi le mode « appliquer au toucher » des salles et des tables, et de la place gardée au-dessus du clavier dans la fenêtre commune. La fiche événement passe à 197 598 octets (+694 sur le run 1257, marge 3 393) : le suivi du clavier y forme maintenant un fichier à part, toujours chargé par sa barre.
 
 ## 8. Runs
 
@@ -239,10 +241,11 @@ Tous les budgets sont tenus ; aucun n'a été relevé.
 | 1255 | complet 1/2 | `d29429902b` | rouge | accessibilité de l'onglet, profil sombre ; 761 tests de bout en bout verts |
 | 1256 | rapide 5/6 | `b119dc0bb1` | **vert** | 393 contrôles, captures sombres, recette, mesures 99/99/100 |
 | 1257 | complet 2/2 | `b8e65d5d77` | **vert** | tout (détail ci-dessous) |
+| 1258 | rapide 6/6 | `d2ed3df9a4` | **vert** | après le feu vert : suivi du clavier chargé à l'ouverture d'une fenêtre ; 393 contrôles, recette, mesures 100/100/100, toucher 104 ms, budgets |
 
 **Run complet 1257, tout vert** : tests sur base (4 lots), vérification du code, 799 tests de bout en bout et les parcours (fumée, terrain, recette), 393 contrôles des écrans de 320 à 1 440 px en clair et en sombre avec 0 défaut sur 258 pages, mesures et budgets. La note « images encore en chargement après 5 s » revient 61 fois, sur les mêmes 9 pages, au run 1249 de main : elle ne vient pas de ce lot.
 
-**Runs complets : 2/2. Runs rapides : 5/6.**
+**Runs complets : 2/2. Runs rapides : 6/6.**
 
 ### Ce que les runs ont trouvé, et qui est corrigé
 
@@ -268,6 +271,8 @@ Compte `client` de `docs/essai-local.md` (§ 7).
 8. **Notifications**, puis **Portefeuille** : « Filtrer », et les quatre exemples.
 
 ## 10. Vu au passage, non touché
+
+Les deux points sont inscrits à `docs/audit-final-intermittents.md`, section « Défauts vus au passage », pour l'audit final.
 
 - Une salle réservée mais pas encore payée affiche « vous pouvez annuler et être remboursé en entier (0 F CFA…) ».
 - L'en-tête de « Mes billets » garde trois boutons, dont « Comment marche le transfert ? », aussi présent sous « Plus ».
