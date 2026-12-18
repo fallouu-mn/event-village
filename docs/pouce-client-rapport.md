@@ -230,6 +230,8 @@ Tous les budgets sont tenus ; aucun n'a été relevé.
 
 **Après le feu vert de Fallou (run rapide 1258)** : la fenêtre ne charge plus le suivi du clavier qu'à son ouverture. Explorer pèse 200 816 octets (+407 sur main, marge **2 184**). Le comportement est gardé : les 393 contrôles des écrans, dont ceux du clavier ouvert, sont verts. Les 407 octets restants viennent de la feuille de filtres partagée, qui porte aussi le mode « appliquer au toucher » des salles et des tables, et de la place gardée au-dessus du clavier dans la fenêtre commune. La fiche événement passe à 197 598 octets (+694 sur le run 1257, marge 3 393) : le suivi du clavier y forme maintenant un fichier à part, toujours chargé par sa barre.
 
+**Run rapide 7, accordé par Fallou (1259)** : Explorer charge sa feuille de filtres juste après son affichage (`next/dynamic`, comme sa carte et son calendrier) ; elle est prête avant le premier toucher de « Filtres ». Le bouton « Filtres » vit dans `components/ui/FiltersButton.tsx`. Explorer pèse **200 657 octets** (+248 sur main, marge **2 343**). Environ 99 de ces octets sont sur toutes les pages, accueil compris : la place gardée au-dessus du clavier dans la fenêtre commune, que l'en-tête charge partout. Les 149 autres sont propres à Explorer : le fichier du bouton et le chargement de la feuille.
+
 ## 8. Runs
 
 | Run | Sorte | Commit | Résultat | Ce qu'il a montré |
@@ -242,10 +244,11 @@ Tous les budgets sont tenus ; aucun n'a été relevé.
 | 1256 | rapide 5/6 | `b119dc0bb1` | **vert** | 393 contrôles, captures sombres, recette, mesures 99/99/100 |
 | 1257 | complet 2/2 | `b8e65d5d77` | **vert** | tout (détail ci-dessous) |
 | 1258 | rapide 6/6 | `d2ed3df9a4` | **vert** | après le feu vert : suivi du clavier chargé à l'ouverture d'une fenêtre ; 393 contrôles, recette, mesures 100/100/100, toucher 104 ms, budgets |
+| 1259 | rapide 7, accordé par Fallou | `afe109b1a9` | **vert** | feuille de filtres d'Explorer chargée juste après l'affichage ; 393 contrôles, recette, mesures 99/100/100, toucher 112 ms, budgets |
 
 **Run complet 1257, tout vert** : tests sur base (4 lots), vérification du code, 799 tests de bout en bout et les parcours (fumée, terrain, recette), 393 contrôles des écrans de 320 à 1 440 px en clair et en sombre avec 0 défaut sur 258 pages, mesures et budgets. La note « images encore en chargement après 5 s » revient 61 fois, sur les mêmes 9 pages, au run 1249 de main : elle ne vient pas de ce lot.
 
-**Runs complets : 2/2. Runs rapides : 6/6.**
+**Runs complets : 2/2. Runs rapides : 6/6, plus un 7e accordé par Fallou pour le poids d'Explorer.**
 
 ### Ce que les runs ont trouvé, et qui est corrigé
 
