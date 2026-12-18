@@ -118,10 +118,6 @@ export default async function HallPage({ params }: { params: Promise<{ id: strin
                         </Fact>
                     </ul>
 
-                    <LinkButton href="#reserver" variant="primary" fullWidth className="lg:hidden">
-                        Choisir une date et réserver
-                    </LinkButton>
-
                     {hall.description && (
                         <Section title="À propos de la salle" id="salle-a-propos">
                             <p className="whitespace-pre-line break-words text-base leading-relaxed text-foreground">{hall.description}</p>

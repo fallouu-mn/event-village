@@ -80,3 +80,56 @@ export async function openPilotage(page: Page, where: Pilotage): Promise<void> {
     if (place.rubrique) await page.getByRole('radio', { name: place.rubrique, exact: true }).click();
     await expectPilotage(page, where);
 }
+
+// ── Côté client : barres fixes ─────────────────────────────────────────────
+
+/** Fin de la page : tout ce qui se lit s'arrête au-dessus de la barre fixe, pied de page compris. */
+export async function expectEndReadable(page: Page, bar: Locator, what: string): Promise<void> {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(300);
+    const top = (await bar.boundingBox())?.y ?? 0;
+    const hidden = await page.evaluate((limit) => {
+        const under: string[] = [];
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            const text = (n.textContent ?? '').trim();
+            const el = n.parentElement;
+            if (!text || !el || el.closest('script, style, noscript, [aria-hidden="true"], .sr-only')) continue;
+            let fixed = false;
+            for (let p: HTMLElement | null = el; p; p = p.parentElement) if (['fixed', 'sticky'].includes(getComputedStyle(p).position)) fixed = true;
+            if (fixed) continue;
+            const range = document.createRange();
+            range.selectNodeContents(n);
+            const r = range.getBoundingClientRect();
+            if (r.width > 1 && r.height > 1 && r.bottom > limit + 1) under.push(`${text.slice(0, 60)} (${Math.round(r.bottom)} > ${Math.round(limit)})`);
+        }
+        return under;
+    }, top);
+    expect(hidden, `${what} : rien n'est caché sous la barre en fin de page`).toEqual([]);
+    await page.evaluate(() => window.scrollTo(0, 0));
+}
+
+/**
+ * Clavier du téléphone (320 px de haut) simulé : le navigateur réduit `visualViewport` sans réduire la page. L'action reste
+ * au-dessus, le champ en cours de saisie aussi. Clavier refermé ensuite.
+ */
+export async function expectAboveKeyboard(page: Page, action: Locator, field: Locator, what: string): Promise<void> {
+    const KEYBOARD = 320;
+    const set = (covered: number): Promise<void> => page.evaluate((c) => {
+        const view = window.visualViewport as VisualViewport;
+        Object.defineProperty(view, 'height', { configurable: true, get: () => window.innerHeight - c });
+        view.dispatchEvent(new Event('resize'));
+    }, covered);
+    await set(KEYBOARD);
+    await page.waitForTimeout(300);
+    const limit = (page.viewportSize()?.height ?? 0) - KEYBOARD;
+    const [a, f] = [await action.boundingBox(), await field.boundingBox()];
+    expect(a, `${what} : bouton affiché, clavier ouvert`).not.toBeNull();
+    if (a) {
+        expect(a.y + a.height, `${what} : bouton au-dessus du clavier`).toBeLessThanOrEqual(limit);
+        expect(a.y, `${what} : bouton à l'écran`).toBeGreaterThanOrEqual(0);
+        if (f) expect(f.y + f.height, `${what} : champ en cours de saisie au-dessus de la barre`).toBeLessThanOrEqual(a.y);
+    }
+    await set(0);
+    await page.waitForTimeout(100);
+}

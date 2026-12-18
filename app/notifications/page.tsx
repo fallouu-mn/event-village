@@ -5,8 +5,12 @@ import {
   Bell,
   CheckCheck,
   ChevronRight,
+  Inbox,
+  ListFilter,
+  MailOpen,
   RefreshCw,
   Settings2,
+  Tag,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -15,8 +19,9 @@ import { LinkButton } from '@/components/ui/LinkButton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { StatusBanner } from '@/components/ui/StatusBanner';
-import { TabPanel, useTabParam, type TabItem } from '@/components/ui/Tabs';
-import { ScrollableTabs } from '@/components/ui/ScrollableTabs';
+import { useTabParam } from '@/components/ui/Tabs';
+import { MoreSheet, type MoreAction } from '@/components/ui/MoreSheet';
+import { useMenuAnchor } from '@/components/ui/useMenuAnchor';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/components/ui/cn';
 import { TONE_ICON } from '@/components/ui/tones';
@@ -35,7 +40,7 @@ import {
  * Centre de notifications du compte (lot 6, contrats N2 et N3).
  *  - Source unique : GET /api/notifications, paginé par le serveur (20 par page) : même ensemble pour la
  *    liste, le total et le compteur des non lues ; non lues d'abord (tri du serveur).
- *  - Onglets dans ?tab= : « Toutes », « Non lues » (filter=unread) et une catégorie (category=…), chacun
+ *  - Filtre dans ?tab=, choisi sous « Filtrer » (lot « Pouce », côté client) : « Toutes », « Non lues » (filter=unread) et une catégorie (category=…), chacun
  *    servi par le serveur ; aucun filtrage ni tri dans le navigateur.
  *  - Libellés par notificationTypeMeta (jamais la valeur brute du type) ; « Voir le détail » seulement si
  *    le serveur renvoie un lien interne (actionUrl).
@@ -68,7 +73,7 @@ interface PageResult {
 
 type LoadResult = ({ ok: true } & PageResult) | { ok: false; message: string };
 
-/** Filtre de l'onglet, servi par le serveur : non lues, ou une catégorie traduite en types par la route. */
+/** Filtre choisi, servi par le serveur : non lues, ou une catégorie traduite en types par la route. */
 function tabFilterOf(tab: TabKey): string {
   if (tab === 'non-lues') return '&filter=unread';
   if (tab === 'toutes') return '&filter=all';
@@ -103,18 +108,18 @@ async function readNotifications(tab: TabKey, page: number): Promise<LoadResult>
     body = await res.json();
   } catch (err) {
     console.error(`[Notifications] réponse illisible (HTTP ${res.status}) :`, err instanceof Error ? err.message : String(err));
-    return { ok: false, message: `Réponse inattendue du serveur (erreur ${res.status}).` };
+    return { ok: false, message: 'Vos notifications ne peuvent pas être affichées pour le moment. Réessayez dans un instant.' };
   }
   const payload = (typeof body === 'object' && body !== null ? body : {}) as {
     notifications?: unknown; unreadCount?: unknown; total?: unknown; page?: unknown; error?: unknown;
   };
   if (!res.ok) {
-    const message = typeof payload.error === 'string' && payload.error ? payload.error : `Vos notifications n’ont pas pu être chargées (erreur ${res.status}).`;
+    const message = typeof payload.error === 'string' && payload.error ? payload.error : 'Vos notifications ne peuvent pas être affichées pour le moment. Réessayez dans un instant.';
     return { ok: false, message };
   }
   if (!Array.isArray(payload.notifications)) {
     console.error('[Notifications] réponse sans liste de notifications :', body);
-    return { ok: false, message: 'Réponse inattendue du serveur.' };
+    return { ok: false, message: 'Vos notifications ne peuvent pas être affichées pour le moment. Réessayez dans un instant.' };
   }
   return {
     ok: true,
@@ -148,6 +153,7 @@ export default function NotificationsPage() {
   const userId = user?.id ?? null;
   const toast = useToast();
   const [tab, setTab] = useTabParam(TABS, 'toutes');
+  const filterMenu = useMenuAnchor<HTMLDivElement>();
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<PageResult>({ notifications: [], unreadCount: 0, total: 0, page: 1 });
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -285,11 +291,12 @@ export default function NotificationsPage() {
     }
   };
 
-  const tabItems = useMemo<TabItem[]>(() => [
-    { id: 'toutes', label: 'Toutes' },
-    { id: 'non-lues', label: 'Non lues', count: result.unreadCount },
-    ...NOTIFICATION_CATEGORIES.map((category) => ({ id: category, label: NOTIFICATION_CATEGORY_LABELS[category] })),
+  const filters = useMemo<MoreAction[]>(() => [
+    { id: 'toutes', label: 'Toutes', icon: <Inbox size={18} /> },
+    { id: 'non-lues', label: 'Non lues', hint: result.unreadCount > 0 ? `${result.unreadCount} à lire` : 'Vous avez tout lu', icon: <MailOpen size={18} /> },
+    ...NOTIFICATION_CATEGORIES.map((category) => ({ id: category, label: NOTIFICATION_CATEGORY_LABELS[category], icon: <Tag size={18} /> })),
   ], [result.unreadCount]);
+  const filterLabel = filters.find((f) => f.id === tab)?.label ?? 'Toutes';
 
   if (!isAuthLoading && !isAuthenticated) {
     return (
@@ -319,33 +326,49 @@ export default function NotificationsPage() {
         title="Notifications"
         description="Billets, rappels, paiements et changements d’événement : ce qui concerne votre compte, mis à jour en direct."
         actions={(
-          <>
-            {result.unreadCount > 0 && phase === 'ready' && (
-              <Button
-                variant="secondary"
-                onClick={() => void markAllAsRead()}
-                isLoading={isMarkingAll}
-                leftIcon={<CheckCheck size={18} aria-hidden="true" />}
-              >
-                Tout marquer comme lu
-              </Button>
-            )}
-            <LinkButton href="/profile/notifications" variant="ghost" leftIcon={<Settings2 size={18} aria-hidden="true" />}>
-              Préférences
-            </LinkButton>
-          </>
+          <LinkButton href="/profile/notifications" variant="ghost" leftIcon={<Settings2 size={18} aria-hidden="true" />}>
+            Préférences
+          </LinkButton>
         )}
       />
 
-      <ScrollableTabs
-        tabs={tabItems}
-        value={tab}
-        onChange={changeTab}
-        ariaLabel="Filtrer mes notifications"
-        idPrefix="notifications"
+      {/* Lot « Pouce », côté client (décision 9) : un seul bouton pour choisir, « Tout marquer comme lu » discret à côté */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div ref={filterMenu.rootRef}>
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            aria-haspopup="dialog"
+            aria-expanded={filterMenu.open}
+            onClick={() => filterMenu.show(filters.length, 'start')}
+            leftIcon={<ListFilter size={18} aria-hidden="true" />}
+          >
+            {`Filtrer : ${filterLabel}`}
+          </Button>
+        </div>
+        {result.unreadCount > 0 && phase === 'ready' && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="min-h-11"
+            onClick={() => void markAllAsRead()}
+            isLoading={isMarkingAll}
+            leftIcon={<CheckCheck size={16} aria-hidden="true" />}
+          >
+            Tout marquer comme lu
+          </Button>
+        )}
+      </div>
+      <MoreSheet
+        open={filterMenu.open}
+        onClose={filterMenu.close}
+        anchor={filterMenu.anchor}
+        title="Filtrer mes notifications"
+        actions={filters.map((f) => ({ ...f, current: f.id === tab, onSelect: () => changeTab(f.id) }))}
       />
 
-      <TabPanel idPrefix="notifications" tabIdValue={tab} className="space-y-4">
+      <section aria-label={`Notifications : ${filterLabel}`} className="space-y-4">
         {refreshError && phase === 'ready' && (
           <StatusBanner
             tone="warning"
@@ -458,9 +481,14 @@ export default function NotificationsPage() {
             />
           </>
         ) : (
-          <EmptyState icon={<Bell size={28} />} title={emptyCopy.title} description={emptyCopy.description} />
+          <EmptyState
+            icon={<Bell size={28} />}
+            title={emptyCopy.title}
+            description={emptyCopy.description}
+            {...(tab === 'toutes' ? {} : { actionLabel: 'Voir toutes mes notifications', onAction: () => changeTab('toutes') })}
+          />
         )}
-      </TabPanel>
+      </section>
     </div>
   );
 }

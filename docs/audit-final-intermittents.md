@@ -9,3 +9,12 @@ Un test est ici quand il devient rouge sans que le code en cause ait changé, et
 | `e2e/lot12c.responsive.spec.ts` | Connexion refusée, `LOGIN_RATE_LIMITED` (429) | Run rapide du commit `f52358a88` | La limite de connexions par adresse est partagée par tous les tests du run ; ce test est à aligner sur `lot11cc` et `cvcb`, qui se connectent moins souvent | `docs/ux-b-rapport.md` |
 
 **Avant de corriger `lot12d`**, vérifier si un utilisateur peut voir le lien en double. Si oui, c'est la page qu'il faut corriger ; un `.first()` dans le test ne ferait que cacher le défaut.
+
+## Défauts vus au passage, à traiter à l'audit final
+
+Ces défauts ne sont pas des tests intermittents. Ils ont été vus pendant un lot qui ne touchait pas l'écran en cause, et sont remis à l'audit final pour ne pas être perdus.
+
+| Écran | Ce qu'on voit | Où | Source |
+|---|---|---|---|
+| Détail d'une réservation de salle, côté client, réservation pas encore payée | « Jusqu’au …, vous pouvez annuler et être remboursé en entier (0 F CFA, frais compris). » : la phrase promet un remboursement alors que rien n'a été payé. Il faudrait la remplacer par une phrase sur l'annulation sans frais, ou ne pas l'afficher tant que rien n'est payé | `components/halls/client/ReservationDetailView.tsx`, ligne 321 (`retract.refund` vaut 0) | `docs/pouce-client-rapport.md`, § 10 |
+| Mes billets | « Comment marche le transfert ? » apparaît deux fois : en haut de la page, et sous « Plus » de chaque billet. Il faut choisir une seule place, probablement « Plus », plus proche du bouton « Transférer » | `app/tickets/TicketsView.tsx`, ligne 243 ; `components/tickets/TicketCard.tsx`, ligne 648 | `docs/pouce-client-rapport.md`, § 10 |

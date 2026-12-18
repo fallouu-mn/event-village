@@ -77,7 +77,7 @@ const SCREENS: Screen[] = [
         selectors: ['main h1', 'h1'], serverRendered: true,
     },
     {
-        id: 'mes-billets', libelle: 'Mes billets', role: 'client', path: () => '/tickets?tab=a-venir', budgetRoute: '/tickets', // A10 (R45) : sans onglet, « Reçus » d'office (transfert entrant du seed), sans carte de billet
+        id: 'mes-billets', libelle: 'Mes billets', role: 'client', path: () => '/tickets?tab=a-venir', budgetRoute: '/tickets', // onglet des cartes de billet, demandé dans l'adresse
         // Lot « Mes billets rapide » (16/12) : billet dessiné par le serveur, visible avant tout JavaScript (avant : drapeau absent)
         selectors: ['article[aria-label^="Billet pour"]', 'main .border-dashed'], serverRendered: true,
     },

@@ -5,7 +5,7 @@
  *  - deux boutons côte à côte, « Inviter un client » et « Inviter un prestataire » : partage du téléphone (WhatsApp, SMS…)
  *    avec un message déjà écrit et le bon lien ; sans partage possible, message et lien copiés ; chaque lien se copie seul ;
  *  - taux dits tels qu'une invitation d'aujourd'hui les figerait (grille du statut actuel, servie par le serveur) ;
- *  - simulateur : « Si votre prestataire vend 100 billets à 5 000 F, vous gagnez environ … » (commission par billet
+ *  - simulateur, 4 exemples au choix : « Si votre prestataire vend 100 billets à 5 000 F, vous gagnez environ … » (commission par billet
  *    calculée par la base avec les vrais frais ; nombre de billets choisi ici) ;
  *  - filleuls clients et prestataires séparés, prénom et initiale seulement, taux RÉELS de chaque relation.
  * Animations 200 ms (opacité et translation) coupées par « réduire les animations » (motion-reduce).
@@ -88,7 +88,13 @@ export function parseReferralInvite(body: unknown): ReferralInviteData | null {
 
 const pct = (n: number): string => `${n.toLocaleString('fr-FR')} %`;
 const plural = (n: number, one: string, many: string): string => `${n.toLocaleString('fr-FR')} ${n > 1 ? many : one}`;
-const TICKET_COUNTS = [50, 100, 500] as const;
+/** Lot « Pouce », côté client (décision 8) : 4 exemples tout faits (billets vendus et prix servi par le serveur), pas deux réglages. */
+const EXAMPLES = [
+  { name: 'Petite soirée', count: 50, unitPrice: 2_000 },
+  { name: 'Soirée', count: 100, unitPrice: 5_000 },
+  { name: 'Concert', count: 500, unitPrice: 5_000 },
+  { name: 'Gala', count: 200, unitPrice: 20_000 },
+] as const;
 const dateFr = (iso: string): string => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Africa/Dakar' });
@@ -159,42 +165,41 @@ function InviteTile({ kind, link, rate }: { kind: InviteKind; link: string; rate
 }
 
 function Simulator({ simulation }: { simulation: NonNullable<ReferralInviteData['simulation']> }) {
-  const defaultPrice = simulation.prices.find((p) => p.unitPrice === 5_000) ?? simulation.prices[0];
-  const [price, setPrice] = useState(defaultPrice.unitPrice);
-  const [count, setCount] = useState<number>(100);
-  const perTicket = simulation.prices.find((p) => p.unitPrice === price)?.perTicket ?? 0;
-  const total = Math.round(perTicket * count);
-  const chip = (active: boolean) => cn(
-    'min-h-11 min-w-11 rounded-xl border px-3 text-sm font-semibold tabular-nums transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-    active ? 'border-primary bg-primary-soft text-primary-text' : 'border-border bg-card text-foreground hover:bg-muted',
-  );
+  const examples = EXAMPLES.flatMap((e) => {
+    const perTicket = simulation.prices.find((p) => p.unitPrice === e.unitPrice)?.perTicket;
+    return perTicket === undefined ? [] : [{ ...e, perTicket }];
+  });
+  const [name, setName] = useState<string>('Soirée');
+  const example = examples.find((e) => e.name === name) ?? examples[0];
+  if (!example) return null;
+  const { count, unitPrice: price } = example;
+  const total = Math.round(example.perTicket * count);
   return (
     <div className="space-y-3 rounded-2xl border border-border bg-card p-4" data-simulateur>
       <div className="flex items-center gap-2">
         <Calculator size={18} className="text-primary-text" aria-hidden="true" />
-        <h3 className="text-base font-bold text-foreground-strong">Combien rapporte un prestataire ?</h3>
+        <h3 className="text-base font-bold text-foreground-strong">Combien rapporte un prestataire&nbsp;?</h3>
       </div>
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-semibold text-muted-foreground">Billets vendus</legend>
-        <div className="flex flex-wrap gap-2">
-          {TICKET_COUNTS.map((n) => (
-            <button key={n} type="button" aria-pressed={count === n} onClick={() => setCount(n)} className={chip(count === n)}>{n.toLocaleString('fr-FR')}</button>
-          ))}
-        </div>
-      </fieldset>
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-semibold text-muted-foreground">Prix du billet</legend>
-        <div className="flex flex-wrap gap-2">
-          {simulation.prices.map((p) => (
-            <button key={p.unitPrice} type="button" aria-pressed={price === p.unitPrice} onClick={() => setPrice(p.unitPrice)} className={chip(price === p.unitPrice)}>
-              <span className="tabular-nums">{formatFcfa(p.unitPrice)}</span>
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      <div role="group" aria-label="Choisir un exemple" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {examples.map((choice) => (
+          <button
+            key={choice.name}
+            type="button"
+            aria-pressed={choice === example}
+            onClick={() => setName(choice.name)}
+            className={cn(
+              'ev-press min-h-14 rounded-xl border px-3 py-2 text-left transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              choice === example ? 'border-primary bg-primary-soft text-primary-text' : 'border-border bg-card text-foreground-strong hover:bg-muted',
+            )}
+          >
+            <span className="block text-base font-semibold">{choice.name}</span>
+            <span className="block text-sm tabular-nums text-muted-foreground">{choice.count.toLocaleString('fr-FR')} billets à {formatFcfa(choice.unitPrice)}</span>
+          </button>
+        ))}
+      </div>
       <p className="rounded-xl bg-muted p-3 text-base text-foreground-strong" aria-live="polite">
         Si votre prestataire vend {count.toLocaleString('fr-FR')} billets à <span className="tabular-nums">{formatFcfa(price)}</span>, vous gagnez environ{' '}
-        <strong key={`${count}-${price}`} className="ev-count-pop inline-block font-bold tabular-nums text-success-text">
+        <strong key={example.name} className="ev-count-pop inline-block font-bold tabular-nums text-success-text">
           {formatFcfa(total)}
         </strong>.
       </p>

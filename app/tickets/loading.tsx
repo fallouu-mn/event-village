@@ -13,9 +13,8 @@ export default function Loading() {
       </div>
       <div className="flex gap-2">
         <Skeleton className="h-11 w-32 rounded-full" />
-        <Skeleton className="h-11 w-40 rounded-full" />
-        <Skeleton className="h-11 w-32 rounded-full" />
-        <Skeleton className="h-11 w-32 rounded-full" />
+        <Skeleton className="h-11 w-28 rounded-full" />
+        <Skeleton className="h-11 w-36 rounded-full" />
       </div>
       <TicketSkeleton />
       <span className="sr-only">Chargement…</span>

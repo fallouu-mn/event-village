@@ -134,14 +134,15 @@ describe('UX-B — billets et fiche événement', () => {
     test('onglets de Mes billets comptés quand le chiffre est fiable', () => {
         const view = read('app/tickets/TicketsView.tsx');
         assert.match(view, /phase === 'ready' \? \{ count: tickets\.filter\(isActiveUpcoming\)\.length \}/, 'compteur À venir');
-        assert.match(view, /complete \? \{ count: tickets\.length \}/, 'compteur Tous seulement avec la liste complète');
-        assert.match(view, /complete \? \{ count: tickets\.filter\(/, 'compteur Historique seulement avec la liste complète');
+        // Lot « Pouce », côté client (modification signalée au rapport) : « Tous » et « Historique » fondus en « Passés »
+        assert.doesNotMatch(view, /id: 'tous'/, 'plus d’onglet « Tous »');
+        assert.match(view, /id: 'historique', label: 'Passés', \.\.\.\(complete \? \{ count: tickets\.filter\(\(t\) => !isActiveUpcoming\(t\)\)/, 'compteur Passés seulement avec la liste complète');
     });
 
     test('PDF de la carte : dit qu’il n’a pas de QR (le vrai reçu de paiement reste le lien « Reçu »)', () => {
         const card = read('components/tickets/TicketCard.tsx');
-        assert.match(card, /PDF sans QR/, 'libellé visible');
-        assert.match(card, /aria-label="Télécharger le billet en PDF — sans QR code/, 'nom accessible complet');
+        // Lot « Pouce », côté client (modification signalée au rapport) : ligne du menu « Plus », l'explication est écrite sous le nom (avant : seulement lue)
+        assert.match(card, /label: 'Télécharger le billet en PDF',\s*hint: 'Sans QR code : à l’entrée, montrez le numéro du billet/, 'libellé et explication visibles');
         assert.match(card, /href=\{`\/recu\/\$\{receiptPaymentId\}`\}/, 'lien reçu de paiement inchangé');
     });
 
@@ -295,7 +296,9 @@ describe('UX-B — transversal', () => {
     test('Explorer : tri court et filtres empilés dans la feuille sur petit écran', () => {
         const explore = read('app/explore/ExploreView.tsx');
         assert.match(explore, /\{ value: 'date', label: 'Date' \}/, 'libellé court');
-        assert.match(explore, /title="Filtres"/, 'ville et tri dans la feuille de filtres (lot design 2b)');
+        // Lot « Pouce », côté client (modification signalée) : feuille partagée avec les salles et les tables
+        assert.match(explore, /<FiltersSheet\b/, 'ville et tri dans la feuille de filtres (lot design 2b)');
+        assert.match(read('components/ui/FiltersSheet.tsx'), /title="Filtres"/);
         assert.match(explore, /<Select\s+label="Ville"/);
         assert.match(explore, /<Select\s+label="Trier par"/);
     });

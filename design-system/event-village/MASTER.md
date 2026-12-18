@@ -167,6 +167,10 @@ et `bg-[#FF7900]`. Le nom de l'opérateur reste écrit sur le bouton (jamais la 
 | `PageHeader` | `<h1>`, description, actions en `flex-wrap`, lien de retour |
 | `MoreMenu` (`MoreSheet`) | « Plus » (« Gérer » dans l'administration) : toutes les actions secondaires d'une carte, d'une ligne ou d'un écran ; feuille du bas au téléphone, liste sous le bouton au-delà, lignes de 48 px, flèches et Échap ; `about` = ce que vise le menu (lu après le nom du bouton) ; jamais pour une seule action (bouton direct) |
 | `ActionBar` | Action principale en barre fixe en bas (< 1024 px), les mêmes actions dans `PageHeader` au-delà ; `form` : barre d'enregistrement d'un formulaire long, à toutes les largeurs. Elle remplace la barre du bas (`data-form-action-bar`) : une seule barre fixe à la fois |
+| `PriceBar` | Réservation ou paiement (< 1024 px) : ce qu'est le montant, le montant, un seul bouton ; posée sur `ActionBar`. Tant qu'il manque un choix, le bouton y mène (`lib/ui/amener.ts`) au lieu d'être grisé |
+| `FormBar` | Bouton d'un formulaire dans la page : barre fixe < 1024 px, à sa place au-delà ; `fixed={false}` tant qu'il n'y a rien à enregistrer |
+| `BarRoom` | À poser dans toute barre fixe : efface « Navigation rapide », donne à la page la hauteur réelle de la barre (`--ev-barre`), suit le clavier (`--ev-clavier`, `lib/ui/clavier.ts`) |
+| `FiltersSheet`, `FiltersButton` (`FilteredSearch`) | Feuille de filtres commune (Explorer, salles, tables) : nombre de filtres actifs sur le bouton, « Tout effacer » et « Voir les résultats » en pied |
 | `FloatingAction` | « Créer », « Inviter », « Ajouter » d'une liste : bouton flottant en bas à droite (< 1024 px), au-dessus de la barre du bas ; en tête de page au-delà |
 | `FoldSection` | Section repliée (`<details>` natif) : titre et état en une ligne (« Facultatif », « 3 sur 5 »), détail au toucher |
 | `Field`, `TextInput`, `Textarea`, `Select` | libellé lié (`htmlFor` / `id`), aide et erreur reliées par `aria-describedby`, `aria-invalid`, erreur sous le champ |
@@ -243,6 +247,9 @@ Elles s'appliquent à **tout** l'écran, de chaque lot. Source : `docs/design/ma
   adresse (`?tab=`) mène toujours au même contenu.
 - **Deux réponses de même poids** (accepter, refuser une demande) restent côte à côte ; tout le reste sous « Plus ».
 - **L'état se lit sans ouvrir** : une `FoldSection` fermée dit sa valeur.
+- **Côté client** (17/12/2026) : sur téléphone, réserver, payer, acheter, commander et s'inscrire sont dans une barre (`PriceBar`,
+  `FormBar`) ou au pied de la feuille (`Modal footer`), toujours visibles, clavier ouvert compris ; rien n'est caché dessous.
+- **Un bouton qui ne peut pas encore agir dit ce qui manque et y mène** ; il n'est grisé que pendant un calcul ou un envoi.
 
 ### Briques partagées (lot « Mouvement et retours », 17/12/2026)
 

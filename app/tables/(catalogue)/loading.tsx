@@ -1,6 +1,6 @@
 import { HallCardSkeleton, Skeleton } from '@/components/ui/Skeleton';
 
-/** Lot 11b (écrans du client) : squelette de la recherche des établissements (en-tête, formulaire, cartes). */
+/** Lot 11b (écrans du client) : squelette de la recherche des établissements (en-tête, recherche, cartes). */
 export default function Loading() {
     return (
         <div role="status" aria-busy="true" className="space-y-6">
@@ -11,16 +11,12 @@ export default function Loading() {
                 </div>
                 <Skeleton className="h-11 w-44 rounded-xl" />
             </div>
-            <div className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    {Array.from({ length: 4 }).map((_, i) => (
-                        <div key={i} className="space-y-2">
-                            <Skeleton className="h-4 w-24 rounded-md" />
-                            <Skeleton className="h-12 w-full rounded-xl" />
-                        </div>
-                    ))}
+            <div className="space-y-3">
+                <div className="flex gap-2">
+                    <Skeleton className="h-12 flex-1 rounded-full" />
+                    <Skeleton className="h-12 w-28 rounded-full" />
                 </div>
-                <Skeleton className="h-11 w-40 rounded-xl" />
+                <Skeleton className="h-11 w-56 rounded-full" />
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {Array.from({ length: 6 }).map((_, i) => (

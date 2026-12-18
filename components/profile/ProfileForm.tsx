@@ -4,8 +4,10 @@ import React, { useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { MailCheck, MailWarning, RotateCcw, Save } from 'lucide-react';
 import { useAuth, type UserProfile } from '@/components/providers/AuthProvider';
+import { FormBar } from '@/components/ui/ActionBar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { cn } from '@/components/ui/cn';
 import { LinkButton } from '@/components/ui/LinkButton';
 import { TextInput } from '@/components/ui/Field';
 import { StatusBanner } from '@/components/ui/StatusBanner';
@@ -13,6 +15,7 @@ import { useToast } from '@/components/ui/Toast';
 import { ApiError, errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { PhoneChangeDialog } from '@/components/profile/PhoneChangeDialog';
 import { PasswordChangeDialog } from '@/components/profile/PasswordChangeDialog';
+import { showMessage } from '@/lib/ui/amener';
 import { isDeliverableEmail } from '@/lib/notifications/channels';
 import { adminPhonePath, SECURITY_PAGE_HREF } from '@/lib/admin/phone-path';
 import { AccountProfileSchema } from '@/lib/validations/account';
@@ -110,6 +113,9 @@ export function ProfileForm({ profile }: { profile: UserProfile }) {
     last_name: profile.last_name ?? '',
     email: emailState.address ?? '',
   });
+  /** Dernières valeurs enregistrées : la barre « Enregistrer » ne se fixe en bas que s'il y a quelque chose à enregistrer. */
+  const [saved, setSaved] = useState<Payload>(values);
+  const changed = FIELD_NAMES.some((name) => values[name] !== saved[name]);
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -127,6 +133,12 @@ export function ProfileForm({ profile }: { profile: UserProfile }) {
     setErrors((current) => (current[name] ? { ...current, [name]: undefined } : current));
   };
 
+  const undo = () => {
+    setValues(saved);
+    setErrors({});
+    setFailure(null);
+  };
+
   const validateOnBlur = (name: FieldName) => {
     const message = fieldError(name, values[name]);
     setErrors((current) => ({ ...current, [name]: message ?? undefined }));
@@ -137,6 +149,7 @@ export function ProfileForm({ profile }: { profile: UserProfile }) {
     try {
       const reply = await sendJson<SaveReply>('/api/account/profile', 'PATCH', payload);
       setValues(payload);
+      setSaved(payload);
       const feedback = feedbackAfterSave(reply);
       if (feedback) setEmailFeedback(feedback);
       await refreshProfile();
@@ -305,13 +318,20 @@ export function ProfileForm({ profile }: { profile: UserProfile }) {
           <StatusBanner tone={emailFeedback.tone} announce={emailFeedback.tone === 'danger' ? 'alert' : 'status'} title={emailFeedback.text} />
         )}
         {failure && (
-          <StatusBanner tone="danger" announce="alert" title="Enregistrement impossible">
-            {failure}
-          </StatusBanner>
+          <div ref={showMessage}>
+            <StatusBanner tone="danger" announce="alert" title="Enregistrement impossible">
+              {failure}
+            </StatusBanner>
+          </div>
         )}
-        <Button type="submit" isLoading={isSaving} leftIcon={<Save size={18} aria-hidden="true" />}>
-          Enregistrer le profil
-        </Button>
+        <FormBar fixed={changed} keepPlace>
+          <Button type="submit" size="lg" className={cn(changed && 'flex-1 px-4 lg:flex-none lg:px-7')} isLoading={isSaving} leftIcon={<Save size={18} aria-hidden="true" />}>
+            Enregistrer le profil
+          </Button>
+          {changed && (
+            <Button type="button" variant="ghost" size="lg" className="px-3 lg:px-7" onClick={undo} disabled={isSaving}>Annuler</Button>
+          )}
+        </FormBar>
       </form>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">

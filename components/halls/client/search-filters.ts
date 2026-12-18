@@ -15,6 +15,11 @@ export interface HallFilters {
 
 export const EMPTY_FILTERS: HallFilters = { q: '', city: '', date: '', days: '', capacity: '', priceMax: '', sort: 'recent' };
 
+/** Filtres actifs de la feuille (nombre du bouton « Filtres ») ; le texte, toujours visible, n'en est pas un. */
+export function activeCount(f: HallFilters): number {
+    return [f.city, f.date, f.capacity, f.priceMax, f.sort === 'price'].filter(Boolean).length;
+}
+
 /** Adresse de recherche (paramètres vides retirés ; la durée n'a de sens qu'avec une date). */
 export function filtersQuery(f: HallFilters): string {
     const p = new URLSearchParams();

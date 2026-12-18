@@ -202,7 +202,7 @@ export default async function TablesSearchPage({ searchParams }: { searchParams:
                     </LinkButton>
                 }
             />
-            <VenueSearch key={query} cities={cities} initial={filters} today={today} maxDate={maxDate} dishCount={daily.dishes.length}>
+            <VenueSearch cities={cities} initial={filters} today={today} maxDate={maxDate} dishCount={daily.dishes.length}>
                 {content}
             </VenueSearch>
         </div>

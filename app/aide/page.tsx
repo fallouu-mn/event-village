@@ -40,7 +40,7 @@ const ANSWERS: Array<{ id: string; title: string; icon: React.ReactNode; body: R
                 Un événement annulé est remboursé automatiquement sur le compte Wave ou Orange Money qui a payé ; vous êtes
                 prévenu par SMS. S’il est reporté de plus de 24 heures ou déplacé dans une autre ville, vous pouvez demander
                 le remboursement dans Mes billets jusqu’au début. L’argent arrive au plus tard 15 jours après la décision.
-                Un billet acheté au guichet est remboursé par l’organisateur. Le suivi est dans Mes billets, onglet Historique.
+                Un billet acheté au guichet est remboursé par l’organisateur. Le suivi est dans Mes billets, onglet Passés.
             </>
         ),
     },

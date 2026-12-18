@@ -56,7 +56,8 @@ export function ActivitySummary() {
 
     if (state === 'none') return null;
     if (state === 'loading' || !activity) {
-        return <div className="h-40 animate-pulse rounded-2xl border border-border bg-card shadow-sm" role="status" aria-label="Chargement de votre synthèse" />;
+        // Hauteur de la carte chargée (téléphone et ordinateur) : le formulaire du profil, dessous, ne descend pas sous la barre
+        return <div className="h-[242px] animate-pulse rounded-2xl border border-border bg-card shadow-sm" role="status" aria-label="Chargement de votre synthèse" />;
     }
 
     const outings = activity.outingsYear;

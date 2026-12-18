@@ -3,7 +3,7 @@
  * JavaScript ne soit arrivé (2 à 3 s de plus sur un réseau lent). Un bouton touché pendant ce temps ne ferait rien.
  *
  * LISTE FERMÉE (question de Fallou du 16/12) : seuls les boutons d'AFFICHAGE marqués un par un `data-ev-rejouable="<clé>"` sont
- * refaits : l'aide au transfert et les onglets de Mes billets. Un bouton non marqué n'est JAMAIS refait : transfert,
+ * refaits : l'aide au transfert, « Plus » sous un billet (il ouvre une liste) et les onglets de Mes billets. Un bouton non marqué n'est JAMAIS refait : transfert,
  * remboursement, annulation de transfert, billet reçu (accepter, refuser), paiement, ni aucun autre ; la personne le touche de
  * nouveau. Ne jamais poser cette marque sur une action (tests/schema/mes-billets-rapide.test.ts, B).
  *

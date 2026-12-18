@@ -36,7 +36,7 @@
  *  5 : PIN régisseur saisi à l'ouverture de la caisse (R42, A11) ; aide du numéro de l'acheteur au guichet (R12) ;
  *  6 : minimum, frais et « Vous recevrez 5 940 F CFA » lus avant le code (R62) ; tableau « Par canal » (R50) ;
  *  7 : ligne « Ventes au guichet » à 0 dans la fenêtre d'annulation (R20) ; aucun avertissement « en cours » (R48) ;
- *  9 : /tickets sans paramètre ouvre « Reçus » quand l'invitation attend (R45, A10) ;
+ *  9 : /tickets reste sur « À venir » quand l'invitation attend, et la pastille de « Billets reçus » le dit (lot « Pouce », à la place de R45) ;
  *  8 : « Versements à reprendre », « Renvoyer » avec justification par POST /api/admin/cashouts/[id]/resend (R1, R9, R10,
  *      B4 : route retry supprimée) ; suspension de P1 depuis sa fiche partenaire avec motif (R6, R55), lien « Voir la fiche
  *      partenaire » de /admin/users, partners.status et trace de cascade sur E3 publié (R5), E1 déjà suspendu hors cascade.
@@ -960,7 +960,7 @@ test('acte 7 [client] [partenaire] : annulation de E2, envoyeur par la vraie rou
     });
 
     await test.step('Mes billets : billet Remboursé', async () => {
-        await client.goto('/tickets?tab=tous');
+        await client.goto('/tickets?tab=historique'); // lot « Pouce » : onglet « Passés »
         const card = client.locator('li, article').filter({ hasText: r.e2.title }).last();
         await expect(card, 'billet de E2 dans Mes billets').toBeVisible({ timeout: 30_000 });
         await expect(card, 'statut affiché').toContainText(/remboursé/i);
@@ -1050,9 +1050,12 @@ test('acte 9 [partenaire] [client] [contrôleur] : invitation d’un numéro san
         await invitee.getByRole('button', { name: /^créer mon compte$/i }).click();
         await invitee.waitForURL((url) => !url.pathname.startsWith('/register'), { timeout: 30_000 });
 
-        // Lot 9 bis (R45, A10) : sans onglet demandé, Mes billets ouvre « Reçus » quand un billet attend
+        // Lot « Pouce » (décision de Fallou, à la place de R45) : Mes billets reste sur « À venir », la pastille dit qu'un billet attend
         await invitee.goto('/tickets');
-        await expect(invitee.getByRole('tab', { name: /^billets reçus/i }), '« Billets reçus » ouvert d’office (R45)').toHaveAttribute('aria-selected', 'true', { timeout: 30_000 }); // lot UX-A : onglet « Billets reçus »
+        const received = invitee.getByRole('tab', { name: /^billets reçus : 1 à accepter$/i });
+        await expect(received, 'pastille de « Billets reçus »').toBeVisible({ timeout: 30_000 });
+        await expect(invitee.getByRole('tab', { name: /^à venir/i }), '« À venir » reste ouvert').toHaveAttribute('aria-selected', 'true');
+        await received.click();
         const offer = invitee.locator('li, article, section').filter({ hasText: r.e1.title }).filter({ has: invitee.getByRole('button', { name: /^accepter le billet$/i }) }).last();
         await expect(offer, 'invitation dans l’onglet Billets reçus').toBeVisible({ timeout: 30_000 });
         // Design 1b (point 8, run 385) : expéditeur d'une invitation écrit « Invitation de l’organisateur » partout côté client

@@ -32,6 +32,7 @@ import { badgeVariantOf, capitalize, instantDay, instantText, reservationLine } 
 import { useTableCancel } from './useTableCancel';
 import { useNow } from './useNow';
 import { IconSwap } from '@/components/ui/IconSwap';
+import { PriceBar } from '@/components/ui/ActionBar';
 
 function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
     return (
@@ -249,7 +250,7 @@ export function ReservationDetail({ reservation: r, reminder }: { reservation: C
                     <aside className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-5 shadow-sm lg:sticky lg:top-20 lg:self-start" aria-label="Actions">
                         {r.canPay && (
                             <>
-                                <TablePayButton reservationId={r.id} venueName={r.venueName} depositAmount={r.depositAmount} totalAmount={r.totalAmount} />
+                                <TablePayButton reservationId={r.id} venueName={r.venueName} depositAmount={r.depositAmount} totalAmount={r.totalAmount} className="hidden lg:inline-flex" />
                                 <p className="text-sm text-muted-foreground">{`Total à payer, frais compris : ${fcfaText(r.totalAmount)}. Paiement par Wave ou Orange Money.`}</p>
                             </>
                         )}
@@ -264,6 +265,12 @@ export function ReservationDetail({ reservation: r, reminder }: { reservation: C
                     </aside>
                 )}
             </div>
+
+            {r.canPay && (
+                <PriceBar label="Paiement de l’acompte" caption="Acompte, frais compris" amount={fcfaText(r.totalAmount)}>
+                    <TablePayButton reservationId={r.id} venueName={r.venueName} depositAmount={r.depositAmount} totalAmount={r.totalAmount} label="Payer l’acompte" className="flex-auto" />
+                </PriceBar>
+            )}
 
             {cancel.dialog}
         </div>

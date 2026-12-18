@@ -111,7 +111,8 @@ describe('paiement : un seul grand moment', () => {
     test('les boutons d’achat d’un événement sont hors de la règle', () => {
         const src = read('components/event-page/EventTicketing.tsx');
         const buys = src.split('\n').filter((l) => l.includes('isLoading={isClaimingFree}'));
-        assert.equal(buys.length, 3);
+        // Lot « Pouce », côté client (modification signalée) : 3 → 2, le bouton du panneau n'existe plus sur téléphone (décision 6)
+        assert.equal(buys.length, 2);
         for (const l of buys) assert.match(l, /data-ev-action=\{undefined\}/);
     });
     test('page de suivi du paiement : lectures et étapes inchangées, seules les icônes se fondent', () => {

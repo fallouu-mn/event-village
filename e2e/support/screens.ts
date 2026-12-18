@@ -2101,7 +2101,7 @@ export const SCREENS: readonly Screen[] = [
     // ── Lot 7 : billet hors ligne (7.1, E2) ─────────────────────────────────
     {
         id: 'billet-hors-ligne-disponible', titre: 'Mes billets — billet disponible hors ligne (service worker actif)', role: 'client', needsIds: true,
-        path: () => '/tickets?tab=a-venir', serviceWorkers: 'allow', // A10 (R45) : onglet des billets demandé, sinon « Reçus » d'office
+        path: () => '/tickets?tab=a-venir', serviceWorkers: 'allow', // onglet des billets demandé dans l'adresse
         ready: async ({ page }) => {
             const state = page.locator('[data-ev-offline-state="available"]').first();
             await expect(state).toBeVisible({ timeout: 45_000 });
@@ -2112,7 +2112,7 @@ export const SCREENS: readonly Screen[] = [
     },
     {
         id: 'billet-hors-ligne-a-telecharger', titre: 'Mes billets — billet pas encore enregistré sur le téléphone (téléchargement en cours)', role: 'client', needsIds: true,
-        path: () => '/tickets?tab=a-venir', holdRequests: [{ url: OFFLINE_CODES_URL, method: 'GET' }], // A10 (R45)
+        path: () => '/tickets?tab=a-venir', holdRequests: [{ url: OFFLINE_CODES_URL, method: 'GET' }],
         ready: async ({ page }) => {
             const state = page.locator('[data-ev-offline-state="missing"]').first();
             await expect(state).toBeVisible({ timeout: 30_000 });
@@ -2122,7 +2122,7 @@ export const SCREENS: readonly Screen[] = [
     },
     {
         id: 'billet-hors-ligne-qr', titre: 'Billet hors ligne — QR affiché sans réseau (page servie par le service worker)', role: 'client', needsIds: true,
-        path: () => '/tickets?tab=a-venir', serviceWorkers: 'allow', // A10 (R45)
+        path: () => '/tickets?tab=a-venir', serviceWorkers: 'allow',
         // Billet de « ce soir » (contrôle déjà ouvert), pas celui de « la veille » : le seed ne modifie pas
         // access.scan_window_before_hours, donc le lot téléchargé la veille commence à l'ouverture du contrôle
         // (début − before_hours, D31) et la page affiche à juste titre « Le code d'entrée s'affichera ici à partir
@@ -2328,9 +2328,8 @@ export const SCREENS: readonly Screen[] = [
         path: (i) => `/events/${ids(i).events.ceSoir.id}`,
         actions: async ({ page }) => {
             await page.getByRole('button', { name: /^ajouter un billet standard/i }).click();
-            // Bouton du panneau de billetterie (« Acheter 1 billet (…) ») : à 390 px la barre d'achat fixe du bas
-            // (lg:hidden) porte aussi « Acheter (…) », même action ; /^acheter/ visait les deux (run 77, mode strict).
-            await page.getByRole('button', { name: /^acheter \d+ billets? \(/i }).click();
+            // Lot « Pouce », côté client (décision 6, modification signalée) : un seul « Acheter » à l'écran, « Acheter (1) » dans la barre du téléphone
+            await page.getByRole('button', { name: /^acheter/i }).click();
             await expect(page.getByRole('dialog').or(page.getByRole('alertdialog'))).toBeVisible();
             // Design 1b (point 7) : opérateur choisi (grand bouton Wave sélectionné)
             // Bouton radio visuellement masqué : on touche son étiquette, comme une personne
@@ -2345,7 +2344,7 @@ export const SCREENS: readonly Screen[] = [
         initStorage: { 'event-village:appareil:paiement': JSON.stringify({ operator: 'ORANGE_MONEY', phone: '781234567' }) },
         actions: async ({ page }) => {
             await page.getByRole('button', { name: /^ajouter un billet standard/i }).click();
-            await page.getByRole('button', { name: /^acheter \d+ billets? \(/i }).click();
+            await page.getByRole('button', { name: /^acheter/i }).click();
             await expect(page.getByRole('dialog').or(page.getByRole('alertdialog'))).toBeVisible();
             await expect(page.getByRole('radio', { name: /^orange money/i }).first()).toBeChecked();
             await expect(page.getByText(/dernier paiement sur ce téléphone/i)).toBeVisible();
@@ -2632,7 +2631,7 @@ export const SCREENS: readonly Screen[] = [
     },
     {
         id: 'confirmation-mot-de-passe', titre: 'Mes billets — transfert : boîte « mot de passe » avant l’envoi (réponse imposée, rien ne part)', role: 'client', needsIds: true,
-        path: () => '/tickets?tab=a-venir', // A10 (R45) : la carte et son bouton « Transférer » sont dans « À venir »
+        path: () => '/tickets?tab=a-venir', // la carte et son bouton « Transférer » sont dans « À venir »
         // Le transfert ne part jamais au serveur : réponse 403 du contrat 4.2 imposée (le seed reste intact)
         stubResponses: [{ url: TRANSFER_URL, method: 'POST', status: 403, body: PASSWORD_CONFIRMATION_REQUIRED }],
         allowFailures: [TRANSFER_URL],

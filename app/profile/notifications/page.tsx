@@ -104,16 +104,16 @@ async function readPreferences(): Promise<LoadResult> {
     body = await res.json();
   } catch (err) {
     console.error(`[Préférences] réponse illisible (HTTP ${res.status}) :`, err instanceof Error ? err.message : String(err));
-    return { ok: false, message: `Réponse inattendue du serveur (erreur ${res.status}).` };
+    return { ok: false, message: 'Vos préférences ne peuvent pas être affichées pour le moment. Réessayez dans un instant.' };
   }
   if (!res.ok) {
-    const message = isRecord(body) && typeof body.error === 'string' && body.error ? body.error : `Vos préférences n’ont pas pu être chargées (erreur ${res.status}).`;
+    const message = isRecord(body) && typeof body.error === 'string' && body.error ? body.error : 'Vos préférences ne peuvent pas être affichées pour le moment. Réessayez dans un instant.';
     return { ok: false, message };
   }
   const data = parsePreferences(body);
   if (!data) {
     console.error('[Préférences] réponse inattendue :', body);
-    return { ok: false, message: 'Réponse inattendue du serveur.' };
+    return { ok: false, message: 'Vos préférences ne peuvent pas être affichées pour le moment. Réessayez dans un instant.' };
   }
   return { ok: true, data };
 }

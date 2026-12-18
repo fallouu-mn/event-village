@@ -80,7 +80,7 @@ export function IncomingTransfers({ phase, data, error, onRetry, isRetrying = fa
       }
       setDeclining(null);
       if (!res.ok) {
-        setAcceptError(typeof body.error === 'string' && body.error ? body.error : `Le billet n’a pas pu être refusé (erreur ${res.status}).`);
+        setAcceptError(typeof body.error === 'string' && body.error ? body.error : 'Le billet n’a pas pu être refusé. Réessayez dans un instant.');
         if (body.code === 'PHONE_NOT_VERIFIED') setIsVerifyOpen(true);
       } else {
         toast.success(typeof body.message === 'string' && body.message ? body.message : 'Billet refusé.');
@@ -109,7 +109,7 @@ export function IncomingTransfers({ phase, data, error, onRetry, isRetrying = fa
         console.error(`[Billets reçus] réponse illisible (HTTP ${res.status}) :`, err instanceof Error ? err.message : String(err));
       }
       if (!res.ok) {
-        const message = typeof body.error === 'string' && body.error ? body.error : `Le billet n’a pas pu être accepté (erreur ${res.status}).`;
+        const message = typeof body.error === 'string' && body.error ? body.error : 'Le billet n’a pas pu être accepté. Réessayez dans un instant.';
         setAcceptError(message);
         setConfirming(null);
         if (body.code === 'PHONE_NOT_VERIFIED') setIsVerifyOpen(true);

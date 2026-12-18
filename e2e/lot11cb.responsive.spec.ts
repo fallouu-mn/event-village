@@ -312,6 +312,13 @@ for (const theme of THEMES) {
                 await expect(page.getByRole('heading', { name: /^Table \d+ · Carré VIP$/ })).toBeVisible({ timeout: 20_000 });
                 await expect(page.getByText('1/6 places envoyées')).toBeVisible();
                 await expect(page.getByText('Envoyez vos 3 places')).toBeVisible();
+                // Lot « Pouce », côté client (décision 7) : une façon principale (partage du téléphone, WhatsApp sans partage
+                // possible), l'envoi du billet sous « Autres moyens »
+                await expect(page.getByRole('button', { name: /^inviter (mes amis|par whatsapp)$/i })).toHaveCount(1);
+                const byNumber = page.getByRole('button', { name: /^envoyer à son numéro$/i });
+                await expect(byNumber).toBeHidden();
+                await page.getByText('Autres moyens', { exact: true }).click();
+                await expect(byNumber).toBeVisible();
                 await settle(page);
                 await checkLayout(page, w.width, w.phone, 'Ma table');
                 await shot(page, 'ma-table', w.width, theme.key);

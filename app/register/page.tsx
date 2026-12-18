@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronDown, Eye, EyeOff, LogIn, MessageSquareText, Pencil, RotateCcw, ShieldCheck, UserPlus } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
+import { FormBar } from '@/components/ui/ActionBar';
 import { Button } from '@/components/ui/Button';
 import { Stepper } from '@/components/ui/Stepper';
 import { IconButton } from '@/components/ui/IconButton';
@@ -19,6 +20,7 @@ import { loadBrowserClient } from '@/lib/supabase/browser';
 import { RegisterStartSchema, RegisterWithCodeSchema, normalizePhoneNumber } from '@/lib/validations/auth';
 import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { bringToView, showMessage } from '@/lib/ui/amener';
 import { safeInternalPath } from '@/lib/auth/safe-redirect';
 import { LOGIN_PREFILL_PHONE_KEY } from '@/components/auth/LoginForm';
 
@@ -81,10 +83,21 @@ function codeOf(result: ApiResult): string | null {
 }
 
 /** Champs dont l'erreur est dite sous le champ (refus de validation ou de la route qui les nomment). */
-type FieldName = 'email' | 'referralCode';
+type FieldName = 'firstName' | 'lastName' | 'password' | 'email' | 'referralCode' | 'acceptTerms' | 'adult';
+
+/** Champs dans l'ordre de l'écran, avec l'identifiant qui reçoit le focus. */
+const FIELD_IDS: ReadonlyMap<FieldName, string> = new Map<FieldName, string>([
+    ['firstName', 'inscription-prenom'],
+    ['lastName', 'inscription-nom'],
+    ['password', 'inscription-mot-de-passe'],
+    ['email', 'inscription-email'],
+    ['referralCode', 'inscription-parrainage'],
+    ['acceptTerms', 'inscription-conditions'],
+    ['adult', 'inscription-majeur'],
+]);
 
 function fieldNameOf(value: unknown): FieldName | null {
-    return value === 'email' || value === 'referralCode' ? value : null;
+    return FIELD_IDS.has(value as FieldName) ? (value as FieldName) : null;
 }
 
 /** Sort du lien de vérification de l'adresse saisie (contrat 4.6 : `email_verification` de la réponse). */
@@ -140,8 +153,6 @@ export default function RegisterPage() {
     const [created, setCreated] = useState(false);
 
     const firstNameRef = useRef<HTMLInputElement | null>(null);
-    const emailRef = useRef<HTMLInputElement | null>(null);
-    const referralRef = useRef<HTMLInputElement | null>(null);
     /** Champ à focaliser après le rendu (le champ du parrainage n'existe qu'une fois les options ouvertes). */
     const [focusField, setFocusField] = useState<FieldName | null>(null);
 
@@ -170,7 +181,7 @@ export default function RegisterPage() {
 
     useEffect(() => {
         if (!focusField) return;
-        (focusField === 'email' ? emailRef : referralRef).current?.focus();
+        document.getElementById(FIELD_IDS.get(focusField) ?? '')?.focus();
         setFocusField(null);
     }, [focusField]);
 
@@ -191,10 +202,10 @@ export default function RegisterPage() {
     };
 
     /** Erreur dite sous son champ ; le code de parrainage ouvre d'abord « Plus d'options ». */
-    const showFieldError = (field: FieldName, message: string) => {
-        setFieldErrors({ [field]: message });
-        if (field === 'referralCode') setMoreOptions(true);
-        setFocusField(field);
+    const showFieldErrors = (found: Partial<Record<FieldName, string>>, first: FieldName) => {
+        setFieldErrors(found);
+        if (found.referralCode) setMoreOptions(true);
+        setFocusField(first);
     };
 
     const loginHref = redirectTo ? `/login?redirect=${encodeURIComponent(redirectTo)}` : '/login';
@@ -231,7 +242,7 @@ export default function RegisterPage() {
                     setAlreadyRegistered(true);
                     setStep('phone');
                 }
-                setErrorMessage(messageOf(result, `Le code n’a pas pu être envoyé (erreur ${result.status}). Réessayez.`));
+                setErrorMessage(messageOf(result, 'Le code n’a pas pu être envoyé. Réessayez dans un instant.'));
                 return;
             }
             const servedPhone = typeof result.body?.phone === 'string' ? result.body.phone : normalizePhoneNumber(target);
@@ -260,6 +271,7 @@ export default function RegisterPage() {
 
         if (!/^\d{6}$/.test(otpCode)) {
             setCodeError('Saisissez le code à 6 chiffres reçu par SMS.');
+            bringToView('inscription-code');
             return;
         }
         const payload = {
@@ -276,11 +288,15 @@ export default function RegisterPage() {
         };
         const parsed = RegisterWithCodeSchema.safeParse(payload);
         if (!parsed.success) {
-            const issue = parsed.error.issues[0];
-            const message = issue?.message ?? 'Vérifiez les informations saisies.';
-            const field = fieldNameOf(issue?.path[0]);
-            if (field) showFieldError(field, message);
-            else setErrorMessage(message);
+            // Chaque champ à compléter le dit sous lui, en une fois ; le premier reçoit le focus
+            const found: Partial<Record<FieldName, string>> = {};
+            for (const issue of parsed.error.issues) {
+                const field = fieldNameOf(issue.path[0]);
+                if (field) found[field] ??= issue.message;
+            }
+            const first = Array.from(FIELD_IDS.keys()).find((name) => found[name]);
+            if (first) showFieldErrors(found, first);
+            else setErrorMessage(parsed.error.issues[0]?.message ?? 'Vérifiez les informations saisies.');
             return;
         }
 
@@ -289,13 +305,13 @@ export default function RegisterPage() {
             const result = await postJson('/api/auth/register', payload);
             if (!result.ok) {
                 const code = codeOf(result);
-                const message = messageOf(result, `Le compte n’a pas pu être créé (erreur ${result.status}).`);
+                const message = messageOf(result, 'Votre compte n’a pas pu être créé. Réessayez dans un instant.');
                 const field = fieldNameOf(result.body?.field);
                 if (code === 'INVALID_CODE' || code === 'CODE_EXPIRED' || code === 'TOO_MANY_ATTEMPTS' || code === 'REGISTRATION_CODE_REQUIRED') {
                     setCodeError(code === 'TOO_MANY_ATTEMPTS' ? `${message} Demandez un nouveau code.` : message);
                 } else if (field) {
                     // R86 (REFERRAL_CODE_UNKNOWN) et adresse refusée (INVALID_FIELD) : sous le champ ; le code SMS reste valable.
-                    showFieldError(field, message);
+                    showFieldErrors({ [field]: message }, field);
                 } else {
                     if (code === 'ACCOUNT_ALREADY_EXISTS') setAlreadyRegistered(true);
                     setErrorMessage(message);
@@ -382,7 +398,7 @@ export default function RegisterPage() {
                     <Stepper steps={REGISTER_STEPS} current={step} label="Étapes de l’inscription" caption={false} className="mx-auto max-w-48" />
 
                     {errorMessage && (
-                        <StatusBanner
+                        <div ref={showMessage}><StatusBanner
                             tone="danger"
                             announce="alert"
                             title={errorMessage}
@@ -391,7 +407,7 @@ export default function RegisterPage() {
                                     Recevoir un code de connexion
                                 </LinkButton>
                             ) : undefined}
-                        />
+                        /></div>
                     )}
 
                     {signInFailed && (
@@ -463,23 +479,26 @@ export default function RegisterPage() {
                                 hint="Mobile sénégalais : 70, 75, 76, 77 ou 78. Le code arrive par SMS sur ce numéro."
                                 required
                             />
-                            <Button
-                                type="submit"
-                                variant="primary"
-                                size="lg"
-                                fullWidth
-                                isLoading={isLoading}
-                                leftIcon={<MessageSquareText size={18} />}
-                            >
-                                Recevoir le code par SMS
-                            </Button>
+                            <FormBar>
+                                <Button
+                                    type="submit"
+                                    variant="primary"
+                                    size="lg"
+                                    fullWidth
+                                    isLoading={isLoading}
+                                    leftIcon={<MessageSquareText size={18} />}
+                                >
+                                    Recevoir le code par SMS
+                                </Button>
+                            </FormBar>
                         </form>
                     )}
 
                     {/* ÉTAPE 2 : code reçu et profil */}
                     {step === 'profile' && !created && (
-                        <form noValidate onSubmit={handleCreateAccount} className="ev-arrive space-y-5">
-                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-background px-4 py-2">
+                        <form noValidate onSubmit={handleCreateAccount} className="space-y-5">
+                            {/* L'arrivée en glissant (ev-arrive) porte sur ce bloc, pas sur le formulaire : elle déplacerait la barre fixe */}
+                            <div className="ev-arrive flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-background px-4 py-2">
                                 <p className="text-sm text-foreground-strong">
                                     Numéro : <span className="whitespace-nowrap font-semibold tabular-nums">{confirmedPhone}</span>
                                 </p>
@@ -488,7 +507,7 @@ export default function RegisterPage() {
                                 </Button>
                             </div>
 
-                            <fieldset className="space-y-3">
+                            <fieldset id="inscription-code" className="scroll-mt-24 space-y-3">
                                 <legend id="inscription-otp-titre" className="text-sm font-semibold text-foreground-strong">Code reçu par SMS</legend>
                                 <p id="inscription-otp-aide" className="text-sm text-muted-foreground">
                                     6 chiffres, envoyés au <span className="whitespace-nowrap tabular-nums">{confirmedPhone}</span>.
@@ -527,7 +546,8 @@ export default function RegisterPage() {
                                     id="inscription-prenom"
                                     label="Prénom"
                                     value={firstName}
-                                    onChange={(e) => setFirstName(e.target.value)}
+                                    onChange={(e) => { setFirstName(e.target.value); clearFieldError('firstName'); }}
+                                    error={fieldErrors.firstName}
                                     placeholder="Moussa"
                                     autoComplete="given-name"
                                     required
@@ -536,7 +556,8 @@ export default function RegisterPage() {
                                     id="inscription-nom"
                                     label="Nom"
                                     value={lastName}
-                                    onChange={(e) => setLastName(e.target.value)}
+                                    onChange={(e) => { setLastName(e.target.value); clearFieldError('lastName'); }}
+                                    error={fieldErrors.lastName}
                                     placeholder="Diop"
                                     autoComplete="family-name"
                                     required
@@ -550,7 +571,8 @@ export default function RegisterPage() {
                                         label="Mot de passe"
                                         type={showPassword ? 'text' : 'password'}
                                         value={password}
-                                        onChange={(e) => setPassword(e.target.value)}
+                                        onChange={(e) => { setPassword(e.target.value); clearFieldError('password'); }}
+                                        aria-invalid={fieldErrors.password ? true : undefined}
                                         placeholder="10 caractères au moins"
                                         autoComplete="new-password"
                                         required
@@ -567,12 +589,12 @@ export default function RegisterPage() {
                                         <IconSwap on={showPassword} off={<Eye size={20} />} onIcon={<EyeOff size={20} />} />
                                     </IconButton>
                                 </div>
+                                {fieldErrors.password && <p role="alert" className="text-sm font-medium text-danger-text">{fieldErrors.password}</p>}
                                 <PasswordStrengthChecklist password={password} id="inscription-mot-de-passe-criteres" />
                             </div>
 
                             {/* Lot 9 bis (G.47) : l'email reste facultatif mais n'est plus caché sous « Plus d'options ». */}
                             <TextInput
-                                ref={emailRef}
                                 id="inscription-email"
                                 label="Adresse email (facultative)"
                                 type="email"
@@ -603,7 +625,6 @@ export default function RegisterPage() {
                                 {moreOptions && (
                                     <div id="inscription-options" className="ev-arrive space-y-4 border-t border-border p-4">
                                         <TextInput
-                                            ref={referralRef}
                                             id="inscription-parrainage"
                                             label="Code de parrainage (facultatif)"
                                             value={referralCode}
@@ -623,7 +644,7 @@ export default function RegisterPage() {
                             <fieldset className="space-y-2">
                                 <legend className="sr-only">Conditions de l’inscription</legend>
                                 <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-foreground">
-                                    <input type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-input accent-primary" data-testid="inscription-conditions" />
+                                    <input type="checkbox" checked={acceptTerms} id="inscription-conditions" onChange={(e) => { setAcceptTerms(e.target.checked); clearFieldError('acceptTerms'); }} aria-invalid={Boolean(fieldErrors.acceptTerms)} aria-describedby={fieldErrors.acceptTerms ? 'inscription-conditions-erreur' : undefined} className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-input accent-primary" data-testid="inscription-conditions" />
                                     <span>
                                         J’accepte les{' '}
                                         <a href="/conditions" target="_blank" rel="noopener" className="font-semibold text-primary-text underline underline-offset-4">conditions générales</a>
@@ -631,10 +652,12 @@ export default function RegisterPage() {
                                         <a href="/confidentialite" target="_blank" rel="noopener" className="font-semibold text-primary-text underline underline-offset-4">politique de confidentialité</a>.
                                     </span>
                                 </label>
+                                {fieldErrors.acceptTerms && <p id="inscription-conditions-erreur" role="alert" className="text-sm font-medium text-danger-text">{fieldErrors.acceptTerms}</p>}
                                 <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-foreground">
-                                    <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-input accent-primary" data-testid="inscription-majeur" />
+                                    <input type="checkbox" checked={adult} id="inscription-majeur" onChange={(e) => { setAdult(e.target.checked); clearFieldError('adult'); }} aria-invalid={Boolean(fieldErrors.adult)} aria-describedby={fieldErrors.adult ? 'inscription-majeur-erreur' : undefined} className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-input accent-primary" data-testid="inscription-majeur" />
                                     <span>J’ai 18 ans ou plus.</span>
                                 </label>
+                                {fieldErrors.adult && <p id="inscription-majeur-erreur" role="alert" className="text-sm font-medium text-danger-text">{fieldErrors.adult}</p>}
                             </fieldset>
 
                             {/* Lot « Légal B » (G16, Q19) : avis facultatifs coupés sans accord ; case jamais cochée d'avance */}
@@ -643,17 +666,19 @@ export default function RegisterPage() {
                                 <span>Recevoir aussi les rappels et nouveautés facultatifs (modifiable à tout moment dans votre profil).</span>
                             </label>
 
-                            <Button
-                                type="submit"
-                                variant="primary"
-                                size="lg"
-                                fullWidth
-                                isLoading={isLoading}
-                                disabled={otpCode.length !== 6 || !acceptTerms || !adult}
-                                leftIcon={<UserPlus size={18} />}
-                            >
-                                Créer mon compte
-                            </Button>
+                            {/* Lot « Pouce », côté client : jamais grisé ; ce qui manque s'écrit sous le champ, qui vient à l'écran */}
+                            <FormBar>
+                                <Button
+                                    type="submit"
+                                    variant="primary"
+                                    size="lg"
+                                    fullWidth
+                                    isLoading={isLoading}
+                                    leftIcon={<UserPlus size={18} />}
+                                >
+                                    Créer mon compte
+                                </Button>
+                            </FormBar>
                         </form>
                     )}
 

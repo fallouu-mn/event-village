@@ -180,7 +180,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({ isOpen, onClose, t
         data = await res.json();
       } catch (err) {
         console.error(`[TransferModal] réponse illisible (HTTP ${res.status}) :`, err instanceof Error ? err.message : String(err));
-        setServerError(`Réponse inattendue du serveur (erreur ${res.status}).`);
+        setServerError('Nous n’avons pas reçu la confirmation. Actualisez la page avant de recommencer.');
         return;
       }
       if (res.status === 403 && data.code === PASSWORD_CONFIRMATION_REQUIRED) {

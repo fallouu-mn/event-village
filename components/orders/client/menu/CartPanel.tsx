@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ArrowLeft, Clock, LogIn, Minus, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
@@ -10,6 +10,7 @@ import { Select, Textarea, TextInput } from '@/components/ui/Field';
 import { cn } from '@/components/ui/cn';
 import { IconSwap } from '@/components/ui/IconSwap';
 import { formatFcfa } from '@/lib/format';
+import { reducedMotion } from '@/lib/ui/mouvement';
 import { ORDER_MODE_LABELS, type MenuProduct, type OrderMode, type OrderPaymentChoice, type VenueMenu } from '@/lib/orders/menu-types';
 import { COMMENT_MAX, INCOMPLETE_CODES, type CartLine, type Checkout, type PriceChange, type QuoteState, type TimeChoices } from '@/lib/orders/cart-client';
 import { etaLabel } from '@/lib/orders/client-view';
@@ -135,6 +136,8 @@ export interface CartPanelProps {
     legalReady: boolean;
     onLegal: (state: PaymentLegalState) => void;
     onBrowse?: () => void;
+    /** Feuille du téléphone : le bouton est dans son pied (CartAction), pas dans la page. */
+    sheet?: boolean;
 }
 
 /**
@@ -144,6 +147,20 @@ export interface CartPanelProps {
  */
 export function CartPanel(props: CartPanelProps) {
     const { menu, products, lines, step, checkout, quote, signedIn } = props;
+    const top = useRef<HTMLDivElement>(null);
+    const notice = useRef<HTMLDivElement>(null);
+    // « Finaliser » et « Modifier le panier » : la feuille repart du haut
+    const shownStep = useRef(step);
+    useEffect(() => {
+        if (shownStep.current === step) return;
+        shownStep.current = step;
+        top.current?.closest('[data-modal-corps]')?.scrollTo(0, 0);
+    }, [step]);
+    // Refus ou prix changé : l'explication vient à l'écran, le bouton restant au pied
+    const hasNotice = Boolean(props.submitError || props.priceChangePending || props.priceChange);
+    useEffect(() => {
+        if (hasNotice) notice.current?.scrollIntoView({ block: 'nearest' });
+    }, [hasNotice, props.priceChange]);
     if (lines.length === 0) return <EmptyCart onBrowse={props.onBrowse} />;
 
     const hasDaily = lines.some((l) => products.get(l.productId)?.daily);
@@ -152,10 +169,9 @@ export function CartPanel(props: CartPanelProps) {
     if (!hasDaily && menu.ordering.depositAmount !== null) payments.push({ value: 'ACOMPTE', label: `Acompte de ${formatFcfa(menu.ordering.depositAmount)}` });
     else if (!hasDaily && menu.ordering.depositPercent !== null) payments.push({ value: 'ACOMPTE', label: `Acompte de ${menu.ordering.depositPercent} %` });
     if (!hasDaily && menu.ordering.payOnHandover) payments.push({ value: 'DIFFERE', label: 'À la remise' });
-    const canOrder = signedIn && quote.status === 'ready' && !props.busy && props.legalReady;
 
     return (
-        <div className="space-y-5">
+        <div ref={top} className="space-y-5">
             {step === 'checkout' && (
                 <Button variant="ghost" size="sm" className="-ml-3" leftIcon={<ArrowLeft size={18} />} onClick={() => props.onStep('cart')}>
                     Modifier le panier
@@ -308,59 +324,56 @@ export function CartPanel(props: CartPanelProps) {
                 </>
             )}
 
-            <section aria-label="Montant de la commande" className="space-y-3 rounded-2xl border border-border bg-card p-4">
+            <section aria-label="Montant de la commande" data-panier-etape="montant" className="space-y-3 rounded-2xl border border-border bg-card p-4">
                 <Amounts state={quote} loginHref={props.loginHref} onRetry={props.onRetryQuote} mode={checkout.mode} today={menu.ordering.now.slice(0, 10)} />
             </section>
 
-            {props.submitError && (
-                <StatusBanner tone="danger" announce="alert" title="Commande non envoyée">{props.submitError}</StatusBanner>
-            )}
-            {props.priceChangePending && (
-                <StatusBanner tone="warning" announce="alert" title="Le prix a changé">Le nouveau prix s’affiche dans un instant : rien n’a été commandé.</StatusBanner>
-            )}
-            {props.priceChange && (
-                <StatusBanner tone="warning" announce="alert" title="Le prix a changé">
-                    <div data-testid="prix-change">
-                        <p>Rien n’a été commandé. Voici les nouveaux prix :</p>
-                        <ul className="mt-2 space-y-1">
-                            {props.priceChange.lines.map((l, i) => (
-                                <li key={`${l.name}-${i}`} className="flex flex-wrap items-baseline justify-between gap-x-3">
-                                    <span className="font-semibold">{l.quantity > 1 ? `${l.name} × ${l.quantity}` : l.name}</span>
-                                    <span className="tabular-nums">
-                                        <span className="line-through opacity-70">{formatFcfa(l.before)}</span>
-                                        <span aria-hidden="true">{' → '}</span>
-                                        <span className="sr-only">{' devient '}</span>
-                                        <span className="font-bold">{formatFcfa(l.after)}</span>
-                                    </span>
-                                </li>
-                            ))}
-                            <li className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-current/20 pt-1">
-                                <span className="font-semibold">Total</span>
-                                <span className="tabular-nums">
-                                    <span className="line-through opacity-70">{formatFcfa(props.priceChange.totalBefore)}</span>
-                                    <span aria-hidden="true">{' → '}</span>
-                                    <span className="sr-only">{' devient '}</span>
-                                    <span className="font-bold">{formatFcfa(props.priceChange.totalAfter)}</span>
-                                </span>
-                            </li>
-                        </ul>
-                    </div>
-                </StatusBanner>
+            {hasNotice && (
+                <div ref={notice} className="scroll-my-4 space-y-3">
+                    {props.submitError && (
+                        <StatusBanner tone="danger" announce="alert" title="Commande non envoyée">{props.submitError}</StatusBanner>
+                    )}
+                    {props.priceChangePending && (
+                        <StatusBanner tone="warning" announce="alert" title="Le prix a changé">Le nouveau prix s’affiche dans un instant : rien n’a été commandé.</StatusBanner>
+                    )}
+                    {props.priceChange && (
+                        <StatusBanner tone="warning" announce="alert" title="Le prix a changé">
+                            <div data-testid="prix-change">
+                                <p>Rien n’a été commandé. Voici les nouveaux prix :</p>
+                                <ul className="mt-2 space-y-1">
+                                    {props.priceChange.lines.map((l, i) => (
+                                        <li key={`${l.name}-${i}`} className="flex flex-wrap items-baseline justify-between gap-x-3">
+                                            <span className="font-semibold">{l.quantity > 1 ? `${l.name} × ${l.quantity}` : l.name}</span>
+                                            <span className="tabular-nums">
+                                                <span className="line-through opacity-70">{formatFcfa(l.before)}</span>
+                                                <span aria-hidden="true">{' → '}</span>
+                                                <span className="sr-only">{' devient '}</span>
+                                                <span className="font-bold">{formatFcfa(l.after)}</span>
+                                            </span>
+                                        </li>
+                                    ))}
+                                    <li className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-current/20 pt-1">
+                                        <span className="font-semibold">Total</span>
+                                        <span className="tabular-nums">
+                                            <span className="line-through opacity-70">{formatFcfa(props.priceChange.totalBefore)}</span>
+                                            <span aria-hidden="true">{' → '}</span>
+                                            <span className="sr-only">{' devient '}</span>
+                                            <span className="font-bold">{formatFcfa(props.priceChange.totalAfter)}</span>
+                                        </span>
+                                    </li>
+                                </ul>
+                            </div>
+                        </StatusBanner>
+                    )}
+                </div>
             )}
 
             {/* Lot « Légal A » (G4, G21) : pas de rétractation (repas), annulation, retrait non récupéré, frais d'un reste payé
                 plus tard ; conditions acceptées une fois par version */}
             {step === 'checkout' && signedIn && (
-                <PaymentTerms service="ORDER" venue={props.venueId} paysLater={checkout.payment !== 'INTEGRAL'} onChange={props.onLegal} />
-            )}
-            {step === 'cart' ? (
-                <Button variant="primary" size="lg" fullWidth onClick={() => props.onStep('checkout')} disabled={!checkout.mode}>
-                    Finaliser
-                </Button>
-            ) : (
-                <Button variant="primary" size="lg" fullWidth onClick={props.onSubmit} disabled={!canOrder} isLoading={props.busy}>
-                    {props.busy ? 'Envoi de la commande…' : props.priceChange && quote.status === 'ready' ? <span className="tabular-nums">{`Commander à ${formatFcfa(quote.quote.total)}`}</span> : 'Commander'}
-                </Button>
+                <div data-panier-etape="conditions">
+                    <PaymentTerms service="ORDER" venue={props.venueId} paysLater={checkout.payment !== 'INTEGRAL'} onChange={props.onLegal} />
+                </div>
             )}
             {step === 'checkout' && (
                 <p className="text-sm text-muted-foreground">
@@ -368,6 +381,48 @@ export function CartPanel(props: CartPanelProps) {
                         ? 'La commande part tout de suite à l’établissement.'
                         : 'Vous payez à l’écran suivant, avec Wave ou Orange Money. Rien n’est débité avant.'}
                 </p>
+            )}
+            {!props.sheet && <CartAction {...props} />}
+        </div>
+    );
+}
+
+/** Étape du panier montrée à l'écran (la colonne et la feuille existent toutes les deux : celle qui se voit). */
+function showStep(name: 'montant' | 'conditions'): void {
+    const target = Array.from(document.querySelectorAll<HTMLElement>(`[data-panier-etape="${name}"]`)).find((el) => el.getClientRects().length > 0);
+    target?.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    target?.querySelector<HTMLElement>('input, button, a')?.focus({ preventScroll: true });
+}
+
+/**
+ * Lot « Pouce », côté client (décision 5) — l'action du panier : au pied de la feuille sur téléphone (toujours visible, au-dessus
+ * du clavier), au bas de la colonne sur ordinateur. Tant qu'il manque un choix, le bouton y mène au lieu de rester grisé.
+ */
+export function CartAction(props: CartPanelProps) {
+    const { step, quote, checkout, sheet } = props;
+    if (props.lines.length === 0) return null;
+    const ready = quote.status === 'ready' ? quote.quote : null;
+    const order = (): void => {
+        if (!props.signedIn || !ready) showStep('montant');
+        else if (!props.legalReady) showStep('conditions');
+        else props.onSubmit();
+    };
+    return (
+        <div className={cn('flex w-full flex-wrap items-center gap-x-4 gap-y-2', !sheet && 'justify-end')}>
+            {sheet && ready && (
+                <p className="min-w-[6.5rem] flex-1 leading-snug">
+                    <span className="block text-sm text-muted-foreground">{ready.toPayNow !== ready.total ? 'À payer maintenant' : 'Total'}</span>
+                    <span className="block text-lg font-extrabold tabular-nums text-foreground-strong">{formatFcfa(ready.toPayNow !== ready.total ? ready.toPayNow : ready.total)}</span>
+                </p>
+            )}
+            {step === 'cart' ? (
+                <Button variant="primary" size="lg" className="flex-1" onClick={() => props.onStep('checkout')} disabled={!checkout.mode}>
+                    Finaliser
+                </Button>
+            ) : (
+                <Button variant="primary" size="lg" className="flex-1" onClick={order} disabled={props.busy || quote.status === 'loading'} isLoading={props.busy}>
+                    {props.busy ? 'Envoi de la commande…' : props.priceChange && quote.status === 'ready' ? <span className="tabular-nums">{`Commander à ${formatFcfa(quote.quote.total)}`}</span> : 'Commander'}
+                </Button>
             )}
         </div>
     );

@@ -30,6 +30,7 @@ import { test, expect, projectContextOptions, type ThemeKey } from './support/fi
 import { E2E_OUTPUT_DIR, readDemoIds } from './support/demo-ids';
 import { partnerPosterOf, rpcOk, serviceClient, userIdByEmail } from './support/service';
 import { acceptPaymentTerms, fakeServices, payWithSwipeBar } from './support/parcours';
+import { expectAboveKeyboard } from './support/pouce';
 import { runResponsiveChecks } from './support/responsive-checks';
 import { openOrdersService, releaseOrdersService } from './support/orders-service';
 import { requireStorageState } from './support/accounts';
@@ -250,8 +251,20 @@ for (const theme of THEMES) {
                     await checkLayout(page, w.width, w.phone, 'panier et devis');
                     await shot(page, 'panier-devis', w.width, theme.key, !w.phone);
 
+                    // Lot « Pouce », côté client (décision 5) : bouton au pied de la feuille, sans défiler, clavier ouvert compris
+                    const finish = scope.getByRole('button', { name: 'Finaliser' });
+                    await expect(finish).toHaveCount(1);
+                    if (w.phone) await expect(finish, '« Finaliser » sans défiler').toBeInViewport({ ratio: 1 });
                     // 6. Finaliser : sur place (table), heure
-                    await scope.getByRole('button', { name: 'Finaliser' }).click();
+                    await finish.click();
+                    if (w.phone) {
+                        const send = scope.getByRole('button', { name: 'Commander', exact: true });
+                        await expect(send, '« Commander » sans défiler').toBeInViewport({ ratio: 1 });
+                        const word = scope.getByLabel('Un mot pour l’établissement ?');
+                        await word.scrollIntoViewIfNeeded();
+                        await word.focus();
+                        await expectAboveKeyboard(page, send, word, 'commander');
+                    }
                     await scope.getByRole('radio', { name: 'Sur place' }).click();
                     await scope.getByLabel('Votre table').selectOption({ label: 'Table 7' });
                     await settle(page);
@@ -419,7 +432,7 @@ for (const theme of THEMES) {
                         await expect(page.getByText(/^Fermé exceptionnellement jusqu’au \d{2}\/\d{2} à 18 h — commandez pour plus tard$/).first()).toBeVisible({ timeout: 30_000 });
                         // Carte alignée sur le devis du 12c : premier créneau = fin de la fermeture + préparation (25 min) → 18 h 25 ;
                         // au quart d'heure : 18 h 30
-                        await expect(page.getByTestId('fermeture-exceptionnelle').first()).toContainText('Premier créneau proposé : Demain à 18 h 30');
+                        await expect(page.getByTestId('fermeture-exceptionnelle').first()).toContainText('Première heure possible : Demain à 18 h 30');
                         await expect(page.getByText('Ouvert maintenant', { exact: true })).toHaveCount(0);
                         await settle(page);
                         await checkLayout(page, w.width, w.phone, 'fermeture exceptionnelle');

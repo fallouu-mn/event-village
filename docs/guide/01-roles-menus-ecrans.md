@@ -133,7 +133,7 @@ ouvert), Portefeuille (`AppLayout.tsx:129-135`, `:337`, libellés courts `:132-1
 |---|---|---|---|
 | Menu principal | Accueil | `/` | comme le visiteur |
 | | Explorer | `/explore` | comme le visiteur |
-| | Mes billets | `/tickets` | « Mes billets » ; onglets « À venir », « Tous mes billets », « Historique », « Reçus » ; QR tournant, PDF, hors ligne, transfert (voir 07) (`app/tickets/page.tsx:253-256`, `:278-279`) |
+| | Mes billets | `/tickets` | « Mes billets » ; onglets « À venir », « Passés », « Reçus » ; QR tournant, PDF, hors ligne, transfert (voir 07) (`app/tickets/page.tsx:253-256`, `:278-279`) |
 | | Commandes (si un service est ouvert) | `/orders` | « Mes commandes et réservations » ; onglets Tables, Salles, Repas selon les services ouverts (`app/orders/page.tsx:41-43`, `:169-170`) ; page introuvable si les trois sont fermés (`app/orders/layout.tsx:15`) |
 | | Portefeuille | `/wallet` | « Portefeuille de parrainage » : soldes, retrait, lien de parrainage, « Mes retraits », « Historique du compte » (voir 09) (`app/wallet/page.tsx:593-594`, `:1001`, `:1077`, `:1118`) |
 | Services et espaces | (si ouverts) Salles de fête, Restaurants et tables | voir 01.13 | |

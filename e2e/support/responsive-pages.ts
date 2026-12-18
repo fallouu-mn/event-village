@@ -331,7 +331,7 @@ const PUBLIQUES: Array<Omit<ResponsivePage, 'groupe'>> = [
         ready: async (page) => { await expect(page.getByRole('button', { name: /^ajouter un billet standard/i }).first()).toBeVisible({ timeout: 30_000 }); },
         actions: async (page) => {
             await page.getByRole('button', { name: /^ajouter un billet standard/i }).first().click();
-            await page.getByRole('button', { name: /^acheter \d+ billets? \(/i }).click();
+            await page.getByRole('button', { name: /^acheter/i }).click(); // lot « Pouce », côté client (décision 6, modification signalée) : un seul « Acheter » à l'écran, « Acheter (1) » dans la barre du téléphone
             const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog'));
             await expect(dialog.getByTestId('payment-terms')).toBeVisible({ timeout: 30_000 });
         },

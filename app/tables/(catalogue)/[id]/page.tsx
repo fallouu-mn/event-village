@@ -162,10 +162,6 @@ export default async function VenuePage({ params }: { params: Promise<{ id: stri
                         )}
                     </ul>
 
-                    <LinkButton href="#reserver" variant="primary" fullWidth className="lg:hidden">
-                        Choisir mon heure et réserver
-                    </LinkButton>
-
                     {/* Lot 12b : commande en ligne (carte des plats de l'établissement), même sans réservation de table */}
                     {orders && (
                         <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between" data-testid="commander-etablissement">

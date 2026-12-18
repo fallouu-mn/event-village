@@ -16,7 +16,7 @@ const PaymentModal = dynamic(
     { ssr: false },
 );
 
-export function TablePayButton({ reservationId, venueName, depositAmount, totalAmount, size = 'lg', className }: {
+export function TablePayButton({ reservationId, venueName, depositAmount, totalAmount, size = 'lg', label, className }: {
     reservationId: string;
     venueName: string;
     /** Acompte figé sur la réservation (hors frais de service). */
@@ -24,14 +24,16 @@ export function TablePayButton({ reservationId, venueName, depositAmount, totalA
     /** Lot UX-B : total chargé (acompte + frais de service), déjà servi par le serveur ; montant exact de la barre. */
     totalAmount?: number;
     size?: 'md' | 'lg';
+    /** Dans la barre fixe, le montant est déjà à gauche du bouton : nom court. */
+    label?: string;
     className?: string;
 }) {
     const [open, setOpen] = useState(false);
     const charged = totalAmount ?? depositAmount;
     return (
         <>
-            <Button variant="primary" size={size} fullWidth leftIcon={<Wallet size={20} aria-hidden="true" />} onClick={() => setOpen(true)} className={className}>
-                {`Payer l’acompte de ${fcfaText(charged)}`}
+            <Button variant="primary" size={size} fullWidth={!label} leftIcon={label ? undefined : <Wallet size={20} aria-hidden="true" />} onClick={() => setOpen(true)} className={className}>
+                {label ?? `Payer l’acompte de ${fcfaText(charged)}`}
             </Button>
             {open && (
                 <PaymentModal
