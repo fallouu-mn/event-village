@@ -110,9 +110,8 @@ commit de fusion.
 - Une route ne compresse jamais elle-même sa réponse : Next 16 retire `Content-Encoding` des réponses de route et compresse
   lui-même (`compress: true`).
 - Migrations sur un projet hébergé : CLI Supabase **3.4.0**, procédure de `docs/deploiement-projet-neuf.md` § 3 septies
-  (`config validate`, `migration list --remote`, `db push --remote --dry-run`, `db push --remote`). **Plus aucune retouche
-  de `supabase/config.toml`** : l'étape « retirer `[inbucket]` » est finie (`[local_smtp]`). Sans `--remote`, le CLI 3.x vise
-  la base LOCALE.
+  (`config validate`, `migration list --remote`, `db push --remote --dry-run`, `db push --remote`). **Ne pas retoucher
+  `supabase/config.toml`** avant un push : il est valide pour le CLI 3.x. Sans `--remote`, le CLI 3.x vise la base LOCALE.
 
 ## 7. Règles de mouvement et d'expérience (décision de Fallou, 16/12/2026)
 
