@@ -1,0 +1,186 @@
+TAP version 13
+[requireActiveSession] accès refusé à /api/tickets/ea641fa0-bba8-4f49-b28a-bc149f5ce1c7/offline-codes : compte b2c86dd6-5fd9-4dc0-94c2-e8ef88c3fd29 au statut SUSPENDU
+[offline-codes] billet 0d0dc520-fac4-455e-98f0-fb1f53929413 introuvable ou d'un autre porteur (compte 56c3c8b7-15ca-4e9f-87be-b6543c75d3c4) : 404
+[offline-codes] billet 7b0c6a52-3f1e-4d2a-9c11-5e8f2a4b6c01 introuvable ou d'un autre porteur (compte 56c3c8b7-15ca-4e9f-87be-b6543c75d3c4) : 404
+[offline-codes] identifiant non UUID demandé par le compte 56c3c8b7-15ca-4e9f-87be-b6543c75d3c4 : 404
+# Subtest: 7.1 GET /api/tickets/[id]/offline-codes : accès
+    # Subtest: 1. 401 sans session ; 403 compte SUSPENDU ; 404 même corps pour le billet d’un autre, un UUID inconnu et un id non UUID
+    ok 1 - 1. 401 sans session ; 403 compte SUSPENDU ; 404 même corps pour le billet d’un autre, un UUID inconnu et un id non UUID
+      ---
+      duration_ms: 2296.36728
+      type: 'test'
+      ...
+[offline-codes] billet a65d4cab-8534-450b-9edd-b518b901dd89 (compte 0a684b97-615a-4530-97f5-3ccb0fa3ce42) refusé : TICKET_NOT_VALID
+[offline-codes] billet c4053c28-08e2-41b2-b5f7-47b261b829a0 (compte d1b3544f-9049-4010-a873-b6fb505bc41e) refusé : TICKET_NOT_VALID
+[offline-codes] billet e38b66d6-342e-41f4-aa6d-52ef4004348a (compte f9f6f8af-dabf-4e55-8288-eaf4f33394f0) refusé : EVENT_NOT_PUBLISHED
+[offline-codes] billet 6d6660e0-96e2-4e8f-8eaf-42cd101a09cf (compte b95b2721-a82b-47a1-8bc3-6f8cede5eff8) refusé : EVENT_NOT_PUBLISHED
+[offline-codes] billet f520a858-be12-4048-adc8-cb4402ba9e4e (compte e4cfbb6f-9cfc-48a7-a9e7-9a28cd29beff) refusé : TRANSFER_PENDING
+    # Subtest: 2. 409 TICKET_NOT_VALID (UTILISE, ANNULE), EVENT_NOT_PUBLISHED (SUSPENDU, TERMINE), TRANSFER_PENDING
+    ok 2 - 2. 409 TICKET_NOT_VALID (UTILISE, ANNULE), EVENT_NOT_PUBLISHED (SUSPENDU, TERMINE), TRANSFER_PENDING
+      ---
+      duration_ms: 5482.035821
+      type: 'test'
+      ...
+    1..2
+ok 1 - 7.1 GET /api/tickets/[id]/offline-codes : accès
+  ---
+  duration_ms: 7779.335817
+  type: 'suite'
+  ...
+[offline-codes] billet 7b26c1e3-7772-4049-b6c2-a6624592b607 (compte fd9cbc25-ce0c-4c28-8d39-0806558135d1) refusé : OFFLINE_WINDOW_CLOSED
+[offline-codes] billet abbeff2e-6e21-4df8-827d-426918606161 (compte 6369ee6b-e0bc-41a8-b599-5f6e4e24d807) refusé : OFFLINE_WINDOW_CLOSED
+# Subtest: 7.1 Fenêtre de téléchargement [début − 24 h ; fin + access.scan_window_after_hours]
+    # Subtest: 3. début dans 23,9 h → 200 ; dans 24,1 h → 409 OFFLINE_WINDOW_CLOSED avec available_from ; fin passée, after = 0 → 409 (témoin after = 6 : 200)
+    ok 1 - 3. début dans 23,9 h → 200 ; dans 24,1 h → 409 OFFLINE_WINDOW_CLOSED avec available_from ; fin passée, after = 0 → 409 (témoin after = 6 : 200)
+      ---
+      duration_ms: 3124.873368
+      type: 'test'
+      ...
+    # Subtest: 4. bornes à la seconde (ticket_offline_grant, p.now) : début − 24 h − 1 s refusé, début − 24 h admis, fin + after admis, + 1 s refusé ; now passé → INVALID_NOW
+    ok 2 - 4. bornes à la seconde (ticket_offline_grant, p.now) : début − 24 h − 1 s refusé, début − 24 h admis, fin + after admis, + 1 s refusé ; now passé → INVALID_NOW
+      ---
+      duration_ms: 979.334152
+      type: 'test'
+      ...
+    1..2
+ok 2 - 7.1 Fenêtre de téléchargement [début − 24 h ; fin + access.scan_window_after_hours]
+  ---
+  duration_ms: 4104.462959
+  type: 'suite'
+  ...
+# Subtest: 7.1 Contenu du lot (contrat 3.1)
+    # Subtest: 5. format compact, champs dérivés, 30 codes au hasard égaux au code calculé ; le code courant est accepté au scan
+    ok 1 - 5. format compact, champs dérivés, 30 codes au hasard égaux au code calculé ; le code courant est accepté au scan
+      ---
+      duration_ms: 1236.881734
+      type: 'test'
+      ...
+    # Subtest: 6. aucun secret dans la réponse ; Cache-Control: no-store
+    ok 2 - 6. aucun secret dans la réponse ; Cache-Control: no-store
+      ---
+      duration_ms: 969.600982
+      type: 'test'
+      ...
+[HORS-LIGNE-TAILLE] 3 jours, before = after = 48 h : 8640 codes, 52629 octets bruts, 25620 octets gzip (niveau 6)
+[HORS-LIGNE-TAILLE] soirée de 4 h, réglages courants : 2161 codes, 13709 octets bruts, 6759 octets gzip (niveau 6)
+    # Subtest: 7. taille : 3 jours avec before = after = 48 → 8 640 codes, lot glissant incomplet, gzip < 40 000 octets ; soirée par défaut complète
+    ok 3 - 7. taille : 3 jours avec before = after = 48 → 8 640 codes, lot glissant incomplet, gzip < 40 000 octets ; soirée par défaut complète
+      ---
+      duration_ms: 2001.132621
+      type: 'test'
+      ...
+    1..3
+ok 3 - 7.1 Contenu du lot (contrat 3.1)
+  ---
+  duration_ms: 4208.157393
+  type: 'suite'
+  ...
+[offline-codes] quota offline_codes_ticket atteint pour le billet 9da6fecf-92d8-4eef-a3e9-269dc22f5c4d (compte 1878fd09-49c6-4ea6-afa7-9d33ba1eb02d) : 429
+[offline-codes] quota offline_codes_user atteint pour le billet d1b40beb-7612-46ff-8a2e-8ffd6438649a (compte 0e688390-719a-47da-ac86-7e95e0374e8e) : 429
+# Subtest: 7.1 Quotas et journal des téléchargements
+    # Subtest: 8. quota par billet puis par compte (3 par heure) : 4ᵉ → 429 RATE_LIMITED + Retry-After, refus non journalisé
+    ok 1 - 8. quota par billet puis par compte (3 par heure) : 4ᵉ → 429 RATE_LIMITED + Retry-After, refus non journalisé
+      ---
+      duration_ms: 2141.703674
+      type: 'test'
+      ...
+[offline-codes] billet 06e3c5db-fa1d-4ba8-a5c0-fe000f43ae15 introuvable ou d'un autre porteur (compte d4a7d61d-886a-4727-8124-2a12d53ee63c) : 404
+[offline-codes] billet 06e3c5db-fa1d-4ba8-a5c0-fe000f43ae15 (compte 5a62652a-6ed1-4b67-b201-629a4cef8c37) refusé : TRANSFER_PENDING
+    # Subtest: 9. une ligne par 200 avec l’instantané de décision, aucune pour 404 et 409 ; aucune colonne ne contient un code servi
+    ok 2 - 9. une ligne par 200 avec l’instantané de décision, aucune pour 404 et 409 ; aucune colonne ne contient un code servi
+      ---
+      duration_ms: 1411.582509
+      type: 'test'
+      ...
+    1..2
+ok 4 - 7.1 Quotas et journal des téléchargements
+  ---
+  duration_ms: 3553.637969
+  type: 'suite'
+  ...
+# Subtest: 7.1 Contrôles statiques, liste des billets, RLS
+    # Subtest: 10. statique : la route ne lit ni paramètre ni en-tête d’heure ; issueOfflineCodes({ ticketId, userId }) seulement ; aucun now transmis
+    ok 1 - 10. statique : la route ne lit ni paramètre ni en-tête d’heure ; issueOfflineCodes({ ticketId, userId }) seulement ; aucun now transmis
+      ---
+      duration_ms: 1.294916
+      type: 'test'
+      ...
+    # Subtest: 11. GET /api/tickets : champ offline par billet (dans la fenêtre, pas encore ouverte, transfert en attente)
+    ok 2 - 11. GET /api/tickets : champ offline par billet (dans la fenêtre, pas encore ouverte, transfert en attente)
+      ---
+      duration_ms: 2714.193627
+      type: 'test'
+      ...
+    # Subtest: 12. ticket_secret_versions et ticket_offline_downloads : RLS activée, aucune politique, aucun accès anon ni authenticated (clé anon)
+    ok 3 - 12. ticket_secret_versions et ticket_offline_downloads : RLS activée, aucune politique, aucun accès anon ni authenticated (clé anon)
+      ---
+      duration_ms: 1037.732154
+      type: 'test'
+      ...
+    1..3
+ok 5 - 7.1 Contrôles statiques, liste des billets, RLS
+  ---
+  duration_ms: 3753.440053
+  type: 'suite'
+  ...
+# Subtest: 8.2 x Compression du lot hors ligne dans la route (contrat 3.7)
+    # Subtest: 13. Accept-Encoding: gzip → JSON de la route, jamais déjà compressé ; compression laissée au serveur (Next 16)
+    ok 1 - 13. Accept-Encoding: gzip → JSON de la route, jamais déjà compressé ; compression laissée au serveur (Next 16)
+      ---
+      duration_ms: 980.759933
+      type: 'test'
+      ...
+    # Subtest: 14. sans gzip accepté (en-tête absent, identity, br seul) → JSON brut, aucun Content-Encoding, no-store (témoin)
+    ok 2 - 14. sans gzip accepté (en-tête absent, identity, br seul) → JSON brut, aucun Content-Encoding, no-store (témoin)
+      ---
+      duration_ms: 1010.067085
+      type: 'test'
+      ...
+[HORS-LIGNE-TRANSFERE] 3 jours, before = after = 48 h : 8640 codes, 52627 octets de JSON, 25647 octets en gzip du serveur
+    # Subtest: 15. lot de 48 h : compressé comme par le serveur, sous 40 000 octets, plus petit que le JSON
+    ok 3 - 15. lot de 48 h : compressé comme par le serveur, sous 40 000 octets, plus petit que le JSON
+      ---
+      duration_ms: 1049.748484
+      type: 'test'
+      ...
+    1..3
+ok 6 - 8.2 x Compression du lot hors ligne dans la route (contrat 3.7)
+  ---
+  duration_ms: 3040.848657
+  type: 'suite'
+  ...
+[INVARIANT] hors-ligne-codes — avant purge (held = réservations ACTIVE) : 0 violation(s)
+[INVARIANT] hors-ligne-codes — purge des réservations échues : {"expired":0}
+[INVARIANT] hors-ligne-codes — après purge (held = réservations non échues) : 0 violation(s)
+[INVARIANT-FIN] hors-ligne-codes — (d)(e)(f) : 0 violation(s)
+[INVARIANT-ACCES] hors-ligne-codes — (g)(h)(i) : 0 violation(s)
+[INVARIANT-CYCLE] hors-ligne-codes — cron events_finish_overdue : 1 événement(s) passé(s) à TERMINE
+[INVARIANT-CYCLE] hors-ligne-codes — (j)(k)(l) : 0 violation(s)
+not ok 7 - /home/runner/work/event-village/event-village/tests/parcours/hors-ligne-codes.test.ts
+  ---
+  duration_ms: 11242.307153
+  location: '/home/runner/work/event-village/event-village/tests/parcours/hors-ligne-codes.test.ts:2:1845'
+  failureType: 'hookFailed'
+  error: '[notifications] notification_outbox_claim : 57014 canceling statement due to statement timeout'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    rpcFailure (/home/runner/work/event-village/event-village/lib/notifications/dispatcher.ts:605:12)
+    dispatchNotifications (/home/runner/work/event-village/event-village/lib/notifications/dispatcher.ts:651:29)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async assertNotificationInvariants (/home/runner/work/event-village/event-village/tests/helpers/notification-invariants.ts:220:21)
+    async assertTerrainInvariants (/home/runner/work/event-village/event-village/tests/helpers/terrain-invariants.ts:151:5)
+    async TestContext.<anonymous> (/home/runner/work/event-village/event-village/tests/parcours/hors-ligne-codes.test.ts:75:5)
+    async TestHook.run (node:internal/test_runner/test:1054:7)
+    async Test.runHook (node:internal/test_runner/test:965:9)
+    async after (node:internal/test_runner/test:1005:9)
+    async Test.run (node:internal/test_runner/test:1070:7)
+  ...
+1..6
+# tests 15
+# suites 6
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 37701.888782
