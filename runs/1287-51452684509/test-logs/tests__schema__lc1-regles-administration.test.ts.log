@@ -1,0 +1,60 @@
+TAP version 13
+[LC1-GARDE] public.admin_signals / admin_signals_admin_read (SELECT, {authenticated}) ( CASE kind WHEN 'EVENT_SUBMITTED'::text THEN ( SELECT admin_session_can('events.read'::text) AS admin_session_can) WHEN 'PARTNER_REGISTERED'::text THEN ( SELECT admin_session_can('partners.read'::text) AS admin_session_can) WHEN 'NOTIFICATION_FAILED'::text THEN ( SELECT admin_session_can('notifications.read'::text) AS admin_session_can) WHEN 'SMS_DAILY_THRESHOLD'::text THEN ( SELECT admin_session_can('notifications.read'::text) AS admin_session_can) WHEN 'SMS_OPTIONAL_80'::text THEN ( SELECT admin_session_can('notifications.read'::text) AS admin_session_can) WHEN 'SMS_FORECAST'::text THEN ( SELECT admin_session_can('notifications.read'::text) AS admin_session_can) WHEN 'REFUND_TO_RETRY'::text THEN ( SELECT admin_session_can('refunds.manage'::text) AS admin_session_can) WHEN 'CASHOUT_UNCERTAIN'::text THEN ( SELECT is_superadmin() AS is_superadmin) ELSE false END AND (EXISTS ( SELECT 1 FROM users u WHERE ((u.id = auth.uid()) AND ((u.status)::text <> ALL (ARRAY['SUSPENDU'::text, 'SUPPRIME'::text]))))))
+[LC1-GARDE] public.controller_shifts / controller_shifts_admin_select (SELECT, {authenticated}) (( SELECT admin_session_can('events.read'::text) AS admin_session_can) AND (EXISTS ( SELECT 1 FROM users u WHERE ((u.id = auth.uid()) AND ((u.status)::text <> ALL (ARRAY['SUSPENDU'::text, 'SUPPRIME'::text]))))))
+[LC1-GARDE] public.event_status_history / event_status_history_read (SELECT, {authenticated}) (((EXISTS ( SELECT 1 FROM events e WHERE ((e.id = event_status_history.event_id) AND is_partner_owner(e.partner_id)))) OR ( SELECT admin_session_can('events.read'::text) AS admin_session_can)) AND (EXISTS ( SELECT 1 FROM users u WHERE ((u.id = auth.uid()) AND ((u.status)::text <> ALL (ARRAY['SUSPENDU'::text, 'SUPPRIME'::text]))))))
+[LC1-GARDE] public.scan_incidents / scan_incidents_owner_admin_select (SELECT, {authenticated}) ((( SELECT admin_session_can('events.read'::text) AS admin_session_can) OR (EXISTS ( SELECT 1 FROM (events e JOIN partners pa ON ((pa.id = e.partner_id))) WHERE ((e.id = scan_incidents.event_id) AND (pa.user_id = auth.uid()))))) AND (EXISTS ( SELECT 1 FROM users u WHERE ((u.id = auth.uid()) AND ((u.status)::text <> ALL (ARRAY['SUSPENDU'::text, 'SUPPRIME'::text]))))))
+[LC1-GARDE] public.ticket_categories / ticket_categories_read_public (SELECT, {public}) ((is_active AND sale_online AND (EXISTS ( SELECT 1 FROM events_public_status s WHERE (s.id = ticket_categories.event_id)))) OR ( SELECT admin_session_can('events.read'::text) AS admin_session_can) OR ticket_category_private_read(event_id))
+[LC1-GARDE] public.ticket_scans / ticket_scans_owner_admin_select (SELECT, {authenticated}) ((( SELECT admin_session_can('events.read'::text) AS admin_session_can) OR (EXISTS ( SELECT 1 FROM (events e JOIN partners p ON ((p.id = e.partner_id))) WHERE ((e.id = ticket_scans.event_id) AND (p.user_id = auth.uid()))))) AND (EXISTS ( SELECT 1 FROM users u WHERE ((u.id = auth.uid()) AND ((u.status)::text <> ALL (ARRAY['SUSPENDU'::text, 'SUPPRIME'::text]))))))
+# Subtest: n° 3 — garde permanente : règles RLS ouvertes à l'administration
+    # Subtest: a. liste fermée : les six règles du temps réel, et aucune autre
+    ok 1 - a. liste fermée : les six règles du temps réel, et aucune autre
+      ---
+      duration_ms: 734.869572
+      type: 'test'
+      ...
+[LC1-GARDE] règles : public 45, storage 1
+    # Subtest: b. nombre de règles : 45 dans public, 1 dans storage
+    ok 2 - b. nombre de règles : 45 dans public, 1 dans storage
+      ---
+      duration_ms: 18.181245
+      type: 'test'
+      ...
+    # Subtest: c. chaque règle ouverte demande un droit précis, une fois par requête ; tickets_read exige l'affectation nominative
+    ok 3 - c. chaque règle ouverte demande un droit précis, une fois par requête ; tickets_read exige l'affectation nominative
+      ---
+      duration_ms: 19.997628
+      type: 'test'
+      ...
+    # Subtest: d. cas fictifs : une règle ajoutée est vue (is_admin, rôle, aide, aide d'une aide, is_controller) ; tickets_read sans affectation aussi ; une règle ordinaire ne l'est pas
+    ok 4 - d. cas fictifs : une règle ajoutée est vue (is_admin, rôle, aide, aide d'une aide, is_controller) ; tickets_read sans affectation aussi ; une règle ordinaire ne l'est pas
+      ---
+      duration_ms: 664.795003
+      type: 'test'
+      ...
+    # Subtest: e. les deux migrations du lot se rejouent sans rien changer (règles, aides, droits)
+    ok 5 - e. les deux migrations du lot se rejouent sans rien changer (règles, aides, droits)
+      ---
+      duration_ms: 45.248803
+      type: 'test'
+      ...
+    # Subtest: f. 03-verification.sql : 41 points OK sur la base migrée ; ÉCHEC si une règle est rouverte ou si un signal change de droit
+    ok 6 - f. 03-verification.sql : 41 points OK sur la base migrée ; ÉCHEC si une règle est rouverte ou si un signal change de droit
+      ---
+      duration_ms: 121.506656
+      type: 'test'
+      ...
+    1..6
+ok 1 - n° 3 — garde permanente : règles RLS ouvertes à l'administration
+  ---
+  duration_ms: 1605.847544
+  type: 'suite'
+  ...
+1..1
+# tests 6
+# suites 1
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1611.248124
