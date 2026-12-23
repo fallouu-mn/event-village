@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFailure } from '@/lib/api/public-error';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
+import { logAdminList } from '@/lib/admin/consultation-log';
 import { PAGE_SIZE, parsePage, refundToPayLine } from '@/lib/finance/admin-lists';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 
@@ -25,6 +26,7 @@ export async function GET(req: NextRequest) {
         const r = (data ?? {}) as { total?: unknown; amount?: unknown; items?: unknown };
         const total = Number(r.total);
         if (!Number.isInteger(total) || !Array.isArray(r.items)) throw new Error(`finance_admin_refunds_to_pay : réponse inattendue ${JSON.stringify(data).slice(0, 200)}`);
+        await logAdminList(auth.user!, 'REFUNDS_TO_PAY', { results: total, filters: { page } });
         return NextResponse.json({
             page, pageSize: PAGE_SIZE, total, amount: Number(r.amount), pages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
             items: (r.items as Array<Record<string, unknown>>).map(refundToPayLine),

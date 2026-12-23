@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFailure } from '@/lib/api/public-error';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
+import { logAdminList } from '@/lib/admin/consultation-log';
 import { PAGE_SIZE, parsePage, paymentLine } from '@/lib/finance/admin-lists';
 import { ENCASHED_PAYMENT_STATUSES } from '@/lib/finance/payment-labels';
 import { resolvePeriod } from '@/lib/finance/period';
@@ -37,6 +38,9 @@ export async function GET(req: NextRequest) {
         const r = (data ?? {}) as { total?: unknown; items?: unknown };
         const total = Number(r.total);
         if (!Number.isInteger(total) || !Array.isArray(r.items)) throw new Error(`finance_admin_payments : réponse inattendue ${JSON.stringify(data).slice(0, 200)}`);
+        await logAdminList(auth.user!, 'PAYMENTS', {
+            results: total, filters: { period: sp.get('period'), from: sp.get('from'), to: sp.get('to'), status, page },
+        });
         return NextResponse.json({
             period: resolved.period, status, page, pageSize: PAGE_SIZE, total, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), items: (r.items as Array<Record<string, unknown>>).map(paymentLine),
         }, { headers: { 'Cache-Control': 'no-store' } });

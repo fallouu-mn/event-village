@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFailure } from '@/lib/api/public-error';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
+import { logAdminList } from '@/lib/admin/consultation-log';
 import { owedLine, PAGE_SIZE, parsePage } from '@/lib/finance/admin-lists';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 
@@ -29,6 +30,7 @@ export async function GET(req: NextRequest) {
         const r = (data ?? {}) as { total?: unknown; items?: unknown };
         const total = Number(r.total);
         if (!Number.isInteger(total) || !Array.isArray(r.items)) throw new Error(`finance_admin_owed : réponse inattendue ${JSON.stringify(data).slice(0, 200)}`);
+        await logAdminList(auth.user!, 'OWED', { results: total, filters: { kind, page } });
         return NextResponse.json({
             kind, page, pageSize: PAGE_SIZE, total, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
             items: (r.items as Array<Record<string, unknown>>).map((x) => owedLine(x, kind)),

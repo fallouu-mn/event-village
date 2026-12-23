@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFailure } from '@/lib/api/public-error';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
+import { logAdminList } from '@/lib/admin/consultation-log';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -13,6 +14,7 @@ export const dynamic = 'force-dynamic';
  * cette route ne sert jamais une commande ni les données personnelles d'un client.
  * Lot « Droits admin — A » (C5) : lecture seule. Le PATCH qui annulait une demande avec un motif posé d'office est retiré ;
  * une annulation passe par les écrans des réservations et des commandes, avec une raison choisie et un message au partenaire.
+ * Lot B2 : salles et tables écrites au journal ; ni événements ni produits (décision 2).
  */
 export async function GET(req: NextRequest) {
     const auth = await verifyAdminAuth(req, { requiredPermission: 'events.read' });
@@ -41,6 +43,7 @@ export async function GET(req: NextRequest) {
                 .order('created_at', { ascending: false });
 
             if (error) throw error;
+            await logAdminList(auth.user!, 'HALLS_CATALOG', { results: halls?.length ?? 0 });
             return NextResponse.json({ success: true, halls: halls || [] });
         }
 
@@ -52,6 +55,7 @@ export async function GET(req: NextRequest) {
                 .order('created_at', { ascending: false });
 
             if (error) throw error;
+            await logAdminList(auth.user!, 'TABLES_CATALOG', { results: tables?.length ?? 0 });
             return NextResponse.json({ success: true, tables: tables || [] });
         }
 

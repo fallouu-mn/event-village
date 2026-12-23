@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFailure } from '@/lib/api/public-error';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
+import { logAdminRecord } from '@/lib/admin/consultation-log';
 import { adminHall } from '@/lib/halls/queries';
 import { notFound } from '@/lib/halls/route-helpers';
 
@@ -18,8 +19,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     try {
         const { id } = await params;
         // Contre-vérification du lot 10b (T2) : contacts de la partenaire avec partners.read seulement
-        const hall = await adminHall(id, { contacts: (auth.permissions ?? []).includes('partners.read') });
+        const contacts = (auth.permissions ?? []).includes('partners.read');
+        const hall = await adminHall(id, { contacts });
         if (!hall) return notFound('Salle introuvable.', 'HALL_NOT_FOUND');
+        // Lot B2 : téléphone et email de la partenaire servis, donc écrits au journal
+        const partnerId = (hall.partner as { id?: unknown }).id;
+        if (contacts && typeof partnerId === 'string') await logAdminRecord(auth.user!, 'PARTNER', { type: 'partners', id: partnerId }, 'SALLE');
         return NextResponse.json({ success: true, hall });
     } catch (err: unknown) {
         return apiFailure('GET /api/admin/halls/[id]', err, { message: 'Salle momentanément indisponible.', code: 'HALL_UNAVAILABLE', status: 500 });

@@ -4,6 +4,7 @@ import { getAuthenticatedSession, getServiceRoleClient } from '@/lib/supabase/se
 import { readDeletionBody } from '@/lib/admin/account-deletion';
 import { ADMIN_ROLE_EMAIL_REQUIRED } from '@/lib/auth/admin-reset-text';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
+import { logAdminList, logAdminRecord } from '@/lib/admin/consultation-log';
 import { AdminService } from '@/lib/admin/admin.service';
 import { pgIlikeContains } from '@/lib/security/postgrest-filter';
 import { RoleChangeError, setUserRoles, type UserRoleType } from '@/lib/auth/roles';
@@ -154,23 +155,22 @@ export async function GET(req: NextRequest) {
         const states = await activationStates((users ?? []).map((u) => String(u.id)));
         // Lot « administrateurs par e-mail » : comptes d'administration sans adresse vérifiée (sans réinitialisation
         // possible), comptés sur toute la base, quels que soient les filtres de la liste
-        const { data: staffRows, error: staffErr } = await supabase.from('user_roles').select('user_id').in('role', ['ADMIN', 'SUPERADMIN']);
-        if (staffErr) return apiFailure('GET /api/admin/users, comptes d’administration', staffErr, USERS_FALLBACK);
-        const staffIds = [...new Set((staffRows ?? []).map((r) => String(r.user_id)))];
-        let adminsWithoutEmail = 0;
-        if (staffIds.length > 0) {
-            const { count, error: countErr } = await supabase.from('users').select('id', { count: 'exact', head: true })
-                .in('id', staffIds).neq('status', 'SUPPRIME').is('email_verified_at', null);
-            if (countErr) return apiFailure('GET /api/admin/users, adresses des administrateurs', countErr, USERS_FALLBACK);
-            adminsWithoutEmail = count ?? 0;
-        }
+        // Lot B2 : compté par la base ; la liste de tous les identifiants dans l'adresse devenait trop longue (500)
+        const { count: adminsWithoutEmail, error: countErr } = await supabase.from('users').select('id, user_roles!inner(role)', { count: 'exact', head: true })
+            .in('user_roles.role', ['ADMIN', 'SUPERADMIN']).neq('status', 'SUPPRIME').is('email_verified_at', null);
+        if (countErr) return apiFailure('GET /api/admin/users, adresses des administrateurs', countErr, USERS_FALLBACK);
+        // Lot B2 : liste ouverte écrite au journal ; une recherche qui ne laisse qu'un compte vaut l'ouverture de sa fiche
+        // (aucun écran de fiche pour un compte : la ligne de la liste en tient lieu)
+        const found = users ?? [];
+        await logAdminList(auth.user!, 'USERS', { results: found.length, search, filters: { role: roleFilter, referral_status: referralFilter } });
+        if (search && found.length === 1) await logAdminRecord(auth.user!, 'CLIENT', { type: 'users', id: String(found[0].id) }, 'RECHERCHE');
         return NextResponse.json({
             success: true,
             users: (users ?? []).map(({ email_verified_at, ...u }) => ({
                 ...u, email_verified: email_verified_at !== null, activation: states.get(String(u.id)) ?? null,
             })),
             total: users?.length || 0,
-            admins_without_email: adminsWithoutEmail,
+            admins_without_email: adminsWithoutEmail ?? 0,
         });
     } catch (err: unknown) {
         return apiFailure('GET /api/admin/users', err, USERS_FALLBACK);

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFailure } from '@/lib/api/public-error';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
+import { logAdminList } from '@/lib/admin/consultation-log';
 import { AdminService } from '@/lib/admin/admin.service';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { PAGE_SIZE, parsePage, shortName } from '@/lib/finance/admin-lists';
@@ -116,6 +117,7 @@ export async function GET(req: NextRequest) {
         }
 
         const total = count ?? items.length;
+        await logAdminList(auth.user!, 'COMMISSIONS', { results: total, filters: { status, from, to, page } });
         return NextResponse.json({
             items,
             page,

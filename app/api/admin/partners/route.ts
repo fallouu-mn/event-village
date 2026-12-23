@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { apiFailure } from '@/lib/api/public-error';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
+import { logAdminList } from '@/lib/admin/consultation-log';
+import { PARTNER_SHEET_COLUMNS } from '@/lib/admin/partner-sheet';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,6 +14,9 @@ const PARTNERS_FALLBACK = { message: 'Liste des partenaires momentanément indis
  * Récupère la liste réelle des partenaires avec leurs activités et informations utilisateur.
  * Lot 9 bis (R90, R54, R53) : + `ninea`, `rccm`, `phone_verified` (« Numéro vérifié »), `resubmitted_at` (dossier
  * complété) et `rejection_reason` (motif d'un refus, gardé après le complément).
+ * Lot B2 : chaque ouverture de la liste est écrite au journal avant d'être servie (lib/admin/consultation-log.ts).
+ * `?vue=liens` : identifiants de la fiche et du compte seulement, pour les liens de l'écran des comptes ; aucune donnée
+ * personnelle, donc aucune ligne au journal.
  */
 export async function GET(req: NextRequest) {
     const auth = await verifyAdminAuth(req, { requiredPermission: 'partners.read' });
@@ -23,43 +28,15 @@ export async function GET(req: NextRequest) {
 
         const supabase = getServiceRoleClient();
 
+        if (searchParams.get('vue') === 'liens') {
+            const { data: links, error: linksErr } = await supabase.from('partners').select('id, user_id').order('created_at', { ascending: false });
+            if (linksErr) return apiFailure('GET /api/admin/partners, liens', linksErr, PARTNERS_FALLBACK);
+            return NextResponse.json({ success: true, partners: links ?? [] });
+        }
+
         let query = supabase
             .from('partners')
-            .select(`
-                id,
-                user_id,
-                company_name,
-                commercial_name,
-                description,
-                address,
-                city,
-                phone,
-                email,
-                id_card_url,
-                business_doc_url,
-                is_verified,
-                phone_verified,
-                ninea,
-                rccm,
-                resubmitted_at,
-                rejection_reason,
-                status,
-                created_at,
-                updated_at,
-                users (
-                    id,
-                    first_name,
-                    last_name,
-                    phone,
-                    email,
-                    role,
-                    status
-                ),
-                partner_activities (
-                    activity_type,
-                    is_active
-                )
-            `)
+            .select(PARTNER_SHEET_COLUMNS)
             .order('created_at', { ascending: false });
 
         if (statusFilter !== 'ALL') {
@@ -84,6 +61,7 @@ export async function GET(req: NextRequest) {
             counts[k] = r.count;
         }
 
+        await logAdminList(auth.user!, 'PARTNERS', { results: partners?.length ?? 0, filters: { status: statusFilter } });
         return NextResponse.json({
             success: true,
             partners: partners || [],

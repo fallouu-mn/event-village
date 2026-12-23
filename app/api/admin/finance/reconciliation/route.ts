@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFailure } from '@/lib/api/public-error';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
+import { logAdminList } from '@/lib/admin/consultation-log';
 import { AdminService } from '@/lib/admin/admin.service';
 import { cashoutFeeReconciliation } from '@/lib/admin/finance-reconciliation';
 
@@ -32,6 +33,7 @@ export async function GET(req: NextRequest) {
             cashoutFeeReconciliation({ startDate, endDate }),
         ]);
 
+        await logAdminList(auth.user!, 'RECONCILIATION', { results: result.items.length, filters: { from: startDate, to: endDate, status } });
         return NextResponse.json({
             success: true,
             ...result,

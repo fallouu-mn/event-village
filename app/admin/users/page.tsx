@@ -185,7 +185,7 @@ export default function AdminUsersManagementPage() {
     let active = true;
     (async () => {
       try {
-        const res = await fetch('/api/admin/partners?status=ALL', { cache: 'no-store' });
+        const res = await fetch('/api/admin/partners?vue=liens', { cache: 'no-store' });
         const data: unknown = await res.json().catch(() => null);
         const list = data && typeof data === 'object' ? (data as { partners?: unknown }).partners : undefined;
         if (!res.ok || !Array.isArray(list)) {

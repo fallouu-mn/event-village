@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import { NextRequest } from 'next/server';
 import { getServiceRoleClient } from '../../lib/supabase/server';
-import { bearer, signInAs } from '../helpers/fixtures';
+import { bearer, signInAs } from '../helpers/fixtures'; import { withAuditRefused } from '../helpers/journal-refuse';
 import { POST as upload } from '../../app/api/partner/documents/upload/route';
 import { GET as signedUrl } from '../../app/api/partner/documents/signed-url/route';
 // Lot 9 bis (R53, T38) : l'inscription partenaire passe par registerPartnerTwoStep (deux appels de la route).
@@ -130,5 +130,28 @@ describe('Documents d’inscription partenaire', () => {
             const { error: rmErr } = await service.storage.from('partner_documents').remove([legacyPath]);
             if (rmErr) throw new Error(`nettoyage du dépôt hérité : ${rmErr.message}`);
         }
+    });
+
+    test('lot B2 : journal en panne, pièce refusée (503) à l’administration comme au titulaire ; ouverte au nouvel essai, avec sa ligne', async () => {
+        const { partnerId, ownerToken } = await registerWithDocuments();
+        const admin = await signInAs('SUPERADMIN');
+        const query = `partnerId=${partnerId}&docType=id_card`;
+        const viewed = async (): Promise<number> => {
+            const { count, error } = await getServiceRoleClient().from('audit_logs').select('id', { count: 'exact', head: true }).eq('action', 'PARTNER_DOCUMENT_VIEWED').eq('object_id', partnerId);
+            assert.equal(error, null, error?.message);
+            return count ?? 0;
+        };
+        await withAuditRefused(`NOT (action = 'PARTNER_DOCUMENT_VIEWED' AND object_id = '${partnerId}'::uuid)`, async () => {
+            for (const [who, token] of [['admin', admin.accessToken], ['titulaire', ownerToken]]) {
+                const res = await getSigned(query, bearer(token));
+                const body = await res.json();
+                assert.deepEqual([res.status, body.code, body.signedUrl], [503, 'AUDIT_UNAVAILABLE', undefined], `${who} : ${JSON.stringify(body)}`);
+                assert.match(String(body.error), /n’est pas ouverte\. Réessayez/, 'le refus dit quoi faire');
+            }
+        });
+        assert.equal(await viewed(), 0, 'rien au journal, rien de servi');
+        const again = await getSigned(query, bearer(admin.accessToken));
+        assert.equal(again.status, 200, `nouvel essai : HTTP ${again.status}`);
+        assert.equal(await viewed(), 1, 'une ligne pour la pièce ouverte');
     });
 });

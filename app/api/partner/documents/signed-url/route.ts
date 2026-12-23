@@ -34,6 +34,8 @@ async function signedUrlFor(path: string): Promise<NextResponse> {
  *  - ?path=… (ancien contrat) : refusé.
  * Dossier antérieur au lot 1C.2 (aucune ligne partner_document_uploads) : chemin hérité servi
  * aux administrateurs seulement.
+ * Lot B2 (décision 1) : la consultation est écrite au journal AVANT de préparer le lien ; si le journal refuse, la pièce n'est
+ * pas servie (503 AUDIT_UNAVAILABLE), pour l'administration comme pour le titulaire.
  */
 export async function GET(req: NextRequest) {
     try {
@@ -97,7 +99,10 @@ export async function GET(req: NextRequest) {
             object_id: partnerId,
             metadata: { doc_type: docType, ...(legacyPath ? { legacy_path: true } : {}) },
         });
-        if (auditErr) console.error('[API /api/partner/documents/signed-url] journalisation impossible :', auditErr.message);
+        if (auditErr) {
+            console.error('[API /api/partner/documents/signed-url] journalisation impossible, pièce non servie :', auditErr.message);
+            return noStore({ error: 'La consultation n’a pas pu être enregistrée : la pièce n’est pas ouverte. Réessayez dans un instant.', code: 'AUDIT_UNAVAILABLE' }, 503);
+        }
 
         return signedUrlFor(path);
     } catch (err: unknown) {

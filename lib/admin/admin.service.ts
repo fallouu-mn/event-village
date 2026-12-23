@@ -117,6 +117,19 @@ export const BLACKLISTED_WORDS = [
     'merde',
 ];
 
+/**
+ * Termes à effacer du journal : distincts, de 3 caractères au moins, les plus longs d'abord (un nom contenu dans un autre ne le
+ * coupe pas). La base remplace dans le texte des valeurs JSON : un terme fait de quelques chiffres, ou contenu dans « true »,
+ * « false » ou « null », casserait la ligne et bloquerait la suppression ; il est écarté et signalé au journal du serveur.
+ * Chaque terme est rendu comme il est écrit dans une valeur JSON (guillemets échappés).
+ */
+export function journalTerms(raw: readonly unknown[]): string[] {
+    const terms = [...new Set(raw.filter((t): t is string => typeof t === 'string').map((t) => t.trim()).filter((t) => t.length >= 3))];
+    const unsafe = terms.filter((t) => /^[\d.\s-]{1,6}$/.test(t) || ['true', 'false', 'null'].some((w) => w.includes(t.toLowerCase())));
+    if (unsafe.length > 0) console.warn(`[AdminService] ${unsafe.length} terme(s) trop courts pour être retirés du journal sans risque`);
+    return terms.filter((t) => !unsafe.includes(t)).sort((a, b) => b.length - a.length).map((t) => JSON.stringify(t).slice(1, -1));
+}
+
 export class AdminService {
     /**
      * Rapprochement financier global (CDC §84, lot 3 contrat G).
@@ -390,6 +403,38 @@ export class AdminService {
         invalidatePartnerPage('compte partenaire supprimé', ...(closed.partners ?? []).map((p) => p.slug));
     }
 
+    /**
+     * Journal d'un compte supprimé : numéros et adresses e-mail remplacés partout, nom et prénom dans les lignes du compte
+     * (audit_logs_pseudonymize). Lot B2 (décision 4) : même chose pour sa fiche partenaire, dont le numéro et l'e-mail peuvent
+     * différer de ceux du compte ; dans les lignes de la fiche, aussi le nom, l'adresse et les numéros de l'entreprise. Les
+     * valeurs viennent de la base, avant l'effacement ; relancer est sans effet de plus.
+     */
+    private static async pseudonymizeJournal(userId: string, user: { phone?: unknown; email?: unknown; first_name?: unknown; last_name?: unknown }): Promise<void> {
+        const supabase = getServiceRoleClient();
+        const { data: sheets, error: sheetsErr } = await supabase.from('partners')
+            .select('id, slug, company_name, commercial_name, address, neighborhood, phone, email, public_phone, public_email, ninea, rccm').eq('user_id', userId);
+        if (sheetsErr) throw new Error(`Lecture de la fiche avant la pseudonymisation impossible : ${sheetsErr.message}`);
+
+        const phoneCore = (raw: unknown): string => String(raw ?? '').replace(/\D/g, '').slice(-9);
+        const realEmail = (raw: unknown): string => (typeof raw === 'string' && !isTechnicalAddress(raw) ? raw.trim() : '');
+        const contacts = [
+            phoneCore(user.phone), realEmail(user.email),
+            ...(sheets ?? []).flatMap((s) => [phoneCore(s.phone), realEmail(s.email), phoneCore(s.public_phone), realEmail(s.public_email)]),
+        ];
+        const names = [user.first_name, user.last_name];
+        const run = async (id: string, terms: unknown[]): Promise<void> => {
+            const { data, error } = await supabase.rpc('audit_logs_pseudonymize', { p: { user_id: id, phones: journalTerms(contacts), names: journalTerms(terms) } });
+            if (error || (data as { ok?: boolean } | null)?.ok !== true) {
+                throw new Error(`Pseudonymisation du journal impossible : ${error?.message ?? JSON.stringify(data)}`);
+            }
+        };
+        await run(userId, names);
+        // La fonction vise les lignes dont l'auteur ou l'objet porte l'identifiant donné : ici, celles de la fiche
+        for (const s of sheets ?? []) {
+            await run(String(s.id), [...names, s.company_name, s.commercial_name, s.slug, s.address, s.neighborhood, s.public_phone, s.ninea, s.rccm]);
+        }
+    }
+
     static async anonymizeUser(
         targetUserId: string,
         actor: { id: string; role: string },
@@ -446,25 +491,14 @@ export class AdminService {
             deletionReason = verdict.required ? (verdict.reason ?? null) : (opts.reason?.trim().slice(0, 300) || null);
         }
 
+        // Contre-vérification (I-1) : avant de fermer le compte de connexion, par l'administration comme par le titulaire.
+        // Lot B2 (décision 4) : et AVANT la pseudonymisation du journal, car le déclencheur trg_audit_partners y recopie la fiche
+        // entière (téléphone et e-mail en clair) au moment où elle est suspendue.
+        await AdminService.closePartnerSales(targetUserId, actor.id);
+
         // Lot 9 quater (A9 : AUD-33) : journal d'audit pseudonymisé AVANT l'effacement du profil (valeurs d'origine) :
         // numéros (forme à 9 chiffres), nom, prénom et adresse réelle remplacés par « [anonymisé] ».
-        if (targetUser) {
-            const phoneCore = String(targetUser.phone ?? '').replace(/\D/g, '').slice(-9);
-            const realEmail = targetUser.email && !isTechnicalAddress(String(targetUser.email)) ? String(targetUser.email) : null;
-            const { data: pseudo, error: pseudoErr } = await supabase.rpc('audit_logs_pseudonymize', {
-                p: {
-                    user_id: targetUserId,
-                    phones: [phoneCore, realEmail].filter((t): t is string => Boolean(t && t.length >= 3)),
-                    names: [targetUser.first_name, targetUser.last_name].filter((t): t is string => typeof t === 'string' && t.trim().length >= 3),
-                },
-            });
-            if (pseudoErr || (pseudo as { ok?: boolean } | null)?.ok !== true) {
-                throw new Error(`Pseudonymisation du journal impossible : ${pseudoErr?.message ?? JSON.stringify(pseudo)}`);
-            }
-        }
-
-        // Contre-vérification (I-1) : avant de fermer le compte de connexion, par l'administration comme par le titulaire
-        await AdminService.closePartnerSales(targetUserId, actor.id);
+        if (targetUser) await AdminService.pseudonymizeJournal(targetUserId, targetUser);
 
         const anonymizedEmail = `${targetUserId}@deleted.eventvillage.sn`;
         const anonymizedPhone = '000000000';

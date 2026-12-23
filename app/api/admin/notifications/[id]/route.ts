@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireActiveSession } from '@/lib/auth/session';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
+import { logAdminRecord } from '@/lib/admin/consultation-log';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { getServerEnv } from '@/lib/env';
 import { renderNotification, TemplateDataError } from '@/lib/notifications/catalog';
@@ -78,6 +79,17 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
     if (body.ok !== true || !body.item) {
         if (body.code === 'NOT_FOUND') return notFound();
         console.error('[API GET /api/admin/notifications/[id]] refus inattendu :', JSON.stringify(body));
+        return NextResponse.json(
+            { error: 'Le détail de cette notification est momentanément indisponible.', code: 'NOTIFICATION_UNAVAILABLE' },
+            { status: 500, headers: NO_STORE },
+        );
+    }
+    // Lot B2 : numéro, e-mail et message complets d'une personne précise, écrits au journal avant d'être servis
+    const recipientId = body.item.recipient_user_id;
+    try {
+        await logAdminRecord(auth.user, 'CLIENT', typeof recipientId === 'string' ? { type: 'users', id: recipientId } : { type: 'notification_outbox', id }, 'ENVOI');
+    } catch (err) {
+        console.error('[API GET /api/admin/notifications/[id]]', err instanceof Error ? err.message : String(err));
         return NextResponse.json(
             { error: 'Le détail de cette notification est momentanément indisponible.', code: 'NOTIFICATION_UNAVAILABLE' },
             { status: 500, headers: NO_STORE },

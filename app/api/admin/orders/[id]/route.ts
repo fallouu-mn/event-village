@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFailure } from '@/lib/api/public-error';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
+import { logAdminRecord } from '@/lib/admin/consultation-log';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { UUID_RE, orderNotFound, orderRefusal, orderResponse } from '@/lib/orders/booking';
 
@@ -21,6 +22,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         if (error) throw new Error(`order_admin_view : ${error.message}`);
         const r = data as Record<string, unknown>;
         if (r?.ok !== true) return orderRefusal(r, 'Commande momentanément indisponible.');
+        // Lot B2 : fiche qui montre un client précis, écrite au journal avant d'être servie
+        await logAdminRecord(auth.user!, 'CLIENT', { type: 'orders', id }, 'COMMANDE');
         const view = r.order as Record<string, unknown>;
         // La frise de l'administration (étapes, auteur, note : order_admin_view) garde son nom : orderResponse poserait à la
         // place la frise simplifiée du suivi du client

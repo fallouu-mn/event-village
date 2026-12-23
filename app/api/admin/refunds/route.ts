@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
+import { logAdminList } from '@/lib/admin/consultation-log';
 import { apiFailure, PublicError } from '@/lib/api/public-error';
 import { UNCONFIRMED_PAYMENT_WINDOW_HOURS } from '@/lib/finance/admin-summary';
 import { isSimulationRun } from '@/lib/integrations/simulation';
@@ -280,6 +281,7 @@ export async function GET(request: NextRequest) {
                 + 'Cherchez cette référence dans le tableau de bord SamirPay. S’il a été débité, remboursez-le depuis le tableau de bord SamirPay et notez la référence du remboursement ; sinon, rien à faire.',
         }));
 
+        await logAdminList(auth.user, 'CASHOUTS_TO_RESUME', { results: listed.count + unconfirmedItems.length });
         return NextResponse.json({ items: [...items, ...unconfirmedItems], total: listed.count + unconfirmedItems.length });
     } catch (err) {
         return apiFailure('GET /api/admin/refunds', err, { message: 'Liste des versements à reprendre momentanément indisponible.', code: 'REFUNDS_UNAVAILABLE' });

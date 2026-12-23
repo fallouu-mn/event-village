@@ -98,6 +98,10 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
     ACCOUNT_DELETION: 'Compte supprimé par son titulaire',
     // Lot « Droits admin — A » : ce que l'administration consulte ou décide chez un partenaire
     PARTNER_DATA_VIEWED: 'Liste d’un partenaire consultée (invités, équipe ou absents)',
+    // Lot B2 : consultations de l'administration (lib/admin/consultation-log.ts)
+    ADMIN_LIST_VIEWED: 'Liste ouverte par l’administration',
+    CLIENT_RECORD_VIEWED: 'Fiche d’un client ouverte',
+    PARTNER_RECORD_VIEWED: 'Fiche d’un partenaire ouverte',
     PARTICIPANTS_EXPORTED: 'Participants d’un partenaire exportés',
     CLIENT_DOCUMENT_OPENED: 'Billet ou justificatif d’un client ouvert (aide)',
     PRO_ACCOUNT_DELETION_AUTHORIZED: 'Suppression d’un compte professionnel décidée',
@@ -126,6 +130,15 @@ export const AUDIT_OBJECT_LABELS: Readonly<Record<string, string>> = {
     event_categories: 'Catégorie d’événement',
     withdrawals: 'Retrait',
     referral_commissions: 'Commission de parrainage',
+    // Lot B2 : objets des listes et des fiches consultées
+    orders: 'Commande',
+    halls: 'Salle',
+    venues: 'Établissement',
+    restaurant_tables: 'Table',
+    refunds: 'Remboursement',
+    notification_outbox: 'Envoi',
+    finance_ledger: 'Solde dû',
+    finance_debts: 'Créance',
 };
 
 /** Actions proposées au filtre du journal (les plus utiles au super-administrateur), dans l'ordre de la liste. */
@@ -133,6 +146,7 @@ export const AUDIT_ACTION_FILTER: readonly string[] = [
     'USER_STATUS_SET', 'ROLES_SET', 'UPDATE_PERMISSIONS', 'PARTNER_STATUS_SET', 'EVENT_UPDATED', 'CASHOUT_MARKED_PAID',
     'CASHOUT_NOT_SENT', 'ANONYMIZE_USER', 'UNAUTHORIZED_ACCESS_ATTEMPT',
     'SUPPORT_TICKET_SEARCH_BY_PHONE', 'ADMIN_WITHDRAWALS_EXPORTED', 'ADMIN_COMMISSIONS_EXPORTED', 'ACCOUNT_DELETION',
+    'ADMIN_LIST_VIEWED', 'CLIENT_RECORD_VIEWED', 'PARTNER_RECORD_VIEWED', 'PARTNER_DOCUMENT_VIEWED',
     'PARTNER_DATA_VIEWED', 'PARTICIPANTS_EXPORTED', 'CLIENT_DOCUMENT_OPENED',
 ];
 

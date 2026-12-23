@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFailure, PublicError } from '@/lib/api/public-error';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
+import { logAdminList } from '@/lib/admin/consultation-log';
 import { adminVenues } from '@/lib/tables/queries';
 
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,7 @@ export async function GET(req: NextRequest) {
             q: sp.get('q'),
             page: Number.isInteger(page) && page > 0 ? page : 1,
         });
+        await logAdminList(auth.user!, 'VENUES_REVIEW', { results: result.total, search: sp.get('q'), filters: { status: sp.get('status') ?? 'EN_ATTENTE_VALIDATION', page: sp.get('page') } });
         return NextResponse.json({ success: true, ...result });
     } catch (err: unknown) {
         if (err instanceof PublicError) return NextResponse.json({ success: false, error: err.message, code: err.code }, { status: 400 });

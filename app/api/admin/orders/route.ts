@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFailure } from '@/lib/api/public-error';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
+import { logAdminList } from '@/lib/admin/consultation-log';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { orderRefusal, orderStateLabel } from '@/lib/orders/booking';
 
@@ -31,6 +32,9 @@ export async function GET(req: NextRequest) {
         const r = data as Record<string, unknown>;
         if (r?.ok !== true) return orderRefusal(r, 'Liste momentanément indisponible.');
         const items = Array.isArray(r.items) ? (r.items as Array<Record<string, unknown>>) : [];
+        await logAdminList(auth.user!, 'ORDERS', {
+            results: Number(r.total ?? 0), search: sp.get('q'), filters: { group: sp.get('groupe'), state: sp.get('etat'), page: sp.get('page') },
+        });
         return NextResponse.json({
             success: true, total: r.total, page: r.page, pageSize: r.page_size, pages: r.pages,
             orders: items.map((o) => ({ ...o, stateLabel: orderStateLabel(o.state, o.mode) })),

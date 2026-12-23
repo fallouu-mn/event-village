@@ -149,6 +149,7 @@ export function PartnerCandidatesSection() {
 
   const [selectedPartner, setSelectedPartner] = useState<PartnerItem | null>(null);
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
+  const [openingId, setOpeningId] = useState<string | null>(null);
   const [loadingDoc, setLoadingDoc] = useState<string | null>(null);
   const [partnerToValidate, setPartnerToValidate] = useState<PartnerItem | null>(null);
   const [partnerToReject, setPartnerToReject] = useState<PartnerItem | null>(null);
@@ -167,6 +168,10 @@ export function PartnerCandidatesSection() {
     try {
       const res = await fetch(`/api/partner/documents/signed-url?partnerId=${encodeURIComponent(partnerId)}&docType=${docType}`);
       const data = await res.json();
+      if (data?.code === 'AUDIT_UNAVAILABLE') {
+        toast.error(String(data.error), { onRetry: () => void handleViewDocument(partnerId, docType, filePath, docName) });
+        return;
+      }
       if (!res.ok || !data.signedUrl) {
         throw new Error(data.error || `Impossible de générer le lien de consultation (${docName}).`);
       }
@@ -283,10 +288,26 @@ export function PartnerCandidatesSection() {
     await refreshAll();
   };
 
-  const openDetails = (partner: PartnerItem): void => {
-    setSelectedPartner(partner);
-    setIsDetailsModalOpen(true);
-  };
+  // Lot B2 : le dossier est demandé au serveur à chaque ouverture (l'ouverture est écrite au journal) ; sans réponse, il ne
+  // s'ouvre pas.
+  const openDetails = useCallback(async (partnerId: string): Promise<void> => {
+    setOpeningId(partnerId);
+    try {
+      const res = await fetch(`/api/admin/partners/${encodeURIComponent(partnerId)}`, { cache: 'no-store' });
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body?.partner) {
+        toast.error(readError(body) ?? 'Le dossier n’a pas pu être ouvert. Réessayez dans un instant.');
+        return;
+      }
+      setSelectedPartner(body.partner as PartnerItem);
+      setIsDetailsModalOpen(true);
+    } catch (err) {
+      console.error('[admin/partners] ouverture du dossier en échec', err);
+      toast.error('Le serveur ne répond pas. Vérifiez votre connexion, puis réessayez.');
+    } finally {
+      setOpeningId(null);
+    }
+  }, [toast]);
 
   const askValidate = (partner: PartnerItem): void => {
     setIsDetailsModalOpen(false);
@@ -326,12 +347,11 @@ export function PartnerCandidatesSection() {
     deepLinkRef.current = null;
     const found = partners.find((p) => p.id === wanted);
     if (found) {
-      setSelectedPartner(found);
-      setIsDetailsModalOpen(true);
+      void openDetails(found.id);
     } else {
       toast.error('Ce partenaire n’apparaît pas dans la liste affichée. Choisissez l’onglet « Tous » puis ouvrez son dossier.');
     }
-  }, [partners, partnersPhase, toast]);
+  }, [partners, partnersPhase, toast, openDetails]);
 
   const tabs: TabItem[] = useMemo(() => [
     { id: 'EN_ATTENTE', label: 'En attente', count: partnerCounts?.EN_ATTENTE },
@@ -342,7 +362,7 @@ export function PartnerCandidatesSection() {
 
   const partnerActions = (partner: PartnerItem, full = false) => (
     <div className={full ? 'grid grid-cols-1 gap-2 sm:grid-cols-3' : 'flex flex-wrap justify-end gap-2'}>
-      <Button variant="secondary" size="sm" leftIcon={<Eye size={16} />} onClick={() => openDetails(partner)}>
+      <Button variant="secondary" size="sm" leftIcon={<Eye size={16} />} onClick={() => void openDetails(partner.id)} isLoading={openingId === partner.id}>
         Dossier
       </Button>
       {canValidate && partner.status === 'EN_ATTENTE' && (
