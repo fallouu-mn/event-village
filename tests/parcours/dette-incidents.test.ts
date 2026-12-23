@@ -36,6 +36,7 @@ import { assertLifecycleInvariants } from '../helpers/lifecycle-invariants';
 import { callMiddleware, sessionCookies } from '../helpers/middleware';
 import { anonClient, signedInClient } from '../helpers/realtime';
 import { BASE_URL } from './helpers';
+import { newAdmin } from './notif-helpers';
 import { importModule, newBuyer, service, type Buyer, type SaleEvent } from './paiement-helpers';
 import { newPartner, type TestPartner } from './finance-helpers';
 import { authed, createTimedEvent, newController, scan, type RouteResult } from './acces-helpers';
@@ -50,6 +51,7 @@ let evB: SaleEvent;
 let ctrlB: Buyer;
 let client: Buyer;
 let admin: Buyer;
+let adminNone: Buyer;
 
 before(async () => {
     partner = await newPartner('dette-incidents');
@@ -58,9 +60,9 @@ before(async () => {
     evB = await createTimedEvent(partnerB.partnerId, 'dette-incidents-b', [{ name: 'Standard', price: 2000, total: 20 }], { startsInHours: 1, durationHours: 6 });
     ctrlB = await newController(partnerB, evB.eventId, { label: 'inc-b' });
     client = await newBuyer('inc-client');
-    admin = await newBuyer('inc-admin', { firstName: 'Aminata', lastName: 'Administratrice' });
-    const { error } = await service.from('user_roles').upsert([{ user_id: admin.userId, role: 'ADMIN' }], { onConflict: 'user_id,role' });
-    assert.equal(error, null, `rôle ADMIN : ${error?.message}`);
+    // Lot B1 (C1) : la branche administration demande events.read ; un ADMIN sans droit n'y lit rien
+    admin = await newAdmin('inc-admin', ['events.read']);
+    adminNone = await newAdmin('inc-sans-droit');
 });
 
 after(async () => {
@@ -245,7 +247,7 @@ describe('C8 — incidents déclarés par l’appareil', () => {
 // ── Lecture ────────────────────────────────────────────────────────────────
 
 describe('C8 — lecture de scan_incidents', () => {
-    test('partenaire propriétaire et admin lisent les incidents de l’événement ; partenaire B, client et anon ne lisent rien', async () => {
+    test('partenaire propriétaire et admin events.read lisent les incidents de l’événement ; admin sans droit, partenaire B, client et anon ne lisent rien', async () => {
         const ctrl = await newController(partner, ev.eventId, { label: 'inc-lecture' });
         const res = await reportIncidents(ctrl, { eventId: ev.eventId, incidents: deviceIncidents(['TIMEOUT']) });
         assert.ok(res.status >= 200 && res.status < 300, `déclaration de préparation : ${show(res)}`);
@@ -260,6 +262,7 @@ describe('C8 — lecture de scan_incidents', () => {
         assert.equal(byAdmin.error, null, `lecture par l’admin : ${byAdmin.error?.code} ${byAdmin.error?.message}`);
         assert.ok(byAdmin.rows.some((r) => r.id === own[0]), 'l’admin lit l’incident');
 
+        assertNothingVisible(await visibleIncidents(await signedInClient({ email: adminNone.email }), ev.eventId), 'admin sans droit');
         assertNothingVisible(await visibleIncidents(await signedInClient({ email: partnerB.email }), ev.eventId), 'partenaire B');
         assertNothingVisible(await visibleIncidents(await signedInClient({ email: client.email }), ev.eventId), 'client');
         assertNothingVisible(await visibleIncidents(anonClient(), ev.eventId), 'anon');

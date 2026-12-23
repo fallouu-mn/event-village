@@ -9,7 +9,7 @@
  *    témoin reçoit sa propre notification, posée après celle du partenaire) ;
  *  - réactivé (SUSPENDU → VALIDE par la même route) : un NOUVEAU client connecté reçoit chacune des tables.
  *    Le canal ouvert avant la suspension n'est pas affirmé : ce qu'il reçoit est journalisé (décision 46) ;
- *  - admin suspendu par PATCH /api/admin/users : rien sur admin_signals (témoin : l'admin du seed) ; réactivé :
+ *  - admin suspendu par PATCH /api/admin/users : rien sur admin_signals (témoin : un autre ADMIN partners.read) ; réactivé :
  *    un nouveau client reçoit ;
  *  - contrôleur suspendu par PATCH /api/admin/users : rien sur sa caisse (controller_shifts) ; réactivé : reçoit ;
  *  - sonde pg_policies imprimée : chaque politique du tableau A1 lit users.status (SUSPENDU et SUPPRIME) et
@@ -451,8 +451,8 @@ interface Probe {
     produce: () => Promise<string>;
     matches: (e: ReceivedChange, marker: string) => boolean;
     leak: (e: ReceivedChange) => boolean;
-    /** admin : l'admin du seed reçoit le même changement ; client : un client témoin reçoit SA notification posée ensuite. */
-    witness: 'admin' | 'client';
+    /** admin : un ADMIN events.read reçoit le même changement ; holder : le porteur du billet le reçoit (lot B1 : l'administration ne lit plus les billets) ; client : un client témoin reçoit SA notification posée ensuite. */
+    witness: 'admin' | 'holder' | 'client';
 }
 
 function probes(): Probe[] {
@@ -476,7 +476,7 @@ function probes(): Probe[] {
             produce: toggleHistoryEvent, matches: (e, id) => e.new.id === id, leak: about('event_id', historyEventIds),
         },
         {
-            key: 'tickets', target: { table: 'tickets', filter: `event_id=eq.${ev.eventId}` }, witness: 'admin',
+            key: 'tickets', target: { table: 'tickets', filter: `event_id=eq.${ev.eventId}` }, witness: 'holder',
             produce: touchTicket, matches: (e, at) => e.new.id === ticketId && sameInstant(e.new.updated_at, at), leak: about('id', [ticketId]),
         },
         {
@@ -518,24 +518,29 @@ function leakSummary(feed: Collector, leak: (e: ReceivedChange) => boolean): str
 
 describe('6.0 a — partenaire suspendu par la route : plus aucun message en temps réel', () => {
     let initial: Bundle<TableKey | 'control'>;
-    let adminFeeds: Bundle<Exclude<TableKey, 'notifications'> | 'control'>;
+    let adminFeeds: Bundle<Exclude<TableKey, 'notifications' | 'tickets'> | 'control'>;
+    let holderFeeds: Bundle<'tickets' | 'control'>;
     let witnessFeeds: Bundle<'notifications' | 'control'>;
     let suspended: Bundle<TableKey | 'control'> | null = null;
 
     test('précondition : le partenaire actif abonné reçoit chacune des huit tables ; témoins abonnés', async () => {
         initial = await partnerBundle('partenaire actif (canal ouvert avant la suspension)');
-        const admin = await signedInClient('ADMIN');
+        const admin = await signedInClient({ email: (await newAdmin('tr-susp-temoin-evt', ['events.read'])).email });
+        const holder = await signedInClient({ email: buyer.email });
         const witness = await signedInClient({ email: witnessClient.email });
-        opened.push(admin, witness);
+        opened.push(admin, holder, witness);
         const adminTargets = { ...partnerTargets() } as Partial<Record<TableKey | 'control', RealtimeTarget>>;
         delete adminTargets.notifications;
-        adminFeeds = subscribeBundle(admin, 'témoin admin', adminTargets as Record<Exclude<TableKey, 'notifications'> | 'control', RealtimeTarget>);
+        delete adminTargets.tickets;
+        adminFeeds = subscribeBundle(admin, 'témoin admin', adminTargets as Record<Exclude<TableKey, 'notifications' | 'tickets'> | 'control', RealtimeTarget>);
+        holderFeeds = subscribeBundle(holder, 'porteur du billet', { control: controlTarget(), tickets: partnerTargets().tickets });
         witnessFeeds = subscribeBundle(witness, 'client témoin', {
             control: controlTarget(),
             notifications: { table: 'notifications', filter: `user_id=eq.${witnessClient.userId}` },
         });
-        await Promise.all([adminFeeds.ready, witnessFeeds.ready]);
+        await Promise.all([adminFeeds.ready, holderFeeds.ready, witnessFeeds.ready]);
         await proveLive(adminFeeds.feeds.control);
+        await proveLive(holderFeeds.feeds.control);
         await proveLive(witnessFeeds.feeds.control);
         for (const p of probes()) {
             await produceUntilReceived(initial.feeds[p.key], p.produce, p.leak, { what: `précondition : ${p.key} reçu par le partenaire actif` });
@@ -543,7 +548,7 @@ describe('6.0 a — partenaire suspendu par la route : plus aucun message en tem
     });
 
     test('suspendu (PATCH /api/admin/partners/[id]/status) puis reconnecté : rien sur les huit tables, le témoin reçoit chaque changement', async () => {
-        assert.ok(initial && adminFeeds && witnessFeeds, 'précondition non établie : le test précédent (abonnements du partenaire actif et des témoins) a échoué');
+        assert.ok(initial && adminFeeds && holderFeeds && witnessFeeds, 'précondition non établie : le test précédent (abonnements du partenaire actif et des témoins) a échoué');
         const res = await setPartnerStatus('SUSPENDU', 'Suspension de test du lot 6 (temps réel)');
         assert.equal(res.status, 200, `suspension du partenaire : ${show(res)}`);
         assert.equal(await partnerStatus(partner.partnerId), 'SUSPENDU', 'fiche partenaire suspendue');
@@ -559,11 +564,11 @@ describe('6.0 a — partenaire suspendu par la route : plus aucun message en tem
                 await waitForEvent(witnessFeeds.feeds.notifications, (e) => e.new.title === sentinel, RECEIVE_TIMEOUT_MS,
                     `${p.key} : sentinelle (notification du client témoin, posée après celle du partenaire) reçue`);
             } else {
-                const feed = (adminFeeds.feeds as Partial<Record<TableKey, Collector>>)[p.key];
-                assert.ok(feed, `témoin admin abonné à ${p.key}`);
-                await waitForEvent(feed, (e) => p.matches(e, marker), RECEIVE_TIMEOUT_MS, `${p.key} : changement reçu par le témoin admin`);
+                const feed = p.witness === 'holder' ? holderFeeds.feeds.tickets : (adminFeeds.feeds as Partial<Record<TableKey, Collector>>)[p.key];
+                assert.ok(feed, `témoin abonné à ${p.key}`);
+                await waitForEvent(feed, (e) => p.matches(e, marker), RECEIVE_TIMEOUT_MS, `${p.key} : changement reçu par le témoin (${p.witness})`);
                 const sentinel = await p.produce();
-                await waitForEvent(feed, (e) => p.matches(e, sentinel), RECEIVE_TIMEOUT_MS, `${p.key} : sentinelle reçue par le témoin admin`);
+                await waitForEvent(feed, (e) => p.matches(e, sentinel), RECEIVE_TIMEOUT_MS, `${p.key} : sentinelle reçue par le témoin (${p.witness})`);
             }
         }
         await sleep(SETTLE_MS);
@@ -600,8 +605,8 @@ describe('6.0 a — partenaire suspendu par la route : plus aucun message en tem
 // ── Admin suspendu ─────────────────────────────────────────────────────────
 
 describe('6.0 a — admin suspendu (PATCH /api/admin/users) : rien sur admin_signals', () => {
-    test('suspendu puis reconnecté : aucun signal ; l’admin du seed les reçoit ; réactivé : un nouveau client les reçoit', async () => {
-        const admin: TestAdmin = await newAdmin('tr-susp-signaux');
+    test('suspendu puis reconnecté : aucun signal ; un autre admin les reçoit ; réactivé : un nouveau client les reçoit', async () => {
+        const admin: TestAdmin = await newAdmin('tr-susp-signaux', ['partners.read']);
         const clients: SupabaseClient[] = [];
         const registered: string[] = [];
         const register = async (): Promise<string> => {
@@ -610,7 +615,7 @@ describe('6.0 a — admin suspendu (PATCH /api/admin/users) : rien sur admin_sig
             return p.partnerId;
         };
         const isSignal = (ids: string[]) => (e: ReceivedChange): boolean => e.new.kind === 'PARTNER_REGISTERED' && ids.includes(String(e.new.ref_id));
-        const bundleOf = async (label: string, who: { email: string } | 'ADMIN'): Promise<Bundle<'signals' | 'control'>> => {
+        const bundleOf = async (label: string, who: { email: string }): Promise<Bundle<'signals' | 'control'>> => {
             const c = await signedInClient(who, { liftBan: true }); // lot 9 quater (A6), signalé
             clients.push(c);
             const b = subscribeBundle(c, label, { control: controlTarget(), signals: { table: 'admin_signals' } });
@@ -626,7 +631,7 @@ describe('6.0 a — admin suspendu (PATCH /api/admin/users) : rien sur admin_sig
             assert.equal(res.status, 200, `suspension de l'admin : ${show(res)}`);
             assert.equal(await userStatus(admin.userId), 'SUSPENDU', 'compte admin suspendu');
             const suspended = await bundleOf('admin suspendu reconnecté', { email: admin.email });
-            const witness = await bundleOf('admin du seed (témoin)', 'ADMIN');
+            const witness = await bundleOf('admin témoin', { email: (await newAdmin('tr-susp-temoin-sig', ['partners.read'])).email });
 
             const target = await register();
             await waitForEvent(witness.feeds.signals, isSignal([target]), RECEIVE_TIMEOUT_MS, 'signal PARTNER_REGISTERED reçu par l’admin témoin');
@@ -660,7 +665,7 @@ describe('6.0 a — contrôleur suspendu (PATCH /api/admin/users) : rien sur sa 
         const clients: SupabaseClient[] = [];
         const shiftTarget: RealtimeTarget = { table: 'controller_shifts', filter: `id=eq.${ownShift}` };
         const matches = (at: string) => (e: ReceivedChange): boolean => e.new.id === ownShift && sameInstant(e.new.updated_at, at);
-        const bundleOf = async (label: string, who: { email: string } | 'ADMIN'): Promise<Bundle<'shift' | 'control'>> => {
+        const bundleOf = async (label: string, who: { email: string }): Promise<Bundle<'shift' | 'control'>> => {
             const c = await signedInClient(who, { liftBan: true }); // lot 9 quater (A6), signalé
             clients.push(c);
             const b = subscribeBundle(c, label, { control: controlTarget(), shift: shiftTarget });
@@ -676,7 +681,7 @@ describe('6.0 a — contrôleur suspendu (PATCH /api/admin/users) : rien sur sa 
             assert.equal(res.status, 200, `suspension du contrôleur : ${show(res)}`);
             assert.equal(await userStatus(cashier.userId), 'SUSPENDU', 'compte contrôleur suspendu');
             const suspended = await bundleOf('contrôleur suspendu reconnecté', { email: cashier.email });
-            const witness = await bundleOf('admin du seed (témoin)', 'ADMIN');
+            const witness = await bundleOf('admin témoin', { email: (await newAdmin('tr-susp-temoin-caisse', ['events.read'])).email });
 
             const target = await touchShift(ownShift);
             await waitForEvent(witness.feeds.shift, matches(target), RECEIVE_TIMEOUT_MS, 'mise à jour de la caisse reçue par l’admin témoin');

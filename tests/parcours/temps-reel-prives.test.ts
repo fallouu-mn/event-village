@@ -5,7 +5,8 @@
  *    (abonnés avec le filtre de l'événement et sans filtre) ; controller_shifts est aussi reçu par le
  *    contrôleur de la caisse ;
  *  - admin_signals (EVENT_SUBMITTED à la soumission d'un événement, PARTNER_REGISTERED à l'inscription d'un
- *    partenaire) : reçus par un admin seulement, ni par anon, ni par un client, ni par le partenaire ;
+ *    partenaire) : reçus par un admin qui a le droit du signal (lot B1 : partners.read, events.read…), ni par un admin sans
+ *    droit, ni par anon, ni par un client, ni par le partenaire ;
  *  - payments : retirée de la publication (A4) ; ni le payeur, ni le partenaire, ni un admin, ni anon ne
  *    reçoivent rien d'un achat (témoin : le payeur reçoit ses billets, publiés, dans la même période) ;
  *  - publication : les tables du contrat O2 y sont, payments n'y est plus, ni aucune table de données
@@ -54,6 +55,7 @@ import {
     type ReceivedChange,
     type RealtimeTarget,
 } from '../helpers/realtime';
+import { newAdmin } from './notif-helpers';
 import { newBuyer, service, type Buyer, type SaleEvent } from './paiement-helpers';
 import { buyConfirmed, newPartner, type TestPartner } from './finance-helpers';
 import { createTimedEvent, newController, openShift } from './acces-helpers';
@@ -287,17 +289,25 @@ describe('Tables du pilotage : reçues par le partenaire propriétaire seul', ()
 // ── Signaux de l'admin ─────────────────────────────────────────────────────
 
 describe('admin_signals : reçus par un admin seulement (O2)', () => {
+    /** ADMIN (ou SUPERADMIN) neuf avec ces droits seulement, connecté, code passé. */
+    async function adminClient(label: string, permissions: string[], role: 'ADMIN' | 'SUPERADMIN' = 'ADMIN'): Promise<SupabaseClient> {
+        return signedInClient({ email: (await newAdmin(`tr-${label}`, permissions, { role })).email });
+    }
+
     async function signalSpies(): Promise<Intruders> {
         const a = anonClient();
         const c = await signedInClient({ email: client.email });
         const p = await signedInClient({ email: partnerA.email });
+        // Lot B1 (C1) : un ADMIN en règle (code passé) mais sans aucun droit est un intrus comme un autre
+        const none = await adminClient('sans-droit', []);
         const collectors = [
+            subscribeCollect(none, { table: 'admin_signals' }, { label: 'admin sans droit admin_signals' }),
             subscribeCollect(a, { table: 'admin_signals' }, { label: 'anon admin_signals' }),
             subscribeCollect(c, { table: 'admin_signals' }, { label: 'client admin_signals' }),
             subscribeCollect(p, { table: 'admin_signals' }, { label: 'partenaire admin_signals' }),
         ];
         await Promise.all(collectors.map((x) => x.ready));
-        return { clients: [a, c, p], collectors };
+        return { clients: [none, a, c, p], collectors };
     }
 
     async function signalRow(kind: string, refId: string): Promise<Record<string, unknown> | null> {
@@ -307,7 +317,7 @@ describe('admin_signals : reçus par un admin seulement (O2)', () => {
     }
 
     test('PARTNER_REGISTERED à l’inscription d’un partenaire : l’admin le reçoit, ni anon, ni un client, ni un partenaire', async () => {
-        const admin = await signedInClient('ADMIN');
+        const admin = await adminClient('partenaires', ['partners.read']);
         const spies = await signalSpies();
         const registered: string[] = [];
         try {
@@ -327,14 +337,14 @@ describe('admin_signals : reçus par un admin seulement (O2)', () => {
             assert.ok(await signalRow('PARTNER_REGISTERED', target), 'ligne admin_signals écrite par le trigger d’INSERT dans partners');
             const sentinel = await register();
             await waitForEvent(feed, (e) => e.new.ref_id === sentinel, RECEIVE_TIMEOUT_MS, 'sentinelle reçue par l’admin');
-            await assertNobodyElse(spies, carriesData, 'signal d’administration : rien chez un compte non admin');
+            await assertNobodyElse(spies, carriesData, 'signal d’administration : rien chez un compte non admin, ni chez un admin sans droit');
         } finally {
             await disposeClients(admin, ...spies.clients);
         }
     });
 
     test('EVENT_SUBMITTED à la soumission d’un événement : l’admin le reçoit, ni anon, ni un client, ni le partenaire qui soumet', async () => {
-        const admin = await signedInClient('ADMIN');
+        const admin = await adminClient('evenements', ['events.read']);
         const spies = await signalSpies();
         try {
             const feed = subscribeCollect(admin, { table: 'admin_signals' }, { label: 'admin admin_signals' });
@@ -392,7 +402,7 @@ describe('admin_signals : reçus par un admin seulement (O2)', () => {
 
     test('8.2 n : avec le filtre lu dans la page, l’admin reçoit les INSERT de SMS_FORECAST et de SMS_OPTIONAL_80', async () => {
         const filter = notificationsPageFilter();
-        const admin = await signedInClient('ADMIN');
+        const admin = await adminClient('avis', ['notifications.read']);
         try {
             const { feed } = await pageFeeds(admin, filter);
             for (const kind of ['SMS_FORECAST', 'SMS_OPTIONAL_80']) {
@@ -407,7 +417,7 @@ describe('admin_signals : reçus par un admin seulement (O2)', () => {
 
     test('garde-fou 8.2 n : avec le filtre lu dans la page, CASHOUT_UNCERTAIN n’est pas reçu (témoin sans filtre et sentinelle)', async () => {
         const filter = notificationsPageFilter();
-        const admin = await signedInClient('ADMIN');
+        const admin = await adminClient('super', [], 'SUPERADMIN'); // seul à recevoir CASHOUT_UNCERTAIN
         try {
             const { feed, all } = await pageFeeds(admin, filter);
             const excluded = await insertSignal('CASHOUT_UNCERTAIN');
@@ -430,7 +440,7 @@ describe('payments retirée de la publication (A4)', () => {
         const firstTicket = String(first.tickets[0].id);
         const payerC = await signedInClient({ email: payer.email });
         const owner = await signedInClient({ email: partnerA.email });
-        const admin = await signedInClient('ADMIN');
+        const admin = await signedInClient('SUPERADMIN');
         const anon = anonClient();
         try {
             const witness = subscribeCollect(payerC, { table: 'tickets', filter: `user_id=eq.${payer.userId}` }, { label: 'payeur tickets (témoin)' });

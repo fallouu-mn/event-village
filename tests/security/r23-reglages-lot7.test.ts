@@ -19,7 +19,9 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { NextRequest } from 'next/server';
-import { assertDenied, signInFixture, stepUpFixture, uniqueSuffix } from './helpers';
+import {
+    assertDenied, assertNoPrivilege, baseSetting, removeSetting, restoreSetting, signInFixture, stepUpFixture, uniqueSuffix,
+} from './helpers';
 
 const KEYS = ['notif.sms_optional_daily_cap', 'notif.free_ticket_reminder_sms', 'features.halls_enabled'] as const;
 /** Valeur d'écriture de mauvaise foi, différente de toute valeur admise. */
@@ -28,12 +30,6 @@ const FORGED: Record<(typeof KEYS)[number], unknown> = {
     'notif.free_ticket_reminder_sms': 'SAME_AS_PAID',
     'features.halls_enabled': true,
 };
-
-async function readValue(client: SupabaseClient, key: string): Promise<unknown> {
-    const { data, error } = await client.from('platform_settings').select('key, value').eq('key', key).maybeSingle();
-    assert.equal(error, null, `lecture de ${key} : ${error?.code} ${error?.message}`);
-    return data ? (data as { value: unknown }).value : undefined;
-}
 
 async function accessToken(client: SupabaseClient): Promise<string> {
     const { data, error } = await client.auth.getSession();
@@ -46,19 +42,16 @@ describe('R23 — réglages du lot 7 (budget SMS optionnel, billets gratuits, in
     test('un ADMIN ne modifie aucune des clés du lot 7 par REST (update ni upsert), aucune ligne touchée', async () => {
         const admin = await signInFixture('ADMIN');
         for (const key of KEYS) {
-            const original = await readValue(admin.client, key);
+            const original = await baseSetting(key);
             assert.ok(original !== undefined, `${key} absente : le lot 7 crée cette clé (migration 20261105000001)`);
             try {
                 const upd = await admin.client.from('platform_settings').update({ value: { value: FORGED[key] } }).eq('key', key).select('key');
-                assert.ok(upd.error || (upd.data ?? []).length === 0, `${key} : update accepté : ${JSON.stringify(upd.data)}`);
+                assertNoPrivilege(upd, `${key} : update par REST`);
                 const ups = await admin.client.from('platform_settings').upsert({ key, value: { value: FORGED[key] } }, { onConflict: 'key' }).select('key');
-                assert.ok(ups.error || (ups.data ?? []).length === 0, `${key} : upsert accepté : ${JSON.stringify(ups.data)}`);
-                assert.deepEqual(await readValue(admin.client, key), original, `${key} : valeur inchangée`);
+                assertNoPrivilege(ups, `${key} : upsert par REST`);
+                assert.deepEqual(await baseSetting(key), original, `${key} : valeur inchangée`);
             } finally {
-                const now = await readValue(admin.client, key);
-                if (JSON.stringify(now) !== JSON.stringify(original)) {
-                    await admin.client.from('platform_settings').update({ value: original }).eq('key', key);
-                }
+                await restoreSetting(key, original);
             }
         }
     });
@@ -70,9 +63,9 @@ describe('R23 — réglages du lot 7 (budget SMS optionnel, billets gratuits, in
             const { error } = await admin.client.from('platform_settings').insert({ key, value: { value: true }, description: 'R23' });
             try {
                 assertDenied(error, `création de ${key} par un ADMIN`);
-                assert.equal(await readValue(admin.client, key), undefined, `${key} : aucune ligne créée`);
+                assert.equal(await baseSetting(key), undefined, `${key} : aucune ligne créée`);
             } finally {
-                if (!error) await admin.client.from('platform_settings').delete().eq('key', key);
+                if (!error) await removeSetting(key);
             }
         }
     });
@@ -80,16 +73,14 @@ describe('R23 — réglages du lot 7 (budget SMS optionnel, billets gratuits, in
     test('un ADMIN ne supprime aucune des clés du lot 7 par REST', async () => {
         const admin = await signInFixture('ADMIN');
         for (const key of KEYS) {
-            const original = await readValue(admin.client, key);
+            const original = await baseSetting(key);
             assert.ok(original !== undefined, `${key} absente : le lot 7 crée cette clé (migration 20261105000001)`);
             const del = await admin.client.from('platform_settings').delete().eq('key', key).select('key');
             try {
-                assert.ok(del.error || (del.data ?? []).length === 0, `${key} : suppression acceptée : ${JSON.stringify(del.data)}`);
-                assert.ok((await readValue(admin.client, key)) !== undefined, `${key} supprimée par un ADMIN`);
+                assertNoPrivilege(del, `${key} : delete par REST`);
+                assert.ok((await baseSetting(key)) !== undefined, `${key} supprimée par un ADMIN`);
             } finally {
-                if ((await readValue(admin.client, key)) === undefined) {
-                    await admin.client.from('platform_settings').insert({ key, value: original });
-                }
+                await restoreSetting(key, original);
             }
         }
     });
@@ -113,16 +104,16 @@ describe('R23 — réglages du lot 7 (budget SMS optionnel, billets gratuits, in
             ['features.halls_enabled', (v) => !(v as { value?: unknown } | undefined)?.value],
         ];
         for (const [key, next] of changes) {
-            const original = await readValue(superadmin.client, key);
+            const original = await baseSetting(key);
             assert.ok(original !== undefined, `${key} absente : le lot 7 crée cette clé (migration 20261105000001)`);
             const inner = (original as { value?: unknown }).value;
             const target = key === 'features.halls_enabled' ? next(original) : next(inner);
             const res = await put(key, target);
             try {
                 assert.equal(res.status, 200, `${key} = ${JSON.stringify(target)} par le SUPERADMIN : HTTP ${res.status} ${JSON.stringify(res.body)}`);
-                assert.deepEqual(await readValue(superadmin.client, key), { value: target }, `${key} : valeur appliquée`);
+                assert.deepEqual(await baseSetting(key), { value: target }, `${key} : valeur appliquée`);
             } finally {
-                if (JSON.stringify(await readValue(superadmin.client, key)) !== JSON.stringify(original)) {
+                if (JSON.stringify(await baseSetting(key)) !== JSON.stringify(original)) {
                     const back = await put(key, inner);
                     assert.equal(back.status, 200, `${key} : restauration HTTP ${back.status} ${JSON.stringify(back.body)}`);
                 }

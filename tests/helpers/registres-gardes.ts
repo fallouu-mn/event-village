@@ -773,6 +773,56 @@ export const DDL_ARGENT: readonly DdlDeclare[] = [
         raison: 'un paiement de mise en avant n’a ni fiche vendeuse, ni événement, ni reversement : il n’entre jamais dans les ventes ni dans le crédit de l’organisateur',
         rapport: R_13B,
     },
+    // ── Lot B1 (C1) : règles de lecture seulement, aucune écriture ni aucun privilège changé ──
+    {
+        fichier: '20270312000001_lc1_temps_reel.sql',
+        table: 'refunds',
+        extrait: 'ALTER POLICY "admin_signals_admin_read" ON public.admin_signals',
+        raison: 'la règle porte sur admin_signals ; elle cite le droit refunds.manage, jamais la table des remboursements',
+        rapport: 'docs/lot-b1-lecture-directe-rapport.md',
+    },
+    {
+        fichier: '20270312000002_lc1_fermeture.sql',
+        table: 'refunds',
+        extrait: 'DROP POLICY IF EXISTS "refunds_read" ON public.refunds',
+        raison: 'F3 : plus de lecture directe des remboursements, ni par le client ni par l’administration ; lecture par les routes du site',
+        rapport: 'docs/lot-b1-lecture-directe-rapport.md',
+    },
+    {
+        fichier: '20270312000002_lc1_fermeture.sql',
+        table: 'payments',
+        extrait: 'DROP POLICY IF EXISTS "payments_read" ON public.payments',
+        raison: 'F2 : plus de lecture directe des paiements, ni par le client ni par l’administration ; lecture par les routes du site',
+        rapport: 'docs/lot-b1-lecture-directe-rapport.md',
+    },
+    {
+        fichier: '20270312000002_lc1_fermeture.sql',
+        table: 'withdrawals',
+        extrait: 'ALTER POLICY "withdrawals_read" ON public.withdrawals',
+        raison: 'C1 : branche administration retirée, chacun lit encore ses propres retraits',
+        rapport: 'docs/lot-b1-lecture-directe-rapport.md',
+    },
+    {
+        fichier: '20270312000002_lc1_fermeture.sql',
+        table: 'referral_commissions',
+        extrait: 'ALTER POLICY "referral_commissions_read" ON public.referral_commissions',
+        raison: 'C1 : branche administration retirée, le parrain lit encore ses propres commissions',
+        rapport: 'docs/lot-b1-lecture-directe-rapport.md',
+    },
+    {
+        fichier: '20270312000002_lc1_fermeture.sql',
+        table: 'subscription_plans',
+        extrait: 'ALTER POLICY "subscription_plans_read_active" ON public.subscription_plans',
+        raison: 'C1 : branche administration retirée, les offres actives restent lisibles par tous',
+        rapport: 'docs/lot-b1-lecture-directe-rapport.md',
+    },
+    {
+        fichier: '20270312000002_lc1_fermeture.sql',
+        table: 'platform_settings',
+        extrait: 'DROP POLICY IF EXISTS "platform_settings_read" ON public.platform_settings',
+        raison: 'C1 : l’administration était la seule lectrice ; la vue publique des réglages d’affichage ne change pas',
+        rapport: 'docs/lot-b1-lecture-directe-rapport.md',
+    },
 ];
 
 export const APPELS_ECRIVAINS: readonly AppelDeclare[] = [

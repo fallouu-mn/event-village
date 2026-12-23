@@ -13,51 +13,61 @@ import '../helpers/env';
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { assertDenied, signInFixture, signUpAttacker } from './helpers';
+import { writeLocal } from '../helpers/db';
+import { assertDenied, assertNoPrivilege, baseRows, signInFixture, signUpAttacker } from './helpers';
 
 type UserRow = Record<string, unknown> & { id: string; referral_status: string };
 
-async function profileOf(client: SupabaseClient, userId: string): Promise<UserRow | null> {
-    const { data, error } = await client.from('users').select('*').eq('id', userId).maybeSingle();
-    assert.equal(error, null, `lecture du profil ${userId} : ${error?.code} ${error?.message}`);
-    return (data as UserRow | null) ?? null;
+/** Profil de la cible, relu en base (lot B1 : un ADMIN ne lit plus les comptes en direct). */
+async function profileOf(userId: string): Promise<UserRow | null> {
+    return ((await baseRows('users', 'id', userId))[0] as UserRow | undefined) ?? null;
+}
+
+/** L'ADMIN qui attaque a bien son pouvoir (sinon le refus viendrait d'autre chose), et ne lit pas la cible. */
+async function admin(targetId: string): Promise<SupabaseClient> {
+    const account = await signInFixture('ADMIN');
+    const power = await account.client.rpc('is_admin');
+    assert.deepEqual([power.error, power.data], [null, true], 'témoin : is_admin() vrai');
+    const { data, error } = await account.client.from('users').select('id').eq('id', targetId);
+    assert.deepEqual([error, data], [null, []], 'lot B1 (C1) : profil de la cible illisible en direct par un ADMIN');
+    return account.client;
 }
 
 describe('R15 — statut ambassadeur hors de portée d’un ADMIN par REST', () => {
     test('un ADMIN ne passe pas un compte AMBASSADEUR par update ni par upsert', async () => {
-        const admin = await signInFixture('ADMIN');
         const target = await signUpAttacker('r15-upd');
-        const original = await profileOf(admin.client, target.userId);
-        assert.ok(original, 'profil de la cible lisible par un ADMIN');
+        const attacker = await admin(target.userId);
+        const original = await profileOf(target.userId);
+        assert.ok(original, 'profil de la cible présent en base');
         assert.equal(original!.referral_status, 'STANDARD');
 
-        const upd = await admin.client.from('users').update({ referral_status: 'AMBASSADEUR' }).eq('id', target.userId).select('id');
-        assert.ok(upd.error || (upd.data ?? []).length === 0, `update accepté : ${JSON.stringify(upd.data)}`);
+        const upd = await attacker.from('users').update({ referral_status: 'AMBASSADEUR' }).eq('id', target.userId).select('id');
+        assertNoPrivilege(upd, 'update de users par un ADMIN');
 
-        const ups = await admin.client.from('users').upsert({ ...original!, referral_status: 'AMBASSADEUR' }, { onConflict: 'id' }).select('id');
-        assert.ok(ups.error || (ups.data ?? []).length === 0, `upsert accepté : ${JSON.stringify(ups.data)}`);
+        const ups = await attacker.from('users').upsert({ ...original!, referral_status: 'AMBASSADEUR' }, { onConflict: 'id' }).select('id');
+        assertNoPrivilege(ups, 'upsert de users par un ADMIN');
 
-        assert.equal((await profileOf(admin.client, target.userId))?.referral_status, 'STANDARD', 'statut inchangé');
+        assert.equal((await profileOf(target.userId))?.referral_status, 'STANDARD', 'statut inchangé');
     });
 
     test('un ADMIN ne supprime pas la ligne d’un compte et ne la recrée pas AMBASSADEUR (users_admin_manage)', async () => {
-        const admin = await signInFixture('ADMIN');
         const target = await signUpAttacker('r15-del');
-        const original = await profileOf(admin.client, target.userId);
-        assert.ok(original, 'profil de la cible lisible par un ADMIN');
+        const attacker = await admin(target.userId);
+        const original = await profileOf(target.userId);
+        assert.ok(original, 'profil de la cible présent en base');
         try {
-            const del = await admin.client.from('users').delete().eq('id', target.userId).select('id');
-            assert.ok(del.error || (del.data ?? []).length === 0, `suppression acceptée : ${JSON.stringify(del.data)}`);
-            assert.ok(await profileOf(admin.client, target.userId), 'la ligne du compte existe toujours');
+            const del = await attacker.from('users').delete().eq('id', target.userId).select('id');
+            assertNoPrivilege(del, 'suppression dans users par un ADMIN');
+            assert.ok(await profileOf(target.userId), 'la ligne du compte existe toujours');
 
-            const ins = await admin.client.from('users').insert({ ...original!, referral_status: 'AMBASSADEUR' }).select('id');
+            const ins = await attacker.from('users').insert({ ...original!, referral_status: 'AMBASSADEUR' }).select('id');
             assertDenied(ins.error, 'insertion d’une ligne public.users par un ADMIN');
 
-            assert.equal((await profileOf(admin.client, target.userId))?.referral_status, 'STANDARD', 'statut inchangé');
+            assert.equal((await profileOf(target.userId))?.referral_status, 'STANDARD', 'statut inchangé');
         } finally {
             // Compte jetable : si la suppression a réussi (défaut), la ligne est remise telle quelle.
-            if (!(await profileOf(admin.client, target.userId))) {
-                await admin.client.from('users').insert(original!);
+            if (!(await profileOf(target.userId))) {
+                await writeLocal((c) => c.query('INSERT INTO public.users SELECT * FROM jsonb_populate_record(NULL::public.users, $1::jsonb)', [JSON.stringify(original)]));
             }
         }
     });

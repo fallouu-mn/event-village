@@ -27,7 +27,7 @@ import { markEmailVerified, newAdmin } from '../parcours/notif-helpers';
 import { newBuyer } from '../parcours/paiement-helpers';
 import { anonClient, restRpc, userClient } from './cvf1-helpers';
 import {
-    ageDeviceCode, call, captureConsole, confirmIdentity, confirmPasswordOnly, digits, freshSession, lastSmsCode, othersSeen,
+    ageDeviceCode, call, captureConsole, confirmIdentity, confirmPasswordOnly, digits, freshSession, lastSmsCode, adminPower,
     phoneOf, randomSenegalPhone, refreshError, show, smsTo, steppedUpSession, STRONG_PASSWORD, superadmin,
     type Reply, type Row, type TestAdmin,
 } from './cvf3d-helpers';
@@ -287,10 +287,10 @@ describe('2. « J\'ai perdu mon téléphone »', () => {
         assert.equal(digits(now), digits(sa.phoneE164), `numéro du Superadmin changé sans code récent, par l'écran client (${now})`);
     });
 
-    test('i. après le code de secours et le changement de numéro, la session du téléphone perdu ne lit plus rien par la REST', async () => {
+    test('i. après le code de secours et le changement de numéro, la session du téléphone perdu n\'a plus aucun pouvoir par la REST', async () => {
         const { sa, codes } = await withCodes('cvf3d2-i');
         const lost = await steppedUpSession(sa.email);
-        const seenBefore = await othersSeen(lost.token, sa.userId);
+        const seenBefore = await adminPower(lost.token);
         const owner = await freshSession(sa.email);
         const rec = await recover(owner.token, STRONG_PASSWORD, codes[0]);
         assert.equal(rec.status, 200, `code de secours (montage) : ${show(rec)}`);
@@ -301,11 +301,11 @@ describe('2. « J\'ai perdu mon téléphone »', () => {
         assert.equal(done.status, 200, `changement (montage) : ${show(done)}`);
         const route = await call('GET', 'admin/security/backup-codes', { token: lost.token });
         const refresh = await refreshError(lost.refresh);
-        const seenAfter = await othersSeen(lost.token, sa.userId);
-        console.log(`[CVF3D-2i] changement : ${show(done)} ; session du téléphone perdu : route ${show(route)}, rafraîchissement ${refresh ?? 'ACCEPTÉ'}, comptes d'autrui par la REST avant ${seenBefore.n} puis ${seenAfter.n}${seenAfter.error ? ` (${seenAfter.error})` : ''}`);
-        assert.ok(seenBefore.n > 0, 'témoin : avant, la session lit les comptes d\'autrui');
+        const seenAfter = await adminPower(lost.token);
+        console.log(`[CVF3D-2i] changement : ${show(done)} ; session du téléphone perdu : route ${show(route)}, rafraîchissement ${refresh ?? 'ACCEPTÉ'}, is_admin() par la REST avant ${seenBefore.admin} puis ${seenAfter.admin}${seenAfter.refus ? ` (${seenAfter.refus})` : ''}`);
+        assert.equal(seenBefore.admin, true, 'témoin : avant, la session a le pouvoir d\'administration');
         assert.ok(route.status === 401 || route.status === 403, `route servie à la session révoquée : ${show(route)}`);
         assert.notEqual(refresh, null, 'rafraîchissement encore accepté');
-        assert.equal(seenAfter.n, 0, `session du téléphone perdu, révoquée : ${seenAfter.n} compte(s) d'autrui encore lus par la REST`);
+        assert.equal(seenAfter.admin, false, 'session du téléphone perdu, révoquée : encore administrateur pour la base');
     });
 });

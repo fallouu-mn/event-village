@@ -14,6 +14,7 @@ import { getFakes } from '../fakes';
 import { FIXTURE_EVENTS, FIXTURE_USERS, TEST_PASSWORD, type FixtureEventKey, type FixtureUserKey } from '../helpers/fixture-data';
 import { gotrueEmail } from '../helpers/gotrue-email';
 import { stepUpTestSession } from '../helpers/admin-step-up';
+import { inspect, writeLocal } from '../helpers/db';
 
 export const ZERO_UUID = '00000000-0000-0000-0000-000000000000';
 
@@ -206,4 +207,43 @@ export function assertDenied(error: PostgrestError | null, what: string): void {
 
 export function uniqueSuffix(): string {
     return randomBytes(6).toString('hex').toUpperCase();
+}
+
+// ── Lot B1 (C1) : relecture par la base ────────────────────────────────────
+// Un ADMIN connecté ne lit plus en direct ni les réglages, ni les comptes, ni les événements non publics : l'attaquant ne
+// peut donc plus vérifier lui-même que son écriture n'a rien changé. La preuve est relue dans la base LOCALE
+// (tests/helpers/db, hôte vérifié), en lecture seule ; l'attaque, elle, passe toujours par la clé anon et son mot de passe.
+
+type BaseTable = 'users' | 'events' | 'tickets' | 'event_cancellations' | 'user_roles' | 'platform_settings';
+
+/** Lignes d'une table, telles qu'elles sont en base (toutes colonnes). */
+export async function baseRows(table: BaseTable, column: string, value: string): Promise<Array<Record<string, unknown>>> {
+    assert.match(column, /^[a-z_]+$/, `colonne ${column}`);
+    return inspect(async (c) => (await c.query<{ row: Record<string, unknown> }>(
+        `SELECT to_jsonb(t) AS row FROM public.${table} t WHERE t.${column}::text = $1`, [value])).rows.map((r) => r.row));
+}
+
+/** Valeur d'un réglage en base (undefined : clé absente). */
+export async function baseSetting(key: string): Promise<unknown> {
+    const rows = await baseRows('platform_settings', 'key', key);
+    return rows.length === 0 ? undefined : rows[0].value;
+}
+
+/** Remise en état d'un réglage si une attaque l'a changé ou supprimé (base non corrigée) ; sans effet sinon. */
+export async function restoreSetting(key: string, original: unknown): Promise<void> {
+    if (JSON.stringify(await baseSetting(key)) === JSON.stringify(original)) return;
+    await writeLocal((c) => c.query(
+        `INSERT INTO public.platform_settings (key, value) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+        [key, JSON.stringify(original)]));
+}
+
+/** Retrait d'un réglage créé par une attaque (base non corrigée). */
+export async function removeSetting(key: string): Promise<void> {
+    await writeLocal((c) => c.query('DELETE FROM public.platform_settings WHERE key = $1', [key]));
+}
+
+/** Refus strict par le contrôle de privilège (42501) : ni une réponse vide, ni une autre erreur. */
+export function assertNoPrivilege(res: { data: unknown; error: PostgrestError | null }, what: string): void {
+    assert.ok(res.error, `${what} : aucune erreur (${JSON.stringify(res.data)}), refus 42501 attendu`);
+    assert.equal(res.error.code, '42501', `${what} : refus 42501 attendu, obtenu code=${res.error.code} message=${res.error.message}`);
 }

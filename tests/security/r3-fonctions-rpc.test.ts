@@ -359,6 +359,8 @@ const RLS_HELPERS: Array<[string, Record<string, unknown> | undefined]> = [
     ['ticket_category_private_read', { p_event: ZERO_UUID }],
     // Lot 9 quinquies, contre-vérification (point 4 ; ajout signalé) : affectation de contrôleur active de l'appelant
     ['controller_assignment_active', { p_event: ZERO_UUID }],
+    // Lot B1 (C1 ; ajout signalé) : droit de la session d'administration courante, faux pour tout autre compte
+    ['admin_session_can', { p_permission: 'events.read' }],
 ];
 
 describe('R3 — RPC métier non appelables par anon / authenticated', () => {

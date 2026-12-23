@@ -863,8 +863,8 @@ describe('D. Accès d’autrui', () => {
             const mine = userClient(payer.accessToken);
             const clientPays = await mine.from('payments').select('id').in('id', ids);
             const clientRefunds = await mine.from('refunds').select('id').in('payment_id', ids);
-            assert.equal((clientPays.data ?? []).length, 2, `le client lit ses 2 paiements : ${JSON.stringify(clientPays)}`);
-            assert.ok((clientRefunds.data ?? []).length >= 1, `le client lit son remboursement : ${JSON.stringify(clientRefunds)}`);
+            assert.deepEqual([clientPays.error, clientPays.data], [null, []], `lot B1 (F2) : paiements lus en direct par le client : ${JSON.stringify(clientPays)}`);
+            assert.deepEqual([clientRefunds.error, clientRefunds.data], [null, []], `lot B1 (F3) : remboursements lus en direct par le client : ${JSON.stringify(clientRefunds)}`);
         } finally {
             await releaseUnpaid(payer.userId);
         }

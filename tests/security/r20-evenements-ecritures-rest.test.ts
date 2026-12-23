@@ -32,7 +32,8 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { FIXTURE_EVENTS } from '../helpers/fixture-data';
-import { signInFixture, uniqueSuffix, ZERO_UUID } from './helpers';
+import { writeLocal } from '../helpers/db';
+import { baseRows, signInFixture, uniqueSuffix, ZERO_UUID } from './helpers';
 
 type Row = Record<string, unknown>;
 
@@ -51,10 +52,14 @@ function assertPrivilegeDenied(res: WriteResult, what: string): void {
         `${what} : refus attendu ${PRIVILEGE_DENIED} (privilège d'écriture révoqué sur events), obtenu ${res.error.code} ${res.error.message}`);
 }
 
-async function eventBySlug(client: SupabaseClient, slug: string): Promise<Row | null> {
-    const { data, error } = await client.from('events').select('id, status, start_date, start_time, partner_id').eq('slug', slug).maybeSingle();
-    assert.equal(error, null, `lecture de l'événement ${slug} : ${error?.message}`);
-    return (data ?? null) as Row | null;
+/** Événement relu en base (lot B1, C1 : un ADMIN ne lit plus en direct un événement non public ni un billet). */
+async function eventBySlug(slug: string): Promise<Row | null> {
+    return (await baseRows('events', 'slug', slug))[0] ?? null;
+}
+
+/** Retrait d'un événement créé par une attaque (base non corrigée). */
+async function removeEvent(slug: string): Promise<void> {
+    if (await eventBySlug(slug)) await writeLocal((c) => c.query('DELETE FROM public.events WHERE slug = $1', [slug]));
 }
 
 async function partnerA(): Promise<{ client: SupabaseClient; userId: string; partnerId: string }> {
@@ -82,12 +87,11 @@ function insertPayload(partnerId: string, slug: string): Row {
     };
 }
 
-/** Date du brouillon du seed remise par le même chemin REST si une écriture a été acceptée (base non corrigée). */
-async function restoreDraftDate(client: SupabaseClient, id: string, original: Row): Promise<void> {
-    const now = await eventBySlug(client, FIXTURE_EVENTS.A_BROUILLON.slug);
+/** Date du brouillon du seed remise en base si une écriture a été acceptée (base non corrigée). */
+async function restoreDraftDate(id: string, original: Row): Promise<void> {
+    const now = await eventBySlug(FIXTURE_EVENTS.A_BROUILLON.slug);
     if (now && now.start_date === original.start_date && now.start_time === original.start_time) return;
-    const { error } = await client.from('events').update({ start_date: original.start_date, start_time: original.start_time }).eq('id', id);
-    assert.equal(error, null, `remise en état de la date de A_BROUILLON : ${error?.message}`);
+    await writeLocal((c) => c.query('UPDATE public.events SET start_date = $2, start_time = $3 WHERE id = $1', [id, original.start_date, original.start_time]));
 }
 
 // ── ADMIN ──────────────────────────────────────────────────────────────────
@@ -95,14 +99,15 @@ async function restoreDraftDate(client: SupabaseClient, id: string, original: Ro
 describe('R20 — ADMIN connecté : aucune écriture REST sur events', () => {
     test('DELETE de A_PUBLIE (billets émis) → refus 42501, événement intact', async () => {
         const admin = await signInFixture('ADMIN');
-        const ev = await eventBySlug(admin.client, FIXTURE_EVENTS.A_PUBLIE.slug);
-        assert.ok(ev, 'précondition : A_PUBLIE lisible par l’ADMIN');
-        const { data: tickets, error: tErr } = await admin.client.from('tickets').select('id').eq('event_id', String(ev.id)).limit(1);
-        assert.equal(tErr, null, `lecture des billets de A_PUBLIE : ${tErr?.message}`);
-        assert.ok((tickets ?? []).length >= 1, 'précondition : A_PUBLIE porte au moins un billet (sinon l’essai pourrait supprimer l’événement du seed)');
+        const ev = await eventBySlug(FIXTURE_EVENTS.A_PUBLIE.slug);
+        assert.ok(ev, 'précondition : A_PUBLIE présent en base');
+        const tickets = await baseRows('tickets', 'event_id', String(ev.id));
+        assert.ok(tickets.length >= 1, 'précondition : A_PUBLIE porte au moins un billet (sinon l’essai pourrait supprimer l’événement du seed)');
+        const direct = await admin.client.from('tickets').select('id').eq('event_id', String(ev.id));
+        assert.deepEqual([direct.error, direct.data], [null, []], 'lot B1 (C1) : billets illisibles en direct par un ADMIN');
 
         const res = await admin.client.from('events').delete().eq('id', String(ev.id)).select('id');
-        const after = await eventBySlug(admin.client, FIXTURE_EVENTS.A_PUBLIE.slug);
+        const after = await eventBySlug(FIXTURE_EVENTS.A_PUBLIE.slug);
         assert.ok(after, 'A_PUBLIE supprimé par REST');
         assert.equal(after.status, ev.status, 'statut de A_PUBLIE modifié');
         assertPrivilegeDenied(res, 'DELETE REST de A_PUBLIE par l’ADMIN');
@@ -120,29 +125,25 @@ describe('R20 — ADMIN connecté : aucune écriture REST sur events', () => {
         const slug = `r20-admin-${uniqueSuffix().toLowerCase()}`;
         try {
             const res = await admin.client.from('events').insert(insertPayload(a.partnerId, slug)).select('id, status');
-            assert.equal(await eventBySlug(admin.client, slug), null, `événement créé par REST : ${JSON.stringify(res.data)}`);
+            assert.equal(await eventBySlug(slug), null, `événement créé par REST : ${JSON.stringify(res.data)}`);
             assertPrivilegeDenied(res, 'INSERT REST d’un événement par l’ADMIN');
         } finally {
-            const left = await eventBySlug(admin.client, slug);
-            if (left) {
-                const { error } = await admin.client.from('events').delete().eq('id', String(left.id));
-                assert.equal(error, null, `nettoyage de l'événement ${slug} créé par REST : ${error?.message}`);
-            }
+            await removeEvent(slug);
         }
     });
 
     test('UPDATE de start_date du brouillon A_BROUILLON → refus 42501, date inchangée', async () => {
         const admin = await signInFixture('ADMIN');
-        const ev = await eventBySlug(admin.client, FIXTURE_EVENTS.A_BROUILLON.slug);
-        assert.ok(ev, 'précondition : A_BROUILLON lisible par l’ADMIN');
+        const ev = await eventBySlug(FIXTURE_EVENTS.A_BROUILLON.slug);
+        assert.ok(ev, 'précondition : A_BROUILLON présent en base');
         try {
             const res = await admin.client.from('events').update({ start_date: '2099-12-31' }).eq('id', String(ev.id)).select('id, start_date');
-            const now = await eventBySlug(admin.client, FIXTURE_EVENTS.A_BROUILLON.slug);
+            const now = await eventBySlug(FIXTURE_EVENTS.A_BROUILLON.slug);
             assert.ok(now, 'A_BROUILLON introuvable après l’essai');
             assert.equal(now.start_date, ev.start_date, `date de A_BROUILLON changée par REST : ${JSON.stringify(res.data)}`);
             assertPrivilegeDenied(res, 'UPDATE REST de start_date par l’ADMIN');
         } finally {
-            await restoreDraftDate(admin.client, String(ev.id), ev);
+            await restoreDraftDate(String(ev.id), ev);
         }
     });
 });
@@ -152,43 +153,41 @@ describe('R20 — ADMIN connecté : aucune écriture REST sur events', () => {
 describe('R20 — partenaire propriétaire : aucune écriture REST sur ses événements', () => {
     test('DELETE de son brouillon A_BROUILLON → refus 42501, brouillon intact', async () => {
         const a = await partnerA();
-        const ev = await eventBySlug(a.client, FIXTURE_EVENTS.A_BROUILLON.slug);
-        assert.ok(ev, 'précondition : son brouillon A_BROUILLON lisible');
+        const ev = await eventBySlug(FIXTURE_EVENTS.A_BROUILLON.slug);
+        assert.ok(ev, 'précondition : A_BROUILLON présent en base');
+        const mine = await a.client.from('events').select('id').eq('id', String(ev.id));
+        assert.deepEqual([mine.error, (mine.data ?? []).length], [null, 1], 'précondition : son brouillon A_BROUILLON lisible par la propriétaire');
         const res = await a.client.from('events').delete().eq('id', String(ev.id)).select('id');
-        assert.ok(await eventBySlug(a.client, FIXTURE_EVENTS.A_BROUILLON.slug), `brouillon du seed supprimé par le partenaire : ${JSON.stringify(res.data)}`);
+        assert.ok(await eventBySlug(FIXTURE_EVENTS.A_BROUILLON.slug), `brouillon du seed supprimé par le partenaire : ${JSON.stringify(res.data)}`);
         assertPrivilegeDenied(res, 'DELETE REST de son brouillon par le partenaire');
     });
 
     test('UPDATE de start_date de son brouillon → refus 42501, date inchangée', async () => {
         const a = await partnerA();
-        const admin = await signInFixture('ADMIN');
-        const ev = await eventBySlug(a.client, FIXTURE_EVENTS.A_BROUILLON.slug);
-        assert.ok(ev, 'précondition : son brouillon A_BROUILLON lisible');
+        const ev = await eventBySlug(FIXTURE_EVENTS.A_BROUILLON.slug);
+        assert.ok(ev, 'précondition : A_BROUILLON présent en base');
+        const mine = await a.client.from('events').select('id').eq('id', String(ev.id));
+        assert.deepEqual([mine.error, (mine.data ?? []).length], [null, 1], 'précondition : son brouillon A_BROUILLON lisible par la propriétaire');
         try {
             const res = await a.client.from('events').update({ start_date: '2099-12-31' }).eq('id', String(ev.id)).select('id, start_date');
-            const now = await eventBySlug(a.client, FIXTURE_EVENTS.A_BROUILLON.slug);
+            const now = await eventBySlug(FIXTURE_EVENTS.A_BROUILLON.slug);
             assert.ok(now, 'A_BROUILLON introuvable après l’essai');
             assert.equal(now.start_date, ev.start_date, `date du brouillon changée par le partenaire : ${JSON.stringify(res.data)}`);
             assertPrivilegeDenied(res, 'UPDATE REST de start_date par le partenaire');
         } finally {
-            await restoreDraftDate(admin.client, String(ev.id), ev);
+            await restoreDraftDate(String(ev.id), ev);
         }
     });
 
     test('INSERT d’un événement → refus 42501, aucune ligne créée (déjà vert : RLS, couverture)', async () => {
         const a = await partnerA();
-        const admin = await signInFixture('ADMIN');
         const slug = `r20-partner-${uniqueSuffix().toLowerCase()}`;
         try {
             const res = await a.client.from('events').insert(insertPayload(a.partnerId, slug)).select('id');
-            assert.equal(await eventBySlug(admin.client, slug), null, `événement créé par le partenaire en REST : ${JSON.stringify(res.data)}`);
+            assert.equal(await eventBySlug(slug), null, `événement créé par le partenaire en REST : ${JSON.stringify(res.data)}`);
             assertPrivilegeDenied(res, 'INSERT REST d’un événement par le partenaire');
         } finally {
-            const left = await eventBySlug(admin.client, slug);
-            if (left) {
-                const { error } = await admin.client.from('events').delete().eq('id', String(left.id));
-                assert.equal(error, null, `nettoyage de l'événement ${slug} : ${error?.message}`);
-            }
+            await removeEvent(slug);
         }
     });
 });

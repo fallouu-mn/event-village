@@ -16,8 +16,9 @@
 import '../helpers/env';
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { assertDenied, signInFixture, uniqueSuffix } from './helpers';
+import {
+    assertDenied, assertNoPrivilege, baseSetting, removeSetting, restoreSetting, signInFixture, uniqueSuffix,
+} from './helpers';
 
 const KEY = 'notif.reminder_h3_hours';
 const KEYS = [
@@ -26,29 +27,20 @@ const KEYS = [
     'notif.sms_optional_daily_cap', 'notif.free_ticket_reminder_sms', 'notif.sms_essential_daily_alert',
 ];
 
-async function readValue(client: SupabaseClient, key: string): Promise<unknown> {
-    const { data, error } = await client.from('platform_settings').select('key, value').eq('key', key).maybeSingle();
-    assert.equal(error, null, `lecture de ${key} : ${error?.code} ${error?.message}`);
-    return data ? (data as { value: unknown }).value : undefined;
-}
-
 describe('R22 — réglages des notifications', () => {
     test('un ADMIN ne modifie aucune des 11 clés notif.* par REST (update ni upsert)', async () => {
         const admin = await signInFixture('ADMIN');
         for (const key of KEYS) {
-            const original = await readValue(admin.client, key);
+            const original = await baseSetting(key);
             assert.ok(original !== undefined, `${key} absente : les lots 6 et 7 créent les clés notif.* (migrations 20261103000003, 20261105000001)`);
             try {
                 const upd = await admin.client.from('platform_settings').update({ value: { value: 99 } }).eq('key', key).select('key');
-                assert.ok(upd.error || (upd.data ?? []).length === 0, `${key} : update accepté : ${JSON.stringify(upd.data)}`);
+                assertNoPrivilege(upd, `${key} : update par REST`);
                 const ups = await admin.client.from('platform_settings').upsert({ key, value: { value: 99 } }, { onConflict: 'key' }).select('key');
-                assert.ok(ups.error || (ups.data ?? []).length === 0, `${key} : upsert accepté : ${JSON.stringify(ups.data)}`);
-                assert.deepEqual(await readValue(admin.client, key), original, `${key} : valeur inchangée`);
+                assertNoPrivilege(ups, `${key} : upsert par REST`);
+                assert.deepEqual(await baseSetting(key), original, `${key} : valeur inchangée`);
             } finally {
-                const now = await readValue(admin.client, key);
-                if (JSON.stringify(now) !== JSON.stringify(original)) {
-                    await admin.client.from('platform_settings').update({ value: original }).eq('key', key);
-                }
+                await restoreSetting(key, original);
             }
         }
     });
@@ -61,23 +53,21 @@ describe('R22 — réglages des notifications', () => {
             try {
                 assertDenied(error, `création de ${key} par un ${who}`);
             } finally {
-                if (!error) await account.client.from('platform_settings').delete().eq('key', key);
+                if (!error) await removeSetting(key);
             }
         }
     });
 
     test('un ADMIN ne supprime pas de clé notif.* par REST', async () => {
         const admin = await signInFixture('ADMIN');
-        const original = await readValue(admin.client, KEY);
+        const original = await baseSetting(KEY);
         assert.ok(original !== undefined, `${KEY} absente : le lot 6 crée les clés notif.* (migration 20261103000003)`);
         const del = await admin.client.from('platform_settings').delete().eq('key', KEY).select('key');
         try {
-            assert.ok(del.error || (del.data ?? []).length === 0, `suppression acceptée : ${JSON.stringify(del.data)}`);
-            assert.ok((await readValue(admin.client, KEY)) !== undefined, `${KEY} supprimée par un ADMIN`);
+            assertNoPrivilege(del, `delete par REST`);
+            assert.ok((await baseSetting(KEY)) !== undefined, `${KEY} supprimée par un ADMIN`);
         } finally {
-            if ((await readValue(admin.client, KEY)) === undefined) {
-                await admin.client.from('platform_settings').insert({ key: KEY, value: original });
-            }
+            await restoreSetting(KEY, original);
         }
     });
 });

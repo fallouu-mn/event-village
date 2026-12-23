@@ -25,7 +25,7 @@ import { disposeClients, RECEIVE_TIMEOUT_MS, signedInClient, subscribeCollect, w
 import { newPartner } from '../parcours/finance-helpers';
 import { newAdmin } from '../parcours/notif-helpers';
 import {
-    call, confirmPasswordOnly, freshSession, othersSeen, sessionIdOf, show, STRONG_PASSWORD, type Reply,
+    call, confirmPasswordOnly, freshSession, adminPower, sessionIdOf, show, STRONG_PASSWORD, type Reply,
 } from './cvf3d-helpers';
 
 const API = path.join(process.cwd(), 'app', 'api');
@@ -127,13 +127,14 @@ describe('6. routes de compte d\'un admin sans le code', () => {
 
 describe('6. inactivité de 31 minutes hors des routes de l\'application', () => {
     test('b. admin inactif depuis 31 minutes : refusé par les routes partenaire (témoin) ; REST et temps réel refusés aussi', async () => {
-        const admin = await newAdmin('cvf3d6-b', ['events.read']);
-        const before = await othersSeen(admin.accessToken, admin.userId);
+        const admin = await newAdmin('cvf3d6-b', ['events.read', 'partners.read']);
+        const before = await adminPower(admin.accessToken);
         await ageSession(admin.accessToken, 31);
         const route = await call('GET', 'partner/team/organizers', { token: admin.accessToken });
-        const restIdle = await othersSeen(admin.accessToken, admin.userId);
+        const restIdle = await adminPower(admin.accessToken);
 
-        const witness = await signedInClient('ADMIN');
+        // Lot B1 (C1) : témoin et ADMIN inactif ont tous deux partners.read ; seule l'inactivité les distingue
+        const witness = await signedInClient({ email: (await newAdmin('cvf3d6-temoin', ['partners.read'])).email });
         const idleRt = await signedInClient({ email: admin.email });
         let receivedByIdle = false;
         try {
@@ -149,10 +150,10 @@ describe('6. inactivité de 31 minutes hors des routes de l\'application', () =>
         } finally {
             await disposeClients(witness, idleRt);
         }
-        console.log(`[CVF3D-6b] avant : ${before.n} compte(s) d'autrui par la REST ; après 31 minutes sans activité : route partenaire ${show(route)} ; REST ${restIdle.n} compte(s) d'autrui${restIdle.error ? ` (${restIdle.error})` : ''} ; temps réel : signal d'administration reçu ${receivedByIdle ? 'OUI' : 'non'}`);
-        assert.ok(before.n > 0, 'témoin : un admin actif lit les comptes d\'autrui');
+        console.log(`[CVF3D-6b] avant : is_admin() par la REST ${before.admin} ; après 31 minutes sans activité : route partenaire ${show(route)} ; is_admin() ${restIdle.admin}${restIdle.refus ? ` (${restIdle.refus})` : ''} ; temps réel : signal d'administration reçu ${receivedByIdle ? 'OUI' : 'non'}`);
+        assert.equal(before.admin, true, 'témoin : un admin actif a le pouvoir d\'administration');
         assert.deepEqual([route.status, route.body.code, route.body.reason], [403, 'ADMIN_PASSWORD_REQUIRED', 'IDLE'], show(route));
-        assert.equal(restIdle.n, 0, `admin inactif depuis 31 minutes : ${restIdle.n} compte(s) d'autrui encore lus par la REST`);
+        assert.deepEqual(restIdle, { admin: false, refus: null }, 'admin inactif depuis 31 minutes : session ouverte, mais encore administrateur pour la base');
         assert.equal(receivedByIdle, false, 'admin inactif depuis 31 minutes : signal d\'administration reçu en temps réel');
     });
 

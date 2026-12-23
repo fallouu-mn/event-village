@@ -234,7 +234,7 @@ describe('7.0 c — verifyAdminAuth : user_roles seule source des rôles (D18, r
 describe('7.0 c — un admin anonymisé n’a plus aucune permission et sa session est refusée partout (D19)', () => {
     for (const role of ['ADMIN', 'SUPERADMIN'] as const) {
         test(`${role} à 3 permissions anonymisé par DELETE /api/admin/users : permissions et rôles admin retirés, ancien jeton refusé`, async () => {
-            const perms = ['users.read', 'notifications.read', 'events.read'];
+            const perms = ['users.read', 'notifications.read', 'partners.read']; // lot B1 (C1) : partners.read, droit du signal PARTNER_REGISTERED lu plus bas
             const admin = await adminWith(perms, `anon-${role.toLowerCase()}`, role);
             // Signal admin_signals PARTNER_REGISTERED écrit par trigger à l'insertion du partenaire (lot 5, O2)
             const partner = await newPartner(`lot7-signal-${role.toLowerCase()}`);

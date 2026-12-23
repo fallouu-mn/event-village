@@ -9,8 +9,8 @@
  *  5. partenaire en attente, partenaire suspendue : création de salle, produit, zone, table, catégorie de produits,
  *     activité → 42501, aucune ligne ;
  *  6. ADMIN suspendu (nouvelle connexion) : valider une fiche, écrire paiements, retraits et remboursements → 42501 ;
- *  7. D3 : un ADMIN suspendu ne lit plus les comptes, les fiches en attente ni les pièces ; un SUPERADMIN suspendu
- *     ne lit plus le journal ; témoins actifs.
+ *  7. D3, puis lot B1 (C1) : ni un ADMIN ni un SUPERADMIN, actif ou suspendu, ne lit en direct les comptes, les fiches en
+ *     attente, les pièces ou le journal ; la suspension leur retire aussi is_admin() et is_superadmin().
  *
  * Acteurs testés : clients créés par la clé anon et connectés par mot de passe (nouvelle connexion, précondition
  * explicite qu'elle réussit) ; montage par le client serveur seulement (patrons dette-publication-reservations et
@@ -284,31 +284,41 @@ describe('9t.1 — écritures REST des services : refusées à tous', () => {
         assertDenied42501(rf.error, 'ADMIN suspendu : DELETE refunds');
     });
 
-    test('D3 : un ADMIN suspendu ne lit plus les comptes, les fiches en attente ni les pièces ; un SUPERADMIN suspendu ne lit plus le journal ; témoins actifs', async () => {
-        const admin = await newAdminWith([], { label: '9t1-adm-d3' });
-        const reads = async (s: Signed): Promise<{ users: number; partners: number; piece: boolean }> => {
-            const u = await s.client.from('users').select('id').eq('id', client.userId);
-            assert.equal(u.error, null, `lecture users : ${u.error?.message}`);
-            const p = await s.client.from('partners').select('id').eq('id', pEA.partnerId);
-            assert.equal(p.error, null, `lecture partners : ${p.error?.message}`);
-            const d = await s.client.storage.from('partner_documents').download(piecePath!);
-            return { users: (u.data ?? []).length, partners: (p.data ?? []).length, piece: d.error === null && d.data !== null };
-        };
-        assert.deepEqual(await reads(await signIn(admin, 'l’ADMIN actif')), { users: 1, partners: 1, piece: true },
-            'témoin : un ADMIN actif lit le compte, la fiche en attente et la pièce');
-        await suspendAccount(admin.userId);
-        assert.deepEqual(await reads(await signIn(admin, 'l’ADMIN suspendu')), { users: 0, partners: 0, piece: false },
-            'D3 : un ADMIN suspendu ne lit plus ni le compte, ni la fiche en attente, ni la pièce');
+    test('D3 et C1 : ADMIN et SUPERADMIN, actifs puis suspendus, ne lisent en direct ni les comptes, ni les fiches en attente, ni les pièces, ni le journal ; la suspension retire leur pouvoir', async () => {
+        // Témoins : les quatre objets existent (lus par le serveur), un résultat vide est donc un refus
+        assert.equal(await countWhere('users', { id: client.userId }), 1, 'témoin : le compte existe');
+        assert.equal(await countWhere('partners', { id: pEA.partnerId }), 1, 'témoin : la fiche en attente existe');
+        assert.ok(await countWhere('audit_logs', { object_id: pEA.partnerId }) >= 1, 'témoin : le journal a une ligne sur la fiche');
+        const served = await service.storage.from('partner_documents').download(piecePath!);
+        assert.ok(served.error === null && served.data !== null, `témoin : la pièce existe (${served.error?.message})`);
 
-        const superadmin = await newAdminWith([], { role: 'SUPERADMIN', label: '9t1-sup-d3' });
-        const journal = async (s: Signed): Promise<number> => {
-            const r = await s.client.from('audit_logs').select('id').eq('object_id', pEA.partnerId);
-            assert.equal(r.error, null, `lecture audit_logs : ${r.error?.message}`);
-            return (r.data ?? []).length;
+        const reads = async (s: Signed): Promise<{ users: number; partners: number; journal: number; piece: boolean }> => {
+            const count = async (table: string, column: string, value: string): Promise<number> => {
+                const r = await s.client.from(table).select('id').eq(column, value);
+                assert.equal(r.error, null, `lecture ${table} : ${r.error?.message}`);
+                return (r.data ?? []).length;
+            };
+            const d = await s.client.storage.from('partner_documents').download(piecePath!);
+            return {
+                users: await count('users', 'id', client.userId), partners: await count('partners', 'id', pEA.partnerId),
+                journal: await count('audit_logs', 'object_id', pEA.partnerId), piece: d.error === null && d.data !== null,
+            };
         };
-        const active = await journal(await signIn(superadmin, 'le SUPERADMIN actif'));
-        assert.ok(active >= 1, `témoin : un SUPERADMIN actif lit le journal de la fiche (${active} ligne(s))`);
-        await suspendAccount(superadmin.userId);
-        assert.equal(await journal(await signIn(superadmin, 'le SUPERADMIN suspendu')), 0, 'D3 : un SUPERADMIN suspendu ne lit plus le journal');
+        const power = async (s: Signed, fn: 'is_admin' | 'is_superadmin'): Promise<boolean> => {
+            const r = await s.client.rpc(fn);
+            assert.equal(r.error, null, `${fn} : ${r.error?.message}`);
+            return r.data as boolean;
+        };
+        const nothing = { users: 0, partners: 0, journal: 0, piece: false };
+        for (const [role, fn, label] of [['ADMIN', 'is_admin', '9t1-adm-d3'], ['SUPERADMIN', 'is_superadmin', '9t1-sup-d3']] as const) {
+            const account = await newAdminWith([], role === 'ADMIN' ? { label } : { role, label });
+            const active = await signIn(account, `le compte ${role} actif`);
+            assert.equal(await power(active, fn), true, `témoin : ${fn}() vrai pour un ${role} actif`);
+            assert.deepEqual(await reads(active), nothing, `C1 : un ${role} actif ne lit rien en direct`);
+            await suspendAccount(account.userId);
+            const suspended = await signIn(account, `le compte ${role} suspendu`);
+            assert.equal(await power(suspended, fn), false, `D3 : ${fn}() faux pour un ${role} suspendu`);
+            assert.deepEqual(await reads(suspended), nothing, `D3 : un ${role} suspendu ne lit rien en direct`);
+        }
     });
 });

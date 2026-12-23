@@ -1102,4 +1102,37 @@ export const RECOPIES_DECLAREES: readonly RecopieDeclaree[] = [
         raison: 'I-3 : l’avis d’une offre donnée par l’administration la nomme',
         rapport: 'docs/droits-admin-a-rapport.md',
     },
+    // ── Lot B1 (C1) : plus de lecture directe pour l’administration ──
+    {
+        fichier: '20270312000001_lc1_temps_reel.sql',
+        fonction: 'public.ticket_category_private_read',
+        ligneOrigine: 'SELECT (EXISTS (SELECT 1 FROM public.events e',
+        nouvelleLigne: 'SELECT EXISTS (SELECT 1 FROM public.events e',
+        raison: 'C1 : la branche propriétaire devient la seule, la parenthèse qui la groupait disparaît',
+        rapport: 'docs/lot-b1-lecture-directe-rapport.md',
+    },
+    {
+        fichier: '20270312000001_lc1_temps_reel.sql',
+        fonction: 'public.ticket_category_private_read',
+        ligneOrigine: 'OR public.is_admin())',
+        nouvelleLigne: null,
+        raison: 'C1 : la branche administration passe dans la règle ticket_categories_read_public, avec le droit events.read, une évaluation par requête',
+        rapport: 'docs/lot-b1-lecture-directe-rapport.md',
+    },
+    {
+        fichier: '20270312000002_lc1_fermeture.sql',
+        fonction: 'public.product_owner_or_admin',
+        ligneOrigine: 'SELECT public.is_admin()',
+        nouvelleLigne: null,
+        raison: 'C1 : la branche administration est retirée, les écrans passent par les routes',
+        rapport: 'docs/lot-b1-lecture-directe-rapport.md',
+    },
+    {
+        fichier: '20270312000002_lc1_fermeture.sql',
+        fonction: 'public.product_owner_or_admin',
+        ligneOrigine: 'OR EXISTS (SELECT 1 FROM public.products pr',
+        nouvelleLigne: 'SELECT EXISTS (SELECT 1 FROM public.products pr',
+        raison: 'C1 : la branche propriétaire devient la seule, texte inchangé après le premier mot',
+        rapport: 'docs/lot-b1-lecture-directe-rapport.md',
+    },
 ];

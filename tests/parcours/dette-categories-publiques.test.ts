@@ -26,6 +26,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { assertLifecycleInvariants } from '../helpers/lifecycle-invariants';
 import { anonClient, signedInClient } from '../helpers/realtime';
 import { createDraftEvent, type DraftEvent } from './cycle-helpers';
+import { newAdmin } from './notif-helpers';
 import { newBuyer, service, type Buyer, type SaleEvent } from './paiement-helpers';
 import { newPartner, type TestPartner } from './finance-helpers';
 import { createTimedEvent } from './acces-helpers';
@@ -34,6 +35,7 @@ let owner: TestPartner;
 let other: TestPartner;
 let client: Buyer;
 let admin: Buyer;
+let adminNone: Buyer;
 let published: SaleEvent;
 let suspended: SaleEvent;
 let draft: DraftEvent;
@@ -43,9 +45,9 @@ before(async () => {
     owner = await newPartner('cat-publiques');
     other = await newPartner('cat-publiques-b');
     client = await newBuyer('cat-client');
-    admin = await newBuyer('cat-admin', { firstName: 'Aminata', lastName: 'Administratrice' });
-    const { error } = await service.from('user_roles').upsert([{ user_id: admin.userId, role: 'ADMIN' }], { onConflict: 'user_id,role' });
-    assert.equal(error, null, `rôle ADMIN : ${error?.message}`);
+    // Lot B1 (C1) : la branche administration demande events.read ; un ADMIN sans droit n'y lit rien
+    admin = await newAdmin('cat-admin', ['events.read']);
+    adminNone = await newAdmin('cat-sans-droit');
     const categories = [
         { name: 'Visible', price: 4000, total: 10 },
         { name: 'Masquee', price: 9000, total: 5, isVisible: false },
@@ -82,6 +84,7 @@ async function viewers(): Promise<Array<[string, SupabaseClient]>> {
         ['anon', anonClient()],
         ['client', await signedInClient({ email: client.email })],
         ['partenaire B', await signedInClient({ email: other.email })],
+        ['admin sans droit', await signedInClient({ email: adminNone.email })],
     ];
 }
 
@@ -105,7 +108,7 @@ describe('A3 — lecture publique de ticket_categories', () => {
         }
     });
 
-    test('garde-fou : le partenaire propriétaire et un admin lisent toutes les catégories (masquées, inactives, non publiques)', async () => {
+    test('garde-fou : le partenaire propriétaire et un admin events.read lisent toutes les catégories (masquées, inactives, non publiques)', async () => {
         const ids = [...idsOf(published), ...idsOf(draft), ...idsOf(validated)].sort();
         for (const [label, who] of [['propriétaire', owner], ['admin', admin]] as Array<[string, Buyer]>) {
             const got = await readable(await signedInClient({ email: who.email }), ids, label);

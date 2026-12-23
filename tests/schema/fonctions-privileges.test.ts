@@ -35,6 +35,9 @@ export const RLS_HELPER_WHITELIST = [
     // disponible d'un établissement listé, non retiré) et product_owner_or_admin (propriétaire ou administration), pour les
     // règles de lecture des produits, suppléments et portions sans lire la ligne entière du produit
     'product_public', 'product_owner_or_admin',
+    // Lot B1 (C1 ; ajout signalé au rapport) : 13e aide, admin_session_can (droit de la session d'administration courante),
+    // pour les six règles du temps réel de l'administration
+    'admin_session_can',
 ] as const;
 
 interface FnRow {

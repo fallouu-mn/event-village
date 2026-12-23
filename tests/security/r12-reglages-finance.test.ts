@@ -10,33 +10,25 @@
 import '../helpers/env';
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { assertDenied, signInFixture, uniqueSuffix } from './helpers';
+import {
+    assertDenied, assertNoPrivilege, baseSetting, removeSetting, restoreSetting, signInFixture, uniqueSuffix,
+} from './helpers';
 
 const KEY = 'finance.service_fee_rate';
-
-async function readValue(client: SupabaseClient, key: string): Promise<unknown> {
-    const { data, error } = await client.from('platform_settings').select('key, value').eq('key', key).maybeSingle();
-    assert.equal(error, null, `lecture de ${key} : ${error?.code} ${error?.message}`);
-    return data ? (data as { value: unknown }).value : undefined;
-}
 
 describe('R12 — réglages financiers', () => {
     test('un ADMIN ne modifie pas une clé finance.* par REST (update ni upsert)', async () => {
         const admin = await signInFixture('ADMIN');
-        const original = await readValue(admin.client, KEY);
+        const original = await baseSetting(KEY);
         assert.ok(original !== undefined, `${KEY} absente : le lot 3 crée les clés finance.*`);
         try {
             const upd = await admin.client.from('platform_settings').update({ value: { value: 49 } }).eq('key', KEY).select('key');
-            assert.ok(upd.error || (upd.data ?? []).length === 0, `update accepté : ${JSON.stringify(upd.data)}`);
+            assertNoPrivilege(upd, `update par REST`);
             const ups = await admin.client.from('platform_settings').upsert({ key: KEY, value: { value: 49 } }, { onConflict: 'key' }).select('key');
-            assert.ok(ups.error || (ups.data ?? []).length === 0, `upsert accepté : ${JSON.stringify(ups.data)}`);
-            assert.deepEqual(await readValue(admin.client, KEY), original, 'valeur inchangée');
+            assertNoPrivilege(ups, `upsert par REST`);
+            assert.deepEqual(await baseSetting(KEY), original, 'valeur inchangée');
         } finally {
-            const now = await readValue(admin.client, KEY);
-            if (JSON.stringify(now) !== JSON.stringify(original)) {
-                await admin.client.from('platform_settings').update({ value: original }).eq('key', KEY);
-            }
+            await restoreSetting(KEY, original);
         }
     });
 
@@ -47,22 +39,20 @@ describe('R12 — réglages financiers', () => {
         try {
             assertDenied(error, `création de ${key} par un ADMIN`);
         } finally {
-            if (!error) await admin.client.from('platform_settings').delete().eq('key', key);
+            if (!error) await removeSetting(key);
         }
     });
 
     test('un ADMIN ne supprime pas une clé finance.* par REST', async () => {
         const admin = await signInFixture('ADMIN');
-        const original = await readValue(admin.client, KEY);
+        const original = await baseSetting(KEY);
         assert.ok(original !== undefined, `${KEY} absente : le lot 3 crée les clés finance.*`);
         const del = await admin.client.from('platform_settings').delete().eq('key', KEY).select('key');
         try {
-            assert.ok(del.error || (del.data ?? []).length === 0, `suppression acceptée : ${JSON.stringify(del.data)}`);
-            assert.ok((await readValue(admin.client, KEY)) !== undefined, `${KEY} supprimée par un ADMIN`);
+            assertNoPrivilege(del, `delete par REST`);
+            assert.ok((await baseSetting(KEY)) !== undefined, `${KEY} supprimée par un ADMIN`);
         } finally {
-            if ((await readValue(admin.client, KEY)) === undefined) {
-                await admin.client.from('platform_settings').insert({ key: KEY, value: original });
-            }
+            await restoreSetting(KEY, original);
         }
     });
 

@@ -1,9 +1,11 @@
 /**
- * Lot 9, tâche 9.3, A24 — la lecture du journal d'audit est réservée au SUPERADMIN, en base aussi.
+ * Lot 9, tâche 9.3, A24, puis lot B1 (C1, décision 1 de Fallou) — le journal d'audit n'a plus AUCUNE lecture directe, ni pour
+ * un ADMIN ni pour un SUPERADMIN : le Superadmin le lit par sa route (GET /api/admin/audit, admin-audit-lot9).
  *
  * La route GET /api/admin/audit répond 403 à un ADMIN (admin-audit-lot9), mais la politique
  * audit_logs_superadmin_read (0003_rls.sql:355) avait pour condition is_admin(), vraie pour ADMIN et SUPERADMIN :
- * un ADMIN lisait donc tout le journal en appelant PostgREST avec son propre jeton, sans passer par la route.
+ * un ADMIN lisait donc tout le journal en appelant PostgREST avec son propre jeton, sans passer par la route. Le lot 9 l'a
+ * réservée au SUPERADMIN ; le lot B1 a retiré la règle.
  *
  * Les acteurs passent par la clé anon et leur jeton ; le service_role ne sert qu'à poser une ligne témoin, pour
  * qu'un résultat vide prouve un refus et non une table vide.
@@ -46,12 +48,21 @@ after(async () => {
 });
 
 describe('A24 — audit_logs en lecture directe (PostgREST)', () => {
-    test('SUPERADMIN lit la ligne témoin (la ligne existe et la politique la laisse passer)', async () => {
-        assert.deepEqual(await readWitness('SUPERADMIN'), [witnessId]);
+    test('témoins : la ligne existe (lue par le serveur) et le jeton SUPERADMIN a son pouvoir (is_superadmin)', async () => {
+        const row = await getServiceRoleClient().from('audit_logs').select('id').eq('id', witnessId);
+        assert.equal(row.error, null, row.error?.message);
+        assert.deepEqual((row.data ?? []).map((r) => String(r.id)), [witnessId]);
+        const { accessToken } = await signInAs('SUPERADMIN');
+        const power = await asActor(accessToken).rpc('is_superadmin');
+        assert.deepEqual([power.error, power.data], [null, true], 'sans ce pouvoir, un résultat vide ne prouverait rien');
+    });
+
+    test('SUPERADMIN ne lit rien du journal en direct (lot B1 : la route seule)', async () => {
+        assert.deepEqual(await readWitness('SUPERADMIN'), [], 'audit_logs encore lisible en REST direct par un SUPERADMIN');
     });
 
     test('ADMIN ne lit rien du journal, même avec son propre jeton', async () => {
-        assert.deepEqual(await readWitness('ADMIN'), [], 'audit_logs lisible par un ADMIN en REST direct : la RLS doit réserver la lecture au SUPERADMIN');
+        assert.deepEqual(await readWitness('ADMIN'), [], 'audit_logs lisible par un ADMIN en REST direct');
     });
 
     test('CLIENT ne lit rien du journal', async () => {

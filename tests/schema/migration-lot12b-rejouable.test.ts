@@ -158,7 +158,7 @@ describe('Lot 12b — migrations', () => {
         });
     });
 
-    test('règles de lecture des produits : produit public (établissement listé, non retiré), propriétaire, administration ; jamais la ligne entière', async () => {
+    test('règles de lecture des produits : produit public (établissement listé, non retiré), propriétaire ; plus l’administration (lot B1, C1) ; jamais la ligne entière', async () => {
         await inRolledBackTransaction(async (c) => {
             const { rows } = await c.query<{ tablename: string; policyname: string; qual: string }>(
                 `SELECT tablename, policyname, qual FROM pg_policies
@@ -169,10 +169,10 @@ describe('Lot 12b — migrations', () => {
                 assert.doesNotMatch(r.qual, /to_jsonb|SELECT|products\.\*/i, `${r.policyname} : ni ligne entière, ni sous-requête`);
                 if (r.policyname === 'products_read') {
                     assert.match(r.qual, /is_partner_owner/, `${r.policyname} : propriétaire`);
-                    assert.match(r.qual, /is_admin\(\)/, `${r.policyname} : administration`);
                 } else {
-                    assert.match(r.qual, /product_owner_or_admin\(/, `${r.policyname} : propriétaire ou administration`);
+                    assert.match(r.qual, /product_owner_or_admin\(/, `${r.policyname} : propriétaire, par son aide`);
                 }
+                assert.doesNotMatch(r.qual, /is_admin|is_superadmin|has_role|admin_session_can/, `${r.policyname} : aucune branche administration`);
             }
             const { rows: bodies } = await c.query<{ proname: string; src: string }>(
                 `SELECT p.proname, p.prosrc AS src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
@@ -181,7 +181,7 @@ describe('Lot 12b — migrations', () => {
             assert.match(src.product_public, /status = 'DISPONIBLE'/);
             assert.match(src.product_public, /archived_at IS NULL/);
             assert.match(src.product_public, /listed_venue\(pr\.venue_id\)/);
-            assert.match(src.product_owner_or_admin, /is_admin\(\)/);
+            assert.doesNotMatch(src.product_owner_or_admin, /is_admin|is_superadmin|has_role|admin_session_can/, 'lot B1 (C1) : l’aide ne s’ouvre plus à l’administration');
             assert.match(src.product_owner_or_admin, /pa\.user_id = auth\.uid\(\)/);
             assert.match(src.product_owner_or_admin, /pa\.status::text IN \('VALIDE', 'SUSPENDU'\) AND u\.status::text IN \('ACTIF', 'EN_ATTENTE'\)/, 'conditions de is_partner_owner');
         });

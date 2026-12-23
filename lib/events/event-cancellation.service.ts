@@ -9,8 +9,8 @@
  *  - Lot 6 : l'avis d'annulation aux porteurs est mis en file par le trigger d'historique (même
  *    transaction que event_cancel) et l'avis « remboursement versé » par le trigger sur cashouts ; ce
  *    module n'envoie plus rien (un seul avis par remboursement).
- *  - Le motif interne reste dans event_cancellations (propriétaire et admins) : il n'est écrit nulle part
- *    ailleurs et n'est jamais renvoyé au public.
+ *  - Le motif interne reste dans event_cancellations, que personne ne lit en direct (aucune règle de lecture depuis
+ *    le lot B1) : il n'est écrit nulle part ailleurs et n'est jamais renvoyé au public.
  *  - Impact avant annulation et avancement des remboursements : RPC event_cancellation_impact et
  *    event_cancellation_progress, réservées au propriétaire et aux admins (« à reprendre » : admin seul).
  */

@@ -367,4 +367,7 @@ export const MANIFESTE_MIGRATIONS: Readonly<Record<string, string>> = {
     '20270310000002_ldroa_evenements.sql': '918789e28277f58005884a2de8293830f4cacbbe1843795cea43248cbb5df74f',
     '20270310000003_ldroa_argent.sql': '8a27ae3306a50a0723860281fc10b519dc3081f49c346d905277fb566ce92e64',
     '20270310000004_ldroa_comptes.sql': '097fcb0cd8d97d81e2e982530db897fcb06243a95e3af46fcff30bce3eafd3f3',
+    // Lot B1 (C1 : plus de lecture directe de la base pour l'administration ; fusion du 23/12/2026)
+    '20270312000001_lc1_temps_reel.sql': 'f524f6ebcb51db348510ffb4a0a9e9d2507e85d9523ee237cb07cd758e3def44',
+    '20270312000002_lc1_fermeture.sql': '02f63956049f2ea15b553a4714f0df6e05610468a753614d0803615f426dd3f7',
 };

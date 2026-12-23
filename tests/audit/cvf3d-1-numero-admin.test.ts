@@ -29,7 +29,7 @@ import { newPartner } from '../parcours/finance-helpers';
 import { newAdmin } from '../parcours/notif-helpers';
 import { newBuyer } from '../parcours/paiement-helpers';
 import {
-    ageDeviceCode, auditCount, authPhoneOf, call, confirmIdentity, devicesOf, digits, lastSmsCode, othersSeen, phoneOf,
+    ageDeviceCode, auditCount, authPhoneOf, call, confirmIdentity, devicesOf, digits, lastSmsCode, adminPower, phoneOf,
     randomSenegalPhone, refreshError, sessionsOf, show, smsTo, steppedUpSession, STRONG_PASSWORD, superadmin,
     confirmPasswordOnly, type OpenSession, type Reply, type Row, type TestAdmin,
 } from './cvf3d-helpers';
@@ -269,7 +269,7 @@ describe('1. sessions et appareils de l\'ADMIN visé, après le changement', () 
     let spy: Collector;
     let feed: Collector;
     const registered: string[] = [];
-    const before0: { tokenSeen: number; heldSeen: number } = { tokenSeen: 0, heldSeen: 0 };
+    const before0: { token: boolean; held: boolean } = { token: false, held: false };
     let change: Reply;
 
     const register = async (): Promise<string> => {
@@ -280,13 +280,14 @@ describe('1. sessions et appareils de l\'ADMIN visé, après le changement', () 
 
     before(async () => {
         sa = await superadmin('cvf3d1-j');
-        target = await newAdmin('cvf3d1-j-cible', ['events.read']);
+        target = await newAdmin('cvf3d1-j-cible', ['events.read', 'partners.read']);
         held = await steppedUpSession(target.email);
-        before0.tokenSeen = (await othersSeen(target.accessToken, target.userId)).n;
-        before0.heldSeen = (await othersSeen(held.token, target.userId)).n;
-        witness = await signedInClient('ADMIN');
+        before0.token = (await adminPower(target.accessToken)).admin;
+        before0.held = (await adminPower(held.token)).admin;
+        // Lot B1 (C1) : l'inscription d'un partenaire n'est reçue qu'avec partners.read (témoin et ADMIN visé l'ont)
+        witness = await signedInClient({ email: (await newAdmin('cvf3d1-j-temoin', ['partners.read'])).email });
         rt = await signedInClient({ email: target.email });
-        feed = subscribeCollect(witness, { table: 'admin_signals' }, { label: 'témoin (ADMIN du jeu d\'essai)' });
+        feed = subscribeCollect(witness, { table: 'admin_signals' }, { label: 'témoin (ADMIN partners.read)' });
         spy = subscribeCollect(rt, { table: 'admin_signals' }, { label: 'ADMIN visé (abonnement ouvert avant le changement)' });
         await Promise.all([feed.ready, spy.ready]);
         await produceUntilReceived(spy, register, (e) => registered.includes(String(e.new.ref_id)),
@@ -315,14 +316,14 @@ describe('1. sessions et appareils de l\'ADMIN visé, après le changement', () 
         assert.equal(devices, 0, 'appareils restants');
     });
 
-    test('j2. jeton d\'accès déjà ouvert, par la REST : plus aucun compte d\'autrui (pouvoir d\'administration retiré)', async () => {
-        const a = await othersSeen(target.accessToken, target.userId);
-        const b = await othersSeen(held.token, target.userId);
+    test('j2. jeton d\'accès déjà ouvert, par la REST : pouvoir d\'administration retiré (is_admin)', async () => {
+        const a = await adminPower(target.accessToken);
+        const b = await adminPower(held.token);
         const codes = await inspect(async (c) => Number((await c.query(`SELECT count(*)::int AS n FROM public.admin_session_codes WHERE user_id = $1`, [target.userId])).rows[0].n));
-        console.log(`[CVF3D-1j2] comptes d'autrui lus par la REST : avant le changement ${before0.tokenSeen} et ${before0.heldSeen} ; après : ${a.n}${a.error ? ` (${a.error})` : ''} et ${b.n}${b.error ? ` (${b.error})` : ''} ; lignes admin_session_codes restantes : ${codes}`);
-        assert.ok(before0.tokenSeen > 0 && before0.heldSeen > 0, 'témoin : avant le changement, le jeton lit les comptes d\'autrui');
-        assert.equal(a.n, 0, `jeton de la session révoquée : ${a.n} compte(s) d'autrui encore lus par la REST`);
-        assert.equal(b.n, 0, `jeton de l'autre session révoquée : ${b.n} compte(s) d'autrui encore lus par la REST`);
+        console.log(`[CVF3D-1j2] is_admin() par la REST : avant le changement ${before0.token} et ${before0.held} ; après : ${a.admin}${a.refus ? ` (${a.refus})` : ''} et ${b.admin}${b.refus ? ` (${b.refus})` : ''} ; lignes admin_session_codes restantes : ${codes}`);
+        assert.deepEqual([before0.token, before0.held], [true, true], 'témoin : avant le changement, les deux sessions ont le pouvoir d\'administration');
+        assert.equal(a.admin, false, 'jeton de la session révoquée : encore administrateur pour la base');
+        assert.equal(b.admin, false, 'jeton de l\'autre session révoquée : encore administrateur pour la base');
     });
 
     test('j3. abonnement temps réel ouvert avant le changement : plus aucun signal d\'administration', async () => {

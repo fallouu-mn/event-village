@@ -9,8 +9,9 @@
  *
  *  a. toutes les relations lisibles par `authenticated` : le compte ADMIN sans code ne voit aucune ligne qu'un simple
  *     client ne voit pas, hors ses propres lignes (qui portent son identifiant) ;
- *  b. témoin : le même compte, après le code (aide stepUpTestSession), lit les comptes des autres ;
- *  c. code passé il y a plus de 12 heures : plus rien ;
+ *  b. lot B1 (C1) : après le code, le même compte a le pouvoir d'administration (is_admin() vrai, témoin) et ne lit
+ *     toujours aucun compte d'autrui en direct ;
+ *  c. code passé il y a plus de 12 heures : is_admin() faux ;
  *  d. temps réel : un signal d'administration (admin_signals) arrive à l'admin qui a passé le code, pas à celui qui ne
  *     l'a pas passé ;
  *  e. GET /api/controller/profile : refusé sans le code (ADMIN_PASSWORD_REQUIRED ou ADMIN_SMS_REQUIRED), 200 avec.
@@ -31,6 +32,7 @@ import {
 } from '../helpers/realtime';
 import { ADMIN_PERMISSIONS } from '../../lib/admin/permissions';
 import { callRoute, newSession, rawAccount, STEP_UP_CODES, userClient, type Account } from '../audit-auth/cv9qq-helpers';
+import { newAdmin } from './notif-helpers';
 import { newBuyer, type Buyer } from './paiement-helpers';
 import { newPartner } from './finance-helpers';
 
@@ -67,6 +69,12 @@ async function rowsOf(token: string, rel: Relation): Promise<string[]> {
     return (data ?? []).map((r) => JSON.stringify(r));
 }
 
+async function isAdmin(token: string): Promise<boolean> {
+    const { data, error } = await userClient(token).rpc('is_admin');
+    assert.equal(error, null, error?.message);
+    return data as boolean;
+}
+
 async function otherUsersSeen(token: string, ownId: string): Promise<number> {
     const { data, error } = await userClient(token).from('users').select('id').neq('id', ownId).limit(50);
     assert.equal(error, null, error?.message);
@@ -91,25 +99,30 @@ describe('Point 1 — ADMIN sans le code : rien par REST ni par le temps réel a
         assert.deepEqual(leaks, [], `lignes lues par un ADMIN qui n'a pas passé le code :\n${leaks.join('\n')}`);
     });
 
-    test('b. témoin : après le code, le même compte lit les comptes des autres', async () => {
+    test('b. après le code : pouvoir d\'administration (témoin), et toujours aucun compte d\'autrui en direct (lot B1)', async () => {
         const s = await newSession(admin.email);
+        assert.equal(await isAdmin(s.token), false, 'avant le code : is_admin() faux');
         await stepUpTestSession(s.token);
+        const power = await isAdmin(s.token);
         const n = await otherUsersSeen(s.token, admin.userId);
-        console.log(`[CV-1b] comptes d'autres personnes lus après le code : ${n}`);
-        assert.ok(n > 0, 'après le code, l\'admin lit les comptes (témoin)');
+        console.log(`[CV-1b] après le code : is_admin() ${power}, comptes d'autres personnes lus en direct : ${n}`);
+        assert.equal(power, true, 'témoin : après le code, is_admin() vrai');
+        assert.equal(n, 0, 'lot B1 : aucune lecture directe des comptes, même avec toutes les permissions');
     });
 
-    test('c. code passé il y a plus de 12 heures : plus aucun compte d\'autrui', async () => {
+    test('c. code passé il y a plus de 12 heures : plus de pouvoir d\'administration', async () => {
         const s = await newSession(admin.email);
         await stepUpTestSession(s.token);
+        assert.equal(await isAdmin(s.token), true, 'témoin : code récent, is_admin() vrai');
         await writeLocal((c) => c.query(`UPDATE public.admin_session_codes SET code_at = now() - interval '13 hours' WHERE session_id = $1`, [s.sessionId]));
-        const n = await otherUsersSeen(s.token, admin.userId);
-        console.log(`[CV-1c] comptes d'autres personnes lus avec un code de plus de 12 h : ${n}`);
-        assert.equal(n, 0, 'code de plus de 12 heures : rien');
+        const power = await isAdmin(s.token);
+        console.log(`[CV-1c] code de plus de 12 h : is_admin() ${power}`);
+        assert.equal(power, false, 'code de plus de 12 heures : plus rien');
+        assert.equal(await otherUsersSeen(s.token, admin.userId), 0, 'et aucun compte d\'autrui');
     });
 
     test('d. temps réel : admin_signals arrive à l\'admin qui a passé le code, pas à celui qui ne l\'a pas passé', async () => {
-        const witness = await signedInClient('ADMIN');
+        const witness = await signedInClient({ email: (await newAdmin('cv-rest-temoin', ['partners.read'])).email }); // lot B1 : droit du signal
         const intruder = await signedInClient({ email: admin.email }, { stepUp: false });
         const registered: string[] = [];
         try {

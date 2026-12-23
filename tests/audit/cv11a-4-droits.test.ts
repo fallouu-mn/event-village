@@ -59,6 +59,8 @@ const leak = (text: string): string[] => [resId, alice.userId, '77 123 45 67', a
 
 describe('4.1 REST : réservations, paiements, comptes, établissements en attente', () => {
     test('un autre client, une autre partenaire, un visiteur, un administrateur sans code : rien de lisible', async () => {
+        // Lot B1 (C1) : l'administration ne lit plus rien en direct, avec ou sans code. Ce cas prouve le refus, plus le rôle du
+        // code : celui-ci est prouvé par lot9quinquies-cv-admin-rest (a à d) et cvf3d-6-inactivite.
         const who: Array<[string, string | null]> = [['autre client', bob.accessToken], ['autre partenaire', otherPartner.accessToken], ['visiteur', null], ['admin sans code', adminNoCode.accessToken]];
         const seen: Row = {};
         for (const [label, token] of who) {

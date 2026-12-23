@@ -64,9 +64,10 @@ describe('pré-requête (6.6/6.7) et admin_session_code_valid() de la 3d : les d
 
         // A, B et C avant toute chose : admins
         for (const [name, s] of [['A', a], ['B', b], ['C', c]] as const) {
+            const power = await isAdmin(s);
+            assert.deepEqual([power.status, power.rows], [200, true], `${name} avant : la session passée par le code a le pouvoir d'administration (${brief(power)})`);
             const seen = await others(s, admin.userId);
-            assert.equal(seen.status, 200, `${name} avant : ${brief(seen)}`);
-            assert.ok(count(seen) > 0, `${name} avant : la session passée par le code lit les comptes d'autrui (${brief(seen)})`);
+            assert.deepEqual([seen.status, count(seen)], [200, 0], `${name} avant : plus aucune lecture directe des comptes d'autrui, même admise (lot B1, C1 ; ${brief(seen)})`);
         }
 
         // B : inactive depuis 31 minutes
@@ -94,7 +95,7 @@ describe('pré-requête (6.6/6.7) et admin_session_code_valid() de la 3d : les d
         assert.equal(bOwn.status, 200, `B (session ouverte) : la pré-requête laisse passer, ${brief(bOwn)}`);
         assert.equal(count(bOwn), 1, `B : son propre compte lu, ${brief(bOwn)}`);
         assert.equal(bOthers.status, 200, `B : ${brief(bOthers)}`);
-        assert.equal(count(bOthers), 0, `B inactive : plus aucun compte d'autrui (admin_session_code_valid de la 3d), ${brief(bOthers)}`);
+        assert.equal(count(bOthers), 0, `B inactive : aucun compte d'autrui, ${brief(bOthers)}`);
         assert.deepEqual([bAdmin.status, bAdmin.rows], [200, false], `B inactive : is_admin() faux, ${brief(bAdmin)}`);
 
         for (const [what, r] of [['autrui', cOthers], ['son compte', cOwn], ['is_admin', cAdmin]] as const) {
@@ -102,7 +103,7 @@ describe('pré-requête (6.6/6.7) et admin_session_code_valid() de la 3d : les d
         }
 
         assert.equal(aOthers.status, 200, `A après la fermeture de C : ${brief(aOthers)}`);
-        assert.ok(count(aOthers) > 0, `A reste admin : ${brief(aOthers)}`);
+        assert.equal(count(aOthers), 0, `A : aucune lecture directe des comptes d'autrui (lot B1, C1), ${brief(aOthers)}`);
         assert.deepEqual([aAdmin.status, aAdmin.rows], [200, true], `A : is_admin() vrai, ${brief(aAdmin)}`);
     });
 });

@@ -18,7 +18,7 @@
  *    des PENDING bloque alors le vrai porteur). Le refus pour anon est déjà en place (aucune politique
  *    pour anon) : garde-fou.
  *
- * Si une insertion passe (base non corrigée), l'ADMIN du seed la supprime dans un finally (politique
+ * Si une insertion passe (base non corrigée), elle est supprimée en base dans un finally (politique
  * ticket_transfers_delete_admin), pour ne pas bloquer le billet du seed.
  * (Clé anon + signInWithPassword uniquement.)
  */
@@ -27,6 +27,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
+import { writeLocal } from '../helpers/db';
 import { FIXTURE_EVENTS } from '../helpers/fixture-data';
 import { anonClient, assertDenied, publicEvent, signInFixture } from './helpers';
 
@@ -107,14 +108,11 @@ function transferRow(ticketId: string, fromUserId: string): Row {
     };
 }
 
-/** Supprime par l'ADMIN du seed une ligne insérée à tort (base non corrigée). */
+/** Supprime en base une ligne insérée à tort (base non corrigée). */
 async function removeInserted(res: { data: Row[] | null; error: PostgrestError | null }): Promise<void> {
     if (res.error || !res.data || res.data.length === 0) return;
-    const admin = await signInFixture('ADMIN');
-    for (const row of res.data) {
-        const { error } = await admin.client.from('ticket_transfers').delete().eq('id', String(row.id));
-        assert.equal(error, null, `remise en état : suppression du transfert ${String(row.id)} : ${error?.message}`);
-    }
+    const ids = res.data.map((row) => String(row.id));
+    await writeLocal((c) => c.query('DELETE FROM public.ticket_transfers WHERE id = ANY ($1::uuid[])', [ids]));
 }
 
 describe('R19 / A5 — aucune insertion REST dans ticket_transfers', () => {

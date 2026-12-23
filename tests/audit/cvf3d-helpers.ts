@@ -124,12 +124,23 @@ export async function devicesOf(userId: string): Promise<number> {
 }
 
 /**
- * Pouvoir d'administration d'un jeton par la REST : nombre de comptes d'autres personnes que la table `users` lui rend
- * (politique users_select_policy : son compte, ou is_admin()). 0 pour un client ; plus de 0 pour une session admin admise.
+ * Pouvoir d'administration d'un jeton, demandé à la base elle-même (fonction is_admin() par la REST) : compte ACTIF, rôle
+ * d'administration et code administrateur valide pour cette session.
+ *
+ * Lot B1 (C1) : ce témoin s'appelait othersSeen et comptait les comptes d'autrui lus dans `users`. L'administration n'y a
+ * plus de lecture directe : il aurait rendu 0 pour tout le monde, session admise ou non, sans plus rien prouver.
+ * Seul refus admis à la place d'une réponse : la session fermée ou le jeton refusé (gardé dans `refus`) ; toute autre
+ * erreur fait échouer le test.
  */
-export async function othersSeen(token: string, ownId: string): Promise<{ n: number; error: string | null }> {
-    const { data, error } = await userClient(token).from('users').select('id').neq('id', ownId).limit(20);
-    return { n: (data ?? []).length, error: error ? `${error.code ?? ''} ${error.message}` : null };
+export async function adminPower(token: string): Promise<{ admin: boolean; refus: string | null }> {
+    const { data, error } = await userClient(token).rpc('is_admin');
+    if (error) {
+        const refus = `${error.code ?? ''} ${error.message}`.trim();
+        assert.match(refus, /SESSION_FERMEE|JWT|PGRST30\d/, `is_admin() : erreur qui n'est pas un refus de session : ${refus}`);
+        return { admin: false, refus };
+    }
+    assert.equal(typeof data, 'boolean', `is_admin() : réponse inattendue ${JSON.stringify(data)}`);
+    return { admin: data as boolean, refus: null };
 }
 
 export async function auditCount(action: string, objectId: string): Promise<number> {

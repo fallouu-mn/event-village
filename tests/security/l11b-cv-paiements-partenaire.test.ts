@@ -1,7 +1,8 @@
 /**
  * Contre-vérification du lot 11b (T8), POUR TOUTE L'APPLICATION : une partenaire ne lit par la REST (clé anon + son
  * jeton) AUCUN paiement ni remboursement de ses clients, quel que soit le service (billets, salles, tables), quel que
- * soit l'état ; le client lit toujours les siens ; les recettes de la partenaire restent justes par les routes serveur
+ * soit l'état ; lot B1 (C1 ; F2, F3) : le client non plus, ni l'administration ; le client lit les siens par la route
+ * GET /api/account/payments ; les recettes de la partenaire restent justes par les routes serveur
  * (finance des billets, recettes des salles, recettes des tables).
  * Correctif : supabase/migrations/20261129000010_l11b_cv_paiements_lecture.sql (payments_read et refunds_read : le client
  * ou l'administration). Base LOCALE, faux SamirPay. Montants attendus calculés à la main : table 5 000 F × 4 = 20 000
@@ -73,8 +74,8 @@ after(async () => {
     await assertFinanceInvariants('l11b-cv-paiements-partenaire');
 });
 
-describe('T8. Paiements et remboursements : client et administration seulement', () => {
-    test('la partenaire ne lit par la REST aucun paiement (billets, salle, tables) ni aucun remboursement ; le client lit les siens', async () => {
+describe('T8. Paiements et remboursements : aucune lecture directe', () => {
+    test('la partenaire ne lit par la REST aucun paiement (billets, salle, tables) ni aucun remboursement ; le client non plus : il lit les siens par sa route', async () => {
         const ids = Object.values(paymentIds);
         const { data: real, error } = await service.from('payments').select('id, partner_id, status').in('id', ids);
         assert.equal(error, null, error?.message);
@@ -102,8 +103,13 @@ describe('T8. Paiements et remboursements : client et administration seulement',
         assert.deepEqual(byPartner.data ?? [], [], `paiements lus par la partenaire (par sa fiche) : ${JSON.stringify(byPartner.data)}`);
         assert.deepEqual(byIds.data ?? [], [], `paiements lus par la partenaire (par identifiant) : ${JSON.stringify(byIds.data)}`);
         assert.deepEqual(refunds.data ?? [], [], `remboursements lus par la partenaire : ${JSON.stringify(refunds.data)}`);
-        assert.equal((clientPays.data ?? []).length, 4, `le client lit ses 4 paiements : ${JSON.stringify(clientPays)}`);
-        assert.ok((clientRefunds.data ?? []).length >= 1, `le client lit son remboursement : ${JSON.stringify(clientRefunds)}`);
+        assert.deepEqual([clientPays.error, clientPays.data], [null, []], `F2 : paiements lus en direct par le client : ${JSON.stringify(clientPays)}`);
+        assert.deepEqual([clientRefunds.error, clientRefunds.data], [null, []], `F3 : remboursements lus en direct par le client : ${JSON.stringify(clientRefunds)}`);
+        // Témoin : par la route du site, le client lit bien ses quatre paiements
+        const route = await api('GET', 'account/payments', { token: buyer.accessToken });
+        assert.equal(route.status, 200, show(route));
+        const served = ((route.body.items as Row[]) ?? []).map((p) => String(p.id)).sort();
+        assert.deepEqual(served, [...ids].sort(), `GET /api/account/payments : ${show(route)}`);
     });
 
     test('recettes de la partenaire justes par les routes serveur : billets, salle, tables', async () => {

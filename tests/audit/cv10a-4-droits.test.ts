@@ -65,6 +65,8 @@ after(async () => {
 });
 
 describe('4.1 REST : réservations, paiements, comptes', () => {
+    // Lot B1 (C1) : l'administration ne lit plus rien en direct, avec ou sans code. Ce cas prouve le refus, plus le rôle du
+    // code : celui-ci est prouvé par lot9quinquies-cv-admin-rest (a à d) et cvf3d-6-inactivite.
     const who = (): Array<[string, string | null]> => [
         ['un autre client', bob.accessToken], ['une autre salle', otherPartner.accessToken], ['un visiteur', null], ['un administrateur sans code', adminNoCode.accessToken],
     ];

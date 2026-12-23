@@ -80,9 +80,18 @@ describe('R30 — réservations de salle : chacun ne lit que ce qui le regarde',
     test('un visiteur ne voit rien', async () => {
         assert.deepEqual(await visibleReservations(null, [aliceRes, bobRes]), []);
     });
-    test('un administrateur sans le code administrateur ne voit rien ; avec le code, il voit', async () => {
+    // Lot B1 (C1, modification signalée au rapport) : l'administration lit les réservations par les routes du site, jamais en
+    // direct. Témoin : son jeton a bien passé le code administrateur (is_admin()).
+    test('un administrateur ne voit rien par la REST, avec ou sans le code administrateur, ni un super-administrateur', async () => {
         const admin = await newAdmin('r30-admin', ['events.read']);
-        assert.deepEqual(await visibleReservations(admin.accessToken, [aliceRes, bobRes]), [aliceRes, bobRes].sort(), 'avec le code');
+        const superadmin = await newAdmin('r30-super', [], { role: 'SUPERADMIN' });
+        for (const [who, token] of [['ADMIN events.read', admin.accessToken], ['SUPERADMIN', superadmin.accessToken]] as const) {
+            const power = await clientOf(token).rpc('is_admin');
+            assert.deepEqual([power.error, power.data], [null, true], `témoin : ${who} a passé le code administrateur`);
+            assert.deepEqual(await visibleReservations(token, [aliceRes, bobRes]), [], `${who}, avec le code`);
+        }
+        // Lot B1 (C1) : l'administration ne lit plus rien en direct, avec ou sans code. Ce cas prouve le refus, plus le rôle du
+        // code : celui-ci est prouvé par lot9quinquies-cv-admin-rest (a à d) et cvf3d-6-inactivite.
         const bare = await newBuyer('r30-admin-sans-code');
         const { error } = await service.from('user_roles').upsert([{ user_id: bare.userId, role: 'ADMIN' }], { onConflict: 'user_id,role' });
         assert.equal(error, null, error?.message);

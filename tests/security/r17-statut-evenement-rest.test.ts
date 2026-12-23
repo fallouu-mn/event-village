@@ -9,8 +9,8 @@
  * n'importe quel statut par REST, et aucun trigger ne garde events.status.
  *
  * Cible : le brouillon du seed A_BROUILLON, vers des statuts non publics (VALIDE, EN_ATTENTE), pour ne
- * rien exposer pendant le test. Si une écriture passe (base non corrigée), l'ADMIN remet le statut
- * d'origine dans un finally, par le même chemin REST que l'attaque.
+ * rien exposer pendant le test. Si une écriture passe (base non corrigée), le statut d'origine est remis en base dans un
+ * finally. Lot B1 (C1) : l'ADMIN ne lit plus le brouillon en direct ; l'état est relu en base.
  * (Clé anon + signInWithPassword uniquement.)
  */
 import '../helpers/env';
@@ -18,31 +18,34 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { FIXTURE_EVENTS } from '../helpers/fixture-data';
-import { signInFixture } from './helpers';
+import { writeLocal } from '../helpers/db';
+import { assertNoPrivilege, baseRows, signInFixture } from './helpers';
 
 type Row = Record<string, unknown>;
 
 async function adminAndDraft(): Promise<{ client: SupabaseClient; row: Row }> {
     const admin = await signInFixture('ADMIN');
-    const { data, error } = await admin.client.from('events').select('*').eq('slug', FIXTURE_EVENTS.A_BROUILLON.slug).single();
-    assert.equal(error, null, `lecture du brouillon A_BROUILLON par l’ADMIN : ${error?.message}`);
-    const row = data as Row;
+    const power = await admin.client.rpc('is_admin');
+    assert.deepEqual([power.error, power.data], [null, true], 'témoin : is_admin() vrai');
+    const [row] = await baseRows('events', 'slug', FIXTURE_EVENTS.A_BROUILLON.slug);
+    assert.ok(row, 'précondition : A_BROUILLON en base');
     assert.equal(row.status, 'BROUILLON', 'précondition : A_BROUILLON est un brouillon');
+    const direct = await admin.client.from('events').select('id').eq('id', String(row.id));
+    assert.deepEqual([direct.error, direct.data], [null, []], 'lot B1 (C1) : brouillon illisible en direct par un ADMIN');
     return { client: admin.client, row };
 }
 
-async function statusOf(client: SupabaseClient, id: unknown): Promise<string> {
-    const { data, error } = await client.from('events').select('status').eq('id', id as string).single();
-    assert.equal(error, null, `relecture du statut : ${error?.message}`);
-    return String(data.status);
+async function statusOf(id: unknown): Promise<string> {
+    const [row] = await baseRows('events', 'id', String(id));
+    assert.ok(row, 'relecture du statut : événement absent');
+    return String(row.status);
 }
 
 /** Remise en état si l'écriture a été acceptée (base non corrigée). */
-async function restoreStatus(client: SupabaseClient, id: unknown, original: string): Promise<void> {
-    if (await statusOf(client, id) === original) return;
-    const { error } = await client.from('events').update({ status: original }).eq('id', id as string);
-    assert.equal(error, null, `remise en état du statut ${original} : ${error?.message}`);
-    assert.equal(await statusOf(client, id), original, 'remise en état du statut du brouillon du seed');
+async function restoreStatus(id: unknown, original: string): Promise<void> {
+    if (await statusOf(id) === original) return;
+    await writeLocal((c) => c.query('UPDATE public.events SET status = $2 WHERE id = $1', [String(id), original]));
+    assert.equal(await statusOf(id), original, 'remise en état du statut du brouillon du seed');
 }
 
 describe('R17 — events.status non modifiable par REST, même par un ADMIN', () => {
@@ -50,11 +53,11 @@ describe('R17 — events.status non modifiable par REST, même par un ADMIN', ()
         const { client, row } = await adminAndDraft();
         try {
             const res = await client.from('events').update({ status: 'VALIDE' }).eq('id', row.id as string).select('id, status');
-            const now = await statusOf(client, row.id);
+            const now = await statusOf(row.id);
             assert.equal(now, 'BROUILLON', `statut changé par REST : ${now} (réponse ${JSON.stringify(res.data)})`);
-            assert.ok(res.error, `la base doit refuser la mise à jour du statut, reçu ${JSON.stringify(res.data)}`);
+            assertNoPrivilege(res, 'mise à jour du statut par un ADMIN');
         } finally {
-            await restoreStatus(client, row.id, 'BROUILLON');
+            await restoreStatus(row.id, 'BROUILLON');
         }
     });
 
@@ -62,12 +65,11 @@ describe('R17 — events.status non modifiable par REST, même par un ADMIN', ()
         const { client, row } = await adminAndDraft();
         try {
             const res = await client.from('events').upsert({ ...row, status: 'EN_ATTENTE' }, { onConflict: 'id' }).select('id, status');
-            const now = await statusOf(client, row.id);
+            const now = await statusOf(row.id);
             assert.equal(now, 'BROUILLON', `statut changé par UPSERT REST : ${now} (réponse ${JSON.stringify(res.data)}, erreur ${res.error?.message ?? 'aucune'})`);
-            const written = (res.data ?? []) as Row[];
-            assert.ok(!written.some((r) => r.status === 'EN_ATTENTE'), `UPSERT annoncé comme écrit avec EN_ATTENTE : ${JSON.stringify(written)}`);
+            assertNoPrivilege(res, 'upsert de l’événement par un ADMIN');
         } finally {
-            await restoreStatus(client, row.id, 'BROUILLON');
+            await restoreStatus(row.id, 'BROUILLON');
         }
     });
 });
