@@ -1,0 +1,282 @@
+TAP version 13
+[LC1-GARDE] public.admin_signals / admin_signals_admin_read (SELECT, {authenticated}) (is_admin() AND (EXISTS ( SELECT 1 FROM users u WHERE ((u.id = auth.uid()) AND ((u.status)::text <> ALL (ARRAY['SUSPENDU'::text, 'SUPPRIME'::text]))))))
+[LC1-GARDE] public.audit_logs / audit_logs_superadmin_read (SELECT, {public}) is_superadmin()
+[LC1-GARDE] public.controller_shifts / controller_shifts_admin_select (SELECT, {authenticated}) (is_admin() AND (EXISTS ( SELECT 1 FROM users u WHERE ((u.id = auth.uid()) AND ((u.status)::text <> ALL (ARRAY['SUSPENDU'::text, 'SUPPRIME'::text]))))))
+[LC1-GARDE] public.event_cancellations / event_cancellations_select (SELECT, {authenticated}) ((EXISTS ( SELECT 1 FROM events e WHERE ((e.id = event_cancellations.event_id) AND is_partner_owner(e.partner_id)))) OR is_admin())
+[LC1-GARDE] public.event_status_history / event_status_history_read (SELECT, {authenticated}) (((EXISTS ( SELECT 1 FROM events e WHERE ((e.id = event_status_history.event_id) AND is_partner_owner(e.partner_id)))) OR is_admin()) AND (EXISTS ( SELECT 1 FROM users u WHERE ((u.id = auth.uid()) AND ((u.status)::text <> ALL (ARRAY['SUSPENDU'::text, 'SUPPRIME'::text]))))))
+[LC1-GARDE] public.events / events_read_public (SELECT, {public}) (((status = ANY (ARRAY['PUBLIE'::event_status, 'SUSPENDU'::event_status, 'ANNULE'::event_status, 'TERMINE'::event_status])) AND (NOT ended_unpublished)) OR is_partner_owner(partner_id) OR is_admin())
+[LC1-GARDE] public.hall_reservations / hall_reservations_read (SELECT, {public}) ((client_id = auth.uid()) OR is_admin())
+[LC1-GARDE] public.halls / halls_read_public (SELECT, {public}) (((is_active = true) AND (validation_status = 'VALIDEE'::text) AND partner_listed(partner_id)) OR is_partner_owner(partner_id) OR is_admin())
+[LC1-GARDE] public.order_delivery_zones / order_delivery_zones_read (SELECT, {public}) (listed_venue(venue_id) OR is_admin())
+[LC1-GARDE] public.participant_exports / participant_exports_owner_admin_select (SELECT, {authenticated}) (is_admin() OR (EXISTS ( SELECT 1 FROM events e WHERE ((e.id = participant_exports.event_id) AND is_partner_owner(e.partner_id)))))
+[LC1-GARDE] public.partner_activities / partner_activities_read (SELECT, {public}) ((is_active = true) OR is_partner_owner(partner_id) OR is_admin())
+[LC1-GARDE] public.partners / partners_select_owner_admin (SELECT, {public}) ((user_id = auth.uid()) OR is_admin())
+[LC1-GARDE] public.payments / payments_read (SELECT, {public}) ((client_id = auth.uid()) OR is_admin())
+[LC1-GARDE] public.platform_settings / platform_settings_read (SELECT, {authenticated}) is_admin()
+[LC1-GARDE] public.product_categories / product_categories_read (SELECT, {public}) ((is_active = true) OR is_partner_owner(partner_id) OR is_admin())
+[LC1-GARDE] public.product_daily_portions / product_daily_portions_read (SELECT, {public}) (product_public(product_id) OR product_owner_or_admin(product_id))
+[LC1-GARDE] public.product_options / product_options_read (SELECT, {public}) ((is_active AND product_public(product_id)) OR product_owner_or_admin(product_id))
+[LC1-GARDE] public.products / products_read (SELECT, {public}) (product_public(id) OR is_partner_owner(partner_id) OR is_admin())
+[LC1-GARDE] public.referral_commissions / referral_commissions_read (SELECT, {public}) ((sponsor_id = auth.uid()) OR is_admin())
+[LC1-GARDE] public.referral_config / referral_config_read (SELECT, {public}) ((is_active = true) OR is_admin())
+[LC1-GARDE] public.referral_relationships / referral_relationships_read (SELECT, {public}) ((sponsor_id = auth.uid()) OR (referred_id = auth.uid()) OR is_admin())
+[LC1-GARDE] public.refunds / refunds_read (SELECT, {public}) ((EXISTS ( SELECT 1 FROM payments py WHERE ((py.id = refunds.payment_id) AND (py.client_id = auth.uid())))) OR is_admin())
+[LC1-GARDE] public.restaurant_tables / restaurant_tables_read (SELECT, {public}) (((is_active = true) AND (venue_id IS NOT NULL) AND listed_venue(venue_id)) OR is_admin())
+[LC1-GARDE] public.restaurant_zones / restaurant_zones_read (SELECT, {public}) (((is_active = true) AND (venue_id IS NOT NULL) AND listed_venue(venue_id)) OR is_admin())
+[LC1-GARDE] public.scan_incidents / scan_incidents_owner_admin_select (SELECT, {authenticated}) ((is_admin() OR (EXISTS ( SELECT 1 FROM (events e JOIN partners pa ON ((pa.id = e.partner_id))) WHERE ((e.id = scan_incidents.event_id) AND (pa.user_id = auth.uid()))))) AND (EXISTS ( SELECT 1 FROM users u WHERE ((u.id = auth.uid()) AND ((u.status)::text <> ALL (ARRAY['SUSPENDU'::text, 'SUPPRIME'::text]))))))
+[LC1-GARDE] public.subscription_plans / subscription_plans_read_active (SELECT, {public}) ((is_active = true) OR is_admin())
+[LC1-GARDE] public.table_reservations / table_reservations_read (SELECT, {public}) ((client_id = auth.uid()) OR is_admin())
+[LC1-GARDE] public.ticket_categories / ticket_categories_read_public (SELECT, {public}) ((is_active AND sale_online AND (EXISTS ( SELECT 1 FROM events_public_status s WHERE (s.id = ticket_categories.event_id)))) OR ticket_category_private_read(event_id))
+[LC1-GARDE] public.ticket_scans / ticket_scans_owner_admin_select (SELECT, {authenticated}) ((is_admin() OR (EXISTS ( SELECT 1 FROM (events e JOIN partners p ON ((p.id = e.partner_id))) WHERE ((e.id = ticket_scans.event_id) AND (p.user_id = auth.uid()))))) AND (EXISTS ( SELECT 1 FROM users u WHERE ((u.id = auth.uid()) AND ((u.status)::text <> ALL (ARRAY['SUSPENDU'::text, 'SUPPRIME'::text]))))))
+[LC1-GARDE] public.ticket_transfers / ticket_transfers_select (SELECT, {authenticated}) ((from_user_id = auth.uid()) OR (to_user_id = auth.uid()) OR is_admin())
+[LC1-GARDE] public.tickets / tickets_read (SELECT, {authenticated}) (((user_id = auth.uid()) OR (EXISTS ( SELECT 1 FROM events e WHERE ((e.id = tickets.event_id) AND is_partner_owner(e.partner_id)))) OR is_admin() OR (is_controller() AND controller_assignment_active(event_id))) AND (EXISTS ( SELECT 1 FROM users u WHERE ((u.id = auth.uid()) AND ((u.status)::text <> ALL (ARRAY['SUSPENDU'::text, 'SUPPRIME'::text]))))))
+[LC1-GARDE] public.user_roles / user_roles_select_own (SELECT, {authenticated}) ((user_id = auth.uid()) OR is_admin())
+[LC1-GARDE] public.users / users_select_policy (SELECT, {public}) ((id = ( SELECT auth.uid() AS uid)) OR ( SELECT is_admin() AS is_admin))
+[LC1-GARDE] public.venue_opening_hours / venue_opening_hours_read (SELECT, {public}) (listed_venue(venue_id) OR is_admin())
+[LC1-GARDE] public.venues / venues_read (SELECT, {public}) ((is_partner_owner(partner_id) AND (is_active = true) AND (validation_status = 'VALIDEE'::text) AND partner_listed(partner_id)) OR is_admin())
+[LC1-GARDE] public.withdrawals / withdrawals_read (SELECT, {public}) ((user_id = auth.uid()) OR is_admin())
+[LC1-GARDE] storage.objects / partner_documents_select_own_or_admin (SELECT, {public}) ((bucket_id = 'partner_documents'::text) AND (((auth.role() = 'authenticated'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)) OR is_admin()))
+# Subtest: n° 3 — garde permanente : règles RLS ouvertes à l'administration
+    # Subtest: a. liste fermée : les six règles du temps réel, et aucune autre
+    not ok 1 - a. liste fermée : les six règles du temps réel, et aucune autre
+      ---
+      duration_ms: 805.691011
+      type: 'test'
+      location: '/home/runner/work/event-village/event-village/tests/schema/lc1-regles-administration.test.ts:6:996'
+      failureType: 'testCodeFailure'
+      error: |-
+        une règle s'ouvre à l'administration hors de la liste : passer par une route du site (CLAUDE.md, docs/audit/c1-lecture-directe.md)
+        + actual - expected
+        
+          [
+            'public.admin_signals / admin_signals_admin_read',
+        +   'public.audit_logs / audit_logs_superadmin_read',
+            'public.controller_shifts / controller_shifts_admin_select',
+        +   'public.event_cancellations / event_cancellations_select',
+            'public.event_status_history / event_status_history_read',
+        +   'public.events / events_read_public',
+        +   'public.hall_reservations / hall_reservations_read',
+        +   'public.halls / halls_read_public',
+        +   'public.order_delivery_zones / order_delivery_zones_read',
+        +   'public.participant_exports / participant_exports_owner_admin_select',
+        +   'public.partner_activities / partner_activities_read',
+        +   'public.partners / partners_select_owner_admin',
+        +   'public.payments / payments_read',
+        +   'public.platform_settings / platform_settings_read',
+        +   'public.product_categories / product_categories_read',
+        +   'public.product_daily_portions / product_daily_portions_read',
+        +   'public.product_options / product_options_read',
+        +   'public.products / products_read',
+        +   'public.referral_commissions / referral_commissions_read',
+        +   'public.referral_config / referral_config_read',
+        +   'public.referral_relationships / referral_relationships_read',
+        +   'public.refunds / refunds_read',
+        +   'public.restaurant_tables / restaurant_tables_read',
+        +   'public.restaurant_zones / restaurant_zones_read',
+            'public.scan_incidents / scan_incidents_owner_admin_select',
+        +   'public.subscription_plans / subscription_plans_read_active',
+        +   'public.table_reservations / table_reservations_read',
+            'public.ticket_categories / ticket_categories_read_public',
+            'public.ticket_scans / ticket_scans_owner_admin_select',
+        +   'public.ticket_transfers / ticket_transfers_select',
+        +   'public.tickets / tickets_read',
+        +   'public.user_roles / user_roles_select_own',
+        +   'public.users / users_select_policy',
+        +   'public.venue_opening_hours / venue_opening_hours_read',
+        +   'public.venues / venues_read',
+        +   'public.withdrawals / withdrawals_read',
+        +   'storage.objects / partner_documents_select_own_or_admin'
+          ]
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        0: 'public.admin_signals / admin_signals_admin_read'
+        1: 'public.controller_shifts / controller_shifts_admin_select'
+        2: 'public.event_status_history / event_status_history_read'
+        3: 'public.scan_incidents / scan_incidents_owner_admin_select'
+        4: 'public.ticket_categories / ticket_categories_read_public'
+        5: 'public.ticket_scans / ticket_scans_owner_admin_select'
+      actual:
+        0: 'public.admin_signals / admin_signals_admin_read'
+        1: 'public.audit_logs / audit_logs_superadmin_read'
+        2: 'public.controller_shifts / controller_shifts_admin_select'
+        3: 'public.event_cancellations / event_cancellations_select'
+        4: 'public.event_status_history / event_status_history_read'
+        5: 'public.events / events_read_public'
+        6: 'public.hall_reservations / hall_reservations_read'
+        7: 'public.halls / halls_read_public'
+        8: 'public.order_delivery_zones / order_delivery_zones_read'
+        9: 'public.participant_exports / participant_exports_owner_admin_select'
+        10: 'public.partner_activities / partner_activities_read'
+        11: 'public.partners / partners_select_owner_admin'
+        12: 'public.payments / payments_read'
+        13: 'public.platform_settings / platform_settings_read'
+        14: 'public.product_categories / product_categories_read'
+        15: 'public.product_daily_portions / product_daily_portions_read'
+        16: 'public.product_options / product_options_read'
+        17: 'public.products / products_read'
+        18: 'public.referral_commissions / referral_commissions_read'
+        19: 'public.referral_config / referral_config_read'
+        20: 'public.referral_relationships / referral_relationships_read'
+        21: 'public.refunds / refunds_read'
+        22: 'public.restaurant_tables / restaurant_tables_read'
+        23: 'public.restaurant_zones / restaurant_zones_read'
+        24: 'public.scan_incidents / scan_incidents_owner_admin_select'
+        25: 'public.subscription_plans / subscription_plans_read_active'
+        26: 'public.table_reservations / table_reservations_read'
+        27: 'public.ticket_categories / ticket_categories_read_public'
+        28: 'public.ticket_scans / ticket_scans_owner_admin_select'
+        29: 'public.ticket_transfers / ticket_transfers_select'
+        30: 'public.tickets / tickets_read'
+        31: 'public.user_roles / user_roles_select_own'
+        32: 'public.users / users_select_policy'
+        33: 'public.venue_opening_hours / venue_opening_hours_read'
+        34: 'public.venues / venues_read'
+        35: 'public.withdrawals / withdrawals_read'
+        36: 'storage.objects / partner_documents_select_own_or_admin'
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/home/runner/work/event-village/event-village/tests/schema/lc1-regles-administration.test.ts:95:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1442:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+[LC1-GARDE] règles : public 51, storage 1
+    # Subtest: b. nombre de règles : 46 dans public, 1 dans storage
+    not ok 2 - b. nombre de règles : 46 dans public, 1 dans storage
+      ---
+      duration_ms: 18.259211
+      type: 'test'
+      location: '/home/runner/work/event-village/event-village/tests/schema/lc1-regles-administration.test.ts:6:1593'
+      failureType: 'testCodeFailure'
+      error: |-
+        règle ajoutée ou retirée : relire la liste, puis mettre ce nombre à jour
+        + actual - expected
+        
+          {
+        +   public: 51,
+        -   public: 46,
+            storage: 1
+          }
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        public: 46
+        storage: 1
+      actual:
+        public: 51
+        storage: 1
+      operator: 'deepStrictEqual'
+      stack: |-
+        TestContext.<anonymous> (/home/runner/work/event-village/event-village/tests/schema/lc1-regles-administration.test.ts:104:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: c. chaque règle ouverte demande un droit précis, une fois par requête ; tickets_read exige l'affectation nominative
+    not ok 3 - c. chaque règle ouverte demande un droit précis, une fois par requête ; tickets_read exige l'affectation nominative
+      ---
+      duration_ms: 15.48532
+      type: 'test'
+      location: '/home/runner/work/event-village/event-village/tests/schema/lc1-regles-administration.test.ts:6:2120'
+      failureType: 'testCodeFailure'
+      error: 'public.admin_signals / admin_signals_admin_read'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+      actual: |-
+        (is_admin() AND (EXISTS ( SELECT 1
+           FROM users u
+          WHERE ((u.id = auth.uid()) AND ((u.status)::text <> ALL (ARRAY['SUSPENDU'::text, 'SUPPRIME'::text])))))) 
+      operator: 'match'
+      stack: |-
+        <anonymous> (/home/runner/work/event-village/event-village/tests/schema/lc1-regles-administration.test.ts:114:48)
+        process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+        async <anonymous> (/home/runner/work/event-village/event-village/tests/helpers/db.ts:53:20)
+        async withClient (/home/runner/work/event-village/event-village/tests/helpers/db.ts:41:16)
+        async TestContext.<anonymous> (/home/runner/work/event-village/event-village/tests/schema/lc1-regles-administration.test.ts:109:9)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: d. cas fictifs : une règle ajoutée est vue (is_admin, rôle, aide, aide d'une aide) ; une règle ordinaire ne l'est pas
+    not ok 4 - d. cas fictifs : une règle ajoutée est vue (is_admin, rôle, aide, aide d'une aide) ; une règle ordinaire ne l'est pas
+      ---
+      duration_ms: 12.336985
+      type: 'test'
+      location: '/home/runner/work/event-village/event-village/tests/schema/lc1-regles-administration.test.ts:6:3748'
+      failureType: 'testCodeFailure'
+      error: 'function public.admin_session_can(unknown) does not exist'
+      code: '42883'
+      name: 'error'
+      stack: |-
+        /home/runner/work/event-village/event-village/node_modules/pg/lib/client.js:694:17
+        process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+        async <anonymous> (/home/runner/work/event-village/event-village/tests/schema/lc1-regles-administration.test.ts:139:13)
+        async <anonymous> (/home/runner/work/event-village/event-village/tests/helpers/db.ts:74:20)
+        async withClient (/home/runner/work/event-village/event-village/tests/helpers/db.ts:41:16)
+        async TestContext.<anonymous> (/home/runner/work/event-village/event-village/tests/schema/lc1-regles-administration.test.ts:133:22)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: e. les deux migrations du lot se rejouent sans rien changer (règles, aides, droits)
+    not ok 5 - e. les deux migrations du lot se rejouent sans rien changer (règles, aides, droits)
+      ---
+      duration_ms: 16.129877
+      type: 'test'
+      location: '/home/runner/work/event-village/event-village/tests/schema/lc1-regles-administration.test.ts:6:4968'
+      failureType: 'testCodeFailure'
+      error: "ENOENT: no such file or directory, open 'supabase/migrations/20270312000001_lc1_temps_reel.sql'"
+      code: 'ENOENT'
+      stack: |-
+        readFileSync (node:fs:440:20)
+        <anonymous> (/home/runner/work/event-village/event-village/tests/schema/lc1-regles-administration.test.ts:156:78)
+        process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+        async <anonymous> (/home/runner/work/event-village/event-village/tests/helpers/db.ts:74:20)
+        async withClient (/home/runner/work/event-village/event-village/tests/helpers/db.ts:41:16)
+        async TestContext.<anonymous> (/home/runner/work/event-village/event-village/tests/schema/lc1-regles-administration.test.ts:147:9)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: f. 03-verification.sql : 35 points OK sur la base migrée ; ÉCHEC si une règle est rouverte
+    not ok 6 - f. 03-verification.sql : 35 points OK sur la base migrée ; ÉCHEC si une règle est rouverte
+      ---
+      duration_ms: 0.270816
+      type: 'test'
+      location: '/home/runner/work/event-village/event-village/tests/schema/lc1-regles-administration.test.ts:8:416'
+      failureType: 'testCodeFailure'
+      error: "ENOENT: no such file or directory, open 'supabase/hotfix/2026-12-23-c1-lecture/03-verification.sql'"
+      code: 'ENOENT'
+      stack: |-
+        readFileSync (node:fs:440:20)
+        TestContext.<anonymous> (/home/runner/work/event-village/event-village/tests/schema/lc1-regles-administration.test.ts:162:21)
+        Test.runInAsyncScope (node:async_hooks:214:14)
+        Test.run (node:internal/test_runner/test:1047:25)
+        Suite.processPendingSubtests (node:internal/test_runner/test:744:18)
+        Test.postRun (node:internal/test_runner/test:1173:19)
+        Test.run (node:internal/test_runner/test:1101:12)
+        process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    1..6
+not ok 1 - n° 3 — garde permanente : règles RLS ouvertes à l'administration
+  ---
+  duration_ms: 869.497219
+  type: 'suite'
+  location: '/home/runner/work/event-village/event-village/tests/schema/lc1-regles-administration.test.ts:6:884'
+  failureType: 'subtestsFailed'
+  error: '6 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 6
+# suites 1
+# pass 0
+# fail 6
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 877.323352
