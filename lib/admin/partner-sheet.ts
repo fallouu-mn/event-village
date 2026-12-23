@@ -1,11 +1,13 @@
-/** Fiche d'un partenaire rendue à l'administration (liste GET /api/admin/partners et dossier GET /api/admin/partners/[id]). */
-export const PARTNER_SHEET_COLUMNS = `
+/**
+ * Liste des partenaires (GET /api/admin/partners). Lot B3 : ni adresse, ni NINEA, ni RCCM ; ils se lisent dans le dossier,
+ * dont chaque ouverture est écrite au journal.
+ */
+export const PARTNER_LIST_COLUMNS = `
                 id,
                 user_id,
                 company_name,
                 commercial_name,
                 description,
-                address,
                 city,
                 phone,
                 email,
@@ -13,8 +15,6 @@ export const PARTNER_SHEET_COLUMNS = `
                 business_doc_url,
                 is_verified,
                 phone_verified,
-                ninea,
-                rccm,
                 resubmitted_at,
                 rejection_reason,
                 status,
@@ -33,4 +33,11 @@ export const PARTNER_SHEET_COLUMNS = `
                     activity_type,
                     is_active
                 )
+            ` as const;
+
+/** Dossier d'un partenaire (GET /api/admin/partners/[id]) : la fiche de la liste, plus l'adresse, le NINEA et le RCCM. */
+export const PARTNER_SHEET_COLUMNS = `${PARTNER_LIST_COLUMNS},
+                address,
+                ninea,
+                rccm
             ` as const;

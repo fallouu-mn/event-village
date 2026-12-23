@@ -210,6 +210,25 @@ export const REDEFINITIONS_ARGENT: readonly RedefinitionArgent[] = [
         raison: 'une donnée ajoutée à l’avis (auteur : administration) ; offre donnée et écritures inchangées',
         rapport: 'docs/droits-admin-a-rapport.md',
     },
+    // ── Lot B3 (C1, F4) : le client ne lit plus qui paie son remboursement ──
+    {
+        fichier: '20270314000001_lb3_payeur.sql',
+        fonction: 'public.order_admin_cancel',
+        raison: 'le payeur n’est plus ajouté au motif, il va seulement dans orders.refund_payer ; contrôles, calcul et écritures inchangés',
+        rapport: 'docs/lot-b3-fuites-rapport.md',
+    },
+    {
+        fichier: '20270314000001_lb3_payeur.sql',
+        fonction: 'public.order_absence_decide',
+        raison: 'le payeur n’est plus ajouté au motif, il va seulement dans orders.refund_payer ; montant rendu et écritures inchangés',
+        rapport: 'docs/lot-b3-fuites-rapport.md',
+    },
+    {
+        fichier: '20270314000001_lb3_payeur.sql',
+        fonction: 'private.order_close_apply',
+        raison: 'le journal de l’administration garde le payeur à part du motif ; remboursement, montants et écritures inchangés',
+        rapport: 'docs/lot-b3-fuites-rapport.md',
+    },
 ];
 
 export const ALTER_FUNCTIONS: readonly AlterDeclare[] = [];
@@ -822,6 +841,84 @@ export const DDL_ARGENT: readonly DdlDeclare[] = [
         extrait: 'DROP POLICY IF EXISTS "platform_settings_read" ON public.platform_settings',
         raison: 'C1 : l’administration était la seule lectrice ; la vue publique des réglages d’affichage ne change pas',
         rapport: 'docs/lot-b1-lecture-directe-rapport.md',
+    },
+    // ── Lot B3 (C1, F5 à F11) : colonnes internes retirées de la lecture directe ──
+    {
+        fichier: '20270314000002_lb3_colonnes.sql',
+        table: 'orders',
+        extrait: 'REVOKE SELECT (commission_rate, partner_fault, code_hash) ON TABLE public.orders',
+        raison: 'F5 et contre-vérification I-2 : taux de commission, faute de l’établissement et empreinte du code fermés au client, les autres colonnes lisibles ne changent pas',
+        rapport: 'docs/lot-b3-fuites-rapport.md',
+    },
+    {
+        fichier: '20270314000002_lb3_colonnes.sql',
+        table: 'withdrawals',
+        extrait: 'REVOKE SELECT ON TABLE public.withdrawals FROM PUBLIC, anon, authenticated',
+        raison: 'droit de lecture sur la table retiré, puis rendu colonne par colonne juste après',
+        rapport: 'docs/lot-b3-fuites-rapport.md',
+    },
+    {
+        fichier: '20270314000002_lb3_colonnes.sql',
+        table: 'withdrawals',
+        extrait: 'GRANT SELECT ( id, user_id, gross_amount, fee_rate, fee_amount, net_amount, withdrawal_method, payment_details, external_reference, status, processed_at, rejection_reason, created_at, updated_at, account_kind, operator, phone_number, cashout_id, client_idempotency_key, otp_verified_at ) ON TABLE public.withdrawals TO anon, authenticated',
+        raison: 'F9 : auteur du traitement (processed_by) fermé ; lecture des autres colonnes rendue, aucune écriture',
+        rapport: 'docs/lot-b3-fuites-rapport.md',
+    },
+    {
+        fichier: '20270314000002_lb3_colonnes.sql',
+        table: 'referral_commissions',
+        extrait: 'REVOKE SELECT ON TABLE public.referral_commissions FROM PUBLIC, anon, authenticated',
+        raison: 'droit de lecture sur la table retiré, puis rendu colonne par colonne juste après',
+        rapport: 'docs/lot-b3-fuites-rapport.md',
+    },
+    {
+        fichier: '20270314000002_lb3_colonnes.sql',
+        table: 'referral_commissions',
+        extrait: 'GRANT SELECT ( id, sponsor_id, referred_id, generation, referral_type, payment_id, commission_rate, amount, status, available_at, paid_at, cancellation_reason, idempotency_key, created_at, updated_at, kind, regularizes_id, replaces_id, refund_id, paid_amount, cancelled_at, side ) ON TABLE public.referral_commissions TO anon, authenticated',
+        raison: 'F9 : revenu net et montant avant plafond (eligible_net_revenue, uncapped_amount) fermés ; lecture des autres colonnes rendue, aucune écriture',
+        rapport: 'docs/lot-b3-fuites-rapport.md',
+    },
+    {
+        fichier: '20270314000002_lb3_colonnes.sql',
+        table: 'partner_subscriptions',
+        extrait: 'REVOKE SELECT ON TABLE public.partner_subscriptions FROM PUBLIC, anon, authenticated',
+        raison: 'droit de lecture sur la table retiré, puis rendu colonne par colonne juste après',
+        rapport: 'docs/lot-b3-fuites-rapport.md',
+    },
+    {
+        fichier: '20270314000002_lb3_colonnes.sql',
+        table: 'partner_subscriptions',
+        extrait: 'GRANT SELECT ( id, partner_id, plan_id, plan_code, plan_name, period, period_days, kind, list_price, amount_paid, max_active_events, max_active_products, starts_at, ends_at, replaced_at, replaced_by, payment_id, reason, created_at ) ON TABLE public.partner_subscriptions TO authenticated',
+        raison: 'F10 : super-administrateur qui a offert (granted_by) fermé ; lecture des autres colonnes rendue, aucune écriture',
+        rapport: 'docs/lot-b3-fuites-rapport.md',
+    },
+    {
+        fichier: '20270314000002_lb3_colonnes.sql',
+        table: 'promotion_orders',
+        extrait: 'REVOKE SELECT ON TABLE public.promotion_orders FROM PUBLIC, anon, authenticated',
+        raison: 'droit de lecture sur la table retiré, puis rendu colonne par colonne juste après',
+        rapport: 'docs/lot-b3-fuites-rapport.md',
+    },
+    {
+        fichier: '20270314000002_lb3_colonnes.sql',
+        table: 'promotion_orders',
+        extrait: 'GRANT SELECT ( id, partner_id, event_id, plan_id, plan_code, days, extra_days, start_day, end_day, kind, status, list_price, amount_paid, payment_id, reason, activated_at, stopped_at, stopped_code, created_at, updated_at ) ON TABLE public.promotion_orders TO authenticated',
+        raison: 'F10 : super-administrateur qui a offert (granted_by) fermé ; lecture des autres colonnes rendue, aucune écriture',
+        rapport: 'docs/lot-b3-fuites-rapport.md',
+    },
+    {
+        fichier: '20270314000002_lb3_colonnes.sql',
+        table: 'sponsored_promotions',
+        extrait: 'REVOKE SELECT ON TABLE public.sponsored_promotions FROM PUBLIC, anon, authenticated',
+        raison: 'droit de lecture sur la table retiré, puis rendu colonne par colonne juste après',
+        rapport: 'docs/lot-b3-fuites-rapport.md',
+    },
+    {
+        fichier: '20270314000002_lb3_colonnes.sql',
+        table: 'sponsored_promotions',
+        extrait: 'GRANT SELECT ( id, event_id, partner_id, status, requested_at, reviewed_at, start_date, end_date, created_at, updated_at ) ON TABLE public.sponsored_promotions TO anon, authenticated',
+        raison: 'F11 : notes et auteur de l’administration (admin_notes, reviewed_by) fermés ; lecture des autres colonnes rendue, aucune écriture',
+        rapport: 'docs/lot-b3-fuites-rapport.md',
     },
 ];
 

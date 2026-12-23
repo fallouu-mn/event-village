@@ -118,14 +118,15 @@ export const BLACKLISTED_WORDS = [
 ];
 
 /**
- * Termes à effacer du journal : distincts, de 3 caractères au moins, les plus longs d'abord (un nom contenu dans un autre ne le
- * coupe pas). La base remplace dans le texte des valeurs JSON : un terme fait de quelques chiffres, ou contenu dans « true »,
- * « false » ou « null », casserait la ligne et bloquerait la suppression ; il est écarté et signalé au journal du serveur.
- * Chaque terme est rendu comme il est écrit dans une valeur JSON (guillemets échappés).
+ * Termes à effacer du journal : distincts, de 2 caractères au moins, les plus longs d'abord (un nom contenu dans un autre ne le
+ * coupe pas). Lot B3 : la base ne remplace plus que dans les chaînes, un nom contenu dans « true », « false » ou « null »
+ * (« Fal ») n'abîme donc plus la ligne ; jusqu'à 3 caractères, elle ne remplace qu'un mot entier
+ * (20270314000003_lb3_journal.sql). Un terme fait de quelques chiffres reste écarté, et signalé au journal du serveur : il
+ * effacerait des dates et des montants. Chaque terme est rendu comme il est écrit dans une valeur JSON (guillemets échappés).
  */
 export function journalTerms(raw: readonly unknown[]): string[] {
-    const terms = [...new Set(raw.filter((t): t is string => typeof t === 'string').map((t) => t.trim()).filter((t) => t.length >= 3))];
-    const unsafe = terms.filter((t) => /^[\d.\s-]{1,6}$/.test(t) || ['true', 'false', 'null'].some((w) => w.includes(t.toLowerCase())));
+    const terms = [...new Set(raw.filter((t): t is string => typeof t === 'string').map((t) => t.trim()).filter((t) => t.length >= 2))];
+    const unsafe = terms.filter((t) => /^[\d.\s-]{1,6}$/.test(t));
     if (unsafe.length > 0) console.warn(`[AdminService] ${unsafe.length} terme(s) trop courts pour être retirés du journal sans risque`);
     return terms.filter((t) => !unsafe.includes(t)).sort((a, b) => b.length - a.length).map((t) => JSON.stringify(t).slice(1, -1));
 }

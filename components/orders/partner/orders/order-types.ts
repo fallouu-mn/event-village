@@ -51,6 +51,8 @@ export interface PartnerOrder {
     contactHidden?: boolean;
     courier?: { first_name?: string | null } | null;
     cancel?: { origin?: string | null; reason?: string | null; refund_percent?: number | null } | null;
+    /** Lot B3 : qui prend le remboursement en charge (décision d'Event Village) ; jamais servi au client. */
+    refundPayer?: 'ETABLISSEMENT' | 'EVENT_VILLAGE' | null;
     created_at: string;
     /** Lot 12d : appels du client comptés (livraison), « Client absent » possible, absence, dernier signalement. */
     calls?: number | null;

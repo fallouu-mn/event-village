@@ -4,7 +4,8 @@
  *    code au numéro, RIEN de créé (ni users, ni partners, ni ADMIN_PARTNER_REGISTERED en file). Appel 2 avec un mauvais
  *    code : 400 OTP_INVALID, aucune création. Appel 2 avec le bon code : 201, compte et fiche, `partners.phone_verified`
  *    vrai et `users.phone_verified_at` posé ;
- *  - R90 : `ninea` et `rccm` enregistrés (partners) et servis par GET /api/admin/partners ;
+ *  - R90 : `ninea` et `rccm` enregistrés (partners) ; lot B3 : absents de la liste GET /api/admin/partners, comme l'adresse,
+ *    et servis par le dossier GET /api/admin/partners/[id], dont l'ouverture est journalisée ;
  *  - R54 : une partenaire REJETE complète son dossier une fois (POST /api/partner/dossier/complete) : EN_ATTENTE,
  *    `resubmitted_at` posé, ADMIN_PARTNER_RESUBMITTED aux admins ; second essai → 409 RESUBMIT_ALREADY_USED ;
  *    partenaire VALIDE → 409 DOSSIER_NOT_REJECTED.
@@ -124,7 +125,7 @@ describe('R53 — le dossier n’est ouvert qu’après la vérification du code
 });
 
 describe('R90 — NINEA et RCCM', () => {
-    test('enregistrés sur la fiche et servis à l’admin par GET /api/admin/partners', async () => {
+    test('enregistrés sur la fiche ; absents de la liste de l’admin, comme l’adresse ; servis par le dossier', async () => {
         const ninea = `00${randomUUID().replace(/\D/g, '').slice(0, 7)}`;
         const rccm = `SN-DKR-2026-B-${randomUUID().replace(/\D/g, '').slice(0, 5)}`;
         const b = await body('ninea', { ninea, rccm });
@@ -140,9 +141,16 @@ describe('R90 — NINEA et RCCM', () => {
         assert.equal(res.status, 200, show(res));
         const row = ((res.body.partners ?? []) as Row[]).find((p) => p.id === partner.id);
         assert.ok(row, 'fiche listée');
-        assert.equal(row.ninea, ninea, 'R90 : NINEA servi à l’admin');
-        assert.equal(row.rccm, rccm, 'R90 : RCCM servi à l’admin');
+        // Lot B3 : la liste ne sert plus ces champs (avant : NINEA et RCCM dans chaque ligne)
+        for (const key of ['ninea', 'rccm', 'address']) assert.equal(key in row, false, `${key} encore servi par la liste`);
+        for (const value of [ninea, rccm]) assert.equal(JSON.stringify(res.body).includes(value), false, `${value} encore dans la réponse de la liste`);
         assert.equal(row.phone_verified, true, 'numéro vérifié servi à l’admin');
+
+        const sheet = await invoke(await routeHandler('../../app/api/admin/partners/[id]/route', 'GET', 'GET /api/admin/partners/[id]'),
+            jsonRequest(`/api/admin/partners/${partner.id}`, 'GET', admin.accessToken), { params: Promise.resolve({ id: String(partner.id) }) });
+        assert.equal(sheet.status, 200, show(sheet));
+        const dossier = sheet.body.partner as Row;
+        assert.deepEqual([dossier.ninea, dossier.rccm, 'address' in dossier], [ninea, rccm, true], 'R90 : NINEA, RCCM et adresse dans le dossier');
     });
 });
 

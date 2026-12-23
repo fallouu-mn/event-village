@@ -31,16 +31,29 @@ export interface Product {
     images: string[];
     created_at: string;
     updated_at: string;
-    /** Lot 12a : établissement (choisi à la création, jamais changé), case « réglementé » et sorte, décision de l'administration. */
+    /** Lot 12a : établissement (choisi à la création, jamais changé), case « réglementé » et sorte. */
     venue_id?: string | null;
     is_regulated?: boolean;
     regulated_kind?: 'ALCOOL' | 'TABAC' | null;
-    regulated_admin?: boolean | null;
     /** Lot 12c : « à vérifier » (mots trouvés) tant que l'administration n'a pas décidé ; archivé (retiré de la carte). */
     review_state?: 'A_VERIFIER' | null;
     review_words?: string[] | null;
     review_requested_at?: string | null;
     archived_at?: string | null;
+}
+
+/**
+ * Colonnes d'un produit rendues à l'établissement par la liste et par les réponses d'enregistrement et de statut (lot B3,
+ * contre-vérification M-1). Avant : la ligne entière, donc aussi le contrôle de l'administration (regulated_admin,
+ * regulated_checked_by, regulated_checked_at, review_note, review_cleared_words). Une colonne nouvelle n'en sort que si elle
+ * est ajoutée ici.
+ */
+export const PARTNER_PRODUCT_COLUMNS = 'id, partner_id, venue_id, category_id, name, description, price, is_daily_special, daily_special_date, stock_quantity, is_stock_managed, status, images, is_regulated, regulated_kind, allergens, spice_level, review_state, review_words, review_requested_at, archived_at, created_at, updated_at' as const;
+
+/** Produit rendu par order_product_save (ligne entière) réduit aux colonnes de l'établissement. */
+function partnerProduct(row: unknown): Product {
+    const all = (row ?? {}) as Record<string, unknown>;
+    return Object.fromEntries(PARTNER_PRODUCT_COLUMNS.split(', ').filter((c) => c in all).map((c) => [c, all[c]])) as unknown as Product;
 }
 
 export interface CreateProductInput {
@@ -165,7 +178,7 @@ export class ProductService {
         if (error) throw new Error(`order_product_save : ${error.message}`);
         const r = (data ?? {}) as Record<string, unknown>;
         if (r.ok !== true) throw catalogRefusal(r, 'Produit non enregistré.');
-        return r.product as Product;
+        return partnerProduct(r.product);
     }
 
     /** R2 : une catégorie donnée appartient à la partenaire de la session (sinon 400). */
@@ -182,7 +195,7 @@ export class ProductService {
         const supabase = getServiceRoleClient();
         
         // Lot 12c : un produit archivé n'est plus dans les listes (il reste dans l'historique des commandes)
-        let query = supabase.from('products').select('*').eq('partner_id', partnerId).is('archived_at', null);
+        let query = supabase.from('products').select(PARTNER_PRODUCT_COLUMNS).eq('partner_id', partnerId).is('archived_at', null);
         
         if (filters?.status) {
             query = query.eq('status', filters.status);
@@ -239,7 +252,7 @@ export class ProductService {
             .eq('partner_id', partnerId)
             // Contre-vérification du lot 12c (T6) : un produit archivé ne change plus (la base le refuse aussi)
             .is('archived_at', null)
-            .select()
+            .select(PARTNER_PRODUCT_COLUMNS)
             .maybeSingle();
 
         if (error) throw new Error(error.message);
@@ -265,7 +278,7 @@ export class ProductService {
         if (error) throw new Error(`order_product_save : ${error.message}`);
         const r = (data ?? {}) as Record<string, unknown>;
         if (r.ok !== true) throw catalogRefusal(r, 'Produit non remis en vente.');
-        return r.product as Product;
+        return partnerProduct(r.product);
     }
 
     /**

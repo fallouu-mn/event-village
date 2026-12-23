@@ -2436,7 +2436,10 @@ const CATALOG = {
             const by = origin === 'EVENT_VILLAGE' ? 'par Event Village' : 'par le client';
             // Lot « Droits admin — A » (Q4) : qui paie le remboursement, et comment le contester
             const charged = origin === 'EVENT_VILLAGE' && Number(field(d, 'partner_amount')) > 0;
-            const paid = charged ? ` ${money(d, 'partner_amount')} sont repris sur vos ventes. ${CONTEST_SENTENCE}` : '';
+            // Lot B3 (F4) : le motif ne dit plus qui paie ; l'établissement l'apprend ici, le client jamais
+            const byPlatform = origin === 'EVENT_VILLAGE' && optText(d, 'payer') === 'EVENT_VILLAGE' && Number(field(d, 'refund_amount')) > 0;
+            const paid = charged ? ` ${money(d, 'partner_amount')} sont repris sur vos ventes. ${CONTEST_SENTENCE}`
+                : byPlatform ? ' Le remboursement est à la charge d’Event Village : vos ventes ne changent pas.' : '';
             return { title: 'Commande annulée', content: `La commande ${ref} est annulée ${by}.${reason && origin === 'EVENT_VILLAGE' ? ` Motif : ${sentence(reason)}` : ''} Ne la préparez pas.${paid}` };
         },
         sms: (d) => {
@@ -2656,7 +2659,7 @@ const CATALOG = {
                 content: `Commande ${orderRef(d)} close par Event Village après l’absence du client. ${money_}${reason ? ` Motif : ${sentence(reason)}` : ''}${refund && num(d, 'partner_amount') > 0 ? ` ${CONTEST_SENTENCE}` : ''}`,
             };
         },
-        sample: { ...ORDER_SAMPLE_DATA, recipient_role: 'OWNER', state: 'NON_RETIREE', origin: 'EVENT_VILLAGE', refund_amount: 656_250, partner_amount: 593_750, payer: 'ETABLISSEMENT', decision: 'PART', reason: 'Le client a rappelé après le départ du livreur (remboursement à la charge de l’établissement).' },
+        sample: { ...ORDER_SAMPLE_DATA, recipient_role: 'OWNER', state: 'NON_RETIREE', origin: 'EVENT_VILLAGE', refund_amount: 656_250, partner_amount: 593_750, payer: 'ETABLISSEMENT', decision: 'PART', reason: 'Le client a rappelé après le départ du livreur.' },
     }),
     ORDER_ISSUE_PRO: define('ORDER_ISSUE_PRO', {
         label: 'Problème signalé par un client', channels: ['IN_APP', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'ALLOW', inAppType: 'ORDER',

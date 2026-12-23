@@ -260,7 +260,7 @@ export interface TemplateData {
     ORDER_PICKUP_REMINDER: OrderNotifData & { closes_at: string };
     ORDER_NOT_COLLECTED: OrderNotifData & Partial<OrderCancelData>;
     ORDER_NEW: OrderNotifData;
-    ORDER_CANCELLED_PRO: OrderNotifData & OrderCancelData;
+    ORDER_CANCELLED_PRO: OrderNotifData & OrderCancelData & { payer?: 'ETABLISSEMENT' | 'EVENT_VILLAGE' | string; partner_amount?: number };
     ORDER_HANDED_OVER_PRO: OrderNotifData;
     ORDER_COURIER_ASSIGNED: OrderNotifData;
     ORDER_COURIER_CANCELLED: OrderNotifData;

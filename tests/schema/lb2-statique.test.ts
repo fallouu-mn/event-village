@@ -126,9 +126,9 @@ describe('aucune donnée personnelle dans les filtres', () => {
         assert.equal(maskSearch('awa@exemple.sn'), 'a…');
     });
 
-    test('termes effacés du journal : sans doublon, échappés, sans ceux qui casseraient une valeur JSON', () => {
-        assert.deepEqual(journalTerms(['Awa', 'Awa Traiteur', 'Awa', null, '', 'ab', 'Fal', 'rue', '221', '771234567', 'Chez "Awa"']),
-            ['Awa Traiteur', 'Chez \\"Awa\\"', '771234567', 'Awa']);
+    test('termes effacés du journal : sans doublon, échappés, noms de deux ou trois lettres compris (lot B3) ; ni lettre seule, ni nombre court', () => {
+        assert.deepEqual(journalTerms(['Awa', 'Awa Traiteur', 'Awa', null, '', 'Ba', 'A', 'Fal', 'rue', '221', '771234567', 'Chez "Awa"']),
+            ['Awa Traiteur', 'Chez \\"Awa\\"', '771234567', 'Awa', 'Fal', 'rue', 'Ba']);
     });
 });
 

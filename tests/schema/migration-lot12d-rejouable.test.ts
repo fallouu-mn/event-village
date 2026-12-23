@@ -40,7 +40,8 @@ const SUFFIXES = ['_l12d_schema.sql', '_l12d_livreur.sql', '_l12d_absence_signal
 // Colonnes d'orders fermées à la REST du client (T2) : colonnes internes du lot et auteurs des étapes
 const ORDERS_CLOSED = ['delivery_calls', 'last_call_at', 'absent_reported_at', 'absent_wait_until', 'absent_escalated_at',
     'absent_decision', 'absent_decided_at', 'absent_decided_by', 'refund_payer', 'at_door_at', 'cash_remitted_at',
-    'cash_remitted_by', 'cancelled_by', 'onsite_recorded_by', 'courier_user_id'];
+    'cash_remitted_by', 'cancelled_by', 'onsite_recorded_by', 'courier_user_id',
+    'commission_rate', 'partner_fault', 'code_hash']; // trois dernières fermées au lot B3 (20270314000002_lb3_colonnes.sql)
 
 describe('Lot 12d — migrations', () => {
     test('sept migrations du lot, dans l’ordre, après celles de main', () => {

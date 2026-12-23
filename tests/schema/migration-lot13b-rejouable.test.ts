@@ -76,7 +76,9 @@ describe('Lot 13b — migrations', () => {
             }
             const { rows: po } = await c.query<{ anon: boolean; read: boolean; ins: boolean; upd: boolean; del: boolean; rls: boolean; rules: string }>(
                 `SELECT has_table_privilege('anon', 'public.promotion_orders', 'SELECT') AS anon,
-                        has_table_privilege('authenticated', 'public.promotion_orders', 'SELECT') AS read,
+                        -- Lot B3 (F10) : lecture colonne par colonne, sans l'auteur d'une période offerte
+                        has_column_privilege('authenticated', 'public.promotion_orders', 'plan_code', 'SELECT')
+                            AND NOT has_column_privilege('authenticated', 'public.promotion_orders', 'granted_by', 'SELECT') AS read,
                         has_table_privilege('authenticated', 'public.promotion_orders', 'INSERT') AS ins,
                         has_table_privilege('authenticated', 'public.promotion_orders', 'UPDATE') AS upd,
                         has_table_privilege('authenticated', 'public.promotion_orders', 'DELETE') AS del,

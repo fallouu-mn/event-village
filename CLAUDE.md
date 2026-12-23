@@ -32,6 +32,22 @@ Quand une migration redéfinit une fonction qui existe déjà :
   l'horodatage (`20270110000001_l13c1_commissions.sql` → `l13c1`). Une correction après contre-vérification qui doit
   redéfinir encore la même fonction prend son propre mot (par exemple `l13c1cv`).
 
+## 1 bis. Registre des règles RLS redéfinies (lot B3, 23/12/2026)
+
+À partir de `20270314`, une migration qui change, recrée ou retire une règle RLS (`CREATE`, `ALTER` ou `DROP POLICY`) part de sa
+**dernière** version. Toute différence s'inscrit dans `tests/helpers/regles-declarees.ts` : fichier, règle
+(`public.halls / halls_read_public`), texte entier avant et après (`null` si la règle est retirée), raison, rapport qui la cite.
+Une règle recréée à l'identique n'a rien à inscrire. Test : `tests/audit/lb3-regles-recopiees.test.ts`, qui affiche les deux textes à
+recopier.
+
+Ce test oblige à montrer un changement, il ne le juge pas : l'auteur recopie les deux textes et il redevient vert. Donc la
+**contre-vérification relit chaque « avant / après »** du registre, condition par condition, et la **raison nomme chaque condition
+retirée** (ou dit qu'aucune ne l'est).
+
+Les tables `hall_reservations`, `table_reservations`, `ticket_transfers`, `event_status_history`, `withdrawals`,
+`referral_commissions`, `partner_subscriptions`, `promotion_orders` et `sponsored_promotions`, comme `orders` et `products`, se
+lisent **colonne par colonne** avec une session : une colonne nouvelle y est fermée tant que le lot ne la donne pas.
+
 ## 2. Registre des écritures d'argent
 
 Tables d'argent : `finance_ledger`, `payments`, `cashouts`, `refunds`, `withdrawals`, `referral_commissions`,

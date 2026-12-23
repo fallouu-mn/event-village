@@ -6,6 +6,7 @@
 -- Une seule instruction SELECT (l'éditeur SQL n'affiche que le dernier résultat). Rien n'est écrit.
 -- Avant le lot : 52 règles (51 dans public, 1 dans storage), dont 37 ouvertes à l'administration.
 -- Après le lot : 47 règles (46 dans public, 1 dans storage), dont 6 ouvertes à l'administration, chacune avec un droit.
+-- Depuis le lot B3 (20270314000002_lb3_colonnes.sql, règle de halls sans effet retirée) : 46 règles, 45 dans public.
 -- ============================================================================
 
 WITH
@@ -84,8 +85,8 @@ gardees(point, nom, marque) AS (
         ('produits publics', 'public.products / products_read', 'product_public(')
 ),
 checks(point, ok, detail) AS (
-    SELECT '1. nombre de règles : 46 dans public, 1 dans storage',
-           count(*) FILTER (WHERE schemaname = 'public') = 46 AND count(*) FILTER (WHERE schemaname = 'storage') = 1,
+    SELECT '1. nombre de règles : 45 dans public, 1 dans storage',
+           count(*) FILTER (WHERE schemaname = 'public') = 45 AND count(*) FILTER (WHERE schemaname = 'storage') = 1,
            'public ' || count(*) FILTER (WHERE schemaname = 'public') || ', storage ' || count(*) FILTER (WHERE schemaname = 'storage')
       FROM regles
     UNION ALL

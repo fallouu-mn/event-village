@@ -27,8 +27,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         const { data, error } = await getServiceRoleClient().rpc('order_view', { p: { order_id: id, actor_id: user.id, as: 'PARTNER' } });
         if (error) throw new Error(`order_view : ${error.message}`);
         if (!data) return orderNotFound();
+        const view = data as Record<string, unknown>;
+        // Lot B3 (F4) : le motif, lu aussi par le client, ne dit plus qui paie le remboursement ; l'établissement, lui, le lit
+        // ici (commande déjà reconnue comme la sienne par order_view)
+        let refundPayer: string | null = null;
+        if (view.cancel) {
+            const { data: row, error: payerErr } = await getServiceRoleClient().from('orders').select('refund_payer').eq('id', id).maybeSingle();
+            if (payerErr) throw new Error(`payeur du remboursement : ${payerErr.message}`);
+            refundPayer = (row as { refund_payer?: string | null } | null)?.refund_payer ?? null;
+        }
         // Lot 12c : coordonnées du client seulement pendant la commande ouverte (partnerOrderView)
-        return NextResponse.json({ success: true, order: partnerOrderView(data as Record<string, unknown>) }, { headers: { 'Cache-Control': 'no-store' } });
+        return NextResponse.json({ success: true, order: { ...partnerOrderView(view), refundPayer } }, { headers: { 'Cache-Control': 'no-store' } });
     } catch (error: unknown) {
         return apiFailure('GET /api/partner/orders/[id]', error, { message: 'Commande momentanément indisponible.', code: 'ORDER_UNAVAILABLE', status: 500 });
     }

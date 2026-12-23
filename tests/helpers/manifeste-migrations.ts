@@ -370,4 +370,8 @@ export const MANIFESTE_MIGRATIONS: Readonly<Record<string, string>> = {
     // Lot B1 (C1 : plus de lecture directe de la base pour l'administration ; fusion du 23/12/2026)
     '20270312000001_lc1_temps_reel.sql': 'f524f6ebcb51db348510ffb4a0a9e9d2507e85d9523ee237cb07cd758e3def44',
     '20270312000002_lc1_fermeture.sql': '02f63956049f2ea15b553a4714f0df6e05610468a753614d0803615f426dd3f7',
+    // Lot B3 (C1 : fuites internes F4 à F11, noms courts du journal ; fusion du 23/12/2026)
+    '20270314000001_lb3_payeur.sql': 'c3592cd246ef463d26b259c82887f9a934ebfcc3c41622015de5e80df923ddd8',
+    '20270314000002_lb3_colonnes.sql': '08c353b40ba47be96377ad433a1056ad1a26c3b9e3627edde21ce2b06e9ae63b',
+    '20270314000003_lb3_journal.sql': '850e39b6e5be0ad4dcd8fe630154439cc4bee5bdb35a3dd13ab08e370497c44b',
 };

@@ -200,7 +200,7 @@ describe('cv12a — garde-fous', () => {
         const o = await order(id);
         assert.deepEqual(problems, []);
         assert.equal(o.order_state, 'ACCEPTEE', 'commande inchangée');
-        const { data: mine } = await userClient(c.accessToken).from('orders').select('id, code_hash').eq('id', id);
+        const { data: mine } = await userClient(c.accessToken).from('orders').select('id, order_state').eq('id', id); // lot B3 : code_hash fermée au client
         assert.equal((mine ?? []).length, 1, 'le client lit sa commande');
     });
 

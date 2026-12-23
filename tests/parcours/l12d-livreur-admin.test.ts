@@ -654,9 +654,9 @@ describe('K. Correctifs après contre-vérification', () => {
                 assert.ok(items.error || (items.data ?? []).length === 0, 'lignes de la commande fermées à l’administrateur');
             }
             const me = userClient(client.accessToken);
-            const mine = await me.from('orders').select('id, order_state, code_hash, delivery_address').eq('id', id);
+            const mine = await me.from('orders').select('id, order_state, delivery_address').eq('id', id);
             assert.deepEqual([mine.error, (mine.data ?? []).length], [null, 1], 'le client lit encore sa commande');
-            for (const col of ['delivery_calls', 'absent_decided_by', 'refund_payer', 'cancelled_by', 'courier_user_id', 'at_door_at', 'cash_remitted_by']) {
+            for (const col of ['commission_rate', 'partner_fault', 'code_hash', 'delivery_calls', 'absent_decided_by', 'refund_payer', 'cancelled_by', 'courier_user_id', 'at_door_at', 'cash_remitted_by']) {
                 const r = await me.from('orders').select(`id, ${col}`).eq('id', id);
                 assert.ok(r.error, `${col} lisible par le client : ${JSON.stringify(r.data)}`);
             }
@@ -710,7 +710,7 @@ describe('K. Correctifs après contre-vérification', () => {
         assert.match(String(done.body.message), /à la charge de l’établissement/);
         const o = await order(id);
         assert.deepEqual([o.refund_payer, n(o.refunded_amount)], ['ETABLISSEMENT', 5_250]);
-        assert.match(String(o.cancel_reason), /remboursement à la charge de l’établissement/);
+        assert.equal(o.cancel_reason, 'Client absent : Client injoignable', 'lot B3 (F4) : le motif, lu par le client, ne dit pas qui paie');
         const [r] = await refundsOf(id);
         assert.deepEqual([n(r.amount), n(r.facial_part)], [5_250, n(pay.partner_payout_amount)]);
         assert.equal(await partnerTaken(String(r.id)), n(pay.partner_payout_amount), 'part reprise sur la partenaire au grand livre');
@@ -734,7 +734,7 @@ describe('K. Correctifs après contre-vérification', () => {
         assert.equal((await refundsOf(id2)).length, 1);
     });
 
-    test('P1 : « Annuler et rembourser » — payeur choisi (aucun par défaut), écrit dans le motif ; refus sans payeur ou d’un payeur inconnu', async () => {
+    test('P1 : « Annuler et rembourser » — payeur choisi (aucun par défaut), gardé hors du motif (lot B3) ; refus sans payeur ou d’un payeur inconnu', async () => {
         const mk = async (): Promise<string> => {
             const p = await newProduct(partner, shop, { price: 6_000 });
             const id = await placed(client, orderBody(shop, [{ productId: p, quantity: 1 }]));
@@ -752,7 +752,8 @@ describe('K. Correctifs après contre-vérification', () => {
         // 6 000 + frais 5 % 300 = 6 300
         assert.deepEqual([n(r.amount), n(r.facial_part)], [6_300, 0]);
         assert.equal(await partnerTaken(String(r.id)), 0);
-        assert.match(String((await order(id)).cancel_reason), /remboursement à la charge d’Event Village/);
+        const closed = await order(id);
+        assert.deepEqual([closed.cancel_reason, closed.refund_payer], ['Client gêné par un retard du réseau', 'EVENT_VILLAGE'], 'lot B3 (F4) : payeur dans sa colonne, jamais dans le motif lu par le client');
 
         const id2 = await mk();
         for (const partnerFault of [true, false]) {

@@ -6,7 +6,8 @@
  *  2. fiche précise d'un partenaire ou d'un client : PARTNER_RECORD_VIEWED, CLIENT_RECORD_VIEWED ;
  *  3. journal en panne : ni liste ni fiche ;
  *  4. le super-administrateur voit ces lignes par la route de l'écran du journal ;
- *  5. partenaire supprimé (par l'administration, par le titulaire) : ni numéro, ni e-mail, ni nom au journal.
+ *  5. partenaire supprimé (par l'administration, par le titulaire) : ni numéro, ni e-mail, ni nom au journal ; lot B3 : ni
+ *     nom très court (« Fal », « Ba »), sans abîmer true, false, null ni les mots qui le contiennent.
  * La pièce refusée quand le journal est en panne (décision 1) est dans documents-inscription.test.ts.
  */
 import '../helpers/env';
@@ -283,4 +284,30 @@ describe('5. partenaire supprimé : aucune donnée personnelle au journal (déci
             }
         });
     }
+
+    test('noms très courts (lot B3) : « Fal » et « Ba » effacés ; true, false, null, nombres et autres mots intacts', async () => {
+        const p = await newPartner('lb3-court');
+        const { error } = await service.from('users').update({ first_name: 'Fal', last_name: 'Ba' }).eq('id', p.userId);
+        assert.equal(error, null, error?.message);
+        const { error: sheetErr } = await service.from('partners').update({ company_name: 'Fal' }).eq('id', p.partnerId);
+        assert.equal(sheetErr, null, sheetErr?.message);
+        const values = { nom: 'Ba', prenom: 'FAL', actif: true, ferme: false, vide: null, montant: 5000, statut: 'VALIDE', voisin: 'Falilou Bah', liste: ['Fal Ba', false] };
+        for (const object of [p.userId, p.partnerId]) {
+            const { error: logErr } = await service.from('audit_logs').insert({ user_role: 'SYSTEM', action: 'TEST_LB3_COURT', object_type: 'tests', object_id: object, old_value: values, new_value: values, metadata: values });
+            assert.equal(logErr, null, logErr?.message);
+        }
+        await AdminService.anonymizeUser(p.userId, { id: p.userId, role: 'PARTENAIRE' }, { selfService: true });
+
+        const rows = await inspect(async (db) => (await db.query<{ action: string; o: Row; n: Row; m: Row; t: string }>(
+            `SELECT action, old_value AS o, new_value AS n, metadata AS m, concat_ws(' ', old_value::text, new_value::text, metadata::text) AS t
+               FROM public.audit_logs WHERE user_id = $1 OR object_id IN ($1, $2)`, [p.userId, p.partnerId])).rows);
+        const X = '[anonymisé]';
+        const probes = rows.filter((r) => r.action === 'TEST_LB3_COURT');
+        assert.equal(probes.length, 2);
+        for (const r of probes) for (const v of [r.o, r.n, r.m]) {
+            assert.deepEqual(v, { ...values, nom: X, prenom: X, liste: [`${X} ${X}`, false] });
+        }
+        assert.deepEqual(rows.filter((r) => /"(?:Fal|Ba)"|"(?:Fal Ba)"/i.test(r.t)).map((r) => r.action), [], 'nom court encore au journal');
+        assert.ok(rows.some((r) => r.action === 'UPDATE' && r.t.includes(X)), 'témoin : les lignes automatiques sont nettoyées aussi');
+    });
 });

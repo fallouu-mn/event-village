@@ -3,7 +3,7 @@ import { apiFailure } from '@/lib/api/public-error';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
 import { logAdminList } from '@/lib/admin/consultation-log';
-import { PARTNER_SHEET_COLUMNS } from '@/lib/admin/partner-sheet';
+import { PARTNER_LIST_COLUMNS } from '@/lib/admin/partner-sheet';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,8 +12,9 @@ const PARTNERS_FALLBACK = { message: 'Liste des partenaires momentanément indis
 /**
  * GET /api/admin/partners
  * Récupère la liste réelle des partenaires avec leurs activités et informations utilisateur.
- * Lot 9 bis (R90, R54, R53) : + `ninea`, `rccm`, `phone_verified` (« Numéro vérifié »), `resubmitted_at` (dossier
- * complété) et `rejection_reason` (motif d'un refus, gardé après le complément).
+ * Lot 9 bis (R54, R53) : + `phone_verified` (« Numéro vérifié »), `resubmitted_at` (dossier complété) et
+ * `rejection_reason` (motif d'un refus, gardé après le complément). Lot B3 : `ninea`, `rccm` et `address` ne sortent plus
+ * d'ici ; ils sont dans le dossier (GET /api/admin/partners/[id]), dont chaque ouverture est journalisée.
  * Lot B2 : chaque ouverture de la liste est écrite au journal avant d'être servie (lib/admin/consultation-log.ts).
  * `?vue=liens` : identifiants de la fiche et du compte seulement, pour les liens de l'écran des comptes ; aucune donnée
  * personnelle, donc aucune ligne au journal.
@@ -36,7 +37,7 @@ export async function GET(req: NextRequest) {
 
         let query = supabase
             .from('partners')
-            .select(PARTNER_SHEET_COLUMNS)
+            .select(PARTNER_LIST_COLUMNS)
             .order('created_at', { ascending: false });
 
         if (statusFilter !== 'ALL') {

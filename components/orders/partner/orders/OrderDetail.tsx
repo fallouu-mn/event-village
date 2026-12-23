@@ -222,6 +222,11 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                         {order.cancel?.reason && !isOpen && (
                             <p className="text-sm text-muted-foreground">Motif : <span className="text-foreground">{order.cancel.reason}</span></p>
                         )}
+                        {order.refundPayer && !isOpen && (
+                            <p className="text-sm text-foreground">
+                                {order.refundPayer === 'ETABLISSEMENT' ? 'Remboursement à la charge de votre établissement.' : 'Remboursement à la charge d’Event Village : vos ventes ne changent pas.'}
+                            </p>
+                        )}
                         {/* Lot « Droits admin — A » (Q4) : décision d'Event Village sur le remboursement, contestable auprès du support */}
                         {order.cancel?.origin === 'EVENT_VILLAGE' && !isOpen && (
                             <p className="text-sm text-muted-foreground">

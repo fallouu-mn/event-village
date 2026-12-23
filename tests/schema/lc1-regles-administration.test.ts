@@ -9,7 +9,7 @@
  *  a. liste fermée : toute autre règle qui s'ouvre à l'administration rend ce test rouge, qu'elle appelle is_admin(),
  *     is_superadmin(), admin_can()…, qu'elle compare un rôle à 'ADMIN' ou 'SUPERADMIN', ou qu'elle passe par une fonction
  *     d'aide qui le fait, même de loin ;
- *  b. nombre de règles : public et storage (47 après le lot) ; une règle nouvelle oblige à relire cette liste ;
+ *  b. nombre de règles : public et storage (47 après le lot, 46 depuis le lot B3 : règle de halls retirée) ; une règle nouvelle oblige à relire cette liste ;
  *  c. chacune des six demande admin_session_can, jamais la seule qualité d'administrateur, dans la règle elle-même et sous
  *     la forme (SELECT …) : une évaluation par requête ;
  *  d. cas fictifs : la garde voit bien une règle ajoutée (directe, par rôle, par une aide, par is_controller()) ou
@@ -41,7 +41,7 @@ const OUVERTES: Readonly<Record<string, RegExp[]>> = {
     ],
     'public.ticket_scans / ticket_scans_owner_admin_select': [/admin_session_can\('events\.read'/],
 };
-const REGLES_PUBLIC = 46;
+const REGLES_PUBLIC = 45;
 const REGLES_STORAGE = 1;
 
 /**
@@ -54,6 +54,8 @@ const REGLE_EXEMPTEE = 'public.tickets / tickets_read';
 const CONDITION_EXEMPTEE = /\bis_controller\(\) AND controller_assignment_active\(event_id\)/;
 
 const MIGRATIONS = ['20270312000001_lc1_temps_reel.sql', '20270312000002_lc1_fermeture.sql'];
+/** Lot B3 : retire halls_read_public, que la seconde migration du lot modifie. */
+const SUITE = '20270314000002_lb3_colonnes.sql';
 
 interface Regle { id: string; schema: string; cmd: string; roles: string; texte: string }
 
@@ -103,7 +105,7 @@ describe('n° 3 — garde permanente : règles RLS ouvertes à l\'administration
         assert.deepEqual([...new Set(found.map((r) => r.cmd))], ['SELECT'], 'lecture seulement');
     });
 
-    test('b. nombre de règles : 46 dans public, 1 dans storage', async () => {
+    test('b. nombre de règles : 45 dans public, 1 dans storage', async () => {
         const all = await inspect(regles);
         const count = (schema: string): number => all.filter((r) => r.schema === schema).length;
         console.log(`[LC1-GARDE] règles : public ${count('public')}, storage ${count('storage')}`);
@@ -169,7 +171,9 @@ describe('n° 3 — garde permanente : règles RLS ouvertes à l\'administration
                         AND p.proname IN ('admin_session_can', 'ticket_category_private_read', 'product_owner_or_admin') ORDER BY 1`)).rows,
             });
             const start = await state();
-            for (const file of [...MIGRATIONS, ...MIGRATIONS]) await c.query(readFileSync(join('supabase/migrations', file), 'utf8'));
+            // La règle de halls est remise pour le rejeu, puis retirée de nouveau par la migration du lot B3
+            await c.query('CREATE POLICY "halls_read_public" ON public.halls FOR SELECT USING (FALSE)');
+            for (const file of [...MIGRATIONS, ...MIGRATIONS, SUITE]) await c.query(readFileSync(join('supabase/migrations', file), 'utf8'));
             assert.deepEqual(await state(), start);
         });
     });

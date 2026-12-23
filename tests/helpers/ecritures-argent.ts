@@ -290,4 +290,19 @@ export const ECRITURES_ARGENT: readonly EcritureArgent[] = [
         raison: 'recopie : offre donnée par le super-administrateur, écriture existante inchangée ; seul l’avis dit qui l’a donnée',
         rapport: 'docs/droits-admin-a-rapport.md',
     },
+    // ── Lot B3 (C1, F4) ──
+    {
+        fichier: '20270314000001_lb3_payeur.sql',
+        fonction: 'private.order_close_apply',
+        table: 'orders',
+        raison: 'recopie : état final, montant remboursé et payeur de la commande, écriture existante inchangée ; seul le journal gagne le payeur',
+        rapport: 'docs/lot-b3-fuites-rapport.md',
+    },
+    {
+        fichier: '20270314000001_lb3_payeur.sql',
+        fonction: 'private.order_payer_cleanup',
+        table: 'orders',
+        raison: 'nettoyage unique : payeur reporté du motif vers refund_payer s’il y manque et qu’un remboursement a eu lieu, suffixe du motif retiré, entier ou coupé à 300 caractères ; aucun montant touché ; fonction retirée aussitôt',
+        rapport: 'docs/lot-b3-fuites-rapport.md',
+    },
 ];

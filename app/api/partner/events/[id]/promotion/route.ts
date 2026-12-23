@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
 /**
  * GET /api/partner/events/[id]/promotion — dernière demande de promotion d'un événement (historique, lecture
  * seule), pour le partenaire propriétaire, ou un admin muni de events.read, ou le SUPERADMIN (lot 9 bis, R2 ; admin
- * sans la permission : 403 PERMISSION_MISSING) ; sinon 404.
+ * sans la permission : 403 PERMISSION_MISSING) ; sinon 404. Lot B3 (F11) : les notes de l'administration ne sortent plus.
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const activeSession = await requireActiveSession(req);
@@ -51,7 +51,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
     const { data, error } = await supabase
         .from('sponsored_promotions')
-        .select('id, status, requested_at, reviewed_at, admin_notes, start_date, end_date')
+        .select('id, status, requested_at, reviewed_at, start_date, end_date')
         .eq('event_id', eventId)
         .order('requested_at', { ascending: false })
         .limit(1)

@@ -84,7 +84,9 @@ describe('Lot 13a-1 — migrations', () => {
             }
             const { rows: ps } = await c.query<{ anon: boolean; read: boolean; ins: boolean; upd: boolean; del: boolean; rls: boolean; rules: string }>(
                 `SELECT has_table_privilege('anon', 'public.partner_subscriptions', 'SELECT') AS anon,
-                        has_table_privilege('authenticated', 'public.partner_subscriptions', 'SELECT') AS read,
+                        -- Lot B3 (F10) : lecture colonne par colonne, sans l'auteur d'une période offerte
+                        has_column_privilege('authenticated', 'public.partner_subscriptions', 'plan_name', 'SELECT')
+                            AND NOT has_column_privilege('authenticated', 'public.partner_subscriptions', 'granted_by', 'SELECT') AS read,
                         has_table_privilege('authenticated', 'public.partner_subscriptions', 'INSERT') AS ins,
                         has_table_privilege('authenticated', 'public.partner_subscriptions', 'UPDATE') AS upd,
                         has_table_privilege('authenticated', 'public.partner_subscriptions', 'DELETE') AS del,

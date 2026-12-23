@@ -351,7 +351,7 @@ describe('n° 1 et n° 2 — REST et stockage', () => {
         const beyond = (who: string) => tables(seen.out[who].lues.filter((r) => !everyone.has(r)));
         console.log(`[LC1] n° 1 e : ${seen.total} règles ; toute personne connectée : ${tables([...everyone]).join(', ') || 'aucune'} ; la cliente, sur sa ligne : ${beyond('cliente').join(', ')} ; SUPERADMIN : ${beyond('super').join(', ')}`);
         // Contre-vérification, M3 : une règle ajoutée, retirée, ou remplacée par USING (TRUE), se voit ici
-        assert.equal(seen.total, 47, 'nombre de règles évaluées (46 dans public, 1 dans storage)');
+        assert.equal(seen.total, 46, 'nombre de règles évaluées (45 dans public depuis le lot B3, 1 dans storage)');
         assert.deepEqual(tables([...everyone]), ['event_status_transitions', 'public_category_stock', 'public_event_state'], 'tables ouvertes à toute personne connectée');
         // Témoins : la ligne est lisible par sa titulaire ; une règle à laquelle on rajoute is_admin() s'ouvre à ces deux jetons
         for (const t of ['users', 'user_roles', 'partners', 'tickets', 'ticket_transfers', 'withdrawals', 'referral_commissions',
