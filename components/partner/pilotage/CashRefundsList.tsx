@@ -26,9 +26,10 @@ import { ListMotion } from '@/components/ui/ListMotion';
  *    un admin lit la liste sans case. Chaque marquage passe par une confirmation, il est définitif et journalisé
  *    (POST …/cash-refunds/[paymentId], audit CASH_REFUND_MARKED dans la même transaction). Un second marquage de la
  *    même vente rend la marque existante (ALREADY_MARKED), sans rien écrire.
- * Finition 3d (point 4a) : un admin muni de « Gérer les remboursements » (ou le SUPERADMIN) marque à la place de
- * l'organisatrice, à tout moment, avec un motif obligatoire (POST /api/admin/events/[id]/cash-refunds/[paymentId]) ; la
- * fenêtre dit ce qui se passe vraiment : l'organisatrice est prévenue avec le motif, l'acheteur ne reçoit aucun message.
+ * Finition 3d (point 4a), lot « Droits admin — A » (Q5, C8b) : le SUPERADMIN, depuis la fiche d'administration de l'événement
+ * seulement (`adminView`), marque à la place de l'organisatrice suspendue ou injoignable : case à cocher et motif
+ * obligatoires (POST /api/admin/events/[id]/cash-refunds/[paymentId]) ; la fenêtre dit ce qui se passe vraiment :
+ * l'organisatrice est prévenue avec le motif, l'acheteur ne reçoit aucun message. Dans le pilotage, l'administration lit.
  */
 
 interface CashRefundItem {
@@ -61,6 +62,8 @@ export interface CashRefundsListProps {
     eventId: string;
     /** Signal temps réel de la page : relit la liste. */
     signal?: number;
+    /** Fiche d'administration de l'événement : marquage par le SUPERADMIN (jamais dans le pilotage, en lecture seule). */
+    adminView?: boolean;
 }
 
 function salesLabel(n: number): string {
@@ -85,17 +88,23 @@ function refundedLine(item: CashRefundItem): React.ReactNode {
     );
 }
 
-export function CashRefundsList({ eventId, signal = 0 }: CashRefundsListProps) {
+type OrganizerSituation = 'SUSPENDUE' | 'INJOIGNABLE';
+const SITUATIONS: ReadonlyArray<{ id: OrganizerSituation; label: string }> = [
+    { id: 'SUSPENDUE', label: 'L’organisatrice est suspendue' },
+    { id: 'INJOIGNABLE', label: 'L’organisatrice est injoignable' },
+];
+
+export function CashRefundsList({ eventId, signal = 0, adminView = false }: CashRefundsListProps) {
     const toast = useToast();
-    const { hasAnyRole, hasRole, hasPermission } = useAuth();
+    const { hasRole } = useAuth();
     const { data, error, loading, refreshing, reload } = useServerData<CashRefundsReply>(`/api/partner/events/${eventId}/cash-refunds`, signal);
     const [pending, setPending] = useState<CashRefundItem | null>(null);
     const [marking, setMarking] = useState(false);
     const [markError, setMarkError] = useState<string | null>(null);
     const [reason, setReason] = useState('');
-    // Finition 3d (point 4a) : un admin « Gérer les remboursements » (ou le SUPERADMIN) marque à la place de l'organisatrice
-    const adminMarks = !data?.can_mark && hasAnyRole(['ADMIN', 'SUPERADMIN']) && (hasRole('SUPERADMIN') || hasPermission('refunds.manage'));
-    const reasonOk = reason.trim().length >= 3;
+    const [situation, setSituation] = useState<OrganizerSituation | null>(null);
+    const adminMarks = adminView && !data?.can_mark && hasRole('SUPERADMIN');
+    const reasonOk = reason.trim().length >= 3 && situation !== null;
 
     const confirmMark = async (): Promise<void> => {
         if (!pending || marking || (adminMarks && !reasonOk)) return;
@@ -103,7 +112,7 @@ export function CashRefundsList({ eventId, signal = 0 }: CashRefundsListProps) {
         setMarkError(null);
         try {
             const reply = adminMarks
-                ? await sendJson<MarkReply>(`/api/admin/events/${eventId}/cash-refunds/${pending.payment_id}`, 'POST', { reason: reason.trim() })
+                ? await sendJson<MarkReply>(`/api/admin/events/${eventId}/cash-refunds/${pending.payment_id}`, 'POST', { situation, reason: reason.trim() })
                 : await sendJson<MarkReply>(`/api/partner/events/${eventId}/cash-refunds/${pending.payment_id}`, 'POST', {});
             toast.success(reply.code === 'ALREADY_MARKED'
                 ? `La vente ${pending.reference} était déjà marquée remboursée.`
@@ -121,7 +130,7 @@ export function CashRefundsList({ eventId, signal = 0 }: CashRefundsListProps) {
         if (item.refunded_at) return refundedLine(item);
         if (adminMarks) {
             return (
-                <Button variant="secondary" size="sm" onClick={() => { setMarkError(null); setReason(''); setPending(item); }}
+                <Button variant="secondary" size="sm" onClick={() => { setMarkError(null); setReason(''); setSituation(null); setPending(item); }}
                     aria-label={`Marquer rendu : espèces de la vente ${item.reference}, ${formatFcfa(item.amount)}`}>
                     Marquer rendu
                 </Button>
@@ -191,7 +200,7 @@ export function CashRefundsList({ eventId, signal = 0 }: CashRefundsListProps) {
                     )}
                     {adminMarks && data.count > data.refunded_count && (
                         <StatusBanner tone="info" title="À la place de l’organisatrice">
-                            Si l’organisatrice ne peut pas le faire, marquez rendues les espèces d’une vente avec un motif : elle en est prévenue.
+                            Seulement si l’organisatrice est suspendue ou injoignable : marquez rendues les espèces d’une vente, avec un motif. Elle en est prévenue.
                         </StatusBanner>
                     )}
                     {data.items.length === 0 ? (
@@ -256,12 +265,29 @@ export function CashRefundsList({ eventId, signal = 0 }: CashRefundsListProps) {
                     </dl>
                 )}
                 {pending && adminMarks && (
+                    <fieldset className="flex flex-col gap-1">
+                        <legend className="mb-1 text-sm font-semibold text-foreground-strong">Pourquoi à sa place ? (obligatoire)</legend>
+                        {SITUATIONS.map((s) => (
+                            <label key={s.id} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
+                                <input
+                                    type="checkbox"
+                                    checked={situation === s.id}
+                                    onChange={(e) => setSituation(e.target.checked ? s.id : null)}
+                                    disabled={marking}
+                                    className="h-5 w-5 flex-shrink-0 cursor-pointer rounded border-input accent-primary"
+                                />
+                                {s.label}
+                            </label>
+                        ))}
+                    </fieldset>
+                )}
+                {pending && adminMarks && (
                     <Textarea
                         label="Motif (obligatoire)"
                         hint="3 caractères au moins. L’organisatrice le lit dans son avis ; il reste dans le journal."
                         required
                         rows={3}
-                        maxLength={500}
+                        maxLength={450}
                         value={reason}
                         onChange={(e) => setReason(e.target.value)}
                     />

@@ -92,6 +92,7 @@ export function refusalStatus(code: unknown): number {
         case 'TOO_MANY_PENDING':
         case 'PAYER_PENDING_LIMIT':
             return 429;
+        case 'REFUND_MOTIVE_REQUIRED': // lot « Droits admin — A » (Q3)
         case 'INVALID_DATE':
         case 'INVALID_TIME':
         case 'INVALID_GUESTS':

@@ -28,8 +28,9 @@ const REFUSAL_MESSAGES: Record<string, string> = {
 
 /**
  * POST /api/partner/events/[id]/tickets/[ticketId]/refund — remboursement d'un billet (lot 3.4).
- * Droits : le partenaire propriétaire de l'événement [id], ou un ADMIN muni de refunds.manage, ou le SUPERADMIN
- * (lot 9 bis, R2 : requireEventAccess) ; un CONTROLEUR n'a pas ce droit. Le billet doit appartenir à l'événement [id].
+ * Droits : le partenaire propriétaire de l'événement [id] ; un CONTROLEUR n'a pas ce droit. Lot « Droits admin — A » (Q3) :
+ * l'administration n'agit plus ici (refus par lib/auth/admin-boundary.ts), elle passe par /api/admin/tickets/[id]/refund, avec
+ * une raison choisie dans une liste fermée. Le billet doit appartenir à l'événement [id].
  * Payé en ligne : versement par le module de cashout (clé REFUND-TKT-<billet>, part du paiement),
  * billet REMBOURSEMENT_EN_COURS jusqu'à la confirmation. Espèces : à rembourser par l'organisateur.
  */

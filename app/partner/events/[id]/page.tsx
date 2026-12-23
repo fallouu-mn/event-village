@@ -27,6 +27,7 @@ import { EventCancelDialog } from '@/components/events/EventCancelDialog';
 import { RefundProgress } from '@/components/events/RefundProgress';
 import { ApiError, errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { useServerData } from '@/components/partner/useServerData';
+import { useSupervision } from '@/components/partner/useSupervision';
 import { OverviewTab } from '@/components/partner/pilotage/OverviewTab';
 import { InfosTab } from '@/components/partner/pilotage/InfosTab';
 import { SalesTab } from '@/components/partner/pilotage/SalesTab';
@@ -99,6 +100,8 @@ export default function PartnerEventPilotagePage() {
     const { hasAnyRole } = useAuth();
     // R105 : un admin ouvre aussi ce pilotage (lien de la fiche admin) ; « À reprendre » n'est servi qu'à lui par la route.
     const viewerIsAdmin = hasAnyRole(['ADMIN', 'SUPERADMIN']);
+    // Lot « Droits admin — A » (I2) : vue de supervision, aucun bouton d'action (bandeau posé par app/partner/layout.tsx)
+    const supervision = useSupervision();
     const [activeTab, setActiveTab] = useTabParam<PilotageTabId>(TAB_IDS, 'apercu');
     const [signal, setSignal] = useState(0);
 
@@ -233,7 +236,7 @@ export default function PartnerEventPilotagePage() {
         ov.can_edit && !editIsMain && { id: 'modifier', label: 'Modifier', icon: <Pencil size={18} />, href: `/partner/events/${eventId}/edit` },
         ov.can_cancel && { id: 'annuler', label: 'Annuler l’événement', icon: <Ban size={18} />, danger: true, onSelect: () => setCancelOpen(true) },
     ];
-    const hasActions = Boolean(mainAction) || scanToday || editIsMain || closingIsMain || moreActions.some(Boolean);
+    const hasActions = !supervision && (Boolean(mainAction) || scanToday || editIsMain || closingIsMain || moreActions.some(Boolean));
     const actions = (className: string): React.ReactNode => (
         <>
             {mainAction ? (
@@ -314,7 +317,7 @@ export default function PartnerEventPilotagePage() {
                 <StatusBanner
                     tone="warning"
                     title={MISSING_POSITION_TEXT}
-                    action={ov.can_edit ? (
+                    action={ov.can_edit && !supervision ? (
                         <LinkButton href={`/partner/events/${eventId}/edit?etape=acces`} variant="secondary" size="sm" leftIcon={<MapPin size={16} />}>
                             Placer sur la carte
                         </LinkButton>

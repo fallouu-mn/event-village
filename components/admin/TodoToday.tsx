@@ -167,7 +167,7 @@ export const TODO_SPECS: Record<CardKey, Spec> = {
     },
     cash_discrepancies: {
         icon: <Wallet size={20} />,
-        title: (l) => plural(Number(l.count), 'écart de caisse à valider', 'écarts de caisse à valider'),
+        title: (l) => plural(Number(l.count), 'écart de caisse attend l’organisatrice', 'écarts de caisse attendent l’organisatrice'),
         explain: (l) => {
             const first = l.events?.[0];
             const k = Number(l.events_count ?? 0);
@@ -175,11 +175,11 @@ export const TODO_SPECS: Record<CardKey, Spec> = {
                 <>
                     {k > 1 ? <>Sur <span className="tabular-nums">{formatInteger(k)}</span> événements. </> : null}
                     {first ? <>{k > 1 ? 'Le plus ancien' : 'Événement'} : « {first.title} ». </> : null}
-                    Recomptez l’argent avec le contrôleur avant de valider.
+                    C’est à elle de le valider ; vous pouvez le consulter et l’appeler. Si elle est suspendue, un super-administrateur le valide depuis la fiche de l’événement.
                 </>
             );
         },
-        upToDate: 'Écarts de caisse à valider ',
+        upToDate: 'Écarts de caisse en attente ',
         action: 'Voir la caisse',
         href: (l) => (l.events?.[0] ? `/partner/events/${l.events[0].event_id}?tab=caisse` : '/admin/events'),
     },

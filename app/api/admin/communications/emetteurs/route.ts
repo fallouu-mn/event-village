@@ -23,10 +23,11 @@ export async function POST(req: NextRequest) {
     const auth = await verifyAdminAuth(req, { requiredPermission: 'communications.manage' });
     if (!auth.authorized) return auth.errorResponse!;
     try {
-        const body = await readCampaignBody(req, SenderSchema);
+        // Rôle vérifié avant de lire la demande (lot « Droits admin — A », inventaire des écritures)
         if (!auth.user!.roles.includes('SUPERADMIN')) {
             return NextResponse.json({ error: 'Seul un super-administrateur règle les émetteurs.', code: 'FORBIDDEN' }, { status: 403, headers: NO_STORE });
         }
+        const body = await readCampaignBody(req, SenderSchema);
         const identity = await requireAdminIdentity(req, auth.user!.id);
         if (!identity.ok) return identity.response;
         const result = await campaignRpc('campaign_sender_set', {

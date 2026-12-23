@@ -14,6 +14,7 @@
 import '../helpers/env';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { REFUND_BODY } from '../helpers/droits-admin';
 import { NextRequest } from 'next/server';
 import { assertLot10aInvariants } from '../helpers/lot10a-invariants';
 import { inspect } from '../helpers/db';
@@ -163,10 +164,13 @@ describe('C3. Annulation par la salle ou par Event Village : remboursement total
         const id = String((await reserveRpc(client, await newHall(partner, { price_per_day: 200_000 }), { days: 1, startInDays: 25 })).reservation_id);
         await payConfirmed(client, id, 'INTEGRAL');
         const noRight = await newAdmin('l10a-sans-droit', ['events.read']);
-        const refused = await route(adminCancelRoute, `/api/admin/halls/reservations/${id}/cancel`, id, noRight.accessToken, { reason: 'Fraude signalée' });
+        const refused = await route(adminCancelRoute, `/api/admin/halls/reservations/${id}/cancel`, id, noRight.accessToken, REFUND_BODY);
         assert.equal(refused.status, 403, JSON.stringify(refused.body));
         const allowed = await newAdmin('l10a-remb', ['refunds.manage']);
-        const res = await route(adminCancelRoute, `/api/admin/halls/reservations/${id}/cancel`, id, allowed.accessToken, { reason: 'Salle fermée par la mairie' });
+        // Lot « Droits admin — A » (Q3) : un motif libre ne suffit plus, la raison vient d'une liste fermée
+        const free = await route(adminCancelRoute, `/api/admin/halls/reservations/${id}/cancel`, id, allowed.accessToken, { reason: 'Salle fermée par la mairie' });
+        assert.deepEqual([free.status, free.body.code], [400, 'REFUND_MOTIVE_REQUIRED'], JSON.stringify(free.body));
+        const res = await route(adminCancelRoute, `/api/admin/halls/reservations/${id}/cancel`, id, allowed.accessToken, REFUND_BODY);
         assert.equal(res.status, 200, JSON.stringify(res.body));
         assert.deepEqual([(await reservation(id)).booking_state, n((await reservation(id)).refunded_amount)], ['ANNULEE_EV', 210_000]);
     });

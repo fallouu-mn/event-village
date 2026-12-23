@@ -21,6 +21,7 @@
  * n'est pas fixé par le contrat).
  */
 import '../helpers/env';
+import { REFUND_REASON } from '../helpers/droits-admin';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -331,7 +332,7 @@ describe('marquage à la création, en base', () => {
     test('en-tête présent : ticket_refund_request crée un cashout simulé', async () => {
         await assertM2();
         const { purchase } = await realSale('hdr-billet');
-        const { data, error } = await simClient.rpc('ticket_refund_request', { p_ticket_id: purchase.tickets[0].id, p_actor: adminId, p_reason: 'Essai du marquage simulé' });
+        const { data, error } = await simClient.rpc('ticket_refund_request', { p_ticket_id: purchase.tickets[0].id, p_actor: adminId, p_reason: REFUND_REASON });
         assert.equal(error, null, `ticket_refund_request : ${error?.message}`);
         const body = data as { ok?: boolean; cashout_id?: string };
         assert.equal(body.ok, true, JSON.stringify(body));

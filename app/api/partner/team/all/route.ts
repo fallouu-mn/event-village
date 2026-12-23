@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { requireActiveSession, serverIsAdmin, serverIsPartner, serverHasRole } from '@/lib/auth/session';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { AdminService } from '@/lib/admin/admin.service';
+import { logAdminConsultation } from '@/lib/admin/consultation-log';
 import { isEventEligibleForController } from '@/lib/events/event-status';
 import { dakarInstant } from '@/lib/validations/event';
 import { controllerRemovalConflict, isControllerRemovalBlocked } from '@/lib/shifts/shift.service';
@@ -11,7 +13,9 @@ import { actsAsTeamAdmin, adminForeignTeamRefusal, adminReasonRefusal, adminTeam
 
 export const dynamic = 'force-dynamic';
 
-// GET /api/partner/team/all
+// GET /api/partner/team/all?partnerId= (partnerId : obligatoire pour l'administration, ignoré pour un partenaire)
+// Lot « Droits admin — A » (M6, contre-vérification I-2) : l'administration nomme l'organisateur (400 PARTNER_SCOPE_REQUIRED sinon) et sa
+// lecture est inscrite au journal ; plus jamais les équipes de tous les partenaires en une requête.
 // Retourne l'équipe de contrôle du partenaire : contrôleurs affectés à ses événements, regroupés par membre,
 // avec les comptages et la liste des événements assignables décidés ici (lot 7, D66, contrat 3.8) :
 //  - members_count (contrôleurs distincts), assignments_count (affectations sur les événements du partenaire) ;
@@ -89,7 +93,7 @@ async function readAccountStates(supabase: ServiceClient, userIds: string[]): Pr
     return states;
 }
 
-/** Invitations de contrôleur en attente et non échues de la partenaire (toutes pour un admin) ; une panne lève. */
+/** Invitations de contrôleur en attente et non échues de la partenaire ; une panne lève. */
 async function readPendingInvitations(supabase: ServiceClient, partnerId: string | null, assigned: Map<string, TeamMember>): Promise<TeamMember[]> {
     let query = supabase
         .from('controller_invitations')
@@ -165,6 +169,16 @@ export async function GET(req: NextRequest) {
                 return NextResponse.json({ error: 'Profil partenaire introuvable.' }, { status: 404 });
             }
             partnerId = p.id;
+        } else {
+            const scoped = req.nextUrl.searchParams.get('partnerId')?.trim() ?? '';
+            if (!z.string().uuid().safeParse(scoped).success) {
+                return NextResponse.json({ error: 'Choisissez l’organisateur dont vous gérez l’équipe.', code: 'PARTNER_SCOPE_REQUIRED' }, { status: 400 });
+            }
+            const { data: known, error: knownErr } = await supabase.from('partners').select('id').eq('id', scoped).maybeSingle();
+            if (knownErr) throw new Error(`organisateur ${scoped} : ${knownErr.message}`);
+            if (!known) return NextResponse.json({ error: 'Organisateur introuvable.', code: 'PARTNER_NOT_FOUND' }, { status: 404 });
+            partnerId = scoped;
+            await logAdminConsultation(user.id, 'EQUIPE', { type: 'partners', id: scoped });
         }
 
         // ── 2. Récupérer les événements ───────────────────────────────────────

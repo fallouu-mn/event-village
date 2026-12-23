@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFailure } from '@/lib/api/public-error';
-import { permissionMissingResponse, verifyAdminAuth } from '@/lib/admin/admin-auth';
+import { verifyAdminAuth } from '@/lib/admin/admin-auth';
 import { AdminService } from '@/lib/admin/admin.service';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { PAGE_SIZE, parsePage } from '@/lib/finance/admin-lists';
@@ -29,13 +29,12 @@ interface WithdrawalRow {
 /**
  * GET /api/admin/withdrawals — lot 13g-1 (décision 6) : tous les retraits, filtres (compte, statut
  * enregistré, dates) et pagination ; ?export=csv exporte les mêmes lignes (1 000 au plus, journalisé).
- * Droit payments.read ou refunds.manage ; identité complète seulement avec users.read.
+ * Lot « Droits admin — A » (Q10) : finances globales, SUPERADMIN seul ; identité complète seulement avec users.read.
  */
 export async function GET(req: NextRequest) {
-    const auth = await verifyAdminAuth(req);
+    const auth = await verifyAdminAuth(req, { requireSuperadmin: true });
     if (!auth.authorized) return auth.errorResponse!;
     const perms = auth.permissions ?? [];
-    if (!perms.includes('payments.read') && !perms.includes('refunds.manage')) return permissionMissingResponse('payments.read');
 
     const sp = req.nextUrl.searchParams;
     const account = sp.get('account') ?? 'ALL';

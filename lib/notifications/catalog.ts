@@ -559,6 +559,22 @@ const withdrawalPath = (d: object): string => {
     const space = optText(d, 'account_kind') === 'PARRAINAGE' ? '/wallet' : '/partner/finance';
     return optText(d, 'cashout_id') ? `${space}/retraits/${ident(d, 'cashout_id')}` : space;
 };
+/** Lot « Droits admin — A » (Q2, Q4) : le partenaire peut contester une décision de l'administration. */
+const CONTEST_SENTENCE = 'Vous n’êtes pas d’accord ? Ouvrez la page Aide et joignez le support.';
+
+/** Motif de l'administration, s'il est donné ; avec la phrase de contestation sur une décision qui touche une réservation. */
+function adminReason(d: object, contest = false): string {
+    const reason = optText(d, 'reason');
+    return `${reason ? ` Motif : ${sentence(reason)}` : ''}${contest && reason ? ` ${CONTEST_SENTENCE}` : ''}`;
+}
+
+/**
+ * Lot « Droits admin — A » (contre-vérification, I-3) : un avis né d'une décision de l'administration la nomme sur chaque canal,
+ * dans la phrase elle-même (l'en-tête « Event Village : » des SMS ne suffit pas : tous les SMS le portent). `by` = 'ADMIN' est écrit
+ * par la base quand le même avis peut aussi venir du partenaire. Test : tests/schema/ldroa-avis-administration.test.ts.
+ */
+const byAdmin = (d: object): boolean => optText(d, 'by') === 'ADMIN';
+
 /** Avis phase 2 (A2) : destination d'un retrait demandé, jamais le code (virement : le compte bancaire). */
 const withdrawalTarget = (d: object): string => (optText(d, 'method') === 'BANK' ? 'votre compte bancaire' : operatorLabel(field(d, 'operator')));
 const withdrawalTargetSms = (d: object): string => (optText(d, 'method') === 'BANK' ? 'votre banque' : operatorLabel(field(d, 'operator')));
@@ -1129,11 +1145,11 @@ const CATALOG = {
             if (refund === null) throw new TemplateDataError('refund_mode', 'inconnu');
             return {
                 title: 'Événement annulé',
-                content: `${q(text(d, 'title'))} du ${formatDateTime(iso(d, 'start_at'))} est annulé.${notice ? ` ${sentence(notice)}` : ''}${refund}`,
+                content: `${q(text(d, 'title'))} du ${formatDateTime(iso(d, 'start_at'))} est annulé${byAdmin(d) ? ' par Event Village' : ''}.${notice ? ` ${sentence(notice)}` : ''}${refund}`,
             };
         },
         sms: (d, ctx) => {
-            const head = `${SMS_PREFIX}${smsVar(text(d, 'title'), 30)} du ${smsDateTime(iso(d, 'start_at'))} est annulé.`;
+            const head = `${SMS_PREFIX}${smsVar(text(d, 'title'), byAdmin(d) ? 14 : 30)} du ${smsDateTime(iso(d, 'start_at'))} est annulé${byAdmin(d) ? ' par Event Village' : ''}.`;
             const tickets = appLink(ctx, '/tickets');
             const mode = text(d, 'refund_mode');
             // Lot 9 bis (11.2 M2, R12, R23) : numéro seul (aucun compte), SMS sans lien.
@@ -1159,16 +1175,16 @@ const CATALOG = {
         label: 'Suspension d’un événement (porteurs)', channels: ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', night: 'DEFER',
         // Avis phase 2 (2b, A1) : titulaire d'une table sans billet → « Ma table » (myTablePath retombe sur « Mes billets » sinon)
         inAppType: 'EVENT_STATUS', link: myTablePath, // carte B3 (25/11) : « Mes billets », la fiche suspendue est neutre
-        inApp: (d) => ({ title: 'Événement suspendu', content: `${q(text(d, 'title'))} est suspendu pour le moment. Vos billets restent valables, vous serez prévenu de la suite.` }),
-        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 28)} est suspendu. Vos billets restent valables, vous serez prévenu de la suite. ${appLink(ctx, '/tickets')}`,
+        inApp: (d) => ({ title: 'Événement suspendu', content: `${q(text(d, 'title'))} est suspendu par Event Village pour le moment. Vos billets restent valables, vous serez prévenu de la suite.` }),
+        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 25)} est suspendu par Event Village. Vos billets restent valables. Vous serez prévenu. ${appLink(ctx, '/tickets')}`,
         sample: { ...SAMPLE_EVENT },
     }),
     EVENT_REACTIVATED_HOLDER: define('EVENT_REACTIVATED_HOLDER', {
         label: 'Reprise d’un événement (porteurs)', family: 'OPTIONAL', topic: 'EVENT_UPDATES', channels: ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], audience: 'CLIENT', suspendedPolicy: 'BLOCK',
         // Avis phase 2 (2b, A1) : titulaire d'une table sans billet → « Ma table »
         inAppType: 'EVENT_STATUS', link: (d) => (optText(d, 'booking_id') ? myTablePath(d) : eventPath(d)),
-        inApp: (d) => ({ title: 'Événement de nouveau en ligne', content: `${q(text(d, 'title'))} reprend comme prévu. Vos billets restent valables.` }),
-        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 30)} reprend comme prévu. Vos billets restent valables.${optionalStop(ctx)}`,
+        inApp: (d) => ({ title: 'Événement de nouveau en ligne', content: `${q(text(d, 'title'))} est remis en ligne par Event Village et reprend comme prévu. Vos billets restent valables.` }),
+        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 28)} est remis en ligne par Event Village. Vos billets restent valables.${optionalStop(ctx)}`,
         sample: { ...SAMPLE_EVENT },
     }),
     // Lot 9 bis (11.2 M1, R14) : indispensable, sans sujet, + EMAIL ; variantes report (R32) et adresse retirée (R80).
@@ -1298,9 +1314,9 @@ const CATALOG = {
         // Finition 2b (D, E-25) : les prochaines étapes dans la cloche, le push (sans coupure) et l'email ; SMS inchangé
         inApp: (d) => ({
             title: 'Événement validé',
-            content: `${q(text(d, 'title'))} est validé. Prochaines étapes : réglez les portes, invitez vos contrôleurs, générez le code PIN de caisse, puis publiez-le.`,
+            content: `${q(text(d, 'title'))} est validé par Event Village. À faire : réglez les portes, invitez vos contrôleurs, générez le code PIN de caisse, puis publiez-le.`,
         }),
-        sms: (d, ctx) => `${SMS_PREFIX}votre événement ${smsVar(text(d, 'title'), 30)} est validé. Publiez-le depuis votre espace : ${appLink(ctx, '/partner/events')}`,
+        sms: (d, ctx) => `${SMS_PREFIX}votre événement ${smsVar(text(d, 'title'), 30)} est validé par Event Village. Publiez-le : ${appLink(ctx, '/partner/events')}`,
         emailBlocks: () => ({
             list: {
                 title: 'Prochaines étapes',
@@ -1320,23 +1336,29 @@ const CATALOG = {
         // Finition 4 (point 1) : décision de l'administration sans urgence, reportée à 07:00 si prise la nuit
         night: 'DEFER',
         link: (d) => partnerEventPath(d),
-        inApp: (d) => ({ title: 'Événement non validé', content: `${q(text(d, 'title'))} n'est pas validé. Motif : ${sentence(text(d, 'reason'))}` }),
-        sms: (d, ctx) => `${SMS_PREFIX}événement ${smsVar(text(d, 'title'), 25)} non validé. Motif : ${endWithPeriod(smsClause(text(d, 'reason'), 40))} ${appLink(ctx, '/partner/events')}`,
+        inApp: (d) => ({ title: 'Événement non validé', content: `${q(text(d, 'title'))} n'est pas validé par Event Village. Motif : ${sentence(text(d, 'reason'))}` }),
+        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 25)} non validé par Event Village. Motif : ${endWithPeriod(smsClause(text(d, 'reason'), 35))} ${appLink(ctx, '/partner/events')}`,
         sample: { ...SAMPLE_EVENT, reason: 'Affiche illisible, merci d’en déposer une nouvelle.' },
     }),
     EVENT_SUSPENDED: define('EVENT_SUSPENDED', {
         label: 'Événement suspendu', channels: ['IN_APP', 'SMS', 'EMAIL', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'BLOCK', inAppType: 'EVENT_STATUS',
         link: (d) => partnerEventPath(d),
         inApp: (d) => ({ title: 'Événement suspendu', content: `${q(text(d, 'title'))} est suspendu par l'administration. Motif : ${sentence(text(d, 'reason'))} Pour en parler, ouvrez la page Aide et joignez le support.` }), // finition 5 (point 4) : quoi faire ensuite
-        sms: (d, ctx) => `${SMS_PREFIX}événement ${smsVar(text(d, 'title'), 25)} suspendu. Motif : ${endWithPeriod(smsClause(text(d, 'reason'), 40))} ${appLink(ctx, '/partner/events')}`,
+        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 25)} suspendu par l'administration. Motif : ${endWithPeriod(smsClause(text(d, 'reason'), 34))} ${appLink(ctx, '/partner/events')}`,
         sample: { ...SAMPLE_EVENT, reason: 'Signalement en cours d’examen.' },
     }),
     EVENT_REACTIVATED: define('EVENT_REACTIVATED', {
         label: 'Événement réactivé', channels: ['IN_APP', 'SMS', 'EMAIL', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'BLOCK', inAppType: 'EVENT_STATUS',
         link: (d) => partnerEventPath(d),
-        inApp: (d) => ({ title: 'Événement réactivé', content: `${q(text(d, 'title'))} est de nouveau en ligne.` }),
-        sms: (d, ctx) => `${SMS_PREFIX}votre événement ${smsVar(text(d, 'title'), 30)} est de nouveau en ligne. ${appLink(ctx, '/partner/events')}`,
-        sample: { ...SAMPLE_EVENT },
+        inApp: (d) => ({ title: 'Événement réactivé', content: `L'administration a remis en ligne ${q(text(d, 'title'))}.${adminReason(d)}` }),
+        // Lot « Droits admin — A » (Q6) : le motif de l'administration ; sans motif (envoi d'avant ce lot), texte inchangé
+        sms: (d, ctx) => {
+            const reason = optText(d, 'reason');
+            return reason
+                ? `${SMS_PREFIX}l'administration a remis en ligne ${endWithPeriod(smsVar(text(d, 'title'), 24))} Motif : ${endWithPeriod(smsClause(reason, 33))} ${appLink(ctx, '/partner/events')}`
+                : `${SMS_PREFIX}l'administration a remis en ligne ${endWithPeriod(smsVar(text(d, 'title'), 30))} ${appLink(ctx, '/partner/events')}`;
+        },
+        sample: { ...SAMPLE_EVENT, reason: 'Pièces reçues et vérifiées.' },
     }),
     EVENT_PUBLISHED_BY_ADMIN: define('EVENT_PUBLISHED_BY_ADMIN', {
         label: 'Événement publié par l’administration', channels: ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], audience: 'PARTNER', suspendedPolicy: 'BLOCK', inAppType: 'EVENT_STATUS',
@@ -1468,8 +1490,8 @@ const CATALOG = {
         label: 'Compte partenaire validé', channels: ['IN_APP', 'SMS', 'EMAIL', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'BLOCK', inAppType: 'KYC',
         night: 'DEFER',
         link: () => '/partner/dashboard',
-        inApp: (d) => ({ title: 'Compte partenaire validé', content: `Votre compte partenaire ${q(text(d, 'company'))} est validé. Vous pouvez créer et publier vos événements.` }),
-        sms: (d, ctx) => `${SMS_PREFIX}votre compte partenaire ${smsVar(text(d, 'company'), 30)} est validé. Connectez-vous : ${appLink(ctx, '/login')}`,
+        inApp: (d) => ({ title: 'Compte partenaire validé', content: `Votre compte partenaire ${q(text(d, 'company'))} est validé par Event Village. Vous pouvez créer et publier vos événements.` }),
+        sms: (d, ctx) => `${SMS_PREFIX}votre compte partenaire ${smsVar(text(d, 'company'), 30)} est validé par Event Village. Connectez-vous : ${appLink(ctx, '/login')}`,
         sample: { partner_id: SAMPLE_ID.partner, company: 'Sabar Events' },
     }),
     PARTNER_REJECTED: define('PARTNER_REJECTED', {
@@ -1481,28 +1503,28 @@ const CATALOG = {
         inApp: (d) => ({
             title: 'Demande refusée',
             content: field(d, 'resubmitted') === true
-                ? `Votre demande de compte partenaire n'est pas acceptée. Motif : ${sentence(text(d, 'reason'))} Votre dossier a déjà été complété une fois : ouvrez la page Aide pour joindre le support.`
-                : `Votre demande de compte partenaire n'est pas acceptée. Motif : ${sentence(text(d, 'reason'))} Vous pouvez compléter votre dossier une fois depuis votre tableau de bord.`,
+                ? `Votre demande de compte partenaire n'est pas acceptée par Event Village. Motif : ${sentence(text(d, 'reason'))} Votre dossier a déjà été complété une fois : ouvrez la page Aide pour joindre le support.`
+                : `Votre demande de compte partenaire n'est pas acceptée par Event Village. Motif : ${sentence(text(d, 'reason'))} Vous pouvez compléter votre dossier une fois depuis votre tableau de bord.`,
         }),
         sms: (d, ctx) => (field(d, 'resubmitted') === true
-            ? `${SMS_PREFIX}demande partenaire refusée. Motif : ${endWithPeriod(smsClause(text(d, 'reason'), 34))} Dossier déjà complété une fois. Aide : ${appLink(ctx, '/aide')}`
-            : `${SMS_PREFIX}demande partenaire refusée. Motif : ${endWithPeriod(smsClause(text(d, 'reason'), 34))} Complétez votre dossier : ${appLink(ctx, '/partner/dashboard')}`),
+            ? `${SMS_PREFIX}demande partenaire refusée par Event Village. Motif : ${endWithPeriod(smsClause(text(d, 'reason'), 26))} Dossier déjà complété. Aide : ${appLink(ctx, '/aide')}`
+            : `${SMS_PREFIX}demande partenaire refusée par Event Village. Motif : ${endWithPeriod(smsClause(text(d, 'reason'), 26))} Complétez-la : ${appLink(ctx, '/partner/dashboard')}`),
         sample: { partner_id: SAMPLE_ID.partner, company: 'Sabar Events', reason: 'Pièce d’identité illisible.' },
     }),
     PARTNER_SUSPENDED: define('PARTNER_SUSPENDED', {
         label: 'Compte partenaire suspendu', channels: ['IN_APP', 'SMS', 'EMAIL', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'ALLOW', inAppType: 'KYC',
         link: () => '/partner/dashboard',
-        inApp: (d) => ({ title: 'Compte suspendu', content: `Votre compte partenaire est suspendu. Motif : ${sentence(text(d, 'reason'))} Ouvrez la page Aide pour joindre le support.` }),
+        inApp: (d) => ({ title: 'Compte suspendu', content: `Votre compte partenaire est suspendu par l'administration. Motif : ${sentence(text(d, 'reason'))} Ouvrez la page Aide pour joindre le support.` }),
         // Lot 9 quinquies (B1) : lien de la page d'aide au lieu de « Contactez le support. » ; motif ramené à 40 septets
-        sms: (d, ctx) => `${SMS_PREFIX}votre compte partenaire est suspendu. Motif : ${endWithPeriod(smsClause(text(d, 'reason'), 40))} Aide : ${appLink(ctx, '/aide')}`,
+        sms: (d, ctx) => `${SMS_PREFIX}votre compte partenaire est suspendu par l'administration. Motif : ${endWithPeriod(smsClause(text(d, 'reason'), 35))} Aide : ${appLink(ctx, '/aide')}`,
         sample: { partner_id: SAMPLE_ID.partner, company: 'Sabar Events', reason: 'Signalements de fraude en cours d’examen.' },
     }),
     PARTNER_REACTIVATED: define('PARTNER_REACTIVATED', {
         label: 'Compte partenaire réactivé', channels: ['IN_APP', 'SMS', 'EMAIL', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'BLOCK', inAppType: 'KYC',
         night: 'DEFER',
         link: () => '/partner/dashboard',
-        inApp: () => ({ title: 'Compte réactivé', content: 'Votre compte partenaire est réactivé. Vous pouvez de nouveau publier vos événements.' }),
-        sms: (_d, ctx) => `${SMS_PREFIX}votre compte partenaire est réactivé. Connectez-vous : ${appLink(ctx, '/login')}`,
+        inApp: () => ({ title: 'Compte réactivé', content: 'Votre compte partenaire est réactivé par l\'administration. Vous pouvez de nouveau publier vos événements.' }),
+        sms: (_d, ctx) => `${SMS_PREFIX}votre compte partenaire est réactivé par l'administration. Connectez-vous : ${appLink(ctx, '/login')}`,
         sample: { partner_id: SAMPLE_ID.partner, company: 'Sabar Events' },
     }),
     // Lot 9 bis (11.2 M5, R31) : SMS retiré (décision), + EMAIL (G.49).
@@ -1515,7 +1537,9 @@ const CATALOG = {
     SUBSCRIPTION_ACTIVATED: define('SUBSCRIPTION_ACTIVATED', {
         label: 'Abonnement activé', channels: ['IN_APP', 'EMAIL', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'ALLOW', inAppType: 'SUBSCRIPTION_ACTIVATED',
         link: () => '/partner/subscription',
-        inApp: (d) => ({ title: 'Abonnement activé', content: `Votre offre ${q(text(d, 'plan'))} est activée pour ${count(d, 'days')} jours.` }),
+        inApp: (d) => ({ title: 'Abonnement activé', content: byAdmin(d)
+            ? `Event Village vous offre ${count(d, 'days')} jours de l'offre ${q(text(d, 'plan'))}.`
+            : `Votre offre ${q(text(d, 'plan'))} est activée pour ${count(d, 'days')} jours.` }),
         sample: { partner_id: SAMPLE_ID.partner, plan_id: 'pro', plan: 'Pro', days: 30 },
     }),
     // Lot 13a-1 : rappels avant la fin (J-7, J-3) et à la fin de l'essai ou de l'offre. Étapes importantes (quatre canaux),
@@ -1734,7 +1758,7 @@ const CATALOG = {
             const origin = text(d, 'origin');
             const name = smsVar(text(d, 'hall_name'), 25);
             if (origin === 'SALLE' || origin === 'EVENT_VILLAGE') {
-                return `${SMS_PREFIX}${origin === 'SALLE' ? 'la salle' : 'notre équipe'} a annulé votre réservation : ${dot(name)} Remboursement total de ${smsAmount(num(d, 'refund_amount'))} en cours.`;
+                return `${SMS_PREFIX}${origin === 'SALLE' ? 'la salle' : 'Event Village'} a annulé votre réservation : ${dot(name)} Remboursement total de ${smsAmount(num(d, 'refund_amount'))} en cours.`;
             }
             return `${SMS_PREFIX}réservation annulée : ${dot(name)} ${smsHallRefund(d)}`;
         },
@@ -1749,12 +1773,12 @@ const CATALOG = {
             const how = origin === 'CLIENT' ? 'par le client' : origin === 'SALLE' ? 'par vous' : origin === 'EVENT_VILLAGE' ? 'par Event Village' : 'faute de paiement du solde à temps';
             return {
                 title: 'Réservation annulée',
-                content: `La réservation de ${hallName(d)} ${hallPeriod(d)} est annulée ${how}. Le client récupère ${money(d, 'refund_amount')} ; la date est de nouveau libre.`,
+                content: `La réservation de ${hallName(d)} ${hallPeriod(d)} est annulée ${how}. Le client récupère ${money(d, 'refund_amount')} ; la date est de nouveau libre.${origin === 'EVENT_VILLAGE' ? adminReason(d, true) : ''}`,
             };
         },
         sms: (d) => {
             const origin = text(d, 'origin');
-            const how = origin === 'CLIENT' ? 'par le client' : origin === 'SALLE' ? 'par vous' : origin === 'EVENT_VILLAGE' ? 'par notre équipe' : 'faute de paiement';
+            const how = origin === 'CLIENT' ? 'par le client' : origin === 'SALLE' ? 'par vous' : origin === 'EVENT_VILLAGE' ? 'par Event Village' : 'faute de paiement';
             return `${SMS_PREFIX}réservation annulée ${how} : ${smsVar(text(d, 'hall_name'), 25)}, ${dot(smsHallPeriod(d))} Le client récupère ${smsAmount(num(d, 'refund_amount'))}. La date est libre.`;
         },
         sample: { ...HALL_SAMPLE_DATA, origin: 'CLIENT', refund_amount: 63000, refund_percent: 50 },
@@ -1810,19 +1834,19 @@ const CATALOG = {
             const decision = text(d, 'decision');
             const reason = optText(d, 'reason');
             const name = hallName(d, true);
-            if (decision === 'VALIDER') return { title: 'Salle validée', content: `${name} est validée : elle est visible et peut être réservée dès l’ouverture du service.` };
-            if (decision === 'REACTIVER') return { title: 'Salle réactivée', content: `${name} est de nouveau visible et peut être réservée.` };
-            if (decision === 'SUSPENDRE') return { title: 'Salle suspendue', content: `${name} est suspendue : elle n’est plus visible ni réservable.${reason ? ` Motif : ${sentence(reason)}` : ''} Les réservations déjà payées sont maintenues.` };
-            return { title: 'Salle refusée', content: `${name} n’est pas acceptée.${reason ? ` Motif : ${sentence(reason)}` : ''} Modifiez-la puis renvoyez-la en validation.` };
+            if (decision === 'VALIDER') return { title: 'Salle validée', content: `${name} est validée par Event Village : elle est visible et peut être réservée dès l’ouverture du service.` };
+            if (decision === 'REACTIVER') return { title: 'Salle réactivée', content: `${name} est réactivée par l’administration : elle est de nouveau visible et peut être réservée.` };
+            if (decision === 'SUSPENDRE') return { title: 'Salle suspendue', content: `${name} est suspendue par l’administration : elle n’est plus visible ni réservable.${reason ? ` Motif : ${sentence(reason)}` : ''} Les réservations déjà payées sont maintenues.` };
+            return { title: 'Salle refusée', content: `${name} n’est pas acceptée par Event Village.${reason ? ` Motif : ${sentence(reason)}` : ''} Modifiez-la puis renvoyez-la en validation.` };
         },
         sms: (d) => {
             const decision = text(d, 'decision');
             const name = smsVar(text(d, 'hall_name'), 30);
             const reason = optText(d, 'reason');
-            if (decision === 'VALIDER') return `${SMS_PREFIX}votre salle ${name} est validée : elle sera visible et réservable.`;
-            if (decision === 'REACTIVER') return `${SMS_PREFIX}votre salle ${name} est de nouveau visible et réservable.`;
-            const what = decision === 'SUSPENDRE' ? 'est suspendue' : "n'est pas acceptée";
-            return `${SMS_PREFIX}votre salle ${name} ${what}.${reason ? ` Motif : ${smsVar(reason, 60)}` : ''}`;
+            if (decision === 'VALIDER') return `${SMS_PREFIX}votre salle ${name} est validée par Event Village : elle sera visible et réservable.`;
+            if (decision === 'REACTIVER') return `${SMS_PREFIX}votre salle ${name} est réactivée par l'administration : elle est visible et réservable.`;
+            const what = decision === 'SUSPENDRE' ? "est suspendue par l'administration" : "n'est pas acceptée par Event Village";
+            return `${SMS_PREFIX}votre salle ${name} ${what}.${reason ? ` Motif : ${smsVar(reason, 45)}` : ''}`;
         },
         sample: { hall_id: SAMPLE_ID.reservation, hall_name: 'Salle des fêtes de Ngor', decision: 'REFUSER', reason: 'Photos manquantes.' },
     }),
@@ -1925,8 +1949,9 @@ const CATALOG = {
                 : num(d, 'paid_amount') > 0 ? 'Acompte non remboursé.' : '';
             const link = tableSmsLink(d, ctx);
             if (origin === 'ETABLISSEMENT') return `${SMS_PREFIX}${name} a annulé votre table ${smsTablePeriod(d)}. ${refund ? `${refund} ` : ''}${link}`;
-            // Contre-vérification du lot 11b : 160 caractères pile au pire cas avec « notre équipe a annulé » ; 154 ici (au moins 5 de marge)
-            if (origin === 'EVENT_VILLAGE') return `${SMS_PREFIX}nous avons annulé la table chez ${name} ${smsTablePeriod(d)}. ${refund ? `${refund} ` : ''}${link}`;
+            // Contre-vérification du lot 11b : au moins 5 caractères de marge au pire cas. Lot « Droits admin — A » (I-3) : Event Village
+            // nommé, nom de l'établissement ramené à 13 caractères pour garder cette marge
+            if (origin === 'EVENT_VILLAGE') return `${SMS_PREFIX}Event Village a annulé la table chez ${smsVar(text(d, 'venue_name'), 13)} ${smsTablePeriod(d)}. ${refund ? `${refund} ` : ''}${link}`;
             return `${SMS_PREFIX}table chez ${name} ${smsTablePeriod(d)} annulée. ${refund ? `${refund} ` : ''}${link}`;
         },
         sample: { ...TABLE_SAMPLE_DATA, origin: 'ETABLISSEMENT', refund_amount: 21_000, refund_percent: 100, reason: 'Fermeture exceptionnelle : travaux dans la salle.' },
@@ -1940,7 +1965,7 @@ const CATALOG = {
                 : origin === 'SANS_REPONSE' ? 'annulée faute de réponse dans le délai' : 'annulée';
             return {
                 title: 'Réservation annulée',
-                content: `La réservation chez ${venueName(d)} ${tablePeriod(d)} (${guestsText(d)}) est ${how}. ${num(d, 'refund_amount') > 0 ? `Le client récupère ${money(d, 'refund_amount')}. ` : ''}La table est de nouveau libre sur votre planning.`,
+                content: `La réservation chez ${venueName(d)} ${tablePeriod(d)} (${guestsText(d)}) est ${how}. ${num(d, 'refund_amount') > 0 ? `Le client récupère ${money(d, 'refund_amount')}. ` : ''}La table est de nouveau libre sur votre planning.${origin === 'EVENT_VILLAGE' ? adminReason(d, true) : ''}`,
             };
         },
         sms: (d, ctx) => {
@@ -2064,19 +2089,19 @@ const CATALOG = {
             const decision = text(d, 'decision');
             const reason = optText(d, 'reason');
             const name = venueName(d, true);
-            if (decision === 'VALIDER') return { title: 'Établissement validé', content: `${name} est validé : il est visible et réservable dès l’ouverture du service.` };
-            if (decision === 'REACTIVER') return { title: 'Établissement réactivé', content: `${name} est de nouveau visible et réservable.` };
-            if (decision === 'SUSPENDRE') return { title: 'Établissement suspendu', content: `${name} est suspendu : il n’est plus visible ni réservable.${reason ? ` Motif : ${sentence(reason)}` : ''} Les réservations déjà prises sont maintenues.` };
-            return { title: 'Établissement refusé', content: `${name} n’est pas accepté.${reason ? ` Motif : ${sentence(reason)}` : ''} Corrigez-le puis renvoyez-le en validation depuis sa fiche.` };
+            if (decision === 'VALIDER') return { title: 'Établissement validé', content: `${name} est validé par Event Village : il est visible et réservable dès l’ouverture du service.` };
+            if (decision === 'REACTIVER') return { title: 'Établissement réactivé', content: `${name} est réactivé par l’administration : il est de nouveau visible et réservable.` };
+            if (decision === 'SUSPENDRE') return { title: 'Établissement suspendu', content: `${name} est suspendu par l’administration : il n’est plus visible ni réservable.${reason ? ` Motif : ${sentence(reason)}` : ''} Les réservations déjà prises sont maintenues.` };
+            return { title: 'Établissement refusé', content: `${name} n’est pas accepté par Event Village.${reason ? ` Motif : ${sentence(reason)}` : ''} Corrigez-le puis renvoyez-le en validation depuis sa fiche.` };
         },
         sms: (d) => {
             const decision = text(d, 'decision');
             const reason = optText(d, 'reason');
             const name = smsVar(text(d, 'venue_name'), 25);
-            if (decision === 'VALIDER') return `${SMS_PREFIX}votre établissement ${name} est validé : il est visible et réservable.`;
-            if (decision === 'REACTIVER') return `${SMS_PREFIX}votre établissement ${name} est de nouveau visible et réservable.`;
-            const what = decision === 'SUSPENDRE' ? 'est suspendu' : "n'est pas accepté";
-            return `${SMS_PREFIX}votre établissement ${name} ${what}.${reason ? ` Motif : ${dot(smsVar(reason, 50))}` : ''}`;
+            if (decision === 'VALIDER') return `${SMS_PREFIX}votre établissement ${name} est validé par Event Village : il est visible et réservable.`;
+            if (decision === 'REACTIVER') return `${SMS_PREFIX}votre établissement ${name} est réactivé par l'administration : il est visible et réservable.`;
+            const what = decision === 'SUSPENDRE' ? "est suspendu par l'administration" : "n'est pas accepté par Event Village";
+            return `${SMS_PREFIX}votre établissement ${name} ${what}.${reason ? ` Motif : ${dot(smsVar(reason, 38))}` : ''}`;
         },
         sample: { venue_id: SAMPLE_ID.reservation, venue_name: 'Le Grand Bleu', decision: 'REFUSER', reason: 'Photos manquantes.' },
     }),
@@ -2086,21 +2111,21 @@ const CATALOG = {
         link: (d) => partnerEventPath(d),
         sms: (d, ctx) => {
             const status = text(d, 'status');
-            if (status === 'APPROUVEE') return `${SMS_PREFIX}la mise en avant de ${smsVar(text(d, 'title'), 30)} est acceptée. ${appLink(ctx, '/partner/events')}`;
+            if (status === 'APPROUVEE') return `${SMS_PREFIX}la mise en avant de ${smsVar(text(d, 'title'), 30)} est acceptée par Event Village. ${appLink(ctx, '/partner/events')}`;
             if (status === 'REFUSEE') {
                 const reason = optText(d, 'reason');
                 return reason
-                    ? `${SMS_PREFIX}la mise en avant de ${smsVar(text(d, 'title'), 30)} est refusée. Motif : ${endWithPeriod(smsClause(reason, 40))}`
-                    : `${SMS_PREFIX}la mise en avant de ${smsVar(text(d, 'title'), 30)} est refusée. ${appLink(ctx, '/partner/events')}`;
+                    ? `${SMS_PREFIX}la mise en avant de ${smsVar(text(d, 'title'), 30)} est refusée par Event Village. Motif : ${endWithPeriod(smsClause(reason, 40))}`
+                    : `${SMS_PREFIX}la mise en avant de ${smsVar(text(d, 'title'), 30)} est refusée par Event Village. ${appLink(ctx, '/partner/events')}`;
             }
             throw new TemplateDataError('status', 'n’est pas une décision (acceptée ou refusée)');
         },
         inApp: (d) => {
             const status = text(d, 'status');
-            if (status === 'APPROUVEE') return { title: 'Mise en avant acceptée', content: `La mise en avant de ${q(text(d, 'title'))} est acceptée.` };
+            if (status === 'APPROUVEE') return { title: 'Mise en avant acceptée', content: `La mise en avant de ${q(text(d, 'title'))} est acceptée par Event Village.` };
             if (status === 'REFUSEE') {
                 const reason = optText(d, 'reason');
-                return { title: 'Mise en avant refusée', content: `La demande de mise en avant de ${q(text(d, 'title'))} est refusée.${reason ? ` Motif : ${sentence(reason)}` : ''}` };
+                return { title: 'Mise en avant refusée', content: `La demande de mise en avant de ${q(text(d, 'title'))} est refusée par Event Village.${reason ? ` Motif : ${sentence(reason)}` : ''}` };
             }
             throw new TemplateDataError('status', 'n’est pas une décision (acceptée ou refusée)');
         },
@@ -2328,10 +2353,10 @@ const CATALOG = {
             const name = smsVar(text(d, 'venue_name'), 25);
             const refund = num(d, 'refund_amount') > 0 ? ` ${smsAmount(num(d, 'refund_amount'))} remboursés.` : '';
             if (origin === 'EXPIREE') return `${SMS_PREFIX}paiement non arrivé à temps : commande ${ref} annulée, rien ne vous est pris.`;
-            if (origin === 'REGLEMENTE') return `${SMS_PREFIX}commande ${ref} annulée : produit réglementé, non vendu en ligne.${refund}`;
+            if (origin === 'REGLEMENTE') return `${SMS_PREFIX}commande ${ref} annulée par Event Village : produit réglementé, non vendu en ligne.${refund}`;
             if (origin === 'REFUSEE') return `${SMS_PREFIX}${name} ne peut pas préparer la commande ${ref}.${refund}`;
             if (origin === 'SANS_REPONSE') return `${SMS_PREFIX}${name} n'a pas répondu : commande ${ref} annulée.${refund}`;
-            const by = origin === 'PARTENAIRE' ? ` par ${name}` : origin === 'EVENT_VILLAGE' ? ' par notre équipe' : '';
+            const by = origin === 'PARTENAIRE' ? ` par ${name}` : origin === 'EVENT_VILLAGE' ? ' par Event Village' : '';
             return `${SMS_PREFIX}${endWithPeriod(`commande ${ref} annulée${by}`)}${refund}`;
         },
         sample: { ...ORDER_SAMPLE_DATA, state: 'ANNULEE_PARTENAIRE', origin: 'PARTENAIRE', refund_amount: 1_312_500, reason: 'Rupture de poisson frais ce midi.' },
@@ -2409,14 +2434,17 @@ const CATALOG = {
             if (origin === 'REGLEMENTE') return { title: 'Commande annulée', content: `La commande ${ref} est annulée par Event Village : un de ses produits est réglementé (alcool, tabac) et ne se vend pas en ligne. Le client est remboursé. Ne la préparez pas et ne la remettez pas ; retirez ce produit de la vente en ligne.` };
             const reason = optText(d, 'reason');
             const by = origin === 'EVENT_VILLAGE' ? 'par Event Village' : 'par le client';
-            return { title: 'Commande annulée', content: `La commande ${ref} est annulée ${by}.${reason && origin === 'EVENT_VILLAGE' ? ` Motif : ${sentence(reason)}` : ''} Ne la préparez pas.` };
+            // Lot « Droits admin — A » (Q4) : qui paie le remboursement, et comment le contester
+            const charged = origin === 'EVENT_VILLAGE' && Number(field(d, 'partner_amount')) > 0;
+            const paid = charged ? ` ${money(d, 'partner_amount')} sont repris sur vos ventes. ${CONTEST_SENTENCE}` : '';
+            return { title: 'Commande annulée', content: `La commande ${ref} est annulée ${by}.${reason && origin === 'EVENT_VILLAGE' ? ` Motif : ${sentence(reason)}` : ''} Ne la préparez pas.${paid}` };
         },
         sms: (d) => {
             const origin = text(d, 'origin');
             const ref = orderRef(d);
             if (origin === 'NON_RETIREE') return `${SMS_PREFIX}commande ${ref} non retirée à temps : elle est close.`;
             if (origin === 'SANS_REPONSE') return `${SMS_PREFIX}commande ${ref} annulée faute de réponse. Le client est remboursé.`;
-            if (origin === 'REGLEMENTE') return `${SMS_PREFIX}commande ${ref} annulée : produit réglementé, non vendu en ligne. Client remboursé. Ne la remettez pas.`;
+            if (origin === 'REGLEMENTE') return `${SMS_PREFIX}commande ${ref} annulée par Event Village : produit réglementé, non vendu en ligne. Client remboursé. Ne la remettez pas.`;
             return `${SMS_PREFIX}commande ${ref} annulée ${origin === 'EVENT_VILLAGE' ? 'par Event Village' : 'par le client'}. Ne la préparez pas.`;
         },
         sample: { ...ORDER_SAMPLE_DATA, recipient_role: 'OWNER', origin: 'EVENT_VILLAGE', refund_amount: 1_312_500, reason: 'Le client signale une erreur de commande.' },
@@ -2449,9 +2477,12 @@ const CATALOG = {
         link: () => '/courier/orders',
         inApp: (d) => (optText(d, 'origin') === 'REGLEMENTE'
             ? { title: 'Livraison annulée', content: `La commande ${orderRef(d)} est annulée par Event Village : un de ses produits est réglementé et ne se vend pas en ligne. Ne la livrez pas ; rapportez-la à l’établissement.` }
-            : { title: 'Livraison annulée', content: `La livraison de la commande ${orderRef(d)} est annulée ou confiée à quelqu’un d’autre : ne la livrez pas.` }),
+            : byAdmin(d)
+                ? { title: 'Livraison annulée', content: `La commande ${orderRef(d)} est annulée par Event Village : ne la livrez pas.` }
+                : { title: 'Livraison annulée', content: `La livraison de la commande ${orderRef(d)} est annulée ou confiée à quelqu’un d’autre : ne la livrez pas.` }),
         sms: (d) => (optText(d, 'origin') === 'REGLEMENTE'
-            ? `${SMS_PREFIX}commande ${orderRef(d)} annulée (produit réglementé) : ne la livrez pas, rapportez-la à l'établissement.`
+            ? `${SMS_PREFIX}commande ${orderRef(d)} annulée par Event Village (produit réglementé) : ne la livrez pas, rapportez-la à l'établissement.`
+            : byAdmin(d) ? `${SMS_PREFIX}commande ${orderRef(d)} annulée par Event Village : ne la livrez pas.`
             : `${SMS_PREFIX}livraison de la commande ${orderRef(d)} annulée ou confiée à un autre livreur : ne la livrez pas.`),
         sample: { ...ORDER_SAMPLE_DATA, recipient_role: 'COURIER' },
     }),
@@ -2597,12 +2628,12 @@ const CATALOG = {
                 : 'Aucun remboursement n’est fait.';
             return {
                 title: 'Commande non livrée',
-                content: `Votre commande ${orderRef(d)} n’a pas pu vous être remise : vous étiez absent. ${refund}${reason ? ` Motif : ${sentence(reason)}` : ''}`,
+                content: `Votre commande ${orderRef(d)} n’a pas pu vous être remise : vous étiez absent. Event Village a décidé de la suite. ${refund}${reason ? ` Motif : ${sentence(reason)}` : ''}`,
             };
         },
         sms: (d) => (num(d, 'refund_amount') > 0
-            ? `${SMS_PREFIX}commande ${orderRef(d)} non livrée, client absent. Remboursement de ${smsAmount(num(d, 'refund_amount'))} en cours.`
-            : `${SMS_PREFIX}commande ${orderRef(d)} non livrée, client absent. Aucun remboursement : motif dans l'application.`),
+            ? `${SMS_PREFIX}commande ${orderRef(d)} non livrée, client absent. Décision d'Event Village : remboursement de ${smsAmount(num(d, 'refund_amount'))} en cours.`
+            : `${SMS_PREFIX}commande ${orderRef(d)} non livrée, client absent. Décision d'Event Village : aucun remboursement, motif dans l'application.`),
         sample: { ...ORDER_SAMPLE_DATA, state: 'NON_RETIREE', origin: 'EVENT_VILLAGE', refund_amount: 656_250, decision: 'PART', reason: 'Le client a rappelé après le départ du livreur.' },
     }),
     // Correctifs après contre-vérification : email aussi (T4) quand une somme est reprise sur ses ventes (canaux choisis à
@@ -2622,7 +2653,7 @@ const CATALOG = {
                         : `Le client est remboursé de ${money(d, 'refund_amount')}.`;
             return {
                 title: 'Absence du client : décision',
-                content: `Commande ${orderRef(d)} close après l’absence du client. ${money_}${reason ? ` Motif : ${sentence(reason)}` : ''}`,
+                content: `Commande ${orderRef(d)} close par Event Village après l’absence du client. ${money_}${reason ? ` Motif : ${sentence(reason)}` : ''}${refund && num(d, 'partner_amount') > 0 ? ` ${CONTEST_SENTENCE}` : ''}`,
             };
         },
         sample: { ...ORDER_SAMPLE_DATA, recipient_role: 'OWNER', state: 'NON_RETIREE', origin: 'EVENT_VILLAGE', refund_amount: 656_250, partner_amount: 593_750, payer: 'ETABLISSEMENT', decision: 'PART', reason: 'Le client a rappelé après le départ du livreur (remboursement à la charge de l’établissement).' },
@@ -2724,7 +2755,7 @@ const CATALOG = {
                     ? { title: 'Produit vérifié', content: `${name} est vérifié par Event Village. Vous l’avez marqué « réglementé » : il reste affiché avec son prix, sans vente en ligne, tant que la case est cochée.` }
                     : { title: 'Produit autorisé à la vente', content: `${name} est vérifié par Event Village : il peut être commandé en ligne.` };
             }
-            return { title: 'Produit non vendu en ligne', content: `${name} n’est pas autorisé à la vente en ligne.${reason ? ` Motif : ${sentence(reason)}` : ''} Il reste affiché avec son prix sur votre carte : vos clients l’achètent sur place.` };
+            return { title: 'Produit non vendu en ligne', content: `${name} n’est pas autorisé à la vente en ligne par Event Village.${reason ? ` Motif : ${sentence(reason)}` : ''} Il reste affiché avec son prix sur votre carte : vos clients l’achètent sur place.` };
         },
         sample: { product_id: SAMPLE_ID.reservation, product_name: 'Bissap maison et bière locale en bouteille de 65 cl', decision: 'REFUSE', reason: 'Boisson alcoolisée : vente en ligne interdite.', partner_box: false },
     }),
@@ -2738,10 +2769,10 @@ const CATALOG = {
             const decision = text(d, 'decision');
             if (decision === 'AUTORISE') {
                 return field(d, 'partner_box') === true
-                    ? `${SMS_PREFIX}produit "${name}" vérifié. Marqué réglementé par vous, il reste sans vente en ligne.`
-                    : `${SMS_PREFIX}produit "${name}" vérifié : il se commande en ligne.`;
+                    ? `${SMS_PREFIX}produit "${name}" vérifié par Event Village. Marqué réglementé par vous, il reste sans vente en ligne.`
+                    : `${SMS_PREFIX}produit "${name}" vérifié par Event Village : il se commande en ligne.`;
             }
-            if (decision === 'REFUSE') return `${SMS_PREFIX}produit "${name}" non autorisé à la vente en ligne. Motif dans l'application.`;
+            if (decision === 'REFUSE') return `${SMS_PREFIX}produit "${name}" non autorisé à la vente en ligne par Event Village. Motif dans l'application.`;
             throw new TemplateDataError('decision', 'inconnue (AUTORISE ou REFUSE attendu)');
         },
         sample: { product_id: SAMPLE_ID.reservation, product_name: 'Bissap maison et bière locale en bouteille de 65 cl', decision: 'REFUSE', partner_box: false },
@@ -3130,7 +3161,7 @@ const CATALOG = {
             title: 'Événement clos',
             content: `${q(text(d, 'title'))} est clos par l'équipe Event Village après sa suspension. Il n'est pas annulé : aucun remboursement automatique.`,
         }),
-        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 30)} est clos après sa suspension, sans annulation ni remboursement automatique. ${appLink(ctx, '/tickets')}`,
+        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 25)} est clos par Event Village, sans annulation ni remboursement automatique. ${appLink(ctx, '/tickets')}`,
         sample: { ...SAMPLE_EVENT },
     }),
     // N7 (R3) : propriétaire d'un événement suspendu puis clos, avec le motif de l'admin.
@@ -3168,8 +3199,8 @@ const CATALOG = {
     TRANSFER_REVOKED: define('TRANSFER_REVOKED', {
         label: 'Transfert annulé par un remboursement', channels: ['SMS', 'IN_APP', 'PUSH', 'EMAIL'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', inAppType: 'TICKET_TRANSFER',
         link: () => '/tickets?tab=recus',
-        inApp: (d) => ({ title: 'Transfert annulé', content: `Le billet pour ${q(text(d, 'title'))} a été remboursé à son acheteur : le transfert est annulé.` }),
-        sms: (d) => `${SMS_PREFIX}le billet ${smsVar(text(d, 'title'), 30)} qui vous était transféré a été remboursé à son acheteur. Le transfert est annulé.`,
+        inApp: (d) => ({ title: 'Transfert annulé', content: `Le billet pour ${q(text(d, 'title'))} a été remboursé à son acheteur${byAdmin(d) ? ' par Event Village' : ''} : le transfert est annulé.` }),
+        sms: (d) => `${SMS_PREFIX}le billet ${smsVar(text(d, 'title'), 30)} qui vous était transféré a été remboursé à son acheteur${byAdmin(d) ? ' par Event Village' : ''}. Le transfert est annulé.`,
         sample: { ...SAMPLE_EVENT, transfer_id: SAMPLE_ID.transfer, ticket_id: SAMPLE_ID.ticket },
     }),
     // N10 (R46) : le destinataire refuse le billet ; l'expéditeur le garde.
@@ -3265,26 +3296,30 @@ const CATALOG = {
         label: 'Contrôleur devenu administrateur', channels: ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], audience: 'PARTNER', suspendedPolicy: 'BLOCK', inAppType: 'CONTROLLER',
         night: 'DEFER',
         link: () => '/partner/team',
-        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(personShortName(text(d, 'controller_name')), 18)} ne fait plus partie de votre équipe d'entrée. Invitez une autre personne : ${appLink(ctx, '/partner/team')}`,
+        sms: (d, ctx) => `${SMS_PREFIX}${smsVar(personShortName(text(d, 'controller_name')), 18)} rejoint l'administration et quitte votre équipe d'entrée. Invitez une autre personne : ${appLink(ctx, '/partner/team')}`,
         inApp: (d) => ({
             title: 'Contrôleur retiré de votre équipe',
             content: `${personShortName(text(d, 'controller_name'))} ne fait plus partie de votre équipe : son compte est devenu un compte d'administration Event Village. Invitez une autre personne pour vos entrées.`,
         }),
         sample: { controller_name: 'Aminata Fall' },
     }),
-    // N13 (R15) : propriétaire d'un événement annulé par un admin ; avis public, jamais le motif interne.
+    // N13 (R15) : propriétaire d'un événement annulé par un admin ; avis public et motif écrit pour elle (M7), jamais le motif interne.
     EVENT_CANCELLED_BY_ADMIN: define('EVENT_CANCELLED_BY_ADMIN', {
         label: 'Annulation d’un événement par l’administration', channels: ['IN_APP', 'SMS', 'EMAIL', 'PUSH'], audience: 'PARTNER', suspendedPolicy: 'ALLOW', inAppType: 'EVENT_STATUS',
         link: (d) => partnerEventPath(d, 'cloture'),
         inApp: (d) => {
             const notice = optText(d, 'public_notice');
+            const reason = optText(d, 'reason'); // lot « Droits admin — A » (M7) : motif écrit pour le partenaire
+            const why = reason
+                ? ` Motif : ${sentence(reason)}${notice ? ` Message envoyé aux acheteurs : ${sentence(notice)}` : ''}`
+                : notice ? ` Motif : ${sentence(notice)}` : '';
             return {
                 title: 'Événement annulé par l\'administration',
-                content: `${q(text(d, 'title'))} du ${formatDateTime(iso(d, 'start_at'))} est annulé par l'administration.${notice ? ` Motif : ${sentence(notice)}` : ''} Les remboursements en ligne sont lancés : suivez-les dans l'onglet Clôture.`,
+                content: `${q(text(d, 'title'))} du ${formatDateTime(iso(d, 'start_at'))} est annulé par l'administration.${why} Les remboursements en ligne sont lancés : suivez-les dans l'onglet Clôture.`,
             };
         },
         sms: (d, ctx) => {
-            const notice = optText(d, 'public_notice');
+            const notice = optText(d, 'reason') ?? optText(d, 'public_notice');
             return `${SMS_PREFIX}${smsVar(text(d, 'title'), 25)} annulé par l'administration.${notice ? ` Motif : ${endWithPeriod(smsClause(notice, 35))}` : ''} ${appLink(ctx, '/partner/events')}`;
         },
         sample: { ...SAMPLE_EVENT, public_notice: 'Intempéries annoncées sur Dakar.' },
@@ -3310,9 +3345,9 @@ const CATALOG = {
         link: () => '/controller/scanner',
         inApp: (d) => ({
             title: 'Contrôle annulé',
-            content: `${q(text(d, 'title'))} du ${formatDateTime(iso(d, 'start_at'))} est annulé : votre affectation à l'entrée est retirée.`,
+            content: `${q(text(d, 'title'))} du ${formatDateTime(iso(d, 'start_at'))} est annulé${byAdmin(d) ? ' par Event Village' : ''} : votre affectation à l'entrée est retirée.`,
         }),
-        sms: (d) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 30)} du ${smsDateTime(iso(d, 'start_at'))} est annulé. Votre affectation à l'entrée est retirée.`,
+        sms: (d) => `${SMS_PREFIX}${smsVar(text(d, 'title'), 30)} du ${smsDateTime(iso(d, 'start_at'))} est annulé${byAdmin(d) ? ' par Event Village' : ''}. Votre affectation à l'entrée est retirée.`,
         sample: { ...SAMPLE_EVENT },
     }),
     // N16 (R33) : changement de date ou de lieu ; SMS et email regroupés sur 10 minutes, in-app immédiat.
@@ -3329,16 +3364,16 @@ const CATALOG = {
         link: () => '/controller/scanner',
         sms: (d) => {
             const status = text(d, 'status');
-            if (status === 'SUSPENDU') return `${SMS_PREFIX}${smsVar(text(d, 'title'), 30)} est suspendu : le scan des billets est fermé jusqu'à nouvel avis.`;
-            if (status === 'PUBLIE') return `${SMS_PREFIX}${smsVar(text(d, 'title'), 30)} reprend : votre affectation à l'entrée est maintenue.`;
+            if (status === 'SUSPENDU') return `${SMS_PREFIX}${smsVar(text(d, 'title'), 30)} est suspendu par Event Village : le scan des billets est fermé jusqu'à nouvel avis.`;
+            if (status === 'PUBLIE') return `${SMS_PREFIX}${smsVar(text(d, 'title'), 30)} est remis en ligne par Event Village : votre affectation à l'entrée est maintenue.`;
             throw new TemplateDataError('status', 'inconnu (SUSPENDU ou PUBLIE attendu)');
         },
         inApp: (d) => {
             const status = text(d, 'status');
             if (status === 'SUSPENDU') {
-                return { title: 'Événement suspendu', content: `${q(text(d, 'title'))} est suspendu : le contrôle d'accès est fermé jusqu'à nouvel avis.` };
+                return { title: 'Événement suspendu', content: `${q(text(d, 'title'))} est suspendu par Event Village : le contrôle d'accès est fermé jusqu'à nouvel avis.` };
             }
-            if (status === 'PUBLIE') return { title: 'Événement de nouveau en ligne', content: `${q(text(d, 'title'))} reprend : votre affectation est maintenue.` };
+            if (status === 'PUBLIE') return { title: 'Événement de nouveau en ligne', content: `${q(text(d, 'title'))} est remis en ligne par Event Village : votre affectation est maintenue.` };
             throw new TemplateDataError('status', 'inconnu (SUSPENDU ou PUBLIE attendu)');
         },
         sample: { ...SAMPLE_EVENT, status: 'SUSPENDU' },
@@ -3350,17 +3385,19 @@ const CATALOG = {
         inApp: (d) => {
             const kind = text(d, 'kind');
             const what = `${q(text(d, 'title'))} du ${formatDateTime(iso(d, 'start_at'))}`;
-            if (kind === 'INVITATION') return { title: 'Invitation annulée', content: `Votre invitation pour ${what} est annulée par l'organisateur.` };
-            if (kind === 'FREE') return { title: 'Billet annulé', content: `Votre billet gratuit pour ${what} est annulé par l'organisateur.` };
-            if (kind === 'CASH') return { title: 'Billet annulé', content: `Votre billet pour ${what} est annulé. Le remboursement se fait auprès de l'organisateur.` };
+            const who = byAdmin(d) ? 'Event Village' : 'l\'organisateur';
+            if (kind === 'INVITATION') return { title: 'Invitation annulée', content: `Votre invitation pour ${what} est annulée par ${who}.` };
+            if (kind === 'FREE') return { title: 'Billet annulé', content: `Votre billet gratuit pour ${what} est annulé par ${who}.` };
+            if (kind === 'CASH') return { title: 'Billet annulé', content: `Votre billet pour ${what} est annulé${byAdmin(d) ? ' par Event Village' : ''}. Le remboursement se fait auprès de l'organisateur.` };
             throw new TemplateDataError('kind', 'inconnu (INVITATION, FREE ou CASH attendu)');
         },
         sms: (d) => {
             const kind = text(d, 'kind');
-            const what = `${smsVar(text(d, 'title'), 30)} du ${smsDateTime(iso(d, 'start_at'))}`;
-            if (kind === 'INVITATION') return `${SMS_PREFIX}votre invitation pour ${what} est annulée par l'organisateur.`;
-            if (kind === 'FREE') return `${SMS_PREFIX}votre billet gratuit pour ${what} est annulé par l'organisateur.`;
-            if (kind === 'CASH') return `${SMS_PREFIX}votre billet pour ${what} est annulé. Remboursement par l'organisateur.`;
+            const what = `${smsVar(text(d, 'title'), byAdmin(d) ? 20 : 30)} du ${smsDateTime(iso(d, 'start_at'))}`;
+            const who = byAdmin(d) ? 'Event Village' : 'l\'organisateur';
+            if (kind === 'INVITATION') return `${SMS_PREFIX}votre invitation pour ${what} est annulée par ${who}.`;
+            if (kind === 'FREE') return `${SMS_PREFIX}votre billet gratuit pour ${what} est annulé par ${who}.`;
+            if (kind === 'CASH') return `${SMS_PREFIX}votre billet pour ${what} est annulé${byAdmin(d) ? ' par Event Village' : ''}. Remboursement par l'organisateur.`;
             throw new TemplateDataError('kind', 'inconnu (INVITATION, FREE ou CASH attendu)');
         },
         sample: { ...SAMPLE_EVENT, ticket_id: SAMPLE_ID.ticket, kind: 'INVITATION' },
@@ -3376,17 +3413,17 @@ const CATALOG = {
         link: () => '/aide',
         inApp: (d) => ({
             title: 'Compte suspendu',
-            content: `Votre compte est suspendu. Motif : ${sentence(text(d, 'reason'))} Vos billets payés restent valables. Pour toute question, et avant de vous rendre à un événement, ouvrez la page Aide pour joindre le support.`,
+            content: `Votre compte est suspendu par l'administration. Motif : ${sentence(text(d, 'reason'))} Vos billets payés restent valables. Pour toute question, et avant de vous rendre à un événement, ouvrez la page Aide pour joindre le support.`,
         }),
-        sms: (d, ctx) => `${SMS_PREFIX}votre compte est suspendu. Motif : ${endWithPeriod(smsClause(text(d, 'reason'), 33))} Vos billets payés restent valables. Aide : ${appLink(ctx, '/aide')}`,
+        sms: (d, ctx) => `${SMS_PREFIX}compte suspendu par l'administration. Motif : ${endWithPeriod(smsClause(text(d, 'reason'), 32))} Billets payés valables. Aide : ${appLink(ctx, '/aide')}`,
         sample: { reason: 'Paiements contestés' },
     }),
     // N20 (R59) : réactivation du compte.
     ACCOUNT_REACTIVATED: define('ACCOUNT_REACTIVATED', {
         label: 'Compte réactivé', channels: ['IN_APP', 'SMS', 'EMAIL', 'PUSH'], audience: 'ANY', suspendedPolicy: 'ALLOW', inAppType: 'SECURITY',
         link: () => '/login',
-        inApp: () => ({ title: 'Compte réactivé', content: 'Votre compte est réactivé : vous pouvez de nouveau vous connecter.' }),
-        sms: (_d, ctx) => `${SMS_PREFIX}votre compte est réactivé. Vous pouvez de nouveau vous connecter : ${appLink(ctx, '/login')}`,
+        inApp: () => ({ title: 'Compte réactivé', content: 'Votre compte est réactivé par l\'administration : vous pouvez de nouveau vous connecter.' }),
+        sms: (_d, ctx) => `${SMS_PREFIX}votre compte est réactivé par l'administration. Vous pouvez de nouveau vous connecter : ${appLink(ctx, '/login')}`,
         sample: {},
     }),
     // N21 (R18) : titre, affiche, lieu, date changés ou catégorie ajoutée après validation ; events.read.
@@ -3447,9 +3484,9 @@ const CATALOG = {
         link: ticketPath,
         inApp: (d) => ({
             title: 'Billet annulé',
-            content: `Votre billet ${text(d, 'category')} pour ${q(text(d, 'title'))} du ${formatDateTime(iso(d, 'start_at'))} a été annulé. Le remboursement est versé à l'acheteur d'origine.`,
+            content: `Votre billet ${text(d, 'category')} pour ${q(text(d, 'title'))} du ${formatDateTime(iso(d, 'start_at'))} a été annulé${byAdmin(d) ? ' par Event Village' : ''}. Le remboursement est versé à l'acheteur d'origine.`,
         }),
-        sms: (d) => `${SMS_PREFIX}votre billet ${smsVar(text(d, 'category'), 25)} pour ${smsVar(text(d, 'title'), 30)} a été annulé. Le remboursement est versé à l'acheteur d'origine.`,
+        sms: (d) => `${SMS_PREFIX}votre billet ${smsVar(text(d, 'category'), byAdmin(d) ? 14 : 25)} pour ${smsVar(text(d, 'title'), byAdmin(d) ? 22 : 30)} a été annulé${byAdmin(d) ? ' par Event Village' : ''}. Le remboursement est versé à l'acheteur d'origine.`,
         sample: { ...SAMPLE_EVENT, ticket_id: SAMPLE_ID.ticket, category: 'VIP' },
     }),
     // N2 (9t.10, R95) : publication par l'organisatrice d'un événement validé ; events.read.
@@ -3787,7 +3824,7 @@ const CATALOG = {
     REFERRAL_PROVIDER_VALIDATED: define('REFERRAL_PROVIDER_VALIDATED', {
         label: 'Prestataire invité validé', channels: ['IN_APP', 'PUSH'], audience: 'CLIENT', suspendedPolicy: 'BLOCK', inAppType: 'REFERRAL', night: 'DEFER',
         link: () => '/wallet',
-        inApp: () => ({ title: 'Prestataire invité validé', content: 'Le dossier du prestataire que vous avez invité est validé. Vous gagnez désormais une commission sur ses ventes en ligne.' }),
+        inApp: () => ({ title: 'Prestataire invité validé', content: 'Le dossier du prestataire que vous avez invité est validé par Event Village. Vous gagnez désormais une commission sur ses ventes en ligne.' }),
         sample: {},
     }),
     // D2 : commissions gagnées la veille, regroupées une fois par jour à 9 h (petite étape).
@@ -3840,12 +3877,101 @@ const CATALOG = {
     ACCOUNT_ANONYMIZATION_NOTICE: define('ACCOUNT_ANONYMIZATION_NOTICE', {
         label: 'Compte supprimé par l’équipe (avis avant l’effacement)', channels: ['SMS', 'EMAIL'], audience: 'ANY', suspendedPolicy: 'ALLOW', inAppType: null,
         link: () => '/aide',
-        inApp: () => ({
+        inApp: (d) => ({
             title: 'Votre compte est supprimé',
-            content: 'L\'équipe Event Village supprime votre compte : votre nom, votre numéro et votre adresse vont être effacés. Les paiements passés restent dans les registres comptables, sans votre nom. Pour toute question, ouvrez la page Aide.',
+            content: `L'équipe Event Village supprime votre compte : votre nom, votre numéro et votre adresse vont être effacés.${adminReason(d)} Les paiements passés restent dans les registres comptables, sans votre nom. Pour toute question, ouvrez la page Aide.`,
         }),
-        sms: (_d, ctx) => `${SMS_PREFIX}votre compte est supprimé par l'équipe, vos informations personnelles sont effacées. Une question : ${appLink(ctx, '/aide')}`,
+        sms: (_d, ctx) => `${SMS_PREFIX}votre compte est supprimé par l'administration, vos informations personnelles sont effacées. Aide : ${appLink(ctx, '/aide')}`,
         sample: {},
+    }),
+    // Lot « Droits admin — A » : l'administration a agi chez un partenaire. Chaque avis la nomme et donne son motif ; cloche,
+    // notification et e-mail (l'avis habituel « versé », « refusé »… garde ses SMS). Reçus même fiche suspendue.
+    WITHDRAWAL_DECIDED_BY_ADMIN: define('WITHDRAWAL_DECIDED_BY_ADMIN', {
+        label: 'Décision de l’administration sur un retrait', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'ANY', suspendedPolicy: 'ALLOW', inAppType: 'WITHDRAWAL_DECISION',
+        night: 'DEFER',
+        link: withdrawalPath,
+        inApp: (d) => {
+            const amount = money(d, 'amount');
+            const what: Record<string, string> = {
+                RENVOYE: `L'administration a relancé le versement de votre retrait de ${amount}.`,
+                CONFIRME_PAR_SAMIRPAY: `L'administration a vérifié votre retrait de ${amount} : l'opérateur confirme le versement.`,
+                MARQUE_VERSE: `L'administration a marqué votre retrait de ${amount} comme versé.`,
+                NON_VERSE: `L'administration a constaté que votre retrait de ${amount} n'a pas été versé : le montant est revenu sur votre solde.`,
+            };
+            return {
+                title: 'Décision de l’administration sur votre retrait',
+                content: `${what[text(d, 'decision')] ?? `L'administration a traité votre retrait de ${amount}.`} Motif : ${sentence(text(d, 'reason'))} ${CONTEST_SENTENCE}`,
+            };
+        },
+        sample: { cashout_id: SAMPLE_ID.cashout, decision: 'MARQUE_VERSE', amount: 150_000, reason: 'Reçu de l’opérateur vérifié.', account_kind: 'ORGANISATEUR' },
+    }),
+    TICKET_REFUNDED_BY_ADMIN: define('TICKET_REFUNDED_BY_ADMIN', {
+        label: 'Billet remboursé par l’administration', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'PARTNER', suspendedPolicy: 'ALLOW', inAppType: 'EVENT_STATUS',
+        night: 'DEFER',
+        link: (d) => partnerEventPath(d, 'ventes'),
+        inApp: (d) => {
+            const number = optText(d, 'ticket_number');
+            const ticket = `le billet${number ? ` ${number}` : ''} de ${q(text(d, 'title'))}`;
+            // Billet gratuit : rien à rendre ; vente au guichet : l'organisatrice rend elle-même les espèces
+            const what = num(d, 'amount') <= 0 ? `L'administration a annulé ${ticket}.`
+                : optText(d, 'mode') === 'ORGANISATEUR' ? `L'administration a annulé ${ticket}, vendu au guichet : rendez ${money(d, 'amount')} au client.`
+                    : `L'administration a remboursé ${money(d, 'amount')} pour ${ticket}.`;
+            return {
+                title: num(d, 'amount') > 0 ? 'Billet remboursé par l’administration' : 'Billet annulé par l’administration',
+                content: `${what} Motif : ${sentence(text(d, 'reason'))} ${CONTEST_SENTENCE}`,
+            };
+        },
+        sample: { ...SAMPLE_EVENT, ticket_id: SAMPLE_ID.ticket, ticket_number: 'EV-7K2M9Q', mode: 'ONLINE', amount: 15_000, reason: 'Demande du client : billet acheté deux fois.' },
+    }),
+    PARTICIPANTS_EXPORTED_BY_ADMIN: define('PARTICIPANTS_EXPORTED_BY_ADMIN', {
+        label: 'Participants exportés par l’administration', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'PARTNER', suspendedPolicy: 'ALLOW', inAppType: 'EVENT_STATUS',
+        night: 'DEFER',
+        link: (d) => partnerEventPath(d, 'cloture'),
+        inApp: (d) => {
+            const n = count(d, 'row_count');
+            const why = text(d, 'purpose') === 'SAFETY_AND_RECEPTION'
+                ? 'sécurité et accueil des participants' : 'prévenir les participants d’un changement urgent';
+            return {
+                title: 'Participants exportés par l’administration',
+                content: `L'administration a exporté la liste des participants de ${q(text(d, 'title'))} avec leurs téléphones et leurs e-mails (${n > 1 ? `${n} billets` : `${n} billet`}). Motif : ${why}. Pour en parler, ouvrez la page Aide et joignez le support.`,
+            };
+        },
+        sample: { ...SAMPLE_EVENT, purpose: 'URGENT_EVENT_INFO', row_count: 240 },
+    }),
+    REVIEW_HIDDEN_BY_ADMIN: define('REVIEW_HIDDEN_BY_ADMIN', {
+        label: 'Avis ou réponse masqué par l’administration', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'PARTNER', suspendedPolicy: 'ALLOW', inAppType: 'REVIEW_REPLY',
+        night: 'DEFER',
+        link: () => '/partner/avis',
+        inApp: (d) => {
+            const reply = text(d, 'kind') === 'REPONSE';
+            return {
+                title: reply ? 'Votre réponse est masquée' : 'Un avis est masqué',
+                content: `L'administration a masqué ${reply ? 'votre réponse à un avis' : 'un avis publié sur votre page'}. Motif : ${sentence(text(d, 'reason'))} ${CONTEST_SENTENCE}`,
+            };
+        },
+        sample: { kind: 'REPONSE', reason: 'Numéro de téléphone d’un client dans la réponse.' },
+    }),
+    // Contre-vérification (mineur 4) : campagne d'un partenaire arrêtée par un super-administrateur
+    CAMPAIGN_SUSPENDED_BY_ADMIN: define('CAMPAIGN_SUSPENDED_BY_ADMIN', {
+        label: 'Campagne suspendue par l’administration', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'PARTNER', suspendedPolicy: 'ALLOW', inAppType: 'SYSTEM',
+        night: 'DEFER',
+        link: () => '/partner/campagnes',
+        inApp: (d) => ({
+            title: 'Campagne suspendue par l’administration',
+            content: `L'administration a suspendu votre campagne ${q(text(d, 'campaign_title'))} : les messages qui restaient à envoyer ne partiront pas. Motif : ${sentence(text(d, 'reason'))} ${CONTEST_SENTENCE}`,
+        }),
+        sample: { campaign_id: SAMPLE_ID.promotion, campaign_title: 'Les soirées de décembre', reason: 'Message contraire aux règles de communication.' },
+    }),
+    // C2 (décision du 23/12) : écart de caisse validé par un super-administrateur, à la place du partenaire suspendu
+    SHIFT_DISCREPANCY_VALIDATED_BY_ADMIN: define('SHIFT_DISCREPANCY_VALIDATED_BY_ADMIN', {
+        label: 'Écart de caisse validé par l’administration', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'PARTNER', suspendedPolicy: 'ALLOW', inAppType: 'EVENT_STATUS',
+        night: 'DEFER',
+        link: (d) => partnerEventPath(d, 'caisse'),
+        inApp: (d) => ({
+            title: 'Écart de caisse validé par l’administration',
+            content: `Votre compte organisateur est suspendu : l'administration a validé à votre place l'écart de la caisse de ${personShortName(text(d, 'controller_name'))} pour ${q(text(d, 'title'))}. ${cashGapText(num(d, 'difference'), formatFcfa)} Motif : ${sentence(text(d, 'reason'))} ${CONTEST_SENTENCE}`,
+        }),
+        sample: { ...SAMPLE_EVENT, shift_id: SAMPLE_ID.shift, controller_name: 'Fatou Sow', difference: -2_500, reason: 'Justification du contrôleur vérifiée avec le lieu.' },
     }),
     OTP_LOGIN: defineSync('OTP_LOGIN', 'Code de connexion'),
     OTP_REGISTER: defineSync('OTP_REGISTER', 'Code d’inscription'),

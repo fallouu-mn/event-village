@@ -379,7 +379,7 @@ describe('D. P1 — remboursement à la charge d’Event Village', () => {
     test('les ventes de l’établissement ne baissent pas ; la part d’Event Village est montrée', async () => {
         const before = await partnerStats(A);
         const cancel = await reply(await adminCancelPost(req(`/api/admin/orders/${ids.a3}/cancel`, adminNone.accessToken, 'POST',
-            { reason: 'Retard du réseau de paiement, geste commercial', partnerFault: false }), { params: Promise.resolve({ id: ids.a3 }) }));
+            { reason: 'Retard du réseau de paiement, geste commercial', partnerFault: false, payer: 'EVENT_VILLAGE' }), { params: Promise.resolve({ id: ids.a3 }) }));
         assert.equal(cancel.status, 200, cancel.text);
         const { data: refund } = await service.from('refunds').select('amount, facial_part, payments!inner(order_id)').eq('payments.order_id', ids.a3).single();
         assert.equal(n(refund!.facial_part), 0, 'rien repris sur l’établissement');

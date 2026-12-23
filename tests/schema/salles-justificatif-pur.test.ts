@@ -225,10 +225,12 @@ describe('G. Gardes sur le code', () => {
         assert.ok(!code('components/tickets/TicketCard.tsx').includes('Fosse générale'), 'catégorie par défaut retirée');
     });
 
-    test('route du justificatif : session, client ou administrateur, lecture seule, sans indice', () => {
+    test('route du justificatif : session, client seul (C6), lecture seule, sans indice', () => {
         const route = code('app/api/halls/reservations/[id]/pdf/route.ts');
         assert.match(route, /requireActiveSession\(req/);
-        assert.match(route, /hallVoucherSource\(session\.user\.id, serverIsAdmin\(session\.user\), id\)/);
+        // Lot « Droits admin — A » (C6, modification signalée au rapport) : serverIsAdmin(…) → false, la route est au client seul
+        assert.match(route, /hallVoucherSource\(session\.user\.id, false, id\)/);
+        assert.doesNotMatch(route, /serverIsAdmin/, 'aucun passage d’administrateur par la route du client');
         assert.match(route, /notFound\('Réservation introuvable\.'/);
         const q = code('lib/halls/queries.ts');
         const fn = q.slice(q.indexOf('export async function hallVoucherSource'), q.indexOf('export async function clientReservation('));

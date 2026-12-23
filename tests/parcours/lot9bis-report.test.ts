@@ -24,7 +24,7 @@ import { randomSenegalPhone } from './helpers';
 import { fakePay, newBuyer, service, setFakeMode, type Buyer, type SaleEvent } from './paiement-helpers';
 import { buyConfirmed, cashoutsByKey, confirmCashouts, jsonRequest, newPartner, type TestPartner } from './finance-helpers';
 import { advanceEventTo, createDraftEvent } from './cycle-helpers';
-import { addMinutes, dispatchAt, markPhoneVerified, outboxRows, smsMark, smsTo } from './notif-helpers';
+import { addMinutes, dispatchAt, markPhoneVerified, newAdmin, outboxRows, smsMark, smsTo } from './notif-helpers';
 import { invoke, routeHandler, show } from './pilotage-helpers';
 import { issueFreeTicket } from './terrain-helpers';
 import type { RouteResult } from './acces-helpers';
@@ -322,6 +322,18 @@ describe('R32 — report de plus de 24 h : remboursement total depuis Mes billet
         assert.equal(await transferStatus(pendingTransferId), 'CANCELLED', 'transfert annulé dans la même fonction (R61)');
         const notices = await outboxRows({ type: 'TRANSFER_REVOKED', phone: pendingTo });
         assert.deepEqual(notices.map((r) => r.channel), ['SMS'], `avis au destinataire sans compte : ${JSON.stringify(notices.map((r) => [r.channel, r.status]))}`);
+        await settle(res);
+    });
+
+    // Lot « Droits admin — A », contre-vérification (mineur 1, ajout signalé) : le motif fixe de la route n'est pas une raison d'administration
+    test('porteur qui est aussi administrateur (refunds.manage) : remboursé comme un client, 200', async () => {
+        const ev = await publishedEvent(partner, 'report-admin');
+        const both = await newAdmin('report-porteur', ['refunds.manage']);
+        const ticket = await boughtTicket(both, ev);
+        await assertClosed(both, ticket.id, 'administrateur porteur, avant tout report');
+        await postpone(partner, ev.eventId, 48);
+        const res = await clientRefund(both, ticket.id);
+        assert.equal(res.status, 200, show(res));
         await settle(res);
     });
 

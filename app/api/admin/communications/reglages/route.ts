@@ -47,10 +47,11 @@ export async function PATCH(req: NextRequest) {
     const auth = await verifyAdminAuth(req, { requiredPermission: 'communications.manage' });
     if (!auth.authorized) return auth.errorResponse!;
     try {
-        const body = await readCampaignBody(req, PutSchema);
+        // Rôle vérifié avant de lire la demande (lot « Droits admin — A », inventaire des écritures)
         if (!auth.user!.roles.includes('SUPERADMIN')) {
             return NextResponse.json({ error: 'Seul un super-administrateur règle les campagnes.', code: 'FORBIDDEN' }, { status: 403, headers: NO_STORE });
         }
+        const body = await readCampaignBody(req, PutSchema);
         const identity = await requireAdminIdentity(req, auth.user!.id);
         if (!identity.ok) return identity.response;
         const result = await campaignRpc('campaign_settings_set', {

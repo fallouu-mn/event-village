@@ -160,11 +160,15 @@ describe('R71 — PATCH /api/admin/users : promouvoir, rétrograder, suspendre u
         assert.equal(await statusOf(target.userId), 'ACTIF', 'compte toujours ACTIF');
     });
 
-    test('témoin (vert dès l’écriture) : ADMIN users.write donne le rôle CONTROLEUR à un client → 200', async () => {
+    // Lot « Droits admin — A » (C4) : ancien attendu, 200 et rôle CONTROLEUR donné
+    test('ADMIN users.write ne donne plus le rôle CONTROLEUR ni PARTENAIRE → 409, rôles inchangés', async () => {
         const target: Buyer = await newBuyer('r71-controleur');
-        const res = await patchUser(writer.accessToken, { userId: target.userId, roles: ['CLIENT', 'CONTROLEUR'] });
-        assert.equal(res.status, 200, `rôle CONTROLEUR par un ADMIN users.write : ${show(res)}`);
-        assert.deepEqual(await rolesOf(target.userId), ['CLIENT', 'CONTROLEUR']);
+        const before = await rolesOf(target.userId);
+        for (const [role, code] of [['CONTROLEUR', 'CONTROLLER_ROLE_FOLLOWS_INVITATION'], ['PARTENAIRE', 'PARTNER_ROLE_FOLLOWS_SHEET']] as const) {
+            const res = await patchUser(writer.accessToken, { userId: target.userId, roles: ['CLIENT', role] });
+            assert.deepEqual([res.status, res.body.code], [409, code], `rôle ${role} par un ADMIN users.write : ${show(res)}`);
+            assert.deepEqual(await rolesOf(target.userId), before, `${role} : rôles inchangés`);
+        }
     });
 
     // Finition 3d (point 3 ; modification signalée au rapport) : promotion et rétrogradation par « Changer le rôle » (mot de

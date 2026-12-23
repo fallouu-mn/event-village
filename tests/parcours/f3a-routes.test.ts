@@ -1,6 +1,7 @@
 /**
  * Finition 3a (argent de l'administration), points 2 à 4 — routes de la page Finance et de l'accueil :
- *  - GET /api/admin/finance/summary : payments.read ; période unique (Dakar) ; le filtre de statut ne change jamais les
+ *  - lot « Droits admin — A » (Q10) : finances globales (synthèse, paiements, créances, dû) au SUPERADMIN seul ;
+ *  - GET /api/admin/finance/summary : période unique (Dakar) ; le filtre de statut ne change jamais les
  *    chiffres du haut ; « Retirable par Event Village » au SUPERADMIN seulement, solde SamirPay lu par le serveur avec un
  *    cache de 5 minutes et l'heure de lecture ; solde illisible : aucun chiffre ; jamais négatif ;
  *  - bout en bout par le vrai moteur : achat de 2 billets, remboursement d'un billet, versement confirmé avec frais réels,
@@ -94,33 +95,37 @@ function block(body: Row, ...keys: string[]): Row {
 // ── Synthèse ───────────────────────────────────────────────────────────────
 
 describe('GET /api/admin/finance/summary — droits, période, chiffres du haut', () => {
-    test('ADMIN avec payments.read : synthèse du mois, sans « Retirable » ni lecture du solde SamirPay', async () => {
+    // Lot « Droits admin — A » (Q10) : ancien attendu, synthèse servie à un ADMIN payments.read
+    test('finances globales : ADMIN payments.read refusé (SUPERADMIN seul), solde SamirPay jamais lu pour lui ; SUPERADMIN : synthèse du mois', async () => {
         const before = soldeCalls();
-        const body = await ok(SUMMARY, '/api/admin/finance/summary', reader.accessToken);
+        for (const [route, path] of [[SUMMARY, 'summary'], [PAYMENTS, 'payments'], [DEBTS, 'debts'], [OWED, 'owed?kind=PARRAINAGE']] as const) {
+            const denied = await call(route, `/api/admin/finance/${path}`, reader.accessToken);
+            assert.equal(denied.status, 403, `${path} : ${JSON.stringify(denied.body)}`);
+            assert.deepEqual(Object.keys(denied.body).filter((k) => ['summary', 'items', 'withdrawable'].includes(k)), [], 'aucune donnée dans le refus');
+        }
+        assert.equal(soldeCalls(), before, 'solde SamirPay lu pour un ADMIN');
+        const body = await ok(SUMMARY, '/api/admin/finance/summary', superadmin.accessToken);
         assert.equal(block(body, 'period').key, 'month', 'période par défaut : ce mois-ci');
         for (const k of ['earned', 'owed_partners', 'owed_referrers', 'debts', 'refunds_to_pay', 'reserve']) block(body, 'summary', k);
-        assert.deepEqual(body.withdrawable, { visible: false }, 'retirable montré à un ADMIN');
-        assert.equal(soldeCalls(), before, 'solde SamirPay lu pour un ADMIN');
     });
 
-    test('sans payments.read : 403, permission nommée', async () => {
+    test('sans payments.read : 403 aussi', async () => {
         const r = await call(SUMMARY, '/api/admin/finance/summary', refunder.accessToken);
         assert.equal(r.status, 403, JSON.stringify(r.body));
-        assert.deepEqual([r.body.code, r.body.permission], ['PERMISSION_MISSING', 'payments.read']);
     });
 
     test('période refusée en français (400), dates libres admises', async () => {
-        const bad = await call(SUMMARY, '/api/admin/finance/summary?period=semaine', reader.accessToken);
+        const bad = await call(SUMMARY, '/api/admin/finance/summary?period=semaine', superadmin.accessToken);
         assert.deepEqual([bad.status, bad.body.code], [400, 'INVALID_PERIOD'], JSON.stringify(bad.body));
-        const inv = await call(SUMMARY, '/api/admin/finance/summary?period=custom&from=2026-11-12&to=2026-11-03', reader.accessToken);
+        const inv = await call(SUMMARY, '/api/admin/finance/summary?period=custom&from=2026-11-12&to=2026-11-03', superadmin.accessToken);
         assert.equal(inv.status, 400, JSON.stringify(inv.body));
-        const custom = await ok(SUMMARY, '/api/admin/finance/summary?period=custom&from=2026-01-01&to=2026-01-31', reader.accessToken);
+        const custom = await ok(SUMMARY, '/api/admin/finance/summary?period=custom&from=2026-01-01&to=2026-01-31', superadmin.accessToken);
         assert.deepEqual([block(custom, 'period').from, block(custom, 'period').to], ['2026-01-01T00:00:00.000Z', '2026-02-01T00:00:00.000Z']);
     });
 
     test('le filtre de statut ne change jamais les chiffres du haut', async () => {
-        const plain = await ok(SUMMARY, '/api/admin/finance/summary?period=30d', reader.accessToken);
-        const filtered = await ok(SUMMARY, '/api/admin/finance/summary?period=30d&status=REFUNDED', reader.accessToken);
+        const plain = await ok(SUMMARY, '/api/admin/finance/summary?period=30d', superadmin.accessToken);
+        const filtered = await ok(SUMMARY, '/api/admin/finance/summary?period=30d&status=REFUNDED', superadmin.accessToken);
         assert.deepEqual(block(filtered, 'summary', 'earned'), block(plain, 'summary', 'earned'), 'gagné changé par le filtre de statut');
     });
 });
@@ -204,14 +209,14 @@ describe('bout en bout par le vrai moteur : les chiffres bougent exactement', ()
         }, async () => {
             const partner: TestPartner = await newPartner('f3a-moteur');
             const ev = await createPartnerEvent(partner.partnerId, 'f3a moteur', [{ name: 'Standard', price: 10_000, total: 10 }]);
-            const s0 = block(await ok(SUMMARY, '/api/admin/finance/summary?period=today', reader.accessToken), 'summary');
+            const s0 = block(await ok(SUMMARY, '/api/admin/finance/summary?period=today', superadmin.accessToken), 'summary');
 
             const sale = await buyConfirmed(await newBuyer('f3a-moteur'), ev, [['Standard', 2]]);
             const ticketId = String(sale.tickets[0].id);
             const { data: refund, error: rErr } = await service.rpc('ticket_refund_request', { p_ticket_id: ticketId, p_actor: partner.userId, p_reason: 'Essai de la finition 3a' });
             assert.equal(rErr, null, `ticket_refund_request : ${rErr?.message}`);
             assert.equal((refund as Row).mode, 'CASHOUT', JSON.stringify(refund));
-            const mid = block(await ok(SUMMARY, '/api/admin/finance/summary?period=today', reader.accessToken), 'summary');
+            const mid = block(await ok(SUMMARY, '/api/admin/finance/summary?period=today', superadmin.accessToken), 'summary');
             assert.equal(cents(block(mid, 'refunds_to_pay').total) - cents(block(s0, 'refunds_to_pay').total), 1_050_000, 'remboursement à verser : 10 500');
 
             fakePay().cashoutFeeRate = 1.5;
@@ -232,7 +237,7 @@ describe('bout en bout par le vrai moteur : les chiffres bougent exactement', ()
             const realFees = (fees ?? []).reduce((t, r) => t + cents(r.samirpay_fees), 0);
             assert.ok(realFees > 0, `frais réels enregistrés : ${JSON.stringify(fees)}`);
 
-            const s1 = block(await ok(SUMMARY, '/api/admin/finance/summary?period=today', reader.accessToken), 'summary');
+            const s1 = block(await ok(SUMMARY, '/api/admin/finance/summary?period=today', superadmin.accessToken), 'summary');
             const d = (b: string, k: string): number => cents(block(s1, b)[k]) - cents(block(s0, b)[k]);
             // Net 685 (frais 1 000 − agrégateur 315) − part annulée 342,50 (500 − 157,50) + frais de retrait 50 − frais réels
             assert.equal(d('earned', 'service_net'), 34_250, 'frais de service nets : 685 − 342,50');
@@ -251,36 +256,38 @@ describe('bout en bout par le vrai moteur : les chiffres bougent exactement', ()
 
 describe('détail : paiements paginés, créances, remboursements à verser, dû par compte', () => {
     test('paiements : 20 par page, statuts encaissés seulement, filtre REFUNDED, refus en français', async () => {
-        const all = await ok(PAYMENTS, '/api/admin/finance/payments?period=30d', reader.accessToken);
+        const all = await ok(PAYMENTS, '/api/admin/finance/payments?period=30d', superadmin.accessToken);
         assert.equal(all.pageSize, 20);
         assert.ok((all.items as Row[]).length <= 20, 'plus de 20 lignes');
         assert.ok((all.items as Row[]).every((r) => ['SUCCESS', 'PARTIAL', 'REFUNDED', 'REFUND_PENDING'].includes(String(r.status))), 'statut non encaissé dans la liste');
-        const refunded = await ok(PAYMENTS, '/api/admin/finance/payments?period=30d&status=REFUNDED', reader.accessToken);
+        const refunded = await ok(PAYMENTS, '/api/admin/finance/payments?period=30d&status=REFUNDED', superadmin.accessToken);
         assert.ok((refunded.items as Row[]).every((r) => r.status === 'REFUNDED'), 'filtre REFUNDED');
-        const far = await ok(PAYMENTS, `/api/admin/finance/payments?period=30d&page=${Number(all.pages) + 1}`, reader.accessToken);
+        const far = await ok(PAYMENTS, `/api/admin/finance/payments?period=30d&page=${Number(all.pages) + 1}`, superadmin.accessToken);
         assert.deepEqual(far.items, [], 'page au-delà de la dernière');
-        assert.equal((await call(PAYMENTS, '/api/admin/finance/payments?status=PENDING', reader.accessToken)).status, 400);
-        assert.equal((await call(PAYMENTS, '/api/admin/finance/payments?page=0', reader.accessToken)).status, 400);
+        assert.equal((await call(PAYMENTS, '/api/admin/finance/payments?status=PENDING', superadmin.accessToken)).status, 400);
+        assert.equal((await call(PAYMENTS, '/api/admin/finance/payments?page=0', superadmin.accessToken)).status, 400);
         assert.equal((await call(PAYMENTS, '/api/admin/finance/payments', refunder.accessToken)).status, 403);
     });
 
-    test('créances, dû par compte : payments.read ; mots, jamais de code', async () => {
-        const debts = await ok(DEBTS, '/api/admin/finance/debts', reader.accessToken);
+    test('créances, dû par compte : SUPERADMIN seul ; mots, jamais de code', async () => {
+        const debts = await ok(DEBTS, '/api/admin/finance/debts', superadmin.accessToken);
         for (const r of debts.items as Row[]) {
             assert.doesNotMatch(`${String(r.reason)} ${String(r.whoKind)}`, /[A-Z]{3,}_[A-Z]/, `code technique : ${JSON.stringify(r)}`);
         }
-        const owed = await ok(OWED, '/api/admin/finance/owed?kind=PARRAINAGE', reader.accessToken);
+        const owed = await ok(OWED, '/api/admin/finance/owed?kind=PARRAINAGE', superadmin.accessToken);
         assert.equal(owed.kind, 'PARRAINAGE');
-        assert.equal((await call(OWED, '/api/admin/finance/owed?kind=CLIENT', reader.accessToken)).status, 400);
+        assert.equal((await call(OWED, '/api/admin/finance/owed?kind=CLIENT', superadmin.accessToken)).status, 400);
         assert.equal((await call(DEBTS, '/api/admin/finance/debts', refunder.accessToken)).status, 403);
     });
 
-    test('remboursements à verser : refunds.manage ou payments.read ; numéro masqué', async () => {
+    test('remboursements à verser : refunds.manage ; numéro masqué', async () => {
         const body = await ok(REFUNDS, '/api/admin/finance/refunds-to-pay', refunder.accessToken);
         assert.doesNotMatch(JSON.stringify(body), /\b7[05678][0-9]{7}\b/, 'numéro complet dans la réponse');
-        await ok(REFUNDS, '/api/admin/finance/refunds-to-pay', reader.accessToken);
-        const denied = await call(REFUNDS, '/api/admin/finance/refunds-to-pay', nobody.accessToken);
-        assert.equal(denied.status, 403, JSON.stringify(denied.body));
+        // Lot « Droits admin — A » (Q10) : payments.read seul ne donne plus la liste
+        for (const who of [reader, nobody]) {
+            const denied = await call(REFUNDS, '/api/admin/finance/refunds-to-pay', who.accessToken);
+            assert.equal(denied.status, 403, JSON.stringify(denied.body));
+        }
     });
 
     test('accueil, « Argent qui attend » : chaque ligne selon sa permission', async () => {
@@ -288,7 +295,7 @@ describe('détail : paiements paginés, créances, remboursements à verser, dû
         const asRefunder = lines(await ok(WAITING, '/api/admin/finance/waiting', refunder.accessToken));
         assert.deepEqual([block(asRefunder, 'toResume').visible, block(asRefunder, 'refundsToPay').visible, block(asRefunder, 'debts').visible], [true, true, false]);
         const asReader = lines(await ok(WAITING, '/api/admin/finance/waiting', reader.accessToken));
-        assert.deepEqual([block(asReader, 'toResume').visible, block(asReader, 'refundsToPay').visible, block(asReader, 'debts').visible], [false, true, true]);
+        assert.deepEqual([block(asReader, 'toResume').visible, block(asReader, 'refundsToPay').visible, block(asReader, 'debts').visible], [false, false, false]); // Q10 : ancien attendu [false, true, true]
         const asNobody = lines(await ok(WAITING, '/api/admin/finance/waiting', nobody.accessToken));
         assert.deepEqual([block(asNobody, 'toResume').visible, block(asNobody, 'refundsToPay').visible, block(asNobody, 'debts').visible], [false, false, false]);
         const asSuper = lines(await ok(WAITING, '/api/admin/finance/waiting', superadmin.accessToken));
@@ -302,7 +309,10 @@ describe('détail : paiements paginés, créances, remboursements à verser, dû
 
 describe('accueil : un seul « revenu », le même que « Gagné par Event Village »', () => {
     test('/api/admin/metrics : gagné du mois = finance_admin_earned du mois en cours (Dakar)', async () => {
-        const body = await ok(METRICS, '/api/admin/metrics', reader.accessToken);
+        // Lot « Droits admin — A » (Q10) : les montants de la plateforme au SUPERADMIN seul (ancien attendu : statistics.read)
+        const masked = block(await ok(METRICS, '/api/admin/metrics', reader.accessToken), 'kpis');
+        assert.deepEqual([masked.earnedMonth, masked.encashedMonth], [null, null], 'montants rendus à un ADMIN');
+        const body = await ok(METRICS, '/api/admin/metrics', superadmin.accessToken);
         const kpis = block(body, 'kpis');
         const month = block(kpis, 'month');
         const { data, error } = await service.rpc('finance_admin_earned', { p_from: month.from, p_to: month.to });

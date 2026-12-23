@@ -436,6 +436,10 @@ describe('0.3 — « Constater non versé » (lot 9 ter, 9t.3)', () => {
         assert.equal(rejected.filter((x) => x.channel === 'SMS').length, 1, `un SMS WITHDRAWAL_REJECTED : ${JSON.stringify(rejected.map((x) => x.idempotency_key))}`);
         assert.ok(Object.values(perRecipientChannel(rejected)).every((n) => n === 1), 'une ligne par canal');
         assert.equal((await toResume(s1)).some((i) => i.id === w.cashoutId), false, 'retrait ECHOUE hors de la liste');
+        // Lot « Droits admin — A » (Q2, C3) : la partenaire apprend que l'administration a décidé, et pourquoi
+        const decided = (await outboxRows({ type: 'WITHDRAWAL_DECIDED_BY_ADMIN', userId: w.partner.userId })).filter((x) => x.template_data.cashout_id === w.cashoutId);
+        assert.deepEqual(decided.map((x) => x.channel).sort(), ['EMAIL', 'IN_APP', 'PUSH'], `avis de décision : ${JSON.stringify(decided.map((x) => x.idempotency_key))}`);
+        assert.ok(decided.every((x) => x.template_data.reason === REASON), 'motif de l’administration dans l’avis');
     });
 
     test('refus métier : INCERTAIN avec identifiant → 409 PROVIDER_ID_KNOWN ; A_ENVOYER, ECHOUE, CONFIRME → 409 NOT_UNCERTAIN ; identifiant inconnu → 404 ; aucun effet', async () => {

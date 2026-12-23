@@ -16,6 +16,7 @@ import { StatusBanner } from '@/components/ui/StatusBanner';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError, errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { useServerData } from '@/components/partner/useServerData';
+import { useSupervision } from '@/components/partner/useSupervision';
 import { formatDateTime, formatFcfa, formatInteger } from '@/lib/format';
 import { toSenegaleseE164 } from '@/lib/validations/auth';
 import { INVALID_SN_PHONE_MESSAGE } from '@/lib/validations/phone-message';
@@ -493,6 +494,7 @@ function InvitationHistory({
         }
     };
 
+    const supervision = useSupervision();
     const columns: DataColumn<InvitationRow>[] = [
         { key: 'category', header: 'Catégorie', hideOnCard: true, render: (row) => <span className="font-semibold">{row.category}</span> },
         { key: 'phone', header: 'Numéro', render: (row) => <span className="tabular-nums">{row.phone_masked ?? 'Numéro masqué'}</span> },
@@ -500,11 +502,11 @@ function InvitationHistory({
         { key: 'date', header: 'Envoi', render: (row) => <time dateTime={row.created_at}>{formatDateTime(row.created_at)}</time> },
         { key: 'channel', header: 'Origine et prix', render: (row) => `${row.channel} · ${formatFcfa(row.price)}` },
         { key: 'status', header: 'Statut', render: (row) => <Badge variant={STATUS_VARIANT[row.status_label] ?? 'neutral'}>{row.status_label}</Badge> },
-        {
+        ...(supervision ? [] : [{
             key: 'action',
             header: 'Action',
-            align: 'right',
-            render: (row) => (row.can_cancel ? (
+            align: 'right' as const,
+            render: (row: InvitationRow) => (row.can_cancel ? (
                 <span className="flex flex-wrap justify-end gap-1">
                     <Button
                         variant="ghost"
@@ -527,7 +529,7 @@ function InvitationHistory({
                     </Button>
                 </span>
             ) : <span className="text-muted-foreground">Aucune</span>),
-        },
+        }]),
     ];
 
     let content: React.ReactNode;
@@ -612,6 +614,7 @@ function InvitationHistory({
  */
 export function InvitationsTab({ eventId, eventStatus, signal }: { eventId: string; eventStatus: string; signal: number }) {
     const sales = useServerData<PilotageSales>(`/api/partner/events/${eventId}/pilotage/sales`, signal);
+    const supervision = useSupervision();
     const [page, setPage] = useState(1);
     const [historyTick, setHistoryTick] = useState(0);
 
@@ -622,7 +625,9 @@ export function InvitationsTab({ eventId, eventStatus, signal }: { eventId: stri
     };
 
     let form: React.ReactNode;
-    if (!SENDABLE_STATUSES.has(eventStatus)) {
+    if (supervision) {
+        form = null; // Lot « Droits admin — A » (M1) : l'administration lit l'historique, elle n'invite pas
+    } else if (!SENDABLE_STATUSES.has(eventStatus)) {
         form = (
             <StatusBanner tone="info" title="Envoi d’invitations indisponible">
                 Les invitations ne peuvent être envoyées que pour un événement validé ou publié.

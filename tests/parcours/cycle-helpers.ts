@@ -17,6 +17,7 @@
  */
 import '../helpers/env';
 import assert from 'node:assert/strict';
+import { finishBySystem, PARTNER_REASON, REACTIVATION_REASON } from '../helpers/droits-admin';
 import { randomUUID } from 'node:crypto';
 import type { PostgrestError } from '@supabase/supabase-js';
 import sharp from 'sharp';
@@ -219,9 +220,11 @@ export interface CancelInput {
     publicNotice: string;
     internalReason: string;
     confirmTitle: string;
+    /** Lot « Droits admin — A » (M7) : motif destiné au partenaire, exigé quand l'administration annule. */
+    partnerReason?: string;
 }
 
-/** event_cancel(p) : `{ event_id, actor_id, public_notice, internal_reason, confirm_title }`. */
+/** event_cancel(p) : `{ event_id, actor_id, public_notice, internal_reason, confirm_title, partner_reason? }`. */
 export async function rpcCancel(eventId: string, actorId: string, input: CancelInput): Promise<RpcCall> {
     const { data, error } = await service.rpc('event_cancel', {
         p: {
@@ -230,6 +233,7 @@ export async function rpcCancel(eventId: string, actorId: string, input: CancelI
             public_notice: input.publicNotice,
             internal_reason: input.internalReason,
             confirm_title: input.confirmTitle,
+            ...(input.partnerReason !== undefined ? { partner_reason: input.partnerReason } : {}),
         },
     });
     return { data: (data ?? null) as RpcBody | null, error };
@@ -279,10 +283,8 @@ export type CancellableStatus = 'VALIDE' | 'PUBLIE' | 'SUSPENDU';
 export interface AdvanceOptions {
     /** Acteur partenaire (soumission, publication, annulation) : défaut, le compte du partenaire propriétaire lu en base. */
     partnerUserId?: string;
-    /** Acteur admin (validation, suspension, réactivation, fin, annulation par l'admin) : défaut, le SUPERADMIN du seed. */
+    /** Acteur admin (validation, suspension, réactivation, annulation par l'admin) : défaut, le SUPERADMIN du seed. */
     adminId?: string;
-    /** Auteur de la publication VALIDE → PUBLIE (défaut : PARTENAIRE). */
-    publishedBy?: 'PARTENAIRE' | 'ADMIN';
     /** Motif de la suspension PUBLIE → SUSPENDU (au moins 3 caractères). */
     suspendReason?: string;
     /** Cible ANNULE : statut d'où l'on annule (défaut : le statut courant s'il est annulable, sinon PUBLIE). */
@@ -294,8 +296,8 @@ export interface AdvanceOptions {
     /** Motif interne de l'annulation (au moins 3 caractères). */
     internalReason?: string;
     /**
-     * Cible TERMINE : dates appliquées par shiftEventDates juste avant la fin manuelle par l'admin,
-     * qui exige un début passé (EVENT_NOT_STARTED sinon). Sans cette option, les dates restent telles quelles.
+     * Cible TERMINE : dates appliquées par shiftEventDates juste avant la fin par l'automate (lot « Droits admin — A », Q6 :
+     * l'administration ne termine plus un événement publié). Sans cette option, les dates restent telles quelles.
      */
     finishShift?: DateShift;
 }
@@ -303,9 +305,9 @@ export interface AdvanceOptions {
 export interface AdvanceStep {
     from: EventStatus;
     to: EventStatus;
-    rpc: 'event_transition' | 'event_cancel';
-    actorRole: 'PARTENAIRE' | 'ADMIN';
-    actorId: string;
+    rpc: 'event_transition' | 'event_cancel' | 'event_status_apply';
+    actorRole: 'PARTENAIRE' | 'ADMIN' | 'SYSTEM';
+    actorId: string | null;
     /** Corps `{ ok: true, … }` de la RPC (event_cancel : cashout_ids…). */
     result: RpcBody;
 }
@@ -397,10 +399,10 @@ async function submitWithFutureStart(eventId: string, actorId: string): Promise<
 
 /**
  * Avance l'événement de son statut courant jusqu'à `target`, par les RPC du contrat :
- *  BROUILLON → EN_ATTENTE (partenaire), EN_ATTENTE → VALIDE (admin), VALIDE → PUBLIE (partenaire, ou admin
- *  avec publishedBy), PUBLIE → SUSPENDU (admin, motif), SUSPENDU → PUBLIE (admin, réactivation),
- *  PUBLIE → TERMINE (admin, début passé : voir finishShift), VALIDE | PUBLIE | SUSPENDU → ANNULE (event_cancel :
- *  avis public, motif interne, titre retapé lu en base).
+ *  BROUILLON → EN_ATTENTE (partenaire), EN_ATTENTE → VALIDE (admin), VALIDE → PUBLIE (partenaire),
+ *  PUBLIE → SUSPENDU (admin, motif), SUSPENDU → PUBLIE (admin, réactivation, motif),
+ *  PUBLIE → TERMINE (automate : voir finishShift), VALIDE | PUBLIE | SUSPENDU → ANNULE (event_cancel :
+ *  avis public, motif interne, titre retapé lu en base ; motif pour le partenaire quand l'administration annule).
  * Chaque étape exige `{ ok: true }` et un statut relu égal à la cible de l'étape. Aucun retour en arrière
  * (EN_ATTENTE → BROUILLON…) : les tests de refus et de retrait appellent rpcTransition directement.
  */
@@ -432,8 +434,8 @@ export async function advanceEventTo(eventId: string, target: EventStatus, opts:
                 call = await rpcTransition(eventId, adminActor, 'VALIDE');
                 break;
             case 'PUBLISH':
-                actorRole = opts.publishedBy ?? 'PARTENAIRE';
-                call = await rpcTransition(eventId, actorRole === 'ADMIN' ? adminActor : partnerActor, 'PUBLIE');
+                actorRole = 'PARTENAIRE';
+                call = await rpcTransition(eventId, partnerActor, 'PUBLIE');
                 break;
             case 'SUSPEND':
                 actorRole = 'ADMIN';
@@ -441,12 +443,14 @@ export async function advanceEventTo(eventId: string, target: EventStatus, opts:
                 break;
             case 'REACTIVATE':
                 actorRole = 'ADMIN';
-                call = await rpcTransition(eventId, adminActor, 'PUBLIE');
+                call = await rpcTransition(eventId, adminActor, 'PUBLIE', REACTIVATION_REASON);
                 break;
             case 'FINISH':
-                actorRole = 'ADMIN';
+                rpc = 'event_status_apply';
+                actorRole = 'SYSTEM';
                 if (opts.finishShift) await shiftEventDates(eventId, opts.finishShift);
-                call = await rpcTransition(eventId, adminActor, 'TERMINE');
+                await finishBySystem(eventId);
+                call = { data: { ok: true } as RpcBody, error: null };
                 break;
             case 'CANCEL':
                 rpc = 'event_cancel';
@@ -455,10 +459,11 @@ export async function advanceEventTo(eventId: string, target: EventStatus, opts:
                     publicNotice: opts.publicNotice ?? 'Événement annulé par l’organisateur : vos billets sont remboursés.',
                     internalReason: opts.internalReason ?? 'Annulation de test (lot 5)',
                     confirmTitle: await eventTitle(eventId),
+                    ...(actorRole === 'ADMIN' ? { partnerReason: PARTNER_REASON } : {}),
                 });
                 break;
         }
-        const actorId: string = actorRole === 'ADMIN' ? adminActor : partnerActor;
+        const actorId: string | null = actorRole === 'SYSTEM' ? null : actorRole === 'ADMIN' ? adminActor : partnerActor;
         const what: string = `advanceEventTo(${eventId}, ${target}) : étape ${step.from} → ${step.to} (${rpc}, acteur ${actorRole} ${actorId})`;
         const result: RpcBody = assertRpcOk(call, what);
         const now: EventStatus = await eventStatus(eventId);

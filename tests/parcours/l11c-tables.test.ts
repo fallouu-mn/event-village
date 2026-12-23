@@ -18,6 +18,7 @@
  * Fin de suite : interrupteur remis à sa valeur d'origine, puis invariants du lot (a) à (e).
  */
 import '../helpers/env';
+import { REFUND_REASON } from '../helpers/droits-admin';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -450,7 +451,7 @@ describe('D. Gardes de la configuration et de la vente', () => {
         const bought = await buyTable(holder, ev.eventId, ev.typeId);
         const seat = bought.tickets[0];
         for (const actor of [partner.userId, holder.userId, await superadminId()]) {
-            const { data, error } = await service.rpc('ticket_refund_request', { p_ticket_id: seat.id, p_actor: actor, p_reason: 'Essai du lot 11c-a' });
+            const { data, error } = await service.rpc('ticket_refund_request', { p_ticket_id: seat.id, p_actor: actor, p_reason: REFUND_REASON });
             assert.equal(error, null, error?.message);
             assert.equal((data as Row).code, 'TABLE_SEAT_NOT_ALONE', `acteur ${actor} : ${JSON.stringify(data)}`);
         }

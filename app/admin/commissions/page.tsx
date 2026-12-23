@@ -11,7 +11,6 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { permissionMissingMessage } from '@/lib/admin/permission-labels';
 import { formatDateTime, formatFcfaPrecise, formatInteger } from '@/lib/format';
 
 interface CommissionItem {
@@ -38,8 +37,8 @@ const PAGE_SIZE = 20;
 /** Lot 13g-1 (décision 6) — toutes les commissions de parrainage, filtres et export CSV (journalisé). */
 export default function AdminCommissionsPage() {
   const fieldId = useId();
-  const { hasPermission, isLoading: authLoading } = useAuth();
-  const canRead = !authLoading && (hasPermission('payments.read') || hasPermission('referrals.manage'));
+  const { hasRole, isLoading: authLoading } = useAuth();
+  const canRead = !authLoading && hasRole('SUPERADMIN');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -143,7 +142,7 @@ export default function AdminCommissionsPage() {
       />
 
       {!authLoading && !canRead ? (
-        <p className="text-sm text-muted-foreground">{permissionMissingMessage('payments.read')}</p>
+        <p className="text-sm text-muted-foreground">Toutes les commissions sont réservées au super-administrateur.</p>
       ) : (
         <>
           <Card className="flex flex-col gap-4 p-4 sm:p-5 md:flex-row md:flex-wrap md:items-end">

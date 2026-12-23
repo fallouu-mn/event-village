@@ -13,8 +13,10 @@ export const dynamic = 'force-dynamic';
  * `preview: true` rend le montant rendu sans rien écrire ; la décision exige ce montant (`expectedAmount`, écrit sur le
  * bouton de confirmation) : refus AMOUNT_CHANGED s'il a changé. Une seule fois sous concurrence (verrou en base). Les
  * remboursements créés sont envoyés tout de suite. Correctif P1 (décision du client) : `payer` (ETABLISSEMENT |
- * EVENT_VILLAGE) choisit qui prend en charge le remboursement ; l'aperçu rend le choix par défaut (`defaultPayer`) et la
- * somme reprise sur les ventes de l'établissement s'il prend en charge (`partnerAmount`), tous deux servis par la base.
+ * EVENT_VILLAGE) choisit qui prend en charge le remboursement ; l'aperçu rend la
+ * somme reprise sur les ventes de l'établissement s'il prend en charge (`partnerAmount`), servie par la base.
+ * Lot « Droits admin — A » (Q4, C8a) : aucun payeur par défaut. Dès qu'une somme est à rendre, `payer` est obligatoire (400
+ * PAYER_REQUIRED) ; l'établissement est prévenu avec le motif et peut contester auprès du support.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const auth = await verifyAdminAuth(req, { requiredPermission: 'refunds.manage' });
@@ -42,7 +44,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         if (preview) {
             return NextResponse.json({ success: true, preview: {
                 decision: r.decision, percent: r.percent, refundAmount: Number(r.refund_amount ?? 0), paid: Number(r.paid ?? 0),
-                defaultPayer: r.default_payer ?? null, partnerAmount: Number(r.partner_amount ?? 0),
+                partnerAmount: Number(r.partner_amount ?? 0),
             } },
                 { headers: { 'Cache-Control': 'no-store' } });
         }

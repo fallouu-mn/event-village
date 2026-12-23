@@ -127,13 +127,18 @@ describe('R51 — refus d’une route admin en français', () => {
         assertFrenchRefusal(res, 'users.read', 'GET /api/admin/users');
     });
 
-    test('PATCH /api/admin/partners/[id]/status {SUSPENDU} sans partners.suspend : refus en français, partenaire toujours VALIDE', async () => {
-        const admin = await newAdminWith(['partners.validate'], { label: 'r51-suspend' });
+    // Lot « Droits admin — A » (M4) : ancien attendu, droit manquant nommé « partners.suspend » (retiré de la grille)
+    test('PATCH /api/admin/partners/[id]/status {SUSPENDU} : sans partners.validate, droit nommé ; avec, réservé au SUPERADMIN ; partenaire toujours VALIDE', async () => {
+        const admin = await newAdminWith(['partners.read'], { label: 'r51-suspend' });
         const target = await newPartner('r51-cible');
         const handler = await routeHandler('../../app/api/admin/partners/[id]/status/route', 'PATCH', 'PATCH /api/admin/partners/[id]/status');
         const res = await invoke(handler, jsonRequest(`/api/admin/partners/${target.partnerId}/status`, 'PATCH', admin.accessToken,
             { status: 'SUSPENDU', reason: 'Test lot 9 bis : refus en français' }), ctx({ id: target.partnerId }));
-        assertFrenchRefusal(res, 'partners.suspend', 'PATCH /api/admin/partners/[id]/status');
+        assertFrenchRefusal(res, 'partners.validate', 'PATCH /api/admin/partners/[id]/status');
+        const validator = await newAdminWith(['partners.validate'], { label: 'r51-valideur' });
+        const reserved = await invoke(handler, jsonRequest(`/api/admin/partners/${target.partnerId}/status`, 'PATCH', validator.accessToken,
+            { status: 'SUSPENDU', reason: 'Test lot 9 bis : refus en français' }), ctx({ id: target.partnerId }));
+        assert.deepEqual([reserved.status, reserved.body.code], [403, 'SUPERADMIN_REQUIRED'], show(reserved));
         const { data, error } = await service.from('partners').select('status').eq('id', target.partnerId).single();
         assert.equal(error, null, error?.message);
         assert.equal(data.status, 'VALIDE', 'refus sans effet');
@@ -178,10 +183,10 @@ describe('R51 — écrans (contrôles statiques)', () => {
         assert.ok(/admin_permissions/.test(src), 'R51 : AuthProvider ne lit pas admin_permissions');
     });
 
-    test('boutons conditionnés par hasPermission : /admin/users (users.write), candidatures sur /admin/partners (partners.validate, partners.suspend, lot 13g-1), fiche événement', () => {
+    test('boutons conditionnés par hasPermission : /admin/users (users.write), candidatures sur /admin/partners (partners.validate ; suspendre : SUPERADMIN, lot « Droits admin — A »), fiche événement', () => {
         const expectations: Array<[string, string[]]> = [
             ['app/admin/users/page.tsx', ['users.write']],
-            ['components/admin/PartnerCandidates.tsx', ['partners.validate', 'partners.suspend']],
+            ['components/admin/PartnerCandidates.tsx', ['partners.validate']],
             ['app/admin/events/[id]/page.tsx', []],
         ];
         for (const [rel, perms] of expectations) {
@@ -191,6 +196,7 @@ describe('R51 — écrans (contrôles statiques)', () => {
                 assert.ok(new RegExp(`hasPermission\\(\\s*['"\`]${p.replace('.', '\\.')}['"\`]\\s*\\)`).test(src), `R51 : ${rel} : bouton non conditionné par hasPermission('${p}')`);
             }
         }
+        assert.match(code('components/admin/PartnerCandidates.tsx'), /canSuspend = hasRole\(\s*['"`]SUPERADMIN['"`]\s*\)/, 'suspendre : bouton du SUPERADMIN seul');
     });
 
     test('« Modifier » des réglages financiers réservé au SUPERADMIN (contrôle dans le code, pas seulement en commentaire)', () => {

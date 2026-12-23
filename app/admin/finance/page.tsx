@@ -86,7 +86,7 @@ export default function AdminFinancePage() {
   const pathname = usePathname();
   const { hasRole, hasPermission, isLoading: authLoading } = useAuth();
   // Droits lus une fois la session connue (sinon tout paraîtrait refusé le temps du chargement)
-  const canRead = !authLoading && hasPermission('payments.read');
+  const canRead = !authLoading && hasRole('SUPERADMIN'); // Lot « Droits admin — A » (Q10) : finances globales
   const canRefunds = !authLoading && hasPermission('refunds.manage');
   const isSuperadmin = !authLoading && hasRole('SUPERADMIN');
 
@@ -222,7 +222,9 @@ export default function AdminFinancePage() {
     <div className="flex flex-col gap-6 pb-16">
       <PageHeader
         title="Finance"
-        description="Ce que gagne Event Village, ce qui est dû aux partenaires et ce qui peut sortir du compte SamirPay."
+        description={authLoading || canRead
+          ? 'Ce que gagne Event Village, ce qui est dû aux partenaires et ce qui peut sortir du compte SamirPay.'
+          : 'Les remboursements des clients à traiter.'}
         actions={(
           <LinkButton href="/admin/finance-settings" variant="ghost" size="sm" leftIcon={<Settings2 size={16} />}>
             Réglages de la plateforme
@@ -231,8 +233,11 @@ export default function AdminFinancePage() {
       />
 
       {!authLoading && !canRead && (
-        <StatusBanner tone="info" title="Chiffres de la finance non affichés">
-          Votre compte n’a pas la permission « Consulter les paiements ». Demandez-la au super-administrateur pour voir ce que gagne Event Village et ce qui est dû.
+        <StatusBanner tone="info" title="Chiffres réservés au super-administrateur">
+          {canRefunds
+            ? 'Vous voyez ici les remboursements à traiter. '
+            : 'Les totaux et les listes de paiements, de retraits et de commissions ne vous sont pas ouverts. '}
+          Pour aider un client, cherchez son paiement dans « Support billets ».
         </StatusBanner>
       )}
 
@@ -324,7 +329,7 @@ export default function AdminFinancePage() {
         </div>
       )}
 
-      {(canRead || canRefunds) && <RefundsToPayList canResume={canRefunds} />}
+      {canRefunds && <RefundsToPayList canResume={canRefunds} />}
 
       {canRead && <DebtsList />}
 

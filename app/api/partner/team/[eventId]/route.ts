@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireActiveSession, serverIsAdmin, serverIsPartner, serverHasRole } from '@/lib/auth/session';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { AdminService } from '@/lib/admin/admin.service';
+import { logAdminConsultation } from '@/lib/admin/consultation-log';
 import { controllerRemovalConflict, isControllerRemovalBlocked } from '@/lib/shifts/shift.service';
 import { partnerSuspendedResponse } from '@/lib/auth/partner-fiche-guard';
 import { actsAsTeamAdmin, adminForeignTeamRefusal, adminReasonRefusal, adminTeamRefusal, cleanReason, optionalJsonBody } from '../team-access';
@@ -11,7 +12,9 @@ export const dynamic = 'force-dynamic';
 
 // ──────────────────────────────────────────────────────────
 // GET /api/partner/team/[eventId]
-// Liste les contrôleurs assignés à un événement (partenaire propriétaire seulement)
+// Liste les contrôleurs assignés à un événement (partenaire propriétaire ; administration avec ?partnerId=).
+// Lot « Droits admin — A » (M6, contre-vérification I-2) : l'administration nomme l'organisateur (400 PARTNER_SCOPE_REQUIRED sinon, 404 si
+// l'événement n'est pas le sien) et sa lecture est inscrite au journal.
 // ──────────────────────────────────────────────────────────
 export async function GET(
     req: NextRequest,
@@ -40,6 +43,17 @@ export async function GET(
             if (!partnerRec || !event || event.partner_id !== partnerRec.id) {
                 return NextResponse.json({ error: 'Accès non autorisé à cet événement.' }, { status: 403 });
             }
+        } else {
+            const scoped = req.nextUrl.searchParams.get('partnerId')?.trim() ?? '';
+            if (!UUID.safeParse(scoped).success) {
+                return NextResponse.json({ error: 'Choisissez l’organisateur dont vous gérez l’équipe.', code: 'PARTNER_SCOPE_REQUIRED' }, { status: 400 });
+            }
+            const { data: event, error: evErr } = UUID.safeParse(eventId).success
+                ? await supabase.from('events').select('id').eq('id', eventId).eq('partner_id', scoped).maybeSingle()
+                : { data: null, error: null };
+            if (evErr) throw new Error(`événement ${eventId} : ${evErr.message}`);
+            if (!event) return NextResponse.json({ error: 'Événement introuvable.', code: 'EVENT_NOT_FOUND' }, { status: 404 });
+            await logAdminConsultation(user.id, 'EQUIPE', { type: 'events', id: eventId });
         }
 
         // Deux requêtes séparées pour éviter l'ambiguïté FK (user_id et created_by
@@ -80,6 +94,7 @@ export async function GET(
 
         return NextResponse.json({ success: true, controllers });
     } catch (err: unknown) {
+        console.error('[GET team/eventId]', err instanceof Error ? err.message : String(err));
         return NextResponse.json({ error: 'Erreur interne.' }, { status: 500 });
     }
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFailure } from '@/lib/api/public-error';
-import { getServiceRoleClient } from '@/lib/supabase/server';
+import { getAuthenticatedSession, getServiceRoleClient } from '@/lib/supabase/server';
+import { readDeletionBody } from '@/lib/admin/account-deletion';
 import { ADMIN_ROLE_EMAIL_REQUIRED } from '@/lib/auth/admin-reset-text';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
 import { AdminService } from '@/lib/admin/admin.service';
@@ -21,6 +22,24 @@ const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const dynamic = 'force-dynamic';
 
+/**
+ * Lot « Droits admin — A » (C4) : l'administration ne donne ni ne retire les rôles métier. Le rôle Partenaire suit la fiche
+ * (candidature acceptée), le rôle Contrôleur suit l'invitation du partenaire.
+ */
+const PARTNER_ROLE_FOLLOWS_SHEET_TEXT = 'Le rôle Partenaire suit la fiche : il est donné quand la candidature du partenaire est acceptée. Il ne se donne et ne se retire pas depuis les comptes.';
+const CONTROLLER_ROLE_FOLLOWS_INVITATION_TEXT = 'Le rôle Contrôleur suit l’invitation du partenaire : c’est lui qui compose son équipe. Il ne se donne et ne se retire pas depuis les comptes.';
+
+/** Refus 409 si l'ensemble demandé change le rôle Partenaire ou Contrôleur ; null sinon. */
+function businessRoleRefusal(before: readonly string[], after: readonly string[]): NextResponse | null {
+    if (before.includes('PARTENAIRE') !== after.includes('PARTENAIRE')) {
+        return NextResponse.json({ error: PARTNER_ROLE_FOLLOWS_SHEET_TEXT, code: 'PARTNER_ROLE_FOLLOWS_SHEET' }, { status: 409 });
+    }
+    if (before.includes('CONTROLEUR') !== after.includes('CONTROLEUR')) {
+        return NextResponse.json({ error: CONTROLLER_ROLE_FOLLOWS_INVITATION_TEXT, code: 'CONTROLLER_ROLE_FOLLOWS_INVITATION' }, { status: 409 });
+    }
+    return null;
+}
+
 /** Refus de user_roles_set (lot 5, C4) traduits pour l'écran ; un autre refus est une erreur technique. */
 const ROLE_CHANGE_REFUSALS: Record<string, [number, string]> = {
     FORBIDDEN: [403, 'Changement de rôles réservé à un administrateur actif.'],
@@ -32,6 +51,9 @@ const ROLE_CHANGE_REFUSALS: Record<string, [number, string]> = {
     ROLE_SCREEN_REQUIRED: [409, 'Le rôle de super-administrateur se donne et se retire depuis « Changer le rôle », sur la ligne du compte.'],
     // Lot « administrateurs par e-mail » : rôle d'administration refusé à un compte sans adresse e-mail vérifiée (base)
     EMAIL_NOT_VERIFIED: [409, ADMIN_ROLE_EMAIL_REQUIRED],
+    // Lot « Droits admin — A » (C4) : refus rendus par la base (même texte qu'à la route)
+    PARTNER_ROLE_FOLLOWS_SHEET: [409, PARTNER_ROLE_FOLLOWS_SHEET_TEXT],
+    CONTROLLER_ROLE_FOLLOWS_INVITATION: [409, CONTROLLER_ROLE_FOLLOWS_INVITATION_TEXT],
 };
 
 /** Lot 9 bis (R71, B33) : créer un admin, ajouter ou retirer le rôle ADMIN, suspendre un admin : SUPERADMIN seul. */
@@ -157,7 +179,8 @@ export async function GET(req: NextRequest) {
 
 /**
  * POST /api/admin/users
- * Création directe et atomique d'un utilisateur métier (Contrôleur, Admin, Client, super-administrateur)
+ * Création directe et atomique d'un compte CLIENT. Un administrateur se nomme par « Changer le rôle » ; un partenaire suit sa
+ * fiche et un contrôleur l'invitation du partenaire (lot « Droits admin — A », C4 : 409, rien n'est créé).
  */
 export async function POST(req: NextRequest) {
     const auth = await verifyAdminAuth(req, { requiredPermission: 'users.write' });
@@ -201,6 +224,8 @@ export async function POST(req: NextRequest) {
         // Lot « administrateurs par e-mail » : plus d'administrateur créé directement (adresse jamais vérifiée à la
         // création). La création avec mot de passe et code (contre-vérification de la finition 3d, T4) n'a plus lieu.
         if (targetRole === 'ADMIN') return adminEmailRequiredAtCreation();
+        const businessRole = businessRoleRefusal([], [targetRole]);
+        if (businessRole) return businessRole;
 
         const normalizedPhone = phone.trim().startsWith('+') ? phone.trim() : `+221${phone.trim().replace(/^0+/, '').replace(/\s+/g, '')}`;
         // Lot 9 bis (R87, B96, contrat 4.6, fix(9b.48-SB)) : GoTrue et users.email reçoivent l'adresse technique du
@@ -213,7 +238,7 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: RESERVED_EMAIL_MESSAGE, code: 'INVALID_FIELD', field: 'email' }, { status: 400 });
         }
         const effectiveEmail = newTechnicalEmail();
-        const supabase = getServiceRoleClient();
+        const supabase = getServiceRoleClient({ actorId: auth.user!.id }); // M8 : auteur réel au journal automatique
 
         // 1. Création dans Supabase Auth
         //    phone au niveau racine → auth.users.phone renseigné pour récupération SMS
@@ -392,7 +417,7 @@ export async function PATCH(req: NextRequest) {
             targetRoles = list as UserRoleType[];
         }
 
-        const supabase = getServiceRoleClient();
+        const supabase = getServiceRoleClient({ actorId: auth.user!.id }); // M8 : auteur réel au journal automatique
 
         // 1. Récupération du profil cible et de ses rôles effectifs
         const { data: targetUser, error: targetErr } = await supabase
@@ -446,6 +471,11 @@ export async function PATCH(req: NextRequest) {
             && (targetRoles.includes('ADMIN') !== targetCurrentRoles.includes('ADMIN')
                 || targetRoles.includes('SUPERADMIN') !== targetCurrentRoles.includes('SUPERADMIN'))) {
             return roleScreenRequired();
+        }
+        // Lot « Droits admin — A » (C4) : Partenaire et Contrôleur ne changent jamais ici (la base refuse aussi)
+        if (targetRoles !== null) {
+            const businessRole = businessRoleRefusal(targetCurrentRoles, targetRoles);
+            if (businessRole) return businessRole;
         }
 
         // 3 ter. Lot 9 bis (R6, B38) : le statut d'une partenaire ne se change que depuis sa fiche, avec un motif ; la
@@ -589,7 +619,9 @@ export async function PATCH(req: NextRequest) {
 
 /**
  * DELETE /api/admin/users
- * Suppression définitive d'un compte utilisateur (Auth + Base de données en cascade)
+ * Suppression définitive d'un compte utilisateur (Auth + Base de données en cascade). Lot « Droits admin — A » (C7) : pour un
+ * partenaire ou un contrôleur, `reason` (10 caractères au moins) et mot de passe récent ; refus 409 ACCOUNT_NOT_FREE tant
+ * qu'une vente, un événement, de l'argent, un retrait ou une caisse est en cours.
  */
 export async function DELETE(req: NextRequest) {
     const auth = await verifyAdminAuth(req, { requiredPermission: 'users.write' });
@@ -597,25 +629,18 @@ export async function DELETE(req: NextRequest) {
 
     try {
         const url = new URL(req.url);
-        let userId = url.searchParams.get('userId');
-
-        if (!userId) {
-            try {
-                const body = await req.json();
-                userId = body.userId;
-            } catch {
-                // Ignore
-            }
-        }
+        const body = await readDeletionBody(req);
+        const userId = url.searchParams.get('userId') ?? (typeof body.userId === 'string' ? body.userId : null);
 
         if (!userId) {
             return NextResponse.json({ error: 'Compte introuvable. Rechargez la page.' }, { status: 400 });
         }
 
+        const session = await getAuthenticatedSession(req);
         const result = await AdminService.deleteUser(userId, {
             id: auth.user!.id,
             role: auth.user!.role,
-        });
+        }, { reason: body.reason, sessionId: session?.userId === auth.user!.id ? session.sessionId : null });
 
         return NextResponse.json({
             success: true,

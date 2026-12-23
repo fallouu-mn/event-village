@@ -70,6 +70,9 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: currentRes.error, code: 'INVALID_PERIOD' }, { status: 400 });
     }
     const current = currentRes.period;
+    // Lot « Droits admin — A » (Q10) : les montants (gagné, encaissé) sont des finances globales, rendus au SUPERADMIN seul
+    const seesMoney = (auth.user?.roles ?? []).includes('SUPERADMIN');
+    const money = (amount: number): number | null => (seesMoney ? amount : null);
     const previous = previousPeriod(periodParam);
 
     try {
@@ -129,11 +132,11 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({
             success: true,
             kpis: {
-                earnedMonth: earnedMonth.total,
-                encashedMonth: earnedMonth.volume,
+                earnedMonth: money(earnedMonth.total),
+                encashedMonth: money(earnedMonth.volume),
                 month: { label: month.label, range: month.range, from: month.from, to: month.to },
-                netRevenue: earnedAll.total,
-                totalVolume: earnedAll.volume,
+                netRevenue: money(earnedAll.total),
+                totalVolume: money(earnedAll.volume),
                 validatedPartners,
                 pendingPartners,
                 rejectedPartners,
@@ -153,10 +156,10 @@ export async function GET(req: NextRequest) {
                     to: current.to,
                     previous: { label: previous.label, range: previous.range, from: previous.from, to: previous.to },
                 },
-                earned: earnedMonth.total,
-                earnedPrevious: earnedPrev.total,
-                encashed: earnedMonth.volume,
-                encashedPrevious: earnedPrev.volume,
+                earned: money(earnedMonth.total),
+                earnedPrevious: money(earnedPrev.total),
+                encashed: money(earnedMonth.volume),
+                encashedPrevious: money(earnedPrev.volume),
                 ticketsSold,
                 ticketsSoldPrevious: ticketsSoldPrev,
                 newUsers,

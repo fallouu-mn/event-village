@@ -265,7 +265,9 @@ describe('B4 — access.operate pour scanner et tenir une caisse', () => {
 
     test('libellés français des nouvelles permissions', async () => {
         const { permissionLabel } = await import('../../lib/admin/permission-labels');
-        assert.equal(permissionLabel('access.operate'), 'Contrôler les entrées et tenir une caisse');
+        // Lot « Droits admin — A » (M4) : access.operate et partners.suspend ne sont plus dans la grille
+        const { ADMIN_PERMISSIONS } = await import('../../lib/admin/permissions');
+        for (const gone of ['access.operate', 'partners.suspend']) assert.ok(!(ADMIN_PERMISSIONS as readonly string[]).includes(gone), `${gone} encore dans la grille`);
         assert.equal(permissionLabel('settings.read'), 'Lire les réglages');
     });
 });

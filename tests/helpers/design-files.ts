@@ -80,6 +80,9 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'components/partner/pilotage/TeamTab.tsx',
     'components/partner/pilotage/CashTab.tsx',
     'components/partner/pilotage/ClosingTab.tsx',
+    'components/partner/pilotage/ParticipantsExport.tsx', // lot « Droits admin — A »
+    'components/partner/SupervisionBanner.tsx', // lot « Droits admin — A » (I2)
+    'components/admin/SuspendedPartnerDiscrepancies.tsx', // lot « Droits admin — A » (C2, 23/12)
     // Relecture des captures du run 50 : onglets défilants du pilotage (indice de défilement, onglet actif centré)
     // Scanner du contrôleur (écran du lot 4 touché par le lot 5 ; run 50). CombatFlashOverlay est migré au lot 7
     // (jetons --scan-*, D51) : il figure dans la section du lot 7 ci-dessous.
@@ -191,6 +194,7 @@ export const MIGRATED_DESIGN_FILES: string[] = [
     'components/layout/AccessNotice.tsx',
     // 8.3 A3 et A4 : remboursements à reprendre (E3), remboursement d'un billet au pilotage (E0)
     'components/admin/RefundsToRetry.tsx',
+    'components/admin/support/ClientHelpActions.tsx', // lot « Droits admin — A » (C6, Q3)
     'components/partner/pilotage/TicketRefundPanel.tsx',
     // Finition 3a (argent de l'administration) : page Finance, ses chiffres et leur détail, bloc « Argent qui attend »
     // de l'accueil (insérés ici, et non en fin de liste, pour ne pas chevaucher la finition 2a à la fusion)

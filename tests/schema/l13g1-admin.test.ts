@@ -141,11 +141,15 @@ describe('13g-1 décision 1 — séparation des rôles (règle pure)', () => {
     assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'GET', pathname: '/api/partner/events' }), false);
     assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'GET', pathname: '/api/controller/scans' }), false);
     assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'POST', pathname: '/api/partner/events/11111111-1111-1111-1111-111111111111/participants-export' }), false);
-    assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'POST', pathname: '/api/partner/events/11111111-1111-1111-1111-111111111111/tickets/22222222-2222-2222-2222-222222222222/refund' }), false);
-    // Verbes d'administration autorisés, déjà filtrés par events.write dans leurs routes (run CI 49048187850).
-    assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'POST', pathname: '/api/partner/events/11111111-1111-1111-1111-111111111111/transition' }), false);
-    assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'POST', pathname: '/api/partner/events/11111111-1111-1111-1111-111111111111/cancel' }), false);
-    assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'POST', pathname: '/api/partner/shifts/11111111-1111-1111-1111-111111111111/validate-discrepancy' }), false);
+    assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'POST', pathname: '/api/partner/events/11111111-1111-1111-1111-111111111111/tickets/22222222-2222-2222-2222-222222222222/refund' }), true);
+    // Lot « Droits admin — A » (Q3, Q6, C2 ; modification signalée au rapport, false → true) : rembourser, changer le statut et
+    // annuler passent par /api/admin/… avec motif et journal ; valider un écart de caisse n'existe plus pour l'administration.
+    assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'POST', pathname: '/api/partner/events/11111111-1111-1111-1111-111111111111/transition' }), true);
+    assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'POST', pathname: '/api/partner/events/11111111-1111-1111-1111-111111111111/cancel' }), true);
+    assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'POST', pathname: '/api/partner/shifts/11111111-1111-1111-1111-111111111111/validate-discrepancy' }), true);
+    for (const pathname of ['/api/admin/tickets/22222222-2222-2222-2222-222222222222/refund', '/api/admin/events/11111111-1111-1111-1111-111111111111/transition', '/api/admin/events/11111111-1111-1111-1111-111111111111/cancel']) {
+      assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'POST', pathname }), false, pathname);
+    }
     // Contenu déjà refusé par le service (ADMIN_CANNOT_EDIT conservé) : exemptions de code, pas d'ouverture.
     assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'PUT', pathname: '/api/partner/events/11111111-1111-1111-1111-111111111111' }), false);
     assert.equal(adminPartnerWriteForbidden({ roles: adminOnly, method: 'DELETE', pathname: '/api/partner/events/11111111-1111-1111-1111-111111111111' }), false);
@@ -178,7 +182,11 @@ describe('13g-1 décision 1 — séparation des rôles (règle pure)', () => {
     assert.ok(!todoLinesFor(['halls.validate']).includes('events_to_validate'));
     assert.ok(!todoLinesFor([]).includes('reports_to_handle'));
     assert.ok(todoLinesFor(['communications.manage']).includes('campaigns_running'));
-    assert.equal(todoLinesFor(['events.write', 'halls.validate', 'partners.validate', 'communications.manage', 'notifications.read', 'notifications.write', 'refunds.manage', 'payments.read']).length, TODO_LINES.length);
+    // Lot « Droits admin — A » (Q10, modification signalée au rapport) : « créances » au super-administrateur seul (une ligne de moins)
+    const every = ['events.write', 'halls.validate', 'partners.validate', 'communications.manage', 'notifications.read', 'notifications.write', 'refunds.manage', 'payments.read'];
+    assert.equal(todoLinesFor(every, true).length, TODO_LINES.length);
+    assert.equal(todoLinesFor(every).length, TODO_LINES.length - 1);
+    assert.ok(!todoLinesFor(every).includes('debts') && todoLinesFor(every, true).includes('debts'));
     const todoMigration = read('supabase/migrations/20270220000002_l13g1_todo.sql');
     for (const key of ['halls_to_validate', 'venues_to_validate', 'reports_to_handle', 'products_to_verify', 'campaigns_running']) {
       assert.ok(todoMigration.includes(`'${key}'`), `migration todo sans la ligne ${key}`);
@@ -297,7 +305,8 @@ describe('13g-1 décision 7 — suppression du compte', () => {
 
   test('moteur : auto-suppression distincte de la suppression admin (garde et avis)', () => {
     const service = read('lib/admin/admin.service.ts');
-    assert.match(service, /opts: \{ selfService\?: boolean \}/);
+    // Lot « Droits admin — A » (C7, modification signalée au rapport) : motif et session de l'auteur ajoutés aux options
+    assert.match(service, /opts: \{ selfService\?: boolean; /);
     assert.match(service, /!opts\.selfService && targetUserId === actor\.id/);
     assert.match(service, /targetUser && !opts\.selfService/);
   });

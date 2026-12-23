@@ -143,6 +143,73 @@ export const REDEFINITIONS_ARGENT: readonly RedefinitionArgent[] = [
         raison: 'contrôle de la catégorie lu dans event_categories (existe et visible quand elle change) ; l’écriture du grand livre de cette fonction est recopiée telle quelle',
         rapport: 'docs/admin-categories-rapport.md',
     },
+    // ── Lot « Droits admin — A » ──
+    {
+        fichier: '20270310000002_ldroa_evenements.sql',
+        fonction: 'public.event_cancel',
+        raison: 'recopie par ajouts seuls : motif destiné au partenaire exigé quand l’administration annule, écrit sur la ligne d’annulation ; remboursements et ordre des verrous inchangés',
+        rapport: 'docs/droits-admin-a-rapport.md',
+    },
+    {
+        fichier: '20270310000003_ldroa_argent.sql',
+        fonction: 'public.cashout_admin_decide',
+        raison: 'retrait réservé au super-administrateur avec mot de passe récent, droit lu par admin_can, avis au bénéficiaire ; chaque écriture et chaque règle de renvoi inchangées',
+        rapport: 'docs/droits-admin-a-rapport.md',
+    },
+    {
+        fichier: '20270310000003_ldroa_argent.sql',
+        fonction: 'public.cashout_admin_not_sent',
+        raison: 'recopie par ajouts seuls : avis au bénéficiaire d’un retrait constaté non versé, avec le motif ; écriture et contrôles inchangés',
+        rapport: 'docs/droits-admin-a-rapport.md',
+    },
+    {
+        fichier: '20270310000003_ldroa_argent.sql',
+        fonction: 'public.ticket_refund_request',
+        raison: 'raison d’une liste fermée exigée d’un administrateur (sauf le porteur pour son billet reporté), avis à l’organisatrice, auteur ajouté aux avis ; montants, parts et versement inchangés',
+        rapport: 'docs/droits-admin-a-rapport.md',
+    },
+    {
+        fichier: '20270310000003_ldroa_argent.sql',
+        fonction: 'public.hall_reservation_cancel',
+        raison: 'droit des remboursements seul pour l’administration, raison d’une liste fermée ; part remboursée et écritures inchangées',
+        rapport: 'docs/droits-admin-a-rapport.md',
+    },
+    {
+        fichier: '20270310000003_ldroa_argent.sql',
+        fonction: 'public.table_reservation_cancel',
+        raison: 'droit des remboursements seul pour l’administration, raison d’une liste fermée ; part remboursée, aperçu et écritures inchangés',
+        rapport: 'docs/droits-admin-a-rapport.md',
+    },
+    {
+        fichier: '20270310000003_ldroa_argent.sql',
+        fonction: 'public.order_admin_cancel',
+        raison: 'payeur du remboursement choisi explicitement, plus déduit de la faute ; calcul et écritures de la commande inchangés',
+        rapport: 'docs/droits-admin-a-rapport.md',
+    },
+    {
+        fichier: '20270310000003_ldroa_argent.sql',
+        fonction: 'public.order_absence_decide',
+        raison: 'payeur du remboursement choisi explicitement, plus Event Village par défaut ; montant rendu et écritures inchangés',
+        rapport: 'docs/droits-admin-a-rapport.md',
+    },
+    {
+        fichier: '20270310000003_ldroa_argent.sql',
+        fonction: 'public.event_cash_refund_mark_admin',
+        raison: 'réservée au super-administrateur, organisatrice suspendue ou injoignable ; même marque écrite, motif complété de la situation',
+        rapport: 'docs/droits-admin-a-rapport.md',
+    },
+    {
+        fichier: '20270310000003_ldroa_argent.sql',
+        fonction: 'public.order_cancel',
+        raison: 'droit de l’administration lu par admin_can (refunds.manage seul) ; règles du client et de l’établissement, montants et écritures inchangés',
+        rapport: 'docs/droits-admin-a-rapport.md',
+    },
+    {
+        fichier: '20270310000002_ldroa_evenements.sql',
+        fonction: 'public.admin_subscription_grant',
+        raison: 'une donnée ajoutée à l’avis (auteur : administration) ; offre donnée et écritures inchangées',
+        rapport: 'docs/droits-admin-a-rapport.md',
+    },
 ];
 
 export const ALTER_FUNCTIONS: readonly AlterDeclare[] = [];

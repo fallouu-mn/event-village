@@ -109,11 +109,12 @@ describe('2. E-34 — menu et barre du bas selon les droits ; « Mes droits »',
     test('chaque entrée suit son droit ; plus de « Scanner » pour un administrateur (lot 13g-1) ; « Réglages » avec settings.read', async () => {
         const cases: Array<[string[], string[]]> = [
             [['users.read'], ['/admin/users', '/admin/referral']],
-            // Lot 13g-1 : « Commissions » avec referrals.manage (ou payments.read)
-            [['referrals.manage'], ['/admin/referral', '/admin/commissions']],
-            // Lot 12d puis 13g-1 : « Commandes », « Support billets », « Retraits », « Commissions » avec payments.read ou refunds.manage
-            [['payments.read'], ['/admin/support', '/admin/orders', '/admin/finance', '/admin/retraits', '/admin/commissions']],
-            [['refunds.manage'], ['/admin/orders', '/admin/finance', '/admin/retraits']],
+            // Lot « Droits admin — A » (Q10, modification signalée au rapport) : « Retraits », « Commissions » et les chiffres de
+            // « Finance » au super-administrateur seul ; refunds.manage garde « Finance » pour les remboursements à traiter
+            [['referrals.manage'], ['/admin/referral']],
+            // Lot 12d puis 13g-1 : « Commandes » avec payments.read ou refunds.manage, « Support billets » avec payments.read
+            [['payments.read'], ['/admin/support', '/admin/orders']],
+            [['refunds.manage'], ['/admin/orders', '/admin/finance']],
             [['communications.manage'], ['/admin/communications']],
             [['notifications.read'], ['/admin/notifications']],
             // Lot « Légal A » (modification signalée au rapport) : « Informations légales » avec settings.read
@@ -309,7 +310,9 @@ describe('6. E-37, E-39 — français simple, statuts sans capitales, aucun code
         const roleBadge = /className=\{`[^`]*\buppercase\b[^`]*`\}\s*>\s*\{roleLabel\(user\.role\)\}/.test(users);
         assert.equal(roleBadge, false, 'rôle affiché en capitales forcées');
         assert.match(users, /Supprimer définitivement/, '« Supprimer définitivement » absent');
-        assert.ok(norm(users).includes(norm('La personne n’est pas prévenue.')), 'la confirmation ne dit pas que la personne n’est pas prévenue');
+        // Lot « Droits admin — A » (C7, modification signalée au rapport) : un dernier message part (ACCOUNT_ANONYMIZATION_NOTICE)
+        assert.ok(norm(users).includes(norm('La personne reçoit un dernier message')), 'la confirmation ne dit pas que la personne reçoit un dernier message');
+        assert.ok(!norm(users).includes(norm('La personne n’est pas prévenue.')), 'ancienne phrase, fausse, encore à l’écran');
     });
 });
 

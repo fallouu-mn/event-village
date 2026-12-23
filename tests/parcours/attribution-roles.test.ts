@@ -72,18 +72,28 @@ describe('Attribution des rôles par les routes serveur', () => {
         const { data: authUser, error: authErr } = await service.auth.admin.getUserById(user.id); assert.equal(authErr, null, authErr?.message); await assertSessionRole(String(authUser.user?.email ?? email), STRONG_PASSWORD, 'PARTENAIRE');
     });
 
-    test('création d\'un compte CONTROLEUR par un SUPERADMIN → CONTROLEUR dans user_roles et pour la session', async () => {
+    // Lot « Droits admin — A » (C4) : ancien attendu, compte CONTROLEUR créé ; l'administration ne crée plus qu'un compte client
+    test('création d\'un compte CONTROLEUR ou PARTENAIRE par un SUPERADMIN → refusée (409), aucun compte ; compte client créé et activé par son titulaire', async () => {
         const superadmin = await signInAs('SUPERADMIN');
         const email = randomEmail('cree-par-admin');
         const createdPhone = randomSenegalPhone('76');
         // Lot 9 quinquies (A2, modification signalée) : plus de mot de passe saisi par l'admin ; le titulaire active son
         // compte par le lien reçu par SMS (POST /api/auth/activate), puis se connecte.
+        for (const [role, code] of [['CONTROLEUR', 'CONTROLLER_ROLE_FOLLOWS_INVITATION'], ['PARTENAIRE', 'PARTNER_ROLE_FOLLOWS_SHEET']] as const) {
+            const refused = await adminCreateUser(jsonRequest('/api/admin/users', {
+                firstName: 'Ibrahima', lastName: 'CreeParAdmin', phone: createdPhone, email, role,
+            }, bearer(superadmin.accessToken)));
+            const why = await refused.json();
+            assert.deepEqual([refused.status, why.code], [409, code], `création ${role} : HTTP ${refused.status} ${JSON.stringify(why)}`);
+        }
+        const { data: none } = await service.from('users').select('id').in('phone', [createdPhone, createdPhone.replace(/^\+/, '')]);
+        assert.deepEqual(none ?? [], [], 'refus : aucun compte créé');
         const res = await adminCreateUser(jsonRequest('/api/admin/users', {
             firstName: 'Ibrahima',
             lastName: 'CreeParAdmin',
             phone: createdPhone,
             email,
-            role: 'CONTROLEUR',
+            role: 'CLIENT',
         }, bearer(superadmin.accessToken)));
         const body = await res.json();
         assert.equal(res.status, 200, `création par admin : HTTP ${res.status} ${JSON.stringify(body)}`);
@@ -92,8 +102,8 @@ describe('Attribution des rôles par les routes serveur', () => {
         const { POST: activate } = await import('../../app/api/auth/activate/route');
         const activated = await activate(jsonRequest('/api/auth/activate', { token: link[1], password: STRONG_PASSWORD }));
         assert.equal(activated.status, 200, `activation : ${JSON.stringify(await activated.json())}`);
-        assert.ok((await rolesOf(body.userId)).includes('CONTROLEUR'), 'user_roles doit contenir CONTROLEUR');
-        const { data: authUser, error: authErr } = await service.auth.admin.getUserById(body.userId); assert.equal(authErr, null, authErr?.message); await assertSessionRole(String(authUser.user?.email ?? email), STRONG_PASSWORD, 'CONTROLEUR'); // lot 9 bis (R87-c, contrat 4.6) : GoTrue porte l'adresse technique
+        assert.deepEqual(await rolesOf(body.userId), ['CLIENT'], 'compte client seulement');
+        const { data: authUser, error: authErr } = await service.auth.admin.getUserById(body.userId); assert.equal(authErr, null, authErr?.message); await assertSessionRole(String(authUser.user?.email ?? email), STRONG_PASSWORD, 'CLIENT'); // lot 9 bis (R87-c, contrat 4.6) : GoTrue porte l'adresse technique
     });
 
     test('invitation d\'un contrôleur par le partenaire A → CONTROLEUR dans user_roles + affectation', async () => {

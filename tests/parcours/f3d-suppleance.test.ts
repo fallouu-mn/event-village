@@ -176,16 +176,35 @@ async function addedRows(before: Set<string>, after: Set<string>): Promise<Row[]
     return (data ?? []) as Row[];
 }
 
-describe('4a. espèces marquées rendues par un admin (refunds.manage), à la place de l’organisatrice', () => {
+/** Texte gardé par la base : situation de l'organisatrice, puis motif du super-administrateur. */
+const MARKED_REASON = 'Organisatrice suspendue — Espèces rendues par la billetterie du lieu';
+
+describe('4a. espèces déclarées rendues par le super-administrateur seul, organisatrice suspendue ou injoignable', () => {
     let c: CashCase;
+    // Lot « Droits admin — A » (Q5, C8b) : ancien auteur, un admin refunds.manage, dans tous les cas
     let refunder: TestAdmin;
     before(async () => {
         c = await cancelledEventWithCashSales('a');
-        refunder = await newAdmin('f3d-esp-rembourse', ['refunds.manage']);
+        refunder = await newAdmin('f3d-esp-super', [], { role: 'SUPERADMIN' });
+    });
+
+    test('admin refunds.manage : 403 SUPERADMIN_ONLY ; organisatrice disponible : 409 ORGANIZER_AVAILABLE ; situation absente : 400 ; aucune marque', async () => {
+        const paymentId = String(c.sales[0].id);
+        const manager = await newAdmin('f3d-esp-rembourse', ['refunds.manage']);
+        const denied = await adminMark(manager, c, paymentId, { situation: 'INJOIGNABLE', reason: 'Espèces rendues au guichet' });
+        assert.deepEqual([denied.status, denied.body.code], [403, 'SUPERADMIN_ONLY'], show(denied));
+        const { data: direct } = await service.rpc('event_cash_refund_mark_admin', { p: { event_id: c.ev.eventId, payment_id: paymentId, actor_id: manager.userId, situation: 'INJOIGNABLE', reason: 'Espèces rendues' } });
+        assert.deepEqual([(direct as Row).ok, (direct as Row).code], [false, 'SUPERADMIN_ONLY'], JSON.stringify(direct));
+        const available = await adminMark(refunder, c, paymentId, { situation: 'SUSPENDUE', reason: 'Espèces rendues au guichet' });
+        assert.deepEqual([available.status, available.body.code], [409, 'ORGANIZER_AVAILABLE'], show(available));
+        const silent = await adminMark(refunder, c, paymentId, { reason: 'Espèces rendues au guichet' });
+        assert.deepEqual([silent.status, silent.body.code], [400, 'SITUATION_REQUIRED'], show(silent));
+        const { data } = await service.from('event_cash_refund_marks').select('payment_id').eq('event_id', c.ev.eventId);
+        assert.deepEqual(data ?? [], []);
     });
 
     test('motif obligatoire : 400 REASON_REQUIRED, aucune marque', async () => {
-        const r = await adminMark(refunder, c, String(c.sales[0].id), { reason: ' ' });
+        const r = await adminMark(refunder, c, String(c.sales[0].id), { situation: 'INJOIGNABLE', reason: ' ' });
         assert.deepEqual([r.status, r.body.code], [400, 'REASON_REQUIRED'], show(r));
         const { data } = await service.from('event_cash_refund_marks').select('payment_id').eq('event_id', c.ev.eventId);
         assert.deepEqual(data ?? [], []);
@@ -193,7 +212,7 @@ describe('4a. espèces marquées rendues par un admin (refunds.manage), à la pl
 
     test('sans refunds.manage : 403 PERMISSION_MISSING', async () => {
         const reader = await newAdmin('f3d-esp-lecteur', ['events.read', 'events.write']);
-        const r = await adminMark(reader, c, String(c.sales[0].id), { reason: 'Espèces rendues au guichet' });
+        const r = await adminMark(reader, c, String(c.sales[0].id), { situation: 'INJOIGNABLE', reason: 'Espèces rendues au guichet' });
         assert.deepEqual([r.status, r.body.code, r.body.permission], [403, 'PERMISSION_MISSING', 'refunds.manage'], show(r));
     });
 
@@ -204,23 +223,23 @@ describe('4a. espèces marquées rendues par un admin (refunds.manage), à la pl
         assert.equal(r.status, 403, show(r));
     });
 
-    test('admin refunds.manage, fiche de l’organisatrice suspendue : marque posée, motif gardé, journal ADMIN, organisatrice prévenue', async () => {
+    test('super-administrateur, fiche de l’organisatrice suspendue : marque posée, situation et motif gardés, journal SUPERADMIN, organisatrice prévenue', async () => {
         const { error: sErr } = await service.from('partners').update({ status: 'SUSPENDU', suspended_reason: 'Test de la finition 3d' }).eq('id', c.owner.partnerId);
         assert.equal(sErr, null, sErr?.message);
         const paymentId = String(c.sales[1].id);
-        const r = await adminMark(refunder, c, paymentId, { reason: 'Espèces rendues par la billetterie du lieu' });
+        const r = await adminMark(refunder, c, paymentId, { situation: 'SUSPENDUE', reason: 'Espèces rendues par la billetterie du lieu' });
         assert.equal(r.status, 200, show(r));
         const { data: marks } = await service.from('event_cash_refund_marks').select('payment_id, marked_by, note').eq('payment_id', paymentId);
-        assert.deepEqual(marks, [{ payment_id: paymentId, marked_by: refunder.userId, note: 'Espèces rendues par la billetterie du lieu' }]);
+        assert.deepEqual(marks, [{ payment_id: paymentId, marked_by: refunder.userId, note: MARKED_REASON }]);
         const { data: audits } = await service.from('audit_logs').select('user_id, user_role, metadata').eq('action', 'CASH_REFUND_MARKED').eq('object_id', paymentId);
         assert.equal((audits ?? []).length, 1, `journal CASH_REFUND_MARKED : ${JSON.stringify(audits)}`);
         assert.deepEqual([audits![0].user_id, audits![0].user_role, (audits![0].metadata as Row).reason, (audits![0].metadata as Row).by_admin],
-            [refunder.userId, 'ADMIN', 'Espèces rendues par la billetterie du lieu', true]);
+            [refunder.userId, 'SUPERADMIN', MARKED_REASON, true]);
         const { data: outbox } = await service.from('notification_outbox').select('channel, recipient_user_id, template_data')
             .eq('idempotency_key', `CASH_REFUND_MARKED_BY_ADMIN:${paymentId}:IN_APP`);
         assert.equal((outbox ?? []).length, 1, 'avis IN_APP à l’organisatrice absent');
         assert.equal(outbox![0].recipient_user_id, c.owner.userId);
-        assert.equal((outbox![0].template_data as Row).reason, 'Espèces rendues par la billetterie du lieu');
+        assert.equal((outbox![0].template_data as Row).reason, MARKED_REASON);
         const { data: channels } = await service.from('notification_outbox').select('channel').eq('group_key', `CASH_REFUND_MARKED_BY_ADMIN:${paymentId}`);
         // Finition 4 (décision du client du 19/11, modification signalée au rapport) : SMS à l'organisatrice en plus
         assert.deepEqual((channels ?? []).map((x) => x.channel).sort(), ['EMAIL', 'IN_APP', 'PUSH', 'SMS']);
@@ -228,7 +247,7 @@ describe('4a. espèces marquées rendues par un admin (refunds.manage), à la pl
 
     test('second appel : 200 ALREADY_MARKED, la marque existante, aucun second avis', async () => {
         const paymentId = String(c.sales[1].id);
-        const r = await adminMark(refunder, c, paymentId, { reason: 'Encore une fois' });
+        const r = await adminMark(refunder, c, paymentId, { situation: 'SUSPENDUE', reason: 'Encore une fois' });
         assert.deepEqual([r.status, r.body.code], [200, 'ALREADY_MARKED'], show(r));
         const { data: rows } = await service.from('notification_outbox').select('id').eq('group_key', `CASH_REFUND_MARKED_BY_ADMIN:${paymentId}`);
         assert.equal((rows ?? []).length, 4, 'une ligne par canal, aucun second avis (finition 4 : 4 canaux)');
@@ -243,7 +262,7 @@ describe('4a. espèces marquées rendues par un admin (refunds.manage), à la pl
             ctx({ id: other.ev.eventId, paymentId: String(other.sales[0].id) }));
         assert.equal(own.status, 200, show(own));
         const s1 = await outboxIds(other.ev.eventId);
-        const r = await adminMark(refunder, other, String(other.sales[1].id), { reason: 'Rendues par la billetterie' });
+        const r = await adminMark(refunder, other, String(other.sales[1].id), { situation: 'INJOIGNABLE', reason: 'Rendues par la billetterie' });
         assert.equal(r.status, 200, show(r));
         const s2 = await outboxIds(other.ev.eventId);
         const byOwner = await addedRows(s0, s1);
@@ -255,7 +274,7 @@ describe('4a. espèces marquées rendues par un admin (refunds.manage), à la pl
     test('événement non annulé : 409 EVENT_NOT_CANCELLED', async () => {
         const owner = await newPartner('f3d-esp-ouvert');
         const ev = await createTimedEvent(owner.partnerId, 'f3d-esp-ouvert', [{ name: 'Standard', price: PRICE, total: 10 }]);
-        const r = await adminMark(refunder, { owner, ev, sales: [] }, randomUUID(), { reason: 'Espèces rendues' });
+        const r = await adminMark(refunder, { owner, ev, sales: [] }, randomUUID(), { situation: 'INJOIGNABLE', reason: 'Espèces rendues' });
         assert.deepEqual([r.status, r.body.code], [409, 'EVENT_NOT_CANCELLED'], show(r));
     });
 });

@@ -343,6 +343,13 @@ const EXPECTED_REGISTRY: RegistryRow[] = [
     // Lot « Préparation de la production » (migration 20270226000001, ajout signalé au rapport)
     ess('ADMIN_APP_ERROR', [I, M], 'ADMIN', 'B'),
     ess('ADMIN_APP_ERROR_SPIKE', [S], 'ADMIN', 'B'),
+    // Lot « Droits admin — A » (migration 20270310000002, ajout signalé au rapport) : l'administration a agi chez un partenaire
+    ess('WITHDRAWAL_DECIDED_BY_ADMIN', [I, P, M], 'ANY', 'A'),
+    ess('TICKET_REFUNDED_BY_ADMIN', [I, P, M], 'PARTNER', 'A'),
+    ess('PARTICIPANTS_EXPORTED_BY_ADMIN', [I, P, M], 'PARTNER', 'A'),
+    ess('REVIEW_HIDDEN_BY_ADMIN', [I, P, M], 'PARTNER', 'A'),
+    ess('CAMPAIGN_SUSPENDED_BY_ADMIN', [I, P, M], 'PARTNER', 'A'),
+    ess('SHIFT_DISCREPANCY_VALIDATED_BY_ADMIN', [I, P, M], 'PARTNER', 'A'),
     // Lot « Avis », phase 2 (2f, 2g, D8 ; migration 20261230000005) : types nouveaux (ajout signalé)
     ess('REFERRAL_SIGNUP', [I, P], 'CLIENT', 'B'),
     ess('REFERRAL_EARNED', [I, P], 'CLIENT', 'B'),

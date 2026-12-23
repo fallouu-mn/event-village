@@ -147,11 +147,11 @@ describe('3. textes justes', () => {
     });
     test('second refus d’une demande de partenaire : la suite est le support', () => {
         assert.doesNotMatch(I('PARTNER_REJECTED', { resubmitted: true }).content, /Vous pouvez compléter/);
-        assert.match(S('PARTNER_REJECTED', { resubmitted: true }), /Dossier déjà complété une fois\. Aide : https:\/\/app\.eventvillage\.sn\/aide$/);
-        assert.match(S('PARTNER_REJECTED', { resubmitted: false }), /Complétez votre dossier : https:\/\/app\.eventvillage\.sn\/partner\/dashboard$/);
+        assert.match(S('PARTNER_REJECTED', { resubmitted: true }), /Dossier déjà complété\. Aide : https:\/\/app\.eventvillage\.sn\/aide$/);
+        assert.match(S('PARTNER_REJECTED', { resubmitted: false }), /Complétez-la : https:\/\/app\.eventvillage\.sn\/partner\/dashboard$/);
     });
-    test('réactivation : aucun motif transmis, texte inchangé', () => {
-        assert.equal(I('ACCOUNT_REACTIVATED', {}).content, 'Votre compte est réactivé : vous pouvez de nouveau vous connecter.');
+    test('réactivation : aucun motif transmis', () => {
+        assert.equal(I('ACCOUNT_REACTIVATED', {}).content, 'Votre compte est réactivé par l\'administration : vous pouvez de nouveau vous connecter.');
         assert.doesNotMatch(S('PARTNER_REACTIVATED'), /Motif/);
     });
 });

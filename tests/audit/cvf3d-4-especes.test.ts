@@ -1,7 +1,8 @@
 /**
  * Contre-vérification de la finition 3d, attaque 4 — espèces marquées rendues par un admin
  * (POST /api/admin/events/[id]/cash-refunds/[paymentId] ; event_cash_refund_mark_admin).
- *  a. Sans refunds.manage (events.read et events.write) ; compte admin suspendu : refus, rien d'écrit.
+ *  a. Sans refunds.manage (events.read et events.write) ; refunds.manage sans être super-administrateur (lot « Droits admin —
+ *     A », Q5) ; compte suspendu : refus, rien d'écrit.
  *  b. Motif absent, blanc, trop court, trop long (501 caractères) : refus, rien d'écrit.
  *  c. Paiement d'un autre événement ; événement non annulé : refus, rien d'écrit.
  *  d. Déjà marqué par l'organisatrice, puis par un autre admin : la marque d'origine reste (auteur, motif), aucun second
@@ -79,7 +80,9 @@ async function eventWithCashSales(label: string, count: number, cancel = true): 
 
 const mark = (admin: Pick<TestAdmin, 'accessToken'>, eventId: string, paymentId: string, body: unknown): Promise<Reply> =>
     call('POST', 'admin/events/[id]/cash-refunds/[paymentId]', {
-        token: admin.accessToken, path: `/api/admin/events/${eventId}/cash-refunds/${paymentId}`, params: { id: eventId, paymentId }, body,
+        token: admin.accessToken, path: `/api/admin/events/${eventId}/cash-refunds/${paymentId}`, params: { id: eventId, paymentId },
+        // Lot « Droits admin — A » (Q5) : situation de l'organisatrice obligatoire (ici : injoignable, déclarée)
+        body: { situation: 'INJOIGNABLE', ...(body as Row) },
     });
 
 const ownerMark = (owner: TestPartner, eventId: string, paymentId: string): Promise<Reply> =>
@@ -116,13 +119,16 @@ after(async () => {
 describe('4. qui marque, et avec quel motif', () => {
     test('a. sans refunds.manage, ou compte suspendu : 403, rien d\'écrit', async () => {
         A = await eventWithCashSales('a', 4);
-        refunder = await newAdmin('cvf3d4-refunder', ['refunds.manage', 'events.read']);
+        refunder = await newAdmin('cvf3d4-refunder', [], { role: 'SUPERADMIN' });
+        const manager = await newAdmin('cvf3d4-manager', ['refunds.manage', 'events.read']);
         const writer = await newAdmin('cvf3d4-writer', ['events.read', 'events.write']);
-        const suspended = await newAdmin('cvf3d4-suspendu', ['refunds.manage', 'events.read']);
+        const suspended = await newAdmin('cvf3d4-suspendu', [], { role: 'SUPERADMIN' });
         const { error } = await service.from('users').update({ status: 'SUSPENDU' }).eq('id', suspended.userId);
         assert.equal(error, null, error?.message);
         const pid = String(A.sales[0].id);
         const r1 = await mark(writer, A.ev.eventId, pid, { reason: 'Espèces rendues au guichet' });
+        const r0 = await mark(manager, A.ev.eventId, pid, { reason: 'Espèces rendues au guichet' });
+        assert.deepEqual([r0.status, r0.body.code], [403, 'SUPERADMIN_ONLY'], `refunds.manage ne suffit plus : ${show(r0)}`);
         const r2 = await mark(suspended, A.ev.eventId, pid, { reason: 'Espèces rendues au guichet' });
         console.log(`[CVF3D-4a] events.write sans refunds.manage : ${show(r1)} ; compte suspendu : ${show(r2)} ; marques : ${(await marksOf(pid)).length}`);
         assert.equal(r1.status, 403, show(r1));
@@ -165,7 +171,7 @@ describe('4. sur quoi', () => {
         const overOwner = await mark(refunder, A.ev.eventId, p1, { reason: 'Je repasse derrière l\'organisatrice' });
         const after1 = await marksOf(p1);
         const p2 = String(A.sales[2].id);
-        const other = await newAdmin('cvf3d4-autre', ['refunds.manage']);
+        const other = await newAdmin('cvf3d4-autre', [], { role: 'SUPERADMIN' });
         const firstAdmin = await mark(refunder, A.ev.eventId, p2, { reason: 'Rendu au guichet par Awa' });
         const secondAdmin = await mark(other, A.ev.eventId, p2, { reason: 'Motif écrasé ?' });
         const after2 = await marksOf(p2);
@@ -180,14 +186,14 @@ describe('4. sur quoi', () => {
         assert.equal(secondAdmin.body.code, 'ALREADY_MARKED', show(secondAdmin));
         assert.equal(after2.length, 1);
         assert.equal(after2[0].marked_by, refunder.userId, 'auteur remplacé');
-        assert.equal(after2[0].note, 'Rendu au guichet par Awa', 'motif remplacé');
+        assert.equal(after2[0].note, 'Organisatrice injoignable — Rendu au guichet par Awa', 'motif remplacé');
         assert.equal(await adminJournal(p2), 1, 'un seul journal');
         assert.equal((await noticeGroups(p2)).groups, 1, 'un seul avis');
     });
 
     test('e. trois marquages en parallèle (deux admins) : une seule marque, un journal, un avis', async () => {
         const D = await eventWithCashSales('e', 2);
-        const other = await newAdmin('cvf3d4-e-autre', ['refunds.manage']);
+        const other = await newAdmin('cvf3d4-e-autre', [], { role: 'SUPERADMIN' });
         const pid = String(D.sales[0].id);
         const replies = await Promise.all([
             mark(refunder, D.ev.eventId, pid, { reason: 'Parallèle 1' }),

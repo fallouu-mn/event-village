@@ -14,6 +14,7 @@
  *    annuler (motif). Le refus du serveur est affiché tel quel.
  */
 import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { Ban, Bike, CalendarClock, Check, CheckCircle2, ChefHat, Clock, KeyRound, MapPin, Phone, ShoppingBag, Utensils, X } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -220,6 +221,13 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                         ) : null}
                         {order.cancel?.reason && !isOpen && (
                             <p className="text-sm text-muted-foreground">Motif : <span className="text-foreground">{order.cancel.reason}</span></p>
+                        )}
+                        {/* Lot « Droits admin — A » (Q4) : décision d'Event Village sur le remboursement, contestable auprès du support */}
+                        {order.cancel?.origin === 'EVENT_VILLAGE' && !isOpen && (
+                            <p className="text-sm text-muted-foreground">
+                                Décision d’Event Village. Vous n’êtes pas d’accord ?{' '}
+                                <Link href="/aide" className="inline-flex min-h-11 items-center font-semibold text-primary-text underline-offset-2 hover:underline">Contester auprès du support</Link>
+                            </p>
                         )}
                     </section>
 

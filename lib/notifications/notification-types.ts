@@ -41,6 +41,8 @@ export const NOTIFICATION_TYPE_META: Readonly<Record<string, NotificationTypeMet
     REFUND_REQUESTED: { label: 'Remboursement demandé', category: 'payment' },
     REFUND_PROCESSED: { label: 'Remboursement versé', category: 'payment' },
     WITHDRAWAL_PAID: { label: 'Retrait versé', category: 'payment' },
+    // Lot « Droits admin — A » (C3) : décision de l'administration sur un retrait bloqué
+    WITHDRAWAL_DECISION: { label: 'Décision sur un retrait', category: 'payment' },
     WITHDRAWAL_REJECTED: { label: 'Retrait refusé', category: 'payment' },
     SUBSCRIPTION_ACTIVATED: { label: 'Abonnement activé', category: 'payment' },
     // Lot 13a-1 : rappels de fin d'essai et de fin d'offre

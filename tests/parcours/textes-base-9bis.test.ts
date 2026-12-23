@@ -25,6 +25,7 @@
 import '../helpers/env';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { PARTNER_REASON } from '../helpers/droits-admin';
 import { randomBytes } from 'node:crypto';
 import { renderNotification } from '../../lib/notifications/catalog';
 import { CashoutService } from '../../lib/payments/cashout.service';
@@ -221,7 +222,7 @@ describe('R105 — seul un admin annule un événement SUSPENDU', () => {
         const admin = await newAdminWith(['events.read', 'events.write'], { label: 'r105-admin' });
         const ev = await createDraftEvent(partner, 'textes-r105', [{ name: 'Standard', price: 3_000, total: 20 }], { startsInHours: 96 });
         await advanceEventTo(ev.eventId, 'SUSPENDU', { partnerUserId: partner.userId });
-        const input = { publicNotice: 'Événement annulé : vos billets sont remboursés.', internalReason: 'Essai du lot 9 bis', confirmTitle: ev.title };
+        const input = { publicNotice: 'Événement annulé : vos billets sont remboursés.', internalReason: 'Essai du lot 9 bis', confirmTitle: ev.title, partnerReason: PARTNER_REASON };
 
         const byOwner = await rpcCancel(ev.eventId, partner.userId, input);
         assert.equal(byOwner.error, null, byOwner.error?.message);

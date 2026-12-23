@@ -108,6 +108,8 @@ const DECISION_REFUSALS: Readonly<Record<string, number>> = {
     REFERENCE_REQUIRED: 400,
     INVALID_FIELD: 400,
     FORBIDDEN: 403,
+    SUPERADMIN_ONLY: 403,
+    PASSWORD_CONFIRMATION_REQUIRED: 403,
     CASHOUT_NOT_FOUND: 404,
     ALREADY_FINAL: 409,
     NOT_RESENDABLE: 409,
@@ -472,9 +474,12 @@ export class CashoutService {
      *  - après un RESEND remis à envoyer : un seul envoi par send (réservation conditionnelle), réponse
      *    `{ ok, status }` avec le statut obtenu ; un envoi en échec laisse la ligne à envoyer, reprise par le cron.
      * Refus : PublicError au code et au texte de la RPC (aucun texte Postgres ne sort).
+     * Lot « Droits admin — A » (Q2, C3) : la décision sur un RETRAIT est réservée au SUPERADMIN, avec son mot de passe saisi
+     * depuis moins de 10 minutes (`guardWithdrawal`, posé par la route, contrôlé avant tout appel à SamirPay ; la RPC
+     * revérifie le rôle et la saisie de cette session) ; le partenaire reçoit le motif (avis WITHDRAWAL_DECIDED_BY_ADMIN).
      */
     static async adminDecide(input: {
-        cashoutId: string; actorId: string; action: CashoutDecision; reason: unknown; reference?: unknown; fees?: unknown;
+        cashoutId: string; actorId: string; sessionId?: string | null; guardWithdrawal?: () => Promise<void>; action: CashoutDecision; reason: unknown; reference?: unknown; fees?: unknown;
     }): Promise<{ ok: boolean; status: CashoutStatus }> {
         if (!UUID_RE.test(input.cashoutId)) throw new PublicError('Versement introuvable.', 'CASHOUT_NOT_FOUND', 404);
         const reason = typeof input.reason === 'string' ? input.reason.trim() : '';
@@ -494,9 +499,11 @@ export class CashoutService {
         }
 
         const { data: row, error } = await getServiceRoleClient().from('cashouts')
-            .select('id, status, samirpay_transaction_id').eq('id', input.cashoutId).maybeSingle();
+            .select('id, kind, status, samirpay_transaction_id').eq('id', input.cashoutId).maybeSingle();
         if (error) throw new Error(`Lecture du versement ${input.cashoutId} impossible : ${error.message}`);
         if (!row) throw new PublicError('Versement introuvable.', 'CASHOUT_NOT_FOUND', 404);
+
+        if (row.kind === 'WITHDRAWAL') await input.guardWithdrawal?.();
 
         let providerStatus: string | null = null;
         if ((row.status === 'INCERTAIN' || row.status === 'ENVOYE') && row.samirpay_transaction_id) {
@@ -513,7 +520,7 @@ export class CashoutService {
         }
 
         const { data, error: rpcErr } = await getServiceRoleClient().rpc('cashout_admin_decide', {
-            p: { cashout_id: row.id, actor_id: input.actorId, action: input.action, reason, reference, fees, provider_status: providerStatus },
+            p: { cashout_id: row.id, actor_id: input.actorId, session_id: input.sessionId ?? null, action: input.action, reason, reference, fees, provider_status: providerStatus },
         });
         if (rpcErr || !data) throw new Error(`Décision ${input.action} sur le versement ${row.id} impossible : ${rpcErr?.message ?? 'réponse vide'}`);
         const decided = data as { ok?: boolean; code?: string; message?: string; status?: CashoutStatus };

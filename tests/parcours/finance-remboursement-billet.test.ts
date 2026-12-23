@@ -13,6 +13,7 @@
  * organisateur est alors exactement le prix facial.
  */
 import '../helpers/env';
+import { REFUND_BODY } from '../helpers/droits-admin';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -61,6 +62,13 @@ async function requestRefund(token: string, eventId: string, ticketId: string, r
         jsonRequest(`/api/partner/events/${eventId}/tickets/${ticketId}/refund`, 'POST', token, { reason }),
         routeCtx({ id: eventId, ticketId }),
     );
+    return { status: res.status, body: (await res.json().catch(() => ({}))) as Record<string, unknown> };
+}
+
+/** Lot « Droits admin — A » (Q3) : l'administration rembourse par sa propre route, avec une raison choisie et un commentaire. */
+async function adminRefund(token: string, ticketId: string, body: Record<string, unknown> = REFUND_BODY): Promise<{ status: number; body: Record<string, unknown> }> {
+    const { POST } = await import('../../app/api/admin/tickets/[id]/refund/route');
+    const res = await POST(jsonRequest(`/api/admin/tickets/${ticketId}/refund`, 'POST', token, body), routeCtx({ id: ticketId }));
     return { status: res.status, body: (await res.json().catch(() => ({}))) as Record<string, unknown> };
 }
 
@@ -126,7 +134,7 @@ async function cashSale(buyer: Buyer, sale: SaleEvent, category: string): Promis
 }
 
 describe('Accès à la route de remboursement', () => {
-    test('CONTROLEUR 403, partenaire étranger refusé, billet d’un autre événement 404, ADMIN sans refunds.manage 403 sans versement, ADMIN refunds.manage accepté', async () => {
+    test('CONTROLEUR 403, partenaire étranger refusé, billet d’un autre événement 404, ADMIN refusé par la route de l’organisatrice, accepté par la sienne avec refunds.manage et une raison choisie', async () => {
         const buyer = await newBuyer('remb-acces');
         const { tickets } = await buyConfirmed(buyer, ev, [['Standard', 1]]);
         const t = String(tickets[0].id);
@@ -144,9 +152,15 @@ describe('Accès à la route de remboursement', () => {
         assert.equal((await ticket(t)).status, 'VALIDE', 'billet intact après les refus');
         assert.equal((await cashoutsByKey(`REFUND-TKT-${t}`)).length, 0, 'aucun cashout après les refus');
 
-        const other = await newAdminWith(['events.read', 'events.write'], { label: 'remb-sans-perm' }); const denied = await requestRefund(other.accessToken, ev.eventId, t);
+        const other = await newAdminWith(['events.read', 'events.write'], { label: 'remb-sans-perm' }); const denied = await adminRefund(other.accessToken, t);
         assert.equal(denied.status, 403, `R2 : ADMIN sans refunds.manage → 403 : HTTP ${denied.status} ${JSON.stringify(denied.body)}`); assert.equal((await cashoutsByKey(`REFUND-TKT-${t}`)).length, 0, 'aucun cashout pour l’ADMIN sans refunds.manage');
-        const admin = await newAdminWith(['refunds.manage'], { label: 'remb-perm' }); const ok = await requestRefund(admin.accessToken, ev.eventId, t); assert.equal(ok.status, 200, `ADMIN refunds.manage : HTTP ${ok.status} ${JSON.stringify(ok.body)}`);
+        const admin = await newAdminWith(['refunds.manage'], { label: 'remb-perm' }); 
+        const viaPartner = await requestRefund(admin.accessToken, ev.eventId, t);
+        assert.deepEqual([viaPartner.status, viaPartner.body.code], [403, 'ADMIN_PARTNER_READ_ONLY'], `route de l'organisatrice : ${JSON.stringify(viaPartner.body)}`);
+        const free = await adminRefund(admin.accessToken, t, { reason: 'Motif libre' });
+        assert.deepEqual([free.status, free.body.code], [400, 'REFUND_MOTIVE_REQUIRED'], `sans raison choisie : ${JSON.stringify(free.body)}`);
+        assert.equal((await cashoutsByKey(`REFUND-TKT-${t}`)).length, 0, 'aucun cashout après ces deux refus');
+        const ok = await adminRefund(admin.accessToken, t); assert.equal(ok.status, 200, `ADMIN refunds.manage : HTTP ${ok.status} ${JSON.stringify(ok.body)}`);
         assert.equal((await cashoutsByKey(`REFUND-TKT-${t}`)).length, 1, 'cashout créé à la demande de l’ADMIN');
     });
 });

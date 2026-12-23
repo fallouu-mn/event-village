@@ -362,4 +362,9 @@ export const MANIFESTE_MIGRATIONS: Readonly<Record<string, string>> = {
     // Lot « Catégories gérées par le super-administrateur » (fusion du 17/12/2026)
     '20270303000001_lcat_categories.sql': 'de071c422b6983e6c46ce4879e97dbc8eea74c93e4665dcf4258df027b80381b',
     '20270303000002_lcat_evenements.sql': 'd18295391d559590c12f6f90396ddb0c80a4f4d22b5acd0156698828e7a72a37',
+    // Lot « Droits admin — A » (l'administration modère, elle ne pilote pas ; fusion du 23/12/2026)
+    '20270310000001_ldroa_droits.sql': '4a7425a753d0006daa0cea7e3b3dbe7719788ff665d10e01b2282c8216f4a374',
+    '20270310000002_ldroa_evenements.sql': '918789e28277f58005884a2de8293830f4cacbbe1843795cea43248cbb5df74f',
+    '20270310000003_ldroa_argent.sql': '8a27ae3306a50a0723860281fc10b519dc3081f49c346d905277fb566ce92e64',
+    '20270310000004_ldroa_comptes.sql': '097fcb0cd8d97d81e2e982530db897fcb06243a95e3af46fcff30bce3eafd3f3',
 };

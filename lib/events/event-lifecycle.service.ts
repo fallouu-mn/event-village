@@ -70,6 +70,8 @@ const REFUSAL_HTTP: Record<string, number> = {
     TITLE_MISMATCH: 400,
     PUBLIC_NOTICE_REQUIRED: 400,
     INTERNAL_REASON_REQUIRED: 400,
+    // Lot « Droits admin — A » (M7) : annulation par l'administration sans motif destiné au partenaire
+    PARTNER_REASON_REQUIRED: 400,
 };
 
 const DEFAULT_MESSAGES: Record<string, string> = {

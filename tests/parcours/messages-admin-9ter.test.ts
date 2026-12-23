@@ -134,12 +134,15 @@ describe('9t.10 (R95) : publication et retrait par l\'organisatrice', () => {
         }], 'contenu exact (11.2 N2)');
     });
 
-    test('témoin : publication par un admin : aucune ADMIN_EVENT_PUBLISHED, EVENT_PUBLISHED_BY_ADMIN inchangé', async () => {
+    // Lot « Droits admin — A » (Q6, I1) : ancien attendu, avis EVENT_PUBLISHED_BY_ADMIN à la propriétaire
+    test('publication par un admin refusée : ni ADMIN_EVENT_PUBLISHED ni EVENT_PUBLISHED_BY_ADMIN', async () => {
         const ev = await draft('Publie admin');
-        await advanceEventTo(ev.eventId, 'PUBLIE', { partnerUserId: partner.userId, publishedBy: 'ADMIN' });
+        await advanceEventTo(ev.eventId, 'VALIDE', { partnerUserId: partner.userId });
+        const refused = await rpcTransition(ev.eventId, superadmin, 'PUBLIE', 'Publication par l’administration');
+        assert.deepEqual([refused.data?.ok, refused.data?.code], [false, 'TRANSITION_NOT_ALLOWED'], JSON.stringify(refused));
         assert.deepEqual(await outboxRows({ type: 'ADMIN_EVENT_PUBLISHED', eventId: ev.eventId }), [], 'aucune alerte de publication par l\'organisatrice');
         const own = await outboxRows({ type: 'EVENT_PUBLISHED_BY_ADMIN', eventId: ev.eventId, userId: partner.userId });
-        assert.ok(own.length > 0, `EVENT_PUBLISHED_BY_ADMIN à la propriétaire : ${brief(own)}`);
+        assert.deepEqual(own, [], `EVENT_PUBLISHED_BY_ADMIN à la propriétaire : ${brief(own)}`);
     });
 
     test('retrait de la validation par l\'organisatrice : ADMIN_EVENT_WITHDRAWN ; témoin : refus par l\'admin → EVENT_REJECTED seul', async () => {

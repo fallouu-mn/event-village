@@ -25,6 +25,7 @@ import '../helpers/env';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { REFUND_BODY } from '../helpers/droits-admin';
 import { CashoutService } from '../../lib/payments/cashout.service';
 import { assertLot9terInvariants } from '../helpers/lot9ter-invariants';
 import { categoryState, fakePay, newBuyer, service, setFakeMode, type Buyer, type CategorySpec } from './paiement-helpers';
@@ -45,6 +46,7 @@ const CATEGORIES: CategorySpec[] = [{ name: VIP, price: 10_000, total: 20 }, { n
 const TYPE = 'TICKET_REFUNDED_HOLDER';
 const CHANNELS = ['EMAIL', 'IN_APP', 'PUSH', 'SMS'];
 const PARTNER_REFUND_ROUTE = '../../app/api/partner/events/[id]/tickets/[ticketId]/refund/route';
+const ADMIN_REFUND_ROUTE = '../../app/api/admin/tickets/[id]/refund/route';
 const CLIENT_REFUND_ROUTE = '../../app/api/tickets/[id]/refund/route';
 const REASON = 'Test 9 ter';
 
@@ -248,7 +250,11 @@ describe('9t.2 (0.2) : le détenteur actuel d\'un billet transféré est préven
         const ticketId = await boughtTicket(fatou, ev);
         await transfer(ticketId, fatou, lamine);
 
-        await refundOk(admin, ev.eventId, ticketId, 'remboursement par un admin refunds.manage');
+        // Lot « Droits admin — A » (Q3) : route d'administration, raison d'une liste fermée (ancien chemin : la route du partenaire)
+        const handler = await routeHandler(ADMIN_REFUND_ROUTE, 'POST', 'POST /api/admin/tickets/[id]/refund');
+        const res = await invoke(handler, jsonRequest(`/api/admin/tickets/${ticketId}/refund`, 'POST', admin.accessToken, REFUND_BODY), ctx({ id: ticketId }));
+        await settle(ticketId);
+        assert.equal(res.status, 200, `remboursement par un admin refunds.manage : ${show(res)}`);
 
         const rows = await holderRows(ev.eventId, lamine.userId);
         assertHolderSeries(rows, lamine, ticketId, 'NO_REAL_EMAIL');

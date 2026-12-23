@@ -21,8 +21,9 @@
  *    can_accept_cash }]`, R41) ; l'ancien format est retiré par fix(9b.26) ;
  *  - DELETE /api/partner/team/controller/[controllerId] par un admin porte `?partnerId=` (portée exigée de l'admin,
  *    route du lot 5) ;
- *  - l'export avec contacts est accordé à un admin events.read + partners.read ; events.read seul est refusé
- *    (`permission: 'partners.read'`).
+ *  - lot « Droits admin — A » : l'export avec contacts est accordé au SUPERADMIN seul (403 SUPERADMIN_ONLY sinon) ; statut,
+ *    annulation et remboursement par les routes du partenaire : 403 ADMIN_PARTNER_READ_ONLY pour toute l'administration (ses
+ *    actions passent par /api/admin/*).
  *
  * Rouge avant correctif (fix(9b.11), fix(9b.11-SC), fix(9b.11-SV)) : event_actor_profile donne `is_staff` à tout ADMIN
  * (M/20261102000003:191-205) et les routes ne lisent que le rôle (serverIsAdmin) : l'admin sans permission obtient 200
@@ -157,6 +158,8 @@ interface Matrix {
     bOwnScope?: boolean;
     /** Lot 13g-1 : admin (même muni de la permission) et SUPERADMIN refusés en lecture seule sur cette écriture. */
     adminReadOnly?: boolean;
+    /** Lot « Droits admin — A » (Q9) : SUPERADMIN seul ; tout ADMIN, même muni des permissions, est refusé (SUPERADMIN_ONLY). */
+    superadminOnly?: boolean;
     /** Appel et contrôle de l'admin autorisé, puis du SUPERADMIN. */
     byAllowed: Call;
     checkAllowed: (res: RouteResult) => Promise<void>;
@@ -214,9 +217,13 @@ async function runMatrix(m: Matrix): Promise<void> {
         return;
     }
     const expected = m.successStatus ?? 200;
-    const ok = await m.byAllowed(m.allowed.accessToken);
-    assert.equal(ok.status, expected, `${m.name}, ADMIN ${m.allowed.permissions.join(' + ')} : ${show(ok)}`);
-    await m.checkAllowed(ok);
+    if (m.superadminOnly) {
+        await expectAdminRefusal(m, m.allowed, `ADMIN ${m.allowed.permissions.join(' + ')}`);
+    } else {
+        const ok = await m.byAllowed(m.allowed.accessToken);
+        assert.equal(ok.status, expected, `${m.name}, ADMIN ${m.allowed.permissions.join(' + ')} : ${show(ok)}`);
+        await m.checkAllowed(ok);
+    }
     const sup = await m.bySuper(superadmin.accessToken);
     assert.equal(sup.status, expected, `${m.name}, SUPERADMIN : ${show(sup)}`);
     await m.checkSuper(sup);
@@ -283,7 +290,7 @@ describe('R2 — lectures réservées à la propriétaire ou à un admin events.
 
     test('GET /api/partner/team/[eventId] (équipe et téléphones) : events.read', async () => {
         const ctrl = await newController(partnerA, evA.eventId, { label: 'dp9-equipe' });
-        const read: Call = (t) => call('team/[eventId]', 'GET', `/api/partner/team/${evA.eventId}`, t, { eventId: evA.eventId });
+        const read: Call = (t) => call('team/[eventId]', 'GET', `/api/partner/team/${evA.eventId}?partnerId=${partnerA.partnerId}`, t, { eventId: evA.eventId }); // droits admin A (I-2) : partenaire nommé
         const check = async (res: RouteResult): Promise<void> => {
             assert.ok(JSON.stringify(res.body.controllers ?? []).includes(ctrl.userId), `équipe de A lue : ${show(res)}`);
         };
@@ -296,7 +303,7 @@ describe('R2 — lectures réservées à la propriétaire ou à un admin events.
 
     test('GET /api/partner/team/all : events.read ; la partenaire B ne lit que sa propre équipe', async () => {
         const ctrl = await newController(partnerA, evA.eventId, { label: 'dp9-toutes' });
-        const read: Call = (t) => call('team/all', 'GET', '/api/partner/team/all', t, {});
+        const read: Call = (t) => call('team/all', 'GET', `/api/partner/team/all?partnerId=${partnerA.partnerId}`, t, {}); // droits admin A (I-2) : partenaire nommé
         const secret = async (res: RouteResult): Promise<void> => {
             assert.ok(JSON.stringify(res.body).includes(ctrl.userId), `toutes les équipes, contrôleur de A présent : ${show(res)}`);
         };
@@ -340,7 +347,7 @@ describe('R2 — lectures réservées à la propriétaire ou à un admin events.
         });
     });
 
-    test('POST …/participants-export AVEC contacts : events.read + partners.read ; events.read seul → 403 permission partners.read', async () => {
+    test('POST …/participants-export AVEC contacts : SUPERADMIN seul ; ADMIN events.read + partners.read et events.read seul → 403 SUPERADMIN_ONLY', async () => {
         const body = { includeContacts: true, purpose: 'URGENT_EVENT_INFO' };
         const exp: Call = (t) => call('events/[id]/participants-export', 'POST', `/api/partner/events/${evA.eventId}/participants-export`, t, { id: evA.eventId }, body);
         let count = 0;
@@ -351,8 +358,8 @@ describe('R2 — lectures réservées à la propriétaire ou à un admin events.
             count = now;
         };
         await runMatrix({
-            name: 'POST …/participants-export (avec contacts)', permission: 'partners.read', allowed: await adminWith(['events.read', 'partners.read']),
-            other: await adminWith(['events.read']), refused: exp,
+            name: 'POST …/participants-export (avec contacts)', permission: 'events.read', superadminOnly: true, altAdminCodes: ['SUPERADMIN_ONLY'],
+            allowed: await adminWith(['events.read', 'partners.read']), other: await adminWith(['events.read']), refused: exp,
             state: async () => { count = await exportsCount(evA.eventId); return count; },
             byAllowed: exp, checkAllowed: check, bySuper: exp, checkSuper: check,
         });
@@ -360,12 +367,12 @@ describe('R2 — lectures réservées à la propriétaire ou à un admin events.
 });
 
 describe('R2 — écritures réservées à la propriétaire ou à un admin events.write', () => {
-    test('POST …/transition {to:SUSPENDU} (reproduction la plus forte) : admin sans events.write refusé, événement toujours PUBLIE ; events.write suspend, SUPERADMIN réactive', async () => {
+    test('POST …/transition {to:SUSPENDU} (reproduction la plus forte) : toute l’administration en lecture seule sur la route du partenaire, événement toujours PUBLIE', async () => {
         const ev = await event('droits-9bis-transition');
         const suspend: Call = (t) => call('events/[id]/transition', 'POST', `/api/partner/events/${ev.eventId}/transition`, t, { id: ev.eventId }, { to: 'SUSPENDU', reason: REASON });
         await runMatrix({
-            name: 'POST …/transition', permission: 'events.write', allowed: await adminWith(['events.write']),
-            other: await adminWith(['events.read', 'refunds.manage', 'partners.read']), altAdminCodes: ['TRANSITION_NOT_ALLOWED'],
+            name: 'POST …/transition', permission: 'events.write', adminReadOnly: true, allowed: await adminWith(['events.write']),
+            other: await adminWith(['events.read', 'refunds.manage', 'partners.read']),
             refused: suspend, state: () => eventStatus(ev.eventId),
             byAllowed: suspend, checkAllowed: async () => assert.equal(await eventStatus(ev.eventId), 'SUSPENDU', 'suspendu par l’admin events.write'),
             bySuper: (t) => call('events/[id]/transition', 'POST', `/api/partner/events/${ev.eventId}/transition`, t, { id: ev.eventId }, { to: 'PUBLIE', reason: REASON }),
@@ -373,15 +380,15 @@ describe('R2 — écritures réservées à la propriétaire ou à un admin event
         });
     });
 
-    test('POST …/cancel : admin sans events.write refusé, événement toujours PUBLIE ; events.write et SUPERADMIN annulent', async () => {
+    test('POST …/cancel : toute l’administration en lecture seule sur la route du partenaire, événement toujours PUBLIE', async () => {
         const first = await event('droits-9bis-annule-1');
         const second = await event('droits-9bis-annule-2');
         const cancel = (ev: DraftEvent): Call => (t) => call('events/[id]/cancel', 'POST', `/api/partner/events/${ev.eventId}/cancel`, t, { id: ev.eventId }, {
             publicNotice: 'Événement annulé par Event Village (test des droits).', internalReason: REASON, confirmTitle: ev.title,
         });
         await runMatrix({
-            name: 'POST …/cancel', permission: 'events.write', allowed: await adminWith(['events.write']),
-            other: await adminWith(['events.read', 'refunds.manage', 'partners.read']), altAdminCodes: ['TRANSITION_NOT_ALLOWED'],
+            name: 'POST …/cancel', permission: 'events.write', adminReadOnly: true, allowed: await adminWith(['events.write']),
+            other: await adminWith(['events.read', 'refunds.manage', 'partners.read']),
             refused: cancel(first), state: () => eventStatus(first.eventId),
             byAllowed: cancel(first), checkAllowed: async () => assert.equal(await eventStatus(first.eventId), 'ANNULE', 'annulé par l’admin events.write'),
             bySuper: cancel(second), checkSuper: async () => assert.equal(await eventStatus(second.eventId), 'ANNULE', 'annulé par le SUPERADMIN'),
@@ -520,8 +527,8 @@ describe('R2 — écritures réservées à la propriétaire ou à un admin event
     });
 });
 
-describe('R2 — remboursement réservé à la propriétaire ou à un admin refunds.manage', () => {
-    test('POST …/tickets/[ticketId]/refund : events.read et events.write ne suffisent pas ; refunds.manage et SUPERADMIN remboursent', async () => {
+describe('R2 — remboursement par la route du partenaire réservé à la propriétaire (l’administration rembourse par /api/admin/tickets/[id]/refund)', () => {
+    test('POST …/tickets/[ticketId]/refund : toute l’administration est en lecture seule, refunds.manage et SUPERADMIN compris ; aucun versement', async () => {
         const [t0, t1, t2] = tickets.map((t) => String(t.id));
         const refund = (ticketId: string): Call => (t) => call('events/[id]/tickets/[ticketId]/refund', 'POST',
             `/api/partner/events/${evA.eventId}/tickets/${ticketId}/refund`, t, { id: evA.eventId, ticketId }, { reason: REASON });
@@ -534,13 +541,14 @@ describe('R2 — remboursement réservé à la propriétaire ou à un admin refu
         };
         try {
             await runMatrix({
-                name: 'POST …/tickets/[ticketId]/refund', permission: 'refunds.manage', allowed: await adminWith(['refunds.manage']),
+                name: 'POST …/tickets/[ticketId]/refund', permission: 'refunds.manage', adminReadOnly: true, allowed: await adminWith(['refunds.manage']),
                 other: await adminWith(['events.read', 'events.write']), refused: refund(t0), state: () => ticketState(t0),
                 byAllowed: refund(t1), checkAllowed: check(t1, 'admin refunds.manage'),
                 bySuper: refund(t2), checkSuper: check(t2, 'SUPERADMIN'),
             });
+            for (const t of [t0, t1, t2]) assert.equal((await ticketState(t)).cashouts, 0, 'aucun versement créé par l’administration');
         } finally {
-            const leaked = (await cashoutsByKey(`REFUND-TKT-${t0}`)).map((c) => c.id);
+            const leaked = (await Promise.all([t0, t1, t2].map((t) => cashoutsByKey(`REFUND-TKT-${t}`)))).flat().map((c) => c.id);
             await settle([...done, ...leaked]);
         }
     });
@@ -582,13 +590,13 @@ describe('R2 — RPC directes (acteur en paramètre)', () => {
         assert.equal((data as Row).actions, undefined, 'aucune action servie');
     });
 
-    test('participants_export : avec contacts, events.read seul → PERMISSION_MISSING sans journal ; sans contacts, admin sans permission refusé', async () => {
+    test('participants_export : avec contacts, ADMIN events.read → SUPERADMIN_ONLY sans journal ; sans contacts, admin sans permission refusé', async () => {
         const reader = await adminWith(['events.read']);
         const before = await exportsCount(evA.eventId);
         const contacts = await service.rpc('participants_export', { p: { event_id: evA.eventId, actor_id: reader.userId, include_contacts: true, purpose: 'URGENT_EVENT_INFO' } });
         assert.equal(contacts.error, null, contacts.error?.message);
         assert.equal((contacts.data as Row).ok, false, `R2 : export avec contacts sans partners.read : ${JSON.stringify(contacts.data).slice(0, 400)}`);
-        assert.equal((contacts.data as Row).code, 'PERMISSION_MISSING', JSON.stringify(contacts.data).slice(0, 400));
+        assert.equal((contacts.data as Row).code, 'SUPERADMIN_ONLY', JSON.stringify(contacts.data).slice(0, 400));
         const plain = await service.rpc('participants_export', { p: { event_id: evA.eventId, actor_id: bare.userId, include_contacts: false } });
         assert.equal(plain.error, null, plain.error?.message);
         assert.equal((plain.data as Row).ok, false, `R2 : export par un admin sans permission : ${JSON.stringify(plain.data).slice(0, 400)}`);

@@ -10,7 +10,7 @@ import { noticesText } from '@/lib/admin/confirmations';
  * fiche (modale « Dossier du partenaire » de /admin/dashboard).
  *
  * Envoi : `PATCH /api/admin/partners/[id]/status { status, reason }` (route existante, RPC partner_status_set) :
- *  - « Suspendre » (VALIDE → SUSPENDU, permission partners.suspend) : ses événements en ligne passent SUSPENDU par la
+ *  - « Suspendre » (VALIDE → SUSPENDU, SUPERADMIN seul) : ses événements en ligne passent SUSPENDU par la
  *    cascade, ses fonds sont gelés, ses sessions fermées ;
  *  - « Réactiver » (SUSPENDU → VALIDE, permission partners.validate) : seuls les événements suspendus par la cascade et
  *    restés tels quels reviennent en ligne.

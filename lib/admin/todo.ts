@@ -22,7 +22,7 @@ export type TodoLineKey =
     | 'sms_cap'
     | 'debts';
 
-export const TODO_LINES: ReadonlyArray<{ key: TodoLineKey; permission: string | readonly string[] }> = [
+export const TODO_LINES: ReadonlyArray<{ key: TodoLineKey; permission: string | readonly string[]; superadminOnly?: boolean }> = [
     { key: 'to_resume', permission: 'refunds.manage' },
     { key: 'events_to_validate', permission: 'events.write' },
     { key: 'partners_to_validate', permission: 'partners.validate' },
@@ -36,12 +36,14 @@ export const TODO_LINES: ReadonlyArray<{ key: TodoLineKey; permission: string | 
     { key: 'cash_discrepancies', permission: 'events.write' },
     { key: 'failed_sends', permission: 'notifications.write' },
     { key: 'sms_cap', permission: 'notifications.read' },
-    { key: 'debts', permission: 'payments.read' },
+    // Lot « Droits admin — A » (Q10) : créances = finances globales, super-administrateur seul
+    { key: 'debts', permission: 'payments.read', superadminOnly: true },
 ];
 
 /** Lignes ouvertes à ces droits, dans l'ordre de l'écran (un droit suffit pour les lignes composites). */
-export function todoLinesFor(permissions: readonly string[]): TodoLineKey[] {
+export function todoLinesFor(permissions: readonly string[], isSuperadmin = false): TodoLineKey[] {
     return TODO_LINES.filter((l) => {
+        if (l.superadminOnly && !isSuperadmin) return false;
         const required: readonly string[] = typeof l.permission === 'string' ? [l.permission] : l.permission;
         return required.some((p) => permissions.includes(p));
     }).map((l) => l.key);

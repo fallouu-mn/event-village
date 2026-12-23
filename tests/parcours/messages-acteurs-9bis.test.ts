@@ -21,6 +21,7 @@
 import '../helpers/env';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { PARTNER_REASON, REACTIVATION_REASON } from '../helpers/droits-admin';
 import { randomBytes } from 'node:crypto';
 import { assertLot9bisInvariants } from '../helpers/lot9bis-invariants';
 import { smsDateTime } from '../../lib/notifications/sms-format';
@@ -82,8 +83,9 @@ async function smsStart(eventId: string): Promise<string> {
     return smsDateTime(`${String(ev.start_date)}T${time}.000Z`);
 }
 
-function cancelInput(ev: DraftEvent): { publicNotice: string; internalReason: string; confirmTitle: string } {
-    return { publicNotice: PUBLIC_NOTICE, internalReason: INTERNAL_REASON, confirmTitle: ev.title };
+/** `partnerReason` : lu par la base seulement quand l'administration annule (lot « Droits admin — A », M7). */
+function cancelInput(ev: DraftEvent): { publicNotice: string; internalReason: string; confirmTitle: string; partnerReason: string } {
+    return { publicNotice: PUBLIC_NOTICE, internalReason: INTERNAL_REASON, confirmTitle: ev.title, partnerReason: PARTNER_REASON };
 }
 
 async function putEvent(user: Buyer, eventId: string, patch: Row): Promise<RouteResult> {
@@ -108,23 +110,26 @@ function describeRows(rows: OutboxRow[]): string {
 // ── R15 : partenaire et admins ─────────────────────────────────────────────
 
 describe('9b.33 R15 : partenaire prévenue d\'une annulation par un admin, admins prévenus d\'une annulation par la partenaire', () => {
-    test('un admin annule : EVENT_CANCELLED_BY_ADMIN à la partenaire (IN_APP et SMS) avant tout versement, SMS exact avec l\'avis public', async () => {
+    // Lot « Droits admin — A » (M7, modification signalée au rapport) : le SMS donne le motif écrit pour la partenaire (avant : l'avis public)
+    test('un admin annule : EVENT_CANCELLED_BY_ADMIN à la partenaire (IN_APP et SMS) avant tout versement, SMS exact avec le motif qui lui est destiné', async () => {
+        const partnerReason = 'Sécurité non assurée';
         const ev = await publishedEvent('Annul admin');
         const buyer = await newBuyer('act-acheteur');
         await buyConfirmed(buyer, ev, [[STANDARD, 1]]);
         await flushNotifications({ eventIds: [ev.eventId] }); const mark = smsMark(partner.phoneE164); // avis antérieurs (validation, premier billet) remis avant la marque
 
-        assertRpcOk(await rpcCancel(ev.eventId, await superadminId(), cancelInput(ev)), 'annulation par un admin');
+        assertRpcOk(await rpcCancel(ev.eventId, await superadminId(), { ...cancelInput(ev), partnerReason }), 'annulation par un admin');
 
         const rows = await rowsOf('EVENT_CANCELLED_BY_ADMIN', ev.eventId, partner.userId);
         assert.ok(channels(rows).includes('IN_APP') && channels(rows).includes('SMS'),
             `EVENT_CANCELLED_BY_ADMIN à la partenaire, in-app et SMS, dès l'annulation : ${describeRows(rows)}`);
+        assert.ok(rows.every((x) => x.template_data.reason === partnerReason && x.template_data.public_notice === PUBLIC_NOTICE), `motif de la partenaire et avis public : ${describeRows(rows)}`);
         assert.deepEqual(await outboxRows({ type: ['CANCEL_REFUNDS_DONE', 'CANCEL_REFUNDS_BLOCKED'], eventId: ev.eventId }), [],
             'prévenue avant tout versement : les avis de fin des remboursements n\'existent pas encore');
 
         await flushNotifications({ eventIds: [ev.eventId] });
         const texts = smsTo(partner.phoneE164, mark).map((m) => m.message);
-        assert.deepEqual(texts, [`Event Village : ${ev.title} annulé par l'administration. Motif : ${PUBLIC_NOTICE}. ${APP_URL}/partner/events`],
+        assert.deepEqual(texts, [`Event Village : ${ev.title} annulé par l'administration. Motif : ${partnerReason}. ${APP_URL}/partner/events`],
             'un SMS à la partenaire, texte exact (11.1 N13)');
         assert.ok(!texts.join(' ').includes(INTERNAL_REASON), 'le motif interne n\'est jamais envoyé');
     });
@@ -177,7 +182,7 @@ describe('9b.33 R33 : contrôleurs affectés prévenus (annulation et changement
         const controller = await newController(partner, ev.eventId, { label: 'act-susp' });
         const admin = await superadminId();
         assertRpcOk(await rpcTransition(ev.eventId, admin, 'SUSPENDU', 'Signalement en cours'), 'suspension');
-        assertRpcOk(await rpcTransition(ev.eventId, admin, 'PUBLIE'), 'reprise');
+        assertRpcOk(await rpcTransition(ev.eventId, admin, 'PUBLIE', REACTIVATION_REASON), 'reprise');
 
         const rows = await rowsOf('CONTROLLER_EVENT_STATUS', ev.eventId, controller.userId);
         assert.equal(rows.filter((r) => r.channel === 'IN_APP').length, 2, `deux avis in-app (suspension, reprise) : ${describeRows(rows)}`);
@@ -214,7 +219,7 @@ describe('9b.35 R24 : suspension et reprise en in-app et push pour les porteurs,
         await buyConfirmed(holder, ev, [[STANDARD, 1]]);
         const admin = await superadminId();
         assertRpcOk(await rpcTransition(ev.eventId, admin, 'SUSPENDU', 'Signalement en cours'), 'suspension');
-        assertRpcOk(await rpcTransition(ev.eventId, admin, 'PUBLIE'), 'reprise');
+        assertRpcOk(await rpcTransition(ev.eventId, admin, 'PUBLIE', REACTIVATION_REASON), 'reprise');
 
         const statusRows = await outboxRows({ type: ['EVENT_SUSPENDED_HOLDER', 'EVENT_REACTIVATED_HOLDER'], eventId: ev.eventId, userId: holder.userId });
         assert.deepEqual(Array.from(new Set(statusRows.map((r) => r.type))).sort(), ['EVENT_REACTIVATED_HOLDER', 'EVENT_SUSPENDED_HOLDER'],

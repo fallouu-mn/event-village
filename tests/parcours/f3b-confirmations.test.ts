@@ -62,13 +62,16 @@ describe('1. chaque avis annoncé correspond au registre des avis', () => {
     });
 
     test('phrases : un avis sans SMS le dit, un avis sans motif le dit', async () => {
-        const { noticesText } = await mod();
+        const { noticesText, CONFIRMATION_NOTICES } = await mod();
         const suspend = noticesText('event_suspend');
         assert.match(suspend, /^Prévenus : /);
-        // Finition 4 (décision du client du 19/11) : les détenteurs sont prévenus aussi par SMS ; l'avis sans SMS est celui de la fin
-        // d'un événement à la partenaire (modification signalée au rapport)
+        // Finition 4 (décision du client du 19/11) : les détenteurs sont prévenus aussi par SMS
         assert.match(suspend, /les détenteurs de billets par SMS, notification et email \(si une adresse vérifiée\), sans votre motif/);
-        assert.match(noticesText('event_finish'), /le partenaire par notification et email \(si une adresse vérifiée\), sans SMS, sans votre motif/);
+        // Lot « Droits admin — A » (Q6, C3 ; modification signalée au rapport) : « Terminer » n'existe plus pour l'administration
+        // (event_finish retiré) ; l'avis sans SMS est celui de la décision sur un retrait ; la réactivation donne son motif
+        assert.ok(!('event_finish' in CONFIRMATION_NOTICES), 'confirmation « Terminer » encore présente');
+        assert.match(noticesText('cashout_mark_paid_withdrawal'), /au nom de l’administration par notification et email \(si une adresse vérifiée\), sans SMS, avec votre motif/);
+        assert.match(noticesText('event_reactivate'), /^Prévenus : le partenaire [^;]*avec votre motif/);
         assert.match(noticesText('account_reactivate'), /sans votre motif/);
         assert.match(noticesText('partner_reactivate'), /sans votre motif/);
         assert.match(noticesText('event_close'), /les détenteurs de billets par SMS/);
@@ -79,7 +82,6 @@ describe('2. base : une transition par l’administration ne met en file que des
     const CASES: Array<[string, string, string]> = [
         ['event_suspend', 'PUBLIE', 'SUSPENDU'],
         ['event_reactivate', 'SUSPENDU', 'PUBLIE'],
-        ['event_finish', 'PUBLIE', 'TERMINE'],
         ['event_close', 'SUSPENDU', 'TERMINE'],
     ];
     for (const [key, from, to] of CASES) {
@@ -124,7 +126,7 @@ describe('2. base : une transition par l’administration ne met en file que des
 describe('3. écrans : chaque confirmation dit qui est prévenu, et seulement ce qui se passe', () => {
     test('les confirmations de la consigne lisent leur phrase du module', () => {
         const uses: Array<[string, string[]]> = [
-            ['app/admin/events/[id]/page.tsx', ['event_suspend', 'event_reactivate', 'event_finish', 'event_close']],
+            ['app/admin/events/[id]/page.tsx', ['event_suspend', 'event_reactivate', 'event_close']],
             ['components/admin/RefundsToRetry.tsx', ['cashout_mark_paid_refund', 'cashout_mark_paid_withdrawal']],
             ['components/admin/PartnerStatusDialog.tsx', ['partner_suspend', 'partner_reactivate']],
             // Lot 13g-1 : les candidatures vivent dans PartnerCandidates (/admin/partners), plus sur le tableau de bord.
@@ -143,7 +145,8 @@ describe('3. écrans : chaque confirmation dit qui est prévenu, et seulement ce
         assert.match(read('components/admin/RefundsToRetry.tsx'), /Un SMS part tout de suite à \$\{[^}]+\} : ne le faites qu’après avoir vérifié le versement\./);
         const sheet = read('app/admin/events/[id]/page.tsx');
         assert.match(sheet, /title: 'Clore l’événement \?'/, 'clôture d’un suspendu titrée « Terminer »');
-        assert.match(sheet, /Les détenteurs de billets ne sont pas prévenus\./, '« Terminer » ne dit pas que les détenteurs ne sont pas prévenus');
+        // Lot « Droits admin — A » (Q6, modification signalée au rapport) : « Terminer » et « Publier » n'existent plus sur la fiche
+        assert.doesNotMatch(sheet, /title: 'Terminer|title: 'Publier|noticesText\('event_finish'\)/, '« Terminer » ou « Publier » encore proposé à l’administration');
     });
 
     test('les phrases fausses d’avant ont disparu', () => {

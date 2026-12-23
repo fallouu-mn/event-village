@@ -10,7 +10,6 @@
 export const PERMISSION_DEPENDENCIES: Readonly<Record<string, string>> = {
     'users.write': 'users.read',
     'partners.validate': 'partners.read',
-    'partners.suspend': 'partners.read',
     'events.write': 'events.read',
     'notifications.write': 'notifications.read',
 };
@@ -47,22 +46,22 @@ export const PERMISSION_PROFILES: ReadonlyArray<{ key: string; label: string; hi
     },
     {
         key: 'finance',
-        label: 'Finance',
-        hint: 'Suit l’argent et traite les versements à reprendre.',
+        label: 'Paiements des clients',
+        hint: 'Aide un client sur son paiement et reprend les remboursements bloqués.',
         permissions: withDependencies(['payments.read', 'refunds.manage', 'statistics.read']),
     },
     {
         key: 'lecture',
         label: 'Lecture seule',
-        hint: 'Voit tout ce qui se lit, sans rien changer.',
+        hint: 'Voit ce qu’un administrateur peut lire, sans rien changer.',
         permissions: ['users.read', 'partners.read', 'events.read', 'payments.read', 'statistics.read', 'notifications.read', 'settings.read'],
     },
 ];
 
 /** Thèmes de la grille des droits (fieldset et légende). */
 export const PERMISSION_GROUPS: ReadonlyArray<{ title: string; permissions: string[] }> = [
-    { title: 'Événements et partenaires', permissions: ['events.read', 'events.write', 'partners.read', 'partners.validate', 'partners.suspend', 'halls.validate'] },
+    { title: 'Événements et partenaires', permissions: ['events.read', 'events.write', 'partners.read', 'partners.validate', 'halls.validate'] },
     { title: 'Comptes et messages', permissions: ['users.read', 'users.write', 'notifications.read', 'notifications.write', 'communications.manage'] },
     { title: 'Argent', permissions: ['payments.read', 'refunds.manage', 'referrals.manage', 'statistics.read'] },
-    { title: 'Terrain et réglages', permissions: ['access.operate', 'settings.read'] },
+    { title: 'Réglages', permissions: ['settings.read'] },
 ];

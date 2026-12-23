@@ -465,7 +465,7 @@ export function TeamPanel({ scope, eventId, partnerId, signal = 0, onOpenTab, li
                                             </div>
                                             <div className="flex flex-col gap-2">
                                                 <p className="text-sm tabular-nums text-foreground-strong">{displayPhone(m.phone)}</p>
-                                                <ContactButtons phone={m.phone} name={name} message={whatsappMessage(m, organizer, m.assignments.find((a) => !a.past), origin)} />
+                                                {!actsAsAdmin && <ContactButtons phone={m.phone} name={name} message={whatsappMessage(m, organizer, m.assignments.find((a) => !a.past), origin)} />}
                                             </div>
                                             <div className="border-t border-border pt-3">{eventLines(m)}</div>
                                             {memberActions(m)}
@@ -481,7 +481,7 @@ export function TeamPanel({ scope, eventId, partnerId, signal = 0, onOpenTab, li
                                                     <p className="font-semibold text-foreground-strong">{memberName(m)}</p>
                                                     <p className="tabular-nums text-muted-foreground">{displayPhone(m.phone)}</p>
                                                 </div>
-                                                <ContactButtons phone={m.phone} name={memberName(m)} message={whatsappMessage(m, organizer, m.assignments.find((a) => !a.past), origin)} />
+                                                {!actsAsAdmin && <ContactButtons phone={m.phone} name={memberName(m)} message={whatsappMessage(m, organizer, m.assignments.find((a) => !a.past), origin)} />}
                                             </div>
                                         ),
                                     },
@@ -522,7 +522,7 @@ export function TeamPanel({ scope, eventId, partnerId, signal = 0, onOpenTab, li
                                                 <p className="text-sm text-muted-foreground">{st.line}</p>
                                             </div>
                                             <div className="flex flex-col gap-2 md:items-end">
-                                                {inv.state === 'PENDING' && <ContactButtons phone={inv.phone_entered} name={inv.display_name} message={invitationWhatsappMessage(inv, organizer, origin)} />}
+                                                {!actsAsAdmin && inv.state === 'PENDING' && <ContactButtons phone={inv.phone_entered} name={inv.display_name} message={invitationWhatsappMessage(inv, organizer, origin)} />}
                                                 {canManage && (
                                                     <div className="flex flex-wrap gap-2">
                                                         {inv.state === 'PENDING' ? (

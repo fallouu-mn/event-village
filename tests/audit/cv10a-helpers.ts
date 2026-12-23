@@ -122,8 +122,9 @@ export const clientCancel = (id: string, token: string): Promise<Reply> =>
     routeId('POST', 'halls/reservations/[id]/cancel', id, token, {});
 export const partnerAction = (id: string, token: string, body: Row): Promise<Reply> =>
     routeId('POST', 'partner/halls/reservations/[id]/status', id, token, body);
+/** Lot « Droits admin — A » (Q3) : raison choisie dans la liste fermée et commentaire (ancien corps : { reason }). */
 export const adminCancel = (id: string, token: string, reason: string): Promise<Reply> =>
-    routeId('POST', 'admin/halls/reservations/[id]/cancel', id, token, { reason });
+    routeId('POST', 'admin/halls/reservations/[id]/cancel', id, token, { motive: 'CLIENT_EMPECHE', comment: reason });
 
 /** Lecture brute (lecture seule) d'une requête SQL sur la base locale. */
 export async function sql<T extends Row = Row>(text: string, params: unknown[] = []): Promise<T[]> {

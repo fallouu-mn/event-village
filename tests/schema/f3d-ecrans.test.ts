@@ -58,19 +58,20 @@ describe('4b. Équipe d’un admin : choix de l’organisatrice et lien depuis l
     });
 });
 
-describe('4c. écart de caisse : « Valider l’écart » à l’écran d’un admin events.write', () => {
-    test('la section « Écarts à valider » s’affiche pour la propriétaire, le SUPERADMIN et un admin events.write', () => {
+// Lot « Droits admin — A » (C2, modification signalée au rapport) : l'administration ne valide plus un écart de caisse. La
+// section reste à la propriétaire ; en supervision (ADMIN, SUPERADMIN), elle disparaît.
+describe('4c. écart de caisse : « Valider l’écart » à la propriétaire seule, jamais à l’administration', () => {
+    test('la section « Écarts à valider » s’affiche pour la propriétaire, pas pour un ADMIN ni un SUPERADMIN', () => {
         const cash = read('components/partner/pilotage/CashTab.tsx');
-        // Avant la 3d : {!hasAnyRole(['ADMIN', 'SUPERADMIN']) && <DiscrepancyValidation …/>} : cachée à tout admin, alors que la
-        // route et la base laissent valider un admin events.write depuis la 2a.
-        assert.doesNotMatch(cash, /!hasAnyRole\(\['ADMIN', 'SUPERADMIN'\]\) && <DiscrepancyValidation/, 'section cachée à tout administrateur');
         const render = /\{(\w+) && <DiscrepancyValidation\b/.exec(cash);
         assert.ok(render, 'la section doit dépendre d’un seul booléen nommé');
         const decl = new RegExp(`const ${render[1]} = ([^;]+);`).exec(cash);
         assert.ok(decl, `déclaration de ${render[1]} absente`);
-        assert.match(decl[1], /!hasAnyRole\(\['ADMIN', 'SUPERADMIN'\]\)/, 'la propriétaire (compte non admin) doit garder la section');
-        assert.match(decl[1], /hasRole\('SUPERADMIN'\)/, 'le SUPERADMIN doit voir la section');
-        assert.match(decl[1], /hasPermission\('events\.write'\)/, 'un admin events.write doit voir la section');
+        assert.equal(decl[1].trim(), '!supervision', 'la section dépend de la seule supervision');
+        assert.match(cash, /const supervision = useSupervision\(\);/, 'supervision lue par le module commun');
+        const hook = read('components/partner/useSupervision.ts');
+        assert.match(hook, /hasAnyRole\(\['ADMIN', 'SUPERADMIN'\]\) && !hasRole\('PARTENAIRE'\)/, 'supervision : tout compte d’administration, jamais un partenaire');
+        assert.doesNotMatch(cash, /hasPermission\('events\.write'\)/, 'aucun droit d’administration ne rouvre la section');
         const start = cash.indexOf('function DiscrepancyValidation');
         const end = cash.indexOf('\nfunction ', start + 10);
         assert.match(cash.slice(start, end === -1 ? undefined : end), /Valider l’écart/);

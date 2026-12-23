@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
 import { apiFailure, PublicError } from '@/lib/api/public-error';
 import { CashoutService } from '@/lib/payments/cashout.service';
+import { withdrawalDecisionGuard } from '@/lib/payments/cashout-decision-guard';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +14,8 @@ export const dynamic = 'force-dynamic';
  * si SamirPay dit FAILED ou CANCELLED (409 PROVIDER_SAYS_FAILED). cashout_admin_decide pose CONFIRME,
  * provider_status MANUEL, la référence, applique les effets (cashout_finalize) et écrit l'audit CASHOUT_MARKED_PAID
  * dans la même transaction : sans journal, rien n'est fait (500). Réponse 200 `{ ok: true, status: 'CONFIRME' }`.
+ * Lot « Droits admin — A » (Q2, C3) : sur un RETRAIT, super-administrateur seul (403 SUPERADMIN_ONLY) et mot de passe saisi
+ * depuis moins de 10 minutes (403 PASSWORD_CONFIRMATION_REQUIRED) ; le partenaire reçoit le motif.
  */
 export async function POST(
     request: NextRequest,
@@ -26,8 +29,9 @@ export async function POST(
     try {
         const { id } = await Promise.resolve(params);
         const body = await readBody(request);
+        const guard = await withdrawalDecisionGuard(request, auth.user);
         const out = await CashoutService.adminDecide({
-            cashoutId: String(id ?? ''), actorId: auth.user.id, action: 'MARK_PAID', reason: body.reason, reference: body.reference, fees: body.fees,
+            cashoutId: String(id ?? ''), actorId: auth.user.id, ...guard, action: 'MARK_PAID', reason: body.reason, reference: body.reference, fees: body.fees,
         });
         return NextResponse.json(out);
     } catch (err) {

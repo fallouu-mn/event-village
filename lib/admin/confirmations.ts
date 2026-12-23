@@ -10,6 +10,8 @@
  * d'événement aux avis réellement mis en file en base. Module pur, lisible par un composant client.
  */
 
+// Lot « Droits admin — A » (Q6, I1) : plus de confirmation « publier » ni « terminer », ces deux gestes reviennent à
+// l'organisatrice.
 export type NoticeChannel = 'IN_APP' | 'SMS' | 'EMAIL' | 'PUSH';
 
 export interface Notice {
@@ -28,7 +30,6 @@ export interface Notice {
 export type ConfirmationKey =
     | 'event_suspend'
     | 'event_reactivate'
-    | 'event_finish'
     | 'event_close'
     | 'cashout_mark_paid_refund'
     | 'cashout_mark_paid_withdrawal'
@@ -53,12 +54,10 @@ export const CONFIRMATION_NOTICES: Readonly<Record<ConfirmationKey, Notice[]>> =
         { who: 'les contrôleurs affectés', type: 'CONTROLLER_EVENT_STATUS', channels: ALL_CHANNELS, withReason: false },
     ],
     event_reactivate: [
-        { who: 'le partenaire', type: 'EVENT_REACTIVATED', channels: PARTNER_FULL, withReason: false },
+        // Lot « Droits admin — A » (Q6) : motif obligatoire, repris dans l'avis du partenaire
+        { who: 'le partenaire', type: 'EVENT_REACTIVATED', channels: PARTNER_FULL, withReason: true },
         { who: 'les détenteurs de billets', type: 'EVENT_REACTIVATED_HOLDER', channels: ALL_CHANNELS, withReason: false, optIn: true },
         { who: 'les contrôleurs affectés', type: 'CONTROLLER_EVENT_STATUS', channels: ALL_CHANNELS, withReason: false },
-    ],
-    event_finish: [
-        { who: 'le partenaire', type: 'EVENT_FINISHED', channels: ['IN_APP', 'EMAIL', 'PUSH'], withReason: false },
     ],
     event_close: [
         { who: 'le partenaire', type: 'EVENT_CLOSED_BY_ADMIN', channels: PARTNER_FULL, withReason: true },
@@ -69,6 +68,8 @@ export const CONFIRMATION_NOTICES: Readonly<Record<ConfirmationKey, Notice[]>> =
     ],
     cashout_mark_paid_withdrawal: [
         { who: 'le bénéficiaire du retrait', type: 'WITHDRAWAL_PAID', channels: PARTNER_FULL, withReason: false },
+        // Lot « Droits admin — A » (C3) : un second avis nomme l'administration et donne le motif
+        { who: 'le bénéficiaire, au nom de l’administration', type: 'WITHDRAWAL_DECIDED_BY_ADMIN', channels: ['IN_APP', 'EMAIL', 'PUSH'], withReason: true },
     ],
     partner_validate: [
         { who: 'le partenaire', type: 'PARTNER_VALIDATED', channels: PARTNER_ACCOUNT, withReason: false },

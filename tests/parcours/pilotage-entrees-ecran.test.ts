@@ -24,6 +24,7 @@ const ENTRIES_TAB = `${PILOTAGE}/EntriesTab.tsx`;
 const BREAKDOWN = `${PILOTAGE}/EntriesBreakdown.tsx`;
 const SUMMARY = `${PILOTAGE}/ClosingReportSummary.tsx`;
 const CLOSING_TAB = `${PILOTAGE}/ClosingTab.tsx`;
+const EXPORT_BLOCK = `${PILOTAGE}/ParticipantsExport.tsx`;
 const SETTINGS_PAGE = 'app/admin/finance-settings/page.tsx';
 
 /** Apostrophes et espaces insécables ramenés à leur forme simple (textes-techniques-9bis.test.ts:58). */
@@ -130,8 +131,10 @@ describe('9t.18 T4 — écrans du tableau de bord des entrées', () => {
     });
 
     test('description de l’export à jour', () => {
-        const src = source(CLOSING_TAB, 'onglet Clôture');
-        assertTexts(src, CLOSING_TAB, ['Fichier à ouvrir dans un tableur (Excel) : nom, catégorie, origine, statut du billet, heure d’entrée, zone et porte. Aucune donnée de paiement ni numéro de billet.']);
-        assert.ok(!src.includes(norm('statut du billet et heure d’entrée.')), `${CLOSING_TAB} : ancienne description de l’export (5 colonnes)`);
+        // Lot « Droits admin — A » : le bloc d'export a son propre fichier (monté par l'onglet Clôture et par la fiche admin)
+        const src = source(EXPORT_BLOCK, 'bloc d’export');
+        assert.match(fs.readFileSync(path.join(process.cwd(), CLOSING_TAB), 'utf8'), /<ParticipantsExport\b/, 'bloc d’export monté par l’onglet Clôture');
+        assertTexts(src, EXPORT_BLOCK, ['Fichier à ouvrir dans un tableur (Excel) : nom, catégorie, origine, statut du billet, heure d’entrée, zone et porte. Aucune donnée de paiement ni numéro de billet.']);
+        assert.ok(!src.includes(norm('statut du billet et heure d’entrée.')), `${EXPORT_BLOCK} : ancienne description de l’export (5 colonnes)`);
     });
 });

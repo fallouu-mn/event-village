@@ -9,7 +9,7 @@
  * l'égalité exacte.
  */
 export const INVENTAIRE_ECRITURES_TS: Readonly<Record<string, number>> = {
-    'app/api/admin/promotions/route.ts': 1,
+    // Lot « Droits admin — A » (M2) : 'app/api/admin/promotions/route.ts' retiré (1 → 0), l'ancienne route est supprimée
     'app/api/cron/payments-reconcile/route.ts': 1,
     'lib/event-tables/event-tables.server.ts': 1,
     'lib/halls/hall-payment.service.ts': 1,

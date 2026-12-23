@@ -19,7 +19,8 @@ const bodySchema = z.object({
  * (lot 9 ter, 9t.18) ; téléphone et
  * email seulement avec `includeContacts` et une finalité URGENT_EVENT_INFO ou SAFETY_AND_RECEPTION, sinon
  * 400 PURPOSE_REQUIRED. Aucune donnée de paiement, aucun numéro de billet. Chaque export est journalisé
- * (participant_exports) par la RPC, dans la même transaction que la lecture : sans journal, pas de fichier.
+ * (participant_exports) par la RPC, dans la même transaction que la lecture : sans journal, pas de fichier. Lot « Droits
+ * admin — A » (Q9) : fait par l'administration, avec ou sans contacts, il est aussi au journal (PARTICIPANTS_EXPORTED).
  */
 export async function POST(request: NextRequest, ctx: RouteParams<{ id: string }>) {
     const session = await requireActiveSession(request);

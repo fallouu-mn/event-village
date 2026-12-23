@@ -5,18 +5,50 @@ import { getServerEnv } from '@/lib/env';
 import { simulationHeaders } from '@/lib/integrations/simulation';
 import { noStoreFetch } from './no-store-fetch';
 
+/** En-tête lu par private.audit_actor() (lot « Droits admin — A », M8) : auteur réel d'une écriture faite par le serveur. */
+export const AUDIT_ACTOR_HEADER = 'x-ev-actor';
+
+const ACTOR_ID_FORMAT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Auteur d'un appel de fonction : `{ p: { actor_id } }` ou `p_actor`, ou null. */
+function rpcActor(input: Parameters<typeof fetch>[0], init: Parameters<typeof fetch>[1]): string | null {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (!url.includes('/rest/v1/rpc/') || typeof init?.body !== 'string' || !/"(?:actor_id|p_actor)"/.test(init.body)) return null;
+    try {
+        const body = JSON.parse(init.body) as { p?: { actor_id?: unknown }; p_actor?: unknown };
+        const actor = body?.p?.actor_id ?? body?.p_actor;
+        return typeof actor === 'string' && ACTOR_ID_FORMAT.test(actor) ? actor : null;
+    } catch {
+        return null; // corps non JSON : rien à attribuer, l'appel part tel quel
+    }
+}
+
+/** fetch du client service_role : ajoute l'auteur réel (compte donné, sinon `actor_id` de la fonction appelée). */
+function auditedFetch(actorId?: string): typeof fetch {
+    return (input, init) => {
+        const actor = actorId && ACTOR_ID_FORMAT.test(actorId) ? actorId : rpcActor(input, init);
+        if (!actor) return noStoreFetch(input, init);
+        const headers = new Headers(init?.headers);
+        headers.set(AUDIT_ACTOR_HEADER, actor);
+        return noStoreFetch(input, { ...init, headers });
+    };
+}
+
 /**
  * Client Supabase avec clé Service Role pour les opérations backend sécurisées
  * (Webhooks, calculs financiers, mises à jour critiques).
  * Ne JAMAIS utiliser côté frontend ou dans un composant client.
  * Lot 8 (L28) : seul client service_role, il porte l'en-tête du mode d'essai sur un serveur d'essai, et jamais
  * ailleurs : la base marque ainsi les opérations simulées (lib/integrations/simulation.ts).
+ * Lot « Droits admin — A » (M8) : le journal automatique (audit_log_changes) enregistre l'auteur réel. Une fonction appelée
+ * avec `actor_id` le porte d'office ; une écriture directe faite pour un compte passe `{ actorId }`. La base ne lit cet
+ * en-tête que pour service_role : un client ne peut pas signer pour un autre.
  */
-export function getServiceRoleClient() {
+export function getServiceRoleClient(options: { actorId?: string } = {}) {
     const env = getServerEnv();
 
     return createSupabaseClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
-        global: { fetch: noStoreFetch, headers: simulationHeaders() },
+        global: { fetch: auditedFetch(options.actorId), headers: simulationHeaders() },
         auth: {
             persistSession: false,
             autoRefreshToken: false,

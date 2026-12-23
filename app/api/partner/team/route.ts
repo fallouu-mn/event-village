@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFailure, PublicError } from '@/lib/api/public-error';
 import { requireActiveSession, serverIsAdmin, serverIsPartner } from '@/lib/auth/session';
+import { logAdminConsultation } from '@/lib/admin/consultation-log';
 import { AdminPermissionsUnavailable, adminAuthUnavailableResponse, loadAdminPermissions, permissionMissingResponse } from '@/lib/admin/admin-auth';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { ownPartnerId } from './team-access';
@@ -24,7 +25,7 @@ const REFUSALS: Record<string, [number, string]> = {
  *  - Partenaire : sa propre équipe ; un eventId d'une autre fiche → 404 ; un partnerId d'une autre fiche est ignoré.
  *  - Admin (ou admin-partenaire hors de sa fiche) : events.read exigé ; organisateur nommé par partnerId, ou déduit de
  *    eventId ; sans l'un ni l'autre → 400 PARTNER_SCOPE_REQUIRED « Choisissez l’organisateur dont vous gérez l’équipe. »
- *  - can_manage : propriétaire, ou admin muni de events.write ; les boutons d'action ne s'affichent que s'il est vrai.
+ *  - can_manage : propriétaire seul (lot « Droits admin — A », I2 : l'administration lit) ; les boutons d'action ne s'affichent que s'il est vrai.
  * Réponse : corps de la RPC partner_team_view + can_manage + acts_as_admin (admin hors de sa fiche : motif demandé).
  */
 export async function GET(req: NextRequest) {
@@ -78,7 +79,7 @@ export async function GET(req: NextRequest) {
                 throw new PublicError('Choisissez l’organisateur dont vous gérez l’équipe.', 'PARTNER_SCOPE_REQUIRED', 400);
             }
             partnerId = scoped;
-            canManage = permissions.includes('events.write');
+            canManage = false; // Lot « Droits admin — A » (I2, M1) : l'administration lit l'équipe, elle ne la gère pas
         }
 
         const { data, error } = await supabase.rpc('partner_team_view', { p: { partner_id: partnerId, event_id: eventParam } });
@@ -90,7 +91,11 @@ export async function GET(req: NextRequest) {
             if (!refusal) throw new Error(`partner_team_view : refus inattendu ${JSON.stringify(reply)}`);
             throw new PublicError(refusal[1], String(reply.code), refusal[0]);
         }
-        // acts_as_admin : l'écran demande un motif avant chaque action (E-17)
+        // Lot « Droits admin — A » (M6) : numéros de l'équipe vus par l'administration, au journal avant la réponse
+        if (!ownScope) {
+            await logAdminConsultation(user.id, 'EQUIPE', eventParam ? { type: 'events', id: eventParam } : { type: 'partners', id: partnerId });
+        }
+        // acts_as_admin : l'écran sait qu'il est en lecture seule
         return NextResponse.json({ ...reply, can_manage: canManage, acts_as_admin: !ownScope }, { headers: NO_STORE });
     } catch (err) {
         return apiFailure(CONTEXT, err, { message: 'Équipe momentanément indisponible. Réessayez.', code: 'TEAM_READ_FAILED' });

@@ -25,6 +25,8 @@ export interface EventCancellationInput {
     publicNotice: string;
     internalReason: string;
     confirmTitle: string;
+    /** Lot « Droits admin — A » (M7) : motif destiné au partenaire, exigé par la base quand l'administration annule. */
+    partnerReason?: string;
 }
 
 export interface EventCancellationResult {
@@ -116,6 +118,7 @@ export class EventCancellationService {
             public_notice: input.publicNotice,
             internal_reason: input.internalReason,
             confirm_title: input.confirmTitle,
+            ...(input.partnerReason !== undefined ? { partner_reason: input.partnerReason } : {}),
         }, 'Annulation de l’événement');
         // Design 1b : avis d'annulation visible tout de suite sur la fiche, l'accueil et l'Explorer
         invalidatePublicEvent(eventId, 'annulation');

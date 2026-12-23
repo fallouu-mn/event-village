@@ -7,7 +7,8 @@ export const ADMIN_PERMISSIONS = [
     'users.write',
     'partners.read',
     'partners.validate',
-    'partners.suspend',
+    // Lot « Droits admin — A » (M4) : partners.suspend et access.operate retirés, ils ne donnaient rien : suspendre un
+    // partenaire est réservé au SUPERADMIN, et un compte d'administration ne scanne pas et ne tient pas de caisse
     // Lot 10b (point 1) : valider, refuser, suspendre ou réactiver les salles et les établissements de tables
     'halls.validate',
     'events.read',
@@ -23,8 +24,6 @@ export const ADMIN_PERMISSIONS = [
     'notifications.write',
     // Finition 3b (E-36) : shifts.read retiré (seule route, /api/admin/shifts/audit, appelée par aucun écran ; les écarts
     // de caisse se valident dans l'onglet « Caisse » du pilotage, avec events.write)
-    // Lot 9 quater (B4 : AUD-15) : scanner les billets et tenir une caisse sur un événement (ADMIN)
-    'access.operate',
     // Lot 9 quater (B5 : AUD-37) : lire les réglages de la plateforme et les tarifs
     'settings.read',
 ] as const;

@@ -136,6 +136,14 @@ async function submitVenue(kind: string, id: string, rating = 5, comment: string
     return rpc('venue_review_submit', { user_id: client.userId, source_kind: kind, source_id: id, rating: String(rating), comment });
 }
 
+/** Lot « Droits admin — A » (M3) : « sorte : motif » de chaque avis REVIEW_HIDDEN_BY_ADMIN reçu par le prestataire. */
+async function hiddenReasons(): Promise<string[]> {
+    const { data, error } = await service.from('notification_outbox').select('template_data').eq('recipient_user_id', owner.userId)
+        .eq('type', 'REVIEW_HIDDEN_BY_ADMIN').order('created_at');
+    assert.equal(error, null, `avis de masquage : ${error?.message}`);
+    return ((data ?? []) as Array<{ template_data: Row }>).map((x) => `${String(x.template_data.kind)} : ${String(x.template_data.reason)}`);
+}
+
 async function outboxTypes(userId: string, type: string): Promise<string[]> {
     const { data, error } = await service.from('notification_outbox').select('channel')
         .eq('recipient_user_id', userId).eq('type', type);
@@ -267,16 +275,21 @@ describe('D. masquage par l’administration', () => {
         assert.equal(hideReply.ok, true, JSON.stringify(hideReply));
         let summary = await rpc('venue_reviews_summary', { hall_id: hallId });
         assert.equal((summary.latest as Row[])[0].reply, null, 'réponse masquée : plus affichée');
+        // Lot « Droits admin — A » (M3) : le prestataire est prévenu, avec le motif (cloche, notification, e-mail)
+        assert.deepEqual(await hiddenReasons(), Array(3).fill('REPONSE : réponse déplacée'));
 
         const hide = await rpc('admin_venue_review_hide', { actor_id: admin, review_id: reviewId, hidden: true, reason: 'texte inapproprié' });
         assert.equal(hide.ok, true, JSON.stringify(hide));
         summary = await rpc('venue_reviews_summary', { hall_id: hallId });
         assert.deepEqual([summary.count, summary.average], [0, null], JSON.stringify(summary));
+        const told = await hiddenReasons();
+        assert.deepEqual([told.length, told.filter((x) => x.endsWith(' : texte inapproprié')).length], [6, 3], told.join(', '));
 
         const show = await rpc('admin_venue_review_hide', { actor_id: admin, review_id: reviewId, hidden: false, reason: null });
         assert.equal(show.ok, true, JSON.stringify(show));
         summary = await rpc('venue_reviews_summary', { hall_id: hallId });
         assert.equal(summary.count, 1, 'avis remis : de nouveau compté');
+        assert.equal((await hiddenReasons()).length, 6, 'avis remis : aucun message de masquage');
     });
 });
 

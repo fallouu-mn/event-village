@@ -11,7 +11,6 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { permissionMissingMessage } from '@/lib/admin/permission-labels';
 import { formatDateTime, formatFcfaPrecise, formatInteger } from '@/lib/format';
 
 interface WithdrawalItem {
@@ -40,8 +39,8 @@ const PAGE_SIZE = 20;
 /** Lot 13g-1 (décision 6) — tous les retraits, filtres et export CSV (journalisé côté serveur). */
 export default function AdminRetraitsPage() {
   const fieldId = useId();
-  const { hasPermission, isLoading: authLoading } = useAuth();
-  const canRead = !authLoading && (hasPermission('payments.read') || hasPermission('refunds.manage'));
+  const { hasRole, isLoading: authLoading } = useAuth();
+  const canRead = !authLoading && hasRole('SUPERADMIN');
   const [accountFilter, setAccountFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [fromDate, setFromDate] = useState('');
@@ -145,7 +144,7 @@ export default function AdminRetraitsPage() {
       />
 
       {!authLoading && !canRead ? (
-        <p className="text-sm text-muted-foreground">{permissionMissingMessage('payments.read')}</p>
+        <p className="text-sm text-muted-foreground">Tous les retraits sont réservés au super-administrateur.</p>
       ) : (
         <>
           <Card className="flex flex-col gap-4 p-4 sm:p-5 md:flex-row md:flex-wrap md:items-end">

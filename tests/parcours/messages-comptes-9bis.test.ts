@@ -248,7 +248,7 @@ describe('9b.34 R59 : client suspendu ou réactivé prévenu par SMS avec motif 
         assert.deepEqual(sSms.map((r) => [r.status, r.reason]), [['SENT', null]], `SMS envoyé malgré la suspension (politique ALLOW) : ${describeRows(sSms)}`);
         assert.deepEqual(smsTo(client.phoneE164, mark).map((m) => m.message),
             // Lot 9 quinquies (B1 : AUTH-06, modification signalée) : lien de la page d'aide
-            [`Event Village : votre compte est suspendu. Motif : ${SUSPEND_REASON}. Vos billets payés restent valables. Aide : ${APP_URL}/aide`], // finition 4 (E-04, signalé)
+            [`Event Village : compte suspendu par l'administration. Motif : ${SUSPEND_REASON}. Billets payés valables. Aide : ${APP_URL}/aide`], // finition 4 (E-04, signalé)
             'SMS exact (11.1 N19)');
 
         const second = smsMark(client.phoneE164);
@@ -258,7 +258,7 @@ describe('9b.34 R59 : client suspendu ou réactivé prévenu par SMS avec motif 
         const rRows = await outboxRows({ type: 'ACCOUNT_REACTIVATED', userId: client.userId });
         await flushNotifications({ ids: rRows.map((r) => r.id) });
         assert.deepEqual(smsTo(client.phoneE164, second).map((m) => m.message),
-            [`Event Village : votre compte est réactivé. Vous pouvez de nouveau vous connecter : ${APP_URL}/login`], 'SMS exact (11.1 N20)');
+            [`Event Village : votre compte est réactivé par l'administration. Vous pouvez de nouveau vous connecter : ${APP_URL}/login`], 'SMS exact (11.1 N20)');
     });
 
     test('témoin : un compte partenaire est refusé par la RPC (fiche partenaire), statut intact, aucun avis', async () => {

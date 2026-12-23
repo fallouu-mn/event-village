@@ -38,7 +38,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { NextRequest } from 'next/server';
 import { resetServerEnvCache } from '../../lib/env';
-import { inspect, openConcurrentClient } from '../helpers/db';
+import { inspect, openConcurrentClient, writeLocal } from '../helpers/db';
 import { bearer, signInAs } from '../helpers/fixtures';
 import { assertLifecycleInvariants } from '../helpers/lifecycle-invariants';
 import { jsonRequest as rawJsonRequest, randomSenegalPhone } from './helpers';
@@ -222,12 +222,27 @@ describe('C4 et C6 — RPC du contrat', () => {
 // ── C4 ─────────────────────────────────────────────────────────────────────
 
 describe('C4 — user_roles_set : tout ou rien', () => {
-    test('RPC : remplace l’ensemble des rôles d’un compte (CLIENT → CLIENT + PARTENAIRE)', async () => {
+    // Lot « Droits admin — A » (C4) : ancien attendu, accepté en direct. Le rôle Partenaire suit la fiche ; la règle « remplace
+    // l'ensemble » se prouve avec le drapeau de l'écran « Changer le rôle », dans la transaction.
+    test('RPC : CLIENT → CLIENT + PARTENAIRE refusé en direct (PARTNER_ROLE_FOLLOWS_SHEET) ; remplace l’ensemble avec le drapeau de l’écran', async () => {
         const user = await newBuyer('roles-rpc-ok');
         assert.deepEqual(await rolesOf(user.userId), ['CLIENT'], 'précondition : rôle CLIENT seul');
-        const reply = await rpc('user_roles_set', { user_id: user.userId, roles: ['CLIENT', 'PARTENAIRE'], actor_id: await superadminId() });
-        assert.equal(reply.error, null, `user_roles_set : ${reply.error?.message} (code ${reply.error?.code})`);
-        assert.equal(reply.data?.ok, true, `user_roles_set refusé : ${JSON.stringify(reply.data)}`);
+        const actor = await superadminId();
+        const direct = await rpc('user_roles_set', { user_id: user.userId, roles: ['CLIENT', 'PARTENAIRE'], actor_id: actor });
+        assert.equal(direct.error, null, `user_roles_set : ${direct.error?.message} (code ${direct.error?.code})`);
+        assert.equal(refusalCode(direct), 'PARTNER_ROLE_FOLLOWS_SHEET', JSON.stringify(direct));
+        const controller = await rpc('user_roles_set', { user_id: user.userId, roles: ['CLIENT', 'CONTROLEUR'], actor_id: actor });
+        assert.equal(refusalCode(controller), 'CONTROLLER_ROLE_FOLLOWS_INVITATION', JSON.stringify(controller));
+        assert.deepEqual(await rolesOf(user.userId), ['CLIENT'], 'refus : rôles inchangés');
+        const reply = await writeLocal(async (db) => {
+            await db.query('BEGIN');
+            await db.query(`SELECT set_config('event_village.role_screen', 'on', true)`);
+            const { rows } = await db.query<{ r: RpcReply['data'] }>('SELECT public.user_roles_set($1::jsonb) AS r',
+                [JSON.stringify({ user_id: user.userId, roles: ['CLIENT', 'PARTENAIRE'], actor_id: actor })]);
+            await db.query('COMMIT');
+            return rows[0].r;
+        });
+        assert.equal(reply?.ok, true, `user_roles_set refusé : ${JSON.stringify(reply)}`);
         assert.deepEqual(await rolesOf(user.userId), ['CLIENT', 'PARTENAIRE'], 'ensemble exact des rôles');
     });
 

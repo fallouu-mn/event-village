@@ -27,7 +27,8 @@ import { NextRequest } from 'next/server';
 import { getServiceRoleClient } from '../../lib/supabase/server';
 import { bearer, signInAs } from '../helpers/fixtures';
 import { DELETE as adminDeleteUser } from '../../app/api/admin/users/route';
-import { BASE_URL, randomEmail, randomSenegalPhone, STRONG_PASSWORD } from './helpers';
+import { TEST_PASSWORD } from '../helpers/fixture-data';
+import { BASE_URL, confirmPassword, randomEmail, randomSenegalPhone, STRONG_PASSWORD } from './helpers';
 import { paymentById } from './paiement-helpers';
 import { buyConfirmed, newPartner } from './finance-helpers';
 import { createCashOrderTickets, createTimedEvent, newController, ticketRow } from './acces-helpers';
@@ -106,7 +107,12 @@ describe('Routes de débogage et anonymisation', () => {
         }));
         const ticketsBefore = await snapshot();
 
-        const res = await adminDeleteUser(new NextRequest(`${BASE_URL}/api/admin/users?userId=${client.userId}`, { method: 'DELETE', headers: bearer(superadmin.accessToken) }));
+        // Lot « Droits admin — A » (C7) : compte d'un contrôleur, mot de passe et motif obligatoires (ancien attendu : ni l'un ni l'autre)
+        await confirmPassword(superadmin, TEST_PASSWORD);
+        const res = await adminDeleteUser(new NextRequest(`${BASE_URL}/api/admin/users?userId=${client.userId}`, {
+            method: 'DELETE', headers: { ...bearer(superadmin.accessToken), 'content-type': 'application/json' },
+            body: JSON.stringify({ reason: 'Compte supprimé à la demande de son titulaire' }),
+        }));
         const body = await res.json();
         assert.equal(res.status, 200, `anonymisation : HTTP ${res.status} ${JSON.stringify(body)}`);
 

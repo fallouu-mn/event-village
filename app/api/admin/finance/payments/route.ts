@@ -11,12 +11,12 @@ export const dynamic = 'force-dynamic';
 /**
  * GET /api/admin/finance/payments?period=…[&from&to]&status=ALL|SUCCESS|PARTIAL|REFUND_PENDING|REFUNDED&page=N
  * Finition 3a (E-30, E-31) — liste des paiements encaissés de la période, paginée par le serveur (20 par page, du plus
- * récent au plus ancien), permission payments.read. Le filtre de statut ne touche que cette liste. Le statut est rendu
+ * récent au plus ancien), SUPERADMIN seul (Q10 : l'administrateur cherche un paiement précis dans Support). Le filtre de statut ne touche que cette liste. Le statut est rendu
  * en code : l'écran l'affiche par son libellé (lib/finance/payment-labels.ts). Ce qui revient à Event Village sur chaque
  * paiement est calculé ici (lib/finance/admin-lists.ts, paymentLine), jamais dans le navigateur.
  */
 export async function GET(req: NextRequest) {
-    const auth = await verifyAdminAuth(req, { requiredPermission: 'payments.read' });
+    const auth = await verifyAdminAuth(req, { requireSuperadmin: true }); // Lot « Droits admin — A » (Q10) : finances globales
     if (!auth.authorized) return auth.errorResponse!;
 
     const sp = req.nextUrl.searchParams;

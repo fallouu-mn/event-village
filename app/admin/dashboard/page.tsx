@@ -49,8 +49,8 @@ const PERIOD_OPTIONS: Array<{ key: DashboardPeriod; label: string }> = [
 ];
 
 interface AdminKPIs {
-  earnedMonth: number;
-  encashedMonth: number;
+  earnedMonth: number | null;
+  encashedMonth: number | null;
   month: { label: string; range: string };
   validatedPartners: number;
   pendingPartners: number;
@@ -65,8 +65,8 @@ interface AdminKPIs {
     range: string;
     previous: { label: string; range: string };
   };
-  earned?: number;
-  earnedPrevious?: number;
+  earned?: number | null;
+  earnedPrevious?: number | null;
   ticketsSold?: number;
   ticketsSoldPrevious?: number;
   newUsers?: number;
@@ -98,6 +98,7 @@ export default function AdminDashboardPage() {
   const { hasRole, hasPermission, isLoading: authLoading } = useAuth();
   // Finition 3b (E-29, E-34) : chaque bloc selon ses droits, décidé une fois la session lue (jamais de faux refus).
   const canReadStats = !authLoading && hasPermission('statistics.read');
+  const seesMoney = hasRole('SUPERADMIN');
 
   const [periodKey, setPeriodKey] = useState<DashboardPeriod>('month');
   const [kpis, setKpis] = useState<AdminKPIs | null>(null);
@@ -203,16 +204,19 @@ export default function AdminDashboardPage() {
           />
         ) : (
           <>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <KpiCard
-                compact
-                label="Frais encaissés"
-                value={kpis ? formatFcfaPrecise(kpis.earned ?? kpis.earnedMonth) : '—'}
-                hint={kpis ? variationText(kpis.earned ?? kpis.earnedMonth, kpis.earnedPrevious, formatFcfaPrecise) : undefined}
-                icon={<DollarSign size={18} />}
-                tone="brand"
-                loading={!kpis}
-              />
+            <div className={seesMoney ? 'grid gap-3 sm:grid-cols-2 lg:grid-cols-4' : 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3'}>
+              {/* Lot « Droits admin — A » (Q10) : les montants sont réservés au super-administrateur (la route ne les rend pas) */}
+              {seesMoney && (
+                <KpiCard
+                  compact
+                  label="Frais encaissés"
+                  value={kpis ? formatFcfaPrecise(kpis.earned ?? 0) : '—'}
+                  hint={kpis ? variationText(kpis.earned ?? undefined, kpis.earnedPrevious ?? undefined, formatFcfaPrecise) : undefined}
+                  icon={<DollarSign size={18} />}
+                  tone="brand"
+                  loading={!kpis}
+                />
+              )}
               <KpiCard
                 compact
                 label="Billets vendus"

@@ -1,7 +1,8 @@
 /**
  * Lot 5, tâche 5.2 — machine à états stricte de l'événement (constats R27, events-cdc-1, events-cdc-10).
  * Contrat : sections D1 à D5 et U de la conception du lot 5.
- *  - event_status_transitions reprend mot pour mot la liste de 5.2 (17 couples statut, rôle, canal ; lot 9 ter : VALIDE → TERMINE par le cron), et
+ *  - event_status_transitions reprend mot pour mot la liste de 5.2 (15 couples statut, rôle, canal ; lot 9 ter : VALIDE → TERMINE par le cron ;
+ *    lot « Droits admin — A » : ni VALIDE → PUBLIE ni PUBLIE → TERMINE par l'administration), et
  *    la table est lisible par authenticated ;
  *  - event_transition(p) { event_id, actor_id, to_status, reason? } : chaque transition permise au bon
  *    rôle passe et écrit sa ligne event_status_history (acteur, ancien, nouveau, motif, canal TRANSITION) ;
@@ -37,6 +38,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { NextRequest } from 'next/server';
+import { finishBySystem, REACTIVATION_REASON } from '../helpers/droits-admin';
 import { assertLifecycleInvariants, finishOverdueEvents } from '../helpers/lifecycle-invariants';
 import { disposeClients, signedInClient } from '../helpers/realtime';
 import { importModule, newBuyer, service, type Buyer, type CategorySpec } from './paiement-helpers';
@@ -219,9 +221,8 @@ const EXPECTED_TRANSITIONS: Array<[EventStatus, EventStatus, 'PARTENAIRE' | 'ADM
     ['EN_ATTENTE', 'BROUILLON', 'ADMIN', 'TRANSITION', true],
     ['EN_ATTENTE', 'VALIDE', 'ADMIN', 'TRANSITION', false],
     ['VALIDE', 'PUBLIE', 'PARTENAIRE', 'TRANSITION', false],
-    ['VALIDE', 'PUBLIE', 'ADMIN', 'TRANSITION', false],
     ['PUBLIE', 'SUSPENDU', 'ADMIN', 'TRANSITION', true],
-    ['SUSPENDU', 'PUBLIE', 'ADMIN', 'TRANSITION', false],
+    ['SUSPENDU', 'PUBLIE', 'ADMIN', 'TRANSITION', true], // lot « Droits admin — A » (Q6) : motif envoyé au partenaire
     ['PUBLIE', 'ANNULE', 'PARTENAIRE', 'CANCELLATION', null],
     ['PUBLIE', 'ANNULE', 'ADMIN', 'CANCELLATION', null],
     ['VALIDE', 'ANNULE', 'PARTENAIRE', 'CANCELLATION', null],
@@ -229,7 +230,6 @@ const EXPECTED_TRANSITIONS: Array<[EventStatus, EventStatus, 'PARTENAIRE' | 'ADM
     ['SUSPENDU', 'TERMINE', 'ADMIN', 'TRANSITION', true], // lot 9 bis (R3, T41) ; SUSPENDU → ANNULE par la partenaire retiré (R105)
     ['SUSPENDU', 'ANNULE', 'ADMIN', 'CANCELLATION', null],
     ['PUBLIE', 'TERMINE', 'SYSTEM', 'CRON', false], ['VALIDE', 'TERMINE', 'SYSTEM', 'CRON', false], // lot 9 ter (R106 a)
-    ['PUBLIE', 'TERMINE', 'ADMIN', 'TRANSITION', false],
 ];
 
 interface TransitionRow { from_status: string; to_status: string; actor_kind: string; reason_required: boolean; channel: string }
@@ -239,7 +239,7 @@ function transitionKey(from: string, to: string, actor: string, channel: string)
 }
 
 describe('5.2 Table de transitions (event_status_transitions)', () => {
-    test('liste exacte de 5.2 : 17 couples (ancien, nouveau, rôle, canal), motif obligatoire pour le refus, la suspension et la clôture d’un suspendu', async () => {
+    test('liste exacte de 5.2 : 15 couples (ancien, nouveau, rôle, canal), motif obligatoire pour le refus, la suspension, la réactivation et la clôture d’un suspendu', async () => {
         const { data, error } = await service.from('event_status_transitions').select('from_status, to_status, actor_kind, reason_required, channel');
         assert.equal(error, null, `event_status_transitions : ${error?.message} (code ${error?.code})`);
         const rows = (data ?? []) as TransitionRow[];
@@ -259,7 +259,7 @@ describe('5.2 Table de transitions (event_status_transitions)', () => {
         try {
             const { data, error } = await client.from('event_status_transitions').select('from_status, to_status, actor_kind, channel');
             assert.equal(error, null, `lecture par authenticated : ${error?.message}`);
-            assert.equal((data ?? []).length, EXPECTED_TRANSITIONS.length, `17 lignes lues par le partenaire connecté : ${JSON.stringify(data)}`);
+            assert.equal((data ?? []).length, EXPECTED_TRANSITIONS.length, `15 lignes lues par le partenaire connecté : ${JSON.stringify(data)}`);
         } finally {
             await disposeClients(client);
         }
@@ -273,7 +273,7 @@ describe('5.2 Transitions permises : event_transition et historique', () => {
         const ev = await draft('chemin');
         const REFUS = 'Affiche floue : merci de la remplacer';
         const SUSPENSION = 'Vérification des autorisations préfectorales';
-        const plan: Array<{ actor: string; role: Role; to: EventStatus; reason?: string; label: string; prepare?: () => Promise<unknown> }> = [
+        const plan: Array<{ actor: string; role: Role; to: EventStatus; reason?: string; label: string }> = [
             { actor: owner.userId, role: 'PARTENAIRE', to: 'EN_ATTENTE', label: 'soumission' },
             { actor: owner.userId, role: 'PARTENAIRE', to: 'BROUILLON', label: 'retrait par le partenaire, sans motif' },
             { actor: owner.userId, role: 'PARTENAIRE', to: 'EN_ATTENTE', label: 'nouvelle soumission' },
@@ -282,25 +282,25 @@ describe('5.2 Transitions permises : event_transition et historique', () => {
             { actor: superadmin, role: 'ADMIN', to: 'VALIDE', label: 'validation par le SUPERADMIN (rôle ADMIN au journal)' },
             { actor: owner.userId, role: 'PARTENAIRE', to: 'PUBLIE', label: 'publication par le partenaire' },
             { actor: admin.userId, role: 'ADMIN', to: 'SUSPENDU', reason: SUSPENSION, label: 'suspension motivée' },
-            { actor: admin.userId, role: 'ADMIN', to: 'PUBLIE', label: 'réactivation' },
-            {
-                actor: admin.userId, role: 'ADMIN', to: 'TERMINE', label: 'fin manuelle par l’admin, début passé',
-                prepare: () => shiftEventDates(ev.eventId, { startsInHours: -3 }),
-            },
+            { actor: admin.userId, role: 'ADMIN', to: 'PUBLIE', reason: REACTIVATION_REASON, label: 'réactivation motivée' },
         ];
         const want: Array<Record<string, unknown>> = [];
         let from: EventStatus = 'BROUILLON';
         for (const s of plan) {
-            if (s.prepare) await s.prepare();
             const label: string = `${from} → ${s.to} (${s.label})`;
             assertRpcOk(await rpcTransition(ev.eventId, s.actor, s.to, s.reason), label);
             assert.equal(await eventStatus(ev.eventId), s.to, `${label} : statut relu`);
             want.push({ old: from, next: s.to, actor: s.actor, role: s.role, reason: s.reason ?? null, channel: 'TRANSITION' });
             from = s.to;
         }
+        // Lot « Droits admin — A » (Q6) : la fin vient de l'automate (ancien attendu : fin manuelle par l'admin, canal TRANSITION)
+        await shiftEventDates(ev.eventId, { startsInHours: -3 });
+        await expectRefused(ev.eventId, admin.userId, 'TERMINE', 'TRANSITION_NOT_ALLOWED', 'fin manuelle par un ADMIN');
+        await finishBySystem(ev.eventId);
+        want.push({ old: 'PUBLIE', next: 'TERMINE', actor: null, role: 'SYSTEM', reason: null, channel: 'CRON' });
 
         const rows = await eventHistory(ev.eventId);
-        assert.equal(rows.length, plan.length + 1, `une ligne de création puis une ligne par transition : ${JSON.stringify(rows)}`);
+        assert.equal(rows.length, want.length + 1, `une ligne de création puis une ligne par transition : ${JSON.stringify(rows)}`);
         assert.deepEqual(
             { old: rows[0].old_status, next: rows[0].new_status, channel: rows[0].channel },
             { old: null, next: 'BROUILLON', channel: 'CREATION' },
@@ -311,14 +311,12 @@ describe('5.2 Transitions permises : event_transition et historique', () => {
         assert.ok(rows.every((r) => r.txid !== null && r.txid !== undefined), 'txid renseigné sur chaque ligne');
     });
 
-    test('VALIDE → PUBLIE par un admin : permis et journalisé ADMIN', async () => {
+    // Lot « Droits admin — A » (Q6, I1) : ancien attendu, publication par un admin permise et journalisée ADMIN
+    test('VALIDE → PUBLIE par un admin ou le SUPERADMIN : refusé en base et par la route, statut et historique inchangés', async () => {
         const ev = await inStatus('pubadmin', 'VALIDE');
-        assertRpcOk(await rpcTransition(ev.eventId, admin.userId, 'PUBLIE'), 'publication par un ADMIN');
-        const last = await lastHistory(ev.eventId);
-        assert.deepEqual(
-            { old: last.old_status, next: last.new_status, actor: last.actor_id, role: last.actor_role, channel: last.channel },
-            { old: 'VALIDE', next: 'PUBLIE', actor: admin.userId, role: 'ADMIN', channel: 'TRANSITION' },
-        );
+        await expectRefused(ev.eventId, admin.userId, 'PUBLIE', 'TRANSITION_NOT_ALLOWED', 'publication par un ADMIN');
+        await expectRefused(ev.eventId, superadmin, 'PUBLIE', 'TRANSITION_NOT_ALLOWED', 'publication par le SUPERADMIN');
+        await expectRouteRefused(await adminRoute(ev.eventId, admin, { to: 'PUBLIE' }), ev.eventId, 'VALIDE', 403, 'ADMIN_CANNOT_PILOT', 'route admin VALIDE → PUBLIE');
     });
 });
 
@@ -337,7 +335,7 @@ describe('5.2 Statuts terminaux : ANNULE et TERMINE', () => {
         }
 
         await expectRouteRefused(await partnerRoute(ev.eventId, owner, { to: 'PUBLIE' }), ev.eventId, 'ANNULE', 409, 'TRANSITION_NOT_ALLOWED', 'route partenaire ANNULE → PUBLIE');
-        await expectRouteRefused(await adminRoute(ev.eventId, admin, { to: 'PUBLIE' }), ev.eventId, 'ANNULE', 409, 'TRANSITION_NOT_ALLOWED', 'route admin ANNULE → PUBLIE');
+        await expectRouteRefused(await adminRoute(ev.eventId, admin, { to: 'PUBLIE' }), ev.eventId, 'ANNULE', 403, 'ADMIN_CANNOT_PILOT', 'route admin ANNULE → PUBLIE');
 
         // Système 1 : appel de la RPC sans acteur
         const sys = await service.rpc('event_transition', { p: { event_id: ev.eventId, actor_id: null, to_status: 'PUBLIE' } });
@@ -421,7 +419,7 @@ describe('5.2 Rôles : le partenaire ne valide, ne suspend ni ne termine', () =>
 });
 
 describe('5.2 Motifs, complétude et dates', () => {
-    test('motif obligatoire (REASON_REQUIRED) pour le refus admin et la suspension ; le retrait par le partenaire s’en passe', async () => {
+    test('motif obligatoire (REASON_REQUIRED) pour le refus admin, la suspension et la réactivation ; le retrait par le partenaire s’en passe', async () => {
         const ev = await inStatus('motif', 'EN_ATTENTE');
         await expectRefused(ev.eventId, admin.userId, 'BROUILLON', 'REASON_REQUIRED', 'refus sans motif');
         await expectRefused(ev.eventId, admin.userId, 'BROUILLON', 'REASON_REQUIRED', 'refus avec un motif de 2 caractères', 'ok');
@@ -437,6 +435,12 @@ describe('5.2 Motifs, complétude et dates', () => {
         assert.ok(r2.status >= 400 && r2.status < 500, `route admin, suspension sans motif : ${show(r2)}`);
         assert.equal(r2.body.code, 'REASON_REQUIRED', show(r2));
         assert.equal(await eventStatus(pub.eventId), 'PUBLIE');
+
+        const sus = await inStatus('motifreact', 'SUSPENDU');
+        await expectRefused(sus.eventId, admin.userId, 'PUBLIE', 'REASON_REQUIRED', 'réactivation sans motif');
+        const r3 = await adminRoute(sus.eventId, admin, { to: 'PUBLIE' });
+        assert.deepEqual([r3.status, r3.body.code], [400, 'REASON_REQUIRED'], show(r3));
+        assert.equal(await eventStatus(sus.eventId), 'SUSPENDU');
     });
 
     test('SUBMIT_INCOMPLETE : soumission sans affiche, sans catégorie active, ou sans rien (liste des manques)', async () => {
@@ -458,17 +462,18 @@ describe('5.2 Motifs, complétude et dates', () => {
         assertRpcOk(await rpcTransition((await draft('complet')).eventId, owner.userId, 'EN_ATTENTE'), 'brouillon complet');
     });
 
-    test('TERMINE manuel avant le début → EVENT_NOT_STARTED', async () => {
+    // Lot « Droits admin — A » (Q6) : ancien attendu EVENT_NOT_STARTED ; la fin manuelle n'existe plus, avant comme après le début
+    test('TERMINE manuel avant le début → TRANSITION_NOT_ALLOWED', async () => {
         const pub = await inStatus('pasdebut', 'PUBLIE');
-        await expectRefused(pub.eventId, superadmin, 'TERMINE', 'EVENT_NOT_STARTED', 'fin manuelle d’un événement dans 48 h (SUPERADMIN)');
-        await expectRefused(pub.eventId, admin.userId, 'TERMINE', 'EVENT_NOT_STARTED', 'fin manuelle d’un événement dans 48 h (ADMIN)');
+        await expectRefused(pub.eventId, superadmin, 'TERMINE', 'TRANSITION_NOT_ALLOWED', 'fin manuelle d’un événement dans 48 h (SUPERADMIN)');
+        await expectRefused(pub.eventId, admin.userId, 'TERMINE', 'TRANSITION_NOT_ALLOWED', 'fin manuelle d’un événement dans 48 h (ADMIN)');
     });
 
     test('publication d’un événement dont la fin est passée → EVENT_ENDED (fin renseignée, ou début la veille sans fin)', async () => {
         const val = await inStatus('fini', 'VALIDE');
         await shiftEventDates(val.eventId, { startsInHours: -10, durationHours: 4 });
         await expectRefused(val.eventId, owner.userId, 'PUBLIE', 'EVENT_ENDED', 'publication par le partenaire, fin passée de 6 h');
-        await expectRefused(val.eventId, admin.userId, 'PUBLIE', 'EVENT_ENDED', 'publication par l’admin, fin passée de 6 h');
+        await expectRefused(val.eventId, admin.userId, 'PUBLIE', 'TRANSITION_NOT_ALLOWED', 'publication par l’admin, refusée avant tout contrôle de date');
 
         const veille = await inStatus('finiveille', 'VALIDE');
         await shiftEventDates(veille.eventId, { startsInHours: -(hoursSinceDakarMidnight() + 6), durationHours: null });

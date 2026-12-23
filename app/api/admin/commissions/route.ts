@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFailure } from '@/lib/api/public-error';
-import { permissionMissingResponse, verifyAdminAuth } from '@/lib/admin/admin-auth';
+import { verifyAdminAuth } from '@/lib/admin/admin-auth';
 import { AdminService } from '@/lib/admin/admin.service';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { PAGE_SIZE, parsePage, shortName } from '@/lib/finance/admin-lists';
@@ -26,13 +26,12 @@ interface CommissionRow {
 /**
  * GET /api/admin/commissions — lot 13g-1 (décision 6) : toutes les commissions de parrainage,
  * filtres (statut, dates) et pagination ; ?export=csv exporte les mêmes lignes (journalisé).
- * Droit payments.read ou referrals.manage ; parrain complet seulement avec users.read.
+ * Lot « Droits admin — A » (Q10) : finances globales, SUPERADMIN seul ; parrain complet seulement avec users.read.
  */
 export async function GET(req: NextRequest) {
-    const auth = await verifyAdminAuth(req);
+    const auth = await verifyAdminAuth(req, { requireSuperadmin: true });
     if (!auth.authorized) return auth.errorResponse!;
     const perms = auth.permissions ?? [];
-    if (!perms.includes('payments.read') && !perms.includes('referrals.manage')) return permissionMissingResponse('payments.read');
 
     const sp = req.nextUrl.searchParams;
     const status = sp.get('status') ?? 'ALL';

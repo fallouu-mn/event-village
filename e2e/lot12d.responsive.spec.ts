@@ -234,7 +234,7 @@ async function seed(superadmin: string): Promise<Seeded> {
     const annulee = await place(buyers[2], { mode: 'RETRAIT', phone: buyers[2].local, payment: 'INTEGRAL', items: [line(thieb, 1)] });
     await pay(buyers[2], annulee);
     await act(annulee.id, { action: 'ACCEPTER' });
-    await rpcOk('order_admin_cancel', { actor_id: superadmin, order_id: annulee.id, reason: 'Plat indisponible, geste commercial', partner_fault: false });
+    await rpcOk('order_admin_cancel', { actor_id: superadmin, order_id: annulee.id, reason: 'Plat indisponible, geste commercial', partner_fault: false, payer: 'EVENT_VILLAGE' }); // payeur toujours choisi (Q4)
 
     // Pause proposée : second établissement, une commande qui attend une réponse depuis plus de 10 minutes
     const { data: venue2, error: v2Err } = await service.from('venues').insert({
@@ -388,8 +388,11 @@ for (const theme of THEMES) {
                 await ap.getByText('Rembourser tout', { exact: true }).first().click();
                 await ap.getByLabel('Motif').last().fill('Deux appels et trente minutes d’attente sans réponse.');
                 await ap.getByRole('button', { name: 'Voir le montant rendu' }).click();
-                // P1 : qui prend en charge le remboursement (par défaut Event Village pour une absence du client)
-                await expect(ap.getByTestId('choix-payeur').first()).toBeVisible({ timeout: 30_000 });
+                // Qui prend en charge le remboursement : rien de coché d'avance (lot « Droits admin — A », Q4), choix à l'écran
+                const choice = ap.getByTestId('choix-payeur').first();
+                await expect(choice).toBeVisible({ timeout: 30_000 });
+                await expect(choice.getByRole('radio', { checked: true }), 'aucun payeur coché d’avance').toHaveCount(0);
+                await choice.getByText('Event Village', { exact: true }).click();
                 await expect(ap.getByRole('button', { name: /^Rembourser .+ à la charge d.Event Village$/ })).toBeVisible();
                 await decide.scrollIntoViewIfNeeded();
                 await settle(ap);

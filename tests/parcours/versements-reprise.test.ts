@@ -73,18 +73,21 @@ const WITHDRAWAL_RULES = { 'finance.withdrawal_fee_rate': 1, 'finance.withdrawal
 
 let admin: TestAdmin;
 let plainAdmin: TestAdmin;
+/** Lot « Droits admin — A » (Q2, C3) : seul un super-administrateur décide d'un retrait à reprendre. */
+let superAdmin: TestAdmin;
 
 before(async () => {
     setFakeMode('cashoutMode', 'success');
     fakePay().balance = FULL_BALANCE;
     admin = await newAdminWith(['refunds.manage'], { label: 'v9b-reprise' });
     plainAdmin = await newAdminWith(['payments.read'], { label: 'v9b-reprise-sans' });
+    superAdmin = await newAdminWith([], { label: 'v9b-reprise-super', role: 'SUPERADMIN' });
 });
 
 after(async () => {
     setFakeMode('cashoutMode', 'success');
     fakePay().balance = FULL_BALANCE;
-    const { error } = await service.from('users').update({ status: 'SUSPENDU' }).in('id', [admin.userId, plainAdmin.userId]).eq('status', 'ACTIF');
+    const { error } = await service.from('users').update({ status: 'SUSPENDU' }).in('id', [admin.userId, plainAdmin.userId, superAdmin.userId]).eq('status', 'ACTIF');
     assert.equal(error, null, `admins de la suite suspendus : ${error?.message}`);
     await assertLot9bisInvariants('versements-reprise');
 });
@@ -396,7 +399,9 @@ describe('Tâche 1 — reprise automatique de tous les versements restés à env
             'SMS WITHDRAWAL_DELAYED, texte exact (contrat 11.1, N2)');
 
         const item = listed((await toResume()).items, w.cashoutId, 'retrait bloqué');
-        assert.deepEqual({ kind: item.kind, state: item.state, can_mark_paid: item.can_mark_paid }, { kind: 'WITHDRAWAL', state: 'BLOQUE', can_mark_paid: true }, `ligne : ${JSON.stringify(item)}`);
+        assert.deepEqual({ kind: item.kind, state: item.state, can_mark_paid: item.can_mark_paid }, { kind: 'WITHDRAWAL', state: 'BLOQUE', can_mark_paid: false }, `admin refunds.manage : retrait vu, sans décision : ${JSON.stringify(item)}`);
+        const forSuper = listed((await toResume(superAdmin)).items, w.cashoutId, 'retrait bloqué, vu par le super-administrateur');
+        assert.deepEqual([forSuper.state, forSuper.can_mark_paid], ['BLOQUE', true], `super-administrateur : ${JSON.stringify(forSuper)}`);
         assert.equal(typeof item.block_label, 'string', 'motif du blocage');
         assert.doesNotMatch(String(item.block_label), RAW_CODE, 'motif en français, sans code technique');
     });
@@ -432,12 +437,20 @@ describe('Tâche 1 — reprise automatique de tous les versements restés à env
 // ── 2. Décisions de l'administration (R9, B2 à B4) ─────────────────────────
 
 describe('Tâche 1 — « Renvoyer » et « Marquer versé » (R9, B2, B3, B4)', () => {
-    test('R9-a : retrait à l’issue incertaine (délai dépassé après envoi) : listé INCERTAIN, sans renvoi, « Marquer versé » proposé', async () => {
+    test('R9-a : retrait à l’issue incertaine (délai dépassé après envoi) : listé INCERTAIN, sans renvoi ; « Marquer versé » proposé au super-administrateur seul', async () => {
         const w = await withdrawal('r9a');
         assert.equal((await withCashoutMode('timeout-after-send', () => CashoutService.send(w.cashoutId))).status, 'INCERTAIN', 'précondition : issue incertaine');
         const item = listed((await toResume()).items, w.cashoutId, 'retrait INCERTAIN');
         assert.deepEqual({ kind: item.kind, state: item.state, can_resend: item.can_resend, can_mark_paid: item.can_mark_paid },
-            { kind: 'WITHDRAWAL', state: 'INCERTAIN', can_resend: false, can_mark_paid: true }, `ligne : ${JSON.stringify(item)}`);
+            { kind: 'WITHDRAWAL', state: 'INCERTAIN', can_resend: false, can_mark_paid: false }, `admin refunds.manage : ${JSON.stringify(item)}`);
+        const forSuper = listed((await toResume(superAdmin)).items, w.cashoutId, 'retrait INCERTAIN, vu par le super-administrateur');
+        assert.deepEqual([forSuper.can_resend, forSuper.can_mark_paid], [false, true], `super-administrateur : ${JSON.stringify(forSuper)}`);
+        // La route refuse aussi : aucune décision d'un admin ordinaire sur un retrait
+        for (const action of ['resend', 'mark-paid'] as const) {
+            const denied = await decide(action, w.cashoutId, admin, { reason: REASON, reference: REFERENCE });
+            assert.deepEqual([denied.status, denied.body.code], [403, 'SUPERADMIN_ONLY'], `${action} d'un retrait par un ADMIN : ${show(denied)}`);
+        }
+        assert.equal((await cashoutRow(w.cashoutId)).status, 'INCERTAIN', 'versement inchangé après les refus');
         assert.equal(await withdrawalStatus(w.withdrawalId), 'PROCESSING', 'retrait toujours en cours');
     });
 

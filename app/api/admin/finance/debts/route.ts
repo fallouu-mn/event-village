@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
  * Qui, pourquoi et l'événement en mots (lib/finance/admin-lists.ts) ; jamais de code technique.
  */
 export async function GET(req: NextRequest) {
-    const auth = await verifyAdminAuth(req, { requiredPermission: 'payments.read' });
+    const auth = await verifyAdminAuth(req, { requireSuperadmin: true }); // Lot « Droits admin — A » (Q10) : finances globales
     if (!auth.authorized) return auth.errorResponse!;
 
     const page = parsePage(req.nextUrl.searchParams.get('page'));

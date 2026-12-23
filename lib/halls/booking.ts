@@ -88,6 +88,7 @@ export function refusalStatus(code: unknown): number {
         case 'INVALID_PART':
         case 'OPERATOR_REQUIRED':
         case 'REASON_REQUIRED':
+        case 'REFUND_MOTIVE_REQUIRED': // lot « Droits admin — A » (Q3)
         case 'INVALID_ORIGIN':
         case 'INVALID_DECISION':
             return 400;

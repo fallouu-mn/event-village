@@ -31,11 +31,12 @@
 import '../helpers/env';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { PARTNER_REASON } from '../helpers/droits-admin';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { assertLot9bisInvariants } from '../helpers/lot9bis-invariants';
-import { smsDateTime } from '../../lib/notifications/sms-format';
+import { smsDateTime, smsVar } from '../../lib/notifications/sms-format';
 import { confirmPassword, randomSenegalPhone, routeContext, STRONG_PASSWORD } from './helpers';
 import { eventTickets, newBuyer, service, type Buyer, type CategorySpec } from './paiement-helpers';
 import { buyConfirmed, jsonRequest, newPartner, superadminId, type TestPartner } from './finance-helpers';
@@ -194,7 +195,7 @@ describe('9b.30 R12 : SMS indispensable aux numéros sans compte (invitation non
         await flushNotifications({ eventIds: [ev.eventId] }); const mark = smsMark(phone); // reçu du guichet remis avant la marque
         const date = await smsStart(ev.eventId);
 
-        assertRpcOk(await rpcCancel(ev.eventId, await superadminId(), { publicNotice: PUBLIC_NOTICE, internalReason: INTERNAL_REASON, confirmTitle: ev.title }), 'annulation par un admin');
+        assertRpcOk(await rpcCancel(ev.eventId, await superadminId(), { publicNotice: PUBLIC_NOTICE, internalReason: INTERNAL_REASON, confirmTitle: ev.title, partnerReason: PARTNER_REASON }), 'annulation par un admin');
 
         const rows = await phoneOnlyRows('EVENT_CANCELLED', ev.eventId);
         assert.deepEqual(rows.map((r) => r.recipient_phone), [phone],
@@ -203,7 +204,8 @@ describe('9b.30 R12 : SMS indispensable aux numéros sans compte (invitation non
 
         await flushNotifications({ eventIds: [ev.eventId] });
         assert.deepEqual(smsTo(phone, mark).map((m) => m.message),
-            [`Event Village : ${ev.title} du ${date} est annulé. Remboursement par l'organisateur.`],
+            // Droits admin A (I-3) : annulation par l'administration, nommée ; titre coupé à 14 caractères pour tenir en un segment
+            [`Event Village : ${smsVar(ev.title, 14)} du ${date} est annulé par Event Village. Remboursement par l'organisateur.`],
             'un SMS remis à l\'acheteur au guichet, texte exact (11.2 M2, numéro seul ORGANIZER, sans lien)');
     });
 

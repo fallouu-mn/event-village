@@ -11,6 +11,7 @@
 import '../helpers/env';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { PARTNER_REASON } from '../helpers/droits-admin';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -182,7 +183,7 @@ describe('Remboursement automatique et module de cashout', () => {
         const { data: evRow, error: evErr } = await service.from('events').select('title').eq('id', ev.eventId).single();
         assert.equal(evErr, null, `titre de l’événement : ${evErr?.message}`);
         await EventCancellationService.cancelEvent(ev.eventId, fx.users.SUPERADMIN.id, {
-            internalReason: 'Test lot 2 : annulation',
+            internalReason: 'Test lot 2 : annulation', partnerReason: PARTNER_REASON,
             publicNotice: 'Événement annulé : les acheteurs sont remboursés.',
             confirmTitle: String(evRow.title),
         });

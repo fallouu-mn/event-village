@@ -237,9 +237,9 @@ async function newProPartner(label: string, status: 'EN_ATTENTE' | 'VALIDE' = 'V
 }
 
 /** Brouillon du partenaire au titre court, avancé jusqu'à `target` par les RPC du lot 5. */
-async function proEvent(owner: TestPartner, label: string, target: EventStatus, cats: CategorySpec[] = [{ name: 'Standard', price: 5_000, total: 30 }], opts: { startsInHours?: number; publishedBy?: 'PARTENAIRE' | 'ADMIN' } = {}): Promise<DraftEvent> {
+async function proEvent(owner: TestPartner, label: string, target: EventStatus, cats: CategorySpec[] = [{ name: 'Standard', price: 5_000, total: 30 }], opts: { startsInHours?: number } = {}): Promise<DraftEvent> {
     const ev = await createDraftEvent(owner, label, cats, { title: shortTitle(label), startsInHours: opts.startsInHours ?? 72 });
-    if (target !== 'BROUILLON') await advanceEventTo(ev.eventId, target, { partnerUserId: owner.userId, publishedBy: opts.publishedBy });
+    if (target !== 'BROUILLON') await advanceEventTo(ev.eventId, target, { partnerUserId: owner.userId });
     return ev;
 }
 
@@ -285,7 +285,7 @@ describe('6.6 Partenaire — cycle de l’événement (trg_event_status_notify, 
         let mark = smsMark(p.phoneE164);
         // Finition 4 (règle de nuit, run 480 ; signalé au rapport) : avis non urgent, envoyé hors de la plage de nuit
         let sent = await deliver(rej, await nowOutsideNight());
-        assertSms(sent, p.phoneE164, mark, `Event Village : événement ${ev.title} non validé. Motif : ${reason}. ${APP_URL}/partner/events`);
+        assertSms(sent, p.phoneE164, mark, `Event Village : ${ev.title} non validé par Event Village. Motif : Affiche illisible, merci de la c... ${APP_URL}/partner/events`); // I-3 : motif coupé à 35 caractères, entier dans la cloche et l'e-mail
         await assertInApp(sent, { userId: p.userId, title: 'Événement non validé', contains: [ev.title, reason], actionUrl: `/partner/events/${ev.eventId}` });
 
         await advanceEventTo(ev.eventId, 'VALIDE', { partnerUserId: p.userId });
@@ -294,19 +294,19 @@ describe('6.6 Partenaire — cycle de l’événement (trg_event_status_notify, 
         mark = smsMark(p.phoneE164);
         // Finition 4 (règle de nuit, run 480 ; signalé au rapport) : avis non urgent, envoyé hors de la plage de nuit
         sent = await deliver(val, await nowOutsideNight());
-        assertSms(sent, p.phoneE164, mark, `Event Village : votre événement ${ev.title} est validé. Publiez-le depuis votre espace : ${APP_URL}/partner/events`);
+        assertSms(sent, p.phoneE164, mark, `Event Village : votre événement ${ev.title} est validé par Event Village. Publiez-le : ${APP_URL}/partner/events`);
         await assertInApp(sent, { userId: p.userId, title: 'Événement validé', contains: [ev.title], actionUrl: `/partner/events/${ev.eventId}` });
         assert.equal((await outboxRows({ type: 'EVENT_REJECTED', eventId: ev.eventId })).length, 4, 'refus : aucune ligne de plus après la validation');
     });
 
     // Finition 4 (décision du client du 19/11, modification signalée au rapport) : SMS en plus
-    test('publication par l’admin : EVENT_PUBLISHED_BY_ADMIN (in-app, push, email et SMS) ; publication par le partenaire : rien', async () => {
+    // Lot « Droits admin — A » (Q6, I1) : ancien attendu, publication par l'admin et avis EVENT_PUBLISHED_BY_ADMIN sur quatre canaux
+    test('publication par l’admin refusée : aucun avis EVENT_PUBLISHED_BY_ADMIN ; publication par le partenaire : rien non plus', async () => {
         const p = await newProPartner('publie');
-        const byAdmin = await proEvent(p, 'Pub admin', 'PUBLIE', undefined, { publishedBy: 'ADMIN' });
-        const h = await historyId(byAdmin.eventId, 'VALIDE', 'PUBLIE');
-        const rows = await groupRows('EVENT_PUBLISHED_BY_ADMIN', `EVENT_PUBLISHED_BY_ADMIN:${h}`, ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], p.userId);
-        const sent = await deliver(rows, new Date());
-        await assertInApp(sent, { userId: p.userId, title: 'Événement publié', contains: [byAdmin.title], actionUrl: `/partner/events/${byAdmin.eventId}` });
+        const byAdmin = await proEvent(p, 'Pub admin', 'VALIDE');
+        const refused = await rpcTransition(byAdmin.eventId, await superadminId(), 'PUBLIE', 'Publication par l’administration');
+        assert.deepEqual([refused.data?.ok, refused.data?.code], [false, 'TRANSITION_NOT_ALLOWED'], JSON.stringify(refused));
+        assert.deepEqual(await outboxRows({ type: 'EVENT_PUBLISHED_BY_ADMIN', eventId: byAdmin.eventId }), [], 'publication refusée : aucun avis');
 
         const bySelf = await proEvent(p, 'Pub soi', 'PUBLIE');
         assert.deepEqual(await outboxRows({ type: 'EVENT_PUBLISHED_BY_ADMIN', eventId: bySelf.eventId }), [], 'publication par le partenaire : aucun avis');
@@ -340,7 +340,7 @@ describe('6.6 Partenaire — cycle de l’événement (trg_event_status_notify, 
         assert.equal(holderRows.length, 8, `deux porteurs distincts × (IN_APP, PUSH, EMAIL, et SMS depuis la finition 4) : ${holderRows.length} ligne(s)`);
         let mark = smsMark(p.phoneE164);
         let sent = await deliver(sus, new Date());
-        assertSms(sent, p.phoneE164, mark, `Event Village : événement ${ev.title} suspendu. Motif : ${reason}. ${APP_URL}/partner/events`);
+        assertSms(sent, p.phoneE164, mark, `Event Village : ${ev.title} suspendu par l'administration. Motif : ${reason}. ${APP_URL}/partner/events`);
         await assertInApp(sent, { userId: p.userId, title: 'Événement suspendu', contains: [ev.title, reason], actionUrl: `/partner/events/${ev.eventId}` });
         // Finition 4 (contre-vérification, T2 ; modification signalée au rapport) : envoyés maintenant, pendant la suspension ;
         // par défaut l'outil envoie demain à midi, après la fin de cet événement (début dans 3 h, 4 h) : l'avis serait annulé
@@ -353,7 +353,7 @@ describe('6.6 Partenaire — cycle de l’événement (trg_event_status_notify, 
         await groupRows('EVENT_REACTIVATED_HOLDER', `EVENT_REACTIVATED_HOLDER:${hRea}:${holder.userId}`, ['IN_APP', 'PUSH', 'EMAIL', 'SMS'], holder.userId);
         mark = smsMark(p.phoneE164);
         sent = await deliver(rea, new Date());
-        assertSms(sent, p.phoneE164, mark, `Event Village : votre événement ${ev.title} est de nouveau en ligne. ${APP_URL}/partner/events`);
+        assertSms(sent, p.phoneE164, mark, `Event Village : l'administration a remis en ligne ${ev.title}. Motif : Vérification terminée, tout es... ${APP_URL}/partner/events`); // lot « Droits admin — A » (Q6) : motif ajouté, coupé à 33 caractères ; I-3 : l'administration nommée
         await assertInApp(sent, { userId: p.userId, title: 'Événement réactivé', contains: [ev.title], actionUrl: `/partner/events/${ev.eventId}` });
     });
 });
@@ -690,7 +690,7 @@ describe('6.6 Partenaire — compte (trg_partners_notify, partner_status_set, J2
         const mark = smsMark(p.phoneE164);
         // Finition 4 (règle de nuit, run 480 ; signalé au rapport) : avis non urgent, envoyé hors de la plage de nuit
         const sent = await deliver(rows, await nowOutsideNight());
-        assertSms(sent, p.phoneE164, mark, `Event Village : votre compte partenaire ${p.company} est validé. Connectez-vous : ${APP_URL}/login`);
+        assertSms(sent, p.phoneE164, mark, `Event Village : votre compte partenaire ${p.company} est validé par Event Village. Connectez-vous : ${APP_URL}/login`);
         await assertInApp(sent, { userId: p.userId, title: 'Compte partenaire validé', contains: [], actionUrl: '/partner/dashboard' });
     });
 
@@ -713,7 +713,7 @@ describe('6.6 Partenaire — compte (trg_partners_notify, partner_status_set, J2
         // Finition 4 (règle de nuit, run 480 ; signalé au rapport) : avis non urgent, envoyé hors de la plage de nuit
         const sent = await deliver(rows, await nowOutsideNight());
         // Finition 4 (E-43, modification signalée au rapport) : le SMS dit la suite
-        assertSms(sent, p.phoneE164, mark, `Event Village : demande partenaire refusée. Motif : Pièce d'identité illisible. Complétez votre dossier : ${APP_URL}/partner/dashboard`);
+        assertSms(sent, p.phoneE164, mark, `Event Village : demande partenaire refusée par Event Village. Motif : Pièce d'identité illisible. Complétez-la : ${APP_URL}/partner/dashboard`);
         await assertInApp(sent, { userId: p.userId, title: 'Demande refusée', contains: [reason], actionUrl: '/partner/dashboard' });
     });
 
@@ -735,7 +735,7 @@ describe('6.6 Partenaire — compte (trg_partners_notify, partner_status_set, J2
         let mark = smsMark(p.phoneE164);
         let sent = await deliver(rows, new Date());
         // Lot 9 quinquies (B1 : AUTH-06, modification signalée) : lien de la page d'aide
-        assertSms(sent, p.phoneE164, mark, `Event Village : votre compte partenaire est suspendu. Motif : ${reason}. Aide : ${APP_URL}/aide`);
+        assertSms(sent, p.phoneE164, mark, `Event Village : votre compte partenaire est suspendu par l'administration. Motif : ${reason}. Aide : ${APP_URL}/aide`);
         await assertInApp(sent, { userId: p.userId, title: 'Compte suspendu', contains: [reason], actionUrl: '/partner/dashboard' });
 
         await rpcOk('partner_status_set', { partner_id: p.partnerId, actor_id: admin, status: 'VALIDE', reason: 'Plaintes traitées, compte rétabli' }, 'réactivation'); // lot 9 bis (B37, T25)
@@ -746,7 +746,7 @@ describe('6.6 Partenaire — compte (trg_partners_notify, partner_status_set, J2
         mark = smsMark(p.phoneE164);
         // Finition 4 (règle de nuit, run 480 ; signalé au rapport) : avis non urgent, envoyé hors de la plage de nuit
         sent = await deliver(rrows, await nowOutsideNight());
-        assertSms(sent, p.phoneE164, mark, `Event Village : votre compte partenaire est réactivé. Connectez-vous : ${APP_URL}/login`);
+        assertSms(sent, p.phoneE164, mark, `Event Village : votre compte partenaire est réactivé par l'administration. Connectez-vous : ${APP_URL}/login`);
         await assertInApp(sent, { userId: p.userId, title: 'Compte réactivé', contains: [], actionUrl: '/partner/dashboard' });
         assert.deepEqual(await outboxRows({ type: 'PARTNER_VALIDATED', keyPrefix: `PARTNER_VALIDATED:${p.partnerId}:` }), [], 'réactivation : PARTNER_REACTIVATED, pas PARTNER_VALIDATED');
     });

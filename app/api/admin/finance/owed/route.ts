@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
  * payments.read : solde, dont retirable aujourd'hui, en attente de la fin des événements, gelé, retraits en cours.
  */
 export async function GET(req: NextRequest) {
-    const auth = await verifyAdminAuth(req, { requiredPermission: 'payments.read' });
+    const auth = await verifyAdminAuth(req, { requireSuperadmin: true }); // Lot « Droits admin — A » (Q10) : finances globales
     if (!auth.authorized) return auth.errorResponse!;
 
     const sp = req.nextUrl.searchParams;

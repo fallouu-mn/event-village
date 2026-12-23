@@ -17,6 +17,7 @@
 import '../helpers/env';
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { PARTNER_REASON, REFUND_BODY, finishBySystem } from '../helpers/droits-admin';
 import { CashoutService } from '../../lib/payments/cashout.service';
 import { assertLot9bisInvariants } from '../helpers/lot9bis-invariants';
 import { newBuyer, service, setFakeMode, type Buyer, type SaleEvent } from './paiement-helpers';
@@ -76,6 +77,12 @@ async function requestRefund(token: string, eventId: string, ticketId: string): 
     return invoke(handler, jsonRequest(`/api/partner/events/${eventId}/tickets/${ticketId}/refund`, 'POST', token, { reason: REASON }), ctx({ id: eventId, ticketId }));
 }
 
+/** Lot « Droits admin — A » (Q3) : l'administration rembourse par sa propre route, raison choisie dans la liste fermée. */
+async function adminRefund(token: string, ticketId: string): Promise<RouteResult> {
+    const handler = await routeHandler('../../app/api/admin/tickets/[id]/refund/route', 'POST', 'POST /api/admin/tickets/[id]/refund');
+    return invoke(handler, jsonRequest(`/api/admin/tickets/${ticketId}/refund`, 'POST', token, { ...REFUND_BODY }), ctx({ id: ticketId }));
+}
+
 async function lookup(token: string, eventId: string, ticketNumber: string): Promise<Row> {
     const handler = await routeHandler(LOOKUP_ROUTE, 'GET', 'GET /api/partner/events/[id]/tickets/lookup');
     const res = await invoke(handler, jsonRequest(`/api/partner/events/${eventId}/tickets/lookup?number=${encodeURIComponent(ticketNumber)}`, 'GET', token), ctx({ id: eventId }));
@@ -119,7 +126,7 @@ describe('R11 — après la fin, la partenaire ne rembourse plus', () => {
         assert.equal(sameQuotes(res.body.error), sameQuotes(CLOSED_TEXT), `texte du refus (contrat 4.1) : ${show(res)}`);
         await assertNoEffect(first, 'événement fini');
 
-        assertRpcOk(await rpcTransition(s.ev.eventId, await superadminId(), 'TERMINE'), 'passage TERMINE par l’admin');
+        await finishBySystem(s.ev.eventId); // lot « Droits admin — A » (Q6) : l'automate termine, plus l'administration
         const done = await requestRefund(s.partner.accessToken, s.ev.eventId, second);
         if (done.status === 200) await settle([done.body.cashout_id]);
         assert.equal(done.status, 403, `R11 : remboursement par la partenaire d'un événement TERMINE : ${show(done)}`);
@@ -133,25 +140,28 @@ describe('R11 — après la fin, la partenaire ne rembourse plus', () => {
         const [t1, t2, t3, t4] = s.tickets.map((t) => String(t.id));
 
         const bare = await newAdminWith([], { label: 'r11-nu' });
-        const r1 = await requestRefund(bare.accessToken, s.ev.eventId, t1);
+        const r1 = await adminRefund(bare.accessToken, t1);
         if (r1.status === 200) await settle([r1.body.cashout_id]);
         assert.equal(r1.status, 403, `admin sans permission : ${show(r1)}`);
         await assertNoEffect(t1, 'admin sans permission');
 
         const other = await newAdminWith(['events.read', 'events.write'], { label: 'r11-autre' });
-        const r2 = await requestRefund(other.accessToken, s.ev.eventId, t2);
+        const r2 = await adminRefund(other.accessToken, t2);
         if (r2.status === 200) await settle([r2.body.cashout_id]);
         assert.equal(r2.status, 403, `admin sans refunds.manage (events.read, events.write) : ${show(r2)}`);
         await assertNoEffect(t2, 'admin sans refunds.manage');
 
         const manager = await newAdminWith(['refunds.manage'], { label: 'r11-rembourse' });
-        const r3 = await requestRefund(manager.accessToken, s.ev.eventId, t3);
+        const viaPartner = await requestRefund(manager.accessToken, s.ev.eventId, t3);
+        assert.deepEqual([viaPartner.status, viaPartner.body.code], [403, 'ADMIN_PARTNER_READ_ONLY'], `route de l'organisatrice : ${show(viaPartner)}`);
+        await assertNoEffect(t3, 'admin par la route de l’organisatrice');
+        const r3 = await adminRefund(manager.accessToken, t3);
         assert.equal(r3.status, 200, `admin refunds.manage : ${show(r3)}`);
         assert.equal((await refundCashouts(t3)).length, 1, 'un versement pour le billet');
         assert.notEqual(await ticketStatus(t3), 'VALIDE', 'billet en remboursement');
 
         const superadmin = await newAdminWith([], { role: 'SUPERADMIN', label: 'r11-super' });
-        const r4 = await requestRefund(superadmin.accessToken, s.ev.eventId, t4);
+        const r4 = await adminRefund(superadmin.accessToken, t4);
         assert.equal(r4.status, 200, `SUPERADMIN : ${show(r4)}`);
         assert.equal((await refundCashouts(t4)).length, 1, 'un versement pour le billet');
 
@@ -174,6 +184,7 @@ describe('R11 — après la fin, la partenaire ne rembourse plus', () => {
         assert.equal(error, null, error?.message);
         const out = assertRpcOk(await rpcCancel(s.ev.eventId, await superadminId(), {
             publicNotice: 'Événement annulé après coup par Event Village : vos billets sont remboursés.',
+            partnerReason: PARTNER_REASON,
             internalReason: 'Annulation de test du lot 9 bis (après la fin)',
             confirmTitle: String(ev.title),
         }), 'annulation par l’admin');

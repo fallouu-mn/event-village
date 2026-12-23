@@ -18,6 +18,7 @@
 import '../helpers/env';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { finishBySystem } from '../helpers/droits-admin';
 import fs from 'node:fs';
 import path from 'node:path';
 import { assertLot9bisInvariants } from '../helpers/lot9bis-invariants';
@@ -56,12 +57,12 @@ async function publishedEvent(label: string, startsInHours = 1): Promise<DraftEv
     return ev;
 }
 
-/** Événement TERMINE dont la fin est passée de `endedHoursAgo` heures (début passé exigé par la fin manuelle). */
+/** Événement TERMINE dont la fin est passée de `endedHoursAgo` heures (fin par l'automate). */
 async function finishedEvent(label: string, endedHoursAgo: number, holder: Buyer): Promise<{ ev: DraftEvent; ticketId: string }> {
     const ev = await publishedEvent(label, 48);
     const ticketId = await issueFreeTicket(ev.eventId, ev.categories.Gratuit.id, holder);
     await shiftEventDates(ev.eventId, { startsInHours: -(endedHoursAgo + 2), durationHours: 2 });
-    assertRpcOk(await rpcTransition(ev.eventId, superId, 'TERMINE'), `fin manuelle de ${label}`);
+    await finishBySystem(ev.eventId); // lot « Droits admin — A » (Q6) : l'automate termine, plus l'administration
     return { ev, ticketId };
 }
 

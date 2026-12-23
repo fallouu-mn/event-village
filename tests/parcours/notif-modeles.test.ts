@@ -966,10 +966,12 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['PHONE_CHANGED', {}, [], `Event Village : le numéro de votre compte a été modifié. Si ce n'est pas vous : ${U}/aide`],
             // Lot 9 quater (A9 : AUD-34) : type ajouté (modification signalée au rapport)
             ['EMAIL_CLAIMED_ELSEWHERE', {}, [], `Event Village : l'adresse email en attente sur votre compte a été validée par un autre compte. Si c'est votre adresse : ${U}/aide`],
-            ['EVENT_VALIDATED', ev, [], `Event Village : votre événement Gala Dakar est validé. Publiez-le depuis votre espace : ${U}/partner/events`],
-            ['EVENT_REJECTED', { ...ev, reason: 'Affiche illisible' }, [], `Event Village : événement Gala Dakar non validé. Motif : Affiche illisible. ${U}/partner/events`],
-            ['EVENT_SUSPENDED', { ...ev, reason: 'Signalement en cours' }, [], `Event Village : événement Gala Dakar suspendu. Motif : Signalement en cours. ${U}/partner/events`],
-            ['EVENT_REACTIVATED', ev, [], `Event Village : votre événement Gala Dakar est de nouveau en ligne. ${U}/partner/events`],
+            ['EVENT_VALIDATED', ev, [], `Event Village : votre événement Gala Dakar est validé par Event Village. Publiez-le : ${U}/partner/events`],
+            ['EVENT_REJECTED', { ...ev, reason: 'Affiche illisible' }, [], `Event Village : Gala Dakar non validé par Event Village. Motif : Affiche illisible. ${U}/partner/events`],
+            ['EVENT_SUSPENDED', { ...ev, reason: 'Signalement en cours' }, [], `Event Village : Gala Dakar suspendu par l'administration. Motif : Signalement en cours. ${U}/partner/events`],
+            // Lot « Droits admin — A » (Q6, modification signalée) : motif de l'administration ; sans motif, texte d'avant
+            ['EVENT_REACTIVATED', { ...ev, reason: 'Pièces vérifiées' }, [], `Event Village : l'administration a remis en ligne Gala Dakar. Motif : Pièces vérifiées. ${U}/partner/events`],
+            ['EVENT_REACTIVATED', ev, ['reason'], `Event Village : l'administration a remis en ligne Gala Dakar. ${U}/partner/events`],
             ['FIRST_TICKET_SOLD', ev, [], `Event Village : premier billet vendu pour Gala Dakar. Ventes : ${U}/partner/events STOP ${U}/s`],
             ['CATEGORY_SOLD_OUT', { ...ev, category: 'VIP' }, [], `Event Village : la catégorie VIP de Gala Dakar est complète. ${U}/partner/events STOP ${U}/s`],
             ['EVENT_SOLD_OUT', ev, [], `Event Village : Gala Dakar est complet : tout est vendu. ${U}/partner/events STOP ${U}/s`],
@@ -982,11 +984,11 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
                 'Event Village : votre retrait de 25 000 F CFA a été refusé par l\'opérateur. Le montant est revenu sur votre solde. Vérifiez votre numéro puis réessayez.'],
             ['WITHDRAWAL_UNCERTAIN', { amount: 25000, operator: 'ORANGE_MONEY' }, [],
                 'Event Village : votre retrait de 25 000 F CFA est en vérification auprès de l\'opérateur. Aucune action de votre part.'],
-            ['PARTNER_VALIDATED', { company: 'Sabar Events' }, [], `Event Village : votre compte partenaire Sabar Events est validé. Connectez-vous : ${U}/login`],
+            ['PARTNER_VALIDATED', { company: 'Sabar Events' }, [], `Event Village : votre compte partenaire Sabar Events est validé par Event Village. Connectez-vous : ${U}/login`],
             // Finition 4 (E-43) : le SMS dit la suite (modification signalée au rapport)
-            ['PARTNER_REJECTED', { reason: 'Pieces illisibles' }, [], `Event Village : demande partenaire refusée. Motif : Pieces illisibles. Complétez votre dossier : ${U}/partner/dashboard`],
-            ['PARTNER_SUSPENDED', { reason: 'Fraude signalee' }, [], `Event Village : votre compte partenaire est suspendu. Motif : Fraude signalee. Aide : ${U}/aide`],
-            ['PARTNER_REACTIVATED', {}, [], `Event Village : votre compte partenaire est réactivé. Connectez-vous : ${U}/login`],
+            ['PARTNER_REJECTED', { reason: 'Pieces illisibles' }, [], `Event Village : demande partenaire refusée par Event Village. Motif : Pieces illisibles. Complétez-la : ${U}/partner/dashboard`],
+            ['PARTNER_SUSPENDED', { reason: 'Fraude signalee' }, [], `Event Village : votre compte partenaire est suspendu par l'administration. Motif : Fraude signalee. Aide : ${U}/aide`],
+            ['PARTNER_REACTIVATED', {}, [], `Event Village : votre compte partenaire est réactivé par l'administration. Connectez-vous : ${U}/login`],
             // Lot 9 bis (R31, T51) : TRIAL_STARTED n'a plus de SMS, son texte exact est retiré (couverture par type SMS ci-dessous).
             ['CONTROLLER_ASSIGNED', { ...ev, entry_point: null, can_accept_cash: false }, ['events'], `Event Village : affectation à l'entrée de Gala Dakar, 14 nov. à 20:00. Espèces : non. ${U}/login`],
             ['CONTROLLER_ASSIGNED', { ...ev, entry_point: 'Porte B', can_accept_cash: true }, ['events'], `Event Village : affectation à l'entrée de Gala Dakar, 14 nov. à 20:00, point Porte B. Espèces : oui. ${U}/login`],
@@ -1094,9 +1096,9 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['ADMIN_EVENT_TABLES_CHANGED', {}, [],
                 `Event Village : tables modifiées après validation pour Gala de la Teranga. Vérifiez la fiche : ${U}/admin/events`],
             ['VENUE_VALIDATION_DECIDED', {}, [],
-                'Event Village : votre établissement Le Grand Bleu n\'est pas accepté. Motif : Photos manquantes.'],
+                'Event Village : votre établissement Le Grand Bleu n\'est pas accepté par Event Village. Motif : Photos manquantes.'],
             ['VENUE_VALIDATION_DECIDED', { decision: 'VALIDER' }, ['reason'],
-                'Event Village : votre établissement Le Grand Bleu est validé : il est visible et réservable.'],
+                'Event Village : votre établissement Le Grand Bleu est validé par Event Village : il est visible et réservable.'],
             ['ADMIN_REVIEW_SMS', { partner_count: 0, event_count: 0, venue_count: 1 }, ['company'],
                 `Event Village : 1 établissement(s) attendent votre validation : ${U}/admin/dashboard`],
             // Lot 10b (migration 20261126000003) : SMS ajoutés au parcours des salles, texte exact (exemples du catalogue). Ajout signalé.
@@ -1121,9 +1123,9 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['HALL_EARNINGS_AVAILABLE', {}, [],
                 'Event Village : 400 000 F CFA disponibles pour Salle des fetes de Ngor, du 5 déc. au 6 déc. Retrait depuis votre espace.'],
             ['HALL_VALIDATION_DECIDED', {}, [],
-                'Event Village : votre salle Salle des fetes de Ngor n\'est pas acceptée. Motif : Photos manquantes.'],
+                'Event Village : votre salle Salle des fetes de Ngor n\'est pas acceptée par Event Village. Motif : Photos manquantes.'],
             ['HALL_VALIDATION_DECIDED', { decision: 'VALIDER' }, ['reason'],
-                'Event Village : votre salle Salle des fetes de Ngor est validée : elle sera visible et réservable.'],
+                'Event Village : votre salle Salle des fetes de Ngor est validée par Event Village : elle sera visible et réservable.'],
             ['ADMIN_REVIEW_SMS', { partner_count: 0, event_count: 0, venue_count: 0, hall_count: 1 }, ['company'],
                 `Event Village : 1 salle(s) attendent votre validation : ${U}/admin/dashboard`],
             ['ADMIN_REVIEW_SMS', { partner_count: 99, event_count: 99, venue_count: 99, hall_count: 99 }, ['company'],
@@ -1141,9 +1143,9 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
                 `Event Village : Moussa Diop a changé les permissions de Ndeye Administr... (1 ajouté(s), 1 retiré(s)). Voir : ${U}/admin/users`],
             // Finition 4 (décision du client du 19/11) : textes exacts des SMS nouveaux et des variantes (ajout signalé au rapport)
             ['CONTROLLER_EVENT_STATUS', {}, [],
-                `Event Village : Gala de la Teranga est suspendu : le scan des billets est fermé jusqu'à nouvel avis.`],
+                `Event Village : Gala de la Teranga est suspendu par Event Village : le scan des billets est fermé jusqu'à nouvel avis.`],
             ['CONTROLLER_EVENT_STATUS', {status: 'PUBLIE'}, [],
-                `Event Village : Gala de la Teranga reprend : votre affectation à l'entrée est maintenue.`],
+                `Event Village : Gala de la Teranga est remis en ligne par Event Village : votre affectation à l'entrée est maintenue.`],
             ['FUNDS_AVAILABLE', {}, [],
                 `Event Village : les recettes de Gala de la Teranga sont disponibles. Demandez votre retrait : ${U}/partner/finance`],
             ['SCAN_REFUSALS_ALERT', {}, [],
@@ -1155,7 +1157,7 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['CONTROLLER_INVITATION_EXPIRED', {}, [],
                 `Event Village : Kh*** S*** n'a pas répondu à votre invitation à scanner les billets. Invitez de nouveau : ${U}/partner/team`],
             ['CONTROLLER_BECAME_ADMIN', {}, [],
-                `Event Village : Aminata F. ne fait plus partie de votre équipe d'entrée. Invitez une autre personne : ${U}/partner/team`], // avis phase 2 (2h, C1, D3 ; signalé) : avant « Aminata Fall »
+                `Event Village : Aminata F. rejoint l'administration et quitte votre équipe d'entrée. Invitez une autre personne : ${U}/partner/team`], // avis phase 2 (2h, C1, D3 ; signalé) : avant « Aminata Fall »
             ['CASH_REFUND_MARKED_BY_ADMIN', {}, [],
                 `Event Village : l'administration a marqué rendues les espèces de la vente 1F6E2B9C (6 000 F CFA) pour Gala de la Teranga.`],
             ['SALES_UPDATE_SMS', {}, [],
@@ -1233,7 +1235,7 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['PAYMENT_NOT_COMPLETED', {target: 'EVENT_TABLE'}, [],
                 `Event Village : paiement de 15 000 F CFA échoué, rien n'a été débité. Réessayez : ${U}/events/${EVENT_ID}`], // lot UX-A (§4.4)
             ['ACCOUNT_ANONYMIZATION_NOTICE', {}, [],
-                `Event Village : votre compte est supprimé par l'équipe, vos informations personnelles sont effacées. Une question : ${U}/aide`],
+                `Event Village : votre compte est supprimé par l'administration, vos informations personnelles sont effacées. Aide : ${U}/aide`],
             // 2d : SMS regroupés des administrateurs (B8, B9)
             ['ADMIN_MONEY_SMS', {}, [],
                 `Event Village : argent à vérifier : 2 versements à reprendre, 1 incertain, 1 double paiement, 1 créance. ${U}/admin/finance`],
@@ -1260,9 +1262,9 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['TRANSFER_RECIPIENT_CHANGED', {}, [],
                 `Event Village : transfert du billet Gala de la Teranga annulé, le destinataire a changé de numéro. Il vous revient : ${U}/tickets`],
             ['EVENT_SUSPENDED_HOLDER', {}, [],
-                `Event Village : Gala de la Teranga est suspendu. Vos billets restent valables, vous serez prévenu de la suite. ${U}/tickets`],
+                `Event Village : Gala de la Teranga est suspendu par Event Village. Vos billets restent valables. Vous serez prévenu. ${U}/tickets`],
             ['EVENT_REACTIVATED_HOLDER', {}, [],
-                `Event Village : Gala de la Teranga reprend comme prévu. Vos billets restent valables. STOP ${U}/s`],
+                `Event Village : Gala de la Teranga est remis en ligne par Event Village. Vos billets restent valables. STOP ${U}/s`],
             ['REFUND_REQUESTED', {}, [],
                 `Event Village : billet Gala de la Teranga annulé par l'organisateur : remboursement de 5 000 F CFA en cours sur votre compte Orange Money.`],
             ['REFUND_REQUESTED', {by: 'ADMIN'}, [],
@@ -1276,15 +1278,15 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ['CANCEL_REFUNDS_BLOCKED', {}, [],
                 `Event Village : des remboursements de Gala de la Teranga sont bloqués : l'administration les reprend. ${U}/partner/events`],
             ['PROMOTION_DECIDED', {}, [],
-                `Event Village : la mise en avant de Gala de la Teranga est acceptée. ${U}/partner/events`],
+                `Event Village : la mise en avant de Gala de la Teranga est acceptée par Event Village. ${U}/partner/events`],
             ['PROMOTION_DECIDED', {status: 'REFUSEE', reason: 'Visuel non conforme'}, [],
-                `Event Village : la mise en avant de Gala de la Teranga est refusée. Motif : Visuel non conforme.`],
+                `Event Village : la mise en avant de Gala de la Teranga est refusée par Event Village. Motif : Visuel non conforme.`],
             ['SHIFT_CLOSED_BY_OTHER', {}, [],
                 `Event Village : votre caisse pour Gala de la Teranga a été fermée par l'organisateur. Montant déclaré : 47 500 F CFA.`],
             ['WITHDRAWAL_REJECTED', {not_paid: true}, [],
                 `Event Village : votre retrait de 25 000 F CFA n'a pas été versé. Le montant est revenu sur votre solde.`],
             ['PARTNER_REJECTED', {resubmitted: true}, [],
-                `Event Village : demande partenaire refusée. Motif : Pièce d'identité illisible. Dossier déjà complété une fois. Aide : ${U}/aide`],
+                `Event Village : demande partenaire refusée par Event Village. Motif : Pièce d'identité illisible. Dossier déjà complété. Aide : ${U}/aide`],
             // Lot 12a (ajout signalé au rapport) : étapes d'une commande, valeurs courtes (établissement « Chez Fatou »)
             ["ORDER_RECEIVED", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000}, [],
                 "Event Village : commande CMD-261205-A1B2 transmise à Chez Fatou. Réponse avant 12:15, sinon remboursée."],
@@ -1311,7 +1313,7 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ["ORDER_CANCELLED", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000, "origin": "PARTENAIRE", "refund_amount": 5250}, [],
                 "Event Village : commande CMD-261205-A1B2 annulée par Chez Fatou. 5 250 F CFA remboursés."],
             ["ORDER_CANCELLED", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000, "origin": "EVENT_VILLAGE", "refund_amount": 5250}, [],
-                "Event Village : commande CMD-261205-A1B2 annulée par notre équipe. 5 250 F CFA remboursés."],
+                "Event Village : commande CMD-261205-A1B2 annulée par Event Village. 5 250 F CFA remboursés."],
             ["ORDER_CANCELLED", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000, "origin": "REFUSEE", "refund_amount": 5250}, [],
                 "Event Village : Chez Fatou ne peut pas préparer la commande CMD-261205-A1B2. 5 250 F CFA remboursés."],
             ["ORDER_CANCELLED", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000, "origin": "SANS_REPONSE", "refund_amount": 5250}, [],
@@ -1340,11 +1342,11 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
                 "Event Village : commande CMD-261205-A1B2 non retirée à temps : elle est close."],
             // Lot 12a, décision du 21/11 : commande refusée par Event Village, un produit étant devenu réglementé
             ["ORDER_CANCELLED_PRO", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000, "origin": "REGLEMENTE"}, [],
-                "Event Village : commande CMD-261205-A1B2 annulée : produit réglementé, non vendu en ligne. Client remboursé. Ne la remettez pas."],
+                "Event Village : commande CMD-261205-A1B2 annulée par Event Village : produit réglementé, non vendu en ligne. Client remboursé. Ne la remettez pas."],
             ["ORDER_CANCELLED", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000, "origin": "REGLEMENTE", "refund_amount": 5250}, [],
-                "Event Village : commande CMD-261205-A1B2 annulée : produit réglementé, non vendu en ligne. 5 250 F CFA remboursés."],
+                "Event Village : commande CMD-261205-A1B2 annulée par Event Village : produit réglementé, non vendu en ligne. 5 250 F CFA remboursés."],
             ["ORDER_COURIER_CANCELLED", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000, "origin": "REGLEMENTE"}, [],
-                "Event Village : commande CMD-261205-A1B2 annulée (produit réglementé) : ne la livrez pas, rapportez-la à l'établissement."],
+                "Event Village : commande CMD-261205-A1B2 annulée par Event Village (produit réglementé) : ne la livrez pas, rapportez-la à l'établissement."],
             ["ORDER_HANDED_OVER_PRO", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000}, [],
                 "Event Village : votre livreur a remis la commande CMD-261205-A1B2 au client."],
             ["ORDER_COURIER_ASSIGNED", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000}, [],
@@ -1370,18 +1372,18 @@ describe('6.3 Catalogue : SMS (contrat F2, G3)', () => {
             ["ORDER_CLIENT_ABSENT", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000, "wait_until": "2026-12-05T12:45:00Z"}, [],
                 "Event Village : commande CMD-261205-A1B2, le livreur n'a pas pu vous joindre. Il attend jusqu'à 12:45 : rappelez le numéro qui vous a appelé."],
             ["ORDER_ABSENCE_DECIDED", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000, "refund_amount": 5250}, [],
-                "Event Village : commande CMD-261205-A1B2 non livrée, client absent. Remboursement de 5 250 F CFA en cours."],
+                "Event Village : commande CMD-261205-A1B2 non livrée, client absent. Décision d'Event Village : remboursement de 5 250 F CFA en cours."],
             ["ORDER_ABSENCE_DECIDED", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000, "refund_amount": 0}, [],
-                "Event Village : commande CMD-261205-A1B2 non livrée, client absent. Aucun remboursement : motif dans l'application."],
+                "Event Village : commande CMD-261205-A1B2 non livrée, client absent. Décision d'Event Village : aucun remboursement, motif dans l'application."],
             // Lot 12d, correctifs après contre-vérification (idée 11, ajout signalé au rapport)
             ["ORDER_COURIER_AT_DOOR", {"venue_name": "Chez Fatou", "order_number": "CMD-261205-A1B2", "zone_name": "Ngor", "items_count": 2, "goods_total": 5000}, [],
                 "Event Village : votre livreur est devant chez vous avec la commande CMD-261205-A1B2. Donnez-lui votre code de remise."],
             ["PRODUCT_DECISION_SMS", {"product_name": "Bissap et bière", "decision": "AUTORISE", "partner_box": false}, [],
-                "Event Village : produit \"Bissap et bière\" vérifié : il se commande en ligne."],
+                "Event Village : produit \"Bissap et bière\" vérifié par Event Village : il se commande en ligne."],
             ["PRODUCT_DECISION_SMS", {"product_name": "Bissap et bière", "decision": "AUTORISE", "partner_box": true}, [],
-                "Event Village : produit \"Bissap et bière\" vérifié. Marqué réglementé par vous, il reste sans vente en ligne."],
+                "Event Village : produit \"Bissap et bière\" vérifié par Event Village. Marqué réglementé par vous, il reste sans vente en ligne."],
             ["PRODUCT_DECISION_SMS", {"product_name": "Bissap et bière", "decision": "REFUSE"}, [],
-                "Event Village : produit \"Bissap et bière\" non autorisé à la vente en ligne. Motif dans l'application."],
+                "Event Village : produit \"Bissap et bière\" non autorisé à la vente en ligne par Event Village. Motif dans l'application."],
             ["ADMIN_ORDER_REFUND_BLOCKED", {"amount": 5250, "order_number": "CMD-261205-A1B2", "cashout_status": "BLOQUE"}, [],
                 "Event Village : remboursement de 5 250 F CFA de la commande CMD-261205-A1B2 bloqué. Reprenez-le depuis les finances."],
             ["ADMIN_ORDER_REFUND_BLOCKED", {"amount": 5250, "order_number": "CMD-261205-A1B2", "cashout_status": "ECHOUE"}, [],
@@ -1593,7 +1595,7 @@ const LOT9BIS_SMS_PATTERNS: Record<string, RegExp[]> = {
         fixedText('Event Village : paiement de {montant} ("{titre}") sans billet possible : il vous est remboursé sur votre compte {opérateur}.'),
         fixedText('Event Village : paiement en double de {montant} ("{titre}"), remboursé sur votre compte {opérateur}. Vos billets restent valables.'),
     ],
-    EVENT_CLOSED_HOLDER: [fixedText('Event Village : {titre} est clos après sa suspension, sans annulation ni remboursement automatique. {url}/tickets')],
+    EVENT_CLOSED_HOLDER: [fixedText('Event Village : {titre} est clos par Event Village, sans annulation ni remboursement automatique. {url}/tickets')],
     EVENT_CLOSED_BY_ADMIN: [fixedText('Event Village : {titre} est clos par l\'équipe Event Village après sa suspension. Motif : {motif}.')],
     SHIFT_OPEN_AT_END: [
         fixedText('Event Village : {titre} est terminé et 1 caisse reste ouverte. Fermez-la dans le pilotage : {url}/partner/events'),
@@ -1620,8 +1622,8 @@ const LOT9BIS_SMS_PATTERNS: Record<string, RegExp[]> = {
     ],
     // Lot 9 quinquies (B1 : AUTH-06, modification signalée) : lien de la page d'aide
     // Finition 4 (E-04) : seulement ce qui est vrai (modification signalée au rapport)
-    ACCOUNT_SUSPENDED: [fixedText('Event Village : votre compte est suspendu. Motif : {motif}. Vos billets payés restent valables. Aide : {url}/aide')],
-    ACCOUNT_REACTIVATED: [fixedText('Event Village : votre compte est réactivé. Vous pouvez de nouveau vous connecter : {url}/login')],
+    ACCOUNT_SUSPENDED: [fixedText('Event Village : compte suspendu par l\'administration. Motif : {motif}. Billets payés valables. Aide : {url}/aide')],
+    ACCOUNT_REACTIVATED: [fixedText('Event Village : votre compte est réactivé par l\'administration. Vous pouvez de nouveau vous connecter : {url}/login')],
 };
 
 /** Lot 9 bis (T51) : contenus in-app (et donc push et email) des types nouveaux et modifiés, texte fixe exact. */
@@ -1650,8 +1652,8 @@ const LOT9BIS_IN_APP_PATTERNS: Record<string, RegExp[]> = {
     CONTROLLER_EVENT_CANCELLED: [fixedText('« {titre} » du {date} est annulé : votre affectation à l\'entrée est retirée.')],
     CONTROLLER_EVENT_CHANGED: [fixedText('« {titre} » : {changement}. Votre affectation est maintenue.')],
     CONTROLLER_EVENT_STATUS: [
-        fixedText('« {titre} » est suspendu : le contrôle d\'accès est fermé jusqu\'à nouvel avis.'),
-        fixedText('« {titre} » reprend : votre affectation est maintenue.'),
+        fixedText('« {titre} » est suspendu par Event Village : le contrôle d\'accès est fermé jusqu\'à nouvel avis.'),
+        fixedText('« {titre} » est remis en ligne par Event Village : votre affectation est maintenue.'),
     ],
     TICKET_CANCELLED: [
         fixedText('Votre invitation pour « {titre} » du {date} est annulée par l\'organisateur.'),
@@ -1659,8 +1661,8 @@ const LOT9BIS_IN_APP_PATTERNS: Record<string, RegExp[]> = {
         fixedText('Votre billet pour « {titre} » du {date} est annulé. Le remboursement se fait auprès de l\'organisateur.'),
     ],
     // Finition 4 (E-04) : aucune promesse du billet hors ligne (modification signalée au rapport)
-    ACCOUNT_SUSPENDED: [fixedText('Votre compte est suspendu. Motif : {motif} Vos billets payés restent valables. Pour toute question, et avant de vous rendre à un événement, ouvrez la page Aide pour joindre le support.')],
-    ACCOUNT_REACTIVATED: [fixedText('Votre compte est réactivé : vous pouvez de nouveau vous connecter.')],
+    ACCOUNT_SUSPENDED: [fixedText('Votre compte est suspendu par l\'administration. Motif : {motif} Vos billets payés restent valables. Pour toute question, et avant de vous rendre à un événement, ouvrez la page Aide pour joindre le support.')],
+    ACCOUNT_REACTIVATED: [fixedText('Votre compte est réactivé par l\'administration : vous pouvez de nouveau vous connecter.')],
     ADMIN_EVENT_CHANGED: [fixedText('« {titre} » de {société} : {changements} après validation. Vérifiez la fiche.')],
     EVENT_SUBMITTED_ACK: [fixedText('« {titre} » est envoyé à l\'équipe Event Village pour validation. Vous serez prévenu de la décision.')],
     EVENT_FINISHED: [fixedText('« {titre} » est terminé. Le rapport de clôture est prêt dans l\'onglet Clôture.')],
@@ -1806,6 +1808,13 @@ function avisPhase2Expected(): ExpectedType[] {
         // erreur nouvelle ou seuil franchi (cloche + e-mail) et SMS groupé de pic (SMS seul)
         ess('ADMIN_APP_ERROR', [I, M], 'ADMIN', 'B', 'APP_ERROR_ALERT', ['/admin/erreurs#erreur-e1b3d5f7-9a2c-4e6b-8d4f-1a3c5e7b9d71'], 'Erreur en production'),
         ess('ADMIN_APP_ERROR_SPIKE', [S], 'ADMIN', 'B', null, ['/admin/erreurs#erreur-e1b3d5f7-9a2c-4e6b-8d4f-1a3c5e7b9d71'], null),
+        // Lot « Droits admin — A » (migration 20270310000002, ajout signalé au rapport) : l'administration a agi chez un partenaire
+        ess('WITHDRAWAL_DECIDED_BY_ADMIN', [I, P, M], 'ANY', 'A', 'WITHDRAWAL_DECISION', null, 'Décision de l’administration sur votre retrait'),
+        ess('TICKET_REFUNDED_BY_ADMIN', [I, P, M], 'PARTNER', 'A', 'EVENT_STATUS', null, 'Billet remboursé par l’administration'),
+        ess('PARTICIPANTS_EXPORTED_BY_ADMIN', [I, P, M], 'PARTNER', 'A', 'EVENT_STATUS', null, 'Participants exportés par l’administration'),
+        ess('REVIEW_HIDDEN_BY_ADMIN', [I, P, M], 'PARTNER', 'A', 'REVIEW_REPLY', ['/partner/avis'], 'Votre réponse est masquée'),
+        ess('CAMPAIGN_SUSPENDED_BY_ADMIN', [I, P, M], 'PARTNER', 'A', 'SYSTEM', ['/partner/campagnes'], 'Campagne suspendue par l’administration'),
+        ess('SHIFT_DISCREPANCY_VALIDATED_BY_ADMIN', [I, P, M], 'PARTNER', 'A', 'EVENT_STATUS', [`${PE}?tab=caisse`], 'Écart de caisse validé par l’administration'),
     ];
 }
 

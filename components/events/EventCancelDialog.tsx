@@ -15,6 +15,8 @@ import { errorMessage, fetchJson, sendJson } from '@/components/partner/fetch-js
  *   <EventCancelDialog eventId eventTitle scope={'partner' | 'admin'} open onClose onCancelled />
  *  - lit l'impact sur GET /api/partner/events/[id]/cancellation (propriétaire ou admin) ;
  *  - demande l'avis public (au moins 10 caractères) et le motif interne (au moins 3) ;
+ *  - lot « Droits admin — A » (M7) : côté administration, demande en plus le motif destiné au partenaire (au moins 10
+ *    caractères), envoyé dans son avis ; le motif interne n'est jamais envoyé ;
  *  - exige de retaper le titre (ConfirmDialog, requireText) ;
  *  - envoie { publicNotice, internalReason, confirmTitle } à …/partner/… ou …/admin/events/[id]/cancel.
  * La base revérifie tout (statut, titre, longueurs) dans une seule transaction.
@@ -56,6 +58,7 @@ interface CancelResponse {
 
 const MIN_NOTICE = 10;
 const MIN_REASON = 3;
+const MIN_PARTNER_REASON = 10;
 const MAX_TEXT = 2000;
 
 /** « 0 billet », « 1 billet », « 3 billets ». */
@@ -77,8 +80,8 @@ function startedWarning(used: { tickets: number; amount: number }): string {
 function ImpactLine({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
     return (
         <div className="flex items-baseline justify-between gap-3 border-b border-border py-2 last:border-b-0">
-            <dt className="text-sm text-fg-muted">{label}</dt>
-            <dd className={strong ? 'text-base font-bold text-fg tabular-nums' : 'text-sm font-semibold text-fg tabular-nums'}>{value}</dd>
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dd className={strong ? 'text-base font-bold text-foreground-strong tabular-nums' : 'text-sm font-semibold text-foreground-strong tabular-nums'}>{value}</dd>
         </div>
     );
 }
@@ -90,6 +93,7 @@ export function EventCancelDialog({ eventId, eventTitle, scope, open, onClose, o
     const [impactLoading, setImpactLoading] = useState(false);
     const [publicNotice, setPublicNotice] = useState('');
     const [internalReason, setInternalReason] = useState('');
+    const [partnerReason, setPartnerReason] = useState('');
     const [touched, setTouched] = useState(false);
     const [understood, setUnderstood] = useState(false);
     const [submitting, setSubmitting] = useState(false);
@@ -118,6 +122,7 @@ export function EventCancelDialog({ eventId, eventTitle, scope, open, onClose, o
         if (!open) return;
         setPublicNotice('');
         setInternalReason('');
+        setPartnerReason('');
         setTouched(false);
         setUnderstood(false);
         setSubmitError(null);
@@ -128,7 +133,10 @@ export function EventCancelDialog({ eventId, eventTitle, scope, open, onClose, o
     const reason = internalReason.trim();
     const noticeError = touched && notice.length < MIN_NOTICE ? `L’avis public doit contenir au moins ${MIN_NOTICE} caractères.` : undefined;
     const reasonError = touched && reason.length < MIN_REASON ? `Le motif interne doit contenir au moins ${MIN_REASON} caractères.` : undefined;
-    const formValid = notice.length >= MIN_NOTICE && reason.length >= MIN_REASON;
+    const forPartner = partnerReason.trim();
+    const partnerReasonOk = scope !== 'admin' || forPartner.length >= MIN_PARTNER_REASON;
+    const partnerReasonError = touched && !partnerReasonOk ? `Le motif pour le partenaire doit contenir au moins ${MIN_PARTNER_REASON} caractères.` : undefined;
+    const formValid = notice.length >= MIN_NOTICE && reason.length >= MIN_REASON && partnerReasonOk;
     // R48 : un événement commencé exige la case « J’ai compris » (les billets déjà utilisés sont aussi remboursés).
     const acknowledged = !impact?.in_progress || understood;
 
@@ -140,7 +148,7 @@ export function EventCancelDialog({ eventId, eventTitle, scope, open, onClose, o
         const payload = { publicNotice: notice, internalReason: reason, confirmTitle: eventTitle.trim() };
         try {
             const result = scope === 'admin'
-                ? await sendJson<CancelResponse>(`/api/admin/events/${eventId}/cancel`, 'POST', payload)
+                ? await sendJson<CancelResponse>(`/api/admin/events/${eventId}/cancel`, 'POST', { ...payload, partnerReason: forPartner })
                 : await sendJson<CancelResponse>(`/api/partner/events/${eventId}/cancel`, 'POST', payload);
             toast.success(result.message || 'Événement annulé. Les participants sont prévenus et les remboursements sont lancés.');
             onCancelled();
@@ -171,12 +179,12 @@ export function EventCancelDialog({ eventId, eventTitle, scope, open, onClose, o
             maxWidth="lg"
         >
             <section aria-labelledby="annulation-impact" className="flex flex-col gap-2">
-                <h3 id="annulation-impact" className="text-base font-semibold text-fg">Impact de l’annulation</h3>
+                <h3 id="annulation-impact" className="text-base font-semibold text-foreground-strong">Impact de l’annulation</h3>
                 {impactLoading && (
                     <div className="flex flex-col gap-2" role="status" aria-busy="true" aria-label="Calcul de l’impact en cours">
-                        <span className="h-5 w-full rounded bg-surface-sunken motion-safe:animate-pulse" />
-                        <span className="h-5 w-4/5 rounded bg-surface-sunken motion-safe:animate-pulse" />
-                        <span className="h-5 w-3/5 rounded bg-surface-sunken motion-safe:animate-pulse" />
+                        <span className="h-5 w-full rounded bg-background motion-safe:animate-pulse" />
+                        <span className="h-5 w-4/5 rounded bg-background motion-safe:animate-pulse" />
+                        <span className="h-5 w-3/5 rounded bg-background motion-safe:animate-pulse" />
                     </div>
                 )}
                 {!impactLoading && impactError && (
@@ -188,7 +196,7 @@ export function EventCancelDialog({ eventId, eventTitle, scope, open, onClose, o
                     />
                 )}
                 {!impactLoading && impact && (
-                    <dl className="rounded-2xl border border-border bg-surface-sunken px-4 py-1">
+                    <dl className="rounded-2xl border border-border bg-background px-4 py-1">
                         <ImpactLine label="Acheteurs à prévenir" value={formatInteger(impact.buyers)} />
                         <ImpactLine label="Billets payés en ligne" value={formatInteger(impact.tickets.online)} />
                         <ImpactLine label="Ventes au guichet" value={`${ticketsLabel(impact.counter.tickets)}, ${formatFcfa(impact.counter.total)}`} />
@@ -203,13 +211,13 @@ export function EventCancelDialog({ eventId, eventTitle, scope, open, onClose, o
                 {!impactLoading && impact?.in_progress && (
                     <StatusBanner tone="warning" title="Annulation en cours d’événement">
                         <p className="tabular-nums">{startedWarning(impact.used_online)}</p>
-                        <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm font-semibold text-fg">
+                        <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm font-semibold text-foreground-strong">
                             <input
                                 type="checkbox"
                                 checked={understood}
                                 onChange={(e) => setUnderstood(e.target.checked)}
                                 disabled={submitting}
-                                className="h-5 w-5 flex-shrink-0 cursor-pointer rounded border-border-strong accent-brand"
+                                className="h-5 w-5 flex-shrink-0 cursor-pointer rounded border-input accent-primary"
                             />
                             J’ai compris
                         </label>
@@ -230,9 +238,24 @@ export function EventCancelDialog({ eventId, eventTitle, scope, open, onClose, o
                 disabled={submitting}
                 error={noticeError}
             />
+            {scope === 'admin' && (
+                <Textarea
+                    label="Motif pour le partenaire"
+                    hint="Envoyé à l’organisatrice : dites-lui que l’administration annule, et pourquoi."
+                    value={partnerReason}
+                    onChange={(e) => setPartnerReason(e.target.value)}
+                    onBlur={() => setTouched(true)}
+                    maxLength={1000}
+                    showCount
+                    required
+                    rows={2}
+                    disabled={submitting}
+                    error={partnerReasonError}
+                />
+            )}
             <Textarea
                 label="Motif interne"
-                hint="Visible seulement de l’organisateur et de l’équipe Event Village, jamais publié."
+                hint={scope === 'admin' ? 'Pour l’équipe Event Village : jamais publié, jamais envoyé.' : 'Visible seulement de l’organisateur et de l’équipe Event Village, jamais publié.'}
                 value={internalReason}
                 onChange={(e) => setInternalReason(e.target.value)}
                 onBlur={() => setTouched(true)}

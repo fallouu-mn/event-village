@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { logAdminConsultation } from '@/lib/admin/consultation-log';
 import { PublicError } from '@/lib/api/public-error';
 import { requireActiveSession, requireVerifiedPhone, serverIsAdmin } from '@/lib/auth/session';
 import { routeParam, UUID_RE, type RouteParams } from '@/lib/events/pilotage.service';
@@ -29,6 +30,8 @@ export async function GET(request: NextRequest, ctx: RouteParams<{ id: string }>
             throw new InvitationRefusal('Numéro de page invalide.', 'INVALID_FIELD', 400, { field: 'page' });
         }
         const page = await listInvitations(session.user.id, eventId, raw === null ? 1 : Number(raw));
+        // Lot « Droits admin — A » (M6) : liste des invités vue par l'administration, au journal
+        await logAdminConsultation(session.user.id, 'INVITES', { type: 'events', id: eventId });
         return NextResponse.json(page, { headers: NO_STORE });
     } catch (err) {
         return invitationFailure(context, err);

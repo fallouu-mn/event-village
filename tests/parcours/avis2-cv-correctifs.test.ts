@@ -18,6 +18,7 @@
 import '../helpers/env';
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { REACTIVATION_REASON } from '../helpers/droits-admin';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -89,7 +90,7 @@ describe('T1 — la première suspension n’est jamais plafonnée', () => {
         const sus = await outboxRows({ type: 'EVENT_SUSPENDED_HOLDER', eventId: ev.eventId, userId: holder.userId, channel: 'SMS' });
         assert.equal(sus.length, 1, describeRows(sus));
         assert.deepEqual([sus[0].status, sus[0].reason], ['PENDING', null], `première suspension jamais plafonnée par les reports : ${describeRows(sus)}`);
-        assertRpcOk(await rpcTransition(ev.eventId, admin, 'PUBLIE'), 'reprise (remise en état)');
+        assertRpcOk(await rpcTransition(ev.eventId, admin, 'PUBLIE', REACTIVATION_REASON), 'reprise (remise en état)');
     });
 });
 

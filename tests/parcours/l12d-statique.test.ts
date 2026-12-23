@@ -138,7 +138,8 @@ describe('l12d — contrôles sans base', () => {
         for (const [schema, names] of [['public', NEW_PUBLIC], ['private', NEW_PRIVATE]] as const) {
             for (const name of names) {
                 const defs = definitions(schema, name);
-                assert.deepEqual(defs.filter((d) => !LOT(d.file)).map((d) => d.file), [], `${schema}.${name} existait avant le lot`);
+                // « Avant le lot » se lit sur le nom du fichier : un lot suivant peut redéfinir la fonction (« Droits admin — A »)
+                assert.deepEqual(defs.filter((d) => !LOT(d.file) && d.file < FIRST_LOT).map((d) => d.file), [], `${schema}.${name} existait avant le lot`);
                 assert.equal(defs.filter((d) => LOT(d.file)).length, 1, `${schema}.${name} : une définition dans le lot`);
                 const revoke = new RegExp(`REVOKE ALL ON FUNCTION ${schema}\\.${name}\\([^)]*\\) FROM PUBLIC, anon, authenticated${schema === 'private' ? ', service_role' : ''};`);
                 assert.match(text, revoke, `${schema}.${name} : REVOKE manquant`);

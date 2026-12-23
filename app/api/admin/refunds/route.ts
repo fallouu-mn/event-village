@@ -59,6 +59,8 @@ const STATE_LABELS: Readonly<Record<ResumeState, string>> = {
 };
 /** Lot 9 ter (0.3) : libellé d'un versement constaté non versé, tant qu'aucun nouvel envoi n'a suivi le constat. */
 const NOT_SENT_STATE_LABEL = 'Non versé (constaté avec le support SamirPay)';
+/** Lot « Droits admin — A » (Q2) : un administrateur voit le retrait bloqué, il n'en décide pas. */
+const WITHDRAWAL_ADVICE = 'Retrait d’un partenaire : seul un super-administrateur peut en décider.';
 const UNKNOWN_BLOCK_LABEL = 'blocage à vérifier';
 /** Motifs sans destination : rien ne peut repartir, seul « Marquer versé » reste (B3). */
 const NO_DESTINATION = new Set(['OPERATOR_UNKNOWN', 'PHONE_UNKNOWN']);
@@ -194,6 +196,8 @@ function advice(line: ResumeLine, row: CashoutLine): string {
  * Lot 9 ter (0.3, contrat A.2.3) : `can_mark_not_sent` (INCERTAIN sans identifiant SamirPay, lecteur SUPERADMIN) ouvre
  * POST /api/admin/cashouts/[id]/not-sent ; un versement constaté non versé est libellé « Non versé (constaté avec le
  * support SamirPay) » avec la référence du support dans le conseil, jusqu'au nouvel envoi décidé par « Renvoyer ».
+ * Lot « Droits admin — A » (Q2, C3) : sur un retrait, les décisions (`can_resend`, `can_mark_paid`, `can_mark_not_sent`) ne sont
+ * proposées qu'au SUPERADMIN ; l'administrateur voit la ligne et le conseil dit qui décide.
  */
 export async function GET(request: NextRequest) {
     const auth = await verifyAdminAuth(request, { requiredPermission: 'refunds.manage' });
@@ -229,6 +233,7 @@ export async function GET(request: NextRequest) {
                 console.warn(`[API /api/admin/refunds] cashout ${line.id} disparu entre deux lectures`);
                 return [];
             }
+            const decidable = line.kind !== 'WITHDRAWAL' || superadmin;
             return [{
                 id: line.id,
                 kind: line.kind,
@@ -240,10 +245,10 @@ export async function GET(request: NextRequest) {
                 beneficiary: beneficiary(row),
                 event_title: titles.get(row.id) ?? null,
                 block_label: blockLabel(line, row),
-                can_resend: canResend(line, row),
-                can_mark_paid: true,
+                can_resend: decidable ? canResend(line, row) : false,
+                can_mark_paid: decidable,
                 can_mark_not_sent: line.state === 'INCERTAIN' && !line.has_provider_id && superadmin,
-                advice: advice(line, row),
+                advice: decidable ? advice(line, row) : WITHDRAWAL_ADVICE,
             }];
         });
 

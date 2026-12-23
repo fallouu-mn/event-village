@@ -15,6 +15,7 @@
 import '../helpers/env';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { REFUND_BODY } from '../helpers/droits-admin';
 import { NextRequest } from 'next/server';
 import { assertLot11aInvariants } from '../helpers/lot11a-invariants';
 import { inspect } from '../helpers/db';
@@ -153,10 +154,13 @@ describe('C3. Annulation par l’établissement et par Event Village : tout rend
     test('Event Village : un administrateur sans le droit des remboursements est refusé ; avec, 21 000 rendus', async () => {
         const { id } = await paidReservation('l11a-annul-ev', 600);
         const weak = await newAdmin('l11a-admin-faible', ['events.read']);
-        const refused = await post(adminCancelRoute, `/api/admin/tables/reservations/${id}/cancel`, id, weak.accessToken, { reason: 'Établissement fermé par décision' });
+        const refused = await post(adminCancelRoute, `/api/admin/tables/reservations/${id}/cancel`, id, weak.accessToken, REFUND_BODY);
         assert.equal(refused.status, 403, JSON.stringify(refused.body));
         const admin = await newAdmin('l11a-admin-remb', ['refunds.manage']);
-        const res = await post(adminCancelRoute, `/api/admin/tables/reservations/${id}/cancel`, id, admin.accessToken, { reason: 'Établissement fermé par décision' });
+        // Lot « Droits admin — A » (Q3) : un motif libre ne suffit plus, la raison vient d'une liste fermée
+        const free = await post(adminCancelRoute, `/api/admin/tables/reservations/${id}/cancel`, id, admin.accessToken, { reason: 'Établissement fermé par décision' });
+        assert.deepEqual([free.status, free.body.code], [400, 'REFUND_MOTIVE_REQUIRED'], JSON.stringify(free.body));
+        const res = await post(adminCancelRoute, `/api/admin/tables/reservations/${id}/cancel`, id, admin.accessToken, REFUND_BODY);
         assert.equal(res.status, 200, JSON.stringify(res.body));
         const row = await reservation(id);
         assert.deepEqual([row.booking_state, n(row.refunded_amount), row.cancel_origin], ['ANNULEE_EV', 21_000, 'EVENT_VILLAGE']);

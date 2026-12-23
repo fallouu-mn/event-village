@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic';
  *    heure de lecture rendue) ; solde illisible : aucun chiffre (amount null), jamais une valeur supposée.
  */
 export async function GET(req: NextRequest) {
-    const auth = await verifyAdminAuth(req, { requiredPermission: 'payments.read' });
+    const auth = await verifyAdminAuth(req, { requireSuperadmin: true }); // Lot « Droits admin — A » (Q10) : finances globales
     if (!auth.authorized) return auth.errorResponse!;
 
     const sp = req.nextUrl.searchParams;

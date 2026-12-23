@@ -361,12 +361,13 @@ describe('E-17 — droits de l’admin sur l’équipe', () => {
         reader = await newAdmin('f1-lit', ['events.read']);
     });
 
-    test('sans organisateur ni événement : 400 ; avec : can_manage selon la permission', async () => {
+    test('sans organisateur ni événement : 400 ; avec : lecture seule pour tout admin (can_manage faux)', async () => {
         const GET = await routeHandler(TEAM_ROUTE, 'GET', 'GET /api/partner/team');
         const none = await invoke(GET, jsonRequest('/api/partner/team', 'GET', writer.accessToken));
         assert.equal(none.status, 400, show(none));
         assert.equal(none.body.error, 'Choisissez l’organisateur dont vous gérez l’équipe.');
-        assert.equal((await teamGet(writer.accessToken, `?partnerId=${partner.partnerId}`)).can_manage, true);
+        // Lot « Droits admin — A » (I2) : ancien attendu true ; vue de supervision, aucun bouton d'action
+        assert.equal((await teamGet(writer.accessToken, `?partnerId=${partner.partnerId}`)).can_manage, false);
         assert.equal((await teamGet(reader.accessToken, `?partnerId=${partner.partnerId}`)).can_manage, false);
         assert.equal((await teamGet(writer.accessToken, `?eventId=${evFree.eventId}`)).partner_id, partner.partnerId);
     });

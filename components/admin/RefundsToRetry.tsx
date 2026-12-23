@@ -32,6 +32,8 @@ import { noticesText } from '@/lib/admin/confirmations';
  *    PASSWORD_CONFIRMATION_REQUIRED ouvre PasswordConfirmDialog (chargé par import(), hors du premier chargement) ; le
  *    mot de passe accepté, le même constat repart une fois, toujours depuis la confirmation ; la boîte fermée, le constat
  *    est interrompu et les saisies sont gardées. Rien ne repart automatiquement après un constat.
+ * Lot « Droits admin — A » (Q2, C3) : sur un retrait, les trois décisions sont réservées au super-administrateur (le serveur ne
+ * rend plus `can_*` à un administrateur), demandent le mot de passe de la même façon, et le motif est envoyé au partenaire.
  * Le refus du serveur (texte `error`, en français) est affiché tel quel. Une réponse perdue est dite « résultat
  * inconnu » et la liste est relue avant toute nouvelle décision.
  */
@@ -261,9 +263,9 @@ export function RefundsToRetry({ refreshToken = 0 }: RefundsToRetryProps) {
       });
       let res = await send();
       let body = await readJsonBody(res, `versement ${item.id} / ${action}`);
-      if (action === 'not-sent' && res.status === 403 && isRecord(body) && body.code === PASSWORD_CONFIRMATION_REQUIRED) {
+      if (res.status === 403 && isRecord(body) && body.code === PASSWORD_CONFIRMATION_REQUIRED) {
         if (!(await waitForPassword())) {
-          setRefusal({ title: 'Mot de passe non saisi', text: 'Constat interrompu : votre mot de passe est demandé pour continuer.' });
+          setRefusal({ title: 'Mot de passe non saisi', text: action === 'not-sent' ? 'Constat interrompu : votre mot de passe est demandé pour continuer.' : 'Décision interrompue : votre mot de passe est demandé pour continuer.' });
           return;
         }
         res = await send();
@@ -500,7 +502,9 @@ export function RefundsToRetry({ refreshToken = 0 }: RefundsToRetryProps) {
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               disabled={isSending}
-              hint={isNotSent ? `${REASON_MIN} caractères au moins, gardé au journal des décisions.` : `${REASON_MIN} caractères au moins, gardée au journal des décisions.`}
+              hint={target.kind === 'WITHDRAWAL'
+                ? `${REASON_MIN} caractères au moins. Envoyé au partenaire, au nom de l’administration, et gardé au journal des décisions.`
+                : isNotSent ? `${REASON_MIN} caractères au moins, gardé au journal des décisions.` : `${REASON_MIN} caractères au moins, gardée au journal des décisions.`}
               data-autofocus="true"
             />
             {isMarkPaid && (
@@ -544,7 +548,7 @@ export function RefundsToRetry({ refreshToken = 0 }: RefundsToRetryProps) {
           isOpen
           onClose={() => answerPassword(false)}
           onConfirmed={() => answerPassword(true)}
-          actionHint="Le constat sera enregistré juste après."
+          actionHint={isNotSent ? 'Le constat sera enregistré juste après.' : 'La décision sera enregistrée juste après.'}
         />
       )}
     </section>

@@ -45,6 +45,23 @@ async function voucher(id: string, token: string | null): Promise<{ status: numb
     return { status: res.status, type, disposition: res.headers.get('content-disposition') ?? '', text: bytes.toString('latin1'), json };
 }
 
+/** Lot « Droits admin — A » (C6) : ouverture par l'administration, droit payments.read et motif. */
+async function adminVoucher(id: string, token: string, body: Record<string, unknown>): Promise<{ status: number; text: string; code: unknown }> {
+    const { POST } = await import('../../app/api/admin/halls/reservations/[id]/pdf/route');
+    const req = new NextRequest(`http://localhost:3000/api/admin/halls/reservations/${id}/pdf`, {
+        method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const res = await POST(req, { params: Promise.resolve({ id }) });
+    const text = Buffer.from(await res.arrayBuffer()).toString('latin1');
+    return { status: res.status, text, code: text.startsWith('{') ? (JSON.parse(text) as { code?: unknown }).code : null };
+}
+
+async function openedByAdmin(id: string): Promise<Array<{ user_id: unknown; reason: unknown }>> {
+    const { data, error } = await service.from('audit_logs').select('user_id, metadata').eq('action', 'CLIENT_DOCUMENT_OPENED').eq('object_id', id);
+    assert.equal(error, null, error?.message);
+    return (data ?? []).map((l) => ({ user_id: l.user_id, reason: (l.metadata as { reason?: unknown } | null)?.reason }));
+}
+
 async function counts(): Promise<Record<string, number>> {
     const out: Record<string, number> = {};
     for (const table of ['hall_reservations', 'payments', 'finance_ledger', 'refunds', 'cashouts']) {
@@ -103,10 +120,21 @@ describe('A. Accès au justificatif', () => {
         assert.ok(!anon.text.includes('%PDF'));
     });
 
-    test('un administrateur reçoit le justificatif', async () => {
+    // Lot « Droits admin — A » (C6) : ancien attendu, 200 pour un administrateur par la route du client
+    test('un administrateur : 404 par la route du client ; par la sienne, droit et motif obligatoires, ouverture journalisée', async () => {
         const r = await voucher(paidRes, admin.accessToken);
-        assert.equal(r.status, 200, r.json ? JSON.stringify(r.json) : r.text.slice(0, 200));
-        assert.ok(r.text.includes('(Awa N.)'));
+        assert.equal(r.status, 404, r.text.slice(0, 200));
+        assert.ok(!r.text.includes('%PDF'));
+        const reader = await newAdmin('sj-support', ['payments.read']);
+        const denied = await adminVoucher(paidRes, admin.accessToken, { reason: 'Client sans son justificatif' });
+        assert.equal(denied.status, 403, denied.text.slice(0, 200));
+        const mute = await adminVoucher(paidRes, reader.accessToken, {});
+        assert.deepEqual([mute.status, mute.code], [400, 'REASON_REQUIRED'], mute.text.slice(0, 200));
+        assert.deepEqual(await openedByAdmin(paidRes), [], 'refus : aucune ouverture journalisée');
+        const ok = await adminVoucher(paidRes, reader.accessToken, { reason: 'Client sans son justificatif' });
+        assert.equal(ok.status, 200, ok.text.slice(0, 200));
+        assert.ok(ok.text.startsWith('%PDF-1.4') && ok.text.includes('(Awa N.)'), 'même document que celui du client');
+        assert.deepEqual(await openedByAdmin(paidRes), [{ user_id: reader.userId, reason: 'Client sans son justificatif' }]);
     });
 });
 

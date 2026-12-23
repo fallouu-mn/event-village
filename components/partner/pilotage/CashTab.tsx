@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Banknote, Check, Copy, KeyRound, Lock, Scale, ShieldCheck, Store, Unlock } from 'lucide-react';
-import { useAuth } from '@/components/providers/AuthProvider';
+import { useSupervision } from '@/components/partner/useSupervision';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DataList, type DataColumn } from '@/components/ui/DataList';
@@ -78,8 +78,7 @@ function closeColumn(onCloseShift: (s: CashShift) => void): DataColumn<CashShift
  * et PIN régisseur (présence et date seulement ; régénération par la route du lot 4, toujours confirmée,
  * seconde confirmation si des caisses sont ouvertes).
  * Lot 9 bis : R17 (B49) « Fermer cette caisse » sur chaque caisse ouverte, par CloseShiftModal et la route de clôture
- * du scanner (POST /api/controller/shifts/close) ; bouton montré à la partenaire et à l'admin `events.write` (ou
- * SUPERADMIN), la route décide ; R97 textes de l'onglet justes ; R42 le PIN sert aussi à ouvrir une caisse.
+ * du scanner (POST /api/controller/shifts/close) ; bouton montré à la partenaire seule, la route décide ; R97 textes de l'onglet justes ; R42 le PIN sert aussi à ouvrir une caisse.
  */
 /**
  * Lot 9 quater (C7 : AUD-16) — écarts de caisse à valider par l'organisatrice, dans l'onglet Caisse du pilotage.
@@ -158,15 +157,14 @@ function DiscrepancyValidation({ shifts, onValidated }: { shifts: CashShift[]; o
 
 export function CashTab({ eventId, signal }: { eventId: string; signal: number }) {
     const toast = useToast();
-    const { hasAnyRole, hasRole, hasPermission } = useAuth();
     const { data, error, loading, refreshing, reload } = useServerData<PilotageCash>(`/api/partner/events/${eventId}/pilotage/cash`, signal);
     const [closing, setClosing] = useState<CashShift | null>(null);
     const [cashSummary, setCashSummary] = useState<ShiftSummary | null>(null);
-    // Partenaire propriétaire (sinon la route de pilotage n'aurait rien servi), ou admin muni de events.write
-    const canCloseShifts = !hasAnyRole(['ADMIN', 'SUPERADMIN']) || hasRole('SUPERADMIN') || hasPermission('events.write');
-    // Finition 3d (point 4c) : la section « Écarts à valider » était cachée à tout admin, alors que la route et la base
-    // laissent valider un admin muni de events.write depuis la 2a ; même règle que « Fermer cette caisse ».
-    const canValidateDiscrepancies = !hasAnyRole(['ADMIN', 'SUPERADMIN']) || hasRole('SUPERADMIN') || hasPermission('events.write');
+    // Lot « Droits admin — A » (C2, I2, M1) : l'administration lit les caisses, elle n'en ferme aucune, ne valide aucun écart et
+    // ne génère pas de code PIN (la garde du serveur refuse aussi).
+    const supervision = useSupervision();
+    const canCloseShifts = !supervision;
+    const canValidateDiscrepancies = !supervision;
     const columns = canCloseShifts ? [...SHIFT_COLUMNS, closeColumn(setClosing)] : SHIFT_COLUMNS;
     const [pinStep, setPinStep] = useState<{ step: 'confirm' } | { step: 'open_shifts'; count: number } | null>(null);
     const [generating, setGenerating] = useState(false);
@@ -263,9 +261,11 @@ export function CashTab({ eventId, signal }: { eventId: string; signal: number }
                             <span>Aucun code PIN : vos contrôleurs ne peuvent pas ouvrir de caisse.</span>
                         )}
                     </p>
-                    <Button variant={data.pin.hasPin ? 'secondary' : 'primary'} leftIcon={<KeyRound size={18} />} onClick={() => setPinStep({ step: 'confirm' })}>
-                        {data.pin.hasPin ? 'Régénérer le code PIN' : 'Générer le code PIN'}
-                    </Button>
+                    {!supervision && (
+                        <Button variant={data.pin.hasPin ? 'secondary' : 'primary'} leftIcon={<KeyRound size={18} />} onClick={() => setPinStep({ step: 'confirm' })}>
+                            {data.pin.hasPin ? 'Régénérer le code PIN' : 'Générer le code PIN'}
+                        </Button>
+                    )}
                 </div>
             </PilotageSection>
 
@@ -297,8 +297,8 @@ export function CashTab({ eventId, signal }: { eventId: string; signal: number }
                 />
             </PilotageSection>
 
-            {/* Lot 9 quater (C7 : AUD-16) : l'organisatrice valide elle-même les écarts de clôture ; finition 3d (point 4c) :
-                un admin events.write (ou le SUPERADMIN) aussi, à sa place */}
+            {/* Lot 9 quater (C7 : AUD-16) : l'organisatrice valide elle-même les écarts de clôture ; lot « Droits admin — A »
+                (C2) : l'administration les lit dans la liste des caisses, elle ne les valide pas */}
             {canValidateDiscrepancies && <DiscrepancyValidation shifts={data.shifts} onValidated={reload} />}
 
             <ConfirmDialog

@@ -49,6 +49,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import ts from 'typescript';
 import type { NextRequest } from 'next/server';
 import { inspect } from '../helpers/db';
+import { PARTNER_REASON, REACTIVATION_REASON } from '../helpers/droits-admin';
 import { assertLifecycleInvariants } from '../helpers/lifecycle-invariants';
 import { signInAs } from '../helpers/fixtures';
 import { importModule, newBuyer, service, type Buyer, type CategorySpec } from './paiement-helpers';
@@ -277,9 +278,10 @@ const PARTNER_ACTIONS: Record<EventStatus, ExpectedAction[]> = {
 const ADMIN_ACTIONS: Record<EventStatus, ExpectedAction[]> = {
     BROUILLON: [],
     EN_ATTENTE: [{ to: 'VALIDE', reasonRequired: false, verb: /^valider/i }, { to: 'BROUILLON', reasonRequired: true, verb: /^refuser/i }],
-    VALIDE: [{ to: 'PUBLIE', reasonRequired: false, verb: /^publier/i }],
-    PUBLIE: [{ to: 'SUSPENDU', reasonRequired: true, verb: /^suspendre/i }, { to: 'TERMINE', reasonRequired: false, verb: /^terminer/i }],
-    SUSPENDU: [{ to: 'PUBLIE', reasonRequired: false, verb: /^réactiver/i }],
+    // Lot « Droits admin — A » (Q6, I1) : ni publier ni terminer ; réactiver demande un motif
+    VALIDE: [],
+    PUBLIE: [{ to: 'SUSPENDU', reasonRequired: true, verb: /^suspendre/i }],
+    SUSPENDU: [{ to: 'PUBLIE', reasonRequired: true, verb: /^réactiver/i }],
     TERMINE: [],
     ANNULE: [],
 };
@@ -550,7 +552,7 @@ describe('5.7 — actions admin par statut (transition D4, annulation D6)', () =
         await assertAdminRow(ev.eventId, 'EN_ATTENTE', 'BROUILLON', adminWriter.userId, motif);
     });
 
-    test('suspendre (PUBLIE → SUSPENDU, motif obligatoire) puis réactiver (SUSPENDU → PUBLIE)', async () => {
+    test('suspendre (PUBLIE → SUSPENDU, motif obligatoire) puis réactiver (SUSPENDU → PUBLIE, motif obligatoire)', async () => {
         const ev = await eventIn('suspendre', 'PUBLIE');
         const noReason = await adminTransition(adminWriter, ev.eventId, 'SUSPENDU');
         assert.equal(noReason.body.code, 'REASON_REQUIRED', `suspension sans motif : ${show(noReason)}`);
@@ -560,27 +562,40 @@ describe('5.7 — actions admin par statut (transition D4, annulation D6)', () =
         assert.equal(s.status, 200, `suspendre : ${show(s)}`);
         assert.equal(await eventStatus(ev.eventId), 'SUSPENDU');
         await assertAdminRow(ev.eventId, 'PUBLIE', 'SUSPENDU', adminWriter.userId, motif);
-        const re = await adminTransition(adminWriter, ev.eventId, 'PUBLIE');
+        const mute = await adminTransition(adminWriter, ev.eventId, 'PUBLIE');
+        assert.equal(mute.body.code, 'REASON_REQUIRED', `réactivation sans motif : ${show(mute)}`);
+        assert.equal(await eventStatus(ev.eventId), 'SUSPENDU', 'réactivation sans motif : statut inchangé');
+        const re = await adminTransition(adminWriter, ev.eventId, 'PUBLIE', REACTIVATION_REASON);
         assert.equal(re.status, 200, `réactiver : ${show(re)}`);
         assert.equal(await eventStatus(ev.eventId), 'PUBLIE');
-        await assertAdminRow(ev.eventId, 'SUSPENDU', 'PUBLIE', adminWriter.userId, null);
+        await assertAdminRow(ev.eventId, 'SUSPENDU', 'PUBLIE', adminWriter.userId, REACTIVATION_REASON);
     });
 
-    test('terminer : PUBLIE commencé → TERMINE (fin manuelle, canal TRANSITION)', async () => {
-        const ev = await startedPublished('terminer');
-        const r = await adminTransition(adminWriter, ev.eventId, 'TERMINE');
-        assert.equal(r.status, 200, `terminer : ${show(r)}`);
-        assert.equal(await eventStatus(ev.eventId), 'TERMINE');
-        await assertAdminRow(ev.eventId, 'PUBLIE', 'TERMINE', adminWriter.userId, null);
+    // Lot « Droits admin — A » (Q6, I1) : l'administration ne termine ni ne publie plus (ancien attendu : 200, TERMINE)
+    test('terminer et publier refusés à l’administration : 403 ADMIN_CANNOT_PILOT, statut et historique inchangés', async () => {
+        const started = await startedPublished('terminer');
+        const validated = await eventIn('publier-admin', 'VALIDE');
+        for (const [ev, to, status] of [[started, 'TERMINE', 'PUBLIE'], [validated, 'PUBLIE', 'VALIDE']] as const) {
+            const rows0 = (await eventHistory(ev.eventId)).length;
+            const r = await adminTransition(adminWriter, ev.eventId, to, 'Motif donné quand même');
+            assert.deepEqual([r.status, r.body.code], [403, 'ADMIN_CANNOT_PILOT'], `${status} → ${to} : ${show(r)}`);
+            assert.doesNotMatch(String(r.body.error), ENUM_RE, `enum brut dans le message : ${show(r)}`);
+            assert.equal(await eventStatus(ev.eventId), status, `${status} → ${to} : statut inchangé`);
+            assert.equal((await eventHistory(ev.eventId)).length, rows0, `${status} → ${to} : aucune ligne d’historique`);
+        }
     });
 
     test('annuler : POST /api/admin/events/[id]/cancel exige le titre retapé (TITLE_MISMATCH), puis ANNULE journalisé (canal CANCELLATION)', async () => {
         const ev = await eventIn('annuler', 'VALIDE');
-        const base = { publicNotice: 'Événement annulé par la plateforme : aucun billet n’avait été vendu.', internalReason: 'Contrôle de conformité défavorable' };
+        const base = { publicNotice: 'Événement annulé par la plateforme : aucun billet n’avait été vendu.', internalReason: 'Contrôle de conformité défavorable', partnerReason: PARTNER_REASON };
         const wrong = await adminCancel(adminWriter, ev.eventId, { ...base, confirmTitle: `${ev.title} (faux)` });
         assert.ok(wrong.status >= 400 && wrong.status < 500, `titre faux : ${show(wrong)}`);
         assert.equal(wrong.body.code, 'TITLE_MISMATCH', `titre faux : code (${show(wrong)})`);
         assert.equal(await eventStatus(ev.eventId), 'VALIDE', 'titre faux : statut inchangé');
+        // Lot « Droits admin — A » (M7) : le motif destiné au partenaire est obligatoire
+        const mute = await adminCancel(adminWriter, ev.eventId, { ...base, partnerReason: undefined, confirmTitle: ev.title });
+        assert.deepEqual([mute.status, mute.body.code], [400, 'PARTNER_REASON_REQUIRED'], `sans motif pour le partenaire : ${show(mute)}`);
+        assert.equal(await eventStatus(ev.eventId), 'VALIDE', 'sans motif pour le partenaire : statut inchangé');
         const ok = await adminCancel(adminWriter, ev.eventId, { ...base, confirmTitle: `  ${ev.title}  ` });
         assert.equal(ok.status, 200, `annulation : ${show(ok)}`);
         assert.equal(await eventStatus(ev.eventId), 'ANNULE');
@@ -641,7 +656,7 @@ describe('D5 — event_actions : actions exactes par statut et par rôle', () =>
         }
     });
 
-    test('admin (SUPERADMIN et ADMIN) : valider, refuser, publier, suspendre, terminer, réactiver ; jamais can_edit', async () => {
+    test('admin (SUPERADMIN et ADMIN) : valider, refuser, suspendre, réactiver ; ni publier ni terminer ; jamais can_edit', async () => {
         for (const s of EVENT_STATUSES) {
             assertActions(await eventActions(byStatus[s].eventId, superId), s, ADMIN_ACTIONS[s], false, `SUPERADMIN, ${s}`);
         }
@@ -701,7 +716,7 @@ describe('5.7 — motifs de refus et de suspension : persistés, rendus au parte
         assertReason(await eventActions(ev.eventId, partner.userId), 'SUSPENSION', motif1, lastRow(await eventHistory(ev.eventId)), 'après suspension');
         assertNothingFor(await eventActions(ev.eventId, partnerB.userId), 'partenaire tiers après suspension');
 
-        assert.equal((await adminTransition(adminWriter, ev.eventId, 'PUBLIE')).status, 200, 'réactivation');
+        assert.equal((await adminTransition(adminWriter, ev.eventId, 'PUBLIE', REACTIVATION_REASON)).status, 200, 'réactivation');
         assert.ok(!(await eventActions(ev.eventId, partner.userId)).last_reason, 'après réactivation : plus de motif');
 
         const motif2 = 'Nouvelle vérification de l’organisateur demandée.';

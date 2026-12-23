@@ -71,12 +71,14 @@ describe('Révocation des sessions', () => {
         assert.ok(!r.ok, 'le jeton de rafraîchissement donne encore une session après le retrait du rôle');
     });
 
-    test('retrait de rôle par un admin → sessions révoquées', async () => {
+    // Lot « Droits admin — A » (C4) : ancien attendu, 200 et sessions révoquées
+    test('retrait du rôle CONTROLEUR par un admin → refusé (409), session intacte', async () => {
         const superadmin = await signInAs('SUPERADMIN');
         const s = await newSession('admin-retire', ['CONTROLEUR']);
         const res = await adminPatchUser(jsonRequest('/api/admin/users', { userId: s.userId, role: 'CLIENT' }, bearer(superadmin.accessToken), 'PATCH'));
-        assert.equal(res.status, 200, `PATCH : HTTP ${res.status} ${JSON.stringify(await res.json())}`);
-        assert.ok(!(await refreshWorks(s.refreshToken)).ok, 'session encore rafraîchissable après retrait de rôle');
+        const body = await res.json();
+        assert.deepEqual([res.status, body.code], [409, 'CONTROLLER_ROLE_FOLLOWS_INVITATION'], `PATCH : HTTP ${res.status} ${JSON.stringify(body)}`);
+        assert.ok((await refreshWorks(s.refreshToken)).ok, 'refus sans effet : la session reste ouverte');
     });
 
     test('suspension par un admin → sessions révoquées', async () => {

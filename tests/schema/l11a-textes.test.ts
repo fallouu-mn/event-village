@@ -187,6 +187,9 @@ describe('5. Aucun calcul d’argent ni écriture directe d’une réservation d
         const confirm = read('lib/payments/confirmation.service.ts');
         assert.doesNotMatch(confirm, /from\('table_reservations'\)\.update/, 'la confirmation n’écrit plus la réservation');
         const moderation = read('app/api/admin/services/route.ts');
-        assert.match(moderation, /if \(table === 'table_reservations'\) \{[\s\S]*?rpc\('table_reservation_cancel'[\s\S]*?return NextResponse\.json/, 'la modération d’une demande de table passe par la fonction en base');
+        // Lot « Droits admin — A » (C5, modification signalée au rapport) : cette route ne fait plus que lire ; la modération passe
+        // par POST /api/admin/tables/reservations/[id]/cancel (motif obligatoire), toujours par la fonction en base
+        assert.doesNotMatch(moderation, /export async function (POST|PUT|PATCH|DELETE)|\.rpc\(|\.(insert|update|upsert|delete)\(/, 'la route des catalogues n’écrit plus rien');
+        assert.match(read('app/api/admin/tables/reservations/[id]/cancel/route.ts'), /rpc\('table_reservation_cancel'/, 'la modération d’une demande de table passe par la fonction en base');
     });
 });

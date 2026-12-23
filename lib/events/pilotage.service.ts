@@ -12,6 +12,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireActiveSession } from '@/lib/auth/session';
 import { getServiceRoleClient } from '@/lib/supabase/server';
+import { logAdminConsultation } from '@/lib/admin/consultation-log';
 import { subscriptionRefusal } from '@/lib/api/public-error';
 
 export const PILOTAGE_TABS = ['overview', 'sales', 'entries', 'team', 'cash', 'closing'] as const;
@@ -63,6 +64,8 @@ const REFUSAL_HTTP: Record<string, number> = {
     FORBIDDEN: 403,
     // Lot 9 bis (R2) : admin sans la permission de l'action (pilotage_access, participants_export, event_controller_set_cash)
     PERMISSION_MISSING: 403,
+    // Lot « Droits admin — A » (Q9) : contacts des participants réservés au SUPERADMIN
+    SUPERADMIN_ONLY: 403,
     PURPOSE_REQUIRED: 400,
     INVALID_INPUT: 400,
     UNKNOWN_STATUS: 400,
@@ -156,6 +159,9 @@ export async function pilotageTabResponse(tab: PilotageTab, ctx: RouteParams<{ i
     }
     try {
         const body = await readPilotageTab(tab, eventId, actorId);
+        // Lot « Droits admin — A » (M6) : équipe et absents vus par l'administration, au journal
+        const consulted = tab === 'team' ? 'EQUIPE' : tab === 'closing' ? 'ABSENTS' : null;
+        if (consulted) await logAdminConsultation(actorId, consulted, { type: 'events', id: eventId });
         // Lot Carte B3 (décision du client du 25/11 : position obligatoire) : la vue d'ensemble dit si l'événement a une
         // position, lue APRÈS la RPC (qui a déjà refusé en 404 tout autre que la propriétaire ou l'administration)
         if (tab === 'overview') return NextResponse.json({ ...body, has_position: await eventHasPosition(eventId) }, { headers: { 'Cache-Control': 'no-store' } });

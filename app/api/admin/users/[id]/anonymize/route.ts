@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { apiFailure } from '@/lib/api/public-error';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
 import { AdminService } from '@/lib/admin/admin.service';
+import { readDeletionBody } from '@/lib/admin/account-deletion';
+import { getAuthenticatedSession } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,6 +11,9 @@ export const dynamic = 'force-dynamic';
  * POST /api/admin/users/[id]/anonymize
  * DELETE /api/admin/users/[id]/anonymize
  * Anonymisation sécurisée RGPD & Soft Delete super-administrateur
+ * Lot « Droits admin — A » (C7) : corps `{ reason }`. Compte d'un partenaire ou d'un contrôleur : motif de 10 caractères au
+ * moins (envoyé au titulaire), mot de passe saisi depuis moins de 10 minutes, et refus 409 ACCOUNT_NOT_FREE tant qu'une vente,
+ * un événement à venir, de l'argent, un retrait ou une caisse est en cours (admin_account_deletion_check, avant tout effet).
  */
 async function handleAnonymize(
     req: NextRequest,
@@ -25,10 +30,12 @@ async function handleAnonymize(
             return NextResponse.json({ error: 'Compte introuvable. Rechargez la page.' }, { status: 400 });
         }
 
+        const { reason } = await readDeletionBody(req);
+        const session = await getAuthenticatedSession(req);
         const result = await AdminService.anonymizeUser(userId, {
             id: auth.user!.id,
             role: auth.user!.role,
-        });
+        }, { reason, sessionId: session?.userId === auth.user!.id ? session.sessionId : null });
 
         return NextResponse.json({
             success: true,

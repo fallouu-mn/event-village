@@ -23,6 +23,7 @@
 import '../helpers/env';
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { PARTNER_REASON, REACTIVATION_REASON } from '../helpers/droits-admin';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -49,7 +50,7 @@ type Row = Record<string, unknown>;
 const PARTNER_STATUS_ROUTE = '../../app/api/admin/partners/[id]/status/route';
 const BALANCE_ROUTE = '../../app/api/finance/balance/route';
 const OTP_ROUTE = '../../app/api/withdrawals/otp/route';
-const TRANSITION_ROUTE = '../../app/api/partner/events/[id]/transition/route';
+const TRANSITION_ROUTE = '../../app/api/admin/events/[id]/transition/route'; // lot « Droits admin — A » : ancienne route, celle du partenaire
 const CASCADE_REASON = 'Organisateur suspendu';
 const RESTORE_REASON = 'Organisateur réactivé';
 const CASCADE_TABLE_HINT = 'table partner_suspension_cascades (migration 20261109000006_lot9bis_argent, contrat 5.2)';
@@ -236,7 +237,7 @@ describe('R4 — les fonds d’un événement SUSPENDU ne sont pas retirables', 
     test('réactivation de l’événement : frozen = 0, withdrawable = 10 000, retrait de 5 000 F accepté', async () => {
         const { partner, ev } = await fundedPartner('gel-reprise');
         await suspendEvent(ev.eventId);
-        assertRpcOk(await rpcTransition(ev.eventId, await superadminId(), 'PUBLIE'), 'réactivation de l’événement par l’admin');
+        assertRpcOk(await rpcTransition(ev.eventId, await superadminId(), 'PUBLIE', REACTIVATION_REASON), 'réactivation de l’événement par l’admin');
         const b = await rawBalance(partner.userId);
         assert.equal(num(b, 'frozen', 'finance_account_balance'), 0, `plus rien de gelé après la réactivation : ${JSON.stringify(b)}`);
         assert.equal(num(b, 'withdrawable', 'finance_account_balance'), 10_000, JSON.stringify(b));
@@ -389,7 +390,7 @@ describe('R5 — partenaire suspendue : cascade sur ses événements', () => {
         await shiftEventDates(e3.eventId, { startsInHours: -10, durationHours: 4 });
         assertRpcOk(await rpcCancel(e4.eventId, admin, {
             publicNotice: 'Événement annulé pendant la suspension de l’organisateur.',
-            internalReason: 'Annulation de test du lot 9 bis',
+            internalReason: 'Annulation de test du lot 9 bis', partnerReason: PARTNER_REASON,
             confirmTitle: await eventTitle(e4.eventId),
         }), 'annulation de l’événement 4 par l’admin pendant la suspension');
 
@@ -430,15 +431,15 @@ describe('R5 — partenaire suspendue : cascade sur ses événements', () => {
         await suspendEvent(ev.eventId);
         assertRpcOk(await partnerStatusRpc(partner.partnerId, 'SUSPENDU', 'Suspension de test du lot 9 bis (republication)'), 'suspension de la partenaire');
         try {
-            const call = await rpcTransition(ev.eventId, await superadminId(), 'PUBLIE');
+            const call = await rpcTransition(ev.eventId, await superadminId(), 'PUBLIE', REACTIVATION_REASON);
             assert.equal(call.error, null, `event_transition : ${call.error?.message}`);
             assert.equal(call.data?.ok, false, `republication acceptée pendant la suspension de la partenaire : ${JSON.stringify(call.data)}`);
             assert.equal(call.data?.code, 'PARTNER_SUSPENDED', JSON.stringify(call.data));
             assert.equal(await eventStatus(ev.eventId), 'SUSPENDU');
 
-            const handler = await routeHandler(TRANSITION_ROUTE, 'POST', 'POST /api/partner/events/[id]/transition');
+            const handler = await routeHandler(TRANSITION_ROUTE, 'POST', 'POST /api/admin/events/[id]/transition');
             const res = await invoke(handler,
-                jsonRequest(`/api/partner/events/${ev.eventId}/transition`, 'POST', await superadminToken(), { to: 'PUBLIE' }),
+                jsonRequest(`/api/admin/events/${ev.eventId}/transition`, 'POST', await superadminToken(), { to: 'PUBLIE', reason: REACTIVATION_REASON }),
                 paramsContext({ id: ev.eventId }));
             assert.equal(res.status, 409, `route de transition : ${show(res)}`);
             assert.equal(res.body.code, 'PARTNER_SUSPENDED', show(res));

@@ -12,8 +12,8 @@ type Line = { visible: false } | { visible: true; unavailable: true } | { visibl
  * GET /api/admin/finance/waiting — finition 3a (E-07) : bloc « Argent qui attend » de l'accueil de l'administration.
  * Trois lignes, chacune montrée seulement avec sa permission :
  *  - versements à reprendre (refunds.manage) : même liste que « Versements à reprendre » de la page Finance ;
- *  - remboursements à verser (refunds.manage ou payments.read) ;
- *  - créances (payments.read).
+ *  - remboursements à verser (refunds.manage) ;
+ *  - créances (SUPERADMIN : finances globales, lot « Droits admin — A », Q10).
  * Une lecture en échec rend « unavailable » sur chaque ligne visible (l'écran dit « Compteur indisponible »), jamais 0.
  */
 export async function GET(req: NextRequest) {
@@ -22,8 +22,8 @@ export async function GET(req: NextRequest) {
     const perms = auth.permissions ?? [];
     const show = {
         toResume: perms.includes('refunds.manage'),
-        refundsToPay: perms.includes('refunds.manage') || perms.includes('payments.read'),
-        debts: perms.includes('payments.read'),
+        refundsToPay: perms.includes('refunds.manage'),
+        debts: (auth.user?.roles ?? []).includes('SUPERADMIN'),
     };
     const hidden: Line = { visible: false };
     if (!show.toResume && !show.refundsToPay && !show.debts) {

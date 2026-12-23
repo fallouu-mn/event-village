@@ -15,6 +15,7 @@
 import '../helpers/env';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { REACTIVATION_REASON } from '../helpers/droits-admin';
 import { assertNotificationInvariants } from '../helpers/notification-invariants';
 import { checkLot11cInvariants } from '../helpers/lot11c-invariants';
 import { newBuyer, service, type Buyer } from './paiement-helpers';
@@ -140,7 +141,7 @@ describe('2b.2 — suspension, reprise : avis au titulaire sans billet, plafond 
         const at = await nowOutsideNight();
         await dispatchAt(at, { ids: suspended.filter((r) => r.channel === 'SMS').map((r) => r.id) });
 
-        assertRpcOk(await rpcTransition(ev.eventId, admin, 'PUBLIE'), 'reprise');
+        assertRpcOk(await rpcTransition(ev.eventId, admin, 'PUBLIE', REACTIVATION_REASON), 'reprise');
         const reactivated = await outboxRows({ type: 'EVENT_REACTIVATED_HOLDER', eventId: ev.eventId, userId: holder.userId });
         assert.deepEqual(channels(reactivated), ALL, `reprise : une ligne par canal : ${describeRows(reactivated)}`);
         for (const r of reactivated) assert.equal(r.template_data.booking_id, bookingId, `booking_id (${r.channel})`);

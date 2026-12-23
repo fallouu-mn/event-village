@@ -173,7 +173,7 @@ describe('D8 — avis juste avant l’anonymisation', () => {
         assert.deepEqual(rows.map((r) => [r.channel, r.status]).sort(), [['EMAIL', 'SENT'], ['SMS', 'SENT']], describeRows(rows));
         const got = smsTo(target.phoneE164, mark);
         assert.equal(got.length, 1, 'un SMS au numéro du compte');
-        assert.match(got[0].message, /votre compte est supprimé par l'équipe/);
+        assert.match(got[0].message, /votre compte est supprimé par l'administration/);
         assert.equal(emailsTo(email).length, mails + 1, 'un email à l’adresse vérifiée');
         const { data: u } = await service.from('users').select('phone, email').eq('id', target.userId).single();
         assert.notEqual(u!.email, email, 'adresse effacée après l’avis');

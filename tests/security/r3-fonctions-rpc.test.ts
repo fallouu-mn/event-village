@@ -592,6 +592,10 @@ const FINITION3D_RPCS: Array<[string, Record<string, unknown>]> = [
     ['admin_phone_change_finalize', { p: {} }],
     // Contre-vérification T4 : rôle ADMIN d'un compte neuf, identité de l'auteur revérifiée
     ['admin_account_admin_role', { p: {} }],
+    // Lot « Droits admin — A » (migrations 20270310…) : journal des consultations, documents du client, suppression de compte
+    ['admin_consultation_log', { p: {} }],
+    ['admin_document_open', { p: {} }],
+    ['admin_account_deletion_check', { p: {} }],
 ];
 
 describe('R3 — finition 3d : chaque fonction de la finition existe et reste réservée au rôle de service (42501)', () => {
@@ -697,6 +701,7 @@ const LOT12A_RPCS: Array<[string, Record<string, unknown>]> = [
     ['order_payment_create', { p: {} }],
     ['order_payment_confirm', { p_payment_id: ZERO_UUID, p_source: 'TEST' }],
     ['order_cancel', { p: {} }],
+    ['account_partner_close', { p: {} }],
     ['order_code_resend', { p: {} }],
     ['order_partner_action', { p: {} }],
     ['order_courier_action', { p: {} }],

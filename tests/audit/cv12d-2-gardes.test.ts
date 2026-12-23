@@ -65,7 +65,7 @@ describe('G1-G4. Décision sur une absence : argent', () => {
         const code = await codeOf(w.client, id);
         // 4 000 + zone 1 000 = 5 000 ; frais 5 % = 250 ; payé 5 250
         const [d, h] = await Promise.all([
-            decide({ actor_id: w.adminRefund.userId, order_id: id, decision: 'TOUT', reason: 'Client injoignable', expected_amount: 5_250 }),
+            decide({ actor_id: w.adminRefund.userId, order_id: id, decision: 'TOUT', reason: 'Client injoignable', expected_amount: 5_250, payer: 'EVENT_VILLAGE' }),
             courierAct(w.courier, id, { action: 'REMETTRE', code }),
         ]);
         const o = await order(id);
@@ -79,7 +79,7 @@ describe('G1-G4. Décision sur une absence : argent', () => {
     test('G2. décision et « Annuler et rembourser » en même temps : une seule passe, un seul remboursement', async () => {
         const id = await escalated(w);
         const [d, c] = await Promise.all([
-            decide({ actor_id: w.adminRefund.userId, order_id: id, decision: 'PART', percent: 50, reason: 'Client rappelé', expected_amount: 2_625 }),
+            decide({ actor_id: w.adminRefund.userId, order_id: id, decision: 'PART', percent: 50, reason: 'Client rappelé', expected_amount: 2_625, payer: 'EVENT_VILLAGE' }),
             service.rpc('order_cancel', { p: { order_id: id, actor_id: w.adminRefund.userId, origin: 'EVENT_VILLAGE', reason: 'Erreur de l’établissement', partner_fault: true } }),
         ]);
         const refunds = await refundAmounts(id);
@@ -99,7 +99,7 @@ describe('G1-G4. Décision sur une absence : argent', () => {
 
         const id2 = await escalated(w);
         const both = await Promise.all([
-            decide({ actor_id: w.adminRefund.userId, order_id: id2, decision: 'TOUT', reason: 'Client injoignable', expected_amount: 5_250 }),
+            decide({ actor_id: w.adminRefund.userId, order_id: id2, decision: 'TOUT', reason: 'Client injoignable', expected_amount: 5_250, payer: 'EVENT_VILLAGE' }),
             decide({ actor_id: w.adminRefund.userId, order_id: id2, decision: 'RIEN', reason: 'Client injoignable', expected_amount: 0 }),
         ]);
         const refunds = await refundAmounts(id2);
@@ -120,7 +120,7 @@ describe('G1-G4. Décision sur une absence : argent', () => {
         }
         const wrong = await rpc('order_absence_decide', { actor_id: w.adminRefund.userId, order_id: id, decision: 'PART', percent: 33, reason: 'Client rappelé', expected_amount: '1736.13' });
         assert.equal(wrong.code, 'AMOUNT_CHANGED', JSON.stringify(wrong));
-        const ok = await rpc('order_absence_decide', { actor_id: w.adminRefund.userId, order_id: id, decision: 'PART', percent: 33, reason: 'Client rappelé', expected_amount: 1_736 });
+        const ok = await rpc('order_absence_decide', { actor_id: w.adminRefund.userId, order_id: id, decision: 'PART', percent: 33, reason: 'Client rappelé', expected_amount: 1_736, payer: 'EVENT_VILLAGE' });
         assert.equal(ok.ok, true, JSON.stringify(ok));
         const o = await order(id);
         assert.deepEqual([await refundAmounts(id), n(o.refunded_amount), n(o.refund_percent)], [[1_736], 1_736, 33]);
@@ -129,7 +129,7 @@ describe('G1-G4. Décision sur une absence : argent', () => {
         // 5 000 + zone 1 000 = 6 000 ; acompte 30 % = 1 800 ; frais 5 % de 1 800 = 90 ; payé en ligne 1 890 ; reste 4 200 en espèces
         const all = await rpc('order_absence_decide', { actor_id: w.adminRefund.userId, order_id: dep, decision: 'TOUT', reason: 'x', preview: true });
         assert.deepEqual([n(all.paid), n(all.refund_amount)], [1_890, 1_890], JSON.stringify(all));
-        const done = await rpc('order_absence_decide', { actor_id: w.adminRefund.userId, order_id: dep, decision: 'TOUT', reason: 'Client injoignable', expected_amount: 1_890 });
+        const done = await rpc('order_absence_decide', { actor_id: w.adminRefund.userId, order_id: dep, decision: 'TOUT', reason: 'Client injoignable', expected_amount: 1_890, payer: 'EVENT_VILLAGE' });
         assert.equal(done.ok, true, JSON.stringify(done));
         const od = await order(dep);
         assert.deepEqual([await refundAmounts(dep), n(od.refunded_amount), od.onsite_amount], [[1_890], 1_890, null], 'reste en espèces jamais rendu ni noté');

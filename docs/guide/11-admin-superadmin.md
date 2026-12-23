@@ -695,7 +695,7 @@ Un ADMIN sans aucune permission ne reçoit aucun de ces avis.
 | Modifier les taux et durées du parrainage | « La personnalisation des taux n’est pas disponible pour le moment. » | `app/admin/referral/page.tsx:231-233` |
 | Publier des offres d’abonnement | aucune page, aucune route d’écriture | 01.13 |
 | Lire les écarts de caisse consolidés (`shifts.read`) | route sans écran | `app/api/admin/shifts/audit/route.ts:13-14` |
-| Gérer les mises en avant (`/api/admin/promotions`) | route sans écran (recherche dans `app` et `components` sans résultat) | `app/api/admin/promotions/route.ts:9-31` |
+| Gérer les mises en avant (`/api/admin/promotions`) | route supprimée le 22/12 (lot « Droits admin — A », M2) ; avant : route sans écran | `app/api/admin/promotions/route.ts:9-31` |
 | Envoyer une campagne | désactivé | 11.15 |
 
 ## NON VÉRIFIÉ

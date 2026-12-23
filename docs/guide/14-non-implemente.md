@@ -167,7 +167,7 @@
 3. **Ce que fait le code.** Toute demande de la partenaire est refusée : « La mise en avant sponsorisée n’est pas proposée
    pour le moment : seule la billetterie est disponible. » (`app/api/partner/events/[id]/promotion/route.ts:13-20`) ; la
    route d'administration qui approuve ou refuse une demande et pose la mise en avant de l'événement existe sans écran
-   (`app/api/admin/promotions/route.ts:8-90` ; constat W7-15). « Populaires » de l'accueil repose sur les ventes des 7
+   (`app/api/admin/promotions/route.ts:8-90` ; constat W7-15 ; route supprimée le 22/12, lot « Droits admin — A »). « Populaires » de l'accueil repose sur les ventes des 7
    derniers jours, pas sur un paiement (`docs/recette-billetterie.md:70`).
 4. **Messages.** Aucun.
 5. **Autres rôles.** Aucun.

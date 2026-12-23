@@ -337,6 +337,8 @@ interface RemovalPath {
     label: string;
     kind: 'route' | 'db';
     removes: 'assignment' | 'role';
+    /** Code du refus permanent (lot « Droits admin — A », C4) : ce chemin n'est plus jamais accepté. */
+    refusedAlways?: string;
     run: () => Promise<Outcome>;
 }
 
@@ -420,9 +422,11 @@ describe('Retrait d’un contrôleur qui a une caisse OUVERT', () => {
             run: async () => ({ db: (await service.from('user_roles').delete().eq('user_id', ctrl.userId).eq('role', 'CONTROLEUR')).error }),
         },
         {
+            // Lot « Droits admin — A » (C4) : l'administration ne retire plus ce rôle, caisse ouverte ou fermée
             label: 'PATCH /api/admin/users (rôle CLIENT)',
             kind: 'route',
             removes: 'role',
+            refusedAlways: 'CONTROLLER_ROLE_FOLLOWS_INVITATION',
             run: async () => {
                 const patch = await handlerOf('../../app/api/admin/users/route', 'PATCH');
                 return { route: await invoke(patch, jsonRequest('/api/admin/users', 'PATCH', superToken, { userId: ctrl.userId, role: 'CLIENT' })) };
@@ -446,7 +450,7 @@ describe('Retrait d’un contrôleur qui a une caisse OUVERT', () => {
             const out = await p.run();
             if ('route' in out) {
                 assert.equal(out.route.status, 409, `${p.label} : 409 attendu, reçu HTTP ${out.route.status} ${JSON.stringify(out.route.body)}`);
-                assert.equal(out.route.body.code, 'CONTROLLER_HAS_OPEN_SHIFT', `${p.label} : code CONTROLLER_HAS_OPEN_SHIFT : ${JSON.stringify(out.route.body)}`);
+                assert.equal(out.route.body.code, p.refusedAlways ?? 'CONTROLLER_HAS_OPEN_SHIFT', `${p.label} : code du refus : ${JSON.stringify(out.route.body)}`);
             } else {
                 assert.ok(out.db, `${p.label} : la base doit refuser le retrait`);
                 assert.match(out.db.message, /CONTROLLER_HAS_OPEN_SHIFT/, `${p.label} : erreur CONTROLLER_HAS_OPEN_SHIFT : ${out.db.message}`);
@@ -456,11 +460,17 @@ describe('Retrait d’un contrôleur qui a une caisse OUVERT', () => {
         });
     }
 
-    test('caisse fermée : chaque chemin de retrait est accepté', async () => {
+    test('caisse fermée : chaque chemin de retrait du partenaire est accepté, celui de l’administration toujours refusé', async () => {
         await closeShiftInDb(shiftId);
         for (const p of paths) {
             await ensureAssigned();
             const out = await p.run();
+            if (p.refusedAlways) {
+                assert.ok('route' in out);
+                assert.deepEqual([out.route.status, out.route.body.code], [409, p.refusedAlways], `${p.label} : ${JSON.stringify(out.route.body)}`);
+                assert.equal(await hasControllerRole(), true, `${p.label} : rôle CONTROLEUR conservé`);
+                continue;
+            }
             if ('route' in out) {
                 assert.ok(out.route.status >= 200 && out.route.status < 300, `${p.label} : accepté, reçu HTTP ${out.route.status} ${JSON.stringify(out.route.body)}`);
             } else {

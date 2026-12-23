@@ -134,10 +134,10 @@ function PartnersSkeleton() {
 
 export function PartnerCandidatesSection() {
   const toast = useToast();
-  const { hasPermission, isLoading: authLoading } = useAuth();
+  const { hasPermission, hasRole, isLoading: authLoading } = useAuth();
   const canReadPartners = !authLoading && hasPermission('partners.read');
   const canValidate = hasPermission('partners.validate');
-  const canSuspend = hasPermission('partners.suspend');
+  const canSuspend = hasRole('SUPERADMIN');
 
   const [partnerCounts, setPartnerCounts] = useState<Record<string, number> | null>(null);
 

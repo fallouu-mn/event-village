@@ -14,11 +14,9 @@ import {
   MessageSquare,
   Settings2,
   Store,
-  User,
   UserCheck,
   UserCog,
   UserX,
-  QrCode,
   Info,
   Trash2,
 } from 'lucide-react';
@@ -44,7 +42,7 @@ import { PERMISSION_GROUPS, PERMISSION_PROFILES, dependentsOf, withDependencies 
 import { ERASED_ACCOUNT_LABEL, accountStatusLabel, roleLabel } from '@/lib/labels/account';
 import { isDeliverableEmail } from '@/lib/notifications/channels';
 import { noticesText } from '@/lib/admin/confirmations';
-import { TextInput } from '@/components/ui/Field';
+import { Textarea, TextInput } from '@/components/ui/Field';
 import { RoleChangeDialog, roleLevelOf, type RoleLevel } from '@/components/admin/RoleChangeDialog';
 import { AdminPhoneChangeDialog } from '@/components/admin/PhoneChangeFlow';
 import { useIdentityConfirm } from '@/components/admin/IdentityConfirm';
@@ -79,6 +77,9 @@ const ROLE_BADGE: Readonly<Record<string, BadgeVariant>> = {
 };
 
 /** Message français d'une réponse en échec (`{ error }` de la route), sinon le repli donné. */
+/** Longueur minimale du motif de suppression d'un compte professionnel (admin_account_deletion_check). */
+const DELETE_REASON_MIN = 10;
+
 function refusalOf(data: unknown, fallback: string): string {
   if (data && typeof data === 'object' && typeof (data as { error?: unknown }).error === 'string' && (data as { error: string }).error.trim()) {
     return (data as { error: string }).error;
@@ -127,8 +128,6 @@ export default function AdminUsersManagementPage() {
   const [newPhone, setNewPhone] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [resendingId, setResendingId] = useState<string | null>(null);
-  // Finition 3d (point 3) : un SUPERADMIN ne se crée plus directement (créer l'administrateur, puis « Changer le rôle »)
-  const [newRole, setNewRole] = useState<'CONTROLEUR' | 'CLIENT'>('CONTROLEUR');
   // Finition 3d (point 3) : « Changer le rôle » d'un compte (SUPERADMIN seulement)
   const [roleTarget, setRoleTarget] = useState<UserItem | null>(null);
   // Finition 3d (point 2a) : « Changer le numéro » d'un ADMIN qui a perdu son téléphone (SUPERADMIN seulement)
@@ -138,6 +137,9 @@ export default function AdminUsersManagementPage() {
   // Dialog de confirmation suppression
   const [userToDelete, setUserToDelete] = useState<UserItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  // Lot « Droits admin — A » (C7) : motif exigé pour un contrôleur (et un partenaire), lu par le titulaire
+  const [deleteReason, setDeleteReason] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Modal Permissions Granulaires pour Admin
   const [selectedAdmin, setSelectedAdmin] = useState<UserItem | null>(null);
@@ -215,7 +217,7 @@ export default function AdminUsersManagementPage() {
         lastName: newLastName.trim(),
         phone: newPhone.trim(),
         email: newEmail.trim().toLowerCase() || undefined,
-        role: newRole,
+        role: 'CLIENT',
       }));
       // Fenêtre « mot de passe et code » fermée sans valider : rien n'est créé
       if (data === null) return;
@@ -223,7 +225,7 @@ export default function AdminUsersManagementPage() {
       // Lot 9 quinquies (A2) : le titulaire choisit son mot de passe par le lien reçu par SMS
       const reply = data ?? {};
       if (reply.activation === 'SENT') {
-        toast.success(`Compte ${roleLabel(newRole)} de ${newFirstName} ${newLastName} créé. Le lien d’activation est parti par SMS (valable 24 heures).`);
+        toast.success(`Compte de ${newFirstName} ${newLastName} créé. Le lien d’activation est parti par SMS (valable 24 heures).`);
       } else {
         toast.error(reply.message ?? 'Compte créé, mais le SMS d’activation n’est pas parti. Renvoyez le lien depuis la liste.');
       }
@@ -368,29 +370,31 @@ export default function AdminUsersManagementPage() {
 
   // Suppression définitive d'un compte utilisateur
   const handleDeleteUser = (user: UserItem) => {
+    setDeleteReason('');
+    setDeleteError(null);
     setUserToDelete(user);
   };
 
   const handleConfirmDelete = async () => {
     if (!userToDelete) return;
     setIsDeleting(true);
+    setDeleteError(null);
     try {
-      const res = await fetch(`/api/admin/users/${userToDelete.id}/anonymize`, {
-        method: 'POST',
-      });
-      const data: unknown = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(refusalOf(data, 'Le compte n’a pas été supprimé. Réessayez.'));
+      // Mot de passe demandé par le serveur pour un compte professionnel : la fenêtre d'identité le prend, puis relance
+      const done = await runWithIdentity(() => sendJson(`/api/admin/users/${userToDelete.id}/anonymize`, 'POST', { reason: deleteReason.trim() }));
+      if (done === null) return;
 
       toast.success(`Le compte de ${userToDelete.first_name} ${userToDelete.last_name} est supprimé : ses données personnelles sont effacées.`);
       setUserToDelete(null);
       await fetchUsers();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Le compte n’a pas été supprimé. Réessayez.';
-      toast.error(msg);
+      setDeleteError(errorMessage(err, 'Le compte n’a pas été supprimé. Réessayez.'));
     } finally {
       setIsDeleting(false);
     }
   };
+
+  const deleteNeedsReason = userToDelete?.role === 'CONTROLEUR' || userToDelete?.role === 'PARTENAIRE';
 
   return (
     <div className="flex flex-col gap-6 pb-16">
@@ -613,49 +617,15 @@ export default function AdminUsersManagementPage() {
             <p className="mt-1">Le titulaire reçoit par SMS un lien d’activation valable 24 heures pour choisir son mot de passe.</p>
           </div>
 
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-semibold text-foreground-strong">Rôle</legend>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <button
-                type="button"
-                aria-pressed={newRole === 'CONTROLEUR'}
-                onClick={() => setNewRole('CONTROLEUR')}
-                className={`flex min-h-11 items-start gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  newRole === 'CONTROLEUR' ? 'border-primary bg-primary-soft' : 'border-border bg-card hover:bg-muted'
-                }`}
-              >
-                <QrCode size={18} className="mt-0.5 flex-shrink-0 text-primary-text" aria-hidden="true" />
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-foreground-strong">Contrôleur</span>
-                  <span className="block text-sm text-muted-foreground">Scanne les billets des événements où un partenaire l’affecte.</span>
-                </span>
-              </button>
-              {/* Lot « administrateurs par e-mail » : plus d'administrateur créé ici (adresse jamais vérifiée à la création) */}
-              <button
-                type="button"
-                aria-pressed={newRole === 'CLIENT'}
-                onClick={() => setNewRole('CLIENT')}
-                className={`flex min-h-11 items-start gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  newRole === 'CLIENT' ? 'border-primary bg-primary-soft' : 'border-border bg-card hover:bg-muted'
-                }`}
-              >
-                <User size={18} className="mt-0.5 flex-shrink-0 text-primary-text" aria-hidden="true" />
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-foreground-strong">Client</span>
-                  <span className="block text-sm text-muted-foreground">Achète des billets, sans accès professionnel.</span>
-                </span>
-              </button>
-            </div>
-          </fieldset>
           {isSuperadmin && (
             <p className="text-sm text-muted-foreground">Pour nommer un administrateur : créez le compte comme client avec son adresse e-mail ; une fois l’adresse vérifiée par son titulaire, « Changer le rôle » sur sa ligne.</p>
           )}
 
+          {/* Lot « Droits admin — A » (C4) : les rôles métier ne se donnent plus ici */}
           <p className="flex items-start gap-2 rounded-xl border border-info-border bg-info-soft p-3 text-sm text-info-text">
             <Info size={18} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
             <span>
-              {newRole === 'CONTROLEUR' && 'À sa connexion, il arrive sur son scanner. Il ne contrôle qu’après avoir été affecté à un événement par un partenaire.'}
-              {newRole === 'CLIENT' && 'Achète des billets et parraine ses proches, sans accès professionnel.'}
+              Le compte est créé comme client. Un partenaire reçoit son rôle quand sa candidature est acceptée ; un contrôleur, quand un partenaire l’invite dans son équipe.
             </span>
           </p>
 
@@ -664,7 +634,7 @@ export default function AdminUsersManagementPage() {
               Annuler
             </Button>
             <Button variant="primary" type="submit" isLoading={isCreating} leftIcon={<UserPlus size={16} aria-hidden="true" />}>
-              Créer le compte {roleLabel(newRole)}
+              Créer le compte
             </Button>
           </div>
         </form>
@@ -833,11 +803,27 @@ export default function AdminUsersManagementPage() {
         onConfirm={handleConfirmDelete}
         variant="danger"
         title={userToDelete ? `Supprimer définitivement ${userToDelete.first_name} ${userToDelete.last_name} ?` : 'Supprimer définitivement ce compte ?'}
-        message="Nom, téléphone et email sont effacés pour toujours ; ce compte ne pourra plus jamais se connecter. Ses paiements et ses billets restent dans l’historique. La personne n’est pas prévenue. Cette action est irréversible."
+        message="Nom, téléphone et email sont effacés pour toujours ; ce compte ne pourra plus jamais se connecter. Ses paiements et ses billets restent dans l’historique. La personne reçoit un dernier message. Cette action est irréversible."
         confirmLabel="Supprimer définitivement"
         cancelLabel="Annuler"
         isLoading={isDeleting}
-      />
+        confirmDisabled={deleteNeedsReason && deleteReason.trim().length < DELETE_REASON_MIN}
+      >
+        {deleteNeedsReason && (
+          <Textarea
+            label="Motif"
+            required
+            hint={`${DELETE_REASON_MIN} caractères au moins, envoyé au titulaire. La suppression est refusée tant qu’il lui reste de l’argent, un retrait ou une caisse en cours ; votre mot de passe est demandé.`}
+            rows={3}
+            maxLength={300}
+            showCount
+            value={deleteReason}
+            onChange={(e) => setDeleteReason(e.target.value)}
+            disabled={isDeleting}
+          />
+        )}
+        {deleteError && <StatusBanner tone="danger" title="Compte non supprimé" announce="alert">{deleteError}</StatusBanner>}
+      </ConfirmDialog>
     </div>
   );
 }

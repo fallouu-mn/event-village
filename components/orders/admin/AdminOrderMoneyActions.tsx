@@ -8,8 +8,9 @@
  *    le montant rendu est demandé au serveur (aperçu), écrit sur le bouton de confirmation et renvoyé avec la décision ;
  *    s'il a changé, le serveur refuse (montant nouveau affiché) et rien n'est écrit.
  * Correctifs après contre-vérification (P1) : dans les deux cas, l'équipe choisit qui prend le remboursement en charge,
- * « L'établissement » ou « Event Village » ; le choix est présélectionné (absence : celui servi par la base ; annulation :
- * selon la cause), écrit sur le bouton de confirmation et envoyé au serveur (`payer`).
+ * « L'établissement » ou « Event Village ». Lot « Droits admin — A » (Q4, C8a) : rien n'est coché d'avance (ni la faute, ni le
+ * payeur) ; tant que le choix manque, le bouton le demande et ne part pas. Le payeur choisi est écrit sur le bouton et envoyé
+ * au serveur (`payer`), qui le refuse s'il manque.
  * Aucun montant calculé dans le navigateur ; refus du serveur affichés tels quels.
  */
 
@@ -23,7 +24,7 @@ import { TextInput, Textarea } from '@/components/ui/Field';
 import { cn } from '@/components/ui/cn';
 import { ApiError, errorMessage, sendJson } from '@/components/partner/fetch-json';
 import { formatFcfa, formatTime } from '@/lib/format';
-import { REFUND_PAYER_LABELS, isRefundPayer, type RefundPayer } from './order-admin-labels';
+import { REFUND_PAYER_LABELS, type RefundPayer } from './order-admin-labels';
 
 const REASON_MIN = 5;
 const REASON_MAX = 300;
@@ -46,7 +47,8 @@ function PayerChoice({ name, value, onChange, partnerAmount, disabled }: {
     };
     return (
         <fieldset className="space-y-2" data-testid="choix-payeur">
-            <legend className="mb-2 text-sm font-semibold text-foreground-strong">Qui prend le remboursement en charge ?</legend>
+            <legend className="mb-2 text-sm font-semibold text-foreground-strong">Qui prend le remboursement en charge ? (obligatoire)</legend>
+            <p className="mb-2 text-sm text-muted-foreground">Justifiez ce choix dans le motif : l’établissement le lit et peut le contester auprès du support.</p>
             <div className="grid gap-2 sm:grid-cols-2">
                 {PAYERS.map((id) => (
                     <label
@@ -74,27 +76,24 @@ export function CancelOrderAction({ orderId, orderNumber, refundable, onDone }: 
 }) {
     const [open, setOpen] = useState(false);
     const [reason, setReason] = useState('');
-    const [fault, setFault] = useState(true);
-    const [payer, setPayer] = useState<RefundPayer>('ETABLISSEMENT');
+    const [fault, setFault] = useState(false);
+    const [payer, setPayer] = useState<RefundPayer | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        if (open) { setReason(''); setFault(true); setPayer('ETABLISSEMENT'); setError(null); }
+        if (open) { setReason(''); setFault(false); setPayer(null); setError(null); }
     }, [open]);
 
-    // La cause présélectionne le payeur : faute de l'établissement ou de son livreur → l'établissement ; sinon Event Village
-    const changeFault = (next: boolean) => {
-        setFault(next);
-        setPayer(next ? 'ETABLISSEMENT' : 'EVENT_VILLAGE');
-    };
-
     const tooShort = reason.trim().length < REASON_MIN;
+    const payerMissing = refundable > 0 && payer === null;
     const confirm = async () => {
         setBusy(true);
         setError(null);
         try {
-            const r = await sendJson<{ message?: string }>(`/api/admin/orders/${orderId}/cancel`, 'POST', { reason: reason.trim(), partnerFault: fault, payer });
+            const r = await sendJson<{ message?: string }>(`/api/admin/orders/${orderId}/cancel`, 'POST', {
+                reason: reason.trim(), partnerFault: fault, ...(payer ? { payer } : {}),
+            });
             setOpen(false);
             await onDone(r.message ?? 'Commande annulée.');
         } catch (err) {
@@ -117,10 +116,10 @@ export function CancelOrderAction({ orderId, orderNumber, refundable, onDone }: 
                 message={refundable > 0
                     ? `La commande ${orderNumber} est annulée et le client remboursé de ${formatFcfa(refundable)} sur son compte de paiement. Le client et l’établissement reçoivent votre motif.`
                     : `La commande ${orderNumber} est annulée. Rien n’a été payé en ligne : aucun remboursement. Le client et l’établissement reçoivent votre motif.`}
-                confirmLabel={refundable > 0 ? `Rembourser ${formatFcfa(refundable)} — ${PAYER_TAIL[payer]}` : 'Annuler la commande'}
+                confirmLabel={refundable <= 0 ? 'Annuler la commande' : payer ? `Rembourser ${formatFcfa(refundable)} — ${PAYER_TAIL[payer]}` : 'Choisissez qui prend en charge'}
                 variant="danger"
                 isLoading={busy}
-                confirmDisabled={tooShort}
+                confirmDisabled={tooShort || payerMissing}
                 maxWidth="md"
             >
                 <Textarea
@@ -138,7 +137,7 @@ export function CancelOrderAction({ orderId, orderNumber, refundable, onDone }: 
                     <input
                         type="checkbox"
                         checked={fault}
-                        onChange={(e) => changeFault(e.target.checked)}
+                        onChange={(e) => setFault(e.target.checked)}
                         disabled={busy}
                         className="mt-0.5 h-5 w-5 flex-shrink-0 accent-primary"
                     />
@@ -160,8 +159,6 @@ const DECISIONS: ReadonlyArray<{ id: Decision; label: string; help: string }> = 
 
 interface Preview {
     decision: Decision; percent: number | null; refundAmount: number; paid: number;
-    /** Payeur présélectionné par la base (absence du client : Event Village) */
-    defaultPayer?: RefundPayer;
     /** Somme reprise sur les ventes de l'établissement s'il prend en charge (servie par la base) */
     partnerAmount?: number | null;
 }
@@ -196,7 +193,7 @@ export function AbsenceDecisionPanel({ orderId, waitUntil, onDone }: { orderId: 
         try {
             const r = await sendJson<{ preview: Preview }>(`/api/admin/orders/${orderId}/absence`, 'POST', { ...payload(), preview: true });
             setPreview(r.preview);
-            setPayer(isRefundPayer(r.preview.defaultPayer) ? r.preview.defaultPayer : null);
+            setPayer(null); // aucun payeur coché d'avance (Q4)
         } catch (err) {
             setError(errorMessage(err, 'Montant indisponible pour le moment. Réessayez.'));
         } finally {

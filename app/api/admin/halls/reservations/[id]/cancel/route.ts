@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiFailure } from '@/lib/api/public-error';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
+import { REFUND_MOTIVE_REQUIRED_TEXT, refundReason } from '@/lib/admin/refund-motives';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { bookingStateLabel, fcfa, refusalStatus } from '@/lib/halls/booking';
 import { sendHallRefunds } from '@/lib/halls/refunds';
@@ -8,23 +9,27 @@ import { sendHallRefunds } from '@/lib/halls/refunds';
 export const dynamic = 'force-dynamic';
 
 /**
- * POST /api/admin/halls/reservations/[id]/cancel { reason } — Event Village annule une réservation de salle.
+ * POST /api/admin/halls/reservations/[id]/cancel { motive, comment } — Event Village annule une réservation de salle.
  * Lot 10a (décision du client) : remboursement total, toujours ; droit refunds.manage (ou Superadmin), vérifié par la
  * route puis par hall_reservation_cancel en base ; motif obligatoire, envoyé au client et à la salle ; journal.
+ * Lot « Droits admin — A » (Q3) : raison choisie dans une liste fermée (demande du client ou modération) et commentaire ; la
+ * base refuse aussi tout autre motif (REFUND_MOTIVE_REQUIRED).
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const auth = await verifyAdminAuth(req, { requiredPermission: 'refunds.manage' });
     if (!auth.authorized) return auth.errorResponse!;
     try {
         const { id } = await params;
-        let body: { reason?: unknown } = {};
+        let body: { motive?: unknown; comment?: unknown } | null = null;
         try {
             body = await req.json();
         } catch {
-            return NextResponse.json({ error: 'Indiquez le motif de l’annulation : il est envoyé au client.' }, { status: 400 });
+            return NextResponse.json({ error: REFUND_MOTIVE_REQUIRED_TEXT, code: 'REFUND_MOTIVE_REQUIRED' }, { status: 400 });
         }
+        const reason = refundReason(body?.motive, body?.comment);
+        if (!reason) return NextResponse.json({ error: REFUND_MOTIVE_REQUIRED_TEXT, code: 'REFUND_MOTIVE_REQUIRED' }, { status: 400 });
         const { data, error } = await getServiceRoleClient().rpc('hall_reservation_cancel', {
-            p: { reservation_id: id, actor_id: auth.user!.id, origin: 'EVENT_VILLAGE', reason: typeof body?.reason === 'string' ? body.reason : '' },
+            p: { reservation_id: id, actor_id: auth.user!.id, origin: 'EVENT_VILLAGE', reason },
         });
         if (error) throw new Error(`hall_reservation_cancel : ${error.message}`);
         const r = data as Record<string, unknown>;

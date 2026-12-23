@@ -42,8 +42,9 @@ export async function routeId(method: string, rel: string, id: string, token: st
 
 export const clientCancel = (id: string, token: string): Promise<Reply> => routeId('POST', 'tables/reservations/[id]/cancel', id, token, {});
 export const partnerAction = (id: string, token: string, body: Row): Promise<Reply> => routeId('PATCH', 'partner/tables/reservations/[id]', id, token, body);
+/** Lot « Droits admin — A » (Q3) : raison choisie dans la liste fermée et commentaire (ancien corps : { reason }). */
 export const adminCancel = (id: string, token: string, reason: string): Promise<Reply> =>
-    routeId('POST', 'admin/tables/reservations/[id]/cancel', id, token, { reason });
+    routeId('POST', 'admin/tables/reservations/[id]/cancel', id, token, { motive: 'CLIENT_EMPECHE', comment: reason });
 
 /** Paiement lancé par la route (faux SamirPay) : 201 attendu ; rend la ligne du paiement. */
 export async function started(client: Buyer, id: string, extra: Row = {}): Promise<PaymentRow> {

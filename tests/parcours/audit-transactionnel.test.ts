@@ -34,7 +34,8 @@ import { buyConfirmed, cashoutsByKey, confirmCashouts, createPartnerEvent, jsonR
 import { newController, type RouteResult } from './acces-helpers';
 import { invoke, routeHandler, show } from './pilotage-helpers';
 import { newAdminWith } from './terrain-helpers';
-import { confirmIdentity } from './f3d-helpers';
+import { changeRoleByScreen, confirmIdentity } from './f3d-helpers';
+import { markEmailVerified } from './notif-helpers';
 
 after(async () => {
     setFakeMode('cashoutMode', 'success');
@@ -84,20 +85,21 @@ async function rolesOf(userId: string): Promise<string[]> {
 }
 
 describe('ex-10.0 c — rôles, statuts et permissions', () => {
-    test('PATCH /api/admin/users (rôles) : journal refusé → échec, rôles inchangés', async () => {
+    // Lot « Droits admin — A » (C4) : le PATCH des comptes ne change plus aucun rôle ; la règle se prouve sur « Changer le rôle »
+    test('POST /api/admin/users/[id]/role (« Changer le rôle ») : journal refusé → échec, rôles inchangés', async () => {
         const superadmin = await newAdminWith([], { role: 'SUPERADMIN', label: 'audit-roles' });
         const target = await newBuyer('audit-roles-cible');
         const before = await rolesOf(target.userId);
-        const res = await withAuditRefused(noAuditAbout([target.userId]), async () => invoke(
-            await routeHandler('../../app/api/admin/users/route', 'PATCH', 'PATCH /api/admin/users'),
-            jsonRequest('/api/admin/users', 'PATCH', superadmin.accessToken, { userId: target.userId, roles: ['CLIENT', 'CONTROLEUR'] })));
-        assert.ok(res.status >= 500, `ex-10.0 c : changement de rôles sans journal accepté : ${show(res)}`);
+        await markEmailVerified(target.userId);
+        await confirmIdentity(superadmin);
+        const res = await withAuditRefused(noAuditAbout([target.userId]), () => changeRoleByScreen(superadmin.accessToken, target.userId, { role: 'ADMIN', reason: REASON }));
+        assert.ok(res.status >= 500, `ex-10.0 c : changement de rôles sans journal accepté : ${JSON.stringify(res)}`);
         assert.deepEqual(await rolesOf(target.userId), before, 'rôles inchangés');
     });
 
     test('PATCH /api/admin/partners/[id]/status (suspension) : journal refusé → échec, fiche et compte inchangés', async () => {
         // Lot 9 quater (B2 : AUD-23) : suspendre une partenaire est réservé au SUPERADMIN (modification signalée)
-        const admin = await newAdminWith(['partners.suspend', 'partners.validate'], { label: 'audit-statut', role: 'SUPERADMIN' });
+        const admin = await newAdminWith(['partners.validate'], { label: 'audit-statut', role: 'SUPERADMIN' });
         const p = await newPartner('audit-statut');
         const res = await withAuditRefused(noAuditAbout([p.partnerId, p.userId]), async () => invoke(
             await routeHandler('../../app/api/admin/partners/[id]/status/route', 'PATCH', 'PATCH /api/admin/partners/[id]/status'),

@@ -16,8 +16,10 @@ const bodySchema = z.object({
 /**
  * POST /api/admin/events/[id]/transition — lot 5 (contrat D4). Admin avec la permission events.write
  * (SUPERADMIN : toutes les permissions), compte ACTIF. Corps `{ to, reason? }` : valider, refuser (motif),
- * publier, suspendre (motif), réactiver, terminer (événement commencé). L'acteur journalisé est le compte
+ * suspendre (motif), réactiver (motif envoyé au partenaire). L'acteur journalisé est le compte
  * de la session ; la RPC event_transition vérifie la table de transitions.
+ * Lot « Droits admin — A » (Q6, I1) : publier et terminer reviennent à l'organisatrice ; 403 ADMIN_CANNOT_PILOT (la table des
+ * transitions n'a plus ces deux lignes pour l'administration ; PUBLIE n'est admis que depuis SUSPENDU).
  */
 export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
     const params = await props.params;
@@ -55,7 +57,15 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
         });
         return NextResponse.json({ success: true, event: { id: result.event_id, status: result.to }, from: result.from, to: result.to });
     } catch (err) {
-        if (err instanceof EventLifecycleError) return NextResponse.json(err.toBody(), { status: err.status });
+        if (err instanceof EventLifecycleError) {
+            if (err.code === 'TRANSITION_NOT_ALLOWED' && (parsed.data.to === 'PUBLIE' || parsed.data.to === 'TERMINE')) {
+                return NextResponse.json({
+                    error: 'Publier et terminer un événement reviennent à son organisatrice. L’administration peut le valider, le refuser, le suspendre, le réactiver ou l’annuler.',
+                    code: 'ADMIN_CANNOT_PILOT',
+                }, { status: 403 });
+            }
+            return NextResponse.json(err.toBody(), { status: err.status });
+        }
         console.error('[POST /api/admin/events/[id]/transition]', err instanceof Error ? err.message : String(err));
         return NextResponse.json({ error: 'Changement de statut impossible pour le moment.', code: 'TRANSITION_FAILED' }, { status: 500 });
     }

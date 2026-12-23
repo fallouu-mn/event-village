@@ -43,7 +43,7 @@ type StatusReply = {
  * Lot 6 (J2.6) : une seule transaction, la RPC partner_status_set, écrit partners.status (et le motif),
  * users.status (SUSPENDU à la suspension, ACTIF sinon), révoque les sessions à la suspension et met en
  * file l'avis au partenaire (trigger trg_partners_notify : in-app, SMS, email). Aucun envoi depuis la
- * route. Permission : partners.validate, ou partners.suspend pour une suspension. Lot 9 bis (B45) : journal d'audit
+ * route. Permission : partners.validate ; suspendre est réservé au SUPERADMIN (lot « Droits admin — A », M4). Lot 9 bis (B45) : journal d'audit
  * écrit dans la RPC (transactionnel), `audit_logged` toujours vrai (champ gardé pour la compatibilité).
  */
 export async function PATCH(
@@ -53,10 +53,10 @@ export async function PATCH(
     const params = await props.params;
     const auth = await verifyAdminAuth(req);
     if (!auth.authorized) return auth.errorResponse!;
-    // Finition 3b (inventaire de sécurité) : sans aucun des deux droits, refus avant toute lecture du corps
+    // Finition 3b (inventaire de sécurité) : sans le droit, refus avant toute lecture du corps
     // (auparavant : 400 « Statut partenaire invalide » à un ADMIN sans droit, avant le contrôle de la permission).
     const perms = auth.permissions ?? [];
-    if (!perms.includes('partners.validate') && !perms.includes('partners.suspend')) {
+    if (!perms.includes('partners.validate')) {
         return permissionMissingResponse('partners.validate');
     }
 
@@ -80,13 +80,7 @@ export async function PATCH(
         // Priorité au champ `reason`, repli sur `rejectionReason` (écran historique)
         const effectiveReason = (body.reason ?? body.rejectionReason)?.trim() || null;
 
-        const permission = (newStatus as TargetStatus) === 'SUSPENDU' ? 'partners.suspend' : 'partners.validate';
-        if (!(auth.permissions ?? []).includes(permission)) {
-            // Lot 9 bis (R51, B34) : 403 PERMISSION_MISSING en français, permission nommée dans le corps.
-            return permissionMissingResponse(permission);
-        }
-        // Lot 9 quater (B2 : AUD-23, G-02) : suspendre une partenaire est réservé au SUPERADMIN (rôles de user_roles),
-        // même pour un ADMIN qui a partners.suspend
+        // Lot 9 quater (B2 : AUD-23, G-02) : suspendre une partenaire est réservé au SUPERADMIN (rôles de user_roles)
         if ((newStatus as TargetStatus) === 'SUSPENDU' && !(auth.user?.roles ?? []).includes('SUPERADMIN')) {
             return NextResponse.json(
                 { error: 'Seul un super-administrateur peut suspendre une partenaire.', code: 'SUPERADMIN_REQUIRED' },

@@ -216,17 +216,18 @@ describe('C — l’administration ne valide jamais un dossier sans position', (
     });
 
     // Contre-vérification de la carte B3 (T3) : VALIDE → PUBLIE contrôlé aussi ; la réactivation reste libre
-    test('événement validé sans position : publication refusée (partenaire et administration), acceptée une fois placé ; réactivation libre', async () => {
+    test('événement validé sans position : publication refusée à la partenaire (POSITION_REQUIRED) et toujours à l’administration, acceptée une fois placé ; réactivation libre', async () => {
         const d = await createDraftEvent(owner, 'cb3-publication', [{ name: 'Standard', price: 0, total: 10 }], { startsInHours: 72 });
         const admin = await superadminId();
         assert.equal((await rpcTransition(d.eventId, owner.userId, 'EN_ATTENTE')).data?.ok, true);
         assert.equal((await rpcTransition(d.eventId, admin, 'VALIDE')).data?.ok, true);
         await setRow('events', d.eventId, NO_POSITION); // validé avant l'obligation, ou donnée reprise
-        for (const actor of [owner.userId, admin]) {
-            const refused = await rpcTransition(d.eventId, actor, 'PUBLIE');
-            assert.deepEqual([refused.data?.ok, refused.data?.code], [false, 'POSITION_REQUIRED'], JSON.stringify(refused.data));
-            assert.equal(String(refused.data?.message ?? ''), 'Placez votre lieu sur la carte avant de publier.');
-        }
+        const refused = await rpcTransition(d.eventId, owner.userId, 'PUBLIE');
+        assert.deepEqual([refused.data?.ok, refused.data?.code], [false, 'POSITION_REQUIRED'], JSON.stringify(refused.data));
+        assert.equal(String(refused.data?.message ?? ''), 'Placez votre lieu sur la carte avant de publier.');
+        // Lot « Droits admin — A » (Q6) : l'administration ne publie jamais (ancien attendu : POSITION_REQUIRED aussi)
+        const byAdmin = await rpcTransition(d.eventId, admin, 'PUBLIE');
+        assert.deepEqual([byAdmin.data?.ok, byAdmin.data?.code], [false, 'TRANSITION_NOT_ALLOWED'], JSON.stringify(byAdmin.data));
         assert.equal(await eventStatus(d.eventId), 'VALIDE');
         await setRow('events', d.eventId, DAKAR);
         assert.equal((await rpcTransition(d.eventId, owner.userId, 'PUBLIE')).data?.ok, true);

@@ -20,7 +20,10 @@ export interface AdminNav {
  * SUPERADMIN. Lot « Catégories » : « Catégories » (catégories d'événement) pour un SUPERADMIN. Le menu n'est qu'un confort : chaque page et chaque route refusent toujours côté serveur sans le droit (tests/parcours/f3b-securite.test.ts).
  */
 export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin: boolean): AdminNav {
-  const finance = can('payments.read') || can('refunds.manage');
+  const orders = can('payments.read') || can('refunds.manage');
+  // Lot « Droits admin — A » (Q10) : finances globales au super-administrateur ; un administrateur « Gérer les remboursements »
+  // garde la page Finance pour les remboursements à traiter, sans les chiffres
+  const finance = isSuperAdmin || can('refunds.manage');
   const referral = can('users.read') || can('referrals.manage');
   // Lot « Légal A » (G28) : signalements de contenus, pour les administrateurs qui modèrent une sorte de fiche
   const moderation = can('events.write') || can('halls.validate') || can('partners.validate');
@@ -42,7 +45,7 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
         // Lot 12c : produits « à vérifier » (mots de la liste, case « réglementé ») : décision de l'administration
         ...(can('partners.validate') ? [{ name: 'Produits à vérifier', href: '/admin/products', icon: ShieldCheck }] : []),
         // Lot 12d : commandes (liste, fiche, annulation, absence du client, signalements) : payments.read ou refunds.manage
-        ...(finance ? [{ name: 'Commandes', href: '/admin/orders', icon: ShoppingBag }] : []),
+        ...(orders ? [{ name: 'Commandes', href: '/admin/orders', icon: ShoppingBag }] : []),
         ...(moderation ? [{ name: 'Signalements', href: '/admin/signalements', icon: Flag }] : []),
         // Lot 13e : avis vérifiés des pages publiques (masquer, réafficher)
         ...(isSuperAdmin || can('partners.validate') ? [{ name: 'Avis', href: '/admin/avis', icon: Flag }] : []),
@@ -52,7 +55,7 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
       label: 'Finances',
       items: [
         ...(finance ? [{ name: 'Finance', href: '/admin/finance', icon: DollarSign }] : []),
-        ...(finance ? [{ name: 'Retraits', href: '/admin/retraits', icon: Banknote }] : []),
+        ...(isSuperAdmin ? [{ name: 'Retraits', href: '/admin/retraits', icon: Banknote }] : []),
         // Lot 13a-1 : offres et abonnements des professionnels (super-administrateur)
         ...(isSuperAdmin ? [{ name: 'Abonnements', href: '/admin/abonnements', icon: CreditCard }] : []),
         // Lot 13b : mise en avant payante (durées, prix, emplacements, gestes) — super-administrateur
@@ -63,7 +66,7 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
       label: 'Engagement',
       items: [
         ...(referral ? [{ name: 'Parrainage', href: '/admin/referral', icon: Award }] : []),
-        ...(can('payments.read') || can('referrals.manage') ? [{ name: 'Commissions', href: '/admin/commissions', icon: HandCoins }] : []),
+        ...(isSuperAdmin ? [{ name: 'Commissions', href: '/admin/commissions', icon: HandCoins }] : []),
         ...(can('communications.manage') ? [{ name: 'Campagnes', href: '/admin/communications', icon: Megaphone }] : []),
         ...(isSuperAdmin ? [{ name: 'À la une', href: '/admin/a-la-une', icon: Sparkles }] : []),
       ],
@@ -92,7 +95,7 @@ export function buildAdminNav(can: (permission: string) => boolean, isSuperAdmin
   if (can('events.read')) proItems.push({ name: 'Catalogues et services', href: '/admin/services', icon: Building2 });
   if (can('halls.validate')) proItems.push({ name: 'Salles à valider', href: '/admin/halls', icon: Building2 });
   if (can('partners.validate')) proItems.push({ name: 'Produits à vérifier', href: '/admin/products', icon: ShieldCheck });
-  if (finance) proItems.push({ name: 'Commandes', href: '/admin/orders', icon: ShoppingBag });
+  if (orders) proItems.push({ name: 'Commandes', href: '/admin/orders', icon: ShoppingBag });
   if (moderation) proItems.push({ name: 'Signalements', href: '/admin/signalements', icon: Flag });
   if (finance) proItems.push({ name: 'Finance', href: '/admin/finance', icon: DollarSign });
   if (referral) proItems.push({ name: 'Parrainage et ambassadeurs', href: '/admin/referral', icon: Award });

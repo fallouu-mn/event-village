@@ -159,7 +159,7 @@ describe('R3 — SUSPENDU fini depuis 2 h : clôture par un admin events.write, 
         const mine = holderSms.filter((r) => r.recipient_user_id === payer.userId).map((r) => r.id);
         await dispatchAt(new Date(), { ids: [...mine, partnerSms[0].id] });
         assert.deepEqual(smsTo(payer.phoneE164, payerMark).map((m) => m.message),
-            [`Event Village : ${ev.title} est clos après sa suspension, sans annulation ni remboursement automatique. ${appUrl}/tickets`],
+            [`Event Village : ${ev.title} est clos par Event Village, sans annulation ni remboursement automatique. ${appUrl}/tickets`],
             'SMS du porteur : texte exact (11.1 N6), sans le motif');
         assert.deepEqual(smsTo(partner.phoneE164, partnerMark).map((m) => m.message),
             [`Event Village : ${ev.title} est clos par l'équipe Event Village après sa suspension. Motif : ${CLOSING_REASON}.`],

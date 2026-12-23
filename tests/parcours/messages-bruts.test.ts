@@ -10,7 +10,7 @@
  * fichier .test enregistrerait toutes ses suites ici (node:test), et les tests du lot 7 tourneraient deux fois.
  *
  * Rouge aujourd'hui :
- *  - admin/communications, admin/promotions, partner/halls renvoient le texte de la base ;
+ *  - admin/communications, admin/promotions (remplacée par admin/mise-en-avant), partner/halls renvoient le texte de la base ;
  *  - partner/events/[id] (A26, lot 9) : une panne répond 500 EVENT_UNAVAILABLE, plus jamais 404 « introuvable » ;
  *  - GET controller/profile répond 200 et assignments: [] sur panne des affectations, 404 sur panne du profil ;
  *  - PATCH controller/profile répond 404 sur panne de lecture, et n'a aucun journal sur panne d'auth.admin ;
@@ -28,7 +28,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { NextRequest } from 'next/server';
 import { GET as adminCommunications } from '../../app/api/admin/communications/route';
-import { GET as adminPromotions } from '../../app/api/admin/promotions/route';
+import { GET as adminPromotions } from '../../app/api/admin/mise-en-avant/route';
 import { GET as controllerProfile, PATCH as controllerPassword } from '../../app/api/controller/profile/route';
 import { GET as partnerEvent } from '../../app/api/partner/events/[id]/route';
 import { GET as partnerHalls, POST as createHall } from '../../app/api/partner/halls/route';
@@ -129,7 +129,7 @@ before(async () => {
 });
 
 const getCommunications = (admin: Buyer): Promise<Response> => adminCommunications(authed('/api/admin/communications', 'GET', admin));
-const getPromotions = (admin: Buyer): Promise<Response> => adminPromotions(authed('/api/admin/promotions', 'GET', admin));
+const getPromotions = (admin: Buyer): Promise<Response> => adminPromotions(authed('/api/admin/mise-en-avant', 'GET', admin));
 const getPartnerEvent = (user: Buyer, id: string): Promise<Response> =>
     partnerEvent(authed(`/api/partner/events/${id}`, 'GET', user), routeContext({ id }));
 const getHalls = (user: Buyer): Promise<Response> => partnerHalls(authed('/api/partner/halls', 'GET', user));
@@ -154,13 +154,16 @@ describe('8.2 i — routes témoins sous panne de la base', () => {
         assert.equal(result.body.error, 'Campagnes momentanément indisponibles.');
     });
 
-    test('admin/promotions : 500, PROMOTIONS_UNAVAILABLE, message français', async () => {
-        const admin = await newAdminWith(['events.read'], { label: 'msg-promo' });
-        const { result } = await during(table('sponsored_promotions'), async () => reply(await getPromotions(admin)));
-        assertClean(result, 'admin/promotions');
-        assert.equal(result.status, 500);
-        assert.equal(result.body.code, 'PROMOTIONS_UNAVAILABLE');
-        assert.equal(result.body.error, 'Mises en avant momentanément indisponibles.');
+    // Lot « Droits admin — A » (M2, test modifié, signalé au rapport) : l'ancienne route admin/promotions est supprimée ; la
+    // même panne est jouée sur la route qui la remplace (lot 13b, super-administrateur, vue lue par une fonction).
+    test('admin/mise-en-avant : erreur du serveur, PROMOTION_ADMIN_UNAVAILABLE, message français ; ancienne route absente', async () => {
+        assert.equal(fs.existsSync(path.join(process.cwd(), 'app/api/admin/promotions/route.ts')), false, 'ancienne route encore présente');
+        const admin = await newAdminWith([], { label: 'msg-promo', role: 'SUPERADMIN' });
+        const { result } = await during(rpcCall('promotion_admin_view'), async () => reply(await getPromotions(admin)));
+        assertClean(result, 'admin/mise-en-avant');
+        assert.ok(result.status >= 500, `statut ${result.status}`);
+        assert.equal(result.body.code, 'PROMOTION_ADMIN_UNAVAILABLE');
+        assert.equal(result.body.error, 'La mise en avant n’a pas pu être chargée. Réessayez dans un instant.');
     });
 
     test('partner/events/[id] : 500 EVENT_UNAVAILABLE (A26, lot 9), une panne n\'est pas une absence, message français', async () => {
@@ -180,14 +183,16 @@ describe('8.2 i — routes témoins sous panne de la base', () => {
 });
 
 describe('8.2 i — témoins sans panne : rien de perdu (verts dès l\'écriture)', () => {
-    test('admin/communications et admin/promotions : 200 et liste', async () => {
+    test('admin/communications et admin/mise-en-avant : 200 et contenu', async () => {
         const admin = await newAdminWith(['communications.manage', 'events.read'], { label: 'msg-ok' });
         const comm = await reply(await getCommunications(admin));
         assert.equal(comm.status, 200, comm.text.slice(0, 300));
         assert.ok(Array.isArray(comm.body.campaigns), 'liste des campagnes absente');
-        const promo = await reply(await getPromotions(admin));
+        const promo = await reply(await getPromotions(await newAdminWith([], { label: 'msg-ok-sa', role: 'SUPERADMIN' })));
         assert.equal(promo.status, 200, promo.text.slice(0, 300));
-        assert.ok(Array.isArray(promo.body.promotions), 'liste des mises en avant absente');
+        assert.ok(Object.keys(promo.body).length > 0, 'vue des mises en avant vide');
+        const refused = await reply(await getPromotions(admin));
+        assert.deepEqual([refused.status, refused.body.code], [403, 'SUPERADMIN_ONLY'], refused.text.slice(0, 300));
     });
 
     test('partner/events/[id] : 200 et la fiche', async () => {

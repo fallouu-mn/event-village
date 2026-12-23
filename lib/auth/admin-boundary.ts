@@ -7,18 +7,12 @@
  * d'un organisateur : pas de création d'événement, pas d'invitation, pas d'invitation de
  * contrôleur, pas de caisse (guichet, shifts), pas de modification de contenu.
  *
- * Exemptions explicites (lectures déguisées en POST, ou écriture admin déjà gardée par permission
- * et motif dans sa route, ou refus spécifique déjà rendu par le service) :
- *  - POST …/participants-export : lecture des ventes avec journalisation des contacts ;
- *  - POST …/tickets/<id>/refund : l'admin y est déjà filtré par refunds.manage et un motif
- *    obligatoire (requireEventAccess + zod de la route) — aucun équivalent /api/admin ne lance
- *    un remboursement de billet ;
- *  - POST …/transition et …/cancel : les verbes d'administration autorisés (valider, suspendre,
- *    terminer, annuler) ; la route y filtre déjà l'admin par events.write (requireEventAccess)
- *    et la base refuse les transitions interdites — l'écran d'administration équivalent existe
- *    aussi sous /api/admin/events/* ;
- *  - POST …/shifts/<id>/validate-discrepancy : valider un écart de caisse déjà gardé par
- *    events.write dans la route (ce n'est pas vendre ni ouvrir/fermer une caisse) ;
+ * Lot « Droits admin — A » (décisions de Fallou du 22/12, Q3, Q6, C2) : l'administration surveille, modère et aide, elle
+ * ne pilote pas. Le remboursement d'un billet, le changement de statut et l'annulation d'un événement passent par
+ * /api/admin/* (motif, trace, message au partenaire) ; l'écart de caisse est validé par l'organisatrice seule. Leurs
+ * quatre exemptions sont retirées. Restent, et seulement :
+ *  - POST …/participants-export : lecture des ventes ; les contacts sont réservés au SUPERADMIN, journalisés et annoncés
+ *    au partenaire (Q9, contrôlé par la base) ;
  *  - PUT/DELETE …/events/<id> et PUT …/zones : le service refuse déjà l'admin par
  *    ADMIN_CANNOT_EDIT — l'exemption garde ce code précis (refus inchangé, message juste) ;
  *  - PATCH /api/controller/profile : le compte propre de l'administrateur (mot de passe), pas
@@ -29,10 +23,6 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 const WRITE_EXEMPTIONS: ReadonlyArray<{ method: string; pattern: RegExp }> = [
     { method: 'POST', pattern: /^\/api\/partner\/events\/[^/]+\/participants-export$/ },
-    { method: 'POST', pattern: /^\/api\/partner\/events\/[^/]+\/tickets\/[^/]+\/refund$/ },
-    { method: 'POST', pattern: /^\/api\/partner\/events\/[^/]+\/transition$/ },
-    { method: 'POST', pattern: /^\/api\/partner\/events\/[^/]+\/cancel$/ },
-    { method: 'POST', pattern: /^\/api\/partner\/shifts\/[^/]+\/validate-discrepancy$/ },
     { method: 'PUT', pattern: /^\/api\/partner\/events\/[^/]+$/ },
     { method: 'DELETE', pattern: /^\/api\/partner\/events\/[^/]+$/ },
     { method: 'PUT', pattern: /^\/api\/partner\/events\/[^/]+\/zones$/ },

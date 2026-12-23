@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
     const auth = await verifyAdminAuth(req);
     if (!auth.authorized) return auth.errorResponse!;
 
-    const allowed = todoLinesFor(auth.permissions ?? []);
+    const allowed = todoLinesFor(auth.permissions ?? [], (auth.user?.roles ?? []).includes('SUPERADMIN'));
     const partial = allowed.length < TODO_LINES.length;
     if (allowed.length === 0) {
         const empty: TodoReply = { lines: [], upToDate: [], allowed: [], partial, computedAt: null };

@@ -12,13 +12,15 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const cancelSchema = z.object({
     publicNotice: z.string().max(2000),
     internalReason: z.string().max(2000),
+    partnerReason: z.string().max(1000).default(''), // absent : la base répond PARTNER_REASON_REQUIRED, avec la consigne
     confirmTitle: z.string().max(300),
 }).strict();
 
 /**
  * POST /api/admin/events/[id]/cancel — lot 5 (contrat D6). Admin avec la permission events.write, compte
  * ACTIF (requireActiveSession puis verifyAdminAuth). Même corps et même transaction que la route du
- * partenaire : `{ publicNotice, internalReason, confirmTitle }`.
+ * partenaire, plus `partnerReason` (lot « Droits admin — A », M7) : motif destiné au partenaire, 10 caractères au moins, envoyé
+ * dans son avis (400 PARTNER_REASON_REQUIRED). Le motif interne n'est pas envoyé.
  */
 export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
     const params = await props.params;
@@ -42,7 +44,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     const parsed = cancelSchema.safeParse(raw);
     if (!parsed.success) {
         return NextResponse.json({
-            error: 'Données invalides : avis public, motif interne et titre retapé sont obligatoires.',
+            error: 'Données invalides : avis public, motif pour le partenaire, motif interne et titre retapé sont obligatoires.',
             code: 'INVALID_BODY',
         }, { status: 400 });
     }

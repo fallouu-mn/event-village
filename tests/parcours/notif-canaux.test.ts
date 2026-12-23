@@ -252,7 +252,7 @@ describe('6.2 IN_APP : la cloche est écrite par le marquage de l\'envoyeur (con
         assert.ok(n, 'notification écrite');
         assert.equal(n.type, 'EVENT_STATUS');
         assert.equal(norm(n.title), 'Événement suspendu');
-        assert.equal(norm(n.content), `« ${title} » est suspendu pour le moment. Vos billets restent valables, vous serez prévenu de la suite.`);
+        assert.equal(norm(n.content), `« ${title} » est suspendu par Event Village pour le moment. Vos billets restent valables, vous serez prévenu de la suite.`);
         assert.equal(n.channel, 'IN_APP');
         assert.equal(n.metadata?.actionUrl, `/tickets/${EVENT_ID}`, 'lien vers « Mes billets » (carte B3, 25/11 : fiche suspendue neutre ; modification signalée)');
         assert.equal(n.metadata?.event_id, EVENT_ID, 'metadata reprend template_data (event_id)');

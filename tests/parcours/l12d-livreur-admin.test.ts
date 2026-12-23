@@ -333,7 +333,7 @@ describe('C. Client absent', () => {
         assert.deepEqual([preview.ok, n(preview.refund_amount), n(preview.paid)], [true, 2_625, 5_250]);
         const stale = await rpc('order_absence_decide', { actor_id: adminRefund.userId, order_id: id, decision: 'PART', percent: 50, reason: 'Client rappelé trop tard', expected_amount: 2_600 });
         assert.deepEqual([stale.code, n(stale.refund_amount)], ['AMOUNT_CHANGED', 2_625]);
-        const p = { actor_id: adminRefund.userId, order_id: id, decision: 'PART', percent: 50, reason: 'Client rappelé trop tard', expected_amount: 2_625 };
+        const p = { actor_id: adminRefund.userId, order_id: id, decision: 'PART', percent: 50, reason: 'Client rappelé trop tard', expected_amount: 2_625, payer: 'EVENT_VILLAGE' };
         const both = await Promise.all([service.rpc('order_absence_decide', { p }), service.rpc('order_absence_decide', { p })]);
         const oks = both.map((r) => (r.data as Row)?.ok === true);
         assert.deepEqual(oks.filter(Boolean).length, 1, `une seule décision : ${JSON.stringify(both.map((r) => r.data ?? r.error))}`);
@@ -447,7 +447,11 @@ describe('E. Annuler et rembourser (administration)', () => {
         const fiche = await reply(await adminOrderGet(req(`/api/admin/orders/${id}`, 'GET', adminRefund.accessToken), ctx(id)));
         // 6 000 + frais 5 % 300 = 6 300 remboursables
         assert.deepEqual([fiche.status, n((fiche.body.order as Row).refundable), (fiche.body.order as Row).can_cancel], [200, 6_300, true], fiche.text);
-        const both = await Promise.all([1, 2].map(async () => reply(await adminCancelPost(req(`/api/admin/orders/${id}/cancel`, 'POST', adminRefund.accessToken, { reason: 'Plainte confirmée par Event Village' }), ctx(id)))));
+        // Lot « Droits admin — A » (Q4) : aucun payeur coché d'avance
+        const noPayer = await reply(await adminCancelPost(req(`/api/admin/orders/${id}/cancel`, 'POST', adminRefund.accessToken, { reason: 'Plainte confirmée par Event Village' }), ctx(id)));
+        assert.deepEqual([noPayer.status, noPayer.body.code], [400, 'PAYER_REQUIRED'], noPayer.text);
+        assert.equal((await order(id)).order_state, 'ACCEPTEE', 'sans payeur : commande inchangée');
+        const both = await Promise.all([1, 2].map(async () => reply(await adminCancelPost(req(`/api/admin/orders/${id}/cancel`, 'POST', adminRefund.accessToken, { reason: 'Plainte confirmée par Event Village', partnerFault: true, payer: 'ETABLISSEMENT' }), ctx(id)))));
         assert.deepEqual(both.map((r) => r.status).sort(), [200, 409], JSON.stringify(both.map((r) => r.body)));
         const o = await order(id);
         assert.deepEqual([o.order_state, n(o.refunded_amount)], ['ANNULEE_EV', 6_300]);
@@ -699,7 +703,7 @@ describe('K. Correctifs après contre-vérification', () => {
         const [pay] = await sql<{ partner_payout_amount: string }>(`SELECT partner_payout_amount FROM public.payments WHERE order_id = $1 AND status::text = 'SUCCESS'`, [id]);
         // 4 000 + zone 1 000 + frais 250 = 5 250 rendus ; part de l'établissement = son reversement sur le paiement
         assert.deepEqual([pv.status, (pv.body.preview as Row).refundAmount, (pv.body.preview as Row).defaultPayer, (pv.body.preview as Row).partnerAmount],
-            [200, 5_250, 'EVENT_VILLAGE', n(pay.partner_payout_amount)], pv.text);
+            [200, 5_250, undefined, n(pay.partner_payout_amount)], pv.text); // lot « Droits admin — A » (Q4) : plus de payeur proposé
         const done = await reply(await adminAbsencePost(req(`/api/admin/orders/${id}/absence`, 'POST', adminRefund.accessToken,
             { decision: 'TOUT', reason: 'Client injoignable', expectedAmount: 5_250, payer: 'ETABLISSEMENT' }), ctx(id)));
         assert.equal(done.status, 200, done.text);
@@ -715,7 +719,10 @@ describe('K. Correctifs après contre-vérification', () => {
         assert.equal((fiche.body.order as Row).refund_payer, 'ETABLISSEMENT');
 
         const id2 = await escalatedOrder();
-        const ev = await rpc('order_absence_decide', { actor_id: adminRefund.userId, order_id: id2, decision: 'TOUT', reason: 'Client injoignable', expected_amount: 5_250 });
+        const noPayer = await rpc('order_absence_decide', { actor_id: adminRefund.userId, order_id: id2, decision: 'TOUT', reason: 'Client injoignable', expected_amount: 5_250 });
+        assert.deepEqual([noPayer.ok, noPayer.code], [false, 'PAYER_REQUIRED'], JSON.stringify(noPayer));
+        assert.deepEqual([await refundsOf(id2), (await order(id2)).absent_decision ?? null], [[], null], 'sans payeur : rien de décidé ni de rendu');
+        const ev = await rpc('order_absence_decide', { actor_id: adminRefund.userId, order_id: id2, decision: 'TOUT', reason: 'Client injoignable', expected_amount: 5_250, payer: 'EVENT_VILLAGE' });
         assert.deepEqual([ev.ok, ev.payer], [true, 'EVENT_VILLAGE'], JSON.stringify(ev));
         const [r2] = await refundsOf(id2);
         assert.deepEqual([n(r2.amount), n(r2.facial_part), n(r2.service_part), n(r2.net_revenue_reversal), n(r2.refunded_net_revenue)], [5_250, 0, 5_250, 5_250, 5_250]);
@@ -727,7 +734,7 @@ describe('K. Correctifs après contre-vérification', () => {
         assert.equal((await refundsOf(id2)).length, 1);
     });
 
-    test('P1 : « Annuler et rembourser » — payeur selon la cause, changeable, écrit dans le motif ; refus d’un payeur inconnu', async () => {
+    test('P1 : « Annuler et rembourser » — payeur choisi (aucun par défaut), écrit dans le motif ; refus sans payeur ou d’un payeur inconnu', async () => {
         const mk = async (): Promise<string> => {
             const p = await newProduct(partner, shop, { price: 6_000 });
             const id = await placed(client, orderBody(shop, [{ productId: p, quantity: 1 }]));
@@ -738,9 +745,9 @@ describe('K. Correctifs après contre-vérification', () => {
         const id = await mk();
         const badPayer = await reply(await adminCancelPost(req(`/api/admin/orders/${id}/cancel`, 'POST', adminRefund.accessToken, { reason: 'Plainte confirmée', payer: 'LIVREUR' }), ctx(id)));
         assert.deepEqual([badPayer.status, badPayer.body.code], [400, 'INVALID_PAYER'], badPayer.text);
-        const ev = await reply(await adminCancelPost(req(`/api/admin/orders/${id}/cancel`, 'POST', adminRefund.accessToken, { reason: 'Client gêné par un retard du réseau', partnerFault: false }), ctx(id)));
+        const ev = await reply(await adminCancelPost(req(`/api/admin/orders/${id}/cancel`, 'POST', adminRefund.accessToken, { reason: 'Client gêné par un retard du réseau', partnerFault: false, payer: 'EVENT_VILLAGE' }), ctx(id)));
         assert.equal(ev.status, 200, ev.text);
-        assert.equal((ev.body.order as Row).refundPayer, 'EVENT_VILLAGE', 'autre cause : Event Village par défaut');
+        assert.equal((ev.body.order as Row).refundPayer, 'EVENT_VILLAGE', 'choix de l’administrateur');
         const [r] = await refundsOf(id);
         // 6 000 + frais 5 % 300 = 6 300
         assert.deepEqual([n(r.amount), n(r.facial_part)], [6_300, 0]);
@@ -748,8 +755,13 @@ describe('K. Correctifs après contre-vérification', () => {
         assert.match(String((await order(id)).cancel_reason), /remboursement à la charge d’Event Village/);
 
         const id2 = await mk();
-        const shop2 = await reply(await adminCancelPost(req(`/api/admin/orders/${id2}/cancel`, 'POST', adminRefund.accessToken, { reason: 'Plat servi froid, faute de l’établissement' }), ctx(id2)));
-        assert.equal((shop2.body.order as Row).refundPayer, 'ETABLISSEMENT', 'faute de l’établissement : l’établissement par défaut');
+        for (const partnerFault of [true, false]) {
+            const none = await reply(await adminCancelPost(req(`/api/admin/orders/${id2}/cancel`, 'POST', adminRefund.accessToken, { reason: 'Plat servi froid, faute de l’établissement', partnerFault }), ctx(id2)));
+            assert.deepEqual([none.status, none.body.code], [400, 'PAYER_REQUIRED'], none.text);
+        }
+        assert.deepEqual(await refundsOf(id2), [], 'sans payeur : rien de rendu');
+        const shop2 = await reply(await adminCancelPost(req(`/api/admin/orders/${id2}/cancel`, 'POST', adminRefund.accessToken, { reason: 'Plat servi froid, faute de l’établissement', partnerFault: true, payer: 'ETABLISSEMENT' }), ctx(id2)));
+        assert.equal((shop2.body.order as Row).refundPayer, 'ETABLISSEMENT', 'choix de l’administrateur');
         const [r2] = await refundsOf(id2);
         assert.equal(await partnerTaken(String(r2.id)), n(r2.partner_payout_amount));
         assert.equal((await order(id2)).refund_payer, 'ETABLISSEMENT');

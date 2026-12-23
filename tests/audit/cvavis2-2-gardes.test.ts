@@ -17,6 +17,7 @@
 import '../helpers/env';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { REACTIVATION_REASON } from '../helpers/droits-admin';
 import { randomUUID } from 'node:crypto';
 import { inspect } from '../helpers/db';
 import { assertNotificationInvariants } from '../helpers/notification-invariants';
@@ -152,7 +153,7 @@ describe('G4 — suspension indispensable, reprise et rappels de table désactiv
                 assert.ok(ok, `suspension malgré la préférence coupée (${r.channel} : ${r.status} ${r.reason ?? ''})`);
             }
             assert.ok(!sus.some((r) => r.reason === 'PREFERENCE_DISABLED'), describeRows(sus));
-            assertRpcOk(await rpcTransition(ev.eventId, admin, 'PUBLIE'), 'reprise');
+            assertRpcOk(await rpcTransition(ev.eventId, admin, 'PUBLIE', REACTIVATION_REASON), 'reprise');
             const rea = await outboxRows({ type: 'EVENT_REACTIVATED_HOLDER', eventId: ev.eventId, userId: holder.userId });
             assert.ok(rea.length > 0 && rea.every((r) => r.status === 'SKIPPED' && r.reason === 'PREFERENCE_DISABLED'), `reprise coupée par la préférence : ${describeRows(rea)}`);
         } finally {

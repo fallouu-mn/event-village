@@ -8,6 +8,7 @@ import { categoryChannelLabel } from '@/lib/events/category-channels';
 import { formatFcfa, formatInteger, formatShortDate } from '@/lib/format';
 import { useServerData, type ServerData } from '@/components/partner/useServerData';
 import { BarList, PilotageSection } from './PilotageBlocks';
+import { useSupervision } from '@/components/partner/useSupervision';
 import { TicketRefundPanel } from './TicketRefundPanel';
 import type { PilotageSales } from './types';
 
@@ -132,11 +133,13 @@ function SalesFigures({ sales }: { sales: ServerData<PilotageSales> }) {
  */
 export function SalesTab({ eventId, signal }: { eventId: string; signal: number }) {
     const sales = useServerData<PilotageSales>(`/api/partner/events/${eventId}/pilotage/sales`, signal);
+    const supervision = useSupervision();
 
     return (
         <div className="flex flex-col gap-6">
             <SalesFigures sales={sales} />
-            <TicketRefundPanel eventId={eventId} onRefunded={() => void sales.reload()} />
+            {/* Lot « Droits admin — A » (Q3, I2) : l'administration rembourse depuis Support, avec un motif de la liste */}
+            {!supervision && <TicketRefundPanel eventId={eventId} onRefunded={() => void sales.reload()} />}
         </div>
     );
 }

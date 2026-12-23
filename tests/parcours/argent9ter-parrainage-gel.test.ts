@@ -21,6 +21,7 @@
 import '../helpers/env';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { REACTIVATION_REASON } from '../helpers/droits-admin';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -125,7 +126,7 @@ async function resume(eventId: string): Promise<void> {
     const { data, error } = await service.from('events').select('status').eq('id', eventId).single();
     assert.equal(error, null, `statut de l'événement ${eventId} : ${error?.message}`);
     if (data.status !== 'SUSPENDU') return;
-    assertRpcOk(await rpcTransition(eventId, await superadminId(), 'PUBLIE'), `reprise de l'événement ${eventId} par l'admin`);
+    assertRpcOk(await rpcTransition(eventId, await superadminId(), 'PUBLIE', REACTIVATION_REASON), `reprise de l'événement ${eventId} par l'admin`);
 }
 
 /** Commission « vieillie » : disponible depuis une minute, écriture comprise (patron commissions-fin-evenement:115-122). */

@@ -12,6 +12,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 /** Refus de shift_discrepancy_validate → statut HTTP (texte rendu par la RPC). */
 const REFUSAL_STATUS: Readonly<Record<string, number>> = {
     INVALID_INPUT: 400,
+    ADMIN_CANNOT_VALIDATE: 403,
     SHIFT_NOT_FOUND: 404,
     SHIFT_NOT_CLOSED: 409,
     NO_DISCREPANCY: 409,
@@ -25,8 +26,9 @@ const REFUSAL_STATUS: Readonly<Record<string, number>> = {
  * sur le téléphone du contrôleur ne valide un écart. La partenaire propriétaire de la caisse (compte ACTIF) valide ; toute
  * autre : 404. 200 { ok, shift_id, discrepancy, validated_at } ; 409 caisse non fermée, sans écart, déjà validée.
  * Correctifs de la contre-vérification de la finition 2a (T2) : fiche SUSPENDU refusée (403 PARTNER_SUSPENDED, par la garde
- * de la fiche puis par la base) ; un admin muni de events.write valide aussi l'écart (journalisé ADMIN), depuis le même
- * onglet Caisse du pilotage.
+ * de la fiche puis par la base). Lot « Droits admin — A » (C2) : l'administration ne valide plus d'écart (elle garde la
+ * vue) ; refus par la garde des rôles (lib/auth/admin-boundary.ts), puis par la base (403 ADMIN_CANNOT_VALIDATE).
+ * Partenaire suspendu : le SUPERADMIN passe par /api/admin/shifts/[id]/validate-discrepancy, motif et mot de passe exigés.
  */
 export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
     const session = await requireActiveSession(req);

@@ -1907,7 +1907,7 @@ export const SCREENS: readonly Screen[] = [
     {
         // Lot « administrateurs par e-mail » (modification signalée au rapport) : création d'un compte sans choix
         // « Administrateur », phrase du chemin permis ; la grille des droits s'ouvre après « Changer le rôle ».
-        id: 'admin-creation-administrateur', titre: 'Administration — créer un compte : client ou contrôleur ; pour nommer un administrateur, adresse vérifiée puis « Changer le rôle »',
+        id: 'admin-creation-administrateur', titre: 'Administration — créer un compte de client ; pour nommer un administrateur, adresse vérifiée puis « Changer le rôle »',
         role: 'fumee-superadmin', needsIds: false, path: () => '/admin/users',
         stubResponses: [F3B_USERS_EMPTY],
         actions: async ({ page }) => { await f3bOpenCreateAccount(page); },
@@ -2065,7 +2065,9 @@ export const SCREENS: readonly Screen[] = [
     },
     {
         id: 'admin-especes-rendues', titre: 'Administration — événement annulé : « Marquer rendu » à la place de l’organisatrice, motif (non confirmé)',
-        role: 'fumee-superadmin', needsIds: true, path: pilotage('annule'),
+        role: 'fumee-superadmin', needsIds: true,
+        // Lot « Droits admin — A » (Q5) : depuis la fiche d'administration ; le pilotage du partenaire est en lecture seule
+        path: (i) => `/admin/events/${ids(i).events.annule.id}`,
         ready: async ({ page }) => {
             const heading = page.getByRole('heading', { name: /^espèces à rembourser par l[’']organisateur/i });
             await expect(heading).toBeVisible({ timeout: 30_000 });
@@ -2075,19 +2077,51 @@ export const SCREENS: readonly Screen[] = [
             await page.getByRole('button', { name: /^marquer rendu : espèces de la vente/i }).first().click();
             const dialog = anyDialog(page, /^marquer ces espèces rendues/i);
             await expect(dialog).toBeVisible();
+            await expect(dialog.getByRole('checkbox', { name: /^l[’']organisatrice est suspendue$/i })).toBeVisible();
+            await expect(dialog.getByRole('checkbox', { name: /^l[’']organisatrice est injoignable$/i })).toBeVisible();
             await expect(dialog.getByLabel(/^motif/i)).toBeVisible();
+            await expect(dialog.getByRole('button', { name: /^marquer rendu$/i })).toBeDisabled();
         },
     },
     {
-        id: 'admin-ecart-a-valider', titre: 'Administration — Pilotage, Caisse : « Valider l’écart » pour un admin qui gère les événements',
+        id: 'admin-ecart-a-valider', titre: 'Administration — Pilotage, Caisse : vue de supervision, l’écart se lit et ne se valide pas',
         role: 'fumee-superadmin', needsIds: true, path: pilotage('ceSoir'),
         stubResponses: [F3D_CASH],
         actions: async ({ page }) => {
             await openPilotage(page, 'caisse');
-            const heading = page.getByRole('heading', { name: /^écarts à valider$/i });
+            const heading = page.getByRole('heading', { name: /^caisses de l[’']événement$/i });
             await expect(heading).toBeVisible({ timeout: 30_000 });
-            await expect(page.getByRole('button', { name: /^valider l[’']écart de la caisse de moussa ndiaye$/i })).toBeVisible();
+            await expect(page.getByText('Moussa Ndiaye').first()).toBeVisible();
+            await expect(page.getByRole('heading', { name: /^écarts à valider$/i })).toHaveCount(0);
+            await expect(page.getByRole('button', { name: /code pin/i }), 'l’administration ne génère pas de code PIN').toHaveCount(0);
+            await expect(page.getByTestId('bandeau-supervision')).toContainText('Lecture seule — vue de supervision');
+            await expect(page.getByRole('button', { name: /^valider l[’']écart/i }), 'l’administration ne valide pas un écart').toHaveCount(0);
             await revealCenter(heading);
+        },
+    },
+    {
+        // Lot « Droits admin — A » (C2, décision du 23/12) : fiche du partenaire dite suspendue dans la vraie réponse du serveur
+        id: 'admin-ecart-partenaire-suspendu', titre: 'Administration — partenaire suspendu : valider l’écart de caisse à sa place, motif (non confirmé)',
+        role: 'fumee-superadmin', needsIds: true, path: (i) => `/admin/events/${ids(i).events.ceSoir.id}`,
+        stubResponses: [F3D_CASH],
+        beforeLoad: async ({ page }) => {
+            await page.route(/\/api\/admin\/events\/[0-9a-f-]{36}$/, async (route) => {
+                const response = await route.fetch();
+                const sheet = (await response.json()) as { organizer: Record<string, unknown> };
+                await route.fulfill({ response, json: { ...sheet, organizer: { ...sheet.organizer, status: 'SUSPENDU' } } });
+            });
+        },
+        ready: async ({ page }) => {
+            const heading = page.getByRole('heading', { name: /^écarts de caisse à valider$/i });
+            await expect(heading).toBeVisible({ timeout: 30_000 });
+            await revealCenter(heading);
+        },
+        actions: async ({ page }) => {
+            await page.getByRole('button', { name: /^valider l[’']écart de la caisse de moussa ndiaye$/i }).click();
+            const dialog = anyDialog(page, /^valider cet écart de caisse/i);
+            await expect(dialog).toBeVisible();
+            await expect(dialog.getByText(/il manque 2.500.F.CFA/i)).toBeVisible();
+            await expect(dialog.getByLabel(/^motif/i)).toBeVisible();
         },
     },
     // ── Contrôle d'accès ────────────────────────────────────────────────────

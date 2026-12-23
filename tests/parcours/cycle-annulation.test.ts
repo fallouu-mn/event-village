@@ -35,6 +35,7 @@
 import '../helpers/env';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { PARTNER_REASON, finishBySystem } from '../helpers/droits-admin';
 import { randomUUID } from 'node:crypto';
 import type { NextRequest } from 'next/server';
 import { inspect } from '../helpers/db';
@@ -128,7 +129,7 @@ function show(r: Reply): string {
     return `HTTP ${r.status} ${JSON.stringify(r.body).slice(0, 600)}`;
 }
 
-interface CancelBody { publicNotice: string; internalReason: string; confirmTitle: string }
+interface CancelBody { publicNotice: string; internalReason: string; confirmTitle: string; partnerReason?: string }
 
 function cancelBody(ev: DraftEvent, overrides: Partial<CancelBody> = {}): CancelBody {
     return {
@@ -146,7 +147,8 @@ async function partnerCancel(eventId: string, who: Buyer, body: CancelBody): Pro
 
 async function adminCancel(eventId: string, who: Buyer, body: CancelBody): Promise<Reply> {
     const h = await loadHandler('../../app/api/admin/events/[id]/cancel/route', 'POST');
-    return callRoute(h, jsonRequest(`/api/admin/events/${eventId}/cancel`, 'POST', who.accessToken, body), routeCtx({ id: eventId }));
+    // Lot « Droits admin — A » (M7) : motif destiné au partenaire obligatoire
+    return callRoute(h, jsonRequest(`/api/admin/events/${eventId}/cancel`, 'POST', who.accessToken, { partnerReason: PARTNER_REASON, ...body }), routeCtx({ id: eventId }));
 }
 
 async function cancellationRead(eventId: string, who: Buyer): Promise<Reply> {
@@ -248,6 +250,7 @@ describe('5.2 / 5.8 Annulation transactionnelle (event_cancel) par statut', () =
         assert.equal(rows[0].cancelled_by, admin.userId, 'auteur de l’annulation');
         assert.equal(rows[0].internal_reason, body.internalReason, 'motif interne enregistré');
         assert.equal(rows[0].public_notice, body.publicNotice, 'avis public enregistré');
+        assert.equal(rows[0].partner_reason, PARTNER_REASON, 'motif destiné au partenaire enregistré (M7)');
 
         assert.deepEqual(
             historyView(lastRow(await eventHistory(ev.eventId))),
@@ -336,7 +339,7 @@ describe('5.2 / 5.8 Annulation transactionnelle (event_cancel) par statut', () =
 
     test('une seule annulation : deux annulations simultanées → une seule acceptée ; UNIQUE(event_id) en base', async () => {
         const ev = await eventIn('double', 'PUBLIE');
-        const input = cancelBody(ev);
+        const input = cancelBody(ev, { partnerReason: PARTNER_REASON });
         const calls = await Promise.all([rpcCancel(ev.eventId, owner.userId, input), rpcCancel(ev.eventId, superadmin, input)]);
         const accepted = calls.filter((c) => c.error === null && c.data?.ok === true);
         assert.equal(accepted.length, 1, `une seule annulation acceptée : ${JSON.stringify(calls)}`);
@@ -555,9 +558,9 @@ describe('D6 Paiement confirmé sur un événement suspendu ou terminé', () => 
         assert.equal(await eventStatus(ev.eventId), 'SUSPENDU');
     });
 
-    test('paiement confirmé après la fin manuelle (TERMINE) → refusé et remboursé', async () => {
+    test('paiement confirmé après la fin de l’événement (TERMINE) → refusé et remboursé', async () => {
         const ev = await eventIn('conftermine', 'PUBLIE', { startsInHours: -1 });
-        await confirmAfter(ev, 'fin', async () => assertRpcOk(await rpcTransition(ev.eventId, superadmin, 'TERMINE'), 'fin manuelle'));
+        await confirmAfter(ev, 'fin', () => finishBySystem(ev.eventId)); // lot « Droits admin — A » (Q6) : fin par l'automate
         assert.equal(await eventStatus(ev.eventId), 'TERMINE');
     });
 });

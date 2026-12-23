@@ -131,16 +131,16 @@ describe('inventaire : chaque route de /api/admin refuse un ADMIN sans aucun dro
 
 // ── Le menu n'est qu'un confort : la route de chaque entrée refuse sans le droit de l'entrée ────────────────────────
 
-const ALL_PERMS = ['users.read', 'users.write', 'partners.read', 'partners.validate', 'partners.suspend', 'events.read', 'events.write',
+const ALL_PERMS = ['users.read', 'users.write', 'partners.read', 'partners.validate', 'events.read', 'events.write',
     'payments.read', 'refunds.manage', 'referrals.manage', 'communications.manage', 'statistics.read', 'notifications.read',
-    'notifications.write', 'access.operate', 'settings.read'];
+    'notifications.write', 'settings.read'];
 
 /** Entrée du menu → droit qui l'affiche → route que sa page lit en premier. */
 const MENU_ROUTES: Array<[string, string, string]> = [
     ['Événements', 'events.read', 'events'],
     ['Catalogues et services', 'events.read', 'services'],
     ['Comptes', 'users.read', 'users'],
-    ['Finance (chiffres)', 'payments.read', 'finance/summary'],
+    ['Support (recherche d’un paiement)', 'payments.read', 'support/tickets-by-phone'],
     ['Finance (versements à reprendre)', 'refunds.manage', 'refunds'],
     ['Parrainage', 'referrals.manage', 'referral/config'],
     ['Campagnes', 'communications.manage', 'communications'],
@@ -161,6 +161,12 @@ describe('le menu n’est qu’un confort : chaque entrée, sans son droit, est 
         const allButSuper = await newAdmin('f3b-tous-droits', ALL_PERMS);
         const a = await audit(jsonRequest('/api/admin/audit', 'GET', allButSuper.accessToken));
         if (a.status !== 403) leaks.push(`Journal d’audit (Superadmin) : GET /api/admin/audit → HTTP ${a.status}`);
+        // Lot « Droits admin — A » (Q10) : finances globales au SUPERADMIN seul (ancien attendu : ouvertes avec payments.read)
+        for (const key of ['summary', 'payments', 'debts', 'owed', 'reconciliation']) {
+            const { GET } = (await importModule(`../../app/api/admin/finance/${key}/route`)) as { GET: Handler };
+            const res = await GET(jsonRequest(`/api/admin/finance/${key}`, 'GET', allButSuper.accessToken));
+            if (res.status !== 403) leaks.push(`Finances globales (Superadmin) : GET /api/admin/finance/${key} → HTTP ${res.status}`);
+        }
         assert.deepEqual(leaks, [], `entrée du menu ouverte sans son droit :\n${leaks.join('\n')}`);
     });
 });

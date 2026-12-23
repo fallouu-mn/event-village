@@ -135,7 +135,7 @@ export interface TemplateData {
      * `recipient_kind: 'PHONE'` = ligne SMS « numéro seul », sans lien (ORGANIZER : guichet ; NONE : invitation non
      * réclamée ou transfert révoqué).
      */
-    EVENT_CANCELLED: EventData & { public_notice?: string | null; refund_mode: 'AUTO' | 'ORGANIZER' | 'NONE' | 'TRANSFERRED'; recipient_kind?: 'PHONE' | string };
+    EVENT_CANCELLED: EventData & { by?: 'ADMIN' | string; public_notice?: string | null; refund_mode: 'AUTO' | 'ORGANIZER' | 'NONE' | 'TRANSFERRED'; recipient_kind?: 'PHONE' | string };
     /** Avis phase 2 (2b, A1) : `booking_id` = table active du titulaire qui n'a plus de billet (lien « Ma table »). */
     EVENT_SUSPENDED_HOLDER: EventData & { booking_id?: string };
     EVENT_REACTIVATED_HOLDER: EventData & { booking_id?: string };
@@ -162,7 +162,7 @@ export interface TemplateData {
     EVENT_VALIDATED: EventData;
     EVENT_REJECTED: EventData & { reason: string };
     EVENT_SUSPENDED: EventData & { reason: string };
-    EVENT_REACTIVATED: EventData;
+    EVENT_REACTIVATED: EventData & { reason?: string | null };
     EVENT_PUBLISHED_BY_ADMIN: EventData;
     FIRST_TICKET_SOLD: EventData;
     /** Finition 4 : cloche groupée toutes les 15 minutes (order_count commandes depuis since). */
@@ -184,7 +184,7 @@ export interface TemplateData {
     PARTNER_SUSPENDED: { partner_id: string; company?: string; reason: string };
     PARTNER_REACTIVATED: { partner_id: string; company?: string };
     TRIAL_STARTED: { partner_id: string; days: number };
-    SUBSCRIPTION_ACTIVATED: { partner_id: string; plan_id?: string; plan: string; days: number };
+    SUBSCRIPTION_ACTIVATED: { by?: 'ADMIN' | string; partner_id: string; plan_id?: string; plan: string; days: number };
     // Lot 13a-1 : rappels de fin d'essai et de fin d'offre (subscription_daily : J-7, J-3, fin) ; ends_at = fin de la couverture
     // Ajustements du cahier (05/12) : required = abonnement obligatoire au moment du rappel ; faux → invitation douce, sans
     // menace de blocage ; absent (rappels d'avant ce lot) → texte du lot 13a-1
@@ -349,7 +349,7 @@ export interface TemplateData {
     EVENT_CLOSED_HOLDER: EventData & { booking_id?: string };
     EVENT_CLOSED_BY_ADMIN: EventData & { reason: string };
     SHIFT_OPEN_AT_END: EventData & { open_shifts: number };
-    TRANSFER_REVOKED: EventData & { transfer_id?: string; ticket_id?: string };
+    TRANSFER_REVOKED: EventData & { by?: 'ADMIN' | string; transfer_id?: string; ticket_id?: string };
     TRANSFER_DECLINED_SENDER: EventData & { transfer_id: string; ticket_id: string };
     TRANSFER_RECIPIENT_CHANGED: EventData & { transfer_id: string; ticket_id: string };
     CONTROLLER_INVITATION: Partial<EventData> & { invitation_id: string; company: string; expires_at: string; events?: ControllerEventRef[] };
@@ -359,14 +359,14 @@ export interface TemplateData {
     CONTROLLER_INVITATION_EXPIRED: { invitation_id: string; controller_name: string; events?: ControllerEventRef[] };
     // Migration 20261115000014 : contrôleur devenu compte d'administration (nom complet : il était dans l'équipe)
     CONTROLLER_BECAME_ADMIN: { controller_name: string };
-    EVENT_CANCELLED_BY_ADMIN: EventData & { public_notice?: string | null };
+    EVENT_CANCELLED_BY_ADMIN: EventData & { public_notice?: string | null; reason?: string | null };
     ADMIN_EVENT_CANCELLED: EventData & { company?: string | null; reason?: string | null };
-    CONTROLLER_EVENT_CANCELLED: EventData;
+    CONTROLLER_EVENT_CANCELLED: EventData & { by?: 'ADMIN' | string };
     CONTROLLER_EVENT_CHANGED: EventData & {
         changed_fields: string[]; new_start_at?: string; new_end_at?: string; new_location?: string; new_address?: string; new_city?: string;
     };
     CONTROLLER_EVENT_STATUS: EventData & { status: 'SUSPENDU' | 'PUBLIE' | string };
-    TICKET_CANCELLED: EventData & { ticket_id?: string; kind: 'INVITATION' | 'FREE' | 'CASH' | string };
+    TICKET_CANCELLED: EventData & { by?: 'ADMIN' | string; ticket_id?: string; kind: 'INVITATION' | 'FREE' | 'CASH' | string };
     ACCOUNT_SUSPENDED: { reason: string };
     ACCOUNT_REACTIVATED: Record<string, never>;
     ADMIN_EVENT_CHANGED: EventData & {
@@ -380,7 +380,7 @@ export interface TemplateData {
     EMAIL_VERIFICATION: { purpose?: string };
 
     // ── Lot 9 ter (contrat 11.1, 11.2 N1 à N4) ──
-    TICKET_REFUNDED_HOLDER: EventData & { ticket_id?: string; category: string };
+    TICKET_REFUNDED_HOLDER: EventData & { by?: 'ADMIN' | string; ticket_id?: string; category: string };
     ADMIN_EVENT_PUBLISHED: EventData & { company?: string | null };
     ADMIN_EVENT_WITHDRAWN: EventData & { company?: string | null };
     SCAN_REFUSALS_ALERT: EventData & { gate_name: string; zone_name?: string | null; refused_count: number; window_minutes: number; threshold: number };
@@ -447,7 +447,14 @@ export interface TemplateData {
     REFERRAL_AVAILABLE: { day: string; amount: number };
     /** D1 : target = TICKET | ORDER | HALL_RESERVATION | TABLE_RESERVATION | SUBSCRIPTION ; données de l'objet payé. */
     PAYMENT_NOT_COMPLETED: Partial<EventData> & { payment_id: string; target: string; amount: number; order_id?: string; order_number?: string; reservation_id?: string };
-    ACCOUNT_ANONYMIZATION_NOTICE: Record<string, never>;
+    ACCOUNT_ANONYMIZATION_NOTICE: { reason?: string | null };
+    // Lot « Droits admin — A » : l'administration a agi chez un partenaire (C3, Q3, Q9, M3), avec son motif
+    WITHDRAWAL_DECIDED_BY_ADMIN: { cashout_id: string; decision: 'RENVOYE' | 'CONFIRME_PAR_SAMIRPAY' | 'MARQUE_VERSE' | 'NON_VERSE' | string; amount: number; reason: string; account_kind?: string | null };
+    TICKET_REFUNDED_BY_ADMIN: EventData & { ticket_id: string; ticket_number?: string | null; mode?: string | null; amount: number; reason: string };
+    PARTICIPANTS_EXPORTED_BY_ADMIN: EventData & { purpose: 'URGENT_EVENT_INFO' | 'SAFETY_AND_RECEPTION' | string; row_count: number };
+    REVIEW_HIDDEN_BY_ADMIN: { kind: 'PARTENAIRE' | 'LIEU' | 'REPONSE' | string; reason: string };
+    CAMPAIGN_SUSPENDED_BY_ADMIN: { campaign_id: string; campaign_title: string; reason: string };
+    SHIFT_DISCREPANCY_VALIDATED_BY_ADMIN: EventData & { shift_id: string; controller_name: string; difference: number; reason: string };
     // Lot « Finitions » : invitation à donner un avis après une visite honorée, et réponse du prestataire à un avis
     // (cloche et push seulement) ; source_kind = SALLE | TABLE | COMMANDE ; kind = SALLE | ETABLISSEMENT | EVENEMENT.
     VENUE_REVIEW_INVITE: { source_kind: string; source_id: string; place_name: string; hall_id?: string | null; venue_id?: string | null; partner_slug?: string | null };
@@ -496,6 +503,8 @@ export interface TableReservationData {
 
 /** Lot 12a : données d'une commande (order_notif_data) ; montants en F CFA, heures en UTC (= Dakar). */
 export interface OrderNotifData {
+    /** Livreur : commande annulée par l'administration (order_notify, lot « Droits admin — A »). */
+    by?: 'ADMIN' | string;
     order_id: string;
     order_number: string;
     venue_id?: string;

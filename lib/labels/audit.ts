@@ -96,6 +96,21 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
     ADMIN_WITHDRAWALS_EXPORTED: 'Retraits exportés (support)',
     ADMIN_COMMISSIONS_EXPORTED: 'Commissions exportées (support)',
     ACCOUNT_DELETION: 'Compte supprimé par son titulaire',
+    // Lot « Droits admin — A » : ce que l'administration consulte ou décide chez un partenaire
+    PARTNER_DATA_VIEWED: 'Liste d’un partenaire consultée (invités, équipe ou absents)',
+    PARTICIPANTS_EXPORTED: 'Participants d’un partenaire exportés',
+    CLIENT_DOCUMENT_OPENED: 'Billet ou justificatif d’un client ouvert (aide)',
+    PRO_ACCOUNT_DELETION_AUTHORIZED: 'Suppression d’un compte professionnel décidée',
+    PARTNER_CLOSED_WITH_ACCOUNT: 'Fiche partenaire fermée avec le compte',
+    PERMISSIONS_RETIRED: 'Droits retirés de la grille',
+    SHIFT_DISCREPANCY_VALIDATED: 'Écart de caisse validé',
+    ORDER_ABSENCE_DECIDED: 'Absence sur une commande jugée',
+    PARTNER_REVIEW_HIDDEN: 'Avis sur un partenaire masqué',
+    PARTNER_REVIEW_SHOWN: 'Avis sur un partenaire affiché de nouveau',
+    VENUE_REVIEW_HIDDEN: 'Avis sur un établissement masqué',
+    VENUE_REVIEW_SHOWN: 'Avis sur un établissement affiché de nouveau',
+    REVIEW_REPLY_HIDDEN: 'Réponse à un avis masquée',
+    REVIEW_REPLY_SHOWN: 'Réponse à un avis affichée de nouveau',
 };
 
 export const AUDIT_OBJECT_LABELS: Readonly<Record<string, string>> = {
@@ -118,6 +133,7 @@ export const AUDIT_ACTION_FILTER: readonly string[] = [
     'USER_STATUS_SET', 'ROLES_SET', 'UPDATE_PERMISSIONS', 'PARTNER_STATUS_SET', 'EVENT_UPDATED', 'CASHOUT_MARKED_PAID',
     'CASHOUT_NOT_SENT', 'ANONYMIZE_USER', 'UNAUTHORIZED_ACCESS_ATTEMPT',
     'SUPPORT_TICKET_SEARCH_BY_PHONE', 'ADMIN_WITHDRAWALS_EXPORTED', 'ADMIN_COMMISSIONS_EXPORTED', 'ACCOUNT_DELETION',
+    'PARTNER_DATA_VIEWED', 'PARTICIPANTS_EXPORTED', 'CLIENT_DOCUMENT_OPENED',
 ];
 
 export function auditActionLabel(action: string | null | undefined): string {

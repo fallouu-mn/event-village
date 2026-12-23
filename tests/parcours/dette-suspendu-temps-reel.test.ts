@@ -406,7 +406,7 @@ async function toggleHistoryEvent(): Promise<string> {
     const from = await eventStatus(historyEvent.eventId);
     assert.ok(from === 'PUBLIE' || from === 'SUSPENDU', `événement d'historique ni PUBLIE ni SUSPENDU : ${from}`);
     const to = from === 'PUBLIE' ? 'SUSPENDU' : 'PUBLIE';
-    const call = await rpcTransition(historyEvent.eventId, adminActor, to, to === 'SUSPENDU' ? 'Suspension de test du lot 6 (temps réel)' : undefined);
+    const call = await rpcTransition(historyEvent.eventId, adminActor, to, to === 'SUSPENDU' ? 'Suspension de test du lot 6 (temps réel)' : 'Réactivation de test du lot 6 (temps réel)');
     if (call.error === null && call.data?.ok === false && call.data.code === 'PARTNER_SUSPENDED') return draftHistoryRow();
     assertRpcOk(call, `transition ${from} → ${to} de l'événement d'historique`);
     const rows = await eventHistory(historyEvent.eventId);

@@ -134,7 +134,9 @@ describe('c. mots justes', () => {
         for (const rel of ['app/api/tickets/[id]/pdf/route.ts', 'lib/tickets/ticket-pdf.service.ts', 'components/tickets/TicketCard.tsx', 'app/tickets/page.tsx']) {
             assert.doesNotMatch(read(rel), /FCFA/, `${rel} : « FCFA » écrit à la main`);
         }
-        assert.match(read('app/api/tickets/[id]/pdf/route.ts'), / F CFA/);
+        // Lot « Droits admin — A » (C6, modification signalée au rapport) : le montant est écrit par le module commun aux deux routes
+        assert.doesNotMatch(read('lib/tickets/ticket-pdf-response.ts'), /FCFA/, 'lib/tickets/ticket-pdf-response.ts : « FCFA » écrit à la main');
+        assert.match(read('lib/tickets/ticket-pdf-response.ts'), / F CFA/);
         assert.doesNotMatch(read('lib/tickets/ticket-pdf.service.ts'), /Porteur/);
         const badge = read('components/tickets/offline/OfflineStatusBadge.tsx');
         assert.match(badge, /'Disponible sans réseau'/);

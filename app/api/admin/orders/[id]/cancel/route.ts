@@ -7,12 +7,13 @@ import { UUID_RE, fcfa, orderNotFound, orderRefusal, orderStateLabel, readJson, 
 export const dynamic = 'force-dynamic';
 
 /**
- * POST /api/admin/orders/[id]/cancel { reason, partnerFault?, payer? } — Event Village annule une commande (décision du client :
+ * POST /api/admin/orders/[id]/cancel { reason, partnerFault, payer? } — Event Village annule une commande (décision du client :
  * faute de la partenaire constatée, ou tout autre motif) : tout est rendu au client ; droit refunds.manage (ou
  * Superadmin), vérifié par la route puis par order_cancel en base ; motif obligatoire, envoyé au client et à la
- * partenaire ; faute de la partenaire notée (par défaut : oui) ; journal. Lot 12d, correctif P1 (décision du client) :
- * `payer` (ETABLISSEMENT | EVENT_VILLAGE) choisit qui prend en charge le remboursement (par défaut l'établissement
- * seulement si la faute est la sienne ou celle de son livreur) ; par order_admin_cancel, qui passe par order_cancel.
+ * partenaire ; faute de la partenaire à dire (true ou false, 400 FAULT_REQUIRED sinon) ; journal. Lot 12d, correctif P1 (décision du client) :
+ * `payer` (ETABLISSEMENT | EVENT_VILLAGE) choisit qui prend en charge le remboursement ; par order_admin_cancel, qui passe par order_cancel.
+ * Lot « Droits admin — A » (Q4, C8a) : aucun payeur par défaut. Dès qu'une somme est à rendre, `payer` est obligatoire (400
+ * PAYER_REQUIRED) ; l'établissement est prévenu avec le motif et peut contester auprès du support.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const auth = await verifyAdminAuth(req, { requiredPermission: 'refunds.manage' });
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             p: {
                 order_id: id, actor_id: auth.user!.id,
                 reason: typeof body.reason === 'string' ? body.reason : '',
-                partner_fault: body.partnerFault === false ? false : true,
+                partner_fault: typeof body.partnerFault === 'boolean' ? body.partnerFault : null,
                 ...(typeof body.payer === 'string' ? { payer: body.payer } : {}),
             },
         });

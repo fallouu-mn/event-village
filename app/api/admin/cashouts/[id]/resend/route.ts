@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdminAuth } from '@/lib/admin/admin-auth';
 import { apiFailure, PublicError } from '@/lib/api/public-error';
 import { CashoutService } from '@/lib/payments/cashout.service';
+import { withdrawalDecisionGuard } from '@/lib/payments/cashout-decision-guard';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,6 +15,8 @@ export const dynamic = 'force-dynamic';
  * audit CASHOUT_RESENT sont écrits par cashout_admin_decide dans une transaction, puis un seul envoi part.
  * Réponse 200 `{ ok, status }` : `status` est le statut du versement après l'envoi (CONFIRME, ENVOYE, ECHOUE,
  * A_ENVOYER s'il est de nouveau bloqué), `ok` vrai si l'argent est parti.
+ * Lot « Droits admin — A » (Q2, C3) : sur un RETRAIT, super-administrateur seul (403 SUPERADMIN_ONLY) et mot de passe saisi
+ * depuis moins de 10 minutes (403 PASSWORD_CONFIRMATION_REQUIRED) ; le partenaire reçoit le motif.
  */
 export async function POST(
     request: NextRequest,
@@ -27,7 +30,8 @@ export async function POST(
     try {
         const { id } = await Promise.resolve(params);
         const body = await readBody(request);
-        const out = await CashoutService.adminDecide({ cashoutId: String(id ?? ''), actorId: auth.user.id, action: 'RESEND', reason: body.reason });
+        const guard = await withdrawalDecisionGuard(request, auth.user);
+        const out = await CashoutService.adminDecide({ cashoutId: String(id ?? ''), actorId: auth.user.id, ...guard, action: 'RESEND', reason: body.reason });
         return NextResponse.json(out);
     } catch (err) {
         return apiFailure('POST /api/admin/cashouts/[id]/resend', err, { message: 'Renvoi du versement momentanément impossible.', code: 'CASHOUT_DECISION_UNAVAILABLE' });

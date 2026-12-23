@@ -30,6 +30,7 @@
 import '../helpers/env';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { PARTNER_REASON } from '../helpers/droits-admin';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -165,7 +166,7 @@ async function cancelByAdmin(eventId: string): Promise<void> {
     const { POST } = await importModule(ADMIN_CANCEL_ROUTE);
     const res: Response = await POST(
         jsonRequest(`/api/admin/events/${eventId}/cancel`, 'POST', superadmin.accessToken, {
-            internalReason: 'Test lot 9 bis : annulation par l’administration', publicNotice: 'Événement annulé par Event Village.', confirmTitle: await titleOf(eventId),
+            internalReason: 'Test lot 9 bis : annulation par l’administration', publicNotice: 'Événement annulé par Event Village.', confirmTitle: await titleOf(eventId), partnerReason: PARTNER_REASON,
         }),
         syncParams({ id: eventId }),
     );
@@ -356,7 +357,7 @@ describe('H6 — frais réels SamirPay enregistrés et comparés à l’estimati
         assert.ok(typeof f.samirpay_reference === 'string' && f.samirpay_reference.length > 0, `référence SamirPay : ${JSON.stringify(f.samirpay_reference)}`);
     });
 
-    test('H6-b : GET /api/admin/finance/reconciliation : frais réels, estimés, écart ; encaissements « non fournis », jamais 0 ; sans payments.read 403', async () => {
+    test('H6-b : GET /api/admin/finance/reconciliation : frais réels, estimés, écart ; encaissements « non fournis », jamais 0 ; SUPERADMIN seul (lot « Droits admin — A », Q10)', async () => {
         let mod: { GET?: Handler };
         try {
             mod = await importModule('../../app/api/admin/finance/reconciliation/route');
@@ -364,7 +365,10 @@ describe('H6 — frais réels SamirPay enregistrés et comparés à l’estimati
             assert.fail(`GET /api/admin/finance/reconciliation absente (contrat 4.1, H6) — ${String((err as Error).message).split('\n')[0]}`);
         }
         assert.equal(typeof mod.GET, 'function', 'app/api/admin/finance/reconciliation/route.ts : GET non exporté');
-        const res = await asResult(await mod.GET!(authed('/api/admin/finance/reconciliation', 'GET', refundAdmin)));
+        const reader403 = await asResult(await mod.GET!(authed('/api/admin/finance/reconciliation', 'GET', refundAdmin)));
+        assert.equal(reader403.status, 403, `ADMIN payments.read (ancien attendu : 200) : ${show(reader403)}`);
+        const boss = await newAdminWith([], { label: 'v9b-frais-super', role: 'SUPERADMIN' });
+        const res = await asResult(await mod.GET!(authed('/api/admin/finance/reconciliation', 'GET', boss)));
         assert.equal(res.status, 200, show(res));
         const b = res.body;
         assert.ok(typeof b.cashoutFeesReal === 'number' && b.cashoutFeesReal >= 225, `frais de versement réels (H6-a compris) : ${show(res)}`);
@@ -374,7 +378,7 @@ describe('H6 — frais réels SamirPay enregistrés et comparés à l’estimati
         assert.ok(typeof b.cashinNote === 'string' && b.cashinNote.length > 0, `encaissements : mention « non fournis » : ${show(res)}`);
         const denied = await newAdminWith(['refunds.manage'], { label: 'v9b-frais-sans' });
         const r403 = await asResult(await mod.GET!(authed('/api/admin/finance/reconciliation', 'GET', denied)));
-        const { error } = await service.from('users').update({ status: 'SUSPENDU' }).eq('id', denied.userId);
+        const { error } = await service.from('users').update({ status: 'SUSPENDU' }).in('id', [denied.userId, boss.userId]);
         assert.equal(error, null, `administrateur sans permission suspendu : ${error?.message}`);
         assert.equal(r403.status, 403, `sans payments.read : ${show(r403)}`);
     });

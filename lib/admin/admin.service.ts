@@ -1,5 +1,8 @@
 import { getServiceRoleClient } from '@/lib/supabase/server';
+import { DELETION_REFUSALS } from '@/lib/admin/account-deletion';
 import { PublicError } from '@/lib/api/public-error';
+import { invalidatePublicPlaces } from '@/lib/lieux/cache-lieux.server';
+import { invalidatePartnerPage } from '@/lib/partner-page/invalidate.server';
 import { revokeUserSessions } from '@/lib/auth/sessions';
 import { isTechnicalAddress } from '@/lib/notifications/channels';
 import { dispatchNotifications } from '@/lib/notifications/dispatcher';
@@ -331,10 +334,10 @@ export class AdminService {
      * annulées (ACCOUNT_ANONYMIZED) et le numéro et l'adresse sont retirés de toutes les lignes du compte
      * (scrubAnonymizedOutbox). Échecs de l'avis journalisés, jamais levés.
      */
-    private static async noticeBeforeAnonymization(userId: string, phone: unknown): Promise<void> {
+    private static async noticeBeforeAnonymization(userId: string, phone: unknown, reason: string | null): Promise<void> {
         const supabase = getServiceRoleClient();
         const key = `ACCOUNT_ANONYMIZATION_NOTICE:${userId}:${Date.now()}`;
-        const p: Record<string, unknown> = { type: 'ACCOUNT_ANONYMIZATION_NOTICE', key, user_id: userId, data: {} };
+        const p: Record<string, unknown> = { type: 'ACCOUNT_ANONYMIZATION_NOTICE', key, user_id: userId, data: reason ? { reason } : {} };
         const e164 = typeof phone === 'string' ? toSenegaleseE164(phone) : null;
         if (e164) p.phone = e164;
         const { error } = await supabase.rpc('notif_enqueue', { p });
@@ -371,14 +374,31 @@ export class AdminService {
         return { error: null };
     }
 
+    /**
+     * Lot « Droits admin — A » (contre-vérification, I-1) : fiche partenaire suspendue, salles, établissements et produits retirés
+     * de la vente, en une seule transaction (account_partner_close, migration 20270310000004). Sans effet pour un compte sans
+     * fiche. Un échec arrête la suppression : jamais une vente ouverte pour un compte fermé.
+     */
+    private static async closePartnerSales(userId: string, actorId: string): Promise<void> {
+        const { data, error } = await getServiceRoleClient({ actorId }).rpc('account_partner_close', { p: { user_id: userId, actor_id: actorId } });
+        const closed = (data ?? null) as { ok?: boolean; partners?: Array<{ slug?: string | null }> } | null;
+        if (error || closed?.ok !== true) {
+            throw new Error(`Fermeture des ventes du compte ${userId} impossible : ${error?.message ?? JSON.stringify(data)}`);
+        }
+        if ((closed.partners ?? []).length === 0) return;
+        invalidatePublicPlaces('compte partenaire supprimé');
+        invalidatePartnerPage('compte partenaire supprimé', ...(closed.partners ?? []).map((p) => p.slug));
+    }
+
     static async anonymizeUser(
         targetUserId: string,
         actor: { id: string; role: string },
         // Lot 13g-1 : suppression par le titulaire lui-même (code SMS vérifié par la route) :
         // les gardes « administrateur » ci-dessous ne s'appliquent pas à son propre compte.
-        opts: { selfService?: boolean } = {},
+        // Lot « Droits admin — A » (C7) : `reason` et `sessionId` exigés par la base pour un partenaire ou un contrôleur.
+        opts: { selfService?: boolean; reason?: string; sessionId?: string | null } = {},
     ): Promise<{ success: boolean; message: string }> {
-        const supabase = getServiceRoleClient();
+        const supabase = getServiceRoleClient({ actorId: actor.id }); // M8 : auteur réel au journal automatique
 
         // 1. Protection : interdiction d'anonymiser son propre compte administrateur
         if (!opts.selfService && targetUserId === actor.id) {
@@ -408,6 +428,24 @@ export class AdminService {
             throw new PublicError('Seul un super-administrateur peut supprimer un compte administrateur ou partenaire.', 'SUPERADMIN_REQUIRED', 403);
         }
 
+        // Lot « Droits admin — A » (C7) : avant tout effet, mêmes contrôles que la suppression par le titulaire (argent,
+        // retrait, dette, événements) plus les ventes à honorer et la caisse ouverte ; motif et mot de passe récent. Un compte
+        // client n'est pas concerné (`required` faux).
+        let deletionReason: string | null = null;
+        if (!opts.selfService) {
+            const { data: check, error: checkErr } = await supabase.rpc('admin_account_deletion_check', {
+                p: { actor_id: actor.id, user_id: targetUserId, session_id: opts.sessionId ?? null, reason: opts.reason ?? '' },
+            });
+            const verdict = (check ?? null) as { ok?: boolean; code?: string; message?: string; required?: boolean; reason?: string } | null;
+            if (checkErr || !verdict) throw new Error(`Contrôle avant suppression impossible : ${checkErr?.message ?? 'réponse vide'}`);
+            if (verdict.ok !== true) {
+                const status = DELETION_REFUSALS[String(verdict.code)];
+                if (!status || !verdict.message) throw new Error(`Refus inattendu de admin_account_deletion_check : ${JSON.stringify(verdict)}`);
+                throw new PublicError(verdict.message, String(verdict.code), status);
+            }
+            deletionReason = verdict.required ? (verdict.reason ?? null) : (opts.reason?.trim().slice(0, 300) || null);
+        }
+
         // Lot 9 quater (A9 : AUD-33) : journal d'audit pseudonymisé AVANT l'effacement du profil (valeurs d'origine) :
         // numéros (forme à 9 chiffres), nom, prénom et adresse réelle remplacés par « [anonymisé] ».
         if (targetUser) {
@@ -424,6 +462,9 @@ export class AdminService {
                 throw new Error(`Pseudonymisation du journal impossible : ${pseudoErr?.message ?? JSON.stringify(pseudo)}`);
             }
         }
+
+        // Contre-vérification (I-1) : avant de fermer le compte de connexion, par l'administration comme par le titulaire
+        await AdminService.closePartnerSales(targetUserId, actor.id);
 
         const anonymizedEmail = `${targetUserId}@deleted.eventvillage.sn`;
         const anonymizedPhone = '000000000';
@@ -463,7 +504,7 @@ export class AdminService {
         // la dernière étape qui peut échouer (journal pseudonymisé, compte de connexion, sessions) : jamais « votre compte est
         // supprimé » pour un compte qui ne l'est pas. Un échec de l'avis est journalisé et n'empêche pas l'anonymisation.
         // Lot 13g-1 : en auto-suppression, pas d'avis « supprimé par l'équipe » (le titulaire vient de prouver son numéro).
-        if (targetUser && !opts.selfService) await AdminService.noticeBeforeAnonymization(targetUserId, targetUser.phone);
+        if (targetUser && !opts.selfService) await AdminService.noticeBeforeAnonymization(targetUserId, targetUser.phone, deletionReason);
 
         // 4. DB PUBLIQUE users (Anonymisation RGPD)
         let finalStatus = 'SUPPRIME';
@@ -604,6 +645,7 @@ export class AdminService {
             },
             metadata: {
                 deleted_by: actor.role,
+                ...(deletionReason ? { reason: deletionReason } : {}),
                 anonymized_at: new Date().toISOString(),
                 rgpd_compliant: true,
                 orders_preserved: true,
@@ -621,8 +663,12 @@ export class AdminService {
     /**
      * Alias de suppression pour compatibilité (effectue l'anonymisation RGPD sécurisée)
      */
-    static async deleteUser(targetUserId: string, actor: { id: string; role: string }): Promise<{ success: boolean; message: string }> {
-        return this.anonymizeUser(targetUserId, actor);
+    static async deleteUser(
+        targetUserId: string,
+        actor: { id: string; role: string },
+        opts: { reason?: string; sessionId?: string | null } = {},
+    ): Promise<{ success: boolean; message: string }> {
+        return this.anonymizeUser(targetUserId, actor, opts);
     }
 }
 

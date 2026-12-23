@@ -19,6 +19,7 @@
 import '../helpers/env';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { REACTIVATION_REASON } from '../helpers/droits-admin';
 import { randomUUID } from 'node:crypto';
 import { assertNotificationInvariants } from '../helpers/notification-invariants';
 import { assertFinanceInvariants } from '../helpers/finance-invariants';
@@ -65,7 +66,7 @@ describe('T1 — plafond de 2 SMS par heure étendu aux avis d’état : des SMS
         const { ev, holder } = await eventWithHolder('cvavis2-t1a');
         assertRpcOk(await rpcTransition(ev.eventId, admin, 'SUSPENDU', 'Contre-vérification T1a'), 'suspension');
         await sendSms('EVENT_SUSPENDED_HOLDER', ev.eventId, holder.userId);
-        assertRpcOk(await rpcTransition(ev.eventId, admin, 'PUBLIE'), 'reprise');
+        assertRpcOk(await rpcTransition(ev.eventId, admin, 'PUBLIE', REACTIVATION_REASON), 'reprise');
         await sendSms('EVENT_REACTIVATED_HOLDER', ev.eventId, holder.userId);
         await postpone(partner, ev.eventId, 48);
         const changed = await outboxRows({ type: 'EVENT_CHANGED', eventId: ev.eventId, userId: holder.userId, channel: 'SMS' });
@@ -79,7 +80,7 @@ describe('T1 — plafond de 2 SMS par heure étendu aux avis d’état : des SMS
         const { ev, holder } = await eventWithHolder('cvavis2-t1b');
         assertRpcOk(await rpcTransition(ev.eventId, admin, 'SUSPENDU', 'Contre-vérification T1b'), 'suspension');
         await sendSms('EVENT_SUSPENDED_HOLDER', ev.eventId, holder.userId);
-        assertRpcOk(await rpcTransition(ev.eventId, admin, 'PUBLIE'), 'reprise');
+        assertRpcOk(await rpcTransition(ev.eventId, admin, 'PUBLIE', REACTIVATION_REASON), 'reprise');
         await sendSms('EVENT_REACTIVATED_HOLDER', ev.eventId, holder.userId);
         assertRpcOk(await rpcTransition(ev.eventId, admin, 'SUSPENDU', 'Contre-vérification T1b, seconde'), 'nouvelle suspension');
         await shiftEventDates(ev.eventId, { startsInHours: -6, durationHours: 4 });
@@ -210,7 +211,7 @@ describe('T3 — commissions annoncées disponibles alors qu’elles ne sont pas
                 const { error: e } = await service.from('finance_ledger').update({ available_at: l.available_at }).eq('id', l.id);
                 assert.equal(e, null, `grand livre remis : ${e?.message}`);
             }
-            if (suspended) assertRpcOk(await rpcTransition(ev.eventId, admin, 'PUBLIE'), 'reprise (remise en état)');
+            if (suspended) assertRpcOk(await rpcTransition(ev.eventId, admin, 'PUBLIE', REACTIVATION_REASON), 'reprise (remise en état)');
         }
         const rows = await outboxRows({ type: 'REFERRAL_AVAILABLE', userId: sponsor.userId });
         assert.deepEqual(describeRows(rows), '[]',

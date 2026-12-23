@@ -51,13 +51,19 @@ const EventMap = dynamic(() => loadEventMap().then((m) => ({ default: m.EventMap
   loading: () => <div className="h-48 w-full rounded-xl bg-background motion-safe:animate-pulse sm:h-56" aria-hidden="true" />,
 });
 
+// Espèces à rendre d'un événement annulé : chargées à la demande
+const ParticipantsExport = dynamic(() => import('@/components/partner/pilotage/ParticipantsExport').then((m) => ({ default: m.ParticipantsExport })), { ssr: false });
+// Écarts de caisse d'un partenaire suspendu : même chargement
+const SuspendedPartnerDiscrepancies = dynamic(() => import('@/components/admin/SuspendedPartnerDiscrepancies').then((m) => ({ default: m.SuspendedPartnerDiscrepancies })), { ssr: false });
+const CashRefundsList = dynamic(() => import('@/components/partner/pilotage/CashRefundsList').then((m) => ({ default: m.CashRefundsList })), { ssr: false });
+
 /**
  * Lot 5 (tâche 5.7, contrat G ; 5.8, contrat J) — fiche complète d'un événement pour l'administration.
  *  - Lecture : GET /api/admin/events/[id] (affiche, dates, lieu, programme, catégories et prix, tous canaux et
  *    inactives comprises, organisateur et contact, historique des statuts avec les motifs, actions).
  *  - Actions : uniquement celles renvoyées par event_actions (D5). Une action avec `reason_required`
- *    (refuser, suspendre) ouvre ReasonDialog ; les autres (valider, publier, réactiver, terminer) une
- *    confirmation. Envoi : POST /api/admin/events/[id]/transition { to, reason? }.
+ *    (refuser, suspendre, réactiver, clore) ouvre ReasonDialog ; valider ouvre une confirmation. Publier et terminer
+ *    reviennent à l'organisatrice (lot « Droits admin — A », Q6). Envoi : POST /api/admin/events/[id]/transition { to, reason? }.
  *  - Annulation : EventCancelDialog (portée admin, impact et titre à retaper), puis RefundProgress.
  */
 
@@ -212,7 +218,7 @@ interface ActionCopy {
   variant: ButtonVariant;
 }
 
-function actionCopy(action: SheetAction, from: string): ActionCopy {
+function actionCopy(action: SheetAction): ActionCopy {
   switch (action.to) {
     case 'VALIDE':
       return {
@@ -236,34 +242,22 @@ function actionCopy(action: SheetAction, from: string): ActionCopy {
         variant: 'secondary',
       };
     case 'PUBLIE':
-      return from === 'SUSPENDU'
-        ? {
-          title: 'Réactiver l’événement ?',
-          body: `La page publique, la vente et le contrôle d’accès reprennent. ${noticesText('event_reactivate')}`,
-          success: 'Événement réactivé : la vente reprend.',
-          variant: 'primary',
-        }
-        : {
-          title: 'Publier l’événement ?',
-          body: 'La page publique devient visible de tous et la billetterie s’ouvre selon les dates de vente.',
-          success: 'Événement publié.',
-          variant: 'primary',
-        };
+      // Lot « Droits admin — A » (Q6) : depuis « Suspendu » seulement ; publier revient à l'organisatrice
+      return {
+        title: 'Réactiver l’événement',
+        body: `La page publique, la vente et le contrôle d’accès reprennent. ${noticesText('event_reactivate')}`,
+        success: 'Événement réactivé : la vente reprend.',
+        variant: 'primary',
+      };
     case 'TERMINE':
-      // Finition 3b (E-32) : clore un événement suspendu n'est pas « terminer » un événement publié (avis différents)
-      return from === 'SUSPENDU'
-        ? {
+      // Finition 3b (E-32) : clore un événement suspendu dont la fin est passée ; terminer un événement publié revient à
+      // l'organisatrice (lot « Droits admin — A », Q6)
+      return {
           title: 'Clore l’événement ?',
           body: `L’événement passe « Terminé », sans annulation : personne n’est remboursé automatiquement. ${noticesText('event_close')} Si une caisse est encore ouverte, le partenaire reçoit aussi une alerte par SMS. Si les participants doivent être remboursés, choisissez plutôt « Annuler l’événement ».`,
           success: 'Événement clos.',
           variant: 'secondary',
-        }
-        : {
-          title: 'Terminer l’événement ?',
-          body: `La vente est close. Le contrôle des entrées reste possible jusqu’à la fermeture de la fenêtre de scan. ${noticesText('event_finish')} Si une caisse est encore ouverte, le partenaire reçoit à la place une alerte par SMS, notification et email. Les détenteurs de billets ne sont pas prévenus.`,
-          success: 'Événement terminé.',
-          variant: 'secondary',
-        };
+      };
     default:
       return {
         title: `${action.label} ?`,
@@ -363,7 +357,7 @@ export default function AdminEventSheetPage() {
   const toast = useToast();
   // Lot 9 bis (R51, B31, B34) : valider, suspendre, annuler… demandent events.write. event_actions ne sert déjà ces
   // actions qu'à un admin qui l'a (M08) ; l'écran ne montre pas de bouton qui mènerait à un refus.
-  const { hasPermission } = useAuth();
+  const { hasPermission, hasRole } = useAuth();
   const canWriteEvents = hasPermission('events.write');
 
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -442,7 +436,6 @@ export default function AdminEventSheetPage() {
 
   const runTransition = async (action: SheetAction, reason?: string): Promise<void> => {
     if (!sheet || isSubmitting) return;
-    const from = sheet.actions.status;
     setIsSubmitting(true);
     setActionError(null);
     try {
@@ -459,7 +452,7 @@ export default function AdminEventSheetPage() {
         if (res.status === 409) void load(true);
         return;
       }
-      toast.success(actionCopy(action, from).success);
+      toast.success(actionCopy(action).success);
       setConfirmAction(null);
       setReasonAction(null);
       await load(true);
@@ -524,8 +517,8 @@ export default function AdminEventSheetPage() {
   // Finition 2a (2, E-01) : la fin retenue (même règle que la base), jamais « Non précisée »
   const end = retainedEnd({ start_date: event.start_date, start_time: event.start_time, end_date: event.end_date, end_time: event.end_time });
   const hasPosition = typeof event.latitude === 'number' && typeof event.longitude === 'number';
-  const confirmCopy = confirmAction ? actionCopy(confirmAction, currentStatus) : null;
-  const reasonCopy = reasonAction ? actionCopy(reasonAction, currentStatus) : null;
+  const confirmCopy = confirmAction ? actionCopy(confirmAction) : null;
+  const reasonCopy = reasonAction ? actionCopy(reasonAction) : null;
 
   const categoryColumns: DataColumn<SheetCategory>[] = [
     {
@@ -595,7 +588,7 @@ export default function AdminEventSheetPage() {
             {canWriteEvents && actions.actions.filter((a) => a.to !== 'ANNULE').map((a) => (
               <Button
                 key={a.to}
-                variant={actionCopy(a, currentStatus).variant}
+                variant={actionCopy(a).variant}
                 onClick={() => openAction(a)}
                 disabled={isSubmitting}
               >
@@ -655,6 +648,14 @@ export default function AdminEventSheetPage() {
       )}
 
       {isCancelled && <RefundProgress eventId={event.id} isAdmin />}
+
+      {/* Lot « Droits admin — A » (Q5, C8b) : espèces du guichet ; le SUPERADMIN déclare « rendu » si l'organisatrice est suspendue
+          ou injoignable. Le pilotage, lui, reste en lecture seule pour l'administration. */}
+      {isCancelled && hasPermission('events.read') && <CashRefundsList eventId={event.id} adminView />}
+
+      {/* Lot « Droits admin — A » (C2, décision du 23/12) : partenaire suspendu, il ne peut plus valider l'écart de ses caisses ; le
+          SUPERADMIN seul le fait à sa place, motif et mot de passe exigés (la base revérifie la suspension). */}
+      {organizer?.status === 'SUSPENDU' && hasRole('SUPERADMIN') && <SuspendedPartnerDiscrepancies eventId={event.id} />}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
@@ -744,6 +745,11 @@ export default function AdminEventSheetPage() {
 
           {/* Lot 11c-c : tables de l'événement (types, jauge en places, vendues et remboursées, changements après validation) */}
           <AdminEventTables eventId={event.id} />
+
+          {/* Lot « Droits admin — A » (Q9) : export des participants ; téléphones et e-mails au SUPERADMIN seul, partenaire prévenu */}
+          {hasPermission('events.read') && !['BROUILLON', 'EN_ATTENTE'].includes(currentStatus) && (
+            <ParticipantsExport eventId={event.id} adminView />
+          )}
 
           {/* Finition 2b (D, E-25) : portes et zones réglées par l'organisateur */}
           <Section id="fiche-controle" title="Contrôle à l’entrée">
@@ -908,10 +914,10 @@ export default function AdminEventSheetPage() {
         }}
         title={reasonCopy?.title ?? 'Motif'}
         description={reasonCopy?.body}
-        label={reasonAction?.to === 'SUSPENDU' ? 'Motif de la suspension' : reasonAction?.to === 'TERMINE' ? 'Motif de la clôture' : 'Motif du refus'}
+        label={reasonAction?.to === 'SUSPENDU' ? 'Motif de la suspension' : reasonAction?.to === 'PUBLIE' ? 'Motif de la réactivation' : reasonAction?.to === 'TERMINE' ? 'Motif de la clôture' : 'Motif du refus'}
         hint="Au moins 3 caractères. Ce motif est communiqué à l’organisateur et reste dans l’historique."
         confirmLabel={reasonAction?.label ?? 'Confirmer'}
-        variant="danger"
+        variant={reasonAction?.to === 'PUBLIE' ? 'primary' : 'danger'}
         isLoading={isSubmitting}
         error={actionError ?? undefined}
       />

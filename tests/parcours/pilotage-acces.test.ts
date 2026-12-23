@@ -137,7 +137,7 @@ describe('5.10 Isolation : le partenaire B ne voit rien de l’événement de A'
         assertExportRefused(await participantsExport(null, evA.eventId, { includeContacts: false }), [401], 'sans session, export');
     });
 
-    test('admin : events.read → 200 sur les six onglets et l’export ; sans permission → 403 PERMISSION_MISSING sans donnée ; contacts : partners.read exigé', async () => {
+    test('admin : events.read → 200 sur les six onglets et l’export ; sans permission → 403 PERMISSION_MISSING sans donnée ; contacts : super-administrateur seul', async () => {
         for (const tab of PILOTAGE_TABS) {
             const res = await pilotageGet(admin, evA.eventId, tab);
             assert.equal(res.status, 200, `admin events.read, pilotage/${tab} : ${show(res)}`);
@@ -153,10 +153,14 @@ describe('5.10 Isolation : le partenaire B ne voit rien de l’événement de A'
         const contacts = { includeContacts: true, purpose: 'URGENT_EVENT_INFO' };
         const noContacts = await participantsExport(admin, evA.eventId, contacts);
         assertExportRefused(noContacts, [403], 'admin events.read sans partners.read, export avec contacts');
-        assert.equal(noContacts.json?.code, 'PERMISSION_MISSING', `export avec contacts sans partners.read : ${showExport(noContacts)}`);
-        assert.equal(noContacts.json?.permission, 'partners.read', `permission nommée : ${showExport(noContacts)}`);
-        const withContacts = await participantsExport(adminContacts, evA.eventId, contacts);
-        assert.equal(withContacts.status, 200, `admin events.read + partners.read, export avec contacts : ${showExport(withContacts)}`);
+        // Lot « Droits admin — A » (Q9) : ancien attendu, 200 avec events.read et partners.read (403 PERMISSION_MISSING sans)
+        assert.equal(noContacts.json?.code, 'SUPERADMIN_ONLY', `export avec contacts sans partners.read : ${showExport(noContacts)}`);
+        const stillRefused = await participantsExport(adminContacts, evA.eventId, contacts);
+        assertExportRefused(stillRefused, [403], 'admin events.read et partners.read, export avec contacts');
+        assert.equal(stillRefused.json?.code, 'SUPERADMIN_ONLY', `export avec contacts, partners.read : ${showExport(stillRefused)}`);
+        const chief = await newAdminWith([], { role: 'SUPERADMIN', label: 'pil-acces-super' });
+        const withContacts = await participantsExport(chief, evA.eventId, contacts);
+        assert.equal(withContacts.status, 200, `super-administrateur, export avec contacts : ${showExport(withContacts)}`);
         assert.match(withContacts.contentType, /text\/csv/i, 'fichier CSV servi');
     });
 

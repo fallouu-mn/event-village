@@ -1,10 +1,13 @@
 /**
+ * Lot « Droits admin — A » (C5) : la route n'écrit plus du tout. Le PATCH est retiré ; chaque essai ci-dessous, y compris
+ * l'annulation d'une réservation de salle autrefois permise, prouve un refus (405, aucun gestionnaire) et un état inchangé.
+ *
  * Lot 5, tâche 5.0 — sécurité urgente A1 : PATCH /api/admin/services n'écrit plus, avec le rôle de
  * service, dans la table que le corps de la requête désigne. Contrat : section A1 de la conception
  * du lot 5.
  *  - liste blanche des tables (hall_reservations, table_reservations, orders) et des statuts admis
  *    par table ; `events` est retirée de la route (les statuts passent par la machine à états, D) ;
- *  - toute autre table → 400 INVALID_SERVICE_TABLE (message français), sans aucune écriture ;
+ *  - toute autre table → 405 (message français), sans aucune écriture ;
  *  - un ADMIN qui n'a que la permission `events.write` ne passe pas un paiement à SUCCESS :
  *    paiement, billets et grand livre inchangés.
  *
@@ -72,11 +75,12 @@ async function newEventsWriter(): Promise<Buyer> {
     return admin;
 }
 
+/** Appel tel que Next le sert : sans gestionnaire PATCH exporté, 405. Un gestionnaire remis un jour serait appelé pour de vrai. */
 async function patchServices(user: Buyer, body: Record<string, unknown>): Promise<RouteResult> {
     const mod = await importModule(ROUTE);
     const handler = mod.PATCH as Handler | undefined;
-    assert.equal(typeof handler, 'function', `${ROUTE} : gestionnaire PATCH exporté`);
-    const res = await handler!(jsonRequest('/api/admin/services', 'PATCH', user.accessToken, body));
+    if (typeof handler !== 'function') return { status: 405, body: {} };
+    const res = await handler(jsonRequest('/api/admin/services', 'PATCH', user.accessToken, body));
     const text = await res.text();
     let parsed: Record<string, unknown> = {};
     try {
@@ -91,12 +95,9 @@ function show(res: RouteResult): string {
     return `HTTP ${res.status} ${JSON.stringify(res.body)}`;
 }
 
-/** Refus du contrat : 400 INVALID_SERVICE_TABLE avec un message français, jamais l'erreur brute. */
-function assertInvalidTable(res: RouteResult, label: string): void {
-    assert.equal(res.status, 400, `${label} : 400 attendu, reçu ${show(res)}`);
-    assert.equal(res.body.code, 'INVALID_SERVICE_TABLE', `${label} : code INVALID_SERVICE_TABLE attendu : ${show(res)}`);
-    assert.equal(typeof res.body.error, 'string', `${label} : message d’erreur attendu : ${show(res)}`);
-    assert.doesNotMatch(String(res.body.error), /relation|schema cache|PGRST|violates|column/i, `${label} : message brut de la base renvoyé : ${show(res)}`);
+/** Lot « Droits admin — A » (C5) : la route n'a plus d'écriture (ancien attendu : 400 INVALID_SERVICE_TABLE). */
+function assertNoWrite(res: RouteResult, label: string): void {
+    assert.equal(res.status, 405, `${label} : 405 attendu (aucune écriture par cette route), reçu ${show(res)}`);
 }
 
 async function ledgerOfPayment(paymentId: string): Promise<Array<Record<string, unknown>>> {
@@ -135,8 +136,8 @@ async function restorePayment(paymentId: string, original: PaymentRow): Promise<
 
 // ── A1 ─────────────────────────────────────────────────────────────────────
 
-describe('A1 — PATCH /api/admin/services : liste blanche des tables', () => {
-    test('ADMIN events.write qui passe un paiement à SUCCESS → 400 INVALID_SERVICE_TABLE ; paiement, billets et grand livre inchangés', async () => {
+describe('A1 et C5 — PATCH /api/admin/services : retiré, aucune table n’est écrite', () => {
+    test('ADMIN events.write qui passe un paiement à SUCCESS → 405 ; paiement, billets et grand livre inchangés', async () => {
         const res0 = await checkout(buyer, cart(ev.eventId, [[ev.categories.Standard.id, 1]], buyer));
         assert.equal(res0.status, 200, `checkout de préparation : HTTP ${res0.status} ${JSON.stringify(res0.body)}`);
         assert.ok(res0.payment, 'paiement de préparation créé par le checkout');
@@ -150,7 +151,7 @@ describe('A1 — PATCH /api/admin/services : liste blanche des tables', () => {
             const res = await patchServices(moderator, { table: 'payments', id: original.id, status: 'SUCCESS' });
             const now = await paymentById(original.id);
             assert.equal(now.status, original.status, `paiement passé à ${now.status} par la route de modération (${show(res)})`);
-            assertInvalidTable(res, 'payments');
+            assertNoWrite(res, 'payments');
             assert.deepEqual(await ledgerOfPayment(original.id), [], 'aucune écriture VENTE créée pour ce paiement');
             assert.deepEqual(await ledgerOf(partner.userId, 'ORGANISATEUR'), ledgerBefore, 'grand livre du partenaire inchangé');
             assert.deepEqual(await ticketsOfPayment(original.id), [], 'aucun billet émis');
@@ -159,13 +160,13 @@ describe('A1 — PATCH /api/admin/services : liste blanche des tables', () => {
         }
     });
 
-    test('table users (statut d’un compte) → 400 INVALID_SERVICE_TABLE ; compte inchangé', async () => {
+    test('table users (statut d’un compte) → 405 ; compte inchangé', async () => {
         const victim = await newBuyer('svc-victime');
         assert.equal(await userStatusOf(victim.userId), 'ACTIF', 'précondition : compte ACTIF');
         try {
             const res = await patchServices(moderator, { table: 'users', id: victim.userId, status: 'SUSPENDU' });
             assert.equal(await userStatusOf(victim.userId), 'ACTIF', `compte suspendu par la route de modération (${show(res)})`);
-            assertInvalidTable(res, 'users');
+            assertNoWrite(res, 'users');
         } finally {
             if (await userStatusOf(victim.userId) !== 'ACTIF') {
                 const { error } = await service.from('users').update({ status: 'ACTIF' }).eq('id', victim.userId);
@@ -174,21 +175,21 @@ describe('A1 — PATCH /api/admin/services : liste blanche des tables', () => {
         }
     });
 
-    test('table events : retirée de la route → 400 INVALID_SERVICE_TABLE ; statut inchangé (transitions par la section D)', async () => {
+    test('table events : retirée de la route → 405 ; statut inchangé (transitions par la section D)', async () => {
         const target = await createTimedEvent(partner.partnerId, 'dette-services-evt', [{ name: 'Standard', price: PRICE, total: 5 }], { startsInHours: 72 });
         const before = await eventStatusOf(target.eventId);
         assert.equal(before, 'PUBLIE', 'précondition : événement PUBLIE');
         const res = await patchServices(moderator, { table: 'events', id: target.eventId, status: 'SUSPENDU', reason: 'Suspension par la route générique' });
         assert.equal(await eventStatusOf(target.eventId), before, `statut de l’événement changé par la route générique (${show(res)})`);
-        assertInvalidTable(res, 'events');
+        assertNoWrite(res, 'events');
     });
 
-    test('table inconnue → 400 INVALID_SERVICE_TABLE (jamais un 500 avec l’erreur brute)', async () => {
+    test('table inconnue → 405 (jamais un 500 avec l’erreur brute)', async () => {
         const res = await patchServices(moderator, { table: 'table_inexistante_lot5', id: randomUUID(), status: 'ACTIF' });
-        assertInvalidTable(res, 'table inconnue');
+        assertNoWrite(res, 'table inconnue');
     });
 
-    test('garde-fou : annulation d’une réservation de salle (table de la liste blanche) → 200, statut ANNULEE', async () => {
+    test('annulation d’une réservation de salle (permise avant le lot « Droits admin — A ») → 405, réservation toujours EN_ATTENTE', async () => {
         const { data: hall, error: hallErr } = await service.from('halls').insert({
             partner_id: partner.partnerId, name: `TEST Salle services ${randomUUID().slice(0, 8)}`, capacity: 80,
             price_per_day: 100000, deposit_percentage: 30, city: 'Dakar', is_active: true,
@@ -203,9 +204,9 @@ describe('A1 — PATCH /api/admin/services : liste blanche des tables', () => {
         assert.equal(resa.status, 'EN_ATTENTE', 'précondition : réservation EN_ATTENTE');
 
         const res = await patchServices(moderator, { table: 'hall_reservations', id: resa.id, status: 'ANNULEE', reason: 'Annulation par la modération' });
-        assert.equal(res.status, 200, `annulation d’une réservation de salle : ${show(res)}`);
+        assertNoWrite(res, 'annulation d’une réservation de salle');
         const { data: after, error: afterErr } = await service.from('hall_reservations').select('status').eq('id', resa.id).single();
         assert.equal(afterErr, null, `relecture de la réservation : ${afterErr?.message}`);
-        assert.equal(after.status, 'ANNULEE', 'réservation annulée');
+        assert.equal(after.status, 'EN_ATTENTE', 'réservation inchangée');
     });
 });

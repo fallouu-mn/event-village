@@ -38,7 +38,7 @@ describe('Message de validation : prochaines étapes', () => {
     });
     test('SMS inchangé, un segment', () => {
         const sms = tpl.sms!(tpl.sample, CTX);
-        assert.equal(sms, `Event Village : votre événement ${String(tpl.sample.title)} est validé. Publiez-le depuis votre espace : ${CTX.appUrl}/partner/events`);
+        assert.equal(sms, `Event Village : votre événement ${String(tpl.sample.title)} est validé par Event Village. Publiez-le : ${CTX.appUrl}/partner/events`);
         assert.equal(smsSegments(sms).segments, 1, sms);
     });
 });

@@ -4,7 +4,7 @@
  *  - Profils prêts « Validation », « Support client », « Finance », « Lecture seule » (lib/admin/permission-profiles.ts) ;
  *    chacun contient la lecture de chacun de ses droits d'écriture (dépendances incluses).
  *  - POST /api/admin/permissions ajoute d'office la lecture d'un droit d'écriture (users.write → users.read,
- *    partners.validate et partners.suspend → partners.read, events.write → events.read, notifications.write →
+ *    partners.validate → partners.read, events.write → events.read, notifications.write →
  *    notifications.read) : la base ne garde jamais une écriture sans sa lecture.
  *  - Créer un ADMIN : la réponse dit que le titulaire reçoit par SMS un lien d'activation valable 24 heures et qu'il n'a
  *    aucun droit tant qu'on ne lui en donne pas ; elle rend son identifiant (l'écran enchaîne sur ses droits) ; aucun droit
@@ -49,7 +49,6 @@ after(async () => {
 const DEPENDENCIES: Record<string, string> = {
     'users.write': 'users.read',
     'partners.validate': 'partners.read',
-    'partners.suspend': 'partners.read',
     'events.write': 'events.read',
     'notifications.write': 'notifications.read',
 };
@@ -59,24 +58,25 @@ describe('profils prêts et dépendances', () => {
         const mod = (await importModule('../../lib/admin/permission-profiles')) as {
             PERMISSION_PROFILES: Profiles; withDependencies: (p: string[]) => string[];
         };
-        assert.deepEqual(mod.PERMISSION_PROFILES.map((p) => p.label), ['Validation', 'Support client', 'Finance', 'Lecture seule']);
+        assert.deepEqual(mod.PERMISSION_PROFILES.map((p) => p.label), ['Validation', 'Support client', 'Paiements des clients', 'Lecture seule']);
         for (const p of mod.PERMISSION_PROFILES) {
             for (const perm of p.permissions) {
                 const read = DEPENDENCIES[perm];
                 if (read) assert.ok(p.permissions.includes(read), `profil ${p.label} : ${perm} sans ${read}`);
             }
-            assert.ok(!p.permissions.includes('pricing.manage') && !p.permissions.includes('shifts.read'), `profil ${p.label} : droit retiré`);
+            // Lot « Droits admin — A » (M4) : deux droits de plus retirés de la grille
+            for (const gone of ['pricing.manage', 'shifts.read', 'access.operate', 'partners.suspend']) assert.ok(!p.permissions.includes(gone), `profil ${p.label} : droit retiré (${gone})`);
         }
         assert.deepEqual(mod.withDependencies(['events.write']).sort(), ['events.read', 'events.write']);
-        assert.deepEqual(mod.withDependencies(['partners.suspend', 'notifications.write']).sort(),
-            ['notifications.read', 'notifications.write', 'partners.read', 'partners.suspend']);
+        assert.deepEqual(mod.withDependencies(['partners.validate', 'notifications.write']).sort(),
+            ['notifications.read', 'notifications.write', 'partners.read', 'partners.validate']);
     });
 
     test('POST /api/admin/permissions : la lecture d’un droit d’écriture est ajoutée d’office, un droit retiré est ignoré', async () => {
         const { POST } = (await importModule('../../app/api/admin/permissions/route')) as { POST: Handler };
         const res = await POST(jsonRequest('/api/admin/permissions', 'POST', superadmin.accessToken, {
             adminId: target.userId,
-            permissions: ['users.write', 'partners.validate', 'events.write', 'notifications.write', 'pricing.manage', 'shifts.read'],
+            permissions: ['users.write', 'partners.validate', 'events.write', 'notifications.write', 'pricing.manage', 'shifts.read', 'access.operate', 'partners.suspend'],
         }));
         const body = (await res.json()) as Record<string, unknown>;
         assert.equal(res.status, 200, JSON.stringify(body));

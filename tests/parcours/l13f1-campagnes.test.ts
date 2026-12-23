@@ -601,5 +601,11 @@ describe('I — accès', () => {
         const c = await campaign(id2);
         assert.equal(c.status, 'SUSPENDED');
         assert.equal(c.stop_reason, 'Contenu à vérifier');
+        // Contre-vérification du lot « Droits admin — A » (mineur 4) : l'organisateur apprend qui a suspendu, et pourquoi
+        const { data: told, error: tErr } = await service.from('notification_outbox').select('channel, template_data')
+            .eq('type', 'CAMPAIGN_SUSPENDED_BY_ADMIN').eq('recipient_user_id', p2.userId);
+        assert.equal(tErr, null, tErr?.message);
+        assert.deepEqual((told ?? []).map((l) => l.channel).sort(), ['EMAIL', 'IN_APP', 'PUSH']);
+        assert.ok((told ?? []).every((l) => (l.template_data as Row).reason === 'Contenu à vérifier' && (l.template_data as Row).campaign_id === id2), JSON.stringify(told));
     });
 });
