@@ -26,7 +26,7 @@ const ROWS: RowSpec[] = [
         key: 'toResume',
         icon: <RotateCcw size={20} />,
         title: (n) => `${formatInteger(n)} ${n > 1 ? 'versements à reprendre' : 'versement à reprendre'}`,
-        explain: (a) => <><span className="font-semibold text-foreground-strong tabular-nums">{a}</span> que des clients ou des partenaires attendent depuis plus de 30 minutes.</>,
+        explain: (a) => <><span className="font-semibold text-foreground-strong tabular-nums">{a}</span> que des clients ou des partenaires attendent, ou qui restent à vérifier.</>,
         upToDate: 'Versements à reprendre : aucun',
         action: 'Traiter les versements',
         href: '/admin/finance#versements-a-reprendre',

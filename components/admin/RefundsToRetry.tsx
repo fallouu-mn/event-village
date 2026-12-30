@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Ban, CheckCircle2, CircleCheckBig, RotateCcw } from 'lucide-react';
+import { Ban, CheckCheck, CheckCircle2, CircleCheckBig, PackageCheck, RotateCcw, Undo2 } from 'lucide-react';
 import { Badge, type BadgeVariant } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -34,6 +34,13 @@ import { noticesText } from '@/lib/admin/confirmations';
  *    est interrompu et les saisies sont gardées. Rien ne repart automatiquement après un constat.
  * Lot « Droits admin — A » (Q2, C3) : sur un retrait, les trois décisions sont réservées au super-administrateur (le serveur ne
  * rend plus `can_*` à un administrateur), demandent le mot de passe de la même façon, et le motif est envoyé au partenaire.
+ * Lot P1-bis :
+ *  - M-2 : un versement visé par un avis (seconde transaction, issue contraire) est dans la liste ; « Marquer vérifié » l'en sort
+ *    (can_clear_alert), sans bouger d'argent ; « Renvoyer » dit alors que l'argent est peut-être déjà parti (resend_warning) ;
+ *  - R-1 : « Constater non versé » avertit qu'un envoi a peut-être eu lieu, demande de regarder le journal du serveur et exige de
+ *    retaper « NON PARTI » ;
+ *  - point 10 : un paiement reçu dont l'achat n'est pas confirmé se clôt ici (can_close_review, super-administrateur, mot de
+ *    passe récent) : « Livrer l'achat » ou « Rembourser », note obligatoire (POST /api/admin/payments/<id>/review).
  * Le refus du serveur (texte `error`, en français) est affiché tel quel. Une réponse perdue est dite « résultat
  * inconnu » et la liste est relue avant toute nouvelle décision.
  */
@@ -48,7 +55,10 @@ const PasswordConfirmDialog = dynamic(
 const PASSWORD_CONFIRMATION_REQUIRED = 'PASSWORD_CONFIRMATION_REQUIRED';
 
 type CanResend = 'NOW' | 'AFTER_CHECK' | false;
-type Action = 'resend' | 'mark-paid' | 'not-sent';
+type Action = 'resend' | 'mark-paid' | 'not-sent' | 'clear-alert' | 'deliver' | 'refund';
+
+/** Texte à retaper avant « Constater non versé » (lot P1-bis, R-1). */
+const NOT_SENT_TYPED = 'NON PARTI';
 
 /** Conseil de « Marquer versé » (contrat 5.1, chaîne simple lue telle quelle par tests/parcours/admin-remboursements). */
 const MARK_PAID_CHECK = 'Vérifiez auprès du support SamirPay que ce versement est bien parti, puis indiquez sa référence. Il sera confirmé sans nouvel envoi.';
@@ -68,6 +78,12 @@ interface ResumeItem {
   can_mark_paid: boolean;
   /** Lot 9 ter (A.2.3) : « Constater non versé » permis, décidé par le serveur. */
   can_mark_not_sent: boolean;
+  /** Lot P1-bis : « Marquer vérifié » permis (alerte vérifiable à la main). */
+  can_clear_alert?: boolean;
+  /** Lot P1-bis : l'argent est peut-être déjà parti une fois ; dit dans la boîte de « Renvoyer ». */
+  resend_warning?: string;
+  /** Lot P1-bis : paiement reçu à livrer ou à rembourser (super-administrateur). */
+  can_close_review?: boolean;
   /** Conseil du serveur ; absent quand l'état et le motif suffisent. */
   advice: string | null;
 }
@@ -102,6 +118,7 @@ const STATE_VARIANTS: Record<string, BadgeVariant> = {
   INCERTAIN: 'info',
   EN_ATTENTE: 'warning',
   ENVOYE_NON_CONFIRME: 'info',
+  A_VERIFIER: 'warning',
 };
 
 function isResumeList(body: unknown): body is { items: ResumeItem[]; total: number } {
@@ -135,11 +152,21 @@ function notSentNotice(reply: unknown, item: ResumeItem): Notice {
     : { tone: 'success', title: 'Versement constaté non versé', text: 'Il reste dans la liste : renvoyez-le quand vous le souhaitez.' };
 }
 
-/** Titre du bandeau d'un refus du serveur (403, 404, 409, panne), par décision. */
-const REFUSAL_TITLES: Record<Action, string> = {
-  resend: 'Renvoi refusé',
-  'mark-paid': 'Marquage refusé',
-  'not-sent': 'Constat refusé',
+/** Résultat d'un « Rembourser » accepté (réponse `{ ok, decision, refund_sent }`). */
+function refundNotice(reply: unknown): Notice {
+  return isRecord(reply) && reply.refund_sent === true
+    ? { tone: 'success', title: 'Remboursement envoyé', text: 'L’argent est en route vers le client : le paiement quitte la liste.' }
+    : { tone: 'warning', title: 'Remboursement enregistré', text: 'Il n’est pas encore parti : il part tout seul, ou apparaît dans cette liste s’il est bloqué.' };
+}
+
+/** Titre et bouton de la boîte, titre du bandeau d'un refus du serveur (403, 404, 409, panne), par décision. */
+const ACTION_TEXTS: Record<Action, { title: string; confirm: string; refused: string }> = {
+  resend: { title: 'Renvoyer ce versement ?', confirm: 'Renvoyer', refused: 'Renvoi refusé' },
+  'mark-paid': { title: 'Marquer ce versement versé ?', confirm: 'Marquer versé', refused: 'Marquage refusé' },
+  'not-sent': { title: 'Constater que ce versement n’est pas parti ?', confirm: 'Constater non versé', refused: 'Constat refusé' },
+  'clear-alert': { title: 'Marquer ce versement vérifié ?', confirm: 'Marquer vérifié', refused: 'Vérification refusée' },
+  deliver: { title: 'Livrer cet achat ?', confirm: 'Livrer l’achat', refused: 'Achat non livré' },
+  refund: { title: 'Rembourser ce paiement ?', confirm: 'Rembourser', refused: 'Remboursement refusé' },
 };
 
 export interface RefundsToRetryProps {
@@ -245,16 +272,26 @@ export function RefundsToRetry({ refreshToken = 0 }: RefundsToRetryProps) {
     setRefusal(null);
     let result: Notice | null = null;
     try {
-      const payload = action === 'resend'
-        ? { reason: reason.trim() }
-        : action === 'not-sent'
-          ? { reference: reference.trim(), reason: reason.trim() }
-          : { reason: reason.trim(), reference: reference.trim(), fees: feesValue ?? undefined };
-      const url = action === 'resend'
-        ? `/api/admin/cashouts/${encodeURIComponent(item.id)}/resend`
-        : action === 'not-sent'
-          ? `/api/admin/cashouts/${encodeURIComponent(item.id)}/not-sent`
-          : `/api/admin/cashouts/${encodeURIComponent(item.id)}/mark-paid`;
+      const text = reason.trim();
+      const payloads: Record<Action, Record<string, unknown>> = {
+        resend: { reason: text },
+        'not-sent': { reference: reference.trim(), reason: text },
+        'mark-paid': { reason: text, reference: reference.trim(), fees: feesValue ?? undefined },
+        'clear-alert': { note: text },
+        deliver: { decision: 'DELIVER', note: text },
+        refund: { decision: 'REFUND', note: text },
+      };
+      const payload = payloads[action];
+      const id = encodeURIComponent(item.id);
+      const urls: Record<Action, string> = {
+        resend: `/api/admin/cashouts/${id}/resend`,
+        'mark-paid': `/api/admin/cashouts/${id}/mark-paid`,
+        'not-sent': `/api/admin/cashouts/${id}/not-sent`,
+        'clear-alert': `/api/admin/cashouts/${id}/clear-alert`,
+        deliver: `/api/admin/payments/${id}/review`,
+        refund: `/api/admin/payments/${id}/review`,
+      };
+      const url = urls[action];
       const send = () => fetch(url, {
         method: 'POST',
         cache: 'no-store',
@@ -272,11 +309,15 @@ export function RefundsToRetry({ refreshToken = 0 }: RefundsToRetryProps) {
         body = await readJsonBody(res, `versement ${item.id} / ${action} (après le mot de passe)`);
       }
       if (res.ok) {
-        result = action === 'resend'
-          ? resendNotice(body)
-          : action === 'not-sent'
-            ? notSentNotice(body, item)
-            : { tone: 'success', title: 'Versement marqué versé', text: 'Le versement est confirmé avec la référence indiquée : il quitte la liste.' };
+        const notices: Record<Action, () => Notice> = {
+          resend: () => resendNotice(body),
+          'not-sent': () => notSentNotice(body, item),
+          'mark-paid': () => ({ tone: 'success', title: 'Versement marqué versé', text: 'Le versement est confirmé avec la référence indiquée : il quitte la liste.' }),
+          'clear-alert': () => ({ tone: 'success', title: 'Versement vérifié', text: 'Votre note est gardée au journal : l’alerte est close.' }),
+          deliver: () => ({ tone: 'success', title: 'Achat livré', text: 'Le client reçoit son achat et la confirmation : le paiement quitte la liste.' }),
+          refund: () => refundNotice(body),
+        };
+        result = notices[action]();
       } else {
         const message = isRecord(body) && typeof body.error === 'string' && body.error.trim() !== ''
           ? body.error
@@ -285,7 +326,7 @@ export function RefundsToRetry({ refreshToken = 0 }: RefundsToRetryProps) {
           setRefusal({ title: 'Décision refusée', text: message });
           return;
         }
-        result = { tone: 'danger', title: REFUSAL_TITLES[action], text: message };
+        result = { tone: 'danger', title: ACTION_TEXTS[action].refused, text: message };
       }
     } catch (err) {
       console.error(`[versements à reprendre] décision ${action} sur ${item.id} sans réponse lisible :`, err);
@@ -342,6 +383,43 @@ export function RefundsToRetry({ refreshToken = 0 }: RefundsToRetryProps) {
             Constater non versé
           </Button>
         )}
+        {item.can_clear_alert && (
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={<CheckCheck size={16} aria-hidden="true" />}
+            disabled={isRefreshing}
+            aria-label={`Marquer vérifié le versement de ${formatFcfa(item.amount)}`}
+            onClick={() => openDecision(item, 'clear-alert')}
+            className="w-full sm:w-auto"
+          >
+            Marquer vérifié
+          </Button>
+        )}
+        {item.can_close_review && (
+          <>
+            <Button
+              variant="secondary"
+              leftIcon={<PackageCheck size={16} aria-hidden="true" />}
+              disabled={isRefreshing}
+              aria-label={`Livrer l’achat payé ${formatFcfa(item.amount)}`}
+              onClick={() => openDecision(item, 'deliver')}
+              className="min-h-12 w-full sm:w-auto"
+            >
+              Livrer l’achat
+            </Button>
+            <Button
+              variant="ghost"
+              leftIcon={<Undo2 size={16} aria-hidden="true" />}
+              disabled={isRefreshing}
+              aria-label={`Rembourser le paiement de ${formatFcfa(item.amount)}`}
+              onClick={() => openDecision(item, 'refund')}
+              className="min-h-12 w-full sm:w-auto"
+            >
+              Rembourser
+            </Button>
+          </>
+        )}
       </div>
     </div>
   );
@@ -396,13 +474,24 @@ export function RefundsToRetry({ refreshToken = 0 }: RefundsToRetryProps) {
   const target = decision?.item ?? null;
   const isMarkPaid = decision?.action === 'mark-paid';
   const isNotSent = decision?.action === 'not-sent';
+  const isReview = decision?.action === 'deliver' || decision?.action === 'refund';
+  const isNote = isReview || decision?.action === 'clear-alert';
+  const texts = ACTION_TEXTS[decision?.action ?? 'resend'];
   const dialogMessage = !decision
     ? undefined
+    : decision.action === 'clear-alert'
+      ? 'À faire après avoir vérifié ce versement dans le tableau de bord SamirPay. Aucun argent ne bouge : l’alerte est close et votre note est gardée.'
+    : decision.action === 'deliver'
+      ? 'Le client reçoit son achat comme si le paiement venait d’être confirmé, et il est prévenu. SamirPay est relu d’abord. Si l’achat n’est plus possible (événement annulé, plus de place), rien ne change et l’écran vous dit pourquoi.'
+    : decision.action === 'refund'
+      ? `Le client récupère ce qu’il a payé et qui n’est pas déjà remboursé (${formatFcfa(decision.item.amount)} au plus), sur le compte Mobile Money du paiement. L’achat n’est pas livré. SamirPay est relu d’abord ; ensuite, cette décision ne s’annule pas.`
     : isNotSent
       ? 'À faire seulement si le support SamirPay confirme que ce versement n’est jamais parti. Il passera « Non versé » : un remboursement pourra ensuite être renvoyé, par un nouvel envoi ; un retrait sera annulé et son montant rendu au bénéficiaire. Rien ne repart automatiquement.'
       : isMarkPaid
       // Finition 3b (E-32) : le passage à « versé » met tout de suite en file l'avis « versé » au bénéficiaire (SMS compris)
       ? `Un SMS part tout de suite à ${decision.item.beneficiary ?? 'son bénéficiaire'} : ne le faites qu’après avoir vérifié le versement. ${MARK_PAID_CHECK} ${decision.item.kind === 'WITHDRAWAL' ? noticesText('cashout_mark_paid_withdrawal') : noticesText('cashout_mark_paid_refund')}`
+      : decision.item.resend_warning
+        ? 'Le versement repart vers ce bénéficiaire dès votre confirmation, sauf si SamirPay dit que le premier envoi est encore en cours ou réussi.'
       : decision.item.can_resend === 'AFTER_CHECK'
         ? 'Le statut SamirPay est relu d’abord : le versement ne repart que s’il a échoué.'
         : 'Le versement repart vers ce bénéficiaire dès votre confirmation.';
@@ -412,7 +501,7 @@ export function RefundsToRetry({ refreshToken = 0 }: RefundsToRetryProps) {
       <div className="flex flex-col gap-1">
         <h2 id={headingId} ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-foreground-strong focus:outline-none">Versements à reprendre</h2>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Remboursements et retraits refusés, bloqués, à l’issue incertaine ou en attente depuis plus de 30 minutes, du plus ancien au plus récent.
+          Remboursements et retraits refusés, bloqués, à l’issue incertaine ou en attente depuis plus de 30 minutes, du plus ancien au plus récent, puis les versements et les paiements à vérifier.
         </p>
       </div>
 
@@ -458,9 +547,11 @@ export function RefundsToRetry({ refreshToken = 0 }: RefundsToRetryProps) {
         isOpen={decision !== null}
         onClose={closeDecision}
         onConfirm={() => void decide()}
-        title={isNotSent ? 'Constater que ce versement n’est pas parti ?' : isMarkPaid ? 'Marquer ce versement versé ?' : 'Renvoyer ce versement ?'}
+        title={texts.title}
         message={dialogMessage}
-        confirmLabel={isNotSent ? 'Constater non versé' : isMarkPaid ? 'Marquer versé' : 'Renvoyer'}
+        confirmLabel={texts.confirm}
+        requireText={isNotSent ? NOT_SENT_TYPED : undefined}
+        requireTextLabel={isNotSent ? `Pour confirmer, écrivez « ${NOT_SENT_TYPED} »` : undefined}
         variant="warning"
         maxWidth="md"
         isLoading={isSending}
@@ -471,13 +562,21 @@ export function RefundsToRetry({ refreshToken = 0 }: RefundsToRetryProps) {
             <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-2 text-sm">
               <dt className="text-muted-foreground">Montant</dt>
               <dd className="font-semibold tabular-nums text-foreground-strong">{formatFcfa(target.amount)}</dd>
-              <dt className="text-muted-foreground">Versement</dt>
+              <dt className="text-muted-foreground">{isReview ? 'Paiement' : 'Versement'}</dt>
               <dd className="min-w-0 break-words text-foreground-strong">{target.kind_label}{target.event_title ? ` · ${target.event_title}` : ''}</dd>
-              <dt className="text-muted-foreground">Bénéficiaire</dt>
+              <dt className="text-muted-foreground">{isReview ? 'Client' : 'Bénéficiaire'}</dt>
               <dd className="min-w-0 break-words tabular-nums text-foreground-strong">{beneficiaryOf(target)}</dd>
               <dt className="text-muted-foreground">État</dt>
               <dd className="min-w-0 break-words text-foreground-strong">{target.block_label ? `${target.state_label} : ${target.block_label}` : target.state_label}</dd>
             </dl>
+            {isNotSent && (
+              <StatusBanner tone="danger" title="Un envoi a peut-être eu lieu">
+                L’application a demandé ce versement à SamirPay et n’a pas reçu de réponse claire. Avant de continuer, faites chercher ce versement dans le journal du serveur : si un identifiant de transaction y figure, l’argent est parti. Le constater « non versé » ferait payer deux fois.
+              </StatusBanner>
+            )}
+            {decision?.action === 'resend' && target.resend_warning && (
+              <StatusBanner tone="danger" title="Risque de payer deux fois">{target.resend_warning}</StatusBanner>
+            )}
             {isNotSent && (
               <TextInput
                 id={`${fieldId}-support`}
@@ -494,7 +593,7 @@ export function RefundsToRetry({ refreshToken = 0 }: RefundsToRetryProps) {
             )}
             <Textarea
               id={`${fieldId}-raison`}
-              label={isNotSent ? 'Motif' : 'Justification'}
+              label={isNote ? 'Note' : isNotSent ? 'Motif' : 'Justification'}
               required
               rows={3}
               maxLength={REASON_MAX}
@@ -502,7 +601,9 @@ export function RefundsToRetry({ refreshToken = 0 }: RefundsToRetryProps) {
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               disabled={isSending}
-              hint={target.kind === 'WITHDRAWAL'
+              hint={isNote
+                ? `${REASON_MIN} caractères au moins : ce que vous avez vérifié. Gardée au journal des décisions.`
+                : target.kind === 'WITHDRAWAL'
                 ? `${REASON_MIN} caractères au moins. Envoyé au partenaire, au nom de l’administration, et gardé au journal des décisions.`
                 : isNotSent ? `${REASON_MIN} caractères au moins, gardé au journal des décisions.` : `${REASON_MIN} caractères au moins, gardée au journal des décisions.`}
               data-autofocus="true"

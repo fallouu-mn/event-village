@@ -45,7 +45,7 @@ type CardKey = Exclude<TodoLineKey, 'to_resume' | 'debts'>;
  * sous le titre composé par todoMoneyLine ; le bouton mène au bloc « Argent qui attend », qui garde le détail.
  */
 const MONEY_PARTS: Record<'to_resume' | 'debts', { explain: (a: number | null) => React.ReactNode }> = {
-    to_resume: { explain: (a) => <>{amount(a)} attendus par des clients ou des partenaires depuis plus de 30 minutes.</> },
+    to_resume: { explain: (a) => <>{amount(a)} que des clients ou des partenaires attendent, ou qui restent à vérifier.</> },
     debts: { explain: (a) => <>{amount(a)} que des partenaires ou des parrains doivent encore à Event Village.</> },
 };
 
