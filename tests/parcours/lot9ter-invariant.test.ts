@@ -531,6 +531,29 @@ describe('Lot 9 ter Invariants (x3) et (x4) : versements « non versé »', () =
         assertClean(rows, ids.ok, '(x3) témoin constat SUPERADMIN de même created_at', 'x3');
     });
 
+    test('x3, lot P1-bis (M-3) : sans constat, permis seulement si SamirPay dit « échoué » pour la transaction déjà connue', async () => {
+        const ids = { noId: '', noAnswer: '', otherId: '', ok: '' };
+        const rows = await inScene('x3 relu', ['audit_logs'], async (db) => {
+            const failed = async (before: string | null, after: string | null, provider: string | null): Promise<string> => {
+                const id = invented();
+                await insertAudit(db, {
+                    action: 'UPDATE', objectType: 'cashouts', objectId: id,
+                    oldValue: { status: 'INCERTAIN', samirpay_transaction_id: before }, newValue: { status: 'ECHOUE', samirpay_transaction_id: after, provider_status: provider },
+                });
+                return id;
+            };
+            ids.noId = await failed(null, null, 'FAILED');
+            ids.noAnswer = await failed('t-1', 't-1', 'TIMEOUT');
+            ids.otherId = await failed('t-1', 't-2', 'FAILED');
+            ids.ok = await failed('t-1', 't-1', 'FAILED');
+            return lot9terViolations(db);
+        });
+        assertDetected(rows, 'x3', ids.noId, X3, '(x3) aucun identifiant connu');
+        assertDetected(rows, 'x3', ids.noAnswer, X3, '(x3) SamirPay n\'a pas dit « échoué »');
+        assertDetected(rows, 'x3', ids.otherId, X3, '(x3) réponse sur une autre transaction');
+        assertClean(rows, ids.ok, '(x3) témoin : refus lu chez SamirPay', 'x3');
+    });
+
     test('x4 : remise à envoyer d\'un constaté sans CASHOUT_RESENT, ou avec un CASHOUT_RESENT à une autre heure ; témoins : renvoi humain de même created_at, versement sans constat', async () => {
         const ids = { none: '', otherTime: '', ok: '', notConstated: '' };
         const rows = await inScene('x4', ['audit_logs', 'cashouts'], async (db, s) => {

@@ -137,12 +137,17 @@ Aucun `EXECUTE`, aucun `ALTER FUNCTION`, aucune règle RLS changée. Écritures 
 | `lp1-a-verifier` (nettoyage) | la marque « à vérifier » est retirée avant de libérer | la base refuse désormais de libérer (M-5) |
 | `migration-lp1-rejouable` | les migrations de ce lot sont rejouées après celles de P1 | elles redéfinissent trois de ses fonctions |
 | `notif-modeles`, `notif-outbox`, `f5-liens-avis` | deux types d'avis et leurs états ajoutés | avis nouveaux |
+| `lot9ter-invariants.ts` (règle x3) et son essai | un versement `INCERTAIN` devient `ECHOUE` sans constat humain **seulement** si SamirPay dit « échoué » ou « annulé » pour la transaction déjà connue | conséquence directe de M-3 ; trois cas fautifs ajoutés à l'essai |
 | `design1b-mots` | nom du fichier qui définit `payment_release` | fonction redéfinie ici |
 | `docs/recette-billetterie.md` (A29) | ligne citée : 653 devient 692 | le test cité s'est déplacé |
 
 ## 6. Exécutions
 
-**Runs complets : 0/4.**
+**Runs complets : 0/4.** Un run rapide.
+
+| Run | Type | Commit | Résultat |
+|---|---|---|---|
+| 1296 | rapide, 202 suites | `665bc8e570` | rouge : 12 suites. Les suites du lot sont vertes du premier coup. 4 rouges : la règle x3 ne connaissait pas M-3, corrigée. 8 rouges : `notification_outbox_claim` a dépassé 8 s pendant deux minutes, sur la base unique du run rapide où la file des avis était devenue énorme |
 
 Rien n'a été lancé en local contre une base : Docker n'y tourne pas. Aucun appel au vrai SamirPay.
 
