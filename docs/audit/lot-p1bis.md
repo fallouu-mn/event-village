@@ -182,7 +182,7 @@ Aucun `EXECUTE`, aucun `ALTER FUNCTION`, aucune règle RLS changée. Écritures 
 
 ## 6. Exécutions
 
-**Runs complets : 2/4** avant la contre-vérification, un run rapide.
+**Runs complets : 3/4** (deux avant la contre-vérification, un après les corrections), trois runs rapides.
 
 | Run | Type | Commit | Résultat |
 |---|---|---|---|
@@ -191,18 +191,19 @@ Aucun `EXECUTE`, aucun `ALTER FUNCTION`, aucune règle RLS changée. Écritures 
 | 1298 | **complet** | `b1d55b26e9` | **vert** |
 | 1299 | rapide, 74 suites, après les corrections | `412ffd71a1` | rouge, deux causes. Un vrai défaut : à 320 px, « Issue contraire chez SamirPay » sortait de l'écran ; corrigé, la rangée passe à la ligne. Et `admin-remboursements` (3 tests) : je l'avais placée après les suites `lp1*`, qui laissent des alertes ouvertes sur la base unique du run rapide ; verte sur une base fraîche |
 | 1300 | rapide, 9 suites et tous les écrans | `4f20eeb90c` | vert : 399 essais d'écran, les deux causes du run 1299 levées |
+| 1301 | **complet**, version corrigée | `3eed7da4c7` | **vert** |
 
-Sortie du run 1298 :
+Sortie du run 1301 :
 
 ```
 job_status=success   build=success   js_budget=success   e2e=success
 responsive=success   perf_mobile=success   controle_lots=ok
-TOTAL : 774 suite(s) — 774 réussie(s), 0 en échec, 0 expirée(s)
+TOTAL : 775 suite(s) — 775 réussie(s), 0 en échec, 0 expirée(s)
 [JS-BUDGET] toutes les routes budgétées sont dans leur budget.
 VERDICT : OK — tous les seuils sont tenus
 ```
 
-`main` était à `f2507ab25d` (vidéo comprise, fusionnée dans la branche). Seul ce rapport a changé après le run 1298. Les captures du run
+`main` était à `f2507ab25d` (vidéo comprise, fusionnée dans la branche). Seul ce rapport a changé après le run 1301. Les captures du run
 1297 ont montré qu'à 320 px l'avertissement de « Constater non versé » pouvait défiler hors de vue à l'ouverture : corrigé, et vérifié par l'e2e.
 
 Pour les corrections, les suites ont d'abord tourné en local sur un Postgres 17 jetable (les vraies migrations, le vrai code, faux SamirPay).
