@@ -10,12 +10,15 @@
  *    confirmation propre à chaque cible, transactionnelle et idempotente.
  *  - FAILED / CANCELLED chez SamirPay : payment_release (réservations rendues) ; PENDING trop
  *    ancien, ou identifiant inconnu de SamirPay (NOT_FOUND) au-delà de la même durée : expiration.
+ *  - Lot P1 (D3) : payé chez SamirPay mais refusé par la fonction de confirmation : paiement « à vérifier » et avis aux
+ *    administrateurs (payment_review_mark). Il n'est ensuite ni confirmé, ni expiré, ni annulé automatiquement.
  */
 import { getServerEnv } from '@/lib/env';
 import { samirPayClient } from '@/lib/samirpay/client';
 import { isSamirPayError } from '@/lib/samirpay/types';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { CashoutService } from './cashout.service';
+import { isUnderReview, markForReview } from './payment-watch';
 import { rpcWithRetry } from './rpc';
 import { invalidatePublicEvent } from '@/lib/events/public-cache.server';
 import { stockCrossedZero, stockSnapshot } from '@/lib/events/stock-watch.server';
@@ -53,6 +56,14 @@ export type ReconcileOutcome =
     | 'CONFIRMED' | 'ALREADY_CONFIRMED' | 'REFUND_REQUIRED' | 'REFUND_IN_PROGRESS' | 'FAILED' | 'CANCELLED' | 'EXPIRED'
     | 'STILL_PENDING' | 'NO_PROVIDER_ID' | 'PROVIDER_NOT_FOUND' | 'PROVIDER_UNAVAILABLE' | 'NOT_CONFIRMABLE';
 
+/** Lot P1 (D1) : limites posées par la tâche payments-reconcile ; absentes ailleurs. */
+export interface ReconcileOptions {
+    /** Délai d'une lecture chez SamirPay. */
+    readTimeoutMs?: number;
+    /** Reste-t-il le temps d'envoyer un remboursement ? Sinon il reste à envoyer, repris par la tâche (resumeUnsent). */
+    maySend?: () => boolean;
+}
+
 export async function loadPayment(id: string): Promise<PaymentRecord | null> {
     const { data, error } = await getServiceRoleClient().from('payments').select('*').eq('id', id).maybeSingle();
     if (error) throw new Error(`Lecture du paiement ${id} impossible : ${error.message}`);
@@ -67,6 +78,7 @@ export async function loadPayment(id: string): Promise<PaymentRecord | null> {
 export async function confirmTicketPayment(
     paymentId: string, source: ConfirmSource,
     rpc: 'payment_confirm' | 'hall_payment_confirm' | 'table_payment_confirm' | 'order_payment_confirm' | 'subscription_payment_confirm' | 'promotion_payment_confirm' = 'payment_confirm',
+    options: ReconcileOptions = {},
 ): Promise<{ result: string; cashout_id?: string; ticket_ids?: string[] }> {
     // Contre-vérification T4 : places restantes de l'événement lues avant la confirmation d'un billet (une confirmation
     // tardive, réservation déjà rendue, peut épuiser une catégorie)
@@ -80,8 +92,12 @@ export async function confirmTicketPayment(
     }
     if (data.result === 'REFUND_REQUIRED' && data.cashout_id) {
         console.warn(`[confirmation] paiement ${paymentId} encaissé mais non honorable (${data.reason}) : remboursement`);
+        if (options.maySend && !options.maySend()) {
+            console.warn(`[confirmation] remboursement ${data.cashout_id} non envoyé dans ce passage (temps écoulé) : repris par la tâche payments-reconcile`);
+            return data;
+        }
         try {
-            await CashoutService.send(data.cashout_id);
+            await CashoutService.send(data.cashout_id, { readTimeoutMs: options.readTimeoutMs });
         } catch (err) {
             console.error(`[confirmation] envoi du remboursement ${data.cashout_id} en échec :`, err instanceof Error ? err.message : String(err));
         }
@@ -123,16 +139,25 @@ export async function releasePayment(payment: PaymentRecord, status: 'FAILED' | 
     return Boolean(data?.changed);
 }
 
+/** Lot P1 (D3) : argent encaissé, achat refusé par la base. Un paiement réglé entre-temps par un autre chemin garde son issue. */
+async function putUnderReview(paymentId: string, reason: string, source: ConfirmSource): Promise<ReconcileOutcome> {
+    const { underReview, status } = await markForReview(paymentId, reason, source);
+    if (underReview) return 'NOT_CONFIRMABLE';
+    return status === 'SUCCESS' ? 'ALREADY_CONFIRMED' : 'REFUND_IN_PROGRESS';
+}
+
 /**
  * Interroge SamirPay avec l'identifiant enregistré et applique le résultat (commun au webhook,
  * à la route de statut et au cron).
  */
-export async function reconcilePayment(payment: PaymentRecord, source: ConfirmSource): Promise<ReconcileOutcome> {
+export async function reconcilePayment(payment: PaymentRecord, source: ConfirmSource, options: ReconcileOptions = {}): Promise<ReconcileOutcome> {
     if (!payment.external_transaction_id) return 'NO_PROVIDER_ID';
+    // Lot P1 (D3) : un paiement « à vérifier » attend une décision humaine, quel que soit le chemin (webhook, écran, tâche)
+    if (await isUnderReview(payment.id)) return 'NOT_CONFIRMABLE';
     const supabase = getServiceRoleClient();
     let providerStatus: string;
     try {
-        providerStatus = (await samirPayClient.checkTransactionStatus(payment.external_transaction_id)).status;
+        providerStatus = (await samirPayClient.checkTransactionStatus(payment.external_transaction_id, { timeoutMs: options.readTimeoutMs })).status;
     } catch (err) {
         if (isSamirPayError(err) && err.kind === 'NOT_FOUND') {
             providerStatus = 'NOT_FOUND';
@@ -169,12 +194,12 @@ export async function reconcilePayment(payment: PaymentRecord, source: ConfirmSo
             : payment.payment_target === 'PROMOTION' ? 'promotion_payment_confirm' : null;
         if (!rpc) {
             console.error(`[réconciliation] paiement ${payment.id} payé chez SamirPay, cible inconnue (${payment.payment_target})`);
-            return 'NOT_CONFIRMABLE';
+            return putUnderReview(payment.id, 'UNKNOWN_TARGET', source);
         }
-        const r = await confirmTicketPayment(payment.id, source, rpc);
+        const r = await confirmTicketPayment(payment.id, source, rpc, options);
         if (r.result === 'CONFIRMED' || r.result === 'ALREADY_CONFIRMED' || r.result === 'REFUND_REQUIRED' || r.result === 'REFUND_IN_PROGRESS') return r.result;
         console.error(`[réconciliation] paiement ${payment.id} payé chez SamirPay mais non confirmable (${r.result})`);
-        return 'NOT_CONFIRMABLE';
+        return putUnderReview(payment.id, r.result, source);
     }
     if (providerStatus === 'FAILED' || providerStatus === 'CANCELLED') {
         // Lot 9 bis (H1, B102) : un FAILED peut être l'expiration d'un paiement qui redevient un succès (v1.2) ; il
