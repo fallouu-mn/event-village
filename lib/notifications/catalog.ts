@@ -2912,6 +2912,28 @@ const CATALOG = {
         inApp: (d) => ({ title: 'Remboursement en retard', content: `Un remboursement de ${money(d, 'amount')} décidé le ${formatDateTime(iso(d, 'decided_at'))} n'est toujours pas versé. Le client doit le recevoir au plus tard 15 jours après la décision : versez-le avant.` }),
         sample: { refund_id: SAMPLE_ID.cashout, payment_id: SAMPLE_ID.payment, amount: 10_200, decided_at: '2026-11-19T10:00:00.000Z', days: 10 },
     }),
+    // Lot P1 (D3) : argent encaissé, achat refusé par la confirmation : rien n'est livré, une personne décide
+    ADMIN_PAYMENT_TO_REVIEW: define('ADMIN_PAYMENT_TO_REVIEW', {
+        label: 'Paiement reçu, achat à vérifier', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'refunds.manage', inAppType: 'CASHOUT_ALERT', night: 'DEFER',
+        link: () => '/admin/finance#versements-a-reprendre',
+        inApp: (d) => ({ title: 'Paiement à vérifier', content: `Un client a payé ${money(d, 'amount')}, mais son achat n'a pas pu être confirmé. Rien n'a été livré : vérifiez le paiement et contactez le client.` }),
+        sample: { payment_id: SAMPLE_ID.payment, amount: 15_150, target: 'TICKET' },
+    }),
+    // Lot P1 (D1) : un seul avis par passage, même si une panne du prestataire touche beaucoup de paiements
+    ADMIN_PAYMENTS_STUCK: define('ADMIN_PAYMENTS_STUCK', {
+        label: 'Paiements non vérifiés après 3 essais', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'refunds.manage', inAppType: 'CASHOUT_ALERT', night: 'DEFER',
+        link: () => '/admin/finance#versements-a-reprendre',
+        inApp: (d) => {
+            const count = num(d, 'count');
+            return {
+                title: 'Paiements non vérifiés',
+                content: count > 1
+                    ? `${formatInteger(count)} paiements n'ont pas pu être vérifiés après 3 essais. Des clients ont peut-être payé sans recevoir leur achat : regardez-les.`
+                    : `Un paiement de ${money(d, 'amount')} n'a pas pu être vérifié après 3 essais. Le client a peut-être payé sans recevoir son achat : regardez-le.`,
+            };
+        },
+        sample: { payment_id: SAMPLE_ID.payment, count: 1, amount: 15_150 },
+    }),
     // Lot « Légal A » (G28) : fiche signalée, aux administrateurs qui modèrent cette sorte de fiche
     ADMIN_CONTENT_REPORTED: define('ADMIN_CONTENT_REPORTED', {
         label: 'Contenu signalé', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'events.write', inAppType: 'ADMIN_REVIEW', night: 'DEFER',

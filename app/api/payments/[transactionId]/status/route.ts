@@ -4,6 +4,7 @@ import { getServerEnv } from '@/lib/env';
 import { holdMinutesOf, paymentDeadlineOf } from '@/lib/payments/checkout.service';
 import { loadPayment, reconcilePayment, type PaymentRecord } from '@/lib/payments/confirmation.service';
 import { maskPhone } from '@/lib/payments/payer-phone';
+import { isUnderReview, REVIEWABLE_STATUSES } from '@/lib/payments/payment-watch';
 import { isDeliverableEmail, isEmailEnabled } from '@/lib/notifications/channels';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 
@@ -144,6 +145,7 @@ async function receiptChannels(payment: PaymentRecord, accountEmail: string | un
  * Event Village s’en occupe. »).
  * Lot 9 bis (H2, B103) : holdMinutes (durée de garde appliquée au paiement) et paymentDeadline (création + 60 minutes,
  * validité SamirPay : la page suit le paiement jusque-là).
+ * Lot P1 (D3) : under_review (argent encaissé, achat à vérifier par l'équipe) ; le statut du paiement, lui, ne change pas.
  */
 export async function GET(req: NextRequest, context: { params: Promise<{ transactionId: string }> }) {
     const { transactionId: id } = await context.params;
@@ -174,6 +176,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ transac
             tableOf(payment),
         ]);
         const ticketIds = (tickets ?? []).map((t) => t.id);
+        const underReview = REVIEWABLE_STATUSES.includes(payment.status) && await isUnderReview(payment.id);
         const view = payment as unknown as Record<string, unknown>;
         return NextResponse.json({
             payment_id: payment.id,
@@ -184,6 +187,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ transac
             service_fee: view.facial_amount === null || view.facial_amount === undefined ? null : Number(view.service_fee ?? 0),
             refunded_amount: Number(view.refunded_amount ?? 0),
             refundDelayed,
+            under_review: underReview,
             currency: payment.currency ?? 'XOF',
             operator: view.operator ?? null,
             expires_at: view.held_expires_at ?? null,

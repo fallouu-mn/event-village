@@ -6,6 +6,7 @@ import { UNCONFIRMED_PAYMENT_WINDOW_HOURS } from '@/lib/finance/admin-summary';
 import { isSimulationRun } from '@/lib/integrations/simulation';
 import { cashoutBlockLabel } from '@/lib/payments/cashout.service';
 import { maskPhone } from '@/lib/payments/payer-phone';
+import { REVIEWABLE_STATUSES } from '@/lib/payments/payment-watch';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -190,6 +191,40 @@ function advice(line: ResumeLine, row: CashoutLine): string {
 }
 
 /**
+ * Lot P1 — paiements où mènent les avis ADMIN_PAYMENT_TO_REVIEW (D3 : encaissé, achat non confirmable) et ADMIN_PAYMENTS_STUCK
+ * (D1 : 3 échecs de vérification de suite), tant qu'ils ne sont ni confirmés ni remboursés. Aucune décision n'est proposée ici.
+ */
+async function paymentsToCheck() {
+    const rows = rowsOf<{ payment_id: string; review_at: string | null; last_failure_at: string | null; payments: { amount: number | string; external_order_id: string | null; payer_phone: string | null } }>(
+        'paiements à vérifier',
+        await getServiceRoleClient().from('payment_watch')
+            .select('payment_id, review_at, last_failure_at, payments!inner(amount, external_order_id, payer_phone, status)')
+            .or('review_at.not.is.null,failures.gte.3').in('payments.status', [...REVIEWABLE_STATUSES])
+            .order('created_at', { ascending: true }).limit(MAX_ITEMS));
+    return rows.map((r) => {
+        const reference = r.payments.external_order_id ?? r.payment_id;
+        return {
+            id: r.payment_id,
+            kind: r.review_at ? 'PAYMENT_TO_REVIEW' : 'PAYMENT_STUCK',
+            kind_label: r.review_at ? 'Paiement reçu, achat non livré' : 'Paiement non vérifié',
+            state: 'A_VERIFIER',
+            state_label: r.review_at ? 'À vérifier' : '3 essais ou plus en échec',
+            since: r.review_at ?? r.last_failure_at,
+            amount: Number(r.payments.amount),
+            beneficiary: r.payments.payer_phone ? maskPhone(r.payments.payer_phone) : null,
+            event_title: null,
+            block_label: null,
+            can_resend: false,
+            can_mark_paid: false,
+            can_mark_not_sent: false,
+            advice: r.review_at
+                ? `Le client a payé (référence ${reference}), mais son achat n’a pas pu être confirmé. Rien n’a été livré et rien ne partira tout seul : contactez le client, et faites vérifier l’achat avant tout remboursement.`
+                : `La vérification du paiement ${reference} échoue à chaque essai. Regardez son état dans le tableau de bord SamirPay ; les essais continuent, au plus toutes les 30 minutes.`,
+        };
+    });
+}
+
+/**
  * GET /api/admin/refunds?state=to_retry — « Versements à reprendre » (lot 9 bis, B1, X1, contrat 4.1), permission
  * refunds.manage. Lit public.cashouts_to_resume() (tous types, retraits compris) filtrée par le mode du serveur, du plus
  * ancien au plus récent, 100 lignes au plus ; `total` compte toutes les lignes. Le numéro est masqué, last_error et les
@@ -281,8 +316,10 @@ export async function GET(request: NextRequest) {
                 + 'Cherchez cette référence dans le tableau de bord SamirPay. S’il a été débité, remboursez-le depuis le tableau de bord SamirPay et notez la référence du remboursement ; sinon, rien à faire.',
         }));
 
-        await logAdminList(auth.user, 'CASHOUTS_TO_RESUME', { results: listed.count + unconfirmedItems.length });
-        return NextResponse.json({ items: [...items, ...unconfirmedItems], total: listed.count + unconfirmedItems.length });
+        const watchedItems = await paymentsToCheck();
+        const extra = [...watchedItems, ...unconfirmedItems];
+        await logAdminList(auth.user, 'CASHOUTS_TO_RESUME', { results: listed.count + extra.length });
+        return NextResponse.json({ items: [...items, ...extra], total: listed.count + extra.length });
     } catch (err) {
         return apiFailure('GET /api/admin/refunds', err, { message: 'Liste des versements à reprendre momentanément indisponible.', code: 'REFUNDS_UNAVAILABLE' });
     }
