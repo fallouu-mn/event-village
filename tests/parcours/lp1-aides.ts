@@ -34,6 +34,34 @@ export async function withRpcFailure<T>(rpc: string, matches: (args: Row) => boo
     }
 }
 
+/**
+ * Le temps de `run`, les écritures directes sur CE versement que `matches` retient (corps, rang parmi les écritures d'envoi
+ * « ENVOYE ») échouent. Rend aussi toutes les écritures vues, dans l'ordre.
+ */
+export async function withCashoutWriteFailure<T>(cashoutId: string, matches: (body: Row, sentRank: number) => boolean, run: () => Promise<T>): Promise<{ value: T; writes: Row[] }> {
+    const original = globalThis.fetch;
+    const writes: Row[] = [];
+    let sentRank = 0;
+    globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+        const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+        if (init?.method === 'PATCH' && url.pathname.endsWith('/rest/v1/cashouts') && url.searchParams.get('id') === `eq.${cashoutId}`) {
+            const body = JSON.parse(String(init.body ?? '{}')) as Row;
+            writes.push(body);
+            if (body.status === 'ENVOYE') sentRank++;
+            if (matches(body, sentRank)) {
+                return new Response(JSON.stringify({ code: 'XX000', message: 'panne simulée de cashouts', details: null, hint: null }),
+                    { status: 500, headers: { 'content-type': 'application/json' } });
+            }
+        }
+        return original(input, init);
+    }) as typeof fetch;
+    try {
+        return { value: await run(), writes };
+    } finally {
+        globalThis.fetch = original;
+    }
+}
+
 /** Passage de la tâche payments-reconcile, lot large (les lignes des autres suites n'écartent pas celles du cas). */
 export async function runCron(): Promise<{ status: number; body: Row }> {
     const { GET } = await importModule('../../app/api/cron/payments-reconcile/route');
@@ -74,6 +102,11 @@ export async function watchOf(paymentId: string): Promise<Row | null> {
 /** L'attente avant le prochain essai est passée. */
 export async function endWait(paymentId: string): Promise<void> {
     await writeLocal((c) => c.query(`UPDATE public.payment_watch SET next_attempt_at = now() - interval '1 second' WHERE payment_id = $1`, [paymentId]));
+}
+
+/** Le dernier avis « paiements en échec », s'il existe, date de plus d'une heure. */
+export async function endAlertPause(): Promise<void> {
+    await writeLocal((c) => c.query(`UPDATE public.payment_watch SET last_alerted_at = last_alerted_at - interval '61 minutes' WHERE last_alerted_at IS NOT NULL`));
 }
 
 export async function auditsOf(action: string, objectId: string): Promise<Row[]> {

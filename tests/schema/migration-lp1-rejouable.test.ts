@@ -12,7 +12,7 @@ import { inRolledBackTransaction, inspect } from '../helpers/db';
 const FILES = ['20270316000001_lp1_versements.sql', '20270316000002_lp1_suivi_paiements.sql'];
 const SQL = FILES.map((f) => fs.readFileSync(`supabase/migrations/${f}`, 'utf8'));
 const SCRIPT = fs.readFileSync('supabase/hotfix/2026-12-30-paiement-p1/03-verification.sql', 'utf8');
-const FUNCTIONS = ['cashout_settle', 'cashouts_effects_resume', 'payment_reconcile_failed', 'payment_reconcile_ok', 'payment_review_mark', 'payments_reconcile_alert', 'payments_reconcile_due'];
+const FUNCTIONS = ['cashout_second_transaction', 'cashout_settle', 'cashouts_effects_resume', 'payment_reconcile_failed', 'payment_reconcile_ok', 'payment_review_mark', 'payments_reconcile_alert', 'payments_reconcile_due'];
 
 /** Points du script qui ne disent pas OK ; le point 5 dépend des données laissées par les autres suites. */
 const failures = async (c: Client): Promise<string[]> =>

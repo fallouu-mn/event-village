@@ -9,7 +9,7 @@
 --  D1. payments_reconcile_due : paiements à vérifier, ceux dont la dernière tentative est la plus ancienne d'abord, sans ceux
 --      dont l'attente court encore (4, 9, 19 puis 29 minutes) ni ceux « à vérifier ».
 --      payment_reconcile_failed / payment_reconcile_ok : compte des échecs de suite ; payments_reconcile_alert : un avis
---      aux administrateurs après 3 échecs, un seul pour tous les paiements du passage.
+--      aux administrateurs après 3 échecs, au plus un par heure ; les paiements suivants sont groupés dans le prochain.
 --  D3. payment_review_mark : paiement encaissé que la base refuse de confirmer : mis « à vérifier », avis aux
 --      administrateurs et ligne du journal dans la même transaction. Rien n'est livré, rien n'est remboursé.
 -- Sans BEGIN ni COMMIT, rejouable. À appliquer AVANT le déploiement du code du lot.
@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS public.payment_watch (
     last_failure_at TIMESTAMPTZ,
     next_attempt_at TIMESTAMPTZ,
     failures_alerted_at TIMESTAMPTZ,
+    last_alerted_at TIMESTAMPTZ,
     review_at TIMESTAMPTZ,
     review_reason TEXT,
     review_source TEXT,
@@ -37,6 +38,7 @@ CREATE TABLE IF NOT EXISTS public.payment_watch (
 );
 CREATE INDEX IF NOT EXISTS payment_watch_review_idx ON public.payment_watch (review_at) WHERE review_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS payment_watch_failures_idx ON public.payment_watch (failures) WHERE failures > 0;
+CREATE INDEX IF NOT EXISTS payment_watch_alerted_idx ON public.payment_watch (last_alerted_at) WHERE last_alerted_at IS NOT NULL;
 ALTER TABLE public.payment_watch ENABLE ROW LEVEL SECURITY;
 -- service_role compris : ses droits par défaut permettraient d'écrire sans passer par les fonctions
 REVOKE ALL ON TABLE public.payment_watch FROM PUBLIC, anon, authenticated, service_role;
@@ -116,7 +118,10 @@ REVOKE ALL ON FUNCTION public.payment_reconcile_ok(uuid) FROM PUBLIC, anon, auth
 GRANT EXECUTE ON FUNCTION public.payment_reconcile_ok(uuid) TO service_role;
 
 -- Paiements en échec 3 fois de suite ou plus, pas encore signalés : un seul avis pour tous (une panne du prestataire en touche
--- beaucoup à la fois), une ligne du journal par paiement. Rend le nombre de paiements signalés.
+-- beaucoup à la fois), une ligne du journal par paiement. Au plus un avis par heure (contre-vérification, I-1) : pendant une
+-- panne, les paiements atteignent 3 échecs les uns après les autres ; ceux qui suivent restent non signalés et partent
+-- ensemble dans l'avis suivant. L'heure du dernier avis est last_alerted_at, que la guérison d'un paiement n'efface pas
+-- (failures_alerted_at, elle, dit si la série d'échecs en cours est signalée). Rend le nombre de paiements signalés.
 CREATE OR REPLACE FUNCTION public.payments_reconcile_alert()
 RETURNS integer
 LANGUAGE plpgsql
@@ -128,6 +133,11 @@ DECLARE
     v_ids    uuid[];
     v_amount numeric;
 BEGIN
+    -- Deux passages en même temps : le second attend le premier et voit son avis
+    PERFORM pg_advisory_xact_lock(hashtext('payments_reconcile_alert'));
+    IF EXISTS (SELECT 1 FROM public.payment_watch w WHERE w.last_alerted_at > now() - interval '1 hour') THEN
+        RETURN 0;
+    END IF;
     WITH stuck AS (
         SELECT w.payment_id
           FROM public.payment_watch w
@@ -136,7 +146,7 @@ BEGIN
          LIMIT 500
            FOR UPDATE SKIP LOCKED
     ), marked AS (
-        UPDATE public.payment_watch w SET failures_alerted_at = now()
+        UPDATE public.payment_watch w SET failures_alerted_at = now(), last_alerted_at = now()
           FROM stuck WHERE w.payment_id = stuck.payment_id
         RETURNING w.payment_id
     )

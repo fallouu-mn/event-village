@@ -130,6 +130,7 @@ async function run(req: NextRequest) {
         const cash = await CashoutService.confirmSent(env.PAYMENT_RECONCILE_BATCH, { readTimeoutMs: READ_TIMEOUT_MS, mayStart: budget.step(STEP_ENDS_MS.cashoutsSent, CHECK_RESERVE_MS) });
         summary.cashouts_confirmed = cash.confirmed;
         summary.cashouts_confirm_failed = cash.failed;
+        if (cash.stale > 0) summary.cashouts_confirm_stale = cash.stale;
     });
 
     // Lot P1 (D2) : avant le passage en INCERTAIN ci-dessous, qui ne concerne que les envois sans réponse

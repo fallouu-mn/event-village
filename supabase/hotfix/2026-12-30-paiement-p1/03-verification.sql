@@ -10,7 +10,7 @@
 
 WITH
 attendues(nom) AS (
-    VALUES ('cashout_settle'), ('cashouts_effects_resume'), ('payments_reconcile_due'), ('payment_reconcile_failed'),
+    VALUES ('cashout_settle'), ('cashout_second_transaction'), ('cashouts_effects_resume'), ('payments_reconcile_due'), ('payment_reconcile_failed'),
            ('payment_reconcile_ok'), ('payments_reconcile_alert'), ('payment_review_mark')
 ),
 fns AS (
@@ -40,6 +40,9 @@ checks(point, ok, detail) AS (
     UNION ALL
     SELECT '2. issue et effets dans la même fonction', EXISTS (SELECT 1 FROM fns WHERE nom = 'cashout_settle' AND prosrc LIKE '%public.cashout_finalize(%'), 'cashout_settle appelle cashout_finalize'
     UNION ALL
+    SELECT '2. l''issue d''un ancien envoi ne s''écrit pas sur le nouveau',
+           EXISTS (SELECT 1 FROM fns WHERE nom = 'cashout_settle' AND prosrc LIKE '%STALE_ATTEMPT%'), 'cashout_settle compare l''envoi concerné sous verrou'
+    UNION ALL
     SELECT '2. cashout_finalize : une définition, crédit du retrait unique par clé',
            (SELECT count(*) FROM fns WHERE nom = 'cashout_finalize') = 1
            AND EXISTS (SELECT 1 FROM fns WHERE nom = 'cashout_finalize' AND prosrc LIKE '%''RETRAIT-ANN-'' || w.id::text%'), 'inchangée par ce lot'
@@ -54,11 +57,14 @@ checks(point, ok, detail) AS (
                         WHERE table_schema = 'public' AND table_name = 'payment_watch' AND grantee = 'service_role' AND privilege_type = 'SELECT'),
            'public.payment_watch'
     UNION ALL
+    SELECT '3. au plus une alerte de paiements en échec par heure',
+           EXISTS (SELECT 1 FROM fns WHERE nom = 'payments_reconcile_alert' AND prosrc LIKE '%last_alerted_at > now() - interval ''1 hour''%'), 'payments_reconcile_alert'
+    UNION ALL
     SELECT '4. avis aux administrateurs : ' || x.t,
            EXISTS (SELECT 1 FROM public.notification_types nt WHERE nt.type = x.t AND nt.audience = 'ADMIN' AND nt.admin_permission = 'refunds.manage'
                                                                AND nt.channels @> ARRAY['IN_APP', 'PUSH', 'EMAIL']),
            'cloche, notification, email ; droit refunds.manage'
-      FROM (VALUES ('ADMIN_PAYMENT_TO_REVIEW'), ('ADMIN_PAYMENTS_STUCK')) AS x(t)
+      FROM (VALUES ('ADMIN_PAYMENT_TO_REVIEW'), ('ADMIN_PAYMENTS_STUCK'), ('ADMIN_CASHOUT_SECOND_TRANSACTION')) AS x(t)
     UNION ALL
     SELECT '5. aucun versement à moitié fait', count(*) = 0, count(*) || ' versement(s) à terminer par la tâche payments-reconcile' FROM moitie
 )

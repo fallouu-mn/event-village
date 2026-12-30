@@ -4,6 +4,7 @@
  *     alertes de retard ; l'échec est compté ;
  *  2. il attend avant d'être réessayé, passe derrière les autres, alerte les administrateurs au troisième échec (une fois), et
  *     son compte repart de zéro une fois vérifié ;
+ *  2 ter. au plus une alerte par heure : les paiements qui échouent ensuite sont groupés dans la suivante (I-1) ;
  *  3. une étape entière en panne n'arrête pas les autres ; le passage répond 500 et la nomme ;
  *  4. le passage tient en 45 s même quand SamirPay est lent, et le reste est fait aux passages suivants.
  */
@@ -19,7 +20,7 @@ import { authed } from './acces-helpers';
 import { outboxRows, type TestAdmin } from './notif-helpers';
 import { createSaleEvent, fakePay, importModule, paymentById, providerSays, service, setFakeMode, type PaymentRow, type SaleEvent } from './paiement-helpers';
 import { newAdminWith } from './terrain-helpers';
-import { ageCashout, agedPayment, auditsOf, cronOk, endWait, rowOf, runCron, sendsTo, ticketRefund, watchOf, withRpcFailure, type Row } from './lp1-aides';
+import { ageCashout, agedPayment, auditsOf, cronOk, endAlertPause, endWait, rowOf, runCron, sendsTo, ticketRefund, watchOf, withRpcFailure, type Row } from './lp1-aides';
 
 let ev: SaleEvent;
 let admin: TestAdmin;
@@ -34,7 +35,8 @@ before(async () => {
     ev = await createSaleEvent('lp1-rapprochement', [{ name: 'Standard', price: 2_500, total: 200 }]);
     admin = await newAdminWith(['refunds.manage'], { label: 'lp1-d1' });
     plainAdmin = await newAdminWith(['payments.read'], { label: 'lp1-d1-sans' });
-    await cronOk(); // paiements en attente laissés par d'autres suites
+    await endAlertPause();
+    await cronOk(); // paiements en attente laissés par d'autres suites, signalés s'il y en a
 });
 
 after(async () => {
@@ -129,6 +131,7 @@ describe('D1 — un paiement en erreur ne bloque plus rien', () => {
         assert.equal((await failing()).hits, 1);
         assert.equal((await watchOf(broken.id))?.failures, 2);
         assert.deepEqual(await stuckAlerts(admin), [], 'aucune alerte avant le troisième échec');
+        await endAlertPause(); // alerte récente laissée par une autre suite
         await endWait(broken.id);
         const { value: third } = await failing();
         assert.equal((await watchOf(broken.id))?.failures, 3);
@@ -149,6 +152,46 @@ describe('D1 — un paiement en erreur ne bloque plus rien', () => {
         const healed = await watchOf(broken.id);
         assert.deepEqual([healed?.failures, healed?.next_attempt_at, healed?.failures_alerted_at], [0, null, null]);
         assert.equal(await listed(broken.id), undefined, 'plus dans la liste');
+    });
+
+    test('2 ter. pendant une panne, une alerte par heure au plus ; les paiements suivants partent groupés dans la suivante', async () => {
+        const failThrice = async (id: string) => {
+            for (let i = 0; i < 3; i++) {
+                const { error } = await service.rpc('payment_reconcile_failed', { p_payment_id: id, p_error: 'panne (test)' });
+                assert.equal(error, null, error?.message);
+            }
+        };
+        const notices = async () => (await outboxRows({ type: 'ADMIN_PAYMENTS_STUCK', userId: admin.userId, channel: 'IN_APP' })).map((r) => Number((r.template_data as Row).count));
+        const known = (await notices()).length;
+        const [a, b, c] = [(await agedPayment(ev, 'heure-a', 20)).payment, (await agedPayment(ev, 'heure-b', 20)).payment, (await agedPayment(ev, 'heure-c', 20)).payment];
+
+        await endAlertPause();
+        await failThrice(a.id);
+        assert.equal((await cronOk()).payments_stuck_alerted, 1);
+        // Passage suivant : un deuxième paiement atteint 3 échecs
+        await failThrice(b.id);
+        assert.equal((await cronOk()).payments_stuck_alerted, 0, 'moins d’une heure après : pas de nouvel avis');
+        assert.equal((await watchOf(b.id))?.failures_alerted_at, null, 'il reste à signaler');
+        // Le premier est vérifié : l'heure du dernier avis n'est pas oubliée pour autant
+        providerSays(a, 'SUCCESS');
+        await endWait(a.id);
+        await failThrice(c.id);
+        assert.equal((await cronOk()).payments_stuck_alerted, 0);
+        assert.equal((await paymentById(a.id)).status, 'SUCCESS');
+        assert.equal((await notices()).length, known + 1, 'un seul avis pendant l’heure');
+        assert.deepEqual(await auditsOf('PAYMENT_RECONCILE_STUCK', b.id), []);
+
+        await endAlertPause();
+        assert.equal((await cronOk()).payments_stuck_alerted, 2, 'les deux suivants, ensemble');
+        assert.deepEqual((await notices()).slice(known), [1, 2], 'deux avis en tout ; le second en compte deux');
+        assert.equal((await auditsOf('PAYMENT_RECONCILE_STUCK', b.id)).length, 1);
+        assert.equal((await cronOk()).payments_stuck_alerted, 0);
+        for (const p of [b, c]) {
+            providerSays(p, 'SUCCESS');
+            await endWait(p.id);
+        }
+        await cronOk();
+        for (const p of [b, c]) assert.equal((await paymentById(p.id)).status, 'SUCCESS');
     });
 
     test('2 bis. attente croissante : 4, 9, 19, 29 puis 29 minutes ; un statut illisible compte comme un échec', async () => {

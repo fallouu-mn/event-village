@@ -43,7 +43,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
     CASHOUT_UNCERTAIN: 'Versement à l’issue incertaine',
     CASHOUT_BATCH_PARTIAL: 'Lot de versements incomplet',
     CASHOUT_EFFECTS_RESUMED: 'Versement à moitié fait, terminé',
-    CASHOUT_OUTCOME_CONFLICT: 'Versement : deux issues contraires',
+    CASHOUT_OUTCOME_CONFLICT: 'Versement : issue contraire ou seconde transaction',
     PAYMENT_TO_REVIEW: 'Paiement reçu, achat à vérifier',
     PAYMENT_RECONCILE_STUCK: 'Paiement non vérifié après 3 essais',
     CASH_COLLECTED: 'Espèces encaissées',

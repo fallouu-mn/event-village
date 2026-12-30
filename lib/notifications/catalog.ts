@@ -2919,7 +2919,7 @@ const CATALOG = {
         inApp: (d) => ({ title: 'Paiement à vérifier', content: `Un client a payé ${money(d, 'amount')}, mais son achat n'a pas pu être confirmé. Rien n'a été livré : vérifiez le paiement et contactez le client.` }),
         sample: { payment_id: SAMPLE_ID.payment, amount: 15_150, target: 'TICKET' },
     }),
-    // Lot P1 (D1) : un seul avis par passage, même si une panne du prestataire touche beaucoup de paiements
+    // Lot P1 (D1) : au plus un avis par heure, même si une panne du prestataire touche beaucoup de paiements
     ADMIN_PAYMENTS_STUCK: define('ADMIN_PAYMENTS_STUCK', {
         label: 'Paiements non vérifiés après 3 essais', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'refunds.manage', inAppType: 'CASHOUT_ALERT', night: 'DEFER',
         link: () => '/admin/finance#versements-a-reprendre',
@@ -2933,6 +2933,13 @@ const CATALOG = {
             };
         },
         sample: { payment_id: SAMPLE_ID.payment, count: 1, amount: 15_150 },
+    }),
+    // Lot P1 (contre-vérification, I-3) : l'identifiant est dans le texte, car un versement clos n'est plus dans la liste
+    ADMIN_CASHOUT_SECOND_TRANSACTION: define('ADMIN_CASHOUT_SECOND_TRANSACTION', {
+        label: 'Versement peut-être payé deux fois', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'refunds.manage', inAppType: 'CASHOUT_ALERT', night: 'DEFER',
+        link: () => '/admin/finance#versements-a-reprendre',
+        inApp: (d) => ({ title: 'Versement peut-être payé deux fois', content: `Un versement de ${money(d, 'amount')} a reçu une seconde transaction SamirPay (${text(d, 'transaction_id')}). Vérifiez auprès de SamirPay si l'argent est parti deux fois.` }),
+        sample: { cashout_id: SAMPLE_ID.cashout, amount: 25_000, transaction_id: '8c5f1f0e-5a53-4d0f-9d0c-2b8f6f1f7a10' },
     }),
     // Lot « Légal A » (G28) : fiche signalée, aux administrateurs qui modèrent cette sorte de fiche
     ADMIN_CONTENT_REPORTED: define('ADMIN_CONTENT_REPORTED', {

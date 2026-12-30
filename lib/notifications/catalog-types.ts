@@ -310,6 +310,8 @@ export interface TemplateData {
     /** Lot P1 (D3, D1) : paiement encaissé mais achat non confirmable ; paiements non vérifiés après 3 essais de suite. */
     ADMIN_PAYMENT_TO_REVIEW: { payment_id: string; amount: number; target: string };
     ADMIN_PAYMENTS_STUCK: { payment_id: string; count: number; amount: number };
+    /** Lot P1 (contre-vérification, I-3) : seconde transaction SamirPay reçue pour un versement déjà clos ou renvoyé. */
+    ADMIN_CASHOUT_SECOND_TRANSACTION: { cashout_id: string; amount: number; transaction_id: string };
     ADMIN_CONTENT_REPORTED: { report_id: string; target_type: string; target_id: string; title: string; reason: string };
     CONTENT_REPORT_RECEIVED: { report_id: string; target_type: string; title: string };
     ADMIN_WITHDRAWAL_REJECTED: { cashout_id: string; amount: number; not_paid?: boolean };
