@@ -38,7 +38,8 @@ CREATE TABLE IF NOT EXISTS public.payment_watch (
 CREATE INDEX IF NOT EXISTS payment_watch_review_idx ON public.payment_watch (review_at) WHERE review_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS payment_watch_failures_idx ON public.payment_watch (failures) WHERE failures > 0;
 ALTER TABLE public.payment_watch ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.payment_watch FROM PUBLIC, anon, authenticated;
+-- service_role compris : ses droits par défaut permettraient d'écrire sans passer par les fonctions
+REVOKE ALL ON TABLE public.payment_watch FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT ON TABLE public.payment_watch TO service_role;
 COMMENT ON TABLE public.payment_watch IS
     'Lot P1 : suivi interne des paiements (échecs de vérification de suite, prochain essai, mise « à vérifier »). Aucun montant. Écrite par les fonctions payment_reconcile_*, payments_reconcile_alert et payment_review_mark seules.';

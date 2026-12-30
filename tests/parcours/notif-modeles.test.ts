@@ -398,8 +398,8 @@ const EXPECTED: ExpectedType[] = [...lot9bisExpected(), ...lot9terExpected(), ..
     // accusé de réception (G28)
     ess('ADMIN_REFUND_OVERDUE', [I, P, M], 'ADMIN', 'B', 'CASHOUT_ALERT', ['/admin/finance#remboursements-a-verser'], 'Remboursement en retard', 'refunds.manage'),
     // Lot P1 (migration 20270316000002, ajouts signalés au rapport) : paiement à vérifier, paiements non vérifiés
-    ess('ADMIN_PAYMENT_TO_REVIEW', [I, P, M], 'ADMIN', 'B', 'CASHOUT_ALERT', ['/admin/finance#versements-a-reprendre'], 'Paiement reçu, achat à vérifier', 'refunds.manage'),
-    ess('ADMIN_PAYMENTS_STUCK', [I, P, M], 'ADMIN', 'B', 'CASHOUT_ALERT', ['/admin/finance#versements-a-reprendre'], 'Paiements non vérifiés après 3 essais', 'refunds.manage'),
+    ess('ADMIN_PAYMENT_TO_REVIEW', [I, P, M], 'ADMIN', 'B', 'CASHOUT_ALERT', ['/admin/finance#versements-a-reprendre'], 'Paiement à vérifier', 'refunds.manage'),
+    ess('ADMIN_PAYMENTS_STUCK', [I, P, M], 'ADMIN', 'B', 'CASHOUT_ALERT', ['/admin/finance#versements-a-reprendre'], 'Paiements non vérifiés', 'refunds.manage'),
     ess('ADMIN_CONTENT_REPORTED', [I, P, M], 'ADMIN', 'B', 'ADMIN_REVIEW', ['/admin/signalements'], 'Contenu signalé', 'events.write'),
     ess('CONTENT_REPORT_RECEIVED', [I, M], 'CLIENT', 'A', 'ALERT', ['/aide#signaler'], 'Signalement reçu'),
     sync('OTP_AUTH_HOOK'),

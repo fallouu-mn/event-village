@@ -85,7 +85,7 @@ code n'a pas tourné ; tous les autres doivent dire OK tout de suite.
 
 ```
     '20270316000001_lp1_versements.sql': '5547f433511a0fb8716adc47891bdcbc2f213637eebac4b0b28a43f457930e64',
-    '20270316000002_lp1_suivi_paiements.sql': 'b7c326c6703e217574b785f2e48870e0feb994c3bcf6b249f91e36a96ea440bb',
+    '20270316000002_lp1_suivi_paiements.sql': '649847877b38e3d82b777a06279da0f81547ec2789f3527a690d254596f8a263',
 ```
 
 ## 4. Registres
