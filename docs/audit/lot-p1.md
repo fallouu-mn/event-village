@@ -84,8 +84,8 @@ code n'a pas tourné ; tous les autres doivent dire OK tout de suite.
 **Manifeste** : `CLAUDE.md` § 4 demande d'ajouter les fichiers dans le commit de fusion, jamais avant. Lignes à recopier à ce moment-là :
 
 ```
-    '20270316000001_lp1_versements.sql': '5547f433511a0fb8716adc47891bdcbc2f213637eebac4b0b28a43f457930e64',
-    '20270316000002_lp1_suivi_paiements.sql': '649847877b38e3d82b777a06279da0f81547ec2789f3527a690d254596f8a263',
+    '20270316000001_lp1_versements.sql': '87c3770e611a6f284230772108c4a925b0a26c52f7fb5e26480bbec911e9caaa',
+    '20270316000002_lp1_suivi_paiements.sql': 'ea9b83d49d74650d8a2fc2ae4a58a5a5d209979c122f82f76ee85c9458662e4d',
 ```
 
 ## 4. Registres

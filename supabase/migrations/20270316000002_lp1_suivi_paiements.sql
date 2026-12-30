@@ -59,7 +59,7 @@ SET search_path = public
 AS $$
 BEGIN
     IF p_kind IS NULL OR p_kind NOT IN ('PENDING', 'LATE', 'ORPHAN') THEN
-        RAISE EXCEPTION 'payments_reconcile_due : file % inconnue', COALESCE(p_kind, '(vide)');
+        RAISE EXCEPTION 'File de paiements inconnue : %', COALESCE(p_kind, '(vide)');
     END IF;
     RETURN QUERY
         SELECT to_jsonb(p), COALESCE(w.failures, 0)
@@ -177,7 +177,7 @@ BEGIN
     SELECT id, status::text AS status, amount, payment_target::text AS target INTO v_pay
       FROM public.payments WHERE id = p_payment_id FOR UPDATE;
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'payment_review_mark : paiement % introuvable', p_payment_id;
+        RAISE EXCEPTION 'Paiement introuvable : %', p_payment_id;
     END IF;
     IF v_pay.status NOT IN ('PENDING', 'FAILED', 'CANCELLED', 'EXPIRED') THEN
         RETURN jsonb_build_object('under_review', false, 'status', v_pay.status);

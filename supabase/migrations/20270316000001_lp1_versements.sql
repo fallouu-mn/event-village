@@ -33,11 +33,11 @@ DECLARE
     v_effects jsonb;
 BEGIN
     IF p_outcome IS NULL OR p_outcome NOT IN ('CONFIRME', 'ECHOUE') THEN
-        RAISE EXCEPTION 'cashout_settle : issue % inconnue', COALESCE(p_outcome, '(vide)');
+        RAISE EXCEPTION 'Issue de versement inconnue : %', COALESCE(p_outcome, '(vide)');
     END IF;
     SELECT id, status, send_started_at INTO v_row FROM public.cashouts WHERE id = p_cashout_id FOR UPDATE;
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'cashout_settle : versement % introuvable', p_cashout_id;
+        RAISE EXCEPTION 'Versement introuvable : %', p_cashout_id;
     END IF;
     IF v_row.status IN ('CONFIRME', 'ECHOUE') AND v_row.status <> p_outcome THEN
         RETURN jsonb_build_object('ok', false, 'code', 'ALREADY_FINAL', 'status', v_row.status);

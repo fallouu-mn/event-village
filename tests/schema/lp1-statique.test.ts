@@ -43,6 +43,17 @@ describe('Lot P1 — durée d’un passage', () => {
     });
 });
 
+describe('Lot P1 — refus à appliquer (D2)', () => {
+    test('même marque dans le service, la tâche, la migration et le script de vérification', () => {
+        const mark = /REFUSAL_TO_APPLY = '([A-Z_]+)'/.exec(read('lib/payments/cashout.service.ts'))?.[1];
+        assert.ok(mark, 'marque lue dans le service');
+        assert.ok(read('app/api/cron/payments-reconcile/route.ts').includes(`.or('provider_status.is.null,provider_status.neq.${mark}')`));
+        for (const f of ['supabase/migrations/20270316000001_lp1_versements.sql', 'supabase/hotfix/2026-12-30-paiement-p1/03-verification.sql']) {
+            assert.ok(read(f).includes(`provider_status = '${mark}'`), f);
+        }
+    });
+});
+
 describe('Lot P1 — écran du client (D3)', () => {
     test('texte exact décidé, affiché avant tout autre état ; ni annulation, ni compte à rebours', () => {
         assert.equal(PAYMENT_REVIEW_LABEL, 'Paiement reçu, en cours de vérification. Nous vous contactons rapidement.');

@@ -3,7 +3,7 @@ import { invalidatePublicEvent } from '@/lib/events/public-cache.server';
 import { expiringReservationsScope, stockCrossedZero, stockSnapshot } from '@/lib/events/stock-watch.server';
 import { logAdminAlert } from '@/lib/admin/alerts';
 import { getServerEnv } from '@/lib/env';
-import { CashoutService, REFUSAL_TO_APPLY } from '@/lib/payments/cashout.service';
+import { CashoutService } from '@/lib/payments/cashout.service';
 import { reconcilePayment, releasePayment, type ReconcileOptions } from '@/lib/payments/confirmation.service';
 import { CHECK_RESERVE_MS, DB_RESERVE_MS, PassBudget, READ_TIMEOUT_MS, sendReserveMs, STEP_ENDS_MS } from '@/lib/payments/pass-budget';
 import { clearReconcileFailures, duePayments, recordReconcileFailure, type DuePayment } from '@/lib/payments/payment-watch';
@@ -140,9 +140,10 @@ async function run(req: NextRequest) {
     });
 
     await step('envois interrompus', DB_RESERVE_MS, async () => {
+        // REFUS_A_APPLIQUER (REFUSAL_TO_APPLY, cashout.service) : refus connu, en attente de ses effets, jamais incertain
         const { data: stale, error: sErr } = await supabase.from('cashouts').update({ status: 'INCERTAIN', last_error: 'envoi interrompu (réservation sans réponse enregistrée)', updated_at: new Date().toISOString() })
             .eq('status', 'A_ENVOYER').not('send_started_at', 'is', null).lt('send_started_at', minutesAgo(5))
-            .or(`provider_status.is.null,provider_status.neq.${REFUSAL_TO_APPLY}`).select('id, idempotency_key, amount');
+            .or('provider_status.is.null,provider_status.neq.REFUS_A_APPLIQUER').select('id, idempotency_key, amount');
         if (sErr) throw new Error(sErr.message);
         for (const c of stale ?? []) {
             // Lot 6 (J2.2) : l'avis aux administrateurs (ADMIN_CASHOUT_UNCERTAIN) est mis en file par le trigger
