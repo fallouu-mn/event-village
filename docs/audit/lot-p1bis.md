@@ -190,6 +190,7 @@ Aucun `EXECUTE`, aucun `ALTER FUNCTION`, aucune règle RLS changée. Écritures 
 | 1297 | **complet** | `ea83c62243` | 774 suites sur 774, construction, budgets, e2e et mesure mobile verts. Rouge : un essai responsive sur 399, `lot12d` ligne 413 (`/admin/services`), test intermittent déjà inscrit à `docs/audit-final-intermittents.md`, écran non touché par ce lot |
 | 1298 | **complet** | `b1d55b26e9` | **vert** |
 | 1299 | rapide, 74 suites, après les corrections | `412ffd71a1` | rouge, deux causes. Un vrai défaut : à 320 px, « Issue contraire chez SamirPay » sortait de l'écran ; corrigé, la rangée passe à la ligne. Et `admin-remboursements` (3 tests) : je l'avais placée après les suites `lp1*`, qui laissent des alertes ouvertes sur la base unique du run rapide ; verte sur une base fraîche |
+| 1300 | rapide, 9 suites et tous les écrans | `4f20eeb90c` | vert : 399 essais d'écran, les deux causes du run 1299 levées |
 
 Sortie du run 1298 :
 
