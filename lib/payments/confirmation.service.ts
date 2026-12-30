@@ -12,6 +12,8 @@
  *    ancien, ou identifiant inconnu de SamirPay (NOT_FOUND) au-delà de la même durée : expiration.
  *  - Lot P1 (D3) : payé chez SamirPay mais refusé par la fonction de confirmation : paiement « à vérifier » et avis aux
  *    administrateurs (payment_review_mark). Il n'est ensuite ni confirmé, ni expiré, ni annulé automatiquement.
+ *  - Lot P1-bis (M-5) : c'est la base qui refuse de le libérer (payment_release, UNDER_REVIEW), quel que soit le chemin ; un
+ *    super-administrateur le clôt (lib/payments/payment-review.service.ts).
  */
 import { getServerEnv } from '@/lib/env';
 import { samirPayClient } from '@/lib/samirpay/client';
@@ -25,6 +27,9 @@ import { stockCrossedZero, stockSnapshot } from '@/lib/events/stock-watch.server
 
 /** Lot 7 (D4, contrat 3.5) : CLIENT_CANCEL = vérification chez SamirPay avant une annulation par le client. */
 export type ConfirmSource = 'WEBHOOK' | 'STATUS_POLL' | 'RECONCILIATION' | 'CLIENT_CANCEL';
+
+/** Lot P1-bis (M-5) : un paiement mis « à vérifier » entre-temps n'est pas libéré ; la base en décide, sous le verrou du paiement. */
+export type ReleaseOutcome = 'CHANGED' | 'UNCHANGED' | 'UNDER_REVIEW';
 
 export interface PaymentRecord {
     id: string;
@@ -126,17 +131,18 @@ async function ticketPaymentScope(paymentId: string): Promise<{ eventIds: string
 }
 
 /** Passage en échec, annulation ou expiration (réservations rendues). */
-export async function releasePayment(payment: PaymentRecord, status: 'FAILED' | 'CANCELLED' | 'EXPIRED', reason: string): Promise<boolean> {
+export async function releasePayment(payment: PaymentRecord, status: 'FAILED' | 'CANCELLED' | 'EXPIRED', reason: string): Promise<ReleaseOutcome> {
     // Contre-vérification T4 : une réservation rendue peut faire repartir une catégorie de zéro place
     const scope = payment.payment_target === 'TICKET' && payment.event_id ? { eventIds: [payment.event_id] } : null;
     const before = scope ? await stockSnapshot(scope) : null;
-    const { data, error } = await rpcWithRetry<{ changed: boolean; status: string | null }>('payment_release', { p_payment_id: payment.id, p_status: status, p_reason: reason });
+    const { data, error } = await rpcWithRetry<{ changed: boolean; status: string | null; code?: string }>('payment_release', { p_payment_id: payment.id, p_status: status, p_reason: reason });
     if (error) throw new Error(`Libération du paiement ${payment.id} impossible : ${error.message}`);
     if (scope && data?.changed) {
         for (const eventId of await stockCrossedZero(before, scope)) invalidatePublicEvent(eventId, 'stock : réservation rendue');
     }
     if (data?.changed && payment.payment_target !== 'TICKET') await releaseOther(payment, status);
-    return Boolean(data?.changed);
+    if (data?.code === 'UNDER_REVIEW') return 'UNDER_REVIEW';
+    return data?.changed ? 'CHANGED' : 'UNCHANGED';
 }
 
 /** Lot P1 (D3) : argent encaissé, achat refusé par la base. Un paiement réglé entre-temps par un autre chemin garde son issue. */
@@ -175,8 +181,7 @@ export async function reconcilePayment(payment: PaymentRecord, source: ConfirmSo
     if (providerStatus === 'NOT_FOUND') {
         const ageMinutes = (Date.now() - new Date(payment.created_at).getTime()) / 60_000;
         if (payment.status === 'PENDING' && ageMinutes > getServerEnv().PAYMENT_PENDING_MAX_AGE_MINUTES) {
-            await releasePayment(payment, 'EXPIRED', 'PROVIDER_NOT_FOUND');
-            return 'EXPIRED';
+            return await releasePayment(payment, 'EXPIRED', 'PROVIDER_NOT_FOUND') === 'UNDER_REVIEW' ? 'NOT_CONFIRMABLE' : 'EXPIRED';
         }
         return 'PROVIDER_NOT_FOUND';
     }
@@ -205,7 +210,7 @@ export async function reconcilePayment(payment: PaymentRecord, source: ConfirmSo
         // Lot 9 bis (H1, B102) : un FAILED peut être l'expiration d'un paiement qui redevient un succès (v1.2) ; il
         // n'est définitif qu'à partir de 2 h après la création. CANCELLED reste définitif tout de suite.
         const final = providerStatus === 'CANCELLED' || Date.now() - new Date(payment.created_at).getTime() >= PROVIDER_FAILED_GRACE_MS;
-        if (payment.status === 'PENDING') await releasePayment(payment, providerStatus, `PROVIDER_${providerStatus}`);
+        if (payment.status === 'PENDING' && await releasePayment(payment, providerStatus, `PROVIDER_${providerStatus}`) === 'UNDER_REVIEW') return 'NOT_CONFIRMABLE';
         if (final && (providerStatus === 'FAILED' || payment.status !== 'PENDING')) {
             const { error } = await supabase.from('payments').update({ provider_final: true, provider_status: `PROVIDER_${providerStatus}` })
                 .eq('id', payment.id).in('status', ['FAILED', 'CANCELLED', 'EXPIRED']);
@@ -216,8 +221,7 @@ export async function reconcilePayment(payment: PaymentRecord, source: ConfirmSo
     // PENDING chez SamirPay
     const ageMinutes = (Date.now() - new Date(payment.created_at).getTime()) / 60_000;
     if (payment.status === 'PENDING' && ageMinutes > getServerEnv().PAYMENT_PENDING_MAX_AGE_MINUTES) {
-        await releasePayment(payment, 'EXPIRED', 'PENDING_TOO_OLD');
-        return 'EXPIRED';
+        return await releasePayment(payment, 'EXPIRED', 'PENDING_TOO_OLD') === 'UNDER_REVIEW' ? 'NOT_CONFIRMABLE' : 'EXPIRED';
     }
     return 'STILL_PENDING';
 }

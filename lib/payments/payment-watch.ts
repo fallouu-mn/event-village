@@ -41,6 +41,14 @@ export async function isUnderReview(paymentId: string): Promise<boolean> {
     return Boolean(data?.review_at);
 }
 
+/** Lot P1-bis (point 11) : parmi ces paiements, ceux qui sont « à vérifier ». */
+export async function underReviewAmong(paymentIds: string[]): Promise<Set<string>> {
+    if (paymentIds.length === 0) return new Set();
+    const { data, error } = await getServiceRoleClient().from('payment_watch').select('payment_id').in('payment_id', paymentIds).not('review_at', 'is', null);
+    if (error) throw new Error(`suivi des paiements illisible : ${error.message}`);
+    return new Set((data ?? []).map((w) => String(w.payment_id)));
+}
+
 /**
  * Met le paiement « à vérifier » et prévient les administrateurs, dans une seule transaction de la base. Rend le statut du
  * paiement ; `underReview` faux si le paiement vient d'être confirmé ou remboursé par un autre chemin.

@@ -94,8 +94,18 @@ export async function POST(req: NextRequest, context: { params: Promise<{ transa
             return NextResponse.json({ payment_id: id, status: current?.status ?? null });
         }
 
-        const changed = await releasePayment(payment, 'CANCELLED', 'CLIENT_CANCELLED');
-        if (!changed) {
+        const released = await releasePayment(payment, 'CANCELLED', 'CLIENT_CANCELLED');
+        if (released === 'UNDER_REVIEW') {
+            // Lot P1-bis (M-5) : mis « à vérifier » entre la vérification et l'annulation : la base a refusé de le libérer
+            const current = await loadPayment(id);
+            return NextResponse.json({
+                error: 'Votre paiement est en cours de vérification : il ne peut pas être annulé.',
+                code: 'PAYMENT_VERIFICATION_PENDING',
+                status: current?.status ?? null,
+                payment_id: id,
+            }, { status: 409 });
+        }
+        if (released !== 'CHANGED') {
             const current = await loadPayment(id);
             return NextResponse.json({ error: 'Ce paiement n’est plus en attente.', status: current?.status }, { status: 409 });
         }

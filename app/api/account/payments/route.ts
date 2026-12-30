@@ -3,7 +3,8 @@ import { apiFailure } from '@/lib/api/public-error';
 import { noStore } from '@/lib/auth/account-sync';
 import { requireActiveSession } from '@/lib/auth/session';
 import { isSimulationRun } from '@/lib/integrations/simulation';
-import { paymentOperatorLabel, paymentStatusLabel, paymentTargetLabel } from '@/lib/payments/payment-labels';
+import { cashoutIsDelayed, paymentOperatorLabel, paymentStatusLabel, paymentTargetLabel } from '@/lib/payments/payment-labels';
+import { REVIEWABLE_STATUSES, underReviewAmong } from '@/lib/payments/payment-watch';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -55,15 +56,12 @@ async function delayedRefundPayments(rows: PaymentRow[]): Promise<Set<string>> {
     const ids = rows.filter((r) => r.status === 'REFUND_PENDING').map((r) => r.id);
     if (ids.length === 0) return new Set();
     const { data, error } = await getServiceRoleClient().from('cashouts')
-        .select('payment_id, status, blocked_reason, delay_flagged_at')
+        .select('payment_id, status, blocked_reason, delay_flagged_at, provider_status')
         .in('payment_id', ids)
         .in('kind', REFUND_KINDS)
         .in('status', UNPAID_REFUND_STATES);
     if (error) throw new Error(`lecture des remboursements des paiements : ${error.message}`);
-    return new Set((data ?? [])
-        .filter((c) => c.status === 'INCERTAIN' || c.status === 'ECHOUE' || c.delay_flagged_at !== null
-            || (c.blocked_reason !== null && c.blocked_reason !== 'SIMULATED'))
-        .map((c) => String(c.payment_id)));
+    return new Set((data ?? []).filter(cashoutIsDelayed).map((c) => String(c.payment_id)));
 }
 
 interface PaymentsReply {
@@ -93,6 +91,7 @@ async function handle(req: NextRequest): Promise<NextResponse> {
         const inRefund = await paymentsWithTicketInRefund(reply.items);
         const items = reply.items.map((row) => (inRefund.has(row.id) ? { ...row, status: 'REFUND_PENDING' } : row));
         const delayed = await delayedRefundPayments(items);
+        const underReview = await underReviewAmong(items.filter((r) => REVIEWABLE_STATUSES.includes(r.status)).map((r) => r.id));
         return NextResponse.json({
             items: items.map((row) => ({
                 id: row.id,
@@ -100,7 +99,7 @@ async function handle(req: NextRequest): Promise<NextResponse> {
                 amount: row.amount,
                 refunded_amount: row.refunded_amount,
                 operator_label: paymentOperatorLabel(row.operator, row.is_platform_payment),
-                status_label: paymentStatusLabel(row.status, { refundDelayed: delayed.has(row.id) }),
+                status_label: paymentStatusLabel(row.status, { refundDelayed: delayed.has(row.id), underReview: underReview.has(row.id) }),
                 target_label: paymentTargetLabel(row.target),
                 event_title: row.event_title,
                 // Lot « Légal A » (G5) : reçu disponible pour un paiement en ligne abouti
@@ -121,6 +120,7 @@ async function handle(req: NextRequest): Promise<NextResponse> {
  * GET /api/account/payments?page= — Mes paiements (lot 9, 9.2, contrat 4.3, L33). 20 par page, totaux sur tout le filtre.
  * Le compte vient de la session : tout paramètre de compte est ignoré. Libellés faits ici, aucun identifiant technique rendu.
  * Lot 9 bis (B9) : un remboursement retardé se lit « Remboursement retardé, l’équipe Event Village s’en occupe. ».
+ * Lot P1-bis : argent reçu mais achat à vérifier : « Paiement reçu, en cours de vérification », jamais « Échoué » ni « Expiré ».
  */
 export async function GET(req: NextRequest) {
     return noStore(await handle(req));
