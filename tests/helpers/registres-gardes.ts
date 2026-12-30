@@ -60,6 +60,9 @@ const L13B_DIFFUSION = '20270206000003_l13b_diffusion_admin.sql';
 const R_13B = 'docs/lot13b-rapport.md';
 const LPROD_ERREURS = '20270226000001_lprod_erreurs.sql';
 const R_LPROD = 'docs/prepa-prod-rapport.md';
+const LP1_VERSEMENTS = '20270316000001_lp1_versements.sql';
+const LP1_SUIVI = '20270316000002_lp1_suivi_paiements.sql';
+const R_LP1 = 'docs/audit/lot-p1.md';
 
 export const REDEFINITIONS_ARGENT: readonly RedefinitionArgent[] = [
     // ── Lot 13c-1 (parrainage des prestataires), inscrites par le lot 13-0 bis (décision 4 : même par ajouts seuls) ──
@@ -510,6 +513,14 @@ export const TABLES_CLASSEES: readonly TableClassee[] = [
         argent: false,
         raison: 'occurrences d’erreurs (groupe, chemin seul, date) pour le pic des dix dernières minutes ; aucune donnée personnelle, purgées après trente jours par la purge générale',
         rapport: R_LPROD,
+    },
+    // ── Lot P1 (défauts D1 et D3 : suivi des paiements) ──
+    {
+        fichier: LP1_SUIVI,
+        table: 'public.payment_watch',
+        argent: false,
+        raison: 'suivi interne des paiements (échecs de vérification de suite, prochain essai, mise « à vérifier ») : aucun montant, RLS active, fermée à anon et authenticated',
+        rapport: R_LP1,
     },
 ];
 
@@ -1003,6 +1014,21 @@ export const APPELS_ECRIVAINS: readonly AppelDeclare[] = [
         ecrivain: 'private.promotion_release_stale',
         raison: 'jours retenus par un paiement qui n’attend plus rendus avant de compter les emplacements libres pour une prolongation',
         rapport: R_13B,
+    },
+    // ── Lot P1 (défaut D2 : issue et effets d’un versement écrits ensemble) ──
+    {
+        fichier: LP1_VERSEMENTS,
+        fonction: 'public.cashout_settle',
+        ecrivain: 'public.cashout_finalize',
+        raison: 'effets du versement appliqués par la fonction existante, inchangée, dans la transaction qui écrit l’issue',
+        rapport: R_LP1,
+    },
+    {
+        fichier: LP1_VERSEMENTS,
+        fonction: 'public.cashouts_effects_resume',
+        ecrivain: 'public.cashout_settle',
+        raison: 'reprise d’un versement dont l’issue est connue mais pas les effets, par le même chemin que l’envoi',
+        rapport: R_LP1,
     },
 ];
 

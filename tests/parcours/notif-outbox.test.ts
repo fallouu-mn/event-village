@@ -360,6 +360,9 @@ const EXPECTED_REGISTRY: RegistryRow[] = [
     ess('REFERRAL_PROVIDER_VALIDATED', [I, P], 'CLIENT', 'B'),
     // Lot « Légal A » (migrations 20270115000004 et 20270115000005) : remboursement en retard, signalement (ajout signalé)
     ess('ADMIN_REFUND_OVERDUE', [I, P, M], 'ADMIN', 'B', 'refunds.manage'),
+    // Lot P1 (migration 20270316000002, ajouts signalés au rapport)
+    ess('ADMIN_PAYMENT_TO_REVIEW', [I, P, M], 'ADMIN', 'B', 'refunds.manage'),
+    ess('ADMIN_PAYMENTS_STUCK', [I, P, M], 'ADMIN', 'B', 'refunds.manage'),
     ess('ADMIN_CONTENT_REPORTED', [I, P, M], 'ADMIN', 'B', 'events.write'),
     ess('CONTENT_REPORT_RECEIVED', [I, M], 'CLIENT', 'A'),
     // Lot 13a-1 (migration 20270125000004) : rappels de fin d'essai et d'offre (ajout signalé)
