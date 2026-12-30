@@ -241,6 +241,7 @@ const BLOCKED_REASON_LABELS: Readonly<Record<string, string>> = {
     PHONE_UNKNOWN: 'numéro du payeur inconnu',
     NAME_UNKNOWN: 'nom du bénéficiaire incomplet',
     SOLDE_INSUFFISANT: 'solde du compte partenaire SamirPay insuffisant',
+    SECONDE_TRANSACTION: 'seconde transaction reçue, décision attendue',
     SIMULATED: 'opération créée en mode simulé : aucun versement',
     // Lot 9 bis (B5, B19) : limite du compte Mobile Money ; compte du bénéficiaire suspendu.
     LIMITE_COMPTE: 'limite du compte Mobile Money du bénéficiaire atteinte',
@@ -2938,8 +2939,34 @@ const CATALOG = {
     ADMIN_CASHOUT_SECOND_TRANSACTION: define('ADMIN_CASHOUT_SECOND_TRANSACTION', {
         label: 'Versement peut-être payé deux fois', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'refunds.manage', inAppType: 'CASHOUT_ALERT', night: 'DEFER',
         link: () => '/admin/finance#versements-a-reprendre',
-        inApp: (d) => ({ title: 'Versement peut-être payé deux fois', content: `Un versement de ${money(d, 'amount')} était déjà réglé ou renvoyé quand SamirPay a annoncé une seconde transaction. L'argent est peut-être parti deux fois : vérifiez auprès de SamirPay. Un super-administrateur trouve la transaction dans le journal d'audit.` }),
-        sample: { cashout_id: SAMPLE_ID.cashout, amount: 25_000 },
+        // Lot P1-bis (R-4) : versement pas encore parti, donc bloqué ; (R-2) l'identifiant seul ne suffit pas à reconnaître une transaction
+        inApp: (d) => ({ title: 'Versement peut-être payé deux fois', content: field(d, 'blocked') === true
+            ? `SamirPay annonce une seconde transaction pour un versement de ${money(d, 'amount')} qui n'était pas encore parti : il est bloqué jusqu'à votre décision. Comparez l'identifiant et la référence de cette transaction avec ceux du versement dans SamirPay.`
+            : `Un versement de ${money(d, 'amount')} était déjà réglé ou renvoyé quand SamirPay a annoncé une seconde transaction : l'argent est peut-être parti deux fois. Comparez l'identifiant et la référence de cette transaction avec ceux du versement. Un super-administrateur les trouve dans le journal d'audit.` }),
+        sample: { cashout_id: SAMPLE_ID.cashout, amount: 25_000, blocked: false },
+    }),
+    // Lot P1-bis (M-4, R-3) : une seule fois par versement
+    ADMIN_CASHOUT_OUTCOME_CONFLICT: define('ADMIN_CASHOUT_OUTCOME_CONFLICT', {
+        label: 'Versement à l’issue contraire', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'refunds.manage', inAppType: 'CASHOUT_ALERT', night: 'DEFER',
+        link: () => '/admin/finance#versements-a-reprendre',
+        inApp: (d) => {
+            const cause = text(d, 'cause');
+            const amount = money(d, 'amount');
+            const nature = cashoutKindLabel(field(d, 'kind'));
+            const status = field(d, 'cashout_status');
+            const written = status === 'CONFIRME' ? 'marqué versé' : status === 'ECHOUE' ? 'enregistré comme non versé' : 'remis à envoyer';
+            if (cause === 'NO_ANSWER') return { title: 'Versement à vérifier', content: `Un versement de ${amount} (${nature}) a été ${written} pendant qu'un envoi était en cours, et SamirPay n'a pas répondu à cet envoi. L'argent est peut-être parti : vérifiez-le auprès de SamirPay.` };
+            if (cause === 'CONTRARY') return { title: 'Versement à vérifier', content: `SamirPay dit le contraire de ce qui est écrit pour un versement de ${amount} (${nature}), déjà ${written}. Rien n'a été changé : vérifiez-le auprès de SamirPay.` };
+            throw new TemplateDataError('cause', 'inconnue (CONTRARY ou NO_ANSWER attendu)');
+        },
+        sample: { cashout_id: SAMPLE_ID.cashout, amount: 25_000, kind: 'WITHDRAWAL', cause: 'CONTRARY', cashout_status: 'ECHOUE' },
+    }),
+    // Lot P1-bis (M-6)
+    ADMIN_PAYMENT_TASK_LATE: define('ADMIN_PAYMENT_TASK_LATE', {
+        label: 'Tâche des paiements en retard', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'refunds.manage', inAppType: 'CASHOUT_ALERT', night: 'DEFER',
+        link: () => '/admin/finance#versements-a-reprendre',
+        inApp: (d) => ({ title: 'Tâche des paiements en retard', content: `La tâche qui vérifie les paiements et envoie les versements n'a pas eu le temps de tout faire ${formatInteger(num(d, 'count'))} fois de suite. Des versements attendent peut-être : regardez la liste et prévenez l'équipe technique.` }),
+        sample: { count: 3 },
     }),
     // Lot « Légal A » (G28) : fiche signalée, aux administrateurs qui modèrent cette sorte de fiche
     ADMIN_CONTENT_REPORTED: define('ADMIN_CONTENT_REPORTED', {
@@ -3126,6 +3153,8 @@ const CATALOG = {
             const amount = money(d, 'amount');
             const kind = field(d, 'kind');
             if (cause === 'DELAYED') return { title: 'Versement à reprendre', content: `Un versement de ${amount} (${cashoutKindLabel(kind)}) attend depuis plus de 30 minutes.` };
+            // Lot P1-bis (M-2) : issue connue de SamirPay, mais que l'application n'arrive pas à enregistrer jusqu'au bout
+            if (cause === 'EFFECTS') return { title: 'Versement à reprendre', content: `SamirPay a donné l'issue d'un versement de ${amount} (${cashoutKindLabel(kind)}), mais elle n'a pas pu être enregistrée jusqu'au bout. Un nouvel essai se fait toutes les 5 minutes : prévenez l'équipe technique si la ligne reste dans la liste.` };
             if (cause === 'BLOCKED') {
                 const reason = optText(d, 'blocked_reason');
                 const motif = reason ? blockedReasonLabel(reason).replace(/[\s.]+$/, '') : 'informations du bénéficiaire incomplètes';
@@ -3136,7 +3165,7 @@ const CATALOG = {
                         : `Un versement de ${amount} (${cashoutKindLabel(kind)}) est bloqué : ${motif}.`,
                 };
             }
-            throw new TemplateDataError('cause', 'inconnue (DELAYED ou BLOCKED attendu)');
+            throw new TemplateDataError('cause', 'inconnue (DELAYED, BLOCKED ou EFFECTS attendu)');
         },
         sample: { cashout_id: SAMPLE_ID.cashout, amount: 10_200, kind: 'REFUND', cause: 'DELAYED', blocked_reason: null },
     }),

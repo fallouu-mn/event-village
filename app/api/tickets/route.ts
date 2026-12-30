@@ -3,6 +3,7 @@ import { apiFailure } from '@/lib/api/public-error';
 import { eventEndAt } from '@/lib/events/event-end';
 import { eventStartAt } from '@/lib/events/live-status';
 import { isScanCategoryColor } from '@/lib/scan/scan-result';
+import { cashoutIsDelayed } from '@/lib/payments/payment-labels';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { requireActiveSession } from '@/lib/auth/session';
 import { partnerPublicName } from '@/lib/partner/public-name';
@@ -180,15 +181,13 @@ export async function GET(req: NextRequest) {
         if (paymentIds.length > 0) {
             const { data: refunds, error: refundsErr } = await supabase
                 .from('cashouts')
-                .select('payment_id, ticket_id, status, blocked_reason, delay_flagged_at')
+                .select('payment_id, ticket_id, status, blocked_reason, delay_flagged_at, provider_status')
                 .in('payment_id', paymentIds)
                 .in('kind', ['REFUND', 'EVENT_CANCELLATION_REFUND', 'TICKET_REFUND'])
                 .in('status', ['A_ENVOYER', 'ENVOYE', 'INCERTAIN', 'ECHOUE']);
             if (refundsErr) throw new Error(`remboursements des billets : ${refundsErr.message}`);
             for (const c of refunds ?? []) {
-                const delayed = c.status === 'INCERTAIN' || c.status === 'ECHOUE' || c.delay_flagged_at !== null
-                    || (c.blocked_reason !== null && c.blocked_reason !== 'SIMULATED');
-                if (!delayed) continue;
+                if (!cashoutIsDelayed(c)) continue;
                 if (c.ticket_id) delayedTickets.add(String(c.ticket_id));
                 else delayedPayments.add(String(c.payment_id));
             }

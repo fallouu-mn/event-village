@@ -3,6 +3,7 @@
  * retraits en cours, créance, historique. Les écritures ne sont faites que par les RPC SQL.
  */
 import { getServiceRoleClient } from '@/lib/supabase/server';
+import { cashoutIsDelayed } from '@/lib/payments/payment-labels';
 import { rpcWithRetry } from '@/lib/payments/rpc';
 
 export type AccountKind = 'ORGANISATEUR' | 'PARRAINAGE';
@@ -62,7 +63,7 @@ export function effectiveWithdrawalStatus(status: string, cashoutStatus: string 
     return status;
 }
 
-interface CashoutState { status: string; blocked_reason: string | null; delay_flagged_at: string | null }
+interface CashoutState { status: string; blocked_reason: string | null; delay_flagged_at: string | null; provider_status: string | null }
 
 /**
  * Lot 9 bis (R1, B9) : retrait retardé, à dire « Retardé : l’équipe Event Village s’en occupe ». Retrait encore en
@@ -74,8 +75,8 @@ interface CashoutState { status: string; blocked_reason: string | null; delay_fl
 export function withdrawalDelayed(effectiveStatus: string, cashout: CashoutState | null): boolean {
     if (!cashout || (effectiveStatus !== 'PENDING' && effectiveStatus !== 'PROCESSING')) return false;
     if (!['A_ENVOYER', 'ENVOYE', 'INCERTAIN'].includes(cashout.status)) return false;
-    return cashout.status === 'INCERTAIN' || cashout.delay_flagged_at !== null
-        || (cashout.blocked_reason !== null && cashout.blocked_reason !== 'SIMULATED');
+    // Lot P1-bis (M-2) : jamais « retardé » si l'argent est versé, ou peut-être déjà versé
+    return cashoutIsDelayed(cashout);
 }
 
 export async function accountBalance(ownerId: string, kind: AccountKind): Promise<AccountBalance> {
@@ -154,13 +155,14 @@ export async function withdrawalsOf(ownerId: string, kind: AccountKind, limit = 
     const cashoutState = new Map<string, CashoutState>();
     if (cashoutIds.length > 0) {
         const { data: cashouts, error: cErr } = await getServiceRoleClient().from('cashouts')
-            .select('id, status, blocked_reason, delay_flagged_at').in('id', cashoutIds);
+            .select('id, status, blocked_reason, delay_flagged_at, provider_status').in('id', cashoutIds);
         if (cErr) throw new Error(`Envois des retraits ${kind} indisponibles : ${cErr.message}`);
         for (const c of cashouts ?? []) {
             cashoutState.set(String(c.id), {
                 status: String(c.status),
                 blocked_reason: c.blocked_reason === null || c.blocked_reason === undefined ? null : String(c.blocked_reason),
                 delay_flagged_at: c.delay_flagged_at === null || c.delay_flagged_at === undefined ? null : String(c.delay_flagged_at),
+                provider_status: c.provider_status === null || c.provider_status === undefined ? null : String(c.provider_status),
             });
         }
     }
@@ -187,12 +189,13 @@ export async function withdrawalOfCashout(ownerId: string, cashoutId: string): P
     if (error) throw new Error(`Retrait de l'envoi ${cashoutId} indisponible : ${error.message}`);
     if (!data) return null;
     const { data: cashout, error: cErr } = await getServiceRoleClient().from('cashouts')
-        .select('id, status, blocked_reason, delay_flagged_at').eq('id', cashoutId).maybeSingle();
+        .select('id, status, blocked_reason, delay_flagged_at, provider_status').eq('id', cashoutId).maybeSingle();
     if (cErr) throw new Error(`Envoi ${cashoutId} indisponible : ${cErr.message}`);
     const state: CashoutState | null = cashout ? {
         status: String(cashout.status),
         blocked_reason: cashout.blocked_reason === null || cashout.blocked_reason === undefined ? null : String(cashout.blocked_reason),
         delay_flagged_at: cashout.delay_flagged_at === null || cashout.delay_flagged_at === undefined ? null : String(cashout.delay_flagged_at),
+        provider_status: cashout.provider_status === null || cashout.provider_status === undefined ? null : String(cashout.provider_status),
     } : null;
     const { cashout_id: _cashout, ...w } = data;
     void _cashout;

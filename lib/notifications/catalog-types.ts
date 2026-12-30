@@ -311,7 +311,11 @@ export interface TemplateData {
     ADMIN_PAYMENT_TO_REVIEW: { payment_id: string; amount: number; target: string };
     ADMIN_PAYMENTS_STUCK: { payment_id: string; count: number; amount: number };
     /** Lot P1 (contre-vérification, I-3) : seconde transaction SamirPay reçue pour un versement déjà clos ou renvoyé. */
-    ADMIN_CASHOUT_SECOND_TRANSACTION: { cashout_id: string; amount: number };
+    ADMIN_CASHOUT_SECOND_TRANSACTION: { cashout_id: string; amount: number; blocked?: boolean };
+    /** Lot P1-bis (M-4, R-3) : SamirPay dit l'inverse de l'issue écrite, ou envoi sans réponse d'un versement déjà clos. */
+    ADMIN_CASHOUT_OUTCOME_CONFLICT: { cashout_id: string; amount: number; kind: string; cause: 'CONTRARY' | 'NO_ANSWER' | string; cashout_status: string };
+    /** Lot P1-bis (M-6) : étapes de la tâche des paiements remises plusieurs passages de suite. */
+    ADMIN_PAYMENT_TASK_LATE: { count: number };
     ADMIN_CONTENT_REPORTED: { report_id: string; target_type: string; target_id: string; title: string; reason: string };
     CONTENT_REPORT_RECEIVED: { report_id: string; target_type: string; title: string };
     ADMIN_WITHDRAWAL_REJECTED: { cashout_id: string; amount: number; not_paid?: boolean };
@@ -347,7 +351,7 @@ export interface TemplateData {
     WITHDRAWAL_DELAYED: { cashout_id: string; amount: number; account_kind?: AccountKind | string };
     ADMIN_CASHOUT_TO_RESUME: {
         cashout_id: string; amount: number; kind: 'REFUND' | 'EVENT_CANCELLATION_REFUND' | 'TICKET_REFUND' | 'WITHDRAWAL' | string;
-        cause: 'DELAYED' | 'BLOCKED' | string; blocked_reason?: string | null;
+        cause: 'DELAYED' | 'BLOCKED' | 'EFFECTS' | string; blocked_reason?: string | null;
     };
     PAYMENT_REFUND_STARTED: OptionalEventData & { payment_id: string; amount: number; operator?: OperatorCode | string | null; duplicate_of?: string | null; withheld?: number | null; refund_amount?: number | null };
     ADMIN_PARTNER_RESUBMITTED: { partner_id: string; company: string };

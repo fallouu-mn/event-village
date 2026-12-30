@@ -4,6 +4,7 @@ import { getServerEnv } from '@/lib/env';
 import { holdMinutesOf, paymentDeadlineOf } from '@/lib/payments/checkout.service';
 import { loadPayment, reconcilePayment, type PaymentRecord } from '@/lib/payments/confirmation.service';
 import { maskPhone } from '@/lib/payments/payer-phone';
+import { cashoutIsDelayed } from '@/lib/payments/payment-labels';
 import { isUnderReview, REVIEWABLE_STATUSES } from '@/lib/payments/payment-watch';
 import { isDeliverableEmail, isEmailEnabled } from '@/lib/notifications/channels';
 import { getServiceRoleClient } from '@/lib/supabase/server';
@@ -24,13 +25,12 @@ interface StatusItem { category_id: string; category_name: string | null; quanti
  */
 async function refundDelayedOf(paymentId: string): Promise<boolean> {
     const { data, error } = await getServiceRoleClient().from('cashouts')
-        .select('status, blocked_reason, delay_flagged_at')
+        .select('status, blocked_reason, delay_flagged_at, provider_status')
         .eq('payment_id', paymentId)
         .in('kind', ['REFUND', 'EVENT_CANCELLATION_REFUND', 'TICKET_REFUND'])
         .in('status', ['A_ENVOYER', 'ENVOYE', 'INCERTAIN', 'ECHOUE']);
     if (error) throw new Error(`lecture des remboursements du paiement : ${error.message}`);
-    return (data ?? []).some((c) => c.status === 'INCERTAIN' || c.status === 'ECHOUE' || c.delay_flagged_at !== null
-        || (c.blocked_reason !== null && c.blocked_reason !== 'SIMULATED'));
+    return (data ?? []).some(cashoutIsDelayed);
 }
 
 /** Lien de succès selon la cible (D62 : un abonnement ne mène jamais vers /orders). */

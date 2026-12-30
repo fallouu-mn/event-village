@@ -44,7 +44,11 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
     CASHOUT_BATCH_PARTIAL: 'Lot de versements incomplet',
     CASHOUT_EFFECTS_RESUMED: 'Versement à moitié fait, terminé',
     CASHOUT_OUTCOME_CONFLICT: 'Versement : issue contraire ou seconde transaction',
+    CASHOUT_ALERT_CLEARED: 'Alerte d’un versement vérifiée',
     PAYMENT_TO_REVIEW: 'Paiement reçu, achat à vérifier',
+    PAYMENT_REVIEW_DELIVERED: 'Paiement vérifié : achat livré',
+    PAYMENT_REVIEW_REFUNDED: 'Paiement vérifié : remboursé',
+    PAYMENT_TASK_LATE: 'Tâche des paiements en retard',
     PAYMENT_RECONCILE_STUCK: 'Paiement non vérifié après 3 essais',
     CASH_COLLECTED: 'Espèces encaissées',
     CASH_REFUND_MARKED: 'Remboursement en espèces noté',
@@ -142,13 +146,14 @@ export const AUDIT_OBJECT_LABELS: Readonly<Record<string, string>> = {
     refunds: 'Remboursement',
     notification_outbox: 'Envoi',
     finance_ledger: 'Solde dû',
+    task_watch: 'Tâche automatique',
     finance_debts: 'Créance',
 };
 
 /** Actions proposées au filtre du journal (les plus utiles au super-administrateur), dans l'ordre de la liste. */
 export const AUDIT_ACTION_FILTER: readonly string[] = [
     'USER_STATUS_SET', 'ROLES_SET', 'UPDATE_PERMISSIONS', 'PARTNER_STATUS_SET', 'EVENT_UPDATED', 'CASHOUT_MARKED_PAID',
-    'CASHOUT_NOT_SENT', 'ANONYMIZE_USER', 'UNAUTHORIZED_ACCESS_ATTEMPT',
+    'CASHOUT_NOT_SENT', 'CASHOUT_ALERT_CLEARED', 'PAYMENT_REVIEW_DELIVERED', 'PAYMENT_REVIEW_REFUNDED', 'ANONYMIZE_USER', 'UNAUTHORIZED_ACCESS_ATTEMPT',
     'SUPPORT_TICKET_SEARCH_BY_PHONE', 'ADMIN_WITHDRAWALS_EXPORTED', 'ADMIN_COMMISSIONS_EXPORTED', 'ACCOUNT_DELETION',
     'ADMIN_LIST_VIEWED', 'CLIENT_RECORD_VIEWED', 'PARTNER_RECORD_VIEWED', 'PARTNER_DOCUMENT_VIEWED',
     'PARTNER_DATA_VIEWED', 'PARTICIPANTS_EXPORTED', 'CLIENT_DOCUMENT_OPENED',

@@ -38,6 +38,13 @@
  * Contre-vérification du lot P1 : toute écriture qui suit un envoi vise CET envoi (thisAttempt, p_attempt), jamais un renvoi fait
  * entre-temps (B-1) ; l'identifiant d'un envoi parti est écrit en trois essais, puis rendu dans l'erreur (I-2, recordSent) ; une
  * transaction reçue pour une ligne déjà close est signalée aux administrateurs (I-3, reportSecondTransaction).
+ * Lot P1-bis :
+ *  - R-4 : une seconde transaction reçue pour une ligne encore à envoyer la bloque (SECONDE_TRANSACTION, en base) ; seule une
+ *    décision d'administrateur la débloque ;
+ *  - une décision porte sur l'envoi que le serveur vient de relire (seen_attempt, seen_transaction_id) : deux « Renvoyer » en même
+ *    temps n'en font qu'un ;
+ *  - R-3 : envoi resté sans réponse alors que la ligne est déjà close : avis aux administrateurs (cashout_unanswered) ;
+ *  - M-3 : un INCERTAIN qui a un identifiant SamirPay est relu par confirmSent, comme un ENVOYE.
  */
 import { logAdminAlert } from '@/lib/admin/alerts';
 import { PublicError } from '@/lib/api/public-error';
@@ -94,7 +101,12 @@ const BLOCK_LABELS: Readonly<Record<string, string>> = {
     // Lot 9 bis (B5, B19, contrat 5.1)
     LIMITE_COMPTE: 'montant hors des limites du compte SamirPay',
     ACCOUNT_SUSPENDED: 'compte du bénéficiaire suspendu',
+    // Lot P1-bis (R-4) : posé et gardé par la base
+    SECONDE_TRANSACTION: 'une seconde transaction a été reçue : une décision est attendue',
 };
+
+/** Lot P1-bis (R-4) : ligne bloquée parce que SamirPay a annoncé une transaction de plus pour ce versement. */
+export const SECOND_TRANSACTION_BLOCK = 'SECONDE_TRANSACTION';
 
 /** Lot 9 bis (contrat 5.1) : motif de blocage en français, jamais le code ; null pour un code inconnu. */
 export function cashoutBlockLabel(code: string | null | undefined): string | null {
@@ -125,6 +137,18 @@ const DECISION_REFUSALS: Readonly<Record<string, number>> = {
     PROVIDER_PENDING: 409,
     PROVIDER_SAYS_FAILED: 409,
     NAME_STILL_UNKNOWN: 409,
+    STALE_ATTEMPT: 409,
+};
+
+/** Lot P1-bis (M-2) : refus de cashout_alert_clear → statut HTTP ; tout autre code est une panne. */
+const ALERT_REFUSALS: Readonly<Record<string, number>> = {
+    REASON_REQUIRED: 400,
+    FORBIDDEN: 403,
+    SUPERADMIN_ONLY: 403,
+    PASSWORD_CONFIRMATION_REQUIRED: 403,
+    CASHOUT_NOT_FOUND: 404,
+    DECISION_REQUIRED: 409,
+    NOTHING_TO_CLEAR: 409,
 };
 
 /** Lot 9 ter (0.3, contrat A.2.3) : refus de cashout_admin_not_sent → statut HTTP ; tout autre code est une panne. */
@@ -171,9 +195,10 @@ async function load(id: string): Promise<CashoutRow> {
 /**
  * `only.from` : la ligne n'est changée que si elle est encore dans ce statut (une issue écrite entre-temps n'est jamais effacée) ;
  * `only.claimedAt` : et si elle est encore sur cet envoi (heure de sa réservation). Rend faux si rien n'a été changé.
+ * `only.keepDate` : updated_at ne bouge pas (date « Depuis le » d'un versement incertain).
  */
-async function patch(id: string, fields: Record<string, unknown>, only: { from?: CashoutStatus; claimedAt?: string | null } = {}): Promise<boolean> {
-    let query = getServiceRoleClient().from('cashouts').update({ ...fields, updated_at: new Date().toISOString() }).eq('id', id);
+async function patch(id: string, fields: Record<string, unknown>, only: { from?: CashoutStatus; claimedAt?: string | null; keepDate?: boolean } = {}): Promise<boolean> {
+    let query = getServiceRoleClient().from('cashouts').update(only.keepDate ? fields : { ...fields, updated_at: new Date().toISOString() }).eq('id', id);
     if (only.from) query = query.eq('status', only.from);
     if (only.claimedAt) query = query.eq('send_started_at', only.claimedAt);
     const { data, error } = await query.select('id');
@@ -233,6 +258,36 @@ async function reportSecondTransaction(row: CashoutRow, provider: Record<string,
     if (error || !data) throw new Error(`Seconde transaction de l'envoi ${row.idempotency_key} non signalée : ${error?.message ?? 'réponse vide'}`);
     if (data.second) console.error(`[cashout] envoi ${row.idempotency_key} (${data.status}) : transaction ${String(provider.transaction_id)} reçue en plus, administrateurs prévenus`);
     return data.status;
+}
+
+/** Lot P1-bis (R-3) : envoi sans réponse d'une ligne close ou renvoyée entre-temps. Un avis non écrit ne change pas l'issue de l'envoi. */
+async function reportUnanswered(row: CashoutRow): Promise<void> {
+    try {
+        const { error } = await rpcWithRetry('cashout_unanswered', { p_cashout_id: row.id });
+        if (error) throw new Error(error.message);
+    } catch (err) {
+        console.error(`[cashout] envoi ${row.idempotency_key} sans réponse, versement déjà clos : administrateurs NON prévenus :`, err instanceof Error ? err.message : String(err));
+    }
+}
+
+/**
+ * Lot P1-bis (M-3) : versements à relire chez SamirPay : ENVOYE du plus anciennement relu au plus récent, et INCERTAIN qui ont un
+ * identifiant. La date d'un INCERTAIN ne bouge pas à la lecture (elle dit depuis quand il attend) : les INCERTAIN passent donc
+ * à tour de rôle d'un passage à l'autre, un sur deux dans la file, et aucune des deux sortes ne prive l'autre de lecture.
+ */
+async function toConfirm(limit: number, now: number): Promise<CashoutRow[]> {
+    const read = async (status: 'ENVOYE' | 'INCERTAIN') => {
+        const { data, error } = await getServiceRoleClient().from('cashouts').select('*').eq('status', status).not('samirpay_transaction_id', 'is', null).eq('simulated', isSimulationRun())
+            .order('updated_at', { ascending: true }).order('id', { ascending: true }).limit(limit);
+        if (error) throw new Error(`Lecture des envois à confirmer impossible : ${error.message}`);
+        return (data ?? []) as CashoutRow[];
+    };
+    const [sent, unsure] = await Promise.all([read('ENVOYE'), read('INCERTAIN')]);
+    const turn = unsure.length > 0 ? Math.floor(now / UNSENT_MIN_AGE_MS) % unsure.length : 0;
+    const rotated = [...unsure.slice(turn), ...unsure.slice(0, turn)];
+    const queue: CashoutRow[] = [];
+    for (let i = 0; i < Math.max(sent.length, rotated.length); i++) queue.push(...sent.slice(i, i + 1), ...rotated.slice(i, i + 1));
+    return queue.slice(0, limit);
 }
 
 /**
@@ -497,6 +552,8 @@ export class CashoutService {
         // Close pendant l'envoi : son issue reste, mais l'argent de cet envoi-ci est peut-être parti : le journal le dit
         const written = await patch(row.id, { status: 'INCERTAIN', last_error: message, provider_status: isSamirPayError(err) ? err.kind : 'INTERNAL' }, thisAttempt(row));
         await alert({ ...row, status: 'INCERTAIN' }, 'UNCERTAIN', `issue incertaine (${message})${written ? '' : ', versement déjà clos pendant l’envoi : issue gardée'}`);
+        // Lot P1-bis (R-3) : la ligne n'est plus sur cet envoi : le journal ne suffit pas, les administrateurs sont prévenus une fois
+        if (!written) await reportUnanswered(row);
         return { status: 'INCERTAIN' };
     }
 
@@ -643,7 +700,7 @@ export class CashoutService {
         }
 
         const { data: row, error } = await getServiceRoleClient().from('cashouts')
-            .select('id, kind, status, samirpay_transaction_id').eq('id', input.cashoutId).maybeSingle();
+            .select('id, kind, status, samirpay_transaction_id, attempt_count').eq('id', input.cashoutId).maybeSingle();
         if (error) throw new Error(`Lecture du versement ${input.cashoutId} impossible : ${error.message}`);
         if (!row) throw new PublicError('Versement introuvable.', 'CASHOUT_NOT_FOUND', 404);
 
@@ -664,7 +721,9 @@ export class CashoutService {
         }
 
         const { data, error: rpcErr } = await getServiceRoleClient().rpc('cashout_admin_decide', {
-            p: { cashout_id: row.id, actor_id: input.actorId, session_id: input.sessionId ?? null, action: input.action, reason, reference, fees, provider_status: providerStatus },
+            p: { cashout_id: row.id, actor_id: input.actorId, session_id: input.sessionId ?? null, action: input.action, reason, reference, fees, provider_status: providerStatus,
+                // Lot P1-bis : l'envoi relu ci-dessus ; la base refuse (STALE_ATTEMPT) si la ligne n'est plus dessus
+                seen_attempt: row.attempt_count, seen_transaction_id: row.samirpay_transaction_id },
         });
         if (rpcErr || !data) throw new Error(`Décision ${input.action} sur le versement ${row.id} impossible : ${rpcErr?.message ?? 'réponse vide'}`);
         const decided = data as { ok?: boolean; code?: string; message?: string; status?: CashoutStatus };
@@ -735,24 +794,50 @@ export class CashoutService {
     }
 
     /**
-     * Confirmation des envois ENVOYE par l'endpoint de statut (réconciliation). Lot P1 : issue et effets écrits ensemble
+     * Lot P1-bis (M-2) — « Marquer vérifié » : une personne a regardé l'alerte d'un versement (seconde transaction, issue contraire)
+     * chez SamirPay ; la ligne sort de « Versements à reprendre ». Aucun argent ne bouge. Retrait : super-administrateur et mot
+     * de passe récent (`guardWithdrawal`, revérifiés par la base).
+     */
+    static async adminClearAlert(input: { cashoutId: string; actorId: string; sessionId: string | null; guardWithdrawal?: () => Promise<void>; note: unknown }): Promise<{ ok: true }> {
+        if (!UUID_RE.test(input.cashoutId)) throw new PublicError('Versement introuvable.', 'CASHOUT_NOT_FOUND', 404);
+        const note = typeof input.note === 'string' ? input.note.trim() : '';
+        if (note.length < 10 || note.length > 500) throw new PublicError('Indiquez ce que vous avez vérifié (de 10 à 500 caractères).', 'REASON_REQUIRED', 400);
+        const row = await getServiceRoleClient().from('cashouts').select('kind').eq('id', input.cashoutId).maybeSingle();
+        if (row.error) throw new Error(`Lecture du versement ${input.cashoutId} impossible : ${row.error.message}`);
+        if (row.data?.kind === 'WITHDRAWAL') await input.guardWithdrawal?.();
+        const { data, error } = await getServiceRoleClient().rpc('cashout_alert_clear', {
+            p: { cashout_id: input.cashoutId, actor_id: input.actorId, session_id: input.sessionId, note },
+        });
+        if (error || !data) throw new Error(`Alerte du versement ${input.cashoutId} non close : ${error?.message ?? 'réponse vide'}`);
+        const out = data as { ok?: boolean; code?: string; message?: string };
+        if (out.ok === true) return { ok: true };
+        const code = String(out.code ?? '');
+        if (!(code in ALERT_REFUSALS) || !out.message) throw new Error(`Refus inattendu de cashout_alert_clear : ${JSON.stringify(out).slice(0, 300)}`);
+        throw new PublicError(out.message, code, ALERT_REFUSALS[code]);
+    }
+
+    /**
+     * Confirmation des envois ENVOYE, et des INCERTAIN qui ont un identifiant (lot P1-bis, M-3), par l'endpoint de statut (réconciliation). Lot P1 : issue et effets écrits ensemble
      * (settle) ; une ligne en erreur reste ENVOYE et sera relue ; la ligne relue la plus anciennement passe d'abord
      * (updated_at), pour qu'une ligne en erreur ne prive jamais les autres. `mayStart` : temps restant du passage. `stale` :
      * issues d'un envoi remplacé pendant la lecture (« Renvoyer » d'un administrateur) : rien n'est écrit, ce n'est pas un échec.
      */
     static async confirmSent(limit = 50, opts: { readTimeoutMs?: number; mayStart?: () => boolean } = {}): Promise<{ checked: number; confirmed: number; failed: number; stale: number }> {
-        const { data, error } = await getServiceRoleClient().from('cashouts').select('*').eq('status', 'ENVOYE').not('samirpay_transaction_id', 'is', null).eq('simulated', isSimulationRun())
-            .order('updated_at', { ascending: true }).order('id', { ascending: true }).limit(limit);
-        if (error) throw new Error(`Lecture des envois à confirmer impossible : ${error.message}`);
         const out = { checked: 0, confirmed: 0, failed: 0, stale: 0 };
-        for (const row of (data ?? []) as CashoutRow[]) {
+        for (const row of await toConfirm(limit, Date.now())) {
             if (opts.mayStart && !opts.mayStart()) break;
             out.checked++;
             const transactionId = row.samirpay_transaction_id!;
             const attempt = { transaction_id: transactionId };
+            /** Ligne relue sans issue écrite : un ENVOYE repasse en fin de file, un INCERTAIN garde sa date. */
+            const reread = (fields: Record<string, unknown> = {}) => (row.status === 'INCERTAIN'
+                ? (Object.keys(fields).length > 0 ? patch(row.id, fields, { from: 'INCERTAIN', keepDate: true }) : Promise.resolve(true))
+                : patch(row.id, fields, { from: 'ENVOYE' }));
+            let paid = false;
             try {
                 const s = await samirPayClient.checkTransactionStatus(transactionId, { timeoutMs: opts.readTimeoutMs });
                 if (s.status === 'SUCCESS') {
+                    paid = true;
                     if (await settle(row, attempt, 'CONFIRME', transactionId, { provider_status: s.status })) {
                         out.confirmed++;
                     } else {
@@ -765,13 +850,14 @@ export class CashoutService {
                     if (written) await alert({ ...row, status: 'ECHOUE' }, 'REJECTED', `envoi ${s.status} chez SamirPay`);
                     else out.stale++;
                 } else {
-                    await patch(row.id, {}, { from: 'ENVOYE' });
+                    await reread();
                 }
             } catch (err) {
                 out.failed++;
                 console.error(`[cashout] envoi ${row.idempotency_key} non soldé, relu au prochain passage :`, err instanceof Error ? err.message : String(err));
                 try {
-                    await patch(row.id, {}, { from: 'ENVOYE' });
+                    // Versé, issue non écrite : gardé sur la ligne, pour que personne ne dise « retardé » au bénéficiaire (M-2)
+                    await reread(paid ? { provider_status: 'SUCCESS' } : {});
                 } catch (patchErr) {
                     console.error(`[cashout] ordre de relecture de l'envoi ${row.idempotency_key} non mis à jour :`, patchErr instanceof Error ? patchErr.message : String(patchErr));
                 }
