@@ -152,18 +152,19 @@ Suites existantes complétées, aucun contrôle retiré : `notif-modeles`, `noti
 | 1292 | **complet** | `fbc880c761` | **vert**, avant la contre-vérification |
 | 1293 | rapide, 180 suites | `b5c792740d` | rouge : 2 suites (identifiant technique dans un avis, interdit ; liste attendue du script de vérification à compléter), corrigées |
 | 1294 | rapide, 17 suites | `032fb80a83` | vert |
+| 1295 | **complet** | `654b3cdc58` | **vert** |
 
-Sortie du run 1292 :
+Sortie du run 1295 :
 
 ```
 job_status=success   build=success   js_budget=success   e2e=success
 responsive=success   perf_mobile=success   controle_lots=ok
-TOTAL : 768 suite(s) — 768 réussie(s), 0 en échec, 0 expirée(s)
+TOTAL : 769 suite(s) — 769 réussie(s), 0 en échec, 0 expirée(s)
 [JS-BUDGET] toutes les routes budgétées sont dans leur budget.
 VERDICT : OK — tous les seuils sont tenus
 ```
 
-`main` était à `96b6318498` (lot du logo compris, branche rebasée dessus). Seul ce rapport a changé après le run 1292.
+`main` était à `96b6318498` (lot du logo compris, branche rebasée dessus). Seul ce rapport a changé après le run 1295.
 
 Rien n'a été lancé en local contre une base : Docker n'y tourne pas. Aucun appel au vrai SamirPay : les pannes sont simulées avec le faux
 service des tests.
