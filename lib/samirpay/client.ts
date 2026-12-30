@@ -12,7 +12,7 @@ export { SamirPayHttpClient } from './http-client';
 
 export const samirPayClient: PaymentGateway = {
     initDirectPayment: (payload) => getPaymentGateway().initDirectPayment(payload),
-    checkTransactionStatus: (transactionId) => getPaymentGateway().checkTransactionStatus(transactionId),
-    getSolde: () => getPaymentGateway().getSolde(),
+    checkTransactionStatus: (transactionId, options) => getPaymentGateway().checkTransactionStatus(transactionId, options),
+    getSolde: (options) => getPaymentGateway().getSolde(options),
     sendCashout: (payload) => getPaymentGateway().sendCashout(payload),
 };

@@ -31,12 +31,16 @@
  *    LIMITE_COMPTE) et lève sa réservation, au lieu de la passer ECHOUE ;
  *  - le retrait d'un bénéficiaire non ACTIF ne part pas (skipped ACCOUNT_SUSPENDED), il repart à la réactivation :
  *    un seul contrôle, ici, pour l'envoi, la reprise et « Renvoyer ».
+ * Lot P1 (D2) : l'issue (CONFIRME, ECHOUE) et ses effets s'écrivent ensemble, par cashout_settle (une transaction). Si cette
+ * écriture échoue, rien n'est à moitié fait et l'issue connue est gardée pour la reprise automatique :
+ *  - envoi réussi : ENVOYE avec l'identifiant SamirPay, relu puis soldé par confirmSent ;
+ *  - envoi refusé : la ligne reste réservée, marquée REFUS_A_APPLIQUER, soldée par cashouts_effects_resume (resumeEffects).
  */
 import { logAdminAlert } from '@/lib/admin/alerts';
 import { PublicError } from '@/lib/api/public-error';
 import { isSimulationRun } from '@/lib/integrations/simulation';
 import { samirPayClient } from '@/lib/samirpay/client';
-import { isSamirPayError, type SamirPayOperatorName } from '@/lib/samirpay/types';
+import { isSamirPayError, type SamirPayCashoutResult, type SamirPayOperatorName } from '@/lib/samirpay/types';
 import { getServiceRoleClient } from '@/lib/supabase/server';
 import { maskPhone } from './payer-phone';
 import { rpcWithRetry } from './rpc';
@@ -71,7 +75,9 @@ export type SendRefusal = 'SIMULATED' | 'REAL_IN_SIMULATION';
 
 export interface SendOutcome {
     status: CashoutStatus;
-    skipped?: 'NOT_A_ENVOYER' | 'BLOCKED' | 'ALREADY_CLAIMED' | 'SOLDE_INSUFFISANT' | 'SOLDE_UNAVAILABLE' | 'ACCOUNT_SUSPENDED' | SendRefusal;
+    skipped?: 'NOT_A_ENVOYER' | 'BLOCKED' | 'ALREADY_CLAIMED' | 'SOLDE_INSUFFISANT' | 'SOLDE_UNAVAILABLE' | 'ACCOUNT_SUSPENDED'
+    /** Lot P1 : refus connu mais pas encore écrit (repris par la tâche) ; envoi remis au passage suivant, faute de temps. */
+    | 'EFFECTS_PENDING' | 'TIME_BUDGET' | SendRefusal;
     /** Lot 9 bis (B6) : frais réels renvoyés par SamirPay pour un transfert parti, s'ils sont connus. */
     fees?: number | null;
 }
@@ -159,8 +165,10 @@ async function load(id: string): Promise<CashoutRow> {
     return data as CashoutRow;
 }
 
-async function patch(id: string, fields: Record<string, unknown>): Promise<void> {
-    const { error } = await getServiceRoleClient().from('cashouts').update({ ...fields, updated_at: new Date().toISOString() }).eq('id', id);
+/** `onlyFrom` : la ligne n'est changée que si elle est encore dans ce statut (une issue écrite entre-temps n'est jamais effacée). */
+async function patch(id: string, fields: Record<string, unknown>, onlyFrom?: CashoutStatus): Promise<void> {
+    const query = getServiceRoleClient().from('cashouts').update({ ...fields, updated_at: new Date().toISOString() }).eq('id', id);
+    const { error } = await (onlyFrom ? query.eq('status', onlyFrom) : query);
     if (error) throw new Error(`Mise à jour du cashout ${id} impossible : ${error.message}`);
 }
 
@@ -184,14 +192,27 @@ async function alert(row: CashoutRow, reason: string, detail: string): Promise<v
     if (error) console.error(`[cashout] horodatage de l'alerte ${row.id} impossible :`, error.message);
 }
 
+/** Marque d'un refus de SamirPay dont l'écriture a échoué : reprise par cashouts_effects_resume (même texte en base). */
+export const REFUSAL_TO_APPLY = 'REFUS_A_APPLIQUER';
+
 /**
- * Effets d'un envoi confirmé ou refusé (cashout_finalize, en base). Lot 6 (J2.2) : le message au
- * bénéficiaire (remboursement versé, retrait versé ou refusé) est mis en file par le trigger
- * trg_cashouts_notify au changement de statut ; le versement n'est annoncé qu'à la confirmation.
+ * Lot P1 (D2) : issue d'un envoi et ses effets (cashout_settle, en base), dans une seule transaction. Lot 6 (J2.2) : le
+ * message au bénéficiaire (remboursement versé, retrait versé ou refusé) est mis en file par le trigger trg_cashouts_notify
+ * au changement de statut ; le versement n'est annoncé qu'à la confirmation.
  */
-async function finalize(row: CashoutRow, outcome: 'CONFIRME' | 'ECHOUE', detail: string): Promise<void> {
-    const { data, error } = await rpcWithRetry<Record<string, unknown>>('cashout_finalize', { p_cashout_id: row.id, p_outcome: outcome, p_detail: detail });
+async function settle(row: CashoutRow, outcome: 'CONFIRME' | 'ECHOUE', detail: string, provider: Record<string, unknown>): Promise<void> {
+    const { data, error } = await rpcWithRetry<{ ok?: boolean; code?: string; status?: string }>('cashout_settle', {
+        p_cashout_id: row.id, p_outcome: outcome, p_detail: detail, p_provider: provider,
+    });
     if (error || !data) throw new Error(`Finalisation de l'envoi ${row.idempotency_key} impossible : ${error?.message ?? 'réponse vide'}`);
+    if (data.ok === true) return;
+    // L'autre issue est déjà écrite (par exemple un constat « non versé » pendant l'envoi) : rien n'est changé, tout est journalisé
+    const logged = await logAdminAlert({
+        action: 'CASHOUT_OUTCOME_CONFLICT', objectType: 'cashouts', objectId: row.id,
+        metadata: { cashout_id: row.id, kind: row.kind, amount: row.amount, code: data.code, status: data.status, outcome, provider },
+    });
+    if (!logged) console.error(`[cashout] issue contraire de l'envoi ${row.idempotency_key} non journalisée`);
+    throw new Error(`Finalisation de l'envoi ${row.idempotency_key} refusée : ${data.code} (${data.status})`);
 }
 
 /** Lot 9 bis (B19) : un retrait ne part que vers un compte ACTIF. Lecture en échec : l'erreur remonte. */
@@ -220,6 +241,14 @@ async function unblockBalance(id: string): Promise<boolean> {
         .select('id');
     if (error) throw new Error(`Levée du blocage de l'envoi ${id} impossible : ${error.message}`);
     return (data?.length ?? 0) > 0;
+}
+
+/** Lot P1 (D1) : limites posées par la tâche payments-reconcile ; absentes ailleurs. */
+export interface BatchLimits {
+    /** Délai d'une lecture (statut, solde) chez SamirPay ; jamais appliqué à un envoi. */
+    readTimeoutMs?: number;
+    /** Reste-t-il le temps d'un envoi entier ? */
+    maySend?: () => boolean;
 }
 
 export class CashoutService {
@@ -260,7 +289,7 @@ export class CashoutService {
     }
 
     /** Envoie un cashout A_ENVOYER (au plus une fois, quel que soit le nombre d'appels). */
-    static async send(cashoutId: string, opts: { skipBalanceCheck?: boolean } = {}): Promise<SendOutcome> {
+    static async send(cashoutId: string, opts: { skipBalanceCheck?: boolean; readTimeoutMs?: number } = {}): Promise<SendOutcome> {
         let row = await load(cashoutId);
         if (row.status !== 'A_ENVOYER') return { status: row.status, skipped: 'NOT_A_ENVOYER' };
         const refusal = cashoutSendRefusal(row, isSimulationRun());
@@ -289,7 +318,7 @@ export class CashoutService {
         if (!opts.skipBalanceCheck) {
             let solde: number;
             try {
-                solde = (await samirPayClient.getSolde()).solde;
+                solde = (await samirPayClient.getSolde({ timeoutMs: opts.readTimeoutMs })).solde;
             } catch (err) {
                 console.error(`[cashout] solde SamirPay indisponible, envoi ${row.idempotency_key} différé :`, err instanceof Error ? err.message : String(err));
                 return { status: row.status, skipped: 'SOLDE_UNAVAILABLE' };
@@ -315,51 +344,76 @@ export class CashoutService {
         if (!claimed?.length) return { status: row.status, skipped: 'ALREADY_CLAIMED' };
         row = claimed[0] as CashoutRow;
 
+        let res: SamirPayCashoutResult;
         try {
-            const res = await samirPayClient.sendCashout({
+            res = await samirPayClient.sendCashout({
                 phoneNumber: row.phone_number!,
                 operatorName: row.operator!,
                 amount: Number(row.amount),
                 firstName: row.first_name!,
                 lastName: row.last_name!,
             });
-            const confirmed = res.status === 'SUCCESS';
-            const now = new Date().toISOString();
-            // Lot 9 bis (H6, X2, fix(9b.H6-SV)) : frais réels, débit total (valeur absolue de netAmount), référence de
-            // l'opérateur et référence SamirPay écrits dans la même mise à jour que le statut, avant cashout_finalize
-            // (cashout_fee_apply y lit samirpay_fees). Une valeur absente n'est jamais inventée : la colonne reste NULL.
-            const providerFields: Record<string, unknown> = {};
-            if (res.fees !== undefined && res.fees !== null) providerFields.samirpay_fees = res.fees;
-            if (res.netAmount !== undefined && res.netAmount !== null) providerFields.samirpay_net_amount = Math.abs(res.netAmount);
-            if (res.refOperator) providerFields.samirpay_ref_operator = res.refOperator;
-            if (res.reference) providerFields.samirpay_reference = res.reference;
-            await patch(row.id, { status: confirmed ? 'CONFIRME' : 'ENVOYE', sent_at: now, confirmed_at: confirmed ? now : null, samirpay_transaction_id: res.transactionId, provider_status: res.status, ...providerFields });
-            if (confirmed) await finalize(row, 'CONFIRME', res.transactionId);
-            // Reste S3 : `fees` seulement s'ils sont connus ; sans frais, l'issue garde sa forme du lot 8
-            // (essai-simule:514, `{ status: 'CONFIRME' }` exact).
-            const status: CashoutStatus = confirmed ? 'CONFIRME' : 'ENVOYE';
-            return res.fees !== undefined && res.fees !== null ? { status, fees: res.fees } : { status };
         } catch (err) {
-            const message = err instanceof Error ? err.message : String(err);
-            // Lot 9 bis (B5, contrat 5.1) : refus 400 « solde insuffisant » ou « hors des limites du compte » : rien n'est
-            // débité (v1.2 §5.1). Blocage lisible au lieu d'ECHOUE, réservation levée : le solde manquant est repris par
-            // le cron quand il revient, la limite attend « Renvoyer ».
-            if (isSamirPayError(err) && err.kind === 'REJECTED' && err.code && PROVIDER_BLOCKS[err.code]) {
-                const blockedBy = PROVIDER_BLOCKS[err.code];
-                await patch(row.id, { blocked_reason: blockedBy, send_started_at: null, last_error: message, provider_status: err.code });
-                await alert({ ...row, blocked_reason: blockedBy }, 'BLOCKED', `${BLOCK_LABELS[blockedBy]} (${message})`);
-                return { status: 'A_ENVOYER', skipped: blockedBy === 'SOLDE_INSUFFISANT' ? 'SOLDE_INSUFFISANT' : 'BLOCKED' };
-            }
-            if (isSamirPayError(err) && (err.kind === 'REJECTED' || err.kind === 'UNAUTHORIZED')) {
-                await patch(row.id, { status: 'ECHOUE', last_error: message, provider_status: err.kind });
-                await finalize(row, 'ECHOUE', OPERATOR_REFUSAL_DETAIL);
-                await alert({ ...row, status: 'ECHOUE' }, 'REJECTED', `refusé par SamirPay : ${message}`);
-                return { status: 'ECHOUE' };
-            }
-            await patch(row.id, { status: 'INCERTAIN', last_error: message, provider_status: isSamirPayError(err) ? err.kind : 'INTERNAL' });
-            await alert({ ...row, status: 'INCERTAIN' }, 'UNCERTAIN', `issue incertaine (${message})`);
-            return { status: 'INCERTAIN' };
+            return CashoutService.notSent(row, err);
         }
+
+        // SamirPay a répondu avec un identifiant : l'argent est parti (ou en route). À partir d'ici, plus jamais INCERTAIN.
+        // Lot 9 bis (H6, X2, fix(9b.H6-SV)) : frais réels, débit total (valeur absolue de netAmount), référence de
+        // l'opérateur et référence SamirPay écrits avec l'issue, avant cashout_finalize (cashout_fee_apply y lit
+        // samirpay_fees). Une valeur absente n'est jamais inventée : la colonne reste NULL.
+        const provider: Record<string, unknown> = {};
+        if (res.fees !== undefined && res.fees !== null) provider.fees = res.fees;
+        if (res.netAmount !== undefined && res.netAmount !== null) provider.net_amount = Math.abs(res.netAmount);
+        if (res.refOperator) provider.ref_operator = res.refOperator;
+        if (res.reference) provider.reference = res.reference;
+        // Reste S3 : `fees` seulement s'ils sont connus ; sans frais, l'issue garde sa forme du lot 8
+        // (essai-simule:514, `{ status: 'CONFIRME' }` exact).
+        const outcome = (status: CashoutStatus): SendOutcome => (provider.fees === undefined ? { status } : { status, fees: res.fees });
+
+        if (res.status === 'SUCCESS') {
+            try {
+                await settle(row, 'CONFIRME', res.transactionId, { ...provider, transaction_id: res.transactionId, provider_status: res.status });
+                return outcome('CONFIRME');
+            } catch (err) {
+                console.error(`[cashout] envoi ${row.idempotency_key} réussi (transaction ${res.transactionId}), effets non écrits : repris par la tâche payments-reconcile :`, err instanceof Error ? err.message : String(err));
+            }
+        }
+        await patch(row.id, {
+            status: 'ENVOYE', sent_at: new Date().toISOString(), samirpay_transaction_id: res.transactionId, provider_status: res.status,
+            ...(provider.fees === undefined ? {} : { samirpay_fees: provider.fees }),
+            ...(provider.net_amount === undefined ? {} : { samirpay_net_amount: provider.net_amount }),
+            ...(provider.ref_operator === undefined ? {} : { samirpay_ref_operator: provider.ref_operator }),
+            ...(provider.reference === undefined ? {} : { samirpay_reference: provider.reference }),
+        }, 'A_ENVOYER');
+        return outcome('ENVOYE');
+    }
+
+    /** Envoi sans identifiant SamirPay : refus sans débit (bloqué ou échoué), ou issue inconnue (INCERTAIN, jamais renvoyé seul). */
+    private static async notSent(row: CashoutRow, err: unknown): Promise<SendOutcome> {
+        const message = err instanceof Error ? err.message : String(err);
+        // Lot 9 bis (B5, contrat 5.1) : refus 400 « solde insuffisant » ou « hors des limites du compte » : rien n'est
+        // débité (v1.2 §5.1). Blocage lisible au lieu d'ECHOUE, réservation levée : le solde manquant est repris par
+        // le cron quand il revient, la limite attend « Renvoyer ».
+        if (isSamirPayError(err) && err.kind === 'REJECTED' && err.code && PROVIDER_BLOCKS[err.code]) {
+            const blockedBy = PROVIDER_BLOCKS[err.code];
+            await patch(row.id, { blocked_reason: blockedBy, send_started_at: null, last_error: message, provider_status: err.code });
+            await alert({ ...row, blocked_reason: blockedBy }, 'BLOCKED', `${BLOCK_LABELS[blockedBy]} (${message})`);
+            return { status: 'A_ENVOYER', skipped: blockedBy === 'SOLDE_INSUFFISANT' ? 'SOLDE_INSUFFISANT' : 'BLOCKED' };
+        }
+        if (isSamirPayError(err) && (err.kind === 'REJECTED' || err.kind === 'UNAUTHORIZED')) {
+            try {
+                await settle(row, 'ECHOUE', OPERATOR_REFUSAL_DETAIL, { provider_status: err.kind, last_error: message });
+            } catch (settleErr) {
+                console.error(`[cashout] envoi ${row.idempotency_key} refusé, refus non écrit : repris par la tâche payments-reconcile :`, settleErr instanceof Error ? settleErr.message : String(settleErr));
+                await patch(row.id, { provider_status: REFUSAL_TO_APPLY, last_error: message }, 'A_ENVOYER');
+                return { status: 'A_ENVOYER', skipped: 'EFFECTS_PENDING' };
+            }
+            await alert({ ...row, status: 'ECHOUE' }, 'REJECTED', `refusé par SamirPay : ${message}`);
+            return { status: 'ECHOUE' };
+        }
+        await patch(row.id, { status: 'INCERTAIN', last_error: message, provider_status: isSamirPayError(err) ? err.kind : 'INTERNAL' });
+        await alert({ ...row, status: 'INCERTAIN' }, 'UNCERTAIN', `issue incertaine (${message})`);
+        return { status: 'INCERTAIN' };
     }
 
     /**
@@ -370,8 +424,9 @@ export class CashoutService {
      * CASHOUT_BATCH_BLOCKED si rien n'est parti) nomme le lot. Une ligne déjà bloquée SOLDE_INSUFFISANT est débloquée
      * seulement si le solde la couvre. Une erreur sur une ligne est journalisée, la ligne reste sans issue dans la
      * réponse (comptée par l'appelant) et les suivantes partent.
+     * Lot P1 (D1) : `limits.maySend` faux : la ligne et les suivantes restent telles quelles (TIME_BUDGET), reprises au passage suivant.
      */
-    static async sendBatch(cashoutIds: string[]): Promise<Record<string, SendOutcome>> {
+    static async sendBatch(cashoutIds: string[], limits: BatchLimits = {}): Promise<Record<string, SendOutcome>> {
         const out: Record<string, SendOutcome> = {};
         if (!cashoutIds.length) return out;
         const rows = await Promise.all(cashoutIds.map(load));
@@ -398,7 +453,7 @@ export class CashoutService {
 
         let solde: number;
         try {
-            solde = (await samirPayClient.getSolde()).solde;
+            solde = (await samirPayClient.getSolde({ timeoutMs: limits.readTimeoutMs })).solde;
         } catch (err) {
             console.error('[cashout] solde SamirPay indisponible, lot différé :', err instanceof Error ? err.message : String(err));
             for (const r of eligible) out[r.id] = { status: r.status, skipped: 'SOLDE_UNAVAILABLE' };
@@ -410,6 +465,10 @@ export class CashoutService {
         const blocked: string[] = [];
         for (const r of eligible) {
             const amount = Number(r.amount);
+            if (limits.maySend && !limits.maySend()) {
+                out[r.id] = { status: r.status, skipped: 'TIME_BUDGET' };
+                continue;
+            }
             if (!short && solde >= amount) {
                 if (r.blocked_reason === 'SOLDE_INSUFFISANT' && !(await unblockBalance(r.id))) {
                     out[r.id] = { status: r.status, skipped: 'ALREADY_CLAIMED' };
@@ -449,7 +508,7 @@ export class CashoutService {
      * récent, par sendBatch (solde lu une fois). Appelée par payments-reconcile. Une ligne sans issue (erreur
      * journalisée) est comptée dans `failed`.
      */
-    static async resumeUnsent(limit = 50): Promise<{ checked: number; resumed: number; failed: number }> {
+    static async resumeUnsent(limit = 50, limits: BatchLimits = {}): Promise<{ checked: number; resumed: number; failed: number; deferred: number }> {
         const before = new Date(Date.now() - UNSENT_MIN_AGE_MS).toISOString();
         const { data, error } = await getServiceRoleClient().from('cashouts').select('id')
             .eq('status', 'A_ENVOYER').is('send_started_at', null)
@@ -458,10 +517,11 @@ export class CashoutService {
             .order('created_at', { ascending: true }).order('id', { ascending: true }).limit(limit);
         if (error) throw new Error(`Lecture des versements à reprendre impossible : ${error.message}`);
         const ids = (data ?? []).map((r) => String(r.id));
-        const outcomes = await CashoutService.sendBatch(ids);
+        const outcomes = await CashoutService.sendBatch(ids, limits);
         const resumed = ids.filter((id) => outcomes[id] && mayHaveLeft(outcomes[id])).length;
         const failed = ids.filter((id) => !outcomes[id]).length;
-        return { checked: ids.length, resumed, failed };
+        const deferred = ids.filter((id) => outcomes[id]?.skipped === 'TIME_BUDGET').length;
+        return { checked: ids.length, resumed, failed, deferred };
     }
 
     /**
@@ -582,27 +642,51 @@ export class CashoutService {
         return { ok: true, status: 'ECHOUE', kind: out.kind };
     }
 
-    /** Confirmation des envois ENVOYE par l'endpoint de statut (réconciliation). */
-    static async confirmSent(limit = 50): Promise<{ checked: number; confirmed: number }> {
-        const { data, error } = await getServiceRoleClient().from('cashouts').select('*').eq('status', 'ENVOYE').not('samirpay_transaction_id', 'is', null).eq('simulated', isSimulationRun()).limit(limit);
+    /**
+     * Confirmation des envois ENVOYE par l'endpoint de statut (réconciliation). Lot P1 : issue et effets écrits ensemble
+     * (settle) ; une ligne en erreur reste ENVOYE et sera relue ; la ligne relue la plus anciennement passe d'abord
+     * (updated_at), pour qu'une ligne en erreur ne prive jamais les autres. `mayStart` : temps restant du passage.
+     */
+    static async confirmSent(limit = 50, opts: { readTimeoutMs?: number; mayStart?: () => boolean } = {}): Promise<{ checked: number; confirmed: number; failed: number }> {
+        const { data, error } = await getServiceRoleClient().from('cashouts').select('*').eq('status', 'ENVOYE').not('samirpay_transaction_id', 'is', null).eq('simulated', isSimulationRun())
+            .order('updated_at', { ascending: true }).order('id', { ascending: true }).limit(limit);
         if (error) throw new Error(`Lecture des envois à confirmer impossible : ${error.message}`);
-        let confirmed = 0;
+        const out = { checked: 0, confirmed: 0, failed: 0 };
         for (const row of (data ?? []) as CashoutRow[]) {
+            if (opts.mayStart && !opts.mayStart()) break;
+            out.checked++;
             try {
-                const s = await samirPayClient.checkTransactionStatus(row.samirpay_transaction_id!);
+                const s = await samirPayClient.checkTransactionStatus(row.samirpay_transaction_id!, { timeoutMs: opts.readTimeoutMs });
                 if (s.status === 'SUCCESS') {
-                    await patch(row.id, { status: 'CONFIRME', confirmed_at: new Date().toISOString(), provider_status: s.status });
-                    await finalize(row, 'CONFIRME', row.samirpay_transaction_id!);
-                    confirmed++;
+                    await settle(row, 'CONFIRME', row.samirpay_transaction_id!, { provider_status: s.status });
+                    out.confirmed++;
                 } else if (s.status === 'FAILED' || s.status === 'CANCELLED') {
-                    await patch(row.id, { status: 'ECHOUE', provider_status: s.status, last_error: `statut SamirPay ${s.status}` });
-                    await finalize(row, 'ECHOUE', `statut SamirPay ${s.status}`);
+                    await settle(row, 'ECHOUE', `statut SamirPay ${s.status}`, { provider_status: s.status, last_error: `statut SamirPay ${s.status}` });
                     await alert({ ...row, status: 'ECHOUE' }, 'REJECTED', `envoi ${s.status} chez SamirPay`);
+                } else {
+                    await patch(row.id, {}, 'ENVOYE');
                 }
             } catch (err) {
-                console.error(`[cashout] statut de l'envoi ${row.idempotency_key} indisponible :`, err instanceof Error ? err.message : String(err));
+                out.failed++;
+                console.error(`[cashout] envoi ${row.idempotency_key} non soldé, relu au prochain passage :`, err instanceof Error ? err.message : String(err));
+                try {
+                    await patch(row.id, {}, 'ENVOYE');
+                } catch (patchErr) {
+                    console.error(`[cashout] ordre de relecture de l'envoi ${row.idempotency_key} non mis à jour :`, patchErr instanceof Error ? patchErr.message : String(patchErr));
+                }
             }
         }
-        return { checked: data?.length ?? 0, confirmed };
+        return out;
+    }
+
+    /**
+     * Lot P1 (D2) — versements dont l'issue est connue mais pas les effets (laissés à moitié faits avant ce lot, ou refus dont
+     * l'écriture a échoué) : repris en base, sans double effet et sans appel à SamirPay.
+     */
+    static async resumeEffects(limit = 50): Promise<{ resumed: number; failed: number }> {
+        const { data, error } = await rpcWithRetry<{ resumed: number; failed: number }>('cashouts_effects_resume', { p_limit: limit });
+        if (error || !data) throw new Error(`Reprise des versements sans suite impossible : ${error?.message ?? 'réponse vide'}`);
+        if (data.failed > 0) console.error(`[cashout] ${data.failed} versement(s) dont les effets ne s'appliquent pas : signalés aux administrateurs`);
+        return data;
     }
 }
