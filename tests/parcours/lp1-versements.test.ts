@@ -170,7 +170,8 @@ describe('D2 — un versement ne reste jamais à moitié fait', () => {
             const alerts = async () => Number((await c.query(`SELECT count(DISTINCT idempotency_key) AS n FROM public.notification_outbox WHERE type = 'ADMIN_CASHOUT_TO_RESUME' AND template_data->>'cashout_id' = $1`, [w.cashoutId])).rows[0].n);
             assert.equal((await resumeIn(c)).failed, 1);
             const first = await cashoutIn(c, w.cashoutId);
-            assert.deepEqual([first.status, Boolean(first.delay_flagged_at)], ['ECHOUE', true]);
+            // Lot P1-bis (M-2) : l'avis propre à la reprise ne passe plus par le signalement de retard
+            assert.deepEqual([first.status, first.delay_flagged_at], ['ECHOUE', null]);
             assert.match(first.last_error, /effets en panne/);
             await assertGivenBackIn(c, healthy);
             const n = await alerts();
@@ -191,12 +192,13 @@ describe('D2 — un versement ne reste jamais à moitié fait', () => {
         await inRolledBackTransaction(async (c) => {
             await breakEffects(c, w.cashoutId);
             await c.query(`CREATE FUNCTION public.lp1_avis_en_panne() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'avis en panne (test)'; END; $f$`);
-            await c.query(`CREATE TRIGGER lp1_avis_en_panne AFTER UPDATE OF delay_flagged_at ON public.cashouts FOR EACH ROW WHEN (NEW.id = '${w.cashoutId}') EXECUTE FUNCTION public.lp1_avis_en_panne()`);
+            // Lot P1-bis (M-2) : l'avis est mis en file directement, sans passer par delay_flagged_at : la panne est posée sur la file
+            await c.query(`CREATE TRIGGER lp1_avis_en_panne BEFORE INSERT ON public.notification_outbox FOR EACH ROW WHEN (NEW.template_data->>'cashout_id' = '${w.cashoutId}') EXECUTE FUNCTION public.lp1_avis_en_panne()`);
             const out = await resumeIn(c);
             assert.equal(out.failed, 1, JSON.stringify(out));
             assert.ok(out.resumed >= 1, JSON.stringify(out));
             const sick = await cashoutIn(c, w.cashoutId);
-            assert.deepEqual([sick.status, sick.delay_flagged_at], ['ECHOUE', null], 'précondition : le signalement a bien échoué');
+            assert.deepEqual([sick.status, sick.last_error], ['ECHOUE', 'refus (test)'], 'précondition : le signalement a bien échoué, rien n’en reste');
             await assertGivenBackIn(c, healthy);
         });
         const before0 = (await balanceOf(w.partner.userId, 'ORGANISATEUR')).available;

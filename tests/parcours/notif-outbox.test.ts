@@ -364,6 +364,9 @@ const EXPECTED_REGISTRY: RegistryRow[] = [
     ess('ADMIN_CASHOUT_SECOND_TRANSACTION', [I, P, M], 'ADMIN', 'B', 'refunds.manage'),
     ess('ADMIN_PAYMENT_TO_REVIEW', [I, P, M], 'ADMIN', 'B', 'refunds.manage'),
     ess('ADMIN_PAYMENTS_STUCK', [I, P, M], 'ADMIN', 'B', 'refunds.manage'),
+    // Lot P1-bis (migrations 20270317000001 et 20270317000002, ajouts signalés au rapport)
+    ess('ADMIN_CASHOUT_OUTCOME_CONFLICT', [I, P, M], 'ADMIN', 'B', 'refunds.manage'),
+    ess('ADMIN_PAYMENT_TASK_LATE', [I, P, M], 'ADMIN', 'B', 'refunds.manage'),
     ess('ADMIN_CONTENT_REPORTED', [I, P, M], 'ADMIN', 'B', 'events.write'),
     ess('CONTENT_REPORT_RECEIVED', [I, M], 'CLIENT', 'A'),
     // Lot 13a-1 (migration 20270125000004) : rappels de fin d'essai et d'offre (ajout signalé)

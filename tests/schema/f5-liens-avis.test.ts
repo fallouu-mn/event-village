@@ -59,6 +59,7 @@ const SANS_OBJET: Record<string, string> = {
     // Lot P1 (ajouts signalés au rapport)
     ADMIN_PAYMENT_TO_REVIEW: 'file « Versements à reprendre » (aucune fiche par paiement ; après-lancement)',
     ADMIN_CASHOUT_SECOND_TRANSACTION: 'file « Versements à reprendre » (aucune fiche par versement ; la transaction est au journal d’audit)',
+    ADMIN_CASHOUT_OUTCOME_CONFLICT: 'file « Versements à reprendre » (aucune fiche par versement ; le conflit est au journal d’audit)',
     ADMIN_PAYMENTS_STUCK: 'file « Versements à reprendre » (aucune fiche par paiement ; après-lancement)',
     ADMIN_CONTENT_REPORTED: 'file « Signalements » de l’administration (aucune fiche par signalement)',
     CONTENT_REPORT_RECEIVED: 'accusé de réception : la réponse « Signaler un contenu » de la page d’aide',

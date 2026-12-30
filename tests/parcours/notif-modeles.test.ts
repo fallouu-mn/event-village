@@ -401,6 +401,9 @@ const EXPECTED: ExpectedType[] = [...lot9bisExpected(), ...lot9terExpected(), ..
     ess('ADMIN_PAYMENT_TO_REVIEW', [I, P, M], 'ADMIN', 'B', 'CASHOUT_ALERT', ['/admin/finance#versements-a-reprendre'], 'Paiement à vérifier', 'refunds.manage'),
     ess('ADMIN_PAYMENTS_STUCK', [I, P, M], 'ADMIN', 'B', 'CASHOUT_ALERT', ['/admin/finance#versements-a-reprendre'], 'Paiements non vérifiés', 'refunds.manage'),
     ess('ADMIN_CASHOUT_SECOND_TRANSACTION', [I, P, M], 'ADMIN', 'B', 'CASHOUT_ALERT', ['/admin/finance#versements-a-reprendre'], 'Versement peut-être payé deux fois', 'refunds.manage'),
+    // Lot P1-bis (migrations 20270317000001 et 20270317000002, ajouts signalés au rapport)
+    ess('ADMIN_CASHOUT_OUTCOME_CONFLICT', [I, P, M], 'ADMIN', 'B', 'CASHOUT_ALERT', ['/admin/finance#versements-a-reprendre'], 'Versement à vérifier', 'refunds.manage'),
+    ess('ADMIN_PAYMENT_TASK_LATE', [I, P, M], 'ADMIN', 'B', 'CASHOUT_ALERT', ['/admin/finance#versements-a-reprendre'], 'Tâche des paiements en retard', 'refunds.manage'),
     ess('ADMIN_CONTENT_REPORTED', [I, P, M], 'ADMIN', 'B', 'ADMIN_REVIEW', ['/admin/signalements'], 'Contenu signalé', 'events.write'),
     ess('CONTENT_REPORT_RECEIVED', [I, M], 'CLIENT', 'A', 'ALERT', ['/aide#signaler'], 'Signalement reçu'),
     sync('OTP_AUTH_HOOK'),
@@ -569,6 +572,9 @@ function variants(type: string, base: Data): Data[] {
     if (type === 'ADMIN_CONTENT_REPORTED_SMS') return [dataFrom(base, { report_count: 1 }), dataFrom(base, { report_count: 99 }), dataFrom(base, { report_count: 999 })];
     // Lot P1 (ajout signalé) : un paiement, puis un avis groupé
     if (type === 'ADMIN_PAYMENTS_STUCK') return [dataFrom(base, { count: 1 }), dataFrom(base, { count: 500 })];
+    // Lot P1-bis (ajouts signalés) : versement bloqué ou non, issue contraire ou envoi sans réponse, chaque état écrit
+    if (type === 'ADMIN_CASHOUT_SECOND_TRANSACTION') return [dataFrom(base, { blocked: false }), dataFrom(base, { blocked: true })];
+    if (type === 'ADMIN_CASHOUT_OUTCOME_CONFLICT') return ['CONTRARY', 'NO_ANSWER'].flatMap((cause) => ['CONFIRME', 'ECHOUE', 'A_ENVOYER'].map((cashout_status) => dataFrom(base, { cause, cashout_status })));
     return type === 'ADMIN_EVENT_CHANGED' ? adminChangeVariants(base) : [base]; // lot 9 ter (B.7 T-B3) : parties PRICE et CHANNELS
 }
 
@@ -1638,6 +1644,8 @@ const LOT9BIS_IN_APP_PATTERNS: Record<string, RegExp[]> = {
     WITHDRAWAL_DELAYED: [fixedText('Votre retrait de {montant} est retardé. L\'équipe Event Village s\'en occupe : le montant reste réservé et vous serez prévenu du versement.')],
     ADMIN_CASHOUT_TO_RESUME: [
         fixedText('Un versement de {montant} ({nature}) attend depuis plus de 30 minutes.'),
+        // Lot P1-bis (M-2, ajout signalé au rapport) : reprise en échec
+        fixedText('SamirPay a donné l\'issue d\'un versement de {montant} ({nature}), mais elle n\'a pas pu être enregistrée jusqu\'au bout. Un nouvel essai se fait toutes les 5 minutes : prévenez l\'équipe technique si la ligne reste dans la liste.'),
         fixedText('Un retrait de {montant} est bloqué : {motif}.'),
     ],
     PAYMENT_REFUND_STARTED: [

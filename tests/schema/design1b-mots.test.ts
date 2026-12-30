@@ -250,7 +250,7 @@ const EXCEPTIONS_E = new Map<string, string>([
         "garde de programmation (type synchrone mis en file par erreur) : appel du serveur seul, journalisé, jamais affiché"],
     ["20261108000004_lot9_compte.sql|client_payments_list : user_id requis",
         "garde interne d’une fonction appelée par le serveur seul : l’erreur est journalisée et la route répond par sa propre phrase, jamais ce texte"],
-    ["20261109000005_lot9bis_samirpay.sql|payment_release : statut cible invalide …",
+    ["20270317000002_lp1bis_paiements.sql|payment_release : statut cible invalide …",
         "garde interne d’une fonction appelée par le serveur seul : l’erreur est journalisée et la route répond par sa propre phrase, jamais ce texte"],
     ["20261109000005_lot9bis_samirpay.sql|PRICE_BELOW_MINIMUM",
         "refus reconnu par lib/events/event.service.ts (priceBelowMinimum) : l’écran reçoit le prix minimum en phrase française"],

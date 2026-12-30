@@ -11,6 +11,8 @@ import { inRolledBackTransaction, inspect } from '../helpers/db';
 
 const FILES = ['20270316000001_lp1_versements.sql', '20270316000002_lp1_suivi_paiements.sql'];
 const SQL = FILES.map((f) => fs.readFileSync(`supabase/migrations/${f}`, 'utf8'));
+/** Lot P1-bis : redéfinit trois fonctions du lot P1 ; rejouée après lui, comme à l'application. */
+const LATER = ['20270317000001_lp1bis_versements.sql', '20270317000002_lp1bis_paiements.sql'].map((f) => fs.readFileSync(`supabase/migrations/${f}`, 'utf8'));
 const SCRIPT = fs.readFileSync('supabase/hotfix/2026-12-30-paiement-p1/03-verification.sql', 'utf8');
 const FUNCTIONS = ['cashout_second_transaction', 'cashout_settle', 'cashouts_effects_resume', 'payment_reconcile_failed', 'payment_reconcile_ok', 'payment_review_mark', 'payments_reconcile_alert', 'payments_reconcile_due'];
 
@@ -28,6 +30,7 @@ describe('Lot P1 — migrations', () => {
             const before = await snap();
             assert.equal(before.length, FUNCTIONS.length + 1);
             for (let i = 0; i < 2; i++) for (const sql of SQL) await c.query(sql);
+            for (const sql of LATER) await c.query(sql);
             assert.deepEqual(await snap(), before);
         });
     });

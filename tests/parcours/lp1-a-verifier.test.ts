@@ -30,6 +30,8 @@ before(async () => {
 });
 
 after(async () => {
+    // Lot P1-bis (M-5) : la base refuse de libérer un paiement « à vérifier » : la marque est retirée d'abord
+    await writeLocal((c) => c.query('UPDATE public.payment_watch SET review_at = NULL WHERE payment_id = ANY ($1::uuid[])', [reviewed]));
     for (const id of reviewed) await service.rpc('payment_release', { p_payment_id: id, p_status: 'CANCELLED', p_reason: 'FIN_DE_TEST' });
     const { error } = await service.from('users').update({ status: 'SUSPENDU' }).in('id', [admin.userId, plainAdmin.userId]);
     assert.equal(error, null, error?.message);
