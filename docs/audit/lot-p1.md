@@ -109,10 +109,33 @@ code n'a pas tourné ; tous les autres doivent dire OK tout de suite.
 | `e2e/lp1-a-verifier.responsive.spec.ts` | l'écran dans un vrai navigateur, à 320 et 390 px |
 
 Suites existantes complétées, aucun contrôle retiré : `notif-modeles`, `notif-outbox` et `f5-liens-avis` reçoivent les deux types d'avis.
+`docs/recette-billetterie.md` cite une ligne de `notif-modeles` qui s'est décalée : 647 devient 652.
 
 ## 6. Exécutions
 
-Runs en cours.
+**Runs complets : 2/4.** Deux runs rapides en plus.
+
+| Run | Type | Commit | Résultat |
+|---|---|---|---|
+| 1289 | rapide, 174 suites | `a6a73c1a16` | rouge : 2 suites (droit d'écriture oublié sur `payment_watch`, titres d'avis mal recopiés dans un test), corrigées |
+| 1290 | complet | `ee1a0278d1` | rouge : 3 suites statiques (messages SQL avec un nom de fonction, filtre interpolé, ligne citée par la recette), corrigées ; et le test intermittent du § 7, point 6 |
+| 1291 | rapide, 13 suites | `50dba741b9` | vert |
+| 1292 | **complet** | `fbc880c761` | **vert** |
+
+Sortie du run 1292 :
+
+```
+job_status=success   build=success   js_budget=success   e2e=success
+responsive=success   perf_mobile=success   controle_lots=ok
+TOTAL : 768 suite(s) — 768 réussie(s), 0 en échec, 0 expirée(s)
+[JS-BUDGET] toutes les routes budgétées sont dans leur budget.
+VERDICT : OK — tous les seuils sont tenus
+```
+
+`main` était à `96b6318498` (lot du logo compris, branche rebasée dessus). Seul ce rapport a changé après le run 1292.
+
+Rien n'a été lancé en local contre une base : Docker n'y tourne pas. Aucun appel au vrai SamirPay : les pannes sont simulées avec le faux
+service des tests.
 
 ## 7. Ce qui reste ouvert
 
