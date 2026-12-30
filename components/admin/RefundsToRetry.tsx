@@ -479,9 +479,9 @@ export function RefundsToRetry({ refreshToken = 0 }: RefundsToRetryProps) {
 
   const renderCard = (item: ResumeItem) => (
     <div className="flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <p className="text-base font-semibold tabular-nums text-foreground-strong">{formatFcfa(item.amount)}</p>
-        <div className="flex-shrink-0">
+        <div className="min-w-0 max-w-full">
           <Badge variant={STATE_VARIANTS[item.state] ?? 'neutral'} size="sm">{item.state_label}</Badge>
         </div>
       </div>
