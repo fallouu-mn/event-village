@@ -1281,6 +1281,7 @@ DECLARE
     v_fees     boolean;
     v_done     boolean;
     v_payment  uuid;
+    v_lines    bigint;
     c          record;
     r          record;
 BEGIN
@@ -1340,6 +1341,7 @@ BEGIN
         v_done := COALESCE(r.status = 'PROCESSED', false);
         IF v_done THEN
             UPDATE public.refunds SET status = 'PENDING', external_refund_id = NULL, updated_at = now() WHERE id = r.id;
+            SELECT count(*) INTO v_lines FROM public.finance_ledger l WHERE l.payment_id = r.payment_id;
             -- Billet seul : le paiement redevient ce qu'il était, ses autres billets valent toujours. Panier entier : remboursement en cours
             UPDATE public.payments
                SET refunded_amount = refunded_amount - r.amount,
@@ -1349,6 +1351,11 @@ BEGIN
                    updated_at = now()
              WHERE id = r.payment_id
             RETURNING id INTO v_payment;
+            -- « Réussi » de nouveau : les déclencheurs de la vente repassent. Ils n'écrivent rien pour un paiement déjà compté ; sinon
+            -- (parrainage arrivé depuis l'achat), tout est annulé : une vente remboursée ne crédite personne
+            IF (SELECT count(*) FROM public.finance_ledger l WHERE l.payment_id = r.payment_id) <> v_lines THEN
+                RAISE EXCEPTION 'Versement % : la remise à payer changerait le grand livre du paiement %', c.id, r.payment_id;
+            END IF;
             UPDATE public.tickets t SET status = 'REMBOURSEMENT_EN_COURS'
              WHERE t.status = 'REMBOURSE'
                AND CASE WHEN c.kind = 'TICKET_REFUND' THEN t.id = r.ticket_id

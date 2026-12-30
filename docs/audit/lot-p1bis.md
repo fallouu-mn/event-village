@@ -91,6 +91,8 @@ y échouent, comme les essais modifiés de `lp1bis-versements`, `lp1bis-paiement
 - Le grand livre ne bouge pas : la vente a été reprise, ou le retrait débité, à la demande et non au versement. Des **frais SamirPay déjà imputés**
   au partenaire (annulation décidée par lui) restent, et ne sont pas comptés deux fois. Si le second envoi coûte un autre montant, l'écart n'est
   pas corrigé tout seul.
+- Défaire un billet « remboursé » remet son paiement à « réussi », ce qui réveille les déclencheurs de vente et de parrainage. Ils n'écrivent rien pour un
+  paiement déjà compté. Si l'un d'eux écrivait quand même au grand livre (parrainage créé après l'achat), toute la remise à payer est annulée.
 - Le client a déjà reçu « Remboursement versé » : il ne le reçoit pas une seconde fois après la remise à payer.
 - **Inchangé, comme dans `main`** : un retrait `ENVOYE` (pas `INCERTAIN`) dit « échoué » est encore rendu tout seul. La décision ne le couvre pas ;
   s'il redevient « réussi », rien ne repart, mais personne ne le relit.
@@ -109,7 +111,7 @@ doivent dire OK. Il compare le texte entier des fonctions : si un lot suivant en
 
 ```
     // Lot P1-bis (points d'argent laissés par P1)
-    '20270317000001_lp1bis_versements.sql': '238448fe52023fbb7f97520c84d21a46e144b9f512110d9d25864f976e47cba9',
+    '20270317000001_lp1bis_versements.sql': '20c6f9e1334b1021988b8f77ad39489d651206c22cd8d7aa0ae2a73656307554',
     '20270317000002_lp1bis_paiements.sql': '46c2bb0c2203a985ad6c1a5bf51875fff7ba8d30e681a35ce360846854f6b05b',
 ```
 
@@ -187,6 +189,7 @@ Aucun `EXECUTE`, aucun `ALTER FUNCTION`, aucune règle RLS changée. Écritures 
 | 1296 | rapide, 202 suites | `665bc8e570` | rouge : 12 suites. Les suites du lot sont vertes du premier coup. 4 rouges : la règle x3 ne connaissait pas M-3, corrigée. 8 rouges : `notification_outbox_claim` a dépassé 8 s pendant deux minutes, sur la base unique du run rapide où la file des avis était devenue énorme ; pas revenu au run suivant |
 | 1297 | **complet** | `ea83c62243` | 774 suites sur 774, construction, budgets, e2e et mesure mobile verts. Rouge : un essai responsive sur 399, `lot12d` ligne 413 (`/admin/services`), test intermittent déjà inscrit à `docs/audit-final-intermittents.md`, écran non touché par ce lot |
 | 1298 | **complet** | `b1d55b26e9` | **vert** |
+| 1299 | rapide, 74 suites, après les corrections | `412ffd71a1` | rouge, deux causes. Un vrai défaut : à 320 px, « Issue contraire chez SamirPay » sortait de l'écran ; corrigé, la rangée passe à la ligne. Et `admin-remboursements` (3 tests) : je l'avais placée après les suites `lp1*`, qui laissent des alertes ouvertes sur la base unique du run rapide ; verte sur une base fraîche |
 
 Sortie du run 1298 :
 

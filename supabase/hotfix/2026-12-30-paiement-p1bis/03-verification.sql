@@ -24,7 +24,7 @@ attendues(schema, nom, empreinte) AS (
            ('public', 'cashout_alert_clear', 'e28b134234871c22ece2fec9c7f6606e'),
            ('public', 'cashout_admin_decide', 'ceeaf2876b343eff5be8d7e833897177'),
            ('public', 'cashout_admin_not_sent', 'e567a54e37a0cd6fd63b204ac72c56e3'),
-           ('public', 'cashout_admin_repay', '4e42da635ab9cf083d2e71fcbba0115f'),
+           ('public', 'cashout_admin_repay', '3203cc478126b569225735632d3e1776'),
            ('public', 'payment_release', '8b64a53f9b608d9884d1d1fb3a70bf19'),
            ('private', 'payment_review_restore_items', 'e86e38e7806cb8ecdb3830676ad438c8'),
            ('public', 'payment_review_close', 'b745a0eb5f92cd245d01c0ed7f28e621'),

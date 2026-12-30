@@ -16,7 +16,7 @@ import { CashoutService } from '../../lib/payments/cashout.service';
 import { assertPaymentInvariants } from '../helpers/payment-invariants';
 import { ledgerOf } from './finance-helpers';
 import type { TestAdmin } from './notif-helpers';
-import { createSaleEvent, fakePay, service, setFakeMode, type SaleEvent } from './paiement-helpers';
+import { createSaleEvent, fakePay, newBuyer, service, setFakeMode, type SaleEvent } from './paiement-helpers';
 import { newAdminWith } from './terrain-helpers';
 import { ageCashout, auditsOf, cronOk, rowOf, sendsTo, ticketRefund, withdrawal, type Refund, type Row, type Withdrawal } from './lp1-aides';
 import {
@@ -265,6 +265,28 @@ describe('I-1 — versement marqué versé que SamirPay ne dit pas réussi', () 
         assert.equal((await rowOf('tickets', r.ticketId)).status, 'REMBOURSE');
         assert.equal(await lines(), ledger);
         assert.equal((await repay(superAdmin, r.cashoutId)).body.code, 'NOTHING_TO_REPAY');
+    });
+
+    test('parrainage arrivé après l’achat : la remise à payer ne crédite personne, tout est annulé', async () => {
+        const r = await ticketRefund('cv-i1-parrain');
+        await wronglyPaid(r.cashoutId, admin);
+        const sponsor = await newBuyer('cv-i1-marraine');
+        const { data: status } = await service.from('users').select('referral_status').eq('id', sponsor.userId).single();
+        const { error } = await service.from('referral_relationships').insert({
+            sponsor_id: sponsor.userId, referred_id: r.buyer.userId, referral_type: 'CLIENT_TO_CLIENT', sponsor_status_at_creation: status!.referral_status,
+            rate_n1_at_creation: 10, rate_n2_at_creation: 5, duration_months: 12, expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString(), is_active: true,
+        });
+        assert.equal(error, null, error?.message);
+        const state = async () => [await rowOf('cashouts', r.cashoutId), await rowOf('refunds', r.refundId), await rowOf('payments', r.paymentId), await rowOf('tickets', r.ticketId)];
+        const before = await state();
+        const out = await repay(superAdmin, r.cashoutId);
+        assert.deepEqual([out.status, out.body.code], [500, 'CASHOUT_DECISION_UNAVAILABLE'], JSON.stringify(out.body));
+        assert.deepEqual(await state(), before, 'rien d’écrit à moitié');
+        assert.deepEqual(await ledgerOf(sponsor.userId, 'PARRAINAGE'), [], 'aucune commission sur une vente remboursée');
+        assert.ok(await listedFor(superAdmin, r.cashoutId), 'la ligne reste');
+        await service.from('referral_relationships').update({ is_active: false }).eq('referred_id', r.buyer.userId);
+        assert.equal((await repay(superAdmin, r.cashoutId)).body.status, 'CONFIRME');
+        await assertPaidOnce(r, 2);
     });
 
     test('remis à payer, puis la première transaction réussit : « Renvoyer » la retrouve et n’envoie rien', async () => {
