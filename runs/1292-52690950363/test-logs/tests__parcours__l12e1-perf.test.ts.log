@@ -1,0 +1,188 @@
+TAP version 13
+[PERF-L12E1] graine : 120000 commandes, 240000 lignes, 71908 paiements, 78435 écritures, 6527 remboursements, écrite en 26 s
+[PERF-L12E1] partenaire, un an, tous les établissements : médiane 478 ms (essais 478, 498, 466 ms) — 24000 commandes, ventes nettes 149518000
+[PERF-L12E1] partenaire, un an, un établissement : médiane 460 ms (essais 457, 460, 461 ms) — 12000 commandes, ventes nettes 75412000
+[PERF-L12E1] partenaire, 30 jours : médiane 145 ms (essais 145, 146, 144 ms) — 1901 commandes, ventes nettes 11748000
+[PERF-L12E1] partenaire, relevé d’un an (fichier tableur) : médiane 464 ms (essais 464, 473, 464 ms) — 24000 commandes, ventes nettes 149518000
+[PERF-L12E1] administration, un an, toute la plateforme : médiane 1185 ms (essais 1185, 1185, 1192 ms) — 120009 commandes, ventes nettes 741249000
+[PERF-L12E1] administration, un an, une partenaire : médiane 494 ms (essais 494, 494, 507 ms) — 24000 commandes, ventes nettes 149518000
+[PERF-L12E1] administration, relevé d’un an : médiane 1209 ms (essais 1209, 1220, 1202 ms) — 120009 commandes, ventes nettes 741249000
+[PERF-L12E1] plan — commandes de la partenaire sur un an
+    Aggregate (actual rows=1 loops=1)
+      Buffers: shared hit=1086
+      ->  Index Scan using idx_orders_partner_id on orders o (actual rows=24000 loops=1)
+            Index Cond: (partner_id = '66a6e884-5e41-44de-a26f-f2d8952f0666'::uuid)
+            Filter: ((venue_id IS NOT NULL) AND (received_at >= '2025-12-30 00:00:00+00'::timestamp with time zone) AND (received_at < '2026-12-31 00:00:00+00'::timestamp with time zone))
+            Buffers: shared hit=1086
+    Planning:
+      Buffers: shared hit=1
+    Planning Time: 0.216 ms
+    Execution Time: 10.446 ms
+[PERF-L12E1] plan — grand livre de la partenaire sur un an
+    Finalize Aggregate (actual rows=1 loops=1)
+      Buffers: shared hit=296415 read=1
+      ->  Gather (actual rows=2 loops=1)
+            Workers Planned: 1
+            Workers Launched: 1
+            Buffers: shared hit=296415 read=1
+            ->  Partial Aggregate (actual rows=1 loops=2)
+                  Buffers: shared hit=296415 read=1
+                  ->  Nested Loop (actual rows=7922 loops=2)
+                        Buffers: shared hit=296415 read=1
+                        ->  Parallel Seq Scan on payments py (actual rows=35958 loops=2)
+                              Filter: ((payment_target)::text = 'ORDER'::text)
+                              Rows Removed by Filter: 124
+                              Buffers: shared hit=2224 read=1
+                        ->  Index Scan using idx_finance_ledger_payment on finance_ledger l (actual rows=0 loops=71915)
+                              Index Cond: (payment_id = py.id)
+                              Filter: ((entry_type = ANY ('{VENTE,REMBOURSEMENT}'::text[])) AND (created_at >= '2025-12-30 00:00:00+00'::timestamp with time zone) AND (created_at < '2026-12-31 00:00:00+00'::timestamp with time zone) AND (account_kind = 'ORGANISATEUR'::text) AND (partner_id = '66a6e884-5e41-44de-a26f-f2d8952f0666'::uuid))
+                              Rows Removed by Filter: 1
+                              Buffers: shared hit=294191
+    Planning:
+      Buffers: shared hit=18
+    Planning Time: 0.393 ms
+    Execution Time: 90.892 ms
+[PERF-L12E1] plan — commandes de toute la plateforme sur un an
+    Finalize Aggregate (actual rows=1 loops=1)
+      Buffers: shared hit=5328
+      ->  Gather (actual rows=3 loops=1)
+            Workers Planned: 2
+            Workers Launched: 2
+            Buffers: shared hit=5328
+            ->  Partial Aggregate (actual rows=1 loops=3)
+                  Buffers: shared hit=5328
+                  ->  Parallel Seq Scan on orders o (actual rows=40003 loops=3)
+                        Filter: ((venue_id IS NOT NULL) AND (received_at >= '2025-12-30 00:00:00+00'::timestamp with time zone) AND (received_at < '2026-12-31 00:00:00+00'::timestamp with time zone))
+                        Rows Removed by Filter: 3
+                        Buffers: shared hit=5328
+    Planning:
+      Buffers: shared hit=1
+    Planning Time: 0.217 ms
+    Execution Time: 28.059 ms
+[PERF-L12E1] plan — commandes de la partenaire sur 30 jours
+    Aggregate (actual rows=1 loops=1)
+      Buffers: shared hit=1086
+      ->  Index Scan using idx_orders_partner_id on orders o (actual rows=1977 loops=1)
+            Index Cond: (partner_id = '66a6e884-5e41-44de-a26f-f2d8952f0666'::uuid)
+            Filter: ((venue_id IS NOT NULL) AND (received_at >= '2026-11-30 06:12:34.676+00'::timestamp with time zone) AND (received_at < '2026-12-31 00:00:00+00'::timestamp with time zone))
+            Rows Removed by Filter: 22023
+            Buffers: shared hit=1086
+    Planning:
+      Buffers: shared hit=1
+    Planning Time: 0.242 ms
+    Execution Time: 8.421 ms
+[PERF-L12E1] plan — commandes d’un établissement sur 30 jours
+    Aggregate (actual rows=1 loops=1)
+      Buffers: shared hit=446 read=11
+      ->  Bitmap Heap Scan on orders o (actual rows=988 loops=1)
+            Recheck Cond: ((venue_id = '865687a0-e65c-4421-a0ce-09fdc158b161'::uuid) AND (received_at >= '2026-11-30 06:12:34.676+00'::timestamp with time zone) AND (received_at < '2026-12-31 00:00:00+00'::timestamp with time zone))
+            Heap Blocks: exact=446
+            Buffers: shared hit=446 read=11
+            ->  Bitmap Index Scan on idx_orders_stats_venue (actual rows=988 loops=1)
+                  Index Cond: ((venue_id = '865687a0-e65c-4421-a0ce-09fdc158b161'::uuid) AND (received_at >= '2026-11-30 06:12:34.676+00'::timestamp with time zone) AND (received_at < '2026-12-31 00:00:00+00'::timestamp with time zone))
+                  Buffers: shared read=11
+    Planning:
+      Buffers: shared hit=1
+    Planning Time: 0.144 ms
+    Execution Time: 0.712 ms
+[PERF-L12E1] plan — grand livre de la partenaire sur 30 jours
+    Aggregate (actual rows=1 loops=1)
+      Buffers: shared hit=1329
+      ->  Index Scan using idx_finance_ledger_stats_partner on finance_ledger l (actual rows=1321 loops=1)
+            Index Cond: ((partner_id = '66a6e884-5e41-44de-a26f-f2d8952f0666'::uuid) AND (created_at >= '2026-11-30 06:12:34.676+00'::timestamp with time zone) AND (created_at < '2026-12-31 00:00:00+00'::timestamp with time zone))
+            Buffers: shared hit=1329
+    Planning Time: 0.203 ms
+    Execution Time: 1.082 ms
+[PERF-L12E1] plan — filtres de l’administration (partenaires et établissements qui prennent des commandes)
+    Aggregate (actual rows=1 loops=1)
+      Buffers: shared hit=40 read=3
+      CTE used
+        ->  Recursive Union (actual rows=8 loops=1)
+              Buffers: shared hit=29
+              ->  Limit (actual rows=1 loops=1)
+                    Buffers: shared hit=3
+                    ->  Index Only Scan using idx_orders_venue_id on orders o_1 (actual rows=1 loops=1)
+                          Index Cond: (venue_id IS NOT NULL)
+                          Heap Fetches: 2
+                          Buffers: shared hit=3
+              ->  WorkTable Scan on used u (actual rows=1 loops=8)
+                    Filter: (venue_id IS NOT NULL)
+                    Rows Removed by Filter: 0
+                    Buffers: shared hit=26
+                    SubPlan 1
+                      ->  Limit (actual rows=1 loops=7)
+                            Buffers: shared hit=26
+                            ->  Index Only Scan using idx_orders_venue_id on orders o (actual rows=1 loops=7)
+                                  Index Cond: (venue_id > u.venue_id)
+                                  Heap Fetches: 9
+                                  Buffers: shared hit=26
+      ->  Hash Join (actual rows=11 loops=1)
+            Hash Cond: (ve.partner_id = pa.id)
+            Buffers: shared hit=40 read=3
+            ->  Seq Scan on venues ve (actual rows=11 loops=1)
+                  Filter: (orders_open OR (ANY (id = (hashed SubPlan 3).col1)))
+                  Rows Removed by Filter: 52
+                  Buffers: shared hit=35
+                  SubPlan 3
+                    ->  CTE Scan on used u_1 (actual rows=7 loops=1)
+                          Filter: (venue_id IS NOT NULL)
+                          Rows Removed by Filter: 1
+                          Buffers: shared hit=29
+            ->  Hash (actual rows=167 loops=1)
+                  Buckets: 1024  Batches: 1  Memory Usage: 16kB
+                  Buffers: shared hit=5 read=3
+                  ->  Seq Scan on partners pa (actual rows=167 loops=1)
+                        Buffers: shared hit=5 read=3
+    Planning:
+      Buffers: shared hit=10
+    Planning Time: 0.339 ms
+    Execution Time: 0.239 ms
+[PERF-L12E1] établissements à surveiller, plateforme, un an : 119 ms
+[PERF-L12E1] chiffres clés, plateforme, un an : 254 ms
+[PERF-L12E1] détail, plateforme, un an : 779 ms
+# Subtest: Lot 12e-1 — performance sur un an
+    # Subtest: 120 000 commandes : chaque écran répond dans les seuils ; plans d’exécution imprimés
+    ok 1 - 120 000 commandes : chaque écran répond dans les seuils ; plans d’exécution imprimés
+      ---
+      duration_ms: 40997.016318
+      type: 'test'
+      ...
+    1..1
+ok 1 - Lot 12e-1 — performance sur un an
+  ---
+  duration_ms: 43954.961828
+  type: 'suite'
+  ...
+[INVARIANT] l12e1-perf — avant purge (held = réservations ACTIVE) : 0 violation(s)
+[INVARIANT] l12e1-perf — purge des réservations échues : {"expired":4}
+[INVARIANT] l12e1-perf — après purge (held = réservations non échues) : 0 violation(s)
+[INVARIANT-FIN] l12e1-perf — (d)(e)(f) : 0 violation(s)
+[INVARIANT-ACCES] l12e1-perf — (g)(h)(i) : 0 violation(s)
+[INVARIANT-CYCLE] l12e1-perf — cron events_finish_overdue : 0 événement(s) passé(s) à TERMINE
+[INVARIANT-CYCLE] l12e1-perf — (j)(k)(l) : 0 violation(s)
+[notifications] Canal push désactivé : variables VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY et VAPID_SUBJECT absentes. Les notifications partent dans l'application et par SMS.
+[INVARIANT-NOTIF] l12e1-perf — envoyeur : 972 ligne(s) réservée(s), 0 reprise(s)
+[INVARIANT-NOTIF] l12e1-perf — (m)(n)(o) : 0 violation(s)
+[INVARIANT-TERRAIN] l12e1-perf — (p)(q) : 0 violation(s)
+[INVARIANT-RECETTE] l12e1-perf — (r)(s)(t) : 0 violation(s)
+[INVARIANT-LOT9] l12e1-perf — (t)(u)(v) : 0 violation(s)
+[INVARIANT-LOT9BIS] l12e1-perf — (w) : 0 violation(s)
+[INVARIANT-LOT9TER] l12e1-perf — (x) : 0 violation(s)
+[INVARIANT-LOT9QUATER] l12e1-perf — (q) : 0 violation(s)
+[INVARIANT-LOT9QUINQUIES] l12e1-perf — (p) : 0 violation(s)
+[INVARIANT-FINITION1] l12e1-perf — (f) : 0 violation(s)
+[INVARIANT-FINITION3A] l12e1-perf : 0 violation(s)
+[INVARIANT-FINITION3B] l12e1-perf — (h1) : 0 violation(s)
+[INVARIANT-FINITION3D] l12e1-perf — (i1) : 0 violation(s)
+[INVARIANT-LOT10A] l12e1-perf — (h1)(h2)(h3)(h4) : 0 violation(s)
+[INVARIANT-LOT11A] l12e1-perf — (t1)(t2)(t3)(t4)(t5)(t6) : 0 violation(s)
+[INVARIANT-LOT12A] l12e1-perf — (o1)(o2)(o3)(o4)(o5)(o6)(o7) : 0 violation(s)
+1..1
+# tests 1
+# suites 1
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 47245.07876
