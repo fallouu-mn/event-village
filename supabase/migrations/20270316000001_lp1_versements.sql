@@ -53,11 +53,11 @@ BEGIN
     END IF;
     INSERT INTO public.audit_logs (user_role, action, object_type, object_id, metadata)
     VALUES ('SYSTEM', 'CASHOUT_OUTCOME_CONFLICT', 'cashouts', v_row.id, jsonb_build_object(
-        'code', 'SECOND_TRANSACTION', 'status', v_row.status, 'kind', v_row.kind, 'amount', v_row.amount, 'provider', p_provider,
+        'code', 'SECOND_TRANSACTION', 'transaction_id', v_trans, 'status', v_row.status, 'kind', v_row.kind, 'amount', v_row.amount, 'provider', p_provider,
         'known_transaction_id', v_row.samirpay_transaction_id, 'known_reference', v_row.samirpay_reference));
     PERFORM public.notif_enqueue_admins(jsonb_build_object(
         'type', 'ADMIN_CASHOUT_SECOND_TRANSACTION', 'ref', v_row.id::text || ':' || v_trans,
-        'data', jsonb_build_object('cashout_id', v_row.id, 'amount', v_row.amount, 'transaction_id', v_trans)));
+        'data', jsonb_build_object('cashout_id', v_row.id, 'amount', v_row.amount)));
     RETURN jsonb_build_object('second', true, 'status', v_row.status);
 END;
 $$;

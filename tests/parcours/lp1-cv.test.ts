@@ -114,7 +114,7 @@ async function assertSecondTransactionSignalled(cashoutId: string, transactionId
     const conflicts = await conflictsOf(cashoutId);
     assert.equal(conflicts.length, 1, JSON.stringify(conflicts));
     assert.equal(conflicts[0].code, 'SECOND_TRANSACTION');
-    assert.equal((conflicts[0].provider as Row).transaction_id, transactionId, 'l’identifiant est au journal');
+    assert.equal(conflicts[0].transaction_id, transactionId, 'l’identifiant est au journal');
     assert.deepEqual(await noticesOf(cashoutId), ['EMAIL', 'IN_APP', 'PUSH'], 'administrateurs prévenus, une fois');
 }
 

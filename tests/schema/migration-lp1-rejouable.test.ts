@@ -55,7 +55,7 @@ describe('Lot P1 — migrations', () => {
             await c.query('DROP FUNCTION public.payments_reconcile_alert()');
             await c.query(`UPDATE public.notification_types SET admin_permission = 'payments.read' WHERE type = 'ADMIN_PAYMENTS_STUCK'`);
             assert.deepEqual(await failures(c), ['1. fonction réservée au serveur : payment_reconcile_ok', '1. fonction réservée au serveur : payments_reconcile_alert',
-                '3. suivi des paiements : RLS active, aucune règle, lecture du serveur seul', '4. avis aux administrateurs : ADMIN_PAYMENTS_STUCK']);
+                '3. au plus une alerte de paiements en échec par heure', '3. suivi des paiements : RLS active, aucune règle, lecture du serveur seul', '4. avis aux administrateurs : ADMIN_PAYMENTS_STUCK']);
         });
     });
 });

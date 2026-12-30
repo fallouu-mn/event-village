@@ -2934,12 +2934,12 @@ const CATALOG = {
         },
         sample: { payment_id: SAMPLE_ID.payment, count: 1, amount: 15_150 },
     }),
-    // Lot P1 (contre-vérification, I-3) : l'identifiant est dans le texte, car un versement clos n'est plus dans la liste
+    // Lot P1 (contre-vérification, I-3) : l'identifiant de la transaction est au journal d'audit, jamais dans un avis
     ADMIN_CASHOUT_SECOND_TRANSACTION: define('ADMIN_CASHOUT_SECOND_TRANSACTION', {
         label: 'Versement peut-être payé deux fois', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'refunds.manage', inAppType: 'CASHOUT_ALERT', night: 'DEFER',
         link: () => '/admin/finance#versements-a-reprendre',
-        inApp: (d) => ({ title: 'Versement peut-être payé deux fois', content: `Un versement de ${money(d, 'amount')} a reçu une seconde transaction SamirPay (${text(d, 'transaction_id')}). Vérifiez auprès de SamirPay si l'argent est parti deux fois.` }),
-        sample: { cashout_id: SAMPLE_ID.cashout, amount: 25_000, transaction_id: '8c5f1f0e-5a53-4d0f-9d0c-2b8f6f1f7a10' },
+        inApp: (d) => ({ title: 'Versement peut-être payé deux fois', content: `Un versement de ${money(d, 'amount')} était déjà réglé ou renvoyé quand SamirPay a annoncé une seconde transaction. L'argent est peut-être parti deux fois : vérifiez auprès de SamirPay. Un super-administrateur trouve la transaction dans le journal d'audit.` }),
+        sample: { cashout_id: SAMPLE_ID.cashout, amount: 25_000 },
     }),
     // Lot « Légal A » (G28) : fiche signalée, aux administrateurs qui modèrent cette sorte de fiche
     ADMIN_CONTENT_REPORTED: define('ADMIN_CONTENT_REPORTED', {
