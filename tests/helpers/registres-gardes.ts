@@ -63,6 +63,9 @@ const R_LPROD = 'docs/prepa-prod-rapport.md';
 const LP1_VERSEMENTS = '20270316000001_lp1_versements.sql';
 const LP1_SUIVI = '20270316000002_lp1_suivi_paiements.sql';
 const R_LP1 = 'docs/audit/lot-p1.md';
+const LP1BIS_VERSEMENTS = '20270317000001_lp1bis_versements.sql';
+const LP1BIS_PAIEMENTS = '20270317000002_lp1bis_paiements.sql';
+const R_LP1BIS = 'docs/audit/lot-p1bis.md';
 
 export const REDEFINITIONS_ARGENT: readonly RedefinitionArgent[] = [
     // ── Lot 13c-1 (parrainage des prestataires), inscrites par le lot 13-0 bis (décision 4 : même par ajouts seuls) ──
@@ -231,6 +234,43 @@ export const REDEFINITIONS_ARGENT: readonly RedefinitionArgent[] = [
         fonction: 'private.order_close_apply',
         raison: 'le journal de l’administration garde le payeur à part du motif ; remboursement, montants et écritures inchangés',
         rapport: 'docs/lot-b3-fuites-rapport.md',
+    },
+    // ── Lot P1-bis (points d’argent laissés par P1) ──
+    {
+        fichier: LP1BIS_VERSEMENTS,
+        fonction: 'public.cashout_second_transaction',
+        raison: 'ajouts : alerte gardée, versement encore à envoyer bloqué (R-4), et l’avis dit s’il est bloqué ; condition et journal inchangés',
+        rapport: R_LP1BIS,
+    },
+    {
+        fichier: LP1BIS_VERSEMENTS,
+        fonction: 'public.cashout_settle',
+        raison: 'ajout seul : une issue contraire à celle déjà écrite prévient les administrateurs, une fois par versement (M-4) ; rien d’autre ne change',
+        rapport: R_LP1BIS,
+    },
+    {
+        fichier: LP1BIS_VERSEMENTS,
+        fonction: 'public.cashouts_effects_resume',
+        raison: 'reprise en échec : avis propre à la reprise au lieu du drapeau de retard, qui disait « retardé » à un client déjà payé (M-2)',
+        rapport: R_LP1BIS,
+    },
+    {
+        fichier: LP1BIS_VERSEMENTS,
+        fonction: 'public.cashout_admin_decide',
+        raison: 'ajouts seuls : refus si la ligne n’est plus sur l’envoi relu (double « Renvoyer »), déblocage d’une seconde transaction annoncé au déclencheur, alertes closes (R-4)',
+        rapport: R_LP1BIS,
+    },
+    {
+        fichier: LP1BIS_VERSEMENTS,
+        fonction: 'public.cashout_admin_not_sent',
+        raison: 'ajout seul : refus si une transaction est connue par une alerte du versement (R-1)',
+        rapport: R_LP1BIS,
+    },
+    {
+        fichier: LP1BIS_PAIEMENTS,
+        fonction: 'public.payment_release',
+        raison: 'ajout seul : un paiement « à vérifier » n’est jamais libéré, contrôle sous le verrou du paiement (M-5)',
+        rapport: R_LP1BIS,
     },
 ];
 
@@ -521,6 +561,21 @@ export const TABLES_CLASSEES: readonly TableClassee[] = [
         argent: false,
         raison: 'suivi interne des paiements (échecs de vérification de suite, prochain essai, mise « à vérifier ») : aucun montant, RLS active, fermée à anon et authenticated',
         rapport: R_LP1,
+    },
+    // ── Lot P1-bis (points d’argent laissés par P1) ──
+    {
+        fichier: LP1BIS_VERSEMENTS,
+        table: 'public.cashout_alerts',
+        argent: false,
+        raison: 'alertes d’un versement (seconde transaction, issue contraire) et qui les a vérifiées : aucun montant, RLS active, écrite par les fonctions de la base seules',
+        rapport: R_LP1BIS,
+    },
+    {
+        fichier: LP1BIS_PAIEMENTS,
+        table: 'public.task_watch',
+        argent: false,
+        raison: 'passages de suite où la tâche des paiements a remis des étapes : aucun montant, RLS active, écrite par task_deferred_record seule',
+        rapport: R_LP1BIS,
     },
 ];
 
@@ -931,6 +986,21 @@ export const DDL_ARGENT: readonly DdlDeclare[] = [
         raison: 'F11 : notes et auteur de l’administration (admin_notes, reviewed_by) fermés ; lecture des autres colonnes rendue, aucune écriture',
         rapport: 'docs/lot-b3-fuites-rapport.md',
     },
+    // ── Lot P1-bis (points d’argent laissés par P1) ──
+    {
+        fichier: LP1BIS_VERSEMENTS,
+        table: 'cashouts',
+        extrait: 'DROP TRIGGER IF EXISTS trg_cashouts_second_transaction_guard ON public.cashouts',
+        raison: 'retrait avant recréation du même déclencheur, pour une migration rejouable',
+        rapport: R_LP1BIS,
+    },
+    {
+        fichier: LP1BIS_VERSEMENTS,
+        table: 'cashouts',
+        extrait: 'CREATE TRIGGER trg_cashouts_second_transaction_guard BEFORE UPDATE ON public.cashouts',
+        raison: 'garde du blocage « seconde transaction » : ne touche que le motif de blocage, jamais le statut ni un montant',
+        rapport: R_LP1BIS,
+    },
 ];
 
 export const APPELS_ECRIVAINS: readonly AppelDeclare[] = [
@@ -1029,6 +1099,63 @@ export const APPELS_ECRIVAINS: readonly AppelDeclare[] = [
         ecrivain: 'public.cashout_settle',
         raison: 'reprise d’un versement dont l’issue est connue mais pas les effets, par le même chemin que l’envoi',
         rapport: R_LP1,
+    },
+    // ── Lot P1-bis (points d’argent laissés par P1) ──
+    {
+        fichier: LP1_VERSEMENTS,
+        fonction: 'public.cashout_settle',
+        ecrivain: 'public.cashout_second_transaction',
+        raison: 'appel existant depuis le lot P1 : cashout_second_transaction est devenue un écrivain au lot P1-bis (elle bloque un versement encore à envoyer) ; ici la ligne est déjà versée, rien ne se bloque',
+        rapport: R_LP1BIS,
+    },
+    {
+        fichier: LP1BIS_PAIEMENTS,
+        fonction: 'public.payment_review_close',
+        ecrivain: 'public.payment_confirm',
+        raison: '« Livrer » un paiement à vérifier : confirmation existante des billets, inchangée, annulée en entier si elle ne livre pas',
+        rapport: R_LP1BIS,
+    },
+    {
+        fichier: LP1BIS_PAIEMENTS,
+        fonction: 'public.payment_review_close',
+        ecrivain: 'public.hall_payment_confirm',
+        raison: '« Livrer » un paiement à vérifier : confirmation existante d’une salle, inchangée, annulée en entier si elle ne livre pas',
+        rapport: R_LP1BIS,
+    },
+    {
+        fichier: LP1BIS_PAIEMENTS,
+        fonction: 'public.payment_review_close',
+        ecrivain: 'public.table_payment_confirm',
+        raison: '« Livrer » un paiement à vérifier : confirmation existante d’une table, inchangée, annulée en entier si elle ne livre pas',
+        rapport: R_LP1BIS,
+    },
+    {
+        fichier: LP1BIS_PAIEMENTS,
+        fonction: 'public.payment_review_close',
+        ecrivain: 'public.order_payment_confirm',
+        raison: '« Livrer » un paiement à vérifier : confirmation existante d’une commande, inchangée, annulée en entier si elle ne livre pas',
+        rapport: R_LP1BIS,
+    },
+    {
+        fichier: LP1BIS_PAIEMENTS,
+        fonction: 'public.payment_review_close',
+        ecrivain: 'public.subscription_payment_confirm',
+        raison: '« Livrer » un paiement à vérifier : confirmation existante d’un abonnement, inchangée, annulée en entier si elle ne livre pas',
+        rapport: R_LP1BIS,
+    },
+    {
+        fichier: LP1BIS_PAIEMENTS,
+        fonction: 'public.payment_review_close',
+        ecrivain: 'public.promotion_payment_confirm',
+        raison: '« Livrer » un paiement à vérifier : confirmation existante d’une mise en avant, inchangée, annulée en entier si elle ne livre pas',
+        rapport: R_LP1BIS,
+    },
+    {
+        fichier: LP1BIS_PAIEMENTS,
+        fonction: 'public.payment_review_close',
+        ecrivain: 'public.refund_request',
+        raison: '« Rembourser » un paiement à vérifier : fonction de remboursement existante, inchangée, une seule demande par paiement',
+        rapport: R_LP1BIS,
     },
 ];
 

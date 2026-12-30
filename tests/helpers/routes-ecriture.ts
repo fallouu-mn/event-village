@@ -30,6 +30,7 @@ export const ECRITURES_PERMISES: readonly EcriturePermise[] = [
     // ── ADMINISTRATION ──
     { route: 'admin/cashouts/[id]/mark-paid POST', permis: 'ADMINISTRATION', raison: 'aide : renvoyer ou marquer versé le remboursement d’un client ; un retrait est réservé au super-administrateur (Q2, C3)' },
     { route: 'admin/cashouts/[id]/resend POST', permis: 'ADMINISTRATION', raison: 'aide : renvoyer ou marquer versé le remboursement d’un client ; un retrait est réservé au super-administrateur (Q2, C3)' },
+    { route: 'admin/cashouts/[id]/clear-alert POST', permis: 'ADMINISTRATION', raison: 'aide : dire vérifiée l’alerte d’un versement, sans bouger d’argent ; un retrait est réservé au super-administrateur (lot P1-bis, M-2)' },
     { route: 'admin/communications POST', permis: 'ADMINISTRATION', raison: 'campagnes d’Event Village (jamais celles d’un partenaire), droit communications.manage' },
     { route: 'admin/communications/[id]/confirmer POST', permis: 'ADMINISTRATION', raison: 'campagnes d’Event Village (jamais celles d’un partenaire), droit communications.manage' },
     { route: 'admin/communications/[id]/controle POST', permis: 'ADMINISTRATION', raison: 'campagnes : la route s’ouvre avec communications.manage ; suspendre celle d’un partenaire est réservé au super-administrateur par la base, avec motif' },
@@ -106,6 +107,7 @@ export const ECRITURES_PERMISES: readonly EcriturePermise[] = [
     { route: 'admin/users/[id]/phone/start POST', permis: 'SUPERADMIN', raison: 'comptes : numéro d’un administrateur, identité revérifiée, journalisé' },
     { route: 'admin/users/[id]/role POST', permis: 'SUPERADMIN', raison: 'comptes : rôles d’administration, identité revérifiée et motif' },
     { route: 'admin/cashouts/[id]/not-sent POST', permis: 'SUPERADMIN', raison: 'versement constaté non parti, mot de passe et motif ; un partenaire en est prévenu (Q2, C3)' },
+    { route: 'admin/payments/[id]/review POST', permis: 'SUPERADMIN', raison: 'paiement reçu à vérifier : livrer l’achat ou rembourser, mot de passe et note (lot P1-bis, point 10)' },
     // ── PROPRE_COMPTE ──
     { route: 'account/activite POST', permis: 'PROPRE_COMPTE', raison: 'compte propre de l’appelant : profil, numéro, préférences et appareils' },
     { route: 'account/avatar DELETE', permis: 'PROPRE_COMPTE', raison: 'compte propre de l’appelant : profil, numéro, préférences et appareils' },
