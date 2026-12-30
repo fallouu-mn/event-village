@@ -772,7 +772,7 @@ Une seule variable, facultative, de même nature que les quotas du lot 4 (chaque
 |---|---|---|
 | `MTARGET_SENDER`, `MTARGET_SERVICE_ID` | valeurs du compte actuel (`lib/sms/mtarget-http.adapter.ts`) | nom d'expéditeur et service MTarget : à renseigner avec ceux du compte de production |
 | `MTARGET_API_URL` | API publique MTarget | à ne changer que sur instruction du fournisseur |
-| `SAMIRPAY_TIMEOUT_MS` | 15000 | délai maximal d'un appel SamirPay ; au-delà, un cashout est classé INCERTAIN et n'est jamais renvoyé automatiquement |
+| `SAMIRPAY_TIMEOUT_MS` | 15000 (maximum : au-delà, le serveur refuse de démarrer) | délai maximal d'un appel SamirPay ; au-delà, un cashout est classé INCERTAIN et n'est jamais renvoyé automatiquement |
 | `RESEND_API_KEY`, `NOTIFICATION_FROM_EMAIL`, `SUPPORT_EMAIL` | aucune | sans `RESEND_API_KEY`, le canal email est désactivé (un avertissement au démarrage, envois email marqués « Non envoyée », motif « Envoi des emails non configuré ») ; SMS, push et notifications in-app partent normalement. Compte Resend du client, à configurer plus tard (clé nouvelle, domaine vérifié) |
 | `SUPABASE_AUTH_HOOK_SECRET` | aucune | seulement si le hook SMS de Supabase Auth est activé (6 bis) : sans lui, `/api/auth/sms-hook` refuse tout appel. **Nouveau** secret généré à l'étape 6 bis (jamais la valeur du projet de test, publiée) |
 | `SUPERADMIN_PHONE` | aucune | déclarée dans `lib/env.ts` mais lue nulle part : inutile à renseigner ; elle n'attribue aucun rôle (bootstrap : section 8) |

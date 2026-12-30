@@ -52,3 +52,18 @@ export class PassBudget {
 export function sendReserveMs(gatewayTimeoutMs: number): number {
     return READ_TIMEOUT_MS + gatewayTimeoutMs + 2_000;
 }
+
+/**
+ * Lot P1-bis (M-6) — plafond de SAMIRPAY_TIMEOUT_MS. Au pire, la relecture des versements démarre une dernière fois à 17 s
+ * (STEP_ENDS_MS.cashoutsSent) et dure 6 s (CHECK_RESERVE_MS) : la reprise commence à 23 s. Un envoi demande 4 s (solde), son délai
+ * entier, et 2 s d'écritures. À 15 s, il finit à 44 s : chaque passage de 45 s garde toujours la place d'un envoi. Au-delà de
+ * 16 s ce ne serait plus vrai, et au-delà de 39 s plus aucun versement ne partirait. 15 s est aussi la valeur par défaut.
+ */
+export const MAX_GATEWAY_TIMEOUT_MS = 15_000;
+
+/** Refus de démarrage si SAMIRPAY_TIMEOUT_MS dépasse le plafond ; null si tout va bien (absente : valeur par défaut). */
+export function gatewayTimeoutStartupProblem(env: Readonly<Record<string, string | undefined>>): string | null {
+    const raw = env.SAMIRPAY_TIMEOUT_MS?.trim();
+    if (!raw || !(Number(raw) > MAX_GATEWAY_TIMEOUT_MS)) return null;
+    return `[démarrage refusé] SAMIRPAY_TIMEOUT_MS vaut ${raw} : le maximum est ${MAX_GATEWAY_TIMEOUT_MS} (15 secondes). Au-delà, la tâche des paiements n'aurait plus le temps d'envoyer un versement à chaque passage.`;
+}

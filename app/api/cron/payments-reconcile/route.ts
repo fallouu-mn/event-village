@@ -35,6 +35,8 @@ export const maxDuration = 60;
  * tourne dans son propre bloc (une étape en panne n'arrête pas les autres, le passage répond 500 avec leur nom) ; un paiement
  * en échec attend de plus en plus longtemps et alerte les administrateurs après 3 échecs ; le passage tient en 45 s, ce qui
  * n'a pas démarré repart au passage suivant.
+ * Lot P1-bis : les INCERTAIN qui ont un identifiant sont relus comme les ENVOYE (M-3) ; des étapes remises 3 passages de suite
+ * préviennent les administrateurs (M-6, task_deferred_record).
  */
 async function run(req: NextRequest) {
     const refused = refuseUnlessCron(req);
@@ -49,9 +51,11 @@ async function run(req: NextRequest) {
 
     /** Une étape, isolée des autres. Sans le temps de la finir, elle est laissée au passage suivant. */
     const failedSteps: string[] = [];
+    const deferredSteps: string[] = [];
     const step = async (name: string, reserveMs: number, work: () => Promise<void>) => {
         if (!budget.canStart(reserveMs)) {
             count('steps_deferred');
+            deferredSteps.push(name);
             console.warn(`[cron payments-reconcile] ${name} : remis au passage suivant (temps écoulé)`);
             return;
         }
@@ -122,7 +126,7 @@ async function run(req: NextRequest) {
         const mayStart = budget.step(STEP_ENDS_MS.late, DB_RESERVE_MS);
         for (const due of orphans) {
             if (!mayStart()) break;
-            await handle(due, 'orphan', async () => (await releasePayment(due.payment, 'EXPIRED', 'INIT_INTERRUPTED') ? 'EXPIRED' : null));
+            await handle(due, 'orphan', async () => (await releasePayment(due.payment, 'EXPIRED', 'INIT_INTERRUPTED') === 'CHANGED' ? 'EXPIRED' : null));
         }
     });
 
@@ -188,6 +192,17 @@ async function run(req: NextRequest) {
         if (aErr) throw new Error(aErr.message);
         summary.payments_stuck_alerted = Number(alerted ?? 0);
     });
+
+    // Lot P1-bis (M-6) : étapes remises 3 passages de suite : avis aux administrateurs. Toujours fait, même à court de temps : une
+    // seule écriture, et c'est justement quand le temps manque qu'elle sert. Sans étape remise, la série repart de zéro.
+    try {
+        const { data: watched, error: lErr } = await rpcWithRetry<{ runs: number; alerted: boolean }>('task_deferred_record', { p_task: 'payments-reconcile', p_steps: deferredSteps });
+        if (lErr) throw new Error(lErr.message);
+        if (watched?.alerted) summary.steps_deferred_alerted = watched.runs;
+    } catch (err) {
+        failedSteps.push('suivi des étapes remises');
+        console.error('[cron payments-reconcile] suivi des étapes remises en échec :', err instanceof Error ? err.message : String(err));
+    }
 
     if (failedSteps.length > 0) {
         return NextResponse.json({ ok: false, error: 'Réconciliation incomplète.', failed_steps: failedSteps, ...summary }, { status: 500 });

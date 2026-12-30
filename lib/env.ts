@@ -18,6 +18,7 @@
  * processus l'appellent après avoir modifié process.env.
  */
 import { z } from 'zod';
+import { MAX_GATEWAY_TIMEOUT_MS } from '@/lib/payments/pass-budget';
 import { zodTypeErrors } from '@/lib/validations/zod-messages';
 
 const optionalUrl = z.string().url().optional();
@@ -41,7 +42,8 @@ const serverEnvSchema = z.object({
     SAMIRPAY_API_KEY: z.string().min(1, 'clé API SamirPay requise'),
     SAMIRPAY_SECRET_KEY: z.string().min(1, 'clé secrète SamirPay requise'),
     // Lot 2 : chemins fixés par le contrat sous SAMIRPAY_API_URL (plus de SAMIRPAY_*_URL).
-    SAMIRPAY_TIMEOUT_MS: limit(15000),
+    // Lot P1-bis (M-6) : plafonné, pour qu'un passage de la tâche garde toujours le temps d'un envoi (lib/payments/pass-budget.ts).
+    SAMIRPAY_TIMEOUT_MS: z.coerce.number().int().positive().max(MAX_GATEWAY_TIMEOUT_MS, `${MAX_GATEWAY_TIMEOUT_MS} ms au plus`).default(15000),
     // Lot 9 bis (H3) : secret de signature des webhooks SamirPay v1.2 (« whsec_… »), FACULTATIF. Défini : tout
     // webhook sans signature valide est refusé (lib/samirpay/webhook-signature.ts) ; absent : seul le jeton de
     // callback par paiement protège la route. La confirmation par le statut reste exigée dans les deux cas.

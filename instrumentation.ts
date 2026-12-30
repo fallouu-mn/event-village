@@ -29,6 +29,13 @@ export async function register() {
         console.error(urlProblem);
         process.exit(1);
     }
+    // Lot P1-bis (M-6) : délai SamirPay au-delà duquel la tâche des paiements n'enverrait plus rien
+    const { gatewayTimeoutStartupProblem } = await import('./lib/payments/pass-budget');
+    const timeoutProblem = gatewayTimeoutStartupProblem(process.env);
+    if (timeoutProblem) {
+        console.error(timeoutProblem);
+        process.exit(1);
+    }
     // Lot 9 quater (F3 : AUD-39) : en production réelle, aucune origine push en http ni sur un hôte local
     const { pushOriginsStartupProblem } = await import('./lib/push/endpoints');
     const pushProblem = pushOriginsStartupProblem(process.env);
