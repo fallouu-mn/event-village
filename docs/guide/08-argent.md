@@ -32,6 +32,7 @@
 | 08.11 | « Versements à reprendre » : la liste de l'administration |
 | 08.12 | « Renvoyer » un versement |
 | 08.13 | « Marquer versé » |
+| 08.13 bis | « Remettre à payer » (super-administrateur, mot de passe) |
 | 08.14 | « Constater non versé » (SUPERADMIN, mot de passe) |
 | 08.15 | Frais de versement : qui les paie |
 | 08.16 | Retraits de la partenaire : demande, minimum, frais, devis, refus, incertain (résumé, exemple chiffré) |
@@ -489,15 +490,20 @@ remboursement de ce billet est en cours : vous serez prévenu dès le versement.
 
      | Ligne | Ce qui s'est passé | Boutons en plus |
      |---|---|---|
-     | « Seconde transaction reçue », versement bloqué | SamirPay a annoncé une transaction de plus avant que le versement parte : il ne part plus tout seul | « Renvoyer » (avec un avertissement) ou « Marquer versé » |
-     | « Seconde transaction reçue », versement déjà réglé ou renvoyé | l'argent est peut-être parti deux fois | « Marquer vérifié » |
-     | « Issue contraire chez SamirPay » | SamirPay dit l'inverse de ce qui est écrit | « Marquer vérifié » |
-     | « Envoi resté sans réponse » | versement décidé à la main pendant un envoi qui n'a pas eu de réponse | « Marquer vérifié » |
+     | « Seconde transaction reçue », versement bloqué | SamirPay a annoncé une transaction de plus avant que le versement parte : il ne part plus tout seul | « Renvoyer » (toutes les transactions connues sont relues d'abord) ou « Marquer versé » |
+     | « Seconde transaction reçue », autre envoi en cours | l'argent est peut-être parti deux fois ; si l'envoi en cours échoue, rien n'est rendu et le versement se bloque | aucun avant l'issue de cet envoi |
+     | « Seconde transaction reçue », versement déjà réglé | l'argent est peut-être parti deux fois | « Marquer vérifié » |
+     | « Issue contraire chez SamirPay », versement marqué versé | SamirPay dit qu'il a échoué : le bénéficiaire n'a peut-être rien reçu | « Marquer vérifié » ; « Remettre à payer » pour le super-administrateur (08.13 bis) |
+     | « Issue contraire chez SamirPay », retrait refusé | SamirPay dit qu'il a été versé, alors que son montant a été rendu au solde | « Marquer vérifié », après régularisation avec le partenaire |
+     | « Envoi resté sans réponse » | versement décidé à la main pendant un envoi qui n'a pas eu de réponse | comme « Issue contraire » |
+     | « Issue incertaine » + « SamirPay dit « échoué » » | un « échoué » peut redevenir « réussi » : rien n'est rendu ni renvoyé tout seul. S'il redevient « réussi », le versement est soldé tout seul | « Renvoyer », « Marquer versé » |
      | « Refus à enregistrer », « Issue à enregistrer » | l'issue est connue, la base n'a pas pu l'écrire ; nouvel essai toutes les 5 minutes | aucun |
      | Paiement « À vérifier » | argent reçu, achat que la base a refusé de confirmer | « Livrer l’achat », « Rembourser » (08.14 bis) |
 
    - **« Marquer vérifié »** : une note de 10 à 500 caractères. Aucun argent ne bouge ; la ligne quitte la liste et la note est
-     gardée au journal (`CASHOUT_ALERT_CLEARED`). Pour un retrait : super-administrateur et mot de passe récent.
+     gardée au journal (`CASHOUT_ALERT_CLEARED`). Pour un retrait : super-administrateur et mot de passe récent. Pour un versement
+     **marqué versé**, SamirPay est relu : la ligne reste tant qu'il ne dit pas « réussi » pour une transaction de ce versement. Si
+     une autre transaction l'a payé, son identifiant complet se saisit dans la fenêtre.
    - Vide : « Aucun versement à reprendre. » ; erreur : « Liste indisponible » (`RefundsToRetry.tsx:431-439`).
 4. **Messages envoyés.** Aucun depuis la liste (les avis qui y mènent : 08.10).
 5. **Ce que voient les autres rôles.** Rien.
@@ -513,8 +519,8 @@ remboursement de ce billet est en cours : vous serez prévenu dès le versement.
    obligatoire, 10 à 500 caractères, aide « 10 caractères au moins, gardée au journal des décisions. » ; le bouton
    « Renvoyer » reste inactif sous 10 caractères (`RefundsToRetry.tsx:393-401`, `:450-500`).
 3. **Ce que fait le système** (`lib/payments/cashout.service.ts:476-535`, `M/20261109000007_lot9bis_versements.sql:155-318`) :
-   - versement « incertain » ou « envoyé » avec identifiant : le statut SamirPay est relu juste avant ; « succès » →
-     confirmé d'office, rien ne repart ; « en cours » → refus ; « échoué » ou « annulé » → renvoi ;
+   - toutes les transactions connues du versement, même celles d'un envoi remplacé, sont relues juste avant (lot P1-bis) ; une
+     réussie → confirmé d'office, rien ne repart ; une en cours → refus ; toutes « échouées » ou « annulées » → renvoi ;
    - nom manquant : relu sur le profil ; toujours absent → refus ;
    - le versement est remis « à envoyer » (motif, identifiant et signal de retard effacés ; remboursement repassé « en
      attente »), journal `CASHOUT_RESENT` avec la justification, puis **un seul** envoi part aussitôt.
@@ -535,6 +541,7 @@ remboursement de ce billet est en cours : vous serez prévenu dès le versement.
    | Rien ne prouve qu'il n'est pas parti | « Ce versement ne peut pas être renvoyé : rien ne prouve qu’il n’est pas parti. Vérifiez auprès du support SamirPay, puis marquez-le versé s’il l’est. » |
    | SamirPay dit « en cours » | « SamirPay indique que ce versement est encore en cours : attendez son issue. » |
    | Un autre administrateur (ou la tâche) vient d'agir sur ce versement (lot P1-bis) | « Ce versement vient de changer : quelqu’un l’a renvoyé ou traité pendant votre décision. Relisez la liste avant de recommencer. » |
+   | Retrait échoué, montant déjà rendu, que SamirPay dit maintenant réussi (lot P1-bis) | « SamirPay indique maintenant que ce retrait a été versé, alors que son montant a déjà été rendu au solde. Rien n’est renvoyé : régularisez avec le partenaire. » |
    | Versement simulé | « Ce versement a été créé en mode simulé : il ne part jamais en réel. » |
    | Opérateur ou numéro inconnu | « Ce versement ne peut pas être renvoyé : l’opérateur ou le numéro du bénéficiaire est inconnu. Marquez-le versé s’il a été réglé autrement. » |
    | Nom toujours manquant | « Le prénom ou le nom du bénéficiaire manque encore : complétez son profil, puis renvoyez le versement. » |
@@ -572,6 +579,23 @@ remboursement de ce billet est en cours : vous serez prévenu dès le versement.
    impossible. » (`lib/payments/cashout.service.ts:485-494`, `M/20261109000007_lot9bis_versements.sql:299-302`,
    `app/api/admin/cashouts/[id]/mark-paid/route.ts:33`).
 7. **Preuves et essai.** Recette : essai 75 (dernière phrase).
+
+## 08.13 bis « Remettre à payer » (super-administrateur, lot P1-bis)
+
+1. **Qui, où.** Super-administrateur actif, sur un versement **marqué versé** que SamirPay contredit, ou resté sans réponse (08.11).
+2. **Ce qu'il saisit.** Référence du support SamirPay (obligatoire, 100 caractères au plus), justification (10 à 500 caractères), et son
+   mot de passe s'il ne l'a pas saisi depuis 10 minutes. La fenêtre avertit : « Risque de payer deux fois ».
+3. **Ce que fait le système** (`public.cashout_admin_repay`, `POST /api/admin/cashouts/{id}/repay`) : toutes les transactions connues sont
+   relues. Réussie ou en cours : refus. Sinon le « versé » est défait (billet « Remboursement en cours », paiement et retrait
+   de nouveau en cours), puis **un seul** envoi part. Le solde du partenaire ne bouge pas : il a déjà été débité. Des frais
+   SamirPay déjà imputés au partenaire restent, sans être comptés une seconde fois.
+4. **Messages envoyés.** Retrait : le partenaire est prévenu, avec la justification. Remboursement : rien de plus, le client a déjà reçu
+   « Remboursement versé » et ne le reçoit pas une seconde fois.
+5. **Ce que voient les autres rôles.** Client et partenaire : versement de nouveau en cours.
+6. **Refus.** « Seul un super-administrateur remet un versement à payer. » ; « Indiquez la référence du support SamirPay (100 caractères au
+   plus). » ; « SamirPay indique que ce versement a réussi : il n’y a rien à payer de nouveau. Marquez-le vérifié. » ; « SamirPay indique
+   que ce versement est encore en cours : attendez son issue. » ; « Ce versement n’est plus à remettre à payer : relisez la liste. »
+7. **Preuves et essai.** `tests/parcours/lp1bis-cv.test.ts`. Journal : `CASHOUT_REPAID`.
 
 ## 08.14 « Constater non versé » (SUPERADMIN)
 
@@ -620,7 +644,8 @@ remboursement de ce billet est en cours : vous serez prévenu dès le versement.
    dit pas que le paiement est reçu, rien n'est fait. Puis :
    - **livrer** : la même confirmation que pour un achat ordinaire (billet, réservation, commande…). Impossible (événement
      annulé, plus de place) : rien n'est écrit et l'écran dit pourquoi ;
-   - **rembourser** : ce qui a été reçu et n'est pas déjà remboursé part vers le compte Mobile Money du paiement, une seule fois.
+   - **rembourser** : le prix demandé pour l'achat, moins ce qui est déjà remboursé, part vers le compte Mobile Money du paiement,
+     une seule fois. SamirPay ne donne pas le montant reçu : la fenêtre demande de le comparer d'abord dans son tableau de bord.
 
    La ligne quitte la liste. Journal : `PAYMENT_REVIEW_DELIVERED` ou `PAYMENT_REVIEW_REFUNDED`, avec la note.
 4. **Messages envoyés.** Ceux de l'achat confirmé, ou du remboursement versé.
@@ -628,7 +653,8 @@ remboursement de ce billet est en cours : vous serez prévenu dès le versement.
    vérification ».
 6. **Refus.** « Seul un super-administrateur décide d’un paiement à vérifier. » ; « SamirPay ne dit pas que ce paiement est reçu :
    rien n’est livré ni remboursé. » ; « Cet achat ne peut pas être livré : {raison}. Remboursez plutôt le paiement. » ; « Ce
-   paiement n’est plus à vérifier : relisez la liste. »
+   paiement n’est plus à vérifier : relisez la liste. » ; « Ce paiement est déjà remboursé, ou en cours de remboursement : relisez la
+   liste. »
 7. **Preuves et essai.** `tests/parcours/lp1bis-paiements.test.ts`.
 
 ## 08.15 Frais de versement : qui les paie

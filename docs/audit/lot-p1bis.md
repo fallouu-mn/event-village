@@ -2,11 +2,15 @@
 
 Branche `fix/paiement-p1bis`, 30/12/2026, partie de `main` `51662b547f`. Lot d'argent : contre-vérification obligatoire. Source :
 [cv-lot-p1.md](cv-lot-p1.md) (M-2 à M-8, R-1 à R-4, « Hors lot ») et [lot-p1.md](lot-p1.md) § 7 et § 8.
-**Non fusionné, aucune migration appliquée.**
+**Non fusionné, aucune migration appliquée.** Contre-vérifié ([cv-lot-p1bis.md](cv-lot-p1bis.md) : fusionnable après corrections), puis
+corrigé dans les mêmes fichiers : § 2 bis.
 
 ## 1. À regarder en premier (contre-vérification)
 
-1. **`payment_review_close`** (`20270317000002_lp1bis_paiements.sql`) : la seule fonction nouvelle qui fait sortir de l'argent. Vérifier
+0. **Nouveau depuis la contre-vérification**, à relire d'abord (§ 2 bis) : `cashout_admin_repay` (défait un « versé », seule fonction que
+   personne d'autre n'a relue), les deux sorties « retenu » de `cashout_settle`, les refus de `cashout_alert_clear`, `cashouts_known_transactions`
+   (quelles transactions sont relues), et `readKnown` dans `lib/payments/cashout.service.ts`.
+1. **`payment_review_close`** (`20270317000002_lp1bis_paiements.sql`) : fait sortir de l'argent, comme `cashout_admin_repay`. Vérifier
    que « Livrer » annule tout ce qui a été écrit quand l'achat n'est pas livré, que « Rembourser » ne peut pas partir deux fois, et
    qu'elle refuse sans statut `SUCCESS` relu chez SamirPay pour **cette** transaction.
 2. **`private.payment_review_restore_items`** (même fichier) : quand les réservations d'un paiement de billets n'existent plus, elles
@@ -27,11 +31,11 @@ Branche `fix/paiement-p1bis`, 30/12/2026, partie de `main` `51662b547f`. Lot d'a
 |---|---|---|
 | **R-4** seconde transaction, versement pas encore parti | l'avis partait, le versement aussi | ligne bloquée aussitôt (`SECONDE_TRANSACTION`) ; un déclencheur empêche tout autre code de lever ce motif |
 | **Double « Renvoyer »** | le statut lu pour le premier envoi pouvait servir au second | la décision porte sur l'envoi relu ; sinon refus, rien n'est écrit |
-| **M-4** issue contraire, **R-3** marqué versé puis aucune réponse | journal seulement | avis aux administrateurs, une fois par versement (`cashout_alerts`) |
+| **M-4** issue contraire, **R-3** marqué versé puis aucune réponse | journal seulement | avis aux administrateurs, une fois par cause et par transaction (`cashout_alerts`) |
 | **M-5** paiement « à vérifier » annulable | possible si l'annulation croisait le webhook | refusé par la base, sous verrou, pour les trois statuts |
 | **M-6** délai SamirPay sans plafond | au-delà de 39 s, plus aucun versement ne partait | 15 000 ms au plus, refusé au démarrage ; alerte après 3 passages incomplets de suite |
 | **M-2** avis sans ligne | reprise en échec, issue contraire et seconde transaction absentes de la liste | chaque avis a sa ligne ; un client payé, ou peut-être payé, ne lit plus « retardé » |
-| **M-3** `INCERTAIN` avec identifiant | relu par personne | relu par la tâche comme un `ENVOYE`, à tour de rôle avec eux |
+| **M-3** `INCERTAIN` avec identifiant | relu par personne | relu par la tâche, à tour de rôle avec les `ENVOYE` ; « réussi » le solde, « échoué » attend une décision humaine |
 | **R-1** « Constater non versé » | un clic, un motif, une référence | avertissement, journal du serveur à vérifier, « NON PARTI » à retaper ; interdit si une transaction est connue |
 | **R-2** référence `TX…` | pas de test, l'avis ne parlait que de l'identifiant | test avec référence ; l'avis dit de comparer l'identifiant **et** la référence |
 | **Clore un paiement « à vérifier »** | aucun écran | « Livrer l'achat » ou « Rembourser », super-administrateur, mot de passe récent, note, journal |
@@ -49,7 +53,8 @@ Les décisions nouvelles sont dans « Versements à reprendre » (`/admin/financ
 avis, et les paiements à vérifier y étaient déjà. Un administrateur voit la ligne d'un paiement à vérifier, sans les boutons.
 
 **Un bouton ajouté, non demandé mot pour mot : « Marquer vérifié ».** Une ligne « issue contraire » ou « seconde transaction » sur un
-versement déjà clos ne sortirait sinon jamais de la liste. Il demande une note, écrit au journal, et ne bouge aucun argent.
+versement déjà clos ne sortirait sinon jamais de la liste. Il demande une note, écrit au journal, et ne bouge aucun argent. Sur un versement
+marqué versé, il exige « réussi » chez SamirPay (I-1).
 
 ### Choix à connaître
 
@@ -58,25 +63,54 @@ versement déjà clos ne sortirait sinon jamais de la liste. Il demande une note
 - **« Rembourser »** : si l'envoi n'aboutit pas tout de suite, la décision est gardée et le versement suit le chemin ordinaire.
 - Pour une salle, une table ou une commande, le client reçoit l'avis du versement, mais pas d'avis au moment de la décision.
 - **« Marquer versé »** un versement incertain avec la référence de son alerte ne ferme pas l'alerte : il reste « Marquer vérifié ».
-- `payment_review_close` verrouille le suivi (`payment_watch`) avant le paiement ; `payment_review_mark` fait l'inverse. S'ils se croisent sur le
-  même paiement, Postgres en annule un : la mise « à vérifier » se rejoue, la décision s'affiche « momentanément impossible ».
+
+## 2 bis. Corrections de la contre-vérification
+
+Décision de Fallou : versement `INCERTAIN` dit « échoué » = décision humaine. Rien n'est recrédité automatiquement.
+
+| Constat | Maintenant | Test qui échoue sans la correction |
+|---|---|---|
+| **B-1, points 1 et 2** | la tâche solde un `INCERTAIN` réussi ; dit « échoué », elle garde la réponse sur la ligne (« SamirPay dit « échoué » ») et ne rend rien | `lp1bis-versements` 4, `lp1bis-cv` B-1 |
+| **B-1, point 3** | « Renvoyer » relit **toutes** les transactions connues du versement, même remplacées : une réussie le confirme sans renvoi, une en cours ou illisible refuse. Retrait déjà rendu et maintenant « réussi » : refus et avis | `lp1bis-cv` B-1 |
+| **B-1, point 4** | les deux scénarios rejoués, « réussi » après « échoué » compris | mêmes suites |
+| **M-6** | la règle x3 est identique à celle de `main` ; son essai exige que « échoué » sans constat soit détecté | `lot9ter-invariant` |
+| **I-1** | « Marquer vérifié » sur un `CONFIRME` : refusé sans « réussi » relu pour une transaction de ce versement ; la ligne reste. « Remettre à payer » : super-administrateur, mot de passe récent, référence du support | `lp1bis-cv` I-1, e2e |
+| **I-2** | nouvel envoi en échec alors qu'une seconde transaction est signalée : rien n'est rendu, ligne bloquée sur la transaction payée. L'alerte ne se ferme pas tant que l'envoi en vol n'a pas son issue | `lp1bis-cv` I-2 |
+| **M-1** | une cause ou une transaction nouvelle rouvre une alerte et un avis ; la plus grave passe devant | `lp1bis-cv` M-1 |
+| **M-2** | le script compare l'empreinte du texte des 19 fonctions, leurs droits (internes comprises) et la définition du déclencheur | `migration-lp1bis-rejouable` : les six défauts de la contre-vérification, et deux de plus |
+| **M-3** | « déjà remboursé, ou en cours de remboursement : relisez la liste » | `lp1bis-paiements` 2 |
+| **M-4** | la fenêtre « Rembourser » dit que SamirPay ne donne pas le montant reçu | `lp1bis-statique`, e2e |
+| **M-7** | `payment_review_close` verrouille le paiement avant le suivi, comme `payment_review_mark` | `lp1bis-paiements` 2 |
+
+**Constaté, pas supposé** : les nouvelles suites ont été lancées sur le code d'avant correction (`f3c4716d87`). Les 15 essais de `lp1bis-cv`
+y échouent, comme les essais modifiés de `lp1bis-versements`, `lp1bis-paiements`, `lot9ter-invariant` et `migration-lp1bis-rejouable`.
+
+**Choix à connaître sur ces corrections**
+
+- **« Remettre à payer » exige toujours la référence du support SamirPay** : c'est la seule preuve quand aucune transaction n'est connue.
+- Le grand livre ne bouge pas : la vente a été reprise, ou le retrait débité, à la demande et non au versement. Des **frais SamirPay déjà imputés**
+  au partenaire (annulation décidée par lui) restent, et ne sont pas comptés deux fois. Si le second envoi coûte un autre montant, l'écart n'est
+  pas corrigé tout seul.
+- Le client a déjà reçu « Remboursement versé » : il ne le reçoit pas une seconde fois après la remise à payer.
+- **Inchangé, comme dans `main`** : un retrait `ENVOYE` (pas `INCERTAIN`) dit « échoué » est encore rendu tout seul. La décision ne le couvre pas ;
+  s'il redevient « réussi », rien ne repart, mais personne ne le relit.
 
 ## 3. Migrations
 
 | Fichier | Contenu |
 |---|---|
-| `20270317000001_lp1bis_versements.sql` | table `cashout_alerts`, un type d'avis, garde du blocage, `cashout_second_transaction`, `cashout_unanswered`, `cashout_settle`, `cashouts_effects_resume`, `notif_cashouts_notify`, `cashouts_to_check`, `cashout_alert_clear`, `cashout_admin_decide`, `cashout_admin_not_sent` |
+| `20270317000001_lp1bis_versements.sql` | table `cashout_alerts`, un type d'avis, garde du blocage, `cashout_second_transaction`, `cashout_unanswered`, `cashout_settle`, `cashouts_effects_resume`, `notif_cashouts_notify`, `cashouts_to_check`, `cashouts_known_transactions`, `cashout_alert_clear`, `cashout_admin_decide`, `cashout_admin_not_sent`, `cashout_admin_repay` |
 | `20270317000002_lp1bis_paiements.sql` | un type d'avis, `payment_release`, quatre colonnes de `payment_watch`, `payment_review_close`, `finance_admin_waiting`, table `task_watch`, `task_deferred_record` |
 
 Aucun `db push` lancé. Après application, exécuter `supabase/hotfix/2026-12-30-paiement-p1bis/03-verification.sql` : toutes les lignes
-doivent dire OK. Le point 6 ne fait qu'informer : il compte les versements incertains avec identifiant et les paiements à vérifier.
+doivent dire OK. Il compare le texte entier des fonctions : si un lot suivant en redéfinit une, il ne sert plus. Le point 6 ne fait qu'informer : il compte les versements incertains avec identifiant et les paiements à vérifier.
 
 **Manifeste** : à compléter dans le commit de fusion, jamais avant (`CLAUDE.md` § 4). Lignes à recopier :
 
 ```
     // Lot P1-bis (points d'argent laissés par P1)
-    '20270317000001_lp1bis_versements.sql': '65c9fd32b537c62fd4ad3ece2c209c81b6bc999bfeba030b995efa4971e43e4c',
-    '20270317000002_lp1bis_paiements.sql': '2d0ea60044a12db0f0d4f740906725e7ac81df7df92855746c2fe0cc564d7225',
+    '20270317000001_lp1bis_versements.sql': '238448fe52023fbb7f97520c84d21a46e144b9f512110d9d25864f976e47cba9',
+    '20270317000002_lp1bis_paiements.sql': '46c2bb0c2203a985ad6c1a5bf51875fff7ba8d30e681a35ce360846854f6b05b',
 ```
 
 ## 4. Registres
@@ -86,9 +120,9 @@ doivent dire OK. Le point 6 ne fait qu'informer : il compte les versements incer
 | Fonction | Fichier | Ce qui change |
 |---|---|---|
 | `cashout_second_transaction` | `20270317000001_lp1bis_versements.sql` | alerte gardée, versement à envoyer bloqué, avis qui dit s'il l'est |
-| `cashout_settle` | même fichier | une issue contraire prévient les administrateurs |
+| `cashout_settle` | même fichier | une issue contraire prévient les administrateurs ; « échoué » ne solde ni un incertain (B-1), ni un envoi dont une autre transaction est réussie (I-2) |
 | `cashouts_effects_resume` | même fichier | avis propre à la reprise, à la place du drapeau de retard |
-| `cashout_admin_decide` | même fichier | refus `STALE_ATTEMPT`, déblocage annoncé au déclencheur, alertes closes |
+| `cashout_admin_decide` | même fichier | refus `STALE_ATTEMPT`, déblocage annoncé au déclencheur, alertes closes ; confirmation sans renvoi par une transaction réussie, refus `ALREADY_PAID_BACK` (B-1) |
 | `cashout_admin_not_sent` | même fichier | refus si une alerte connaît une transaction |
 | `payment_release` | `20270317000002_lp1bis_paiements.sql` | refus `UNDER_REVIEW` |
 
@@ -100,9 +134,11 @@ doivent dire OK. Le point 6 ne fait qu'informer : il compte les versements incer
   (`20270317000002_lp1bis_paiements.sql`).
 
 **`ecritures-argent.ts`** : `cashout_second_transaction`, `cashout_settle`, `cashouts_effects_resume`, `cashout_admin_decide` et
-`cashout_admin_not_sent` sur `cashouts`, plus `cashout_admin_decide` sur `refunds` (`20270317000001_lp1bis_versements.sql`) ; `payment_release` et
-`payment_review_close` sur `payments` (`20270317000002_lp1bis_paiements.sql`). Deux écritures sont nouvelles : le motif de blocage d'un versement,
-et le passage d'un paiement en « remboursement en cours ». Les autres sont des recopies.
+`cashout_admin_not_sent` sur `cashouts`, plus `cashout_admin_decide` sur `refunds`, et `cashout_admin_repay` sur `cashouts`, `refunds`, `payments` et
+`withdrawals` (`20270317000001_lp1bis_versements.sql`) ; `payment_release` et
+`payment_review_close` sur `payments` (`20270317000002_lp1bis_paiements.sql`). Sont nouvelles : le motif de blocage d'un versement, le passage
+d'un paiement en « remboursement en cours », les deux ajouts de `cashout_settle` et celui de `cashout_admin_decide`, et les quatre de `cashout_admin_repay`.
+Les autres sont des recopies.
 
 **`APPELS_ECRIVAINS`** : `payment_review_close` appelle `payment_confirm`, `hall_payment_confirm`, `table_payment_confirm`,
 `order_payment_confirm`, `subscription_payment_confirm`, `promotion_payment_confirm` et `refund_request`
@@ -115,14 +151,15 @@ aucun montant, RLS active, aucune règle, lecture par le serveur seul.
 **`DDL_ARGENT`** : retrait puis création du déclencheur `trg_cashouts_second_transaction_guard` sur `cashouts`
 (`20270317000001_lp1bis_versements.sql`).
 
-Aucun `EXECUTE`, aucun `ALTER FUNCTION`, aucune règle RLS changée. Écritures TypeScript : inventaire inchangé. Deux routes nouvelles sont inscrites dans
-`routes-ecriture.ts` : `admin/cashouts/[id]/clear-alert` et `admin/payments/[id]/review`.
+Aucun `EXECUTE`, aucun `ALTER FUNCTION`, aucune règle RLS changée. Écritures TypeScript : inventaire inchangé. Trois routes nouvelles sont inscrites dans
+`routes-ecriture.ts` : `admin/cashouts/[id]/clear-alert`, `admin/cashouts/[id]/repay` et `admin/payments/[id]/review`.
 
 ## 5. Tests
 
 | Suite | Ce qu'elle prouve |
 |---|---|
 | `tests/parcours/lp1bis-versements.test.ts` | R-4, M-4, R-3, M-2, M-3, R-1, R-2 |
+| `tests/parcours/lp1bis-cv.test.ts` | corrections de la contre-vérification : B-1, I-1, I-2, M-1 |
 | `tests/parcours/lp1bis-simultane.test.ts` | M-8 : deux reprises, reprise et envoi direct, deux « Renvoyer », décision pendant la tâche |
 | `tests/parcours/lp1bis-paiements.test.ts` | M-5, livrer ou rembourser, refus, deux décisions en même temps, « Mes paiements », « Argent qui attend », M-6 |
 | `tests/schema/lp1bis-statique.test.ts` | plafond du délai, libellés, textes de l'avis et de l'écran |
@@ -137,13 +174,13 @@ Aucun `EXECUTE`, aucun `ALTER FUNCTION`, aucune règle RLS changée. Écritures 
 | `lp1-a-verifier` (nettoyage) | la marque « à vérifier » est retirée avant de libérer | la base refuse désormais de libérer (M-5) |
 | `migration-lp1-rejouable` | les migrations de ce lot sont rejouées après celles de P1 | elles redéfinissent trois de ses fonctions |
 | `notif-modeles`, `notif-outbox`, `f5-liens-avis` | deux types d'avis et leurs états ajoutés | avis nouveaux |
-| `lot9ter-invariants.ts` (règle x3) et son essai | un versement `INCERTAIN` devient `ECHOUE` sans constat humain **seulement** si SamirPay dit « échoué » ou « annulé » pour la transaction déjà connue | conséquence directe de M-3 ; trois cas fautifs ajoutés à l'essai |
+| `lot9ter-invariant` (essai de la règle x3) | un cas de plus : `INCERTAIN` devenu `ECHOUE` sans constat, doit être détecté | M-6 ; `lot9ter-invariants.ts` est identique à `main` |
 | `design1b-mots` | nom du fichier qui définit `payment_release` | fonction redéfinie ici |
 | `docs/recette-billetterie.md` (A29) | ligne citée : 653 devient 692 | le test cité s'est déplacé |
 
 ## 6. Exécutions
 
-**Runs complets : 2/4.** Un run rapide.
+**Runs complets : 2/4** avant la contre-vérification, un run rapide.
 
 | Run | Type | Commit | Résultat |
 |---|---|---|---|
@@ -164,7 +201,8 @@ VERDICT : OK — tous les seuils sont tenus
 `main` était à `f2507ab25d` (vidéo comprise, fusionnée dans la branche). Seul ce rapport a changé après le run 1298. Les captures du run
 1297 ont montré qu'à 320 px l'avertissement de « Constater non versé » pouvait défiler hors de vue à l'ouverture : corrigé, et vérifié par l'e2e.
 
-Rien n'a été lancé en local contre une base : Docker n'y tourne pas. Aucun appel au vrai SamirPay.
+Pour les corrections, les suites ont d'abord tourné en local sur un Postgres 17 jetable (les vraies migrations, le vrai code, faux SamirPay).
+Aucun appel au vrai SamirPay, rien contre le projet distant.
 
 ## 7. Ordre de mise en ligne
 
@@ -189,3 +227,12 @@ Dans l'autre sens (code avant migrations), les fonctions nouvelles manquent : la
    « en attente ». Il n'est pas « à vérifier », donc pas closable ici.
 4. **45 s** : une requête bloquée dans la base n'est pas interrompue par la tâche ; l'hébergeur coupe à 60 s.
 5. **Textes de l'écran** : ajoutés pour ce lot, à relire par Fallou.
+
+## 9. Pour P2
+
+Constats de la contre-vérification laissés à P2 par décision de Fallou. **Rien n'y a été touché.**
+
+- **M-5** : un client dont le paiement est « à vérifier » ne peut plus acheter pour cet événement tant que personne ne décide, puisque le paiement
+  n'expire plus. Proposé : le dire dans le guide, et un rappel quotidien des paiements à vérifier.
+- **Hors lot, déjà dans `main`** : « Marquer versé » est accepté alors que SamirPay dit « en attente ». Si l'envoi échoue plus tard, la ligne
+  `CONFIRME` n'est plus relue : ni avis, ni ligne. Proposé : refuser « Marquer versé » tant que c'est « en attente ».
