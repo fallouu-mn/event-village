@@ -237,6 +237,37 @@ describe('2. Clore un paiement « à vérifier »', () => {
         const { data } = await service.from('cashouts').select('id').eq('payment_id', payment.id);
         assert.deepEqual(data, []);
     });
+
+    test('M-3 et M-7 : « Livrer » croisé avec un remboursement : il attend le paiement sans tenir le suivi, puis dit « déjà remboursé »', async () => {
+        const { payment } = await underReview(ev, 'bis-croise');
+        await withPassword(superAdmin);
+        const a = await openConcurrentClient({ applicationName: 'ev-test-lp1bis-croise-a' });
+        const b = await openConcurrentClient({ applicationName: 'ev-test-lp1bis-croise-b' });
+        try {
+            // Un autre chemin rembourse : il tient le paiement, comme payment_review_mark avant d'écrire dans payment_watch
+            await a.query(`UPDATE public.payments SET status = 'REFUND_PENDING' WHERE id = $1`, [payment.id]);
+            await a.query(`SELECT public.refund_request($1, 'Remboursé par un autre chemin (test)', 'REFUND')`, [payment.id]);
+            const pending = b.query<{ r: Row }>('SELECT public.payment_review_close($1::jsonb) AS r', [JSON.stringify({
+                payment_id: payment.id, actor_id: superAdmin.userId, session_id: sessionIdOf(superAdmin), decision: 'DELIVER', note: NOTE, provider_status: 'SUCCESS', seen_transaction_id: payment.external_transaction_id,
+            })]);
+            await waitForLockWaiters([b.pid]);
+            // M-7 : le suivi n'est verrouillé qu'après le paiement : sinon les deux s'attendraient l'un l'autre
+            assert.equal((await a.query('SELECT payment_id FROM public.payment_watch WHERE payment_id = $1 FOR UPDATE NOWAIT', [payment.id])).rowCount, 1);
+            await a.commit();
+            const out = (await pending).rows[0].r;
+            assert.deepEqual([out.ok, out.code], [false, 'NOT_UNDER_REVIEW'], JSON.stringify(out));
+            assert.match(String(out.message), /déjà remboursé, ou en cours de remboursement : relisez la liste/);
+            await b.commit();
+        } finally {
+            await a.close();
+            await b.close();
+        }
+        assert.equal((await ticketsOf(payment)).length, 0, 'rien n’est livré');
+        const { data } = await service.from('cashouts').select('id').eq('payment_id', payment.id);
+        assert.equal(data?.length, 1, 'un seul remboursement');
+        assert.equal((await CashoutService.send(String(data![0].id))).status, 'CONFIRME');
+        await writeLocal((c) => c.query('UPDATE public.payment_watch SET review_at = NULL WHERE payment_id = $1', [payment.id]));
+    });
 });
 
 describe('3. Affichage', () => {

@@ -75,6 +75,13 @@ describe('Avis et écran de l’administration', () => {
         assert.match(screen, /\{isNotSent && \(\n\s+\/\/ [^\n]+\n\s+<div tabIndex=\{-1\} data-autofocus="true" className="focus:outline-none">\n\s+<StatusBanner tone="danger" title="Un envoi a peut-être eu lieu">\n[^<]*dans le journal du serveur[^<]*ferait payer deux fois/);
     });
 
+    test('M-4 : « Rembourser » dit que SamirPay ne donne pas le montant reçu ; I-1 : « Remettre à payer » avertit et mène à sa route', () => {
+        const screen = read('components/admin/RefundsToRetry.tsx');
+        assert.match(screen, /decision\.action === 'refund'\n\s+\? `Le client récupère le prix demandé[^`]*pas le montant reçu : comparez-le d’abord dans son tableau de bord\./);
+        assert.match(screen, /repay: `\/api\/admin\/cashouts\/\$\{id\}\/repay`/);
+        assert.match(screen, /\{isRepay && \([\s\S]{0,260}title="Risque de payer deux fois">\n[^<]*le bénéficiaire n’a rien reçu/);
+    });
+
     test('double « Renvoyer » : le service envoie à la base l’envoi qu’il vient de relire', () => {
         const service = read('lib/payments/cashout.service.ts');
         assert.match(service, /seen_attempt: row\.attempt_count, seen_transaction_id: row\.samirpay_transaction_id/);

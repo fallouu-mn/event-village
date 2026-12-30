@@ -129,10 +129,12 @@ REVOKE ALL ON FUNCTION private.payment_review_restore_items(uuid) FROM PUBLIC, a
 -- p = { payment_id, actor_id, session_id, decision: 'DELIVER' | 'REFUND', note, provider_status, seen_transaction_id }.
 -- provider_status et seen_transaction_id : statut SamirPay que le serveur vient de lire, et la transaction lue. Sans succès
 -- constaté chez SamirPay, rien n'est livré ni remboursé.
--- DELIVER : la fonction de confirmation de la cible, dans un bloc à part. Si elle ne livre pas (événement annulé, plus de
+-- DELIVER : la fonction de confirmation de la cible. Si elle ne livre pas (événement annulé, plus de
 -- place…), tout ce qu'elle a écrit est annulé et le refus dit pourquoi : la décision de rembourser reste à prendre.
 -- REFUND : paiement « remboursement en cours » et refund_request (montant reçu, moins ce qui est déjà remboursé), comme les
 -- fonctions de confirmation le font pour un achat impossible. L'envoi part ensuite par CashoutService.
+-- Ordre des verrous, le même que les confirmations et que payment_review_mark : cible de l'achat, paiement, puis payment_watch.
+-- Deux décisions en même temps : la seconde attend le paiement, puis trouve le dossier clos ; ce qu'elle a commencé est annulé.
 CREATE OR REPLACE FUNCTION public.payment_review_close(p jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -165,14 +167,14 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'PASSWORD_CONFIRMATION_REQUIRED', 'message', 'Par sécurité, saisissez votre mot de passe pour continuer.');
     END IF;
 
-    -- Deux décisions en même temps : la seconde attend ici, puis voit que la première a clos le dossier
-    SELECT review_at, review_reason INTO v_watch FROM public.payment_watch WHERE payment_id = v_id FOR UPDATE;
+    SELECT review_at, review_reason INTO v_watch FROM public.payment_watch WHERE payment_id = v_id;
     SELECT id, status::text AS status, amount, payment_target::text AS target, external_transaction_id, event_id INTO v_pay FROM public.payments WHERE id = v_id;
     IF v_pay.id IS NULL THEN
         RETURN jsonb_build_object('ok', false, 'code', 'PAYMENT_NOT_FOUND', 'message', 'Paiement introuvable.');
     END IF;
     IF v_watch.review_at IS NULL OR v_pay.status NOT IN ('PENDING', 'FAILED', 'CANCELLED', 'EXPIRED') THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'NOT_UNDER_REVIEW', 'message', 'Ce paiement n’est plus à vérifier : relisez la liste.');
+        RETURN jsonb_build_object('ok', false, 'code', 'NOT_UNDER_REVIEW', 'message', CASE WHEN v_pay.status IN ('REFUND_PENDING', 'REFUNDED', 'PARTIAL')
+            THEN 'Ce paiement est déjà remboursé, ou en cours de remboursement : relisez la liste.' ELSE 'Ce paiement n’est plus à vérifier : relisez la liste.' END);
     END IF;
     IF v_pay.external_transaction_id IS NULL OR p->>'seen_transaction_id' IS DISTINCT FROM v_pay.external_transaction_id
        OR p->>'provider_status' IS DISTINCT FROM 'SUCCESS' THEN
@@ -180,8 +182,8 @@ BEGIN
             'message', 'SamirPay ne dit pas que ce paiement est reçu : rien n’est livré ni remboursé. Vérifiez-le dans le tableau de bord SamirPay.');
     END IF;
 
-    IF v_decision = 'DELIVER' THEN
-        BEGIN
+    BEGIN
+        IF v_decision = 'DELIVER' THEN
             IF v_pay.target = 'TICKET' THEN
                 PERFORM private.payment_review_restore_items(v_id);
                 v_out := public.payment_confirm(v_id, 'ADMIN_REVIEW');
@@ -200,37 +202,49 @@ BEGIN
             IF COALESCE(v_out->>'result', '') NOT IN ('CONFIRMED', 'ALREADY_CONFIRMED') THEN
                 RAISE EXCEPTION USING ERRCODE = 'EV422', MESSAGE = COALESCE(regexp_replace(v_out->>'reason', ' \([0-9a-f-]{36}\)', ''), 'l’achat d’origine est introuvable');
             END IF;
-        EXCEPTION WHEN SQLSTATE 'EV422' THEN
+        ELSE
+            SELECT p2.status::text INTO v_status FROM public.payments p2 WHERE p2.id = v_id FOR UPDATE;
+            IF v_status NOT IN ('PENDING', 'FAILED', 'CANCELLED', 'EXPIRED') THEN
+                RAISE EXCEPTION USING ERRCODE = 'EV409', MESSAGE = 'paiement déjà réglé';
+            END IF;
+            -- Places encore retenues : rendues à la vente, comme payment_confirm le fait pour un panier impossible à honorer
+            PERFORM 1 FROM public.ticket_categories
+             WHERE id IN (SELECT category_id FROM public.stock_reservations WHERE payment_id = v_id)
+             ORDER BY id FOR UPDATE;
+            UPDATE public.stock_reservations SET status = 'RELEASED', closed_at = now(), close_reason = 'REFUND'
+             WHERE payment_id = v_id AND status = 'ACTIVE';
+            UPDATE public.payments
+               SET status = 'REFUND_PENDING', provider_status = 'SUCCESS', provider_final = TRUE, paid_at = now(),
+                   confirmed_source = 'ADMIN_REVIEW',
+                   metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('refund_reason', 'achat non livré après vérification')
+             WHERE id = v_id;
+            v_cashout := public.refund_request(v_id, 'Paiement à vérifier : remboursé par décision d’un super-administrateur', 'REFUND');
+            IF v_cashout IS NULL THEN
+                RAISE EXCEPTION 'Paiement % : aucun montant à rembourser', v_id;
+            END IF;
+            v_out := jsonb_build_object('result', 'REFUND_REQUIRED');
+        END IF;
+
+        -- Le paiement est verrouillé (par la confirmation, ou ci-dessus) : une seule décision clôt le dossier
+        UPDATE public.payment_watch
+           SET review_at = NULL, failures = 0, next_attempt_at = NULL, failures_alerted_at = NULL,
+               closed_at = now(), closed_by = v_actor, closed_decision = v_decision, closed_note = v_note
+         WHERE payment_id = v_id AND review_at IS NOT NULL;
+        IF NOT FOUND THEN
+            RAISE EXCEPTION USING ERRCODE = 'EV409', MESSAGE = 'dossier déjà clos';
+        END IF;
+    EXCEPTION WHEN SQLSTATE 'EV422' OR SQLSTATE 'EV409' THEN
+        -- Livré ou remboursé entre-temps par un autre chemin : le dire, sans conseiller un second remboursement
+        IF SQLSTATE = 'EV422' AND NOT EXISTS (SELECT 1 FROM public.payments p2 WHERE p2.id = v_id
+                                                AND p2.status::text IN ('SUCCESS', 'REFUND_PENDING', 'REFUNDED', 'PARTIAL')) THEN
             RETURN jsonb_build_object('ok', false, 'code', 'NOT_DELIVERABLE',
                 'message', 'Cet achat ne peut pas être livré : ' || SQLERRM || '. Remboursez plutôt le paiement.');
-        END;
-    ELSE
-        SELECT p2.status::text INTO v_status FROM public.payments p2 WHERE p2.id = v_id FOR UPDATE;
-        IF v_status NOT IN ('PENDING', 'FAILED', 'CANCELLED', 'EXPIRED') THEN
-            RETURN jsonb_build_object('ok', false, 'code', 'NOT_UNDER_REVIEW', 'message', 'Ce paiement n’est plus à vérifier : relisez la liste.');
         END IF;
-        -- Places encore retenues : rendues à la vente, comme payment_confirm le fait pour un panier impossible à honorer
-        PERFORM 1 FROM public.ticket_categories
-         WHERE id IN (SELECT category_id FROM public.stock_reservations WHERE payment_id = v_id)
-         ORDER BY id FOR UPDATE;
-        UPDATE public.stock_reservations SET status = 'RELEASED', closed_at = now(), close_reason = 'REFUND'
-         WHERE payment_id = v_id AND status = 'ACTIVE';
-        UPDATE public.payments
-           SET status = 'REFUND_PENDING', provider_status = 'SUCCESS', provider_final = TRUE, paid_at = now(),
-               confirmed_source = 'ADMIN_REVIEW',
-               metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('refund_reason', 'achat non livré après vérification')
-         WHERE id = v_id;
-        v_cashout := public.refund_request(v_id, 'Paiement à vérifier : remboursé par décision d’un super-administrateur', 'REFUND');
-        IF v_cashout IS NULL THEN
-            RAISE EXCEPTION 'Paiement % : aucun montant à rembourser', v_id;
-        END IF;
-        v_out := jsonb_build_object('result', 'REFUND_REQUIRED');
-    END IF;
-
-    UPDATE public.payment_watch
-       SET review_at = NULL, failures = 0, next_attempt_at = NULL, failures_alerted_at = NULL,
-           closed_at = now(), closed_by = v_actor, closed_decision = v_decision, closed_note = v_note
-     WHERE payment_id = v_id;
+        RETURN jsonb_build_object('ok', false, 'code', 'NOT_UNDER_REVIEW',
+            'message', CASE WHEN EXISTS (SELECT 1 FROM public.payments p2 WHERE p2.id = v_id AND p2.status::text IN ('REFUND_PENDING', 'REFUNDED', 'PARTIAL'))
+                            THEN 'Ce paiement est déjà remboursé, ou en cours de remboursement : relisez la liste.'
+                            ELSE 'Ce paiement n’est plus à vérifier : relisez la liste.' END);
+    END;
     INSERT INTO public.audit_logs (user_id, user_role, action, object_type, object_id, metadata)
     VALUES (v_actor, 'SUPERADMIN', CASE v_decision WHEN 'DELIVER' THEN 'PAYMENT_REVIEW_DELIVERED' ELSE 'PAYMENT_REVIEW_REFUNDED' END, 'payments', v_id,
             jsonb_strip_nulls(jsonb_build_object('reason', v_note, 'previous_status', v_pay.status, 'review_reason', v_watch.review_reason,

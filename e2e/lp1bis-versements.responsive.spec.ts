@@ -2,7 +2,8 @@
  * Lot P1-bis — « Versements à reprendre » dans un vrai navigateur, sur le serveur construit. Rapport : docs/audit/lot-p1bis.md.
  * Liste imposée (identifiants inconnus de la base) et décisions imposées : aucun versement ni paiement réel n'est touché.
  * 320 px clair et 390 px sombre : versement bloqué par une seconde transaction, « Constater non versé » (texte à retaper),
- * paiement à vérifier (« Livrer l'achat », « Rembourser »), contrôle responsive de l'écran et des boîtes.
+ * versement marqué versé que SamirPay dit échoué (« Marquer vérifié », « Remettre à payer »), paiement à vérifier (« Livrer l'achat »,
+ * « Rembourser »), contrôle responsive de l'écran et des boîtes.
  * Captures : .e2e-captures/captures-responsive/lp1bis-<écran>__<largeur>__<thème>.jpg
  */
 import fs from 'node:fs';
@@ -16,6 +17,7 @@ const SHOTS = path.join(E2E_OUTPUT_DIR, 'captures-responsive');
 const SECOND = 'a1b8c4ba-28ef-43ab-9ed1-b0cfd23e4a01';
 const UNSURE = 'a1b8c4ba-28ef-43ab-9ed1-b0cfd23e4a02';
 const REVIEW = 'a1b8c4ba-28ef-43ab-9ed1-b0cfd23e4a03';
+const WRONG = 'a1b8c4ba-28ef-43ab-9ed1-b0cfd23e4a04';
 const NOTE = 'Vérifié dans le tableau de bord SamirPay';
 const ITEMS = [
     {
@@ -26,8 +28,14 @@ const ITEMS = [
     {
         id: SECOND, kind: 'TICKET_REFUND', kind_label: 'Remboursement d’un billet', state: 'BLOQUE', state_label: 'Bloqué', since: '2026-12-29T19:05:00.000Z', amount: 5_250,
         beneficiary: '77 ••• •• 34', event_title: 'Croisière musicale vers Gorée', block_label: 'Une seconde transaction a été reçue : une décision est attendue',
-        can_resend: 'NOW', can_mark_paid: true, can_mark_not_sent: false, advice: 'L’argent est peut-être déjà parti : vérifiez dans SamirPay avant de décider.',
+        can_resend: 'AFTER_CHECK', can_mark_paid: true, can_mark_not_sent: false, advice: 'L’argent est peut-être déjà parti : vérifiez dans SamirPay avant de décider.',
         resend_warning: 'SamirPay a annoncé une seconde transaction pour ce versement. Ne le renvoyez que si vous êtes sûr que l’argent n’est pas arrivé.',
+    },
+    {
+        id: WRONG, kind: 'TICKET_REFUND', kind_label: 'Remboursement d’un billet', state: 'A_VERIFIER', state_label: 'Issue contraire chez SamirPay', since: '2026-12-29T21:40:00.000Z', amount: 7_350,
+        beneficiary: '78 ••• •• 02', event_title: 'Croisière musicale vers Gorée', block_label: null, can_resend: false, can_mark_paid: false, can_mark_not_sent: false,
+        advice: 'Ce versement est marqué versé, mais SamirPay dit qu’il a échoué : le bénéficiaire n’a peut-être rien reçu.',
+        can_clear_alert: true, transaction_field: 'OPTIONAL', can_repay: true,
     },
     {
         id: REVIEW, kind: 'PAYMENT', kind_label: 'Paiement reçu, achat non confirmé', state: 'A_VERIFIER', state_label: 'À vérifier', since: '2026-12-30T08:10:00.000Z', amount: 10_500,
@@ -94,6 +102,25 @@ for (const v of [{ width: 320, height: 640, theme: 'clair' as const }, { width: 
             await dialog.getByRole('button', { name: 'Annuler' }).click();
             await expect(dialog).toBeHidden();
 
+            // Marqué versé à tort : « Marquer vérifié » accepte l'identifiant d'une autre transaction ; « Remettre à payer » avertit d'abord
+            await visible(page, /^Marquer vérifié le versement/).click();
+            await expect(dialog.getByText(/L’alerte n’est close que s’il dit que ce versement a réussi/)).toBeVisible();
+            await expect(dialog.getByLabel(/^Identifiant de la transaction SamirPay, facultatif/)).toBeVisible();
+            await check('verifie');
+            await dialog.getByRole('button', { name: 'Annuler' }).click();
+            await expect(dialog).toBeHidden();
+            await visible(page, /^Remettre à payer le versement/).click();
+            await expect(dialog.getByText('Risque de payer deux fois'), 'avertissement à l’écran dès l’ouverture, sans défiler').toBeInViewport({ ratio: 1 });
+            const repay = dialog.getByRole('button', { name: 'Remettre à payer' });
+            await dialog.getByLabel(/^Justification/).fill(NOTE);
+            await expect(repay, 'référence du support obligatoire').toBeDisabled();
+            await dialog.getByLabel(/^Référence du support SamirPay/).fill('SUP-2');
+            await check('remettre-a-payer');
+            await repay.click();
+            await expect(page.getByText('Versement envoyé')).toBeVisible();
+            await expect(visible(page, /^Remettre à payer le versement/)).toHaveCount(0);
+            expect(sent.splice(0)).toEqual([{ url: `/api/admin/cashouts/${WRONG}/repay`, body: { reason: NOTE, reference: 'SUP-2' } }]);
+
             // Paiement à vérifier : rembourser (la note est obligatoire), puis la ligne quitte la liste
             await visible(page, /^Livrer l’achat payé/).click();
             await expect(dialog.getByRole('button', { name: 'Livrer l’achat' }), 'note obligatoire').toBeDisabled();
@@ -101,6 +128,7 @@ for (const v of [{ width: 320, height: 640, theme: 'clair' as const }, { width: 
             await dialog.getByRole('button', { name: 'Annuler' }).click();
             await expect(dialog).toBeHidden();
             await visible(page, /^Rembourser le paiement/).click();
+            await expect(dialog.getByText(/pas le montant reçu : comparez-le d’abord dans son tableau de bord/), 'M-4').toBeVisible();
             await dialog.getByRole('textbox').first().fill(NOTE);
             await check('rembourser');
             await dialog.getByRole('button', { name: 'Rembourser' }).click();
