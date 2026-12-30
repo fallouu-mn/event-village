@@ -201,3 +201,120 @@ migrations de P1 et de P1-bis, et les deux suites qui posent des fautes exprès 
   complet (2 sur 4 déjà utilisés).
 - **Décision à prendre par Fallou** : pour un versement incertain que SamirPay dit « échoué », décision humaine (conseillée) ou recrédit
   automatique après 2 h et deux lectures.
+
+---
+
+# Relecture des corrections
+
+30/12/2026. Diff relu de `8d0a22b489` à `06f76b67fe`. Même méthode, même Postgres jetable, reconstruit avec les 348 migrations à jour et le
+vrai service. Lecture seule : aucun code modifié, rien de commité, aucun run lancé, aucune base réelle.
+
+## Verdict : fusionnable
+
+1. **Les quatre scénarios sont fermés** (B-1, I-1, I-2, M-1), rejoués un par un. M-2 et M-6 aussi.
+2. **`cashout_admin_repay` tient** : aucun double paiement en simultané, grand livre inchangé dans neuf cycles, refus propres.
+3. **Un point important reste, R-1** : si « Marquer versé » a reçu par erreur l'identifiant d'un **autre** versement, « Marquer vérifié » accepte encore,
+   et « Remettre à payer » refuse. Le client non payé disparaît de la liste.
+4. **Trois points mineurs**, dont un renvoi automatique qui ne relit pas SamirPay.
+5. **Pourquoi R-1 ne bloque pas** : il ne fait rien sortir deux fois, il n'est pas pire que `main` (où cette ligne n'apparaît jamais), et il
+   demande trois événements rares ensemble. **Le corriger avant d'appliquer les migrations reste le moins coûteux** : une condition à changer
+   sur place, au lieu d'une migration de plus ensuite. Mais il ne reste qu'un run complet sur quatre.
+
+## 1. `cashout_admin_repay` (`versements.sql:1266`)
+
+| Contrôle | Résultat | Constaté |
+|---|---|---|
+| Droits | ✔ | Refusés : client, administrateur simple, super-administrateur suspendu, session absente ou d'une autre personne, mot de passe saisi il y a 11 minutes. `anon` et `authenticated` n'ont pas le droit d'appel |
+| Verrou | ✔ | `FOR UPDATE` sur le versement (`:1304`), puis remboursement, puis paiement : même ordre que `cashout_finalize` |
+| Deux super-administrateurs | ✔ | 25 remboursements et 25 retraits, 4 clics simultanés chacun : un seul accepté à chaque fois, 75 `NOTHING_TO_REPAY` par série, 0 envoi en trop |
+| Contre la tâche et l'envoi direct | ✔ | 25 essais : 0 envoi en trop |
+| Contre « Marquer vérifié » | ✔ | 25 essais, SamirPay changeant de réponse entre les deux lectures : jamais les deux acceptés |
+| L'essai voit-il le défaut ? | ✔ | Contrôles retirés : 10 doubles envois sur 10 |
+| Statut SamirPay | ✔ | Réussi : `ALREADY_PAID`. En cours : `PROVIDER_PENDING`. Vide ou inconnu : erreur, rien d'écrit. Transaction non relue : `STALE_ATTEMPT` |
+| Grand livre | ✔ | Inchangé dans neuf cycles « versé, remis à payer, payé » : panier d'un billet, 1 billet sur 3, le même avec un autre billet déjà remboursé, panier entier après un billet remboursé, billet après le reste du panier, panier entier, annulation avec 105 F de frais, parrainage, retrait. Le second « versé » donne exactement le même état que le premier |
+| Remis à payer, puis refusé par l'opérateur | ✔ | Retrait de 10 000 F rendu une seule fois |
+
+**Précision, sans effet constaté.** Le commentaire dit « exact inverse ». Pour un panier entier demandé par un administrateur, ou une annulation, le
+paiement était « réussi » avant le versement et revient à « remboursement en cours ». C'est plus juste ainsi ; seul le commentaire est inexact.
+
+**Limite voulue.** Sans aucune transaction connue, la référence du support est la seule preuve. La fenêtre le dit : « Risque de payer deux fois ».
+
+## 2. Les scénarios de la première contre-vérification
+
+| Point | Avant | Maintenant (rejoué) |
+|---|---|---|
+| **B-1**, retrait de 10 000 F | 20 000 F sortis | Fermé. Dit « échoué » : reste `INCERTAIN`, solde 0 F, second retrait refusé. Devenu « réussi » : confirmé, un envoi |
+| **B-1**, remboursement de 5 250 F | 10 500 F reçus | Fermé. « Renvoyer » relit T1, confirme, un seul envoi de 5 250 F |
+| **I-1**, client jamais payé | la ligne disparaissait | Fermé, sauf R-1. « Marquer vérifié » : `NOT_PAID`, la ligne reste. « Remettre à payer » : le client est payé |
+| **I-2**, T2 refusée, ou partie puis échouée | 10 000 F rendus en trop | Fermé dans les deux cas. Rien n'est rendu, ligne bloquée sur T1 ; ni la tâche ni l'envoi direct ne la relancent ; « Renvoyer » confirme T1 |
+| **M-1** | une alerte pour toujours | Fermé. Nouvelle cause : nouvelle ligne, nouvel avis, une seule fois |
+
+**Inchangé, et écrit au rapport du lot** : un retrait `ENVOYE` dit « échoué » est encore rendu tout seul, comme dans `main`. S'il redevient
+« réussi », personne ne le relit. « Renvoyer » le refuse désormais (`ALREADY_PAID_BACK`) et prévient, mais un retrait refusé n'est plus dans la
+liste : ce contrôle ne servira presque jamais. À garder pour P2.
+
+## 3. Les ajouts
+
+- **Sorties « retenu » de `cashout_settle`** (`:299`, `:316`) : ✔. Aucun argent ne bouge, la réponse est gardée. 70 incertains « échoué » n'empêchent
+  pas un envoi normal d'être soldé dans le même passage.
+- **Refus de `cashout_alert_clear`** : ✔, sauf R-1.
+- **`cashouts_known_transactions`** : ✔ pour les envois remplacés et les alertes. Elle mélange aussi des identifiants **tapés à la main** : R-1.
+- **`readKnown`** (`service:345`) : ✔, sauf m-2.
+
+## 4. Ce qui reste
+
+### R-1, important. L'identifiant d'un autre versement, recopié dans « Marquer versé », sert de preuve
+
+**Preuve.** `cashouts_known_transactions` rend aussi la référence saisie dans « Marquer versé » (`versements.sql:89`), et « Marquer versé » ne vérifie pas à
+qui elle appartient. Le refus `TRANSACTION_TAKEN` n'est essayé que si la transaction n'est **pas** connue (`:889`) : cette référence y échappe.
+
+**Scénario (rejoué), remboursement de 5 250 F**
+
+1. L'envoi T1 du client A est « en attente ». Un administrateur le marque versé en collant l'identifiant du versement du client B, qui a réussi.
+2. T1 échoue pendant la relecture : la ligne « issue contraire » apparaît.
+3. « Remettre à payer » est refusé : `ALREADY_PAID`. SamirPay dit bien « réussi », mais pour B.
+4. « Marquer vérifié », sans rien saisir, est **accepté**. **La ligne disparaît, A n'a rien reçu.** Même résultat avec un retrait.
+
+Le même identifiant tapé dans « Marquer vérifié » est, lui, refusé. Une référence courte `TX…` ne crée pas ce cas.
+
+**Même famille, rejoué.** Une transaction réussie que la base ne connaît pas est acceptée comme preuve pour **deux** versements. Celle d'un envoi
+remplacé d'un autre versement, gardée au journal seulement, est acceptée aussi.
+
+**Correction proposée**
+
+- Essayer « appartient à un autre » pour **toute** transaction qui sert de preuve, sauf celles que SamirPay a données pour ce versement (ligne, alertes).
+- Y ajouter les identifiants du journal d'audit, et ceux déjà acceptés par un « Marquer vérifié ».
+- Dans « Remettre à payer », ne pas compter une référence saisie qui appartient à un autre versement ou paiement.
+- Au mieux, refuser cet identifiant dès « Marquer versé ». Test : les quatre étapes ci-dessus.
+
+### Mineurs
+
+| N° | Constat (rejoué) | Proposition |
+|---|---|---|
+| m-1 | **Un renvoi différé ne relit pas SamirPay.** « Renvoyer » ou « Remettre à payer » sans solde suffisant : la ligne attend, puis la tâche l'envoie seule (`service:737`). Si T1 est devenue « réussie » entre-temps : 10 500 F envoyés au lieu de 5 250 F, ni avis ni ligne. Déjà dans `main` pour « Renvoyer » ; nouveau pour « Remettre à payer ». Il faut un solde vide **et** un « échoué » qui change | Dans la tâche, relire les transactions connues d'une ligne déjà envoyée une fois |
+| m-2 | **« Renvoyer » accepte une lecture manquante** si une autre transaction est réussie (`service:352`). T1 réussie, T2 illisible : confirmé sur T1. Si T2 a aussi réussi, 20 000 F sont sortis pour 10 000 F, sans avis. L'argent était déjà parti, mais la version précédente refusait (503) et gardait la ligne | Refuser si l'envoi **en cours** est illisible |
+| m-3 | **Deux « Livrer » au même instant** sur un paiement dont les réservations n'existent plus : le second reçoit une panne générique (erreur `23505`), 35 fois sur 35. Aucun effet : une seule livraison, billets et places justes. Vient du nouvel ordre des verrous : les réservations sont refaites (`paiements.sql:188`) avant le verrou du paiement | Verrouiller le paiement avant de les refaire, ou rendre `NOT_UNDER_REVIEW` |
+
+## 5. M-2, script de vérification
+
+**Les six défauts sont détectés.** 28 lignes OK avec le lot, y compris après deux rejeux. Cinq défauts de plus, détectés aussi : contrôle `ALREADY_PAID` retiré de
+`cashout_admin_repay`, recrédit de B-1 remis, journal retiré de `cashouts_known_transactions`, déclencheur coupé, `cashout_admin_repay` ouverte aux sessions.
+
+## 6. Failles, registres, empreintes, tests
+
+- **`payment_review_close`, réécrite** (M-3, M-7) : rejouée. 30 paiements avec 4 décisions au même instant (« Rembourser » gagne 30 fois), puis 48 avec des départs
+  décalés (« Livrer » gagne 47 fois) : 0 livré et remboursé, 0 oublié, 0 interblocage, 94 billets pour 94 places vendues. 20 courses à la dernière
+  place : 0 survente. Seul défaut : m-3.
+- **Empreintes** recalculées et égales au rapport : `20c6f9e1…` et `46c2bb0c…`. Manifeste non complété, comme le veut la règle.
+- **Règle x3** : `lot9ter-invariants.ts` est identique à `main`, sans aucune différence.
+- **Registres** relus : quatre écritures de `cashout_admin_repay`, deux raisons complétées, une route. Exacts et cités au rapport du lot. Aucun `EXECUTE`, aucune règle RLS.
+- **Gardes relancées hors du dépôt** : 215 tests, tous verts. Recopies, argent, manifeste, registres, règles RLS,
+  `lp1bis-statique`, `design1b-mots`, rejeu des migrations de P1 et de P1-bis, et les deux suites à fautes posées exprès (`lot13-0-bornes`, `cv13-0-trous`).
+- **Run 1301** : complet, vert sur GitHub, commit `3eed7da4c7` ; seul le rapport du lot a changé depuis. Les tests de parcours du lot n'ont pas été relancés
+  ici (Supabase local nécessaire).
+
+## 7. À décider par Fallou
+
+**R-1 maintenant ou dans P2 ?** Conseil : maintenant, tant que les migrations ne sont pas appliquées, avec le dernier run complet. m-3 est dans le même
+lot de fichiers et peut partir avec. Sinon, fusionner et mettre R-1 en tête de P2, à côté de « Marquer versé » accepté pendant « en attente » : c'est le
+même geste qui crée les deux cas.
