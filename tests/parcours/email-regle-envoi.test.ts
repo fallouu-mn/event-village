@@ -363,7 +363,7 @@ describe('9b.50 G.50 — préférences : l’email se règle comme le push, les 
 
 // ── Tâche 51 : contenu des emails (G.51, sans base) ────────────────────────
 
-const RENDER_APP = 'https://eventvillage.sn';
+const RENDER_APP = 'https://eventvillage.net';
 /** Aucun lien de réclamation ni de connexion automatique dans un email (11.3, notif-modeles.test.ts:641-660). */
 const FORBIDDEN_LINK = /claim|token|access_token|magic/i;
 

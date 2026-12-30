@@ -2,7 +2,7 @@
  * Lot « Avis », phase 2 (étape 7) — pire cas de CHAQUE SMS ajouté ou modifié par le lot (sans base) : un seul SMS GSM-7
  * (160 caractères au plus, aucun caractère hors de l'alphabet de base ni de son extension), avec les valeurs les plus longues
  * réalistes (titre et noms de 110 caractères, montants de 9 999 999 F, compteurs à 99 et 999) et une adresse de l'application
- * de 27 caractères (https://app.eventvillage.sn, la plus longue admise au démarrage : lib/notifications/app-url-guard.ts).
+ * de 27 caractères (https://ev.eventvillage.net, la plus longue admise au démarrage : lib/notifications/app-url-guard.ts).
  * Le calcul GSM-7 est fait ICI (table GSM 03.38), jamais par le module testé. Chaque longueur mesurée est imprimée (rapport).
  */
 import { describe, test } from 'node:test';
@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { NOTIFICATION_CATALOG } from '../../lib/notifications/catalog';
 import { APP_URL_MAX_LENGTH, appUrlStartupProblem } from '../../lib/notifications/app-url-guard';
 
-const CTX = { appUrl: 'https://app.eventvillage.sn' };
+const CTX = { appUrl: 'https://ev.eventvillage.net' };
 const BASIC = '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà';
 const EXT = '^{}\\[~]|€';
 const LONG = 'Grande soirée " Ndekk " - la nuit des étoiles du Sénégal et de la Teranga, avec Wally Seck et ses amis de Dakar et';
@@ -72,8 +72,8 @@ describe('étape 7 — pire cas de chaque SMS ajouté ou modifié', () => {
     test('C3 : adresse de 27 caractères admise, 28 refusée au démarrage en production, essai par tunnel exempté', () => {
         assert.equal(APP_URL_MAX_LENGTH, 27);
         assert.equal(CTX.appUrl.length, 27);
-        assert.equal(appUrlStartupProblem({ NODE_ENV: 'production', NEXT_PUBLIC_APP_URL: 'https://app.eventvillage.sn/' }), null);
-        const refusal = appUrlStartupProblem({ NODE_ENV: 'production', NEXT_PUBLIC_APP_URL: 'https://app2.eventvillage.sn' });
+        assert.equal(appUrlStartupProblem({ NODE_ENV: 'production', NEXT_PUBLIC_APP_URL: 'https://ev.eventvillage.net/' }), null);
+        const refusal = appUrlStartupProblem({ NODE_ENV: 'production', NEXT_PUBLIC_APP_URL: 'https://app.eventvillage.net' });
         assert.ok(refusal && /fait 28 caractères, 27 au plus/.test(refusal), String(refusal));
         assert.match(String(refusal), /Choisissez un domaine court/);
         assert.equal(appUrlStartupProblem({ NODE_ENV: 'production', NEXT_PUBLIC_APP_URL: 'https://event-village-essai.trycloudflare.com', EV_DEV_TUNNEL_URL: 'https://event-village-essai.trycloudflare.com' }), null);

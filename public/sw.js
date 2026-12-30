@@ -22,6 +22,9 @@
  *    cache courant ; navigationPreload activé si disponible.
  *  - Push : inchangé depuis le lot 6. Un clic n'ouvre qu'un chemin INTERNE de l'application ; tout autre lien
  *    mène à /notifications ; un renouvellement d'abonnement décidé par le navigateur est réenregistré.
+ *
+ * 30/12/2026 : logo redessiné (dessin B), mêmes noms de fichiers. Ce fichier ayant changé, le navigateur réinstalle le service
+ * worker, qui retélécharge PUBLIC_ASSETS : l'ancien logo ne reste dans aucun cache hors ligne. Version inchangée.
  */
 const SW_VERSION = 'lot7-1';
 const LEGACY_CACHES = ['event-village-v1'];
@@ -90,7 +93,8 @@ function discover(text) {
 }
 
 async function fetchAsset(path) {
-  const res = await fetch(path, { credentials: 'omit' });
+  // Fichiers publics (logo, icônes, manifeste) : revalidés, pour ne pas ranger une ancienne version gardée 24 h par le navigateur
+  const res = await fetch(path, PUBLIC_ASSETS.includes(path) ? { credentials: 'omit', cache: 'no-cache' } : { credentials: 'omit' });
   if (!(await cachePut(null, path, res, false))) throw new Error('ressource ' + path + ' refusée (HTTP ' + res.status + ')');
   return res;
 }

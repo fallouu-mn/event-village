@@ -57,7 +57,7 @@ function faultsOf(text: string): string[] {
 describe('a. modèles de messages : aucun mot technique', () => {
     test('chaque type × chaque canal déclaré, rendu avec son exemple ; SMS synchrones ; emails de compte', async () => {
         const catalog = await import('../../lib/notifications/catalog');
-        const ctx = { appUrl: 'https://app.eventvillage.sn' };
+        const ctx = { appUrl: 'https://ev.eventvillage.net' };
         const faults: string[] = [];
         const visit = (where: string, value: unknown): void => {
             if (typeof value === 'string') {
@@ -91,7 +91,7 @@ describe('a. modèles de messages : aucun mot technique', () => {
             if (!tpl.channels.includes('SMS')) continue; // emails synchrones : rendus plus bas (vérification, mot de passe)
             // Lot 12a (modification signalée au rapport) : le code de remise d'une commande a 4 chiffres, un numéro de commande et une étape
             const syncData = sync === 'ORDER_HANDOVER_CODE' ? { code: '4821', orderNumber: 'CMD-261205-A1B2C3', step: 'LIVRAISON' }
-                : { code: '123456', firstName: 'Awa', setupLink: 'https://app.eventvillage.sn/activation?t=Abcdefghijklmnop1234' };
+                : { code: '123456', firstName: 'Awa', setupLink: 'https://ev.eventvillage.net/activation?t=Abcdefghijklmnop1234' };
             visit(`sms-synchrone/${sync}`, catalog.renderSyncSms(sync as never, syncData as never));
             rendered += 1;
         }

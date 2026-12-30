@@ -32,8 +32,8 @@ describe('T5 — redirection vers /login derrière un relais', () => {
     });
 
     test('relais en chaîne : première valeur, port par défaut du protocole ; sans en-têtes : adresse de la requête (inchangée)', async () => {
-        const chain = new URL(String((await anonymous('/tickets', { host: 'eventvillage.sn', 'x-forwarded-proto': 'https, http', 'x-forwarded-host': 'eventvillage.sn, interne:3000' })).location));
-        assert.equal(chain.origin, 'https://eventvillage.sn', 'aucun port de la requête gardé (run 630 : https://eventvillage.sn:3000)');
+        const chain = new URL(String((await anonymous('/tickets', { host: 'eventvillage.net', 'x-forwarded-proto': 'https, http', 'x-forwarded-host': 'eventvillage.net, interne:3000' })).location));
+        assert.equal(chain.origin, 'https://eventvillage.net', 'aucun port de la requête gardé (run 630 : https://eventvillage.net:3000)');
         // Sans relais : l'adresse de la requête telle que Next la donne (127.0.0.1 y devient localhost)
         const direct = new URL(String((await anonymous('/tickets')).location));
         assert.equal(direct.protocol, 'http:');

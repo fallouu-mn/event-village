@@ -38,7 +38,7 @@ derrière le proxy fonctionnent sans réglage (la base sert de verrou).
       l'application. Sur une petite machine, construire ailleurs (même Node, même système) et copier le dossier.
 - [ ] Système Linux x64 ou arm64 : `sharp` (photos de profil, images) installe le binaire de la plate-forme à `npm ci`.
 - [ ] Un nom de domaine en HTTPS. **`NEXT_PUBLIC_APP_URL` : 27 caractères au plus** (par exemple
-      `https://app.eventvillage.sn`), sinon le serveur refuse de démarrer en production (les liens des SMS doivent tenir
+      `https://eventvillage.net`, 24 caractères ; `https://app.eventvillage.net` en ferait 28 : refusée), sinon le serveur refuse de démarrer en production (les liens des SMS doivent tenir
       dans un seul SMS).
 - [ ] Fuseau horaire : aucun réglage exigé. Le code calcule l'heure de Dakar lui-même (`Africa/Dakar`, UTC+0). Laisser le
       serveur en UTC.
@@ -176,7 +176,7 @@ seul compte du service, jamais écrit dans la ligne de commande :
 # appel.sh <route> — l'en-tête est passé par un fichier temporaire, jamais en argument visible (ps)
 . /etc/event-village/cron.env
 h=$(mktemp) && printf 'Authorization: Bearer %s\n' "$CRON_SECRET" > "$h"
-curl -fsS -m 55 -X POST -H @"$h" "https://app.eventvillage.sn/api/cron/$1" > /dev/null; rc=$?
+curl -fsS -m 55 -X POST -H @"$h" "https://eventvillage.net/api/cron/$1" > /dev/null; rc=$?
 rm -f "$h"; exit $rc
 ```
 

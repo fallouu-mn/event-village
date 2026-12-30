@@ -6,7 +6,7 @@
  *  - chaque type rend chaque canal qu'il déclare avec son `sample` ; aucune variable manquante ni
  *    `{…}`, `undefined`, `null`, `NaN`, `[object Object]` ; TemplateDataError sur une variable absente ;
  *  - SMS : préfixe « Event Village : », un seul SMS GSM-7 (≤ 160) avec les valeurs maximales réalistes de
- *    G3 et une URL de 27 caractères (https://app.eventvillage.sn), texte fixe sans caractère hors GSM-7,
+ *    G3 et une URL de 27 caractères (https://ev.eventvillage.net), texte fixe sans caractère hors GSM-7,
  *    caractère hors GSM-7 retiré (lot 9 bis, R27 : un segment GSM-7, renforcé) ; textes exacts G3 pour des valeurs courtes ;
  *    OTP et invitation (renderSyncSms) : textes du lot 9 bis (R73, R107), l'invitation sur un segment ;
  *  - liens : chemin interne seulement (`/…`, jamais `//` ni schéma), URL de l'application + chemin dans le
@@ -467,7 +467,7 @@ function expectedCtaLabel(path: string): string {
 // ── Contexte et données ────────────────────────────────────────────────────
 
 /** URL de 27 caractères (F2.3). */
-const APP_URL = 'https://app.eventvillage.sn';
+const APP_URL = 'https://ev.eventvillage.net';
 const CTX: Ctx = { appUrl: APP_URL };
 assert.equal(APP_URL.length, 27);
 

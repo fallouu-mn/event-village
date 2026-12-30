@@ -47,7 +47,7 @@ test('1. UX / MUTATION UNIQUE : 1 clic valide déclenche exactement 1 création 
 
     const suffix = Date.now().toString().slice(-6);
     const phone = randomSenegalPhone('77');
-    const email = `partner.ux.${suffix}@eventvillage.sn`;
+    const email = `partner.ux.${suffix}@test.eventvillage.local`;
 
     const { data: authUser } = await adminClient.auth.admin.createUser({
         email, password: TEST_PASSWORD, email_confirm: true, phone, phone_confirm: true,
@@ -100,11 +100,11 @@ test('2. PROTECTION ANTI-DOUBLE CLIC CONCURRENT : 2 clics simultanés sur une r�
     const phoneC = randomSenegalPhone('76');
 
     const { data: authP } = await adminClient.auth.admin.createUser({
-        email: `partner.double.${suffix}@eventvillage.sn`, password: TEST_PASSWORD, email_confirm: true, phone: phoneP, phone_confirm: true,
+        email: `partner.double.${suffix}@test.eventvillage.local`, password: TEST_PASSWORD, email_confirm: true, phone: phoneP, phone_confirm: true,
         user_metadata: { first_name: 'P', last_name: 'Double', phone: phoneP },
     });
     const { data: authC } = await adminClient.auth.admin.createUser({
-        email: `client.double.${suffix}@eventvillage.sn`, password: TEST_PASSWORD, email_confirm: true, phone: phoneC, phone_confirm: true,
+        email: `client.double.${suffix}@test.eventvillage.local`, password: TEST_PASSWORD, email_confirm: true, phone: phoneC, phone_confirm: true,
         user_metadata: { first_name: 'C', last_name: 'Double', phone: phoneC },
     });
 
@@ -113,8 +113,8 @@ test('2. PROTECTION ANTI-DOUBLE CLIC CONCURRENT : 2 clics simultanés sur une r�
     const clientId = authC.user.id;
 
     await adminClient.from('users').upsert([
-        { id: partnerUserId, email: `partner.double.${suffix}@eventvillage.sn`, phone: phoneP, first_name: 'P', last_name: 'Double', role: 'PARTENAIRE', status: 'ACTIF' },
-        { id: clientId, email: `client.double.${suffix}@eventvillage.sn`, phone: phoneC, first_name: 'C', last_name: 'Double', role: 'CLIENT', status: 'ACTIF' }
+        { id: partnerUserId, email: `partner.double.${suffix}@test.eventvillage.local`, phone: phoneP, first_name: 'P', last_name: 'Double', role: 'PARTENAIRE', status: 'ACTIF' },
+        { id: clientId, email: `client.double.${suffix}@test.eventvillage.local`, phone: phoneC, first_name: 'C', last_name: 'Double', role: 'CLIENT', status: 'ACTIF' }
     ]);
 
     const { data: partner } = await adminClient.from('partners').insert({

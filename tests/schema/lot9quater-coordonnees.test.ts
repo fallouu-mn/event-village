@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 const CASES: Array<[string, boolean]> = [
     ['Gala de Dakar 2026', false], ['Festival 2026-2027', false], ['Concert à 20h30', false], ['Place du Souvenir', false],
     ['Stade Léopold Senghor', false], ['Salle 12, porte 3', false], ['Entrée porte B, 19 h', false],
-    ['Payez sur bit.ly/abc', true], ['Infos www.arnaque.com', true], ['https://x.example', true], ['eventvillage.sn', true],
+    ['Payez sur bit.ly/abc', true], ['Infos www.arnaque.com', true], ['https://x.example', true], ['eventvillage.net', true],
     ['Appelez le 77 123 45 67', true], ['771234567', true], ['+221 77.123.45.67', true], ['Tél 33 821 00 00', true],
     ['Billets 0123456789', true],
 ];

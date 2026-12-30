@@ -29,7 +29,7 @@ import { NOTIFICATION_CATALOG, renderNotification } from '../../lib/notification
 
 type Any = Record<string, unknown>;
 const CAT = NOTIFICATION_CATALOG as unknown as Record<string, { sample: Any; channels: readonly string[] }>;
-const CTX = { appUrl: 'https://app.eventvillage.sn' };
+const CTX = { appUrl: 'https://ev.eventvillage.net' };
 
 describe('cvf4 point 3 — limite par numéro partagée entre facultatifs et indispensables', () => {
     let partner: TestPartner;

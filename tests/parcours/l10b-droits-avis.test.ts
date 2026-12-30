@@ -17,7 +17,7 @@ import { PERMISSION_PROFILES } from '../../lib/admin/permission-profiles';
 import { confirmIdentity } from './f3d-helpers';
 
 type Row = Record<string, unknown>;
-const CTX = { appUrl: 'https://eventvillage.sn' };
+const CTX = { appUrl: 'https://eventvillage.net' };
 
 let actor: TestAdmin;
 let otherSuper: TestAdmin;
@@ -88,7 +88,7 @@ describe('Droits d’un administrateur : avis à l’administrateur, alerte aux 
         assert.ok(inApp.content.includes('Vous pouvez maintenant valider les salles et les établissements.'), inApp.content);
         const sms = renderNotification('ADMIN_PERMISSIONS_CHANGED', 'SMS', data, CTX) as { text: string };
         assert.deepEqual([smsSegments(sms.text).encoding, smsSegments(sms.text).segments], ['GSM7', 1], sms.text);
-        assert.match(sms.text, /ajouté\(s\), 0 retiré\(s\)\. Détail : https:\/\/eventvillage\.sn\/admin\/mes-droits$/);
+        assert.match(sms.text, /ajouté\(s\), 0 retiré\(s\)\. Détail : https:\/\/eventvillage\.net\/admin\/mes-droits$/);
     });
 
     test('mêmes droits renvoyés : aucun avis, aucune alerte', async () => {

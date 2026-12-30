@@ -222,7 +222,7 @@ describe('S4. Garde de mise en ligne (transaction annulée)', () => {
             const badMail = await set(superadmin, 'legal.email', 'pas-une-adresse');
             await set(superadmin, 'legal.raison_sociale', 'Event Village SARL');
             await set(superadmin, 'legal.siege', 'Dakar, Plateau');
-            await set(superadmin, 'legal.email', 'contact@eventvillage.sn');
+            await set(superadmin, 'legal.email', 'contact@eventvillage.net');
             await set(superadmin, 'legal.telephone', '+221 33 000 00 00');
             const noIdNumber = await check();
             await set(superadmin, 'legal.ninea', '0123456789');

@@ -169,7 +169,7 @@ export function AdminCampaignSettings({ data, onChanged }: { data: CampaignSetti
                     <Textarea label="Mots interdits" rows={5} value={banned} onChange={(e) => setBanned(e.target.value)}
                         hint="Un mot par ligne. Reconnus aussi avec accents, lettres répétées ou chiffres à la place des lettres." />
                     <Textarea label="Sites autorisés dans les liens" rows={5} value={domains} onChange={(e) => setDomains(e.target.value)}
-                        hint="Un site par ligne, par exemple eventvillage.sn. Tout autre lien est refusé." />
+                        hint="Un site par ligne, par exemple eventvillage.net. Tout autre lien est refusé." />
                 </fieldset>
                 {edit && (
                     <div className="flex justify-end">

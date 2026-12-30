@@ -358,7 +358,7 @@ Règles communes à tout le fichier :
    compte, c'est-à-dire une adresse **vérifiée** (02.13) ; une adresse seulement en attente ne reçoit rien
    (`app/api/auth/register/route.ts:120-124`). Écran : « Lien envoyé » / « Si un compte correspond à cette adresse, un lien
    de récupération vient de lui être envoyé. Ouvrez-le pour choisir un nouveau mot de passe. » ; « Que faire ensuite ? » :
-   « Ouvrez l'email reçu de no-reply@eventvillage.sn. », « Choisissez « Réinitialiser mon mot de passe ». », « Le lien
+   « Ouvrez l'email reçu de no-reply@eventvillage.net. », « Choisissez « Réinitialiser mon mot de passe ». », « Le lien
    expire dans 60 minutes. Pensez à vérifier le dossier des courriers indésirables. » ; bouton « Modifier l'adresse
    email » ; « Retour à la connexion » (`app/forgot-password/page.tsx:582-615`).
 4. **Messages envoyés.**

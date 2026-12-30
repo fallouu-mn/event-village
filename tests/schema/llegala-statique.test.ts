@@ -153,7 +153,7 @@ describe('T5 — encadrés avant paiement', () => {
 });
 
 describe('T6 — avis', () => {
-    const CTX = { appUrl: 'https://app.eventvillage.sn' };
+    const CTX = { appUrl: 'https://ev.eventvillage.net' };
     const BASIC = '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà';
     const septets = (t: string) => { let n = 0; for (const ch of t) { if (BASIC.includes(ch)) n += 1; else if ('^{}\\[~]|€'.includes(ch)) n += 2; else return -1; } return n; };
     type Tpl = { sms?: (d: Record<string, unknown>, ctx: typeof CTX) => string; inApp: (d: Record<string, unknown>) => { title: string; content: string } };
@@ -162,7 +162,7 @@ describe('T6 — avis', () => {
     test('changement de ville qui ouvre le remboursement : SMS d’un segment au pire cas, texte de la cloche', () => {
         const d = { event_id: 'e', title: LONG, start_at: '2027-01-20T20:00:00.000Z', location: LONG, city: LONG, changed_fields: ['city', 'location'], new_city: LONG, new_location: LONG, refund_open: true };
         const sms = tpl('EVENT_CHANGED').sms!(d, CTX);
-        assert.match(sms, /^Event Village : .+ déplacé à .+ Remboursement total possible avant le début : https:\/\/app\.eventvillage\.sn\/tickets$/);
+        assert.match(sms, /^Event Village : .+ déplacé à .+ Remboursement total possible avant le début : https:\/\/ev\.eventvillage\.net\/tickets$/);
         const n = septets(sms);
         assert.ok(n > 0 && n <= 160, `SMS de ${n} septets : ${sms}`);
         assert.match(tpl('EVENT_CHANGED').inApp(d).content, /est déplacé à .+ vous pouvez aussi demander leur remboursement total, frais compris, dans Mes billets/);

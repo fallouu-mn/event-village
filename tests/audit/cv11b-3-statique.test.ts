@@ -58,7 +58,7 @@ describe('T5. Demande particulière gardée sur l’appareil', () => {
 describe('S1. SMS des tables : un segment GSM-7 au pire cas réel', () => {
     type Template = { channels: string[]; sms?: (d: unknown, c: unknown) => string };
     const catalog = NOTIFICATION_CATALOG as unknown as Record<string, Template>;
-    const ctx = { appUrl: 'https://app.eventvillage.sn' };
+    const ctx = { appUrl: 'https://ev.eventvillage.net' };
     const big = 52_500_000;
     const names = ['Restaurant Le Grand Bleu de la Corniche Ouest, terrasse panoramique', 'Chez Fatou – l’Île de Gorée, côté mer & ça bouge à la Pointe des Almadies'];
     const types = Object.keys(catalog).filter((k) => (k.startsWith('TABLE_') || k.startsWith('VENUE_')) && catalog[k].sms && catalog[k].channels.includes('SMS'));
@@ -82,7 +82,7 @@ describe('S1. SMS des tables : un segment GSM-7 au pire cas réel', () => {
                         const m = smsSegments(sms);
                         worst[type] = Math.max(worst[type] ?? 0, m.length);
                         if (m.encoding !== 'GSM7' || m.segments !== 1) bad.push(`${type}/${origin}/${decision} ${m.encoding} ${m.length} : ${sms}`);
-                        if (!sms.includes('https://app.eventvillage.sn/') && type !== 'VENUE_VALIDATION_DECIDED') bad.push(`${type} sans lien : ${sms}`);
+                        if (!sms.includes('https://ev.eventvillage.net/') && type !== 'VENUE_VALIDATION_DECIDED') bad.push(`${type} sans lien : ${sms}`);
                     }
                 }
             }

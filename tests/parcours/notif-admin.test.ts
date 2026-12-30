@@ -193,7 +193,7 @@ describe('6.8 Liste des notifications : filtres, pagination, destinataire masquÃ
     let pushSent: OutboxRow;
     let pushEndpoint: string;
     const otpCode = String(randomInt(100_000, 999_999));
-    const otpLink = `https://app.eventvillage.sn/controller/setup?ref=${randomBytes(6).toString('hex')}`;
+    const otpLink = `https://ev.eventvillage.net/controller/setup?ref=${randomBytes(6).toString('hex')}`;
 
     before(async () => {
         reader = await admin('notif-lecture', ['notifications.read']);

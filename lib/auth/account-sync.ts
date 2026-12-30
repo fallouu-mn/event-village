@@ -9,7 +9,7 @@ import { isTechnicalAddress } from '@/lib/notifications/channels';
 import { technicalEmailFor } from '@/lib/auth/technical-email';
 
 /**
- * Adresse technique (lot 9 quater, A4 : ancien domaine eventvillage.sn et domaine réservé .invalid). L'adresse
+ * Adresse technique (lot 9 quater, A4 : ancien domaine technique et domaine réservé .invalid). L'adresse
  * technique n'est plus tirée du numéro : lib/auth/technical-email.ts.
  */
 export function isTechnicalEmail(email: string): boolean {

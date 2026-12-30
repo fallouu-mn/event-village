@@ -5,6 +5,7 @@ import { invalidatePublicPlaces } from '@/lib/lieux/cache-lieux.server';
 import { invalidatePartnerPage } from '@/lib/partner-page/invalidate.server';
 import { revokeUserSessions } from '@/lib/auth/sessions';
 import { isTechnicalAddress } from '@/lib/notifications/channels';
+import { deletedAccountEmail } from '@/lib/auth/technical-email';
 import { dispatchNotifications } from '@/lib/notifications/dispatcher';
 import { toSenegaleseE164 } from '@/lib/validations/auth';
 
@@ -501,7 +502,7 @@ export class AdminService {
         // numéros (forme à 9 chiffres), nom, prénom et adresse réelle remplacés par « [anonymisé] ».
         if (targetUser) await AdminService.pseudonymizeJournal(targetUserId, targetUser);
 
-        const anonymizedEmail = `${targetUserId}@deleted.eventvillage.sn`;
+        const anonymizedEmail = deletedAccountEmail(targetUserId);
         const anonymizedPhone = '000000000';
         const originalPhone = targetUser?.phone;
 

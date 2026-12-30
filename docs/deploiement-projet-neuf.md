@@ -754,7 +754,7 @@ Aucune variable obligatoire n'est ajoutée. Les quotas sont de même nature que 
 | `PASSWORD_LOGIN_PER_IP_HOUR` | 30 | connexions par mot de passe, par IP et par heure |
 | `EMAIL_VERIFY_PER_ACCOUNT_HOUR` | 3 | liens de vérification d'adresse email envoyés par compte et par heure |
 | `EMAIL_VERIFY_PER_ADDRESS_DAY` | 5 | liens envoyés à une même adresse, par jour |
-| `SUPPORT_EMAIL` | `support@eventvillage.sn` | adresse de support montrée aux personnes. Existait, désormais lue, côté serveur seulement |
+| `SUPPORT_EMAIL` | `support@eventvillage.net` | adresse de support montrée aux personnes. Existait, désormais lue, côté serveur seulement |
 
 **Retirée** : `PAYMENT_HOLD_MINUTES`, remplacée par le réglage `finance.payment_hold_minutes` (4 quater). La retirer de l'hébergeur.
 

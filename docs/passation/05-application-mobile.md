@@ -6,7 +6,7 @@ plus des greffons natifs là où la vue web ne suffit pas). Réécrire en natif 
 
 ## 1. Montage recommandé
 
-- [ ] Projet Capacitor (iOS et Android) avec `server.url = "https://app.eventvillage.sn"` : l'application charge le site
+- [ ] Projet Capacitor (iOS et Android) avec `server.url = "https://eventvillage.net"` : l'application charge le site
       de production ; une mise à jour du site met l'application à jour sans passer par les magasins.
 - [ ] `server.allowNavigation` : le domaine de production seulement ; tout autre lien (Wave, Orange Money, liens
       externes) s'ouvre hors de la vue web (section 3).

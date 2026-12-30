@@ -47,8 +47,8 @@ describe('C2. Lien vers le justificatif dans les avis de salle', () => {
     test('confirmation : cloche, push et email vers /halls/reservations/<id>#justificatif', () => {
         const t = cat.HALL_RESERVATION_CONFIRMED;
         assert.equal(t.link(data), `/halls/reservations/${ID}#justificatif`);
-        const mail = t.email!(data, { appUrl: 'https://eventvillage.sn' });
-        assert.ok(mail.html.includes(`href="https://eventvillage.sn/halls/reservations/${ID}#justificatif"`));
+        const mail = t.email!(data, { appUrl: 'https://eventvillage.net' });
+        assert.ok(mail.html.includes(`href="https://eventvillage.net/halls/reservations/${ID}#justificatif"`));
         assert.doesNotMatch(mail.html, /attachment|\.pdf/i, 'aucune pièce jointe ni lien direct vers le PDF');
     });
 

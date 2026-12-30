@@ -39,7 +39,7 @@ import { openOrdersService } from './l12a-helpers';
 import { GET as courierDayGet } from '../../app/api/courier/orders/route';
 import { POST as invitationPost } from '../../app/api/courier/invitations/[id]/route';
 
-const CTX = { appUrl: 'https://app.eventvillage.sn' };
+const CTX = { appUrl: 'https://ev.eventvillage.net' };
 const describeRows = (rows: OutboxRow[]): string => JSON.stringify(rows.map((r) => [r.type, r.channel, r.status, r.reason, r.due_at]));
 
 after(async () => {
@@ -266,7 +266,7 @@ describe('Observations 3, 4, 5 — textes, liens et nuit', () => {
     test('3. SMS des validations : « A, B et C », jamais deux « et »', () => {
         const t = NOTIFICATION_CATALOG.ADMIN_REVIEW_SMS as unknown as { sms: (d: Record<string, unknown>, c: typeof CTX) => string; sample: Record<string, unknown> };
         const text = t.sms({ ...t.sample, partner_count: 1, event_count: 2, venue_count: 0, hall_count: 0, hall_changed_count: 0, product_count: 3, company: null }, CTX);
-        assert.equal(text, 'Event Village : 1 demande(s) de partenaire, 2 événement(s) et 3 produit(s) attendent votre validation : https://app.eventvillage.sn/admin/dashboard');
+        assert.equal(text, 'Event Village : 1 demande(s) de partenaire, 2 événement(s) et 3 produit(s) attendent votre validation : https://ev.eventvillage.net/admin/dashboard');
     });
 
     test('4. paiement non abouti : même lien pour la cloche et le SMS, pour chaque achat', () => {

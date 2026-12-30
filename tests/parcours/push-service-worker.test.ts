@@ -41,7 +41,7 @@ after(async () => {
 
 const ROOT = process.cwd();
 const SW_FILE = path.join(ROOT, 'public', 'sw.js');
-const ORIGIN = 'https://app.eventvillage.sn';
+const ORIGIN = 'https://ev.eventvillage.net';
 const FALLBACK = { title: 'Event Village', body: 'Nouvelle notification Event Village', url: '/notifications', tag: 'event-village' };
 
 // ── Faux environnement de service worker ───────────────────────────────────

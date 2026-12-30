@@ -46,7 +46,7 @@ async function handle(req: NextRequest): Promise<NextResponse> {
         return NextResponse.json({ error: issue?.message ?? 'Données invalides.', code: 'INVALID_FIELD', field: issue?.path[0] ?? null }, { status: 400 });
     }
     const { first_name, last_name, email: typedEmail } = parsed.data;
-    // Lot 9 bis (B100) : tout le domaine technique est réservé, sous-domaines compris (deleted.eventvillage.sn).
+    // Lot 9 bis (B100) : tout le domaine technique est réservé, sous-domaines compris.
     if (typedEmail && isTechnicalAddress(typedEmail)) {
         return NextResponse.json({ error: RESERVED_EMAIL_MESSAGE, code: 'INVALID_FIELD', field: 'email' }, { status: 400 });
     }

@@ -28,7 +28,7 @@ import { mount, type Mount } from '../audit/cvf2a-helpers';
 import { renderNotification } from '../../lib/notifications/catalog';
 import { smsAmount } from '../../lib/notifications/sms-format';
 
-const CTX = { appUrl: 'https://app.eventvillage.sn' };
+const CTX = { appUrl: 'https://ev.eventvillage.net' };
 const channels = (rows: OutboxRow[]): string[] => rows.map((r) => r.channel).sort();
 const describeRows = (rows: OutboxRow[]): string => JSON.stringify(rows.map((r) => [r.type, r.channel, r.status, r.reason, r.due_at]));
 
@@ -79,7 +79,7 @@ describe('A2 — accusé d’une demande de retrait', () => {
         assert.ok(delay >= 115_000 && delay <= 125_000, `SMS dû 2 minutes après la cloche (${delay} ms) : ${describeRows(rows)}`);
         const rendered = renderNotification('WITHDRAWAL_REQUESTED', 'SMS', sms.template_data, CTX);
         assert.equal(rendered.channel === 'SMS' && rendered.text,
-            `Event Village : demande de retrait de ${smsAmount(Number(sms.template_data.amount))} vers Orange Money enregistrée. Pas vous ? Ouvrez l'aide : https://app.eventvillage.sn/aide`);
+            `Event Village : demande de retrait de ${smsAmount(Number(sms.template_data.amount))} vers Orange Money enregistrée. Pas vous ? Ouvrez l'aide : https://ev.eventvillage.net/aide`);
         const inApp = renderNotification('WITHDRAWAL_REQUESTED', 'IN_APP', app.template_data, CTX);
         assert.equal(inApp.channel === 'IN_APP' && inApp.actionUrl, `/partner/finance/retraits/${cashoutId}`, 'lien vers la page du retrait');
 

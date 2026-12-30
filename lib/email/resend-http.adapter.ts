@@ -62,7 +62,7 @@ export class ResendHttpAdapter implements EmailAdapter {
     private static readonly RESEND_API = 'https://api.resend.com/emails';
 
     private static fromAddress(): string {
-        const addr = process.env.NOTIFICATION_FROM_EMAIL || 'notifications@eventvillage.sn';
+        const addr = process.env.NOTIFICATION_FROM_EMAIL || 'notifications@eventvillage.net';
         return `Event Village <${addr}>`;
     }
 

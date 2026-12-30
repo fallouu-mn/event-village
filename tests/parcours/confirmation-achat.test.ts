@@ -82,12 +82,12 @@ const P3 = 'En cas de problème à l\'entrée, présentez le numéro de votre bi
 const PHRASES = [P1, P2, P3] as const;
 const BUTTON = 'Voir mes billets';
 const GENERIC_BUTTON = 'Ouvrir Event Village';
-const SUPPORT_MAILTO = `mailto:${process.env.SUPPORT_EMAIL ?? 'support@eventvillage.sn'}`; // lot 9 bis (R70, B88) : adresse lue dans SUPPORT_EMAIL, comme lib/support.ts
+const SUPPORT_MAILTO = `mailto:${process.env.SUPPORT_EMAIL ?? 'support@eventvillage.net'}`; // lot 9 bis (R70, B88) : adresse lue dans SUPPORT_EMAIL, comme lib/support.ts
 /** Mention écartée par D95 (elle ne tient pas au pire cas). */
 const SMS_MENTION = 'Billets dans l\'appli, rubrique Mes billets.';
 
 /** URL de 27 caractères (contrat F2.3 du lot 6, comme notif-modeles). */
-const RENDER_URL = 'https://app.eventvillage.sn';
+const RENDER_URL = 'https://ev.eventvillage.net';
 const CTX: Ctx = { appUrl: RENDER_URL };
 /** URL de l'application vue par l'envoyeur (NEXT_PUBLIC_APP_URL de .env.test). */
 const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? '').replace(/\/+$/, '');

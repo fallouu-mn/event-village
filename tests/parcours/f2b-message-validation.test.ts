@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { NOTIFICATION_CATALOG } from '../../lib/notifications/catalog';
 import { smsSegments } from '../../lib/notifications/sms-format';
 
-const CTX = { appUrl: 'https://eventvillage.sn' };
+const CTX = { appUrl: 'https://eventvillage.net' };
 const tpl = NOTIFICATION_CATALOG.EVENT_VALIDATED;
 const STEPS = [/régl\w* les portes/i, /invit\w* vos contrôleurs/i, /génér\w* le code PIN de caisse/i, /publi\w*/i];
 

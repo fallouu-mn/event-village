@@ -4,7 +4,7 @@
 > Chaque fait porte sa preuve `fichier:ligne` (chemins relatifs au dépôt ; `M/` = `supabase/migrations/`).
 > Ce qui n'a pas pu être établi est marqué **NON VÉRIFIÉ**. Données d'exemple fictives : partenaire « Concert Test
 > Prod » (gérante « Fatou Diop »), contrôleur « Moussa Sow » (numéro `77 000 00 00`, forme enregistrée `+221770000000`),
-> événement « Concert Test », adresse de l'application `https://app.eventvillage.sn` (celle des tests, 27 caractères).
+> événement « Concert Test », adresse de l'application `https://ev.eventvillage.net` (celle des tests, 27 caractères).
 > Les messages (canaux, heures calmes, plafonds) sont détaillés dans `10-notifications.md` ; les quotas chiffrés dans
 > `13-limites-quotas-securite.md` ; la création des catégories dans `04-evenement-cycle.md` (04.15) ; le billet du
 > client (QR tournant, billet hors ligne) dans `07-billets.md` ; les espèces à rembourser après une annulation dans
@@ -167,7 +167,7 @@ Règles communes à tout le fichier :
 
    | Destinataire | Canal | Indispensable ou optionnel | Quand | Texte exact |
    |---|---|---|---|---|
-   | Numéro invité | SMS | indispensable (envoi direct, hors boîte d'envoi) | immédiat, pendant la requête ; aucune plage de nuit ; soumis à la garde SMS (part non prioritaire du plafond global) | `CONTROLLER_INVITE` : « Event Village : Bonjour {prénom}, code d'activation {code} (24 h) pour scanner les billets : {lien} » ; sans prénom saisi : « Event Village : code d'activation {code} (24 h) pour scanner les billets : {lien} ». Ex. « Event Village : Bonjour Moussa, code d'activation 483920 (24 h) pour scanner les billets : https://app.eventvillage.sn/controller/setup?phone=%2B221770000000 » (157 caractères GSM-7, 1 segment) |
+   | Numéro invité | SMS | indispensable (envoi direct, hors boîte d'envoi) | immédiat, pendant la requête ; aucune plage de nuit ; soumis à la garde SMS (part non prioritaire du plafond global) | `CONTROLLER_INVITE` : « Event Village : Bonjour {prénom}, code d'activation {code} (24 h) pour scanner les billets : {lien} » ; sans prénom saisi : « Event Village : code d'activation {code} (24 h) pour scanner les billets : {lien} ». Ex. « Event Village : Bonjour Moussa, code d'activation 483920 (24 h) pour scanner les billets : https://ev.eventvillage.net/controller/setup?phone=%2B221770000000 » (157 caractères GSM-7, 1 segment) |
    | Contrôleur (nouveau compte) | cloche, push, email | indispensable | file | `CONTROLLER_ASSIGNED` : titre « Nouvelle affectation », texte « Vous contrôlez l'entrée de « {titre} » le {date}[, point d'entrée {porte}][. Encaissement des espèces autorisé]. » ; push et email ne partent que s'il y a un appareil abonné ou une adresse vérifiée (jamais pour un compte neuf : adresse technique) |
    | Contrôleur (nouveau compte) | SMS | indispensable | file, puis **sauté** : « Déjà prévenu par l'invitation » (motif `COVERED_BY_INVITATION`) si le SMS d'invitation est parti dans l'heure | aucun second SMS |
 
@@ -318,7 +318,7 @@ Règles communes à tout le fichier :
 
    | Destinataire | Canal | Indispensable ou optionnel | Quand | Texte exact |
    |---|---|---|---|---|
-   | Titulaire invité | SMS | indispensable | file (boîte d'envoi) | `CONTROLLER_INVITATION` : « Event Village : {organisateur} vous invite à scanner les billets de {titre}[, et {n} autre(s)]. Répondez sur {adresse}/invitations » — ex. « Event Village : Concert Test Prod vous invite à scanner les billets de Concert Test. Répondez sur https://app.eventvillage.sn/invitations » (137 caractères, 1 segment) |
+   | Titulaire invité | SMS | indispensable | file (boîte d'envoi) | `CONTROLLER_INVITATION` : « Event Village : {organisateur} vous invite à scanner les billets de {titre}[, et {n} autre(s)]. Répondez sur {adresse}/invitations » — ex. « Event Village : Concert Test Prod vous invite à scanner les billets de Concert Test. Répondez sur https://ev.eventvillage.net/invitations » (137 caractères, 1 segment) |
    | Titulaire invité | cloche, push, email | indispensable | file | titre « Invitation de {organisateur} », texte « {organisateur} vous invite à contrôler l'entrée de « {titre} »[ et {n} autre(s) événement(s)]. Répondez avant le {date d'expiration}. » — ex. « Concert Test Prod vous invite à contrôler l'entrée de « Concert Test ». Répondez avant le lun. 16 nov. 2026 à 18:30. » ; lien `/invitations` |
 
    {organisateur} = nom commercial de la partenaire, sinon sa raison sociale ; coupé à 18 signes dans le SMS, comme le
@@ -355,7 +355,7 @@ Règles communes à tout le fichier :
    `CONTROLLER_CONSENT_REQUIRED`) (`M/20261110000006_lot9ter_equipe_messages.sql:543-555`).
 4. **Messages envoyés.** Connu : `CONTROLLER_ASSIGNED` (cloche, push, email par affectation ; un SMS regroupé) :
    « Event Village : affectation à l'entrée de {titre}, {date}[, point {porte}][, et {n} autre(s)]. {adresse}/login » —
-   ex. « Event Village : affectation à l'entrée de Concert Test, ven. 20 nov. à 20:00. https://app.eventvillage.sn/login »
+   ex. « Event Village : affectation à l'entrée de Concert Test, ven. 20 nov. à 20:00. https://ev.eventvillage.net/login »
    (111 caractères, 1 segment) (`lib/notifications/catalog.ts:1113-1137`). Jamais connu : messages de 05.5.
 5. **Ce que voient les autres rôles.** Le contrôleur voit l'événement dans son scanner à la relecture (05.15).
 6. **Refus.** Ceux de 05.2 et 05.5.
@@ -1091,7 +1091,7 @@ Règles communes à tout le fichier :
    | Destinataire | Canal | Indispensable ou optionnel | Quand | Texte exact |
    |---|---|---|---|---|
    | Partenaire propriétaire, seulement s'il y a un écart | cloche, push, email | indispensable (part aussi à un compte suspendu) | file | `SHIFT_DISCREPANCY` : « Écart de caisse » / « La caisse de {contrôleur} pour « {titre} » est fermée avec un écart de {écart signé}.[ Justification : {justification}] » — ex. « La caisse de Moussa Sow pour « Concert Test » est fermée avec un écart de -2 500 F CFA. Justification : Erreur de monnaie rendue. » |
-   | Idem | SMS | indispensable | file | « Event Village : caisse de {contrôleur} fermée ({titre}) avec un écart de {écart signé}. {adresse}/partner/events » — ex. « Event Village : caisse de Moussa Sow fermée (Concert Test) avec un écart de -2 500 F CFA. https://app.eventvillage.sn/partner/events » (132 caractères, 1 segment) |
+   | Idem | SMS | indispensable | file | « Event Village : caisse de {contrôleur} fermée ({titre}) avec un écart de {écart signé}. {adresse}/partner/events » — ex. « Event Village : caisse de Moussa Sow fermée (Concert Test) avec un écart de -2 500 F CFA. https://ev.eventvillage.net/partner/events » (132 caractères, 1 segment) |
 
    Preuves : `lib/notifications/catalog.ts:966-979` ; `M/20261109000008_lot9bis_cycle.sql:897-917` ({contrôleur} =
    « Prénom Nom », sinon « votre contrôleur »).
@@ -1153,7 +1153,7 @@ Règles communes à tout le fichier :
    | Destinataire | Canal | Indispensable ou optionnel | Quand | Texte exact |
    |---|---|---|---|---|
    | Partenaire propriétaire | cloche, push, email | indispensable (part aussi à un compte suspendu) | file, au passage à Terminé | `SHIFT_OPEN_AT_END` : « Caisse encore ouverte » / « « {titre} » est terminé et 1 caisse reste ouverte. Fermez-la dans l'onglet Caisse du pilotage. » (ou « … et {n} caisses restent ouvertes. Fermez-les dans l'onglet Caisse du pilotage. ») |
-   | Idem | SMS | indispensable | file | « Event Village : {titre} est terminé et 1 caisse reste ouverte. Fermez-la dans le pilotage : {adresse}/partner/events » — ex. « Event Village : Concert Test est terminé et 1 caisse reste ouverte. Fermez-la dans le pilotage : https://app.eventvillage.sn/partner/events » (139 caractères, 1 segment) |
+   | Idem | SMS | indispensable | file | « Event Village : {titre} est terminé et 1 caisse reste ouverte. Fermez-la dans le pilotage : {adresse}/partner/events » — ex. « Event Village : Concert Test est terminé et 1 caisse reste ouverte. Fermez-la dans le pilotage : https://ev.eventvillage.net/partner/events » (139 caractères, 1 segment) |
 
    Preuves : `lib/notifications/catalog.ts:1419-1438` ; `M/20261109000009_lot9bis_messages.sql:362-370`. Aucun avis au
    contrôleur.

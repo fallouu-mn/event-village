@@ -19,7 +19,7 @@ import { newBuyer, service } from './paiement-helpers';
 import { outboxRows, type OutboxRow } from './notif-helpers';
 import { NOTIFICATION_CATALOG, renderNotification } from '../../lib/notifications/catalog';
 
-const CTX = { appUrl: 'https://app.eventvillage.sn' };
+const CTX = { appUrl: 'https://ev.eventvillage.net' };
 const channels = (rows: OutboxRow[]): string[] => rows.map((r) => r.channel).sort();
 
 after(async () => {

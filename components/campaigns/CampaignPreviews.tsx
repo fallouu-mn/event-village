@@ -15,7 +15,7 @@ import type { CampaignChannel } from './campaign-labels';
 export function publicAppUrl(): string {
     const env = process.env.NEXT_PUBLIC_APP_URL;
     if (env) return env.replace(/\/+$/, '');
-    return typeof window !== 'undefined' ? window.location.origin : 'https://eventvillage.sn';
+    return typeof window !== 'undefined' ? window.location.origin : 'https://eventvillage.net';
 }
 
 export interface PreviewInput {

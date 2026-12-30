@@ -11,6 +11,18 @@ import { randomBytes } from 'node:crypto';
 
 export const TECHNICAL_EMAIL_DOMAIN = 'comptes.eventvillage.invalid';
 
+/**
+ * Ancien domaine des adresses techniques, jamais montré ni destinataire. Ce n'est PAS l'adresse du site (eventvillage.net) : la
+ * base le reconnaît sous cette forme exacte (is_technical_email, effacement des avis d'un compte anonymisé, migration
+ * 20261230000007). Le changer ici seulement laisserait des données personnelles non effacées ; il faut une migration.
+ */
+export const LEGACY_TECHNICAL_DOMAIN = 'eventvillage.sn';
+
+/** Adresse d'un compte anonymisé, attendue telle quelle par la base. */
+export function deletedAccountEmail(userId: string): string {
+    return `${userId}@deleted.${LEGACY_TECHNICAL_DOMAIN}`;
+}
+
 /** Adresse technique neuve, aléatoire (création d'un compte : inscription, partenaire, invitation, administration). */
 export function newTechnicalEmail(): string {
     return `u${randomBytes(16).toString('hex')}@${TECHNICAL_EMAIL_DOMAIN}`;

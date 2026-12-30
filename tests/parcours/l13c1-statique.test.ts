@@ -105,7 +105,7 @@ describe('13c-1 — argent', () => {
 });
 
 describe('13c-1 — avis et textes', () => {
-    const CTX = { appUrl: 'https://app.eventvillage.sn' };
+    const CTX = { appUrl: 'https://ev.eventvillage.net' };
     test('REFERRAL_SIGNUP : variante prestataire (texte du client du 28/11) ; client : texte d’origine', () => {
         const p = renderNotification('REFERRAL_SIGNUP', 'IN_APP', { kind: 'PROVIDER' }, CTX);
         assert.deepEqual(p.channel === 'IN_APP' && [p.title, p.content, p.actionUrl], ['Nouveau filleul prestataire',

@@ -27,7 +27,7 @@ import { assertRpcOk, rpcTransition, shiftEventDates } from './cycle-helpers';
 import { dispatchAt, nowOutsideNight, outboxRows, smsMark, smsTo, type OutboxRow } from './notif-helpers';
 import { renderNotification } from '../../lib/notifications/catalog';
 
-const CTX = { appUrl: 'https://app.eventvillage.sn' };
+const CTX = { appUrl: 'https://ev.eventvillage.net' };
 const ALL = ['EMAIL', 'IN_APP', 'PUSH', 'SMS'];
 
 let restore: () => Promise<void>;

@@ -55,7 +55,7 @@ function assertOneGsmSegment(text: string, what: string): void {
 
 // ── Données ────────────────────────────────────────────────────────────────
 
-const APP_URL = 'https://app.eventvillage.sn';
+const APP_URL = 'https://ev.eventvillage.net';
 const CTX: RenderContext = { appUrl: APP_URL };
 const PREFIX = 'Event Village : ';
 const CODE = '483920';
@@ -267,7 +267,7 @@ describe('R80 — EVENT_CHANGED, adresse retirée : « adresse retirée, lieu �
     test('valeurs longues : un segment GSM-7, aucun « .... », toujours « adresse retirée »', () => {
         const e = entry('EVENT_CHANGED');
         const text = e.sms!(dataFrom(stress(e.sample, LONG_GSM_TEXT), CLEARED, DROP), CTX);
-        assert.match(text, /^Event Village : .+ : adresse retirée, lieu .+ Billets toujours valables\. https:\/\/app\.eventvillage\.sn\/tickets$/, text);
+        assert.match(text, /^Event Village : .+ : adresse retirée, lieu .+ Billets toujours valables\. https:\/\/ev\.eventvillage\.net\/tickets$/, text);
         assert.ok(!text.includes('....'), `« .... » : ${text}`);
         assertOneGsmSegment(text, 'adresse retirée, valeurs longues');
     });

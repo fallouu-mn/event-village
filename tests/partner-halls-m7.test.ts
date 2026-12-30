@@ -47,7 +47,7 @@ test('1. CONFIGURATION SALLE (§42/§45) : Création avec acompte personnalisé 
 
     const suffix = Date.now().toString().slice(-6);
     const phone = randomSenegalPhone('77');
-    const email = `partner.hall.${suffix}@eventvillage.sn`;
+    const email = `partner.hall.${suffix}@test.eventvillage.local`;
 
     const { data: authUser } = await adminClient.auth.admin.createUser({
         email, password: TEST_PASSWORD, email_confirm: true, phone, phone_confirm: true,
@@ -115,15 +115,15 @@ test('2. DISPONIBILITÉ & CONCURRENCE RÉELLE (§43-§44) : Deux réservations s
     const phoneC2 = randomSenegalPhone('78');
 
     const { data: authP } = await adminClient.auth.admin.createUser({
-        email: `partner.conflict.${suffix}@eventvillage.sn`, password: TEST_PASSWORD, email_confirm: true, phone: phoneP, phone_confirm: true,
+        email: `partner.conflict.${suffix}@test.eventvillage.local`, password: TEST_PASSWORD, email_confirm: true, phone: phoneP, phone_confirm: true,
         user_metadata: { first_name: 'P', last_name: 'P', phone: phoneP },
     });
     const { data: authC1 } = await adminClient.auth.admin.createUser({
-        email: `client1.conflict.${suffix}@eventvillage.sn`, password: TEST_PASSWORD, email_confirm: true, phone: phoneC1, phone_confirm: true,
+        email: `client1.conflict.${suffix}@test.eventvillage.local`, password: TEST_PASSWORD, email_confirm: true, phone: phoneC1, phone_confirm: true,
         user_metadata: { first_name: 'C1', last_name: 'C1', phone: phoneC1 },
     });
     const { data: authC2 } = await adminClient.auth.admin.createUser({
-        email: `client2.conflict.${suffix}@eventvillage.sn`, password: TEST_PASSWORD, email_confirm: true, phone: phoneC2, phone_confirm: true,
+        email: `client2.conflict.${suffix}@test.eventvillage.local`, password: TEST_PASSWORD, email_confirm: true, phone: phoneC2, phone_confirm: true,
         user_metadata: { first_name: 'C2', last_name: 'C2', phone: phoneC2 },
     });
 
@@ -133,9 +133,9 @@ test('2. DISPONIBILITÉ & CONCURRENCE RÉELLE (§43-§44) : Deux réservations s
     const client2Id = authC2.user.id;
 
     await adminClient.from('users').upsert([
-        { id: partnerUserId, email: `partner.conflict.${suffix}@eventvillage.sn`, phone: phoneP, first_name: 'P', last_name: 'P', role: 'PARTENAIRE', status: 'ACTIF' },
-        { id: client1Id, email: `client1.conflict.${suffix}@eventvillage.sn`, phone: phoneC1, first_name: 'C1', last_name: 'C1', role: 'CLIENT', status: 'ACTIF' },
-        { id: client2Id, email: `client2.conflict.${suffix}@eventvillage.sn`, phone: phoneC2, first_name: 'C2', last_name: 'C2', role: 'CLIENT', status: 'ACTIF' }
+        { id: partnerUserId, email: `partner.conflict.${suffix}@test.eventvillage.local`, phone: phoneP, first_name: 'P', last_name: 'P', role: 'PARTENAIRE', status: 'ACTIF' },
+        { id: client1Id, email: `client1.conflict.${suffix}@test.eventvillage.local`, phone: phoneC1, first_name: 'C1', last_name: 'C1', role: 'CLIENT', status: 'ACTIF' },
+        { id: client2Id, email: `client2.conflict.${suffix}@test.eventvillage.local`, phone: phoneC2, first_name: 'C2', last_name: 'C2', role: 'CLIENT', status: 'ACTIF' }
     ]);
 
     const { data: partner } = await adminClient.from('partners').insert({
@@ -222,11 +222,11 @@ test('3. INVARIANT FINANCIER ACOMPTE + SOLDE = TOTAL (§45-§47) & MORATOIRE', a
     const phoneC = randomSenegalPhone('76');
 
     const { data: authP } = await adminClient.auth.admin.createUser({
-        email: `partner.fin.${suffix}@eventvillage.sn`, password: TEST_PASSWORD, email_confirm: true, phone: phoneP, phone_confirm: true,
+        email: `partner.fin.${suffix}@test.eventvillage.local`, password: TEST_PASSWORD, email_confirm: true, phone: phoneP, phone_confirm: true,
         user_metadata: { first_name: 'P', last_name: 'P', phone: phoneP },
     });
     const { data: authC } = await adminClient.auth.admin.createUser({
-        email: `client.fin.${suffix}@eventvillage.sn`, password: TEST_PASSWORD, email_confirm: true, phone: phoneC, phone_confirm: true,
+        email: `client.fin.${suffix}@test.eventvillage.local`, password: TEST_PASSWORD, email_confirm: true, phone: phoneC, phone_confirm: true,
         user_metadata: { first_name: 'C', last_name: 'C', phone: phoneC },
     });
 
@@ -235,8 +235,8 @@ test('3. INVARIANT FINANCIER ACOMPTE + SOLDE = TOTAL (§45-§47) & MORATOIRE', a
     const clientId = authC.user.id;
 
     await adminClient.from('users').upsert([
-        { id: partnerUserId, email: `partner.fin.${suffix}@eventvillage.sn`, phone: phoneP, first_name: 'P', last_name: 'P', role: 'PARTENAIRE', status: 'ACTIF' },
-        { id: clientId, email: `client.fin.${suffix}@eventvillage.sn`, phone: phoneC, first_name: 'C', last_name: 'C', role: 'CLIENT', status: 'ACTIF' }
+        { id: partnerUserId, email: `partner.fin.${suffix}@test.eventvillage.local`, phone: phoneP, first_name: 'P', last_name: 'P', role: 'PARTENAIRE', status: 'ACTIF' },
+        { id: clientId, email: `client.fin.${suffix}@test.eventvillage.local`, phone: phoneC, first_name: 'C', last_name: 'C', role: 'CLIENT', status: 'ACTIF' }
     ]);
 
     const { data: partner } = await adminClient.from('partners').insert({
@@ -308,11 +308,11 @@ test('4. CYCLE DE STATUT RÉSERVATION (§47-§48) : EN_ATTENTE -> confirmation s
     const phoneC = randomSenegalPhone('76');
 
     const { data: authP } = await adminClient.auth.admin.createUser({
-        email: `partner.cycle.h.${suffix}@eventvillage.sn`, password: TEST_PASSWORD, email_confirm: true, phone: phoneP, phone_confirm: true,
+        email: `partner.cycle.h.${suffix}@test.eventvillage.local`, password: TEST_PASSWORD, email_confirm: true, phone: phoneP, phone_confirm: true,
         user_metadata: { first_name: 'P', last_name: 'P', phone: phoneP },
     });
     const { data: authC } = await adminClient.auth.admin.createUser({
-        email: `client.cycle.h.${suffix}@eventvillage.sn`, password: TEST_PASSWORD, email_confirm: true, phone: phoneC, phone_confirm: true,
+        email: `client.cycle.h.${suffix}@test.eventvillage.local`, password: TEST_PASSWORD, email_confirm: true, phone: phoneC, phone_confirm: true,
         user_metadata: { first_name: 'C', last_name: 'C', phone: phoneC },
     });
 
@@ -321,8 +321,8 @@ test('4. CYCLE DE STATUT RÉSERVATION (§47-§48) : EN_ATTENTE -> confirmation s
     const clientId = authC.user.id;
 
     await adminClient.from('users').upsert([
-        { id: partnerUserId, email: `partner.cycle.h.${suffix}@eventvillage.sn`, phone: phoneP, first_name: 'P', last_name: 'P', role: 'PARTENAIRE', status: 'ACTIF' },
-        { id: clientId, email: `client.cycle.h.${suffix}@eventvillage.sn`, phone: phoneC, first_name: 'C', last_name: 'C', role: 'CLIENT', status: 'ACTIF' }
+        { id: partnerUserId, email: `partner.cycle.h.${suffix}@test.eventvillage.local`, phone: phoneP, first_name: 'P', last_name: 'P', role: 'PARTENAIRE', status: 'ACTIF' },
+        { id: clientId, email: `client.cycle.h.${suffix}@test.eventvillage.local`, phone: phoneC, first_name: 'C', last_name: 'C', role: 'CLIENT', status: 'ACTIF' }
     ]);
 
     const { data: partner } = await adminClient.from('partners').insert({

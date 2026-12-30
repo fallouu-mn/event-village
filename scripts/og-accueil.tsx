@@ -50,7 +50,7 @@ async function main(): Promise<void> {
                     'Réservez vos billets'))));
 
     const png = Buffer.from(await new ImageResponse(tree, { width: W, height: H, fonts }).arrayBuffer());
-    const small = await sharp(png).png({ palette: true, quality: 88, effort: 10, compressionLevel: 9 }).toBuffer();
+    const small = await sharp(png).png({ palette: true, quality: 95, effort: 10, compressionLevel: 9 }).toBuffer();
     await fs.writeFile(path.join(ROOT, OUT), small);
     console.log(`[og-accueil] ${OUT} : ${W} × ${H}, ${Math.round(small.length / 1024)} Ko (photo : ${PHOTO})`);
 }

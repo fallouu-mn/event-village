@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { NOTIFICATION_CATALOG, renderNotification, renderSyncSms } from '../../lib/notifications/catalog';
 
 type Any = Record<string, unknown>;
-const CTX = { appUrl: 'https://app.eventvillage.sn' };
+const CTX = { appUrl: 'https://ev.eventvillage.net' };
 const LONG_TITLE = 'Festival international des musiques urbaines de Dakar 2026';
 const CATALOG = NOTIFICATION_CATALOG as unknown as Record<string, { channels: readonly string[]; sample: Any; syncOnly: boolean; family: string; nightPolicy: string }>;
 
@@ -40,7 +40,7 @@ function assertOneSegment(label: string, text: string): void {
     // Lot 13f-1 (test modifié, signalé au rapport) : un SMS de campagne commence par son émetteur (« Event Village Info : »,
     // nom de l'organisateur), réglé par le super-administrateur ou tiré de la fiche, et finit par son lien d'arrêt
     if (/^CAMPAIGN_(EV|PARTNER) /.test(label)) {
-        assert.match(text, /^[^:\n]{1,30} : .+ STOP https:\/\/app\.eventvillage\.sn\/d\/[A-Za-z0-9]{10}$/, `${label} : émetteur ou lien d'arrêt absent`);
+        assert.match(text, /^[^:\n]{1,30} : .+ STOP https:\/\/ev\.eventvillage\.net\/d\/[A-Za-z0-9]{10}$/, `${label} : émetteur ou lien d'arrêt absent`);
         return;
     }
     assert.ok(text.startsWith('Event Village : '), `${label} : préfixe absent`);
@@ -92,9 +92,9 @@ const I = (type: string, over: Any = {}): { title: string; content: string } => 
 
 describe('2. textes exacts (échantillons du catalogue)', () => {
     test('ventes : SMS groupé, résumé du matin, demandes de remboursement, complet', () => {
-        assert.equal(S('SALES_UPDATE_SMS'), 'Event Village : 12 billets vendus depuis 14:00 pour Gala de la Teranga : 60 000 F CFA. STOP https://app.eventvillage.sn/s'); // lot « Légal B » (G16, modification signalée) : moyen d’arrêt des SMS facultatifs
+        assert.equal(S('SALES_UPDATE_SMS'), 'Event Village : 12 billets vendus depuis 14:00 pour Gala de la Teranga : 60 000 F CFA. STOP https://ev.eventvillage.net/s'); // lot « Légal B » (G16, modification signalée) : moyen d’arrêt des SMS facultatifs
         assert.equal(S('PARTNER_DAILY_SUMMARY', { sold_count: 12, sold_amount: 60_000, refund_count: 1, refund_amount: 5_000, entry_count: 40 }),
-            'Event Village : hier pour Gala de la Teranga : 12 billets vendus (60 000 F CFA), 1 remboursé, 40 entrées. STOP https://app.eventvillage.sn/s'); // lot « Légal B »
+            'Event Village : hier pour Gala de la Teranga : 12 billets vendus (60 000 F CFA), 1 remboursé, 40 entrées. STOP https://ev.eventvillage.net/s'); // lot « Légal B »
         assert.equal(S('PARTNER_REFUND_REQUESTS'), 'Event Village : 3 billets de Gala de la Teranga remboursés à la demande des acheteurs depuis 14:05 (-15 000 F CFA).');
         assert.equal(S('PARTNER_REFUND_REQUESTS', { ticket_count: 1, amount: 5_000 }), 'Event Village : un billet de Gala de la Teranga est remboursé à la demande de son acheteur (-5 000 F CFA).');
         assert.equal(I('NEW_ORDER', { order_count: 2, ticket_count: 3, total: 30_000, since: '2026-11-14T14:05:00.000Z' }).content,
@@ -106,7 +106,7 @@ describe('2. textes exacts (échantillons du catalogue)', () => {
 
     test('spectateur : bienvenue et merci', () => {
         assert.equal(S('ENTRY_WELCOME'), 'Event Village : Bienvenue à Gala de la Teranga ! Bonne soirée avec Sabar Events.');
-        assert.equal(S('ENTRY_THANKS'), 'Event Village : merci pour Gala de la Teranga ! https://app.eventvillage.sn/events/7b0c6a52-3f1e-4d2a-9c11-5e8f2a4b6c01 STOP https://app.eventvillage.sn/s');
+        assert.equal(S('ENTRY_THANKS'), 'Event Village : merci pour Gala de la Teranga ! https://ev.eventvillage.net/events/7b0c6a52-3f1e-4d2a-9c11-5e8f2a4b6c01 STOP https://ev.eventvillage.net/s');
         assert.equal(I('ENTRY_WELCOME').content, 'Bienvenue à « Gala de la Teranga » ! Bonne soirée avec Sabar Events. Votre entrée est validée.');
     });
 
@@ -120,9 +120,9 @@ describe('2. textes exacts (échantillons du catalogue)', () => {
     });
 
     test('billet revenu à l’expéditeur, recettes, porte', () => {
-        assert.equal(S('TRANSFER_EXPIRED'), 'Event Village : votre billet Gala de la Teranga n\'a pas été accepté à temps : il vous revient. https://app.eventvillage.sn/tickets');
-        assert.equal(S('FUNDS_AVAILABLE'), 'Event Village : les recettes de Gala de la Teranga sont disponibles. Demandez votre retrait : https://app.eventvillage.sn/partner/finance');
-        assert.equal(S('SCAN_REFUSALS_ALERT'), 'Event Village : Porte B : 12 refus en 5 min pour Gala de la Teranga. Vérifiez cette porte avec votre équipe. https://app.eventvillage.sn/partner/events');
+        assert.equal(S('TRANSFER_EXPIRED'), 'Event Village : votre billet Gala de la Teranga n\'a pas été accepté à temps : il vous revient. https://ev.eventvillage.net/tickets');
+        assert.equal(S('FUNDS_AVAILABLE'), 'Event Village : les recettes de Gala de la Teranga sont disponibles. Demandez votre retrait : https://ev.eventvillage.net/partner/finance');
+        assert.equal(S('SCAN_REFUSALS_ALERT'), 'Event Village : Porte B : 12 refus en 5 min pour Gala de la Teranga. Vérifiez cette porte avec votre équipe. https://ev.eventvillage.net/partner/events');
     });
 });
 
@@ -147,8 +147,8 @@ describe('3. textes justes', () => {
     });
     test('second refus d’une demande de partenaire : la suite est le support', () => {
         assert.doesNotMatch(I('PARTNER_REJECTED', { resubmitted: true }).content, /Vous pouvez compléter/);
-        assert.match(S('PARTNER_REJECTED', { resubmitted: true }), /Dossier déjà complété\. Aide : https:\/\/app\.eventvillage\.sn\/aide$/);
-        assert.match(S('PARTNER_REJECTED', { resubmitted: false }), /Complétez-la : https:\/\/app\.eventvillage\.sn\/partner\/dashboard$/);
+        assert.match(S('PARTNER_REJECTED', { resubmitted: true }), /Dossier déjà complété\. Aide : https:\/\/ev\.eventvillage\.net\/aide$/);
+        assert.match(S('PARTNER_REJECTED', { resubmitted: false }), /Complétez-la : https:\/\/ev\.eventvillage\.net\/partner\/dashboard$/);
     });
     test('réactivation : aucun motif transmis', () => {
         assert.equal(I('ACCOUNT_REACTIVATED', {}).content, 'Votre compte est réactivé par l\'administration : vous pouvez de nouveau vous connecter.');
@@ -181,8 +181,8 @@ describe('5. design 1c : « super-administrateur », écart de caisse en mots', 
     });
     test('écart de caisse : « Il manque … », « … de trop », un seul SMS au pire cas', () => {
         // Lot « Avis », phase 2 (2h, C1, décision D3 ; modification signalée) : prénom et initiale (« Fatou S. »), avant « Fatou Sow »
-        assert.equal(S('SHIFT_DISCREPANCY', { difference: -2_500 }), 'Event Village : caisse de Fatou S. fermée (Gala de la Teranga). Il manque 2 500 F CFA. https://app.eventvillage.sn/partner/events');
-        assert.equal(S('SHIFT_DISCREPANCY', { difference: 2_500 }), 'Event Village : caisse de Fatou S. fermée (Gala de la Teranga). 2 500 F CFA de trop. https://app.eventvillage.sn/partner/events');
+        assert.equal(S('SHIFT_DISCREPANCY', { difference: -2_500 }), 'Event Village : caisse de Fatou S. fermée (Gala de la Teranga). Il manque 2 500 F CFA. https://ev.eventvillage.net/partner/events');
+        assert.equal(S('SHIFT_DISCREPANCY', { difference: 2_500 }), 'Event Village : caisse de Fatou S. fermée (Gala de la Teranga). 2 500 F CFA de trop. https://ev.eventvillage.net/partner/events');
         assert.equal(I('SHIFT_DISCREPANCY', { difference: -2_500, justification: null }).content, 'La caisse de Fatou S. pour « Gala de la Teranga » est fermée. Il manque 2 500 F CFA.');
         for (const difference of [-9_999_999, 9_999_999, -1, 1]) {
             const text = sms('SHIFT_DISCREPANCY', { ...long(CATALOG.SHIFT_DISCREPANCY.sample), controller_name: 'Mame Diarra Ndiaye Diop Sarr', difference });

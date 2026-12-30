@@ -338,7 +338,7 @@ describe('7.0 e — manifest (public/manifest.json)', () => {
     test('JSON valide : id, scope, start_url dans scope, display standalone, name, short_name ≤ 12, lang, couleurs #RRGGBB', () => {
         const m = readManifest();
         const faults: string[] = [];
-        const origin = 'https://app.eventvillage.sn';
+        const origin = 'https://ev.eventvillage.net';
         for (const key of ['id', 'scope', 'start_url', 'name', 'short_name', 'lang'] as const) {
             if (typeof m[key] !== 'string' || !(m[key] as string).trim()) faults.push(`« ${key} » absent ou vide`);
         }

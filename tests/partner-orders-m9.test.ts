@@ -27,8 +27,8 @@ async function createTestUsers(prefix: string) {
     const uniqueSuffix = `${prefix}_${Date.now()}_${Math.floor(1000 + Math.random() * 9000)}`;
     const phoneP = randomSenegalPhone('77');
     const phoneC = randomSenegalPhone('76');
-    const emailP = `partner.m9.${uniqueSuffix}@eventvillage.sn`;
-    const emailC = `client.m9.${uniqueSuffix}@eventvillage.sn`;
+    const emailP = `partner.m9.${uniqueSuffix}@test.eventvillage.local`;
+    const emailC = `client.m9.${uniqueSuffix}@test.eventvillage.local`;
 
     const { data: authP, error: errP } = await adminClient.auth.admin.createUser({
         email: emailP, password: TEST_PASSWORD, email_confirm: true, phone: phoneP, phone_confirm: true,

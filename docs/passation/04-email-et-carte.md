@@ -18,17 +18,17 @@ Supabase n'envoie aucun e-mail.
 ### Domaine et DNS
 
 1. [ ] Compte Resend **au nom du client**. **Domains > Add domain** : de préférence un sous-domaine d'envoi
-       (`notifications.eventvillage.sn` ou le domaine principal), région la plus proche (Irlande).
+       (`notifications.eventvillage.net` ou le domaine principal), région la plus proche (Irlande).
 2. [ ] Recopier chez le gestionnaire DNS les enregistrements donnés par Resend :
    - **SPF** : l'enregistrement `TXT` (et le `MX` de retour) indiqués par Resend ;
    - **DKIM** : l'enregistrement `TXT` `resend._domainkey…` ;
    - **DMARC** : à ajouter soi-même sur le domaine, d'abord en observation :
-     `_dmarc.eventvillage.sn  TXT  "v=DMARC1; p=none; rua=mailto:<adresse du client>"`, puis `p=quarantine` après deux
+     `_dmarc.eventvillage.net  TXT  "v=DMARC1; p=none; rua=mailto:<adresse du client>"`, puis `p=quarantine` après deux
      semaines sans rejet légitime dans les rapports.
 3. [ ] Attendre le statut **Verified** dans Resend (quelques minutes à quelques heures).
 4. [ ] **API Keys > Create** : droit « Sending access » seulement, limité au domaine. La valeur va **directement** dans
        `RESEND_API_KEY` de l'hébergeur (jamais dans un message).
-5. [ ] `NOTIFICATION_FROM_EMAIL` : expéditeur sur le domaine vérifié (défaut `notifications@eventvillage.sn`).
+5. [ ] `NOTIFICATION_FROM_EMAIL` : expéditeur sur le domaine vérifié (défaut `notifications@eventvillage.net`).
        `SUPPORT_EMAIL` : adresse de contact affichée (boîte réellement lue).
 6. [ ] Redémarrer l'application.
 
@@ -60,7 +60,7 @@ La carte (Explorer, aperçu de l'accueil, fiche d'un événement, choix du lieu)
 - [ ] Compte Stadia Maps **au nom du client**. Offre : vérifier les conditions d'usage commercial et le volume sur
       `stadiamaps.com/pricing` (l'offre gratuite ne couvre pas un usage commercial).
 - [ ] **Aucune clé** : l'autorisation se fait **par domaine**. Dans le tableau de bord Stadia, **Manage Properties >
-      Authentication** : ajouter le domaine de production (`app.eventvillage.sn`) et celui de la recette. Rien à poser
+      Authentication** : ajouter le domaine de production (`eventvillage.net`) et celui de la recette. Rien à poser
       dans l'application.
 - [ ] Variables facultatives (à ne poser que pour changer de fournisseur) : `NEXT_PUBLIC_MAP_TILE_URL`,
       `NEXT_PUBLIC_MAP_TILE_URL_DARK`, `NEXT_PUBLIC_MAP_TILE_ATTRIBUTION`. Elles sont **figées à la construction** :

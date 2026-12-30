@@ -75,32 +75,32 @@ describe('b. « Prévenir par WhatsApp » après un transfert', () => {
     const EXPIRES = '2026-11-20T18:30:00.000Z';
 
     test('wa.me vers le numéro du destinataire, chiffres E.164 sans « + » ; message : site, onglet Reçus, vraie échéance', () => {
-        const url = transferWhatsappUrl({ phone: '+221771234567', eventTitle: 'Gala Teranga', expiresAt: EXPIRES, site: 'https://eventvillage.sn' });
+        const url = transferWhatsappUrl({ phone: '+221771234567', eventTitle: 'Gala Teranga', expiresAt: EXPIRES, site: 'https://eventvillage.net' });
         assert.ok(url, 'lien attendu');
         const parsed = new URL(url!);
         assert.equal(parsed.origin, 'https://wa.me');
         assert.equal(parsed.pathname, '/221771234567');
         const text = parsed.searchParams.get('text') ?? '';
         assert.ok(text.includes('« Gala Teranga »'), text);
-        assert.ok(text.includes('https://eventvillage.sn/tickets?tab=recus'), `adresse où accepter le billet : ${text}`);
+        assert.ok(text.includes('https://eventvillage.net/tickets?tab=recus'), `adresse où accepter le billet : ${text}`);
         assert.ok(text.includes(`avant le ${formatDateTime(EXPIRES)}`), `échéance servie par le serveur : ${text}`);
         assert.ok(!/48 h/.test(text), 'aucune échéance supposée');
     });
 
     test('numéro inconnu ou invalide : aucun lien (repli « Partager ») ; sans échéance, rien d’inventé', () => {
         for (const phone of [null, undefined, '', 'abc', '+22177', 'awa@exemple.sn']) {
-            assert.equal(transferWhatsappUrl({ phone, eventTitle: 'X', expiresAt: EXPIRES, site: 'https://eventvillage.sn' }), null, String(phone));
+            assert.equal(transferWhatsappUrl({ phone, eventTitle: 'X', expiresAt: EXPIRES, site: 'https://eventvillage.net' }), null, String(phone));
         }
         assert.equal(whatsappDigits('+221 77 123 45 67'), '221771234567');
-        const text = transferMessage({ eventTitle: 'X', expiresAt: null, site: 'https://eventvillage.sn' });
-        assert.ok(!/avant le/.test(text) && text.endsWith('https://eventvillage.sn/tickets?tab=recus'), text);
+        const text = transferMessage({ eventTitle: 'X', expiresAt: null, site: 'https://eventvillage.net' });
+        assert.ok(!/avant le/.test(text) && text.endsWith('https://eventvillage.net/tickets?tab=recus'), text);
     });
 
     test('adresse du site : configuration NEXT_PUBLIC_APP_URL (sans « / » final), lue par la modale de transfert', () => {
         const saved = process.env.NEXT_PUBLIC_APP_URL;
         try {
-            process.env.NEXT_PUBLIC_APP_URL = 'https://eventvillage.sn/';
-            assert.equal(siteUrl(), 'https://eventvillage.sn');
+            process.env.NEXT_PUBLIC_APP_URL = 'https://eventvillage.net/';
+            assert.equal(siteUrl(), 'https://eventvillage.net');
         } finally {
             if (saved === undefined) delete process.env.NEXT_PUBLIC_APP_URL;
             else process.env.NEXT_PUBLIC_APP_URL = saved;

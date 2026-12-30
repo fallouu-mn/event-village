@@ -37,7 +37,7 @@ const ENV_LOCAL = [
 
 describe('scripts/reset-test-password', () => {
     test('arguments : seul --email est accepté, jamais de mot de passe', () => {
-        assert.deepEqual(core.parseArgs(['--email', 'superadmin@eventvillage.sn']), { email: 'superadmin@eventvillage.sn' });
+        assert.deepEqual(core.parseArgs(['--email', 'superadmin@eventvillage.net']), { email: 'superadmin@eventvillage.net' });
         assert.deepEqual(core.parseArgs([]), {});
         for (const argv of [['--password', 'x'], ['--password=x'], ['-p', 'x'], ['secret-positionnel'], ['--url', 'https://autre.supabase.co'], ['--email']]) {
             assert.throws(() => core.parseArgs(argv), Error, `argument refusé : ${argv.join(' ')}`);
@@ -69,13 +69,13 @@ describe('scripts/reset-test-password', () => {
 
     test('journal : aucune trace du mot de passe', () => {
         const typed = 'Un-Mot-De-Passe-Solide-2026';
-        const line = core.buildJournalEntry({ projectRef: 'abcdefghijklmnopqrst', userId: '00000000-0000-4000-8000-000000000001', email: 'superadmin@eventvillage.sn', outcome: 'PASSWORD_CHANGED', sessionsRevoked: true, operator: 'poste-local' });
+        const line = core.buildJournalEntry({ projectRef: 'abcdefghijklmnopqrst', userId: '00000000-0000-4000-8000-000000000001', email: 'superadmin@eventvillage.net', outcome: 'PASSWORD_CHANGED', sessionsRevoked: true, operator: 'poste-local' });
         assert.ok(!line.includes(typed));
         const entry = JSON.parse(line);
         assert.equal(entry.project_ref, 'abcdefghijklmnopqrst');
         assert.equal(entry.outcome, 'PASSWORD_CHANGED');
         assert.ok(!('password' in entry), 'aucun champ mot de passe');
-        assert.notEqual(entry.email, 'superadmin@eventvillage.sn', 'email masqué');
+        assert.notEqual(entry.email, 'superadmin@eventvillage.net', 'email masqué');
     });
 
     test('lanceur : saisie au clavier obligatoire, mot de passe jamais lu depuis argv, un fichier ou l’environnement', () => {

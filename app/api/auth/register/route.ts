@@ -81,7 +81,7 @@ async function linkReferral(userId: string, referralCode: string): Promise<void>
  *     par le code) ; parrainage comme avant ;
  *  6. lot 9 bis (R87, contrat 4.6) : auth.users et users.email = adresse technique, adresse saisie dans
  *     users.email_pending, lien de vérification envoyé au mieux ; réponse + email_pending, email_verification.
- *     Domaine eventvillage.sn et sous-domaines refusés à l'étape 1 (400 INVALID_FIELD sur email, B100).
+ *     Ancien domaine technique et sous-domaines refusés à l'étape 1 (400 INVALID_FIELD sur email, B100).
  * Le compte n'existe donc jamais avant la vérification du code (faille du lot 6 corrigée : un tiers ne peut
  * plus créer un compte ACTIF au numéro d'autrui). La route n'envoie plus aucun SMS : le code part de
  * POST /api/auth/register/start.

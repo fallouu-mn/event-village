@@ -105,7 +105,7 @@ describe('cv12a — contrôles sans base', () => {
                 for (const origin of [null, 'CLIENT', 'PARTENAIRE', 'EVENT_VILLAGE', 'REFUSEE', 'SANS_REPONSE', 'EXPIREE', 'NON_RETIREE']) {
                     for (const payment of ['INTEGRAL', 'ACOMPTE', 'DIFFERE']) {
                         const data = { ...tpl.sample, ...worst, mode, payment_type: payment, ...(origin ? { origin } : {}) };
-                        const r = renderNotification(type, 'SMS', data, { appUrl: 'https://eventvillage.sn' });
+                        const r = renderNotification(type, 'SMS', data, { appUrl: 'https://eventvillage.net' });
                         rendered += 1;
                         if (r.channel !== 'SMS' || r.measure.encoding !== 'GSM7' || r.measure.segments !== 1) {
                             bad.push(`${type}/${mode}/${origin}/${payment} : ${JSON.stringify(r.channel === 'SMS' ? r.measure : r.channel)} « ${r.channel === 'SMS' ? r.text : ''} »`);
@@ -130,7 +130,7 @@ describe('cv12a — contrôles sans base', () => {
             for (const channel of ['IN_APP', 'PUSH', 'EMAIL'] as const) {
                 if (!tpl.channels.includes(channel)) continue;
                 const data = { ...tpl.sample, code: '7351', handover_code: '7351', mode: 'RETRAIT' };
-                const text = JSON.stringify(renderNotification(type, channel, data, { appUrl: 'https://eventvillage.sn' }));
+                const text = JSON.stringify(renderNotification(type, channel, data, { appUrl: 'https://eventvillage.net' }));
                 if (text.includes('7351')) leaks.push(`${type}/${channel}`);
             }
         }

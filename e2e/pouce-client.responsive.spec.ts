@@ -339,6 +339,27 @@ for (const theme of THEMES) {
             }
         });
 
+        test('30/12/2026 — fiche événement : le prix de la barre tient sur une ligne, de 320 à 768 px', async ({ page, servicesLock }) => {
+            test.setTimeout(120_000);
+            await servicesLock.enter('autres');
+            await page.setViewportSize({ width: 320, height: 640 });
+            await page.goto(`/events/${readDemoIds().events.ceSoir.id}`);
+            const bar = page.getByRole('region', { name: 'Achat des billets' });
+            await expect(bar.getByRole('button', { name: 'Choisir mes billets' })).toBeVisible({ timeout: 30_000 });
+            for (const width of [320, 360, 390, 768]) {
+                await page.setViewportSize({ width, height: 640 });
+                await settle(page);
+                const lines = await bar.locator('p').filter({ hasText: /F\sCFA/ }).evaluateAll((els) => els.map((el) => {
+                    const range = document.createRange();
+                    range.selectNodeContents(el);
+                    return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+                }));
+                expect(lines, `prix sur une ligne à ${width} px`).toEqual([1]);
+                await noBlocking(page, width, 'fiche événement, prix de la barre');
+                await shot(page, 'barre-prix', width, theme.key);
+            }
+        });
+
         test('point 8 — parrainage : quatre exemples, un seul geste', async ({ page, servicesLock }) => {
             test.setTimeout(120_000);
             await servicesLock.enter('autres');

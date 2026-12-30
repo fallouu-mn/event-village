@@ -174,7 +174,7 @@ describe('A. abonnement obligatoire : coupé par défaut, le 13a-1 tel quel une 
         assert.equal(rows.length, 4, JSON.stringify(rows.map((r) => r.idempotency_key)));
         assert.ok(rows.every((r) => (r.template_data as Row).required === false), 'rappel marqué « abonnement facultatif »');
 
-        const ctx = { appUrl: 'https://eventvillage.sn' } as never;
+        const ctx = { appUrl: 'https://eventvillage.net' } as never;
         for (const type of ['SUBSCRIPTION_TRIAL_ENDING', 'SUBSCRIPTION_TRIAL_ENDED', 'SUBSCRIPTION_EXPIRING', 'SUBSCRIPTION_EXPIRED'] as const) {
             const tpl = NOTIFICATION_CATALOG[type] as unknown as { inApp: (d: object) => { content: string }; sms: (d: object, c: unknown) => string; sample: object };
             const free = { ...tpl.sample, required: false };

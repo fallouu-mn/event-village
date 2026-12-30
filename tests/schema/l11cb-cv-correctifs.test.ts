@@ -122,11 +122,11 @@ describe('T4 — SMS du rappel des places', () => {
         const cat = NOTIFICATION_CATALOG as unknown as Record<string, { sample: Record<string, unknown>; sms: (d: unknown, c: unknown) => string }>;
         const sms = cat.EVENT_TABLE_SEATS_REMINDER.sms({
             ...cat.EVENT_TABLE_SEATS_REMINDER.sample, title: 'Nuit blanche « Prestige » à la Corniche des Almadies 2026 édition spéciale', table_number: 999, seats_left: 98,
-        }, { appUrl: 'https://app.eventvillage.sn' });
+        }, { appUrl: 'https://ev.eventvillage.net' });
         const m = smsSegments(sms);
         console.log(`[L11CB-CV] T4. rappel au pire cas : ${m.encoding} ${m.length} caractères, ${m.segments} segment(s) — ${sms}`);
         // Lot « Légal B » (G16, modification signalée) : SMS facultatif, moyen d'arrêt après le lien de l'onglet « Tables »
-        assert.ok(sms.endsWith('https://app.eventvillage.sn/tickets?tab=tables STOP https://app.eventvillage.sn/s'), sms);
+        assert.ok(sms.endsWith('https://ev.eventvillage.net/tickets?tab=tables STOP https://ev.eventvillage.net/s'), sms);
         assert.equal(m.encoding, 'GSM7');
         assert.ok(m.length <= 155, `${m.length} caractères`);
         assert.equal(m.segments, 1);

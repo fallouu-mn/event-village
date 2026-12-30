@@ -9,10 +9,12 @@
 // Lancer depuis la racine du dépôt :
 //   OUTILS_POLICE=<dossier avec node_modules/fontkit@2.0.4 et wawoff2@2.0.1> \
 //   DEPENDANCES=<node_modules contenant sharp> node docs/design/outils/logos.mjs
-// Sortie : docs/design/logo/svg/ (SVG) et docs/design/logo/export/ (favicons, PWA, Apple, image de partage).
+// Sortie : docs/design/logo/svg/ (SVG) et docs/design/logo/export/ (favicons, PWA, Apple, image de partage),
+// puis copie des fichiers servis par l'application (public/), sous leurs noms. Ensuite, si le symbole a changé :
+//   node --import tsx scripts/og-accueil.tsx   (image de partage de l'accueil, public/images/og-image.png)
 
 import { createRequire } from 'node:module';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -64,6 +66,8 @@ const DESSINS = {
 /**
  * Le symbole. remplissage : 'degrade' (clair), 'degrade-sombre', ou une couleur. Les deux billets sont séparés par un
  * filet transparent (masque) : on voit toujours deux bras, quelle que soit la couleur et le fond.
+ * Le masque est posé sur un groupe NON tourné (dessin B, décision du 30/12/2026). Posé sur le bras gauche lui-même, il tournait
+ * avec lui (−31° puis +31° : un filet vertical) et coupait ce bras tout droit (dessin A, retiré).
  */
 function symbole(dessin, remplissage, id) {
     const d = DESSINS[dessin];
@@ -74,7 +78,7 @@ function symbole(dessin, remplissage, id) {
     const plein = degrade ? `url(#${id}-g)` : remplissage;
     const defs = (degrade ? `<linearGradient id="${id}-g" x1="12" y1="12" x2="52" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${de}"/><stop offset="1" stop-color="${a}"/></linearGradient>` : '') +
         `<mask id="${id}-m" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><path transform="rotate(${d.angle} ${px} ${py})" d="${b}" fill="#000" stroke="#000" stroke-width="${d.filet}"/></mask>`;
-    const corps = `<g fill="${plein}"><path mask="url(#${id}-m)" transform="rotate(${-d.angle} ${px} ${py})" d="${b}"/><path transform="rotate(${d.angle} ${px} ${py})" d="${b}"/><path d="${cercle(...d.tete)}"/></g>`;
+    const corps = `<g fill="${plein}"><g mask="url(#${id}-m)"><path transform="rotate(${-d.angle} ${px} ${py})" d="${b}"/></g><path transform="rotate(${d.angle} ${px} ${py})" d="${b}"/><path d="${cercle(...d.tete)}"/></g>`;
     return { defs, corps, boite: d.boite };
 }
 
@@ -116,18 +120,23 @@ ecrire(dossierSvg, 'bras-leves-horizontal-blanc.svg', horizontal(C.blanc, C.blan
 
 // Icône : fond en dégradé, symbole blanc. `occupation` = part de la largeur prise par le symbole ; `arrondi` en % du côté
 // (0 pour l'icône Apple et l'icône « maskable », que le système découpe lui-même).
-function icone({ dessin = 'normal', occupation = 0.62, arrondi = 0.225, id = 'i' }) {
+function icone({ dessin = 'normal', occupation = 0.62, arrondi = 0.225, id = 'i', disque = 0 }) {
     const s = symbole(dessin, C.blanc, id);
     const [bx, by, bl, bh] = s.boite;
     const k = (64 * occupation) / Math.max(bl, bh);
     const tx = 32 - (bx + bl / 2) * k;
     const ty = 32 - (by + bh / 2) * k + 1; // un point plus bas : la tête allège le haut
     const fond = `<linearGradient id="${id}-f" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${C.de}"/><stop offset="1" stop-color="${C.a}"/></linearGradient>`;
-    return svg('0 0 64 64', `<defs>${fond}${s.defs}</defs><rect width="64" height="64" rx="${r2(64 * arrondi)}" fill="url(#${id}-f)"/><g transform="translate(${r2(tx)} ${r2(ty)}) scale(${r2(k)})">${s.corps}</g>`);
+    const plaque = disque
+        ? `<rect width="64" height="64" fill="${C.de}"/><circle cx="32" cy="32" r="${disque}" fill="url(#${id}-f)"/>`
+        : `<rect width="64" height="64" rx="${r2(64 * arrondi)}" fill="url(#${id}-f)"/>`;
+    return svg('0 0 64 64', `<defs>${fond}${s.defs}</defs>${plaque}<g transform="translate(${r2(tx)} ${r2(ty)}) scale(${r2(k)})">${s.corps}</g>`);
 }
 const iconeApp = icone({ id: 'ia' });
 const iconeCarree = icone({ arrondi: 0, id: 'ic' });
-const iconeMasquable = icone({ arrondi: 0, occupation: 0.5, id: 'im' }); // zone sûre : cercle de 80 % (symbole dans 50 %)
+// Icône « maskable » (run 341, tests/parcours/pwa-manifest.test.ts) : fond uni jusqu'au bord, dégradé dans un disque de 200 px sur
+// 512 (sous le cercle de sécurité de 204,8 px), symbole dans 50 %, PNG sans couche alpha.
+const iconeMasquable = icone({ occupation: 0.5, id: 'im', disque: 25 });
 ecrire(dossierSvg, 'bras-leves-icone.svg', iconeApp);
 ecrire(dossierSvg, 'bras-leves-icone-carree.svg', iconeCarree);
 ecrire(dossierSvg, 'bras-leves-icone-maskable.svg', iconeMasquable);
@@ -168,7 +177,7 @@ for (const c of [16, 32, 48]) favs.push({ c, b: await png(favCarre, c, `favicon-
 }
 await png(iconeApp, 192, 'icon-192.png');
 await png(iconeApp, 512, 'icon-512.png');
-await png(iconeMasquable, 512, 'icon-maskable-512.png');
+await png(iconeMasquable, 512, 'icon-maskable-512.png', C.de);
 await png(iconeCarree, 180, 'apple-touch-icon.png', '#EA580C'); // iOS : carré plein, sans transparence
 
 // Image de partage 1200 × 630 : fond nuit (lisible dans un fil clair comme sombre), symbole, nom, une phrase vraie.
@@ -188,6 +197,20 @@ await png(iconeCarree, 180, 'apple-touch-icon.png', '#EA580C'); // iOS : carré 
     writeFileSync(join(dossierExport, 'og-image-1200x630.png'), tampon);
     ecrits.push(`og-image-1200x630.png (${tampon.length} o)`);
     ecrire(dossierSvg, 'og-image.svg', source);
+}
+
+// ── Fichiers servis par l'application ────────────────────────────────────────
+for (const [source, cible] of [
+    [join(dossierSvg, 'bras-leves-symbole.svg'), 'branding/bras-leves-symbole.svg'],
+    [join(dossierSvg, 'favicon.svg'), 'branding/event-village-mark.svg'],
+    [join(dossierExport, 'favicon.ico'), 'favicon.ico'],
+    [join(dossierExport, 'icon-192.png'), 'icon-192x192.png'],
+    [join(dossierExport, 'icon-512.png'), 'icon-512x512.png'],
+    [join(dossierExport, 'icon-maskable-512.png'), 'icons/icon-maskable-512.png'],
+    [join(dossierExport, 'apple-touch-icon.png'), 'icons/apple-touch-icon.png'],
+]) {
+    copyFileSync(source, join(racine, 'public', cible));
+    ecrits.push(`public/${cible}`);
 }
 
 console.log(ecrits.join('\n'));

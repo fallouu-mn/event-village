@@ -49,13 +49,13 @@ describe('T5 — garde de l’adresse de l’application (C3)', () => {
 // ── T6 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 type Tpl = { sms?: (d: Record<string, unknown>, ctx: { appUrl: string }) => string; link?: (d: Record<string, unknown>) => string; sample: Record<string, unknown>; channels: string[] };
 const CAT = NOTIFICATION_CATALOG as unknown as Record<string, Tpl>;
-const CTX = { appUrl: 'https://app.eventvillage.sn' };
+const CTX = { appUrl: 'https://ev.eventvillage.net' };
 
 describe('T6 — lien du SMS d’invitation d’un livreur', () => {
     test('le chemin du SMS ORDER_COURIER_INVITED est une page de l’application', () => {
         const t = CAT.ORDER_COURIER_INVITED;
         const sms = t.sms!(t.sample, CTX);
-        const m = sms.match(/https:\/\/app\.eventvillage\.sn(\/\S*)$/);
+        const m = sms.match(/https:\/\/ev\.eventvillage\.net(\/\S*)$/);
         assert.ok(m, sms);
         const route = path.join(ROOT, 'app', ...m![1].split('/').filter(Boolean), 'page.tsx');
         assert.ok(fs.existsSync(route),

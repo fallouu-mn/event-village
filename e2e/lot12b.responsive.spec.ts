@@ -237,7 +237,10 @@ for (const theme of THEMES) {
                     await settle(page);
                     await checkLayout(page, w.width, w.phone, 'fiche d’un plat');
                     await shot(page, 'fiche-plat', w.width, theme.key, false);
-                    await sheet.getByRole('button', { name: 'Ajouter 1 Yassa poulet au panier' }).click();
+                    // 30/12/2026 : texte exact du bouton, une espace insécable de chaque côté du point
+                    const add = sheet.getByRole('button', { name: 'Ajouter 1 Yassa poulet au panier' });
+                    expect(await add.textContent()).toMatch(/^Ajouter\u00a0·\u00a0\d[\d\u00a0]*\u00a0F\u00a0CFA$/);
+                    await add.click();
                     await expect(sheet).toBeHidden();
 
                     // 5. Panier et devis de la base (« À emporter » par défaut : aucune zone à choisir)

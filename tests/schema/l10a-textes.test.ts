@@ -66,7 +66,7 @@ describe('3. SMS du parcours : un segment GSM-7 dans le pire cas', () => {
     const catalog = NOTIFICATION_CATALOG as unknown as Record<string, { sms?: (d: unknown, c: unknown) => string; channels: string[] }>;
     for (const [type, data] of cases) {
         test(`${type} (${String(data.origin ?? data.start_time ?? (data.balance_amount ? 'acompte' : 'payée'))})`, () => {
-            const text = catalog[type].sms!(data, { appUrl: 'https://eventvillage.sn' });
+            const text = catalog[type].sms!(data, { appUrl: 'https://eventvillage.net' });
             const m = smsSegments(text);
             assert.deepEqual([m.encoding, m.segments], ['GSM7', 1], `${m.length} : ${text}`);
             assert.doesNotMatch(text, TECHNICAL, text);

@@ -20,7 +20,7 @@ import { dakarAt, dakarDay, markEmailVerified, outboxRows, smsMark, smsTo, email
 import { renderNotification } from '../../lib/notifications/catalog';
 import { smsAmount } from '../../lib/notifications/sms-format';
 
-const CTX = { appUrl: 'https://app.eventvillage.sn' };
+const CTX = { appUrl: 'https://ev.eventvillage.net' };
 const channels = (rows: OutboxRow[]): string[] => rows.map((r) => r.channel).sort();
 const describeRows = (rows: OutboxRow[]): string => JSON.stringify(rows.map((r) => [r.type, r.channel, r.status, r.reason]));
 
@@ -108,7 +108,7 @@ describe('2f — parrainage', () => {
         assert.deepEqual(channels(available), ['EMAIL', 'IN_APP', 'PUSH', 'SMS'], `une fois, quatre canaux : ${describeRows(available)}`);
         assert.equal(Number(available[0].template_data.amount), Number(kept.amount));
         const sms = renderNotification('REFERRAL_AVAILABLE', 'SMS', available[0].template_data, CTX);
-        assert.match(sms.channel === 'SMS' ? sms.text : '', /^Event Village : .+ F CFA de commissions de parrainage sont disponibles\. Retirez-les : https:\/\/app\.eventvillage\.sn\/wallet$/);
+        assert.match(sms.channel === 'SMS' ? sms.text : '', /^Event Village : .+ F CFA de commissions de parrainage sont disponibles\. Retirez-les : https:\/\/ev\.eventvillage\.net\/wallet$/);
     });
 });
 
@@ -137,7 +137,7 @@ describe('2g — paiement non abouti', () => {
         }
         const sms = renderNotification('PAYMENT_NOT_COMPLETED', 'SMS', rows.find((r) => r.channel === 'SMS')!.template_data, CTX);
         // Correctifs après contre-vérification du lot « Avis », phase 2 (modification signalée au rapport) : observation 4, même lien que la cloche (avant : /tickets)
-        assert.equal(sms.channel === 'SMS' && sms.text, `Event Village : paiement de ${smsAmount(Number(rows.find((r) => r.channel === 'SMS')!.template_data.amount))} échoué, rien n'a été débité. Réessayez : https://app.eventvillage.sn/events/${ev.eventId}`); // lot UX-A : le montant cru perdu entre dans le SMS
+        assert.equal(sms.channel === 'SMS' && sms.text, `Event Village : paiement de ${smsAmount(Number(rows.find((r) => r.channel === 'SMS')!.template_data.amount))} échoué, rien n'a été débité. Réessayez : https://ev.eventvillage.net/events/${ev.eventId}`); // lot UX-A : le montant cru perdu entre dans le SMS
         const app = renderNotification('PAYMENT_NOT_COMPLETED', 'IN_APP', rows.find((r) => r.channel === 'IN_APP')!.template_data, CTX);
         assert.equal(app.channel === 'IN_APP' && app.actionUrl, `/events/${ev.eventId}`, 'la cloche mène à l’événement');
 

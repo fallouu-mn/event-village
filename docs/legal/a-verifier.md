@@ -449,7 +449,7 @@ du parrainage, retraits, salles, tables, retrait d'une commande, mise en avant, 
 | X3 | Inscription client et partenaire : aucune case ni aucun lien vers des conditions. | `app/register/page.tsx:450-611` ; `app/partner/register/page.tsx` ; `lib/validations/auth.ts:146-158, 216-246` (aucun champ d'acceptation) |
 | X4 | Écran de paiement : aucun texte légal. | `components/payment/PaymentModal.tsx` |
 | X5 | Page `/aide` : billet, remboursement, mot de passe, compte suspendu, devenir organisateur ; rien sur les données. | `app/aide/page.tsx:21-75` |
-| X6 | Contacts du support : trois réglages vides par défaut ; adresse de repli `support@eventvillage.sn`. | `lib/support-contact.ts:14-21` ; `lib/support.ts:8` |
+| X6 | Contacts du support : trois réglages vides par défaut ; adresse de repli `support@eventvillage.net`. | `lib/support-contact.ts:14-21` ; `lib/support.ts:8` |
 
 ### N. Avis (notifications)
 
@@ -478,7 +478,7 @@ du parrainage, retraits, salles, tables, retrait d'une commande, mise en avant, 
 | P1 | SamirPay (encaissement) | montant, n° de commande, adresse de retour, opérateur (Wave / Orange Money), téléphone du payeur, description (titre de l'événement ou nom de l'offre) | `lib/samirpay/http-client.ts:225-236` ; `lib/payments/checkout.service.ts:327` ; `lib/payments/payment.service.ts:93` |
 | P2 | SamirPay (versements : remboursements, retraits) | téléphone, opérateur, montant, prénom, nom | `lib/samirpay/http-client.ts:302-308` |
 | P3 | MTarget (SMS) | numéro, texte, expéditeur `EV-Village` | `lib/sms/mtarget-http.adapter.ts:128-147` (`https://api-public-2.mtarget.fr/messages`) |
-| P4 | Resend (email) | adresse, objet, contenu (jusqu'à 10 numéros de billets) ; expéditeur `notifications@eventvillage.sn` | `lib/email/resend-http.adapter.ts:44, 70-78` ; `lib/notifications/catalog-types.ts:91-96` |
+| P4 | Resend (email) | adresse, objet, contenu (jusqu'à 10 numéros de billets) ; expéditeur `notifications@eventvillage.net` | `lib/email/resend-http.adapter.ts:44, 70-78` ; `lib/notifications/catalog-types.ts:91-96` |
 | P5 | Supabase (base, connexion, fichiers, temps réel) | toutes les données de l'application | `lib/env.ts:31-34` ; `next.config.mjs:84` |
 | P6 | Région Supabase | **introuvable dans le dépôt** (« région la plus proche de Dakar ») — le brief du client indique Irlande | `docs/deploiement-projet-neuf.md:20` ; `supabase/config.toml` (lignes de région en commentaire) |
 | P7 | Hébergeur de l'application | **pas choisi** | `docs/deploiement-projet-neuf.md:873, 978` |

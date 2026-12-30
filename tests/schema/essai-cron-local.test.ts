@@ -85,7 +85,7 @@ describe('assertCronAllowed : refus', () => {
         ['URL absente', { NEXT_PUBLIC_APP_URL: undefined }, /NEXT_PUBLIC_APP_URL/],
         ['URL illisible', { NEXT_PUBLIC_APP_URL: 'pas-une-url' }, /NEXT_PUBLIC_APP_URL/],
         ['URL distante', { NEXT_PUBLIC_APP_URL: 'https://app.example.org' }, /NEXT_PUBLIC_APP_URL/],
-        ['domaine de production', { NEXT_PUBLIC_APP_URL: 'https://eventvillage.sn' }, /NEXT_PUBLIC_APP_URL/],
+        ['domaine de production', { NEXT_PUBLIC_APP_URL: 'https://eventvillage.net' }, /NEXT_PUBLIC_APP_URL/],
         ['identifiant trompeur http://localhost@evil.com', { NEXT_PUBLIC_APP_URL: 'http://localhost@evil.com' }, /NEXT_PUBLIC_APP_URL/],
         ['hôte piégé http://localhost.evil.com', { NEXT_PUBLIC_APP_URL: 'http://localhost.evil.com' }, /NEXT_PUBLIC_APP_URL/],
         ['tunnel non déclaré', { NEXT_PUBLIC_APP_URL: TUNNEL }, /EV_DEV_TUNNEL_URL/],
@@ -457,7 +457,7 @@ describe('scripts/dev/cron-local.mjs', () => {
             const port = String(app.port);
             const cases: Array<[string, string, Record<string, string>, RegExp]> = [
                 ['production', envFile({ CRON_SECRET: secret(), NEXT_PUBLIC_APP_URL: `http://localhost:${port}`, EV_DEV_APP_PORT: port }), { NODE_ENV: 'production' }, /NODE_ENV/],
-                ['URL distante', envFile({ CRON_SECRET: secret(), NEXT_PUBLIC_APP_URL: 'https://eventvillage.sn', EV_DEV_APP_PORT: port }), {}, /NEXT_PUBLIC_APP_URL/],
+                ['URL distante', envFile({ CRON_SECRET: secret(), NEXT_PUBLIC_APP_URL: 'https://eventvillage.net', EV_DEV_APP_PORT: port }), {}, /NEXT_PUBLIC_APP_URL/],
                 ['secret absent', envFile({ NEXT_PUBLIC_APP_URL: `http://localhost:${port}`, EV_DEV_APP_PORT: port }), {}, /CRON_SECRET/],
             ];
             for (const [label, content, env, message] of cases) {

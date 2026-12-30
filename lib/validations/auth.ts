@@ -104,7 +104,7 @@ export const RegisterWithCodeSchema = z.object({
     code: z.string().trim().optional(),
     firstName: z.string().trim().min(2, 'Le prénom doit contenir au moins 2 caractères').max(80, 'Le prénom est trop long'),
     lastName: z.string().trim().min(2, 'Le nom doit contenir au moins 2 caractères').max(80, 'Le nom est trop long'),
-    // Lot 9 bis (B100, G53-7) : le domaine technique eventvillage.sn et ses sous-domaines sont réservés (sinon un compte
+    // Lot 9 bis (B100, G53-7) : l’ancien domaine technique (lib/auth/technical-email.ts) et ses sous-domaines sont réservés (sinon un compte
     // prendrait l'adresse technique d'un autre numéro).
     email: z.string().trim().email('Adresse email invalide')
         .refine((value) => !TECHNICAL_EMAIL_RE.test(value), RESERVED_EMAIL_MESSAGE)

@@ -1,6 +1,6 @@
 /**
  * Lot 8, tâche 8.3 d, anomalie A2 (contrat 3.12, 13.4, L87 ; CDC §86, §182) — lien de parrainage mort :
- * app/api/referrals/my-stats/route.ts:117 renvoie https://eventvillage.sn/r/<code> (domaine en dur, aucune route
+ * app/api/referrals/my-stats/route.ts:117 renvoie <domaine en dur>/r/<code> (domaine en dur, aucune route
  * app/r/, aucune règle de réécriture) et /register ne lit aucun code dans l'URL.
  *  1. referralLink vaut exactement <NEXT_PUBLIC_APP_URL>/register?ref=<code>, sans « / » doublé, et suit la variable
  *     (adresse du tunnel d'essai) : jamais le domaine en dur ;
@@ -127,7 +127,7 @@ describe('A2 — GET /api/referrals/my-stats : lien sur NEXT_PUBLIC_APP_URL', ()
         assert.equal(r.status, 200, JSON.stringify(r.body));
         assert.equal(r.body.referralCode, code, 'code affiché = code enregistré en base');
         assert.equal(r.body.referralLink, `${appUrl()}/register?ref=${code}`);
-        assert.doesNotMatch(String(r.body.referralLink), /eventvillage\.sn/, 'domaine en dur');
+        assert.doesNotMatch(String(r.body.referralLink), /eventvillage\.(?:sn|net)/, 'domaine en dur');
     });
 
     test('le lien suit NEXT_PUBLIC_APP_URL (adresse du tunnel d’essai), sans « / » doublé', async () => {
@@ -220,7 +220,7 @@ function enclosingFunction(n: ts.Node): ts.Node | null {
 describe('A2 — sources', () => {
     test('la route ne garde aucun domaine en dur et lit l’adresse par getServerEnv()', () => {
         const sf = parseFile(ROUTE_FILE);
-        const hardcoded = literals(sf).filter((t) => /eventvillage\.sn|\/r\//.test(t));
+        const hardcoded = literals(sf).filter((t) => /eventvillage\.(?:sn|net)|\/r\//.test(t));
         assert.deepEqual(hardcoded, [], `adresse en dur dans ${ROUTE_FILE} : ${hardcoded.join(' ; ')}`);
         assert.ok(calledNames(sf).includes('getServerEnv'), `${ROUTE_FILE} : getServerEnv() n'est pas appelée (contrat 3.12)`);
     });

@@ -486,7 +486,7 @@ describe('11. scanner', () => {
 // ── 12. Service worker ─────────────────────────────────────────────────────────────────────────────────────────────
 describe('12. caches du service worker', () => {
     test('après une session complète, rien de personnel en cache (donc rien à purger à la déconnexion)', async () => {
-        const ORIGIN = 'https://app.eventvillage.sn';
+        const ORIGIN = 'https://ev.eventvillage.net';
         const MARK = 'DONNEE-PERSONNELLE-CVF2B6 +221770000001';
         const SHELL = '<!doctype html><html><head><link rel="stylesheet" href="/_next/static/css/app.css"></head><body><script src="/_next/static/chunks/app-1.js"></script></body></html>';
         const res = (p: string, text: string, ctype: string): Record<string, unknown> => {

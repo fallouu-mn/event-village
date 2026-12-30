@@ -353,7 +353,7 @@ async function deliverEmail(item: ClaimedItem, data: Record<string, unknown>, ct
     // Canal facultatif : sans RESEND_API_KEY, aucun appel (un seul avertissement par processus, channels.ts).
     if (!emailChannelAvailable()) return skipped(item, 'EMAIL_NOT_CONFIGURED');
     const to = item.recipient.email;
-    // Lot 9 bis (B100) : adresse technique (domaine eventvillage.sn et sous-domaines), défense en profondeur ; la
+    // Lot 9 bis (B100) : adresse technique (ancien domaine technique et sous-domaines), défense en profondeur ; la
     // réservation a déjà retenu toute adresse technique ou non vérifiée (NO_REAL_EMAIL, EMAIL_NOT_VERIFIED).
     if (!to || to.indexOf('@') <= 0 || TECHNICAL_EMAIL_RE.test(to)) return skipped(item, 'NO_REAL_EMAIL');
     let mail: { subject: string; html: string; text: string };

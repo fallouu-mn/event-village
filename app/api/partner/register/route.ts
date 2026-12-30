@@ -55,7 +55,7 @@ const REGISTRY_ID_MAX = 40;
  * (CLIENT_TO_PRESTATAIRE, taux figés) est créée par partner_register_finalize, dans la transaction de la fiche.
  * Lot 9 bis (R87, B96, contrat 4.6, fix(9b.48-SB)) : GoTrue et users.email reçoivent l'adresse technique du numéro ;
  * l'adresse saisie attend son lien de vérification dans users.email_pending (jamais identifiant de connexion avant).
- * La fiche garde l'adresse saisie comme contact. Le domaine eventvillage.sn est réservé (B100).
+ * La fiche garde l'adresse saisie comme contact. L’ancien domaine technique est réservé (B100).
  */
 export async function POST(req: NextRequest) {
     try {

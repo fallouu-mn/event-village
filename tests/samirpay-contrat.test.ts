@@ -142,12 +142,12 @@ async function rejectsWithKind(p: Promise<unknown>, kind: string, label: string,
 describe('Client SamirPay réel — conformité au contrat v1.2', () => {
     test('cashin direct : chemin, en-têtes et corps exacts ; réponse 201 lue (transactionId, url, qrCode, urls)', async () => {
         const orderId = `ORD-EV-${Date.now()}-A1B2C3`;
-        const r = await client().initDirectPayment({ amount: 5000, orderId, callBackUrl: 'https://eventvillage.sn/api/webhooks/samirpay?t=abc', operatorName: 'WAVE', telephone: '771234567', description: 'Panier Billetterie' });
+        const r = await client().initDirectPayment({ amount: 5000, orderId, callBackUrl: 'https://eventvillage.net/api/webhooks/samirpay?t=abc', operatorName: 'WAVE', telephone: '771234567', description: 'Panier Billetterie' });
         const req = last('/api/tiers/direct/initPayment')!;
         assert.equal(req.method, 'POST');
         assert.equal(req.headers['x-api-key'], process.env.SAMIRPAY_API_KEY);
         assert.equal(req.headers['x-secret-key'], process.env.SAMIRPAY_SECRET_KEY);
-        assert.deepEqual(JSON.parse(req.body), { amount: '5000', orderId, callBackUrl: 'https://eventvillage.sn/api/webhooks/samirpay?t=abc', operatorName: 'WAVE', telephone: '771234567', description: 'Panier Billetterie' }, 'corps conforme, sans champ hors contrat');
+        assert.deepEqual(JSON.parse(req.body), { amount: '5000', orderId, callBackUrl: 'https://eventvillage.net/api/webhooks/samirpay?t=abc', operatorName: 'WAVE', telephone: '771234567', description: 'Panier Billetterie' }, 'corps conforme, sans champ hors contrat');
         assert.match(r.transactionId, /^[0-9a-f-]{36}$/);
         assert.equal(r.paymentUrl, `https://pay.example/${r.transactionId}`, 'Wave : lien de paiement lu dans data.url');
         assert.equal(r.qrCode, `data:image/png;base64,${RAW_QR}`, 'qrCode en base64 brut (v1.2, §4.2) rendu en data URL');

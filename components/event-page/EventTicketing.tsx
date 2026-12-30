@@ -571,6 +571,7 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
   const barKind: 'choose' | 'buy' | 'pending' | 'counter' | null = !purchasable
     ? (counterOnly && !ended ? 'counter' : null)
     : pendingPath ? 'pending' : cartTotalQty > 0 ? 'buy' : 'choose';
+  const barFeesNote = barKind === 'choose' && fromPrice !== null && categories.some((c) => (c.price || 0) > 0);
   const cartSummary = cartItems.map((item) => `${item.qty} × ${item.name}`).join(', ');
   const barAmount = hasFreeOnly ? 'Gratuit' : quote ? formatFcfa(quote.totalAmount) : quoteError ? 'Total indisponible' : 'Calcul du total…';
 
@@ -805,26 +806,30 @@ export function EventTicketing({ initial }: { initial: PublicEventDetail }) {
           <BarRoom />
           {/* Design 1c (point 1) : écran trop étroit, le grand bouton (19 px, gras : jamais plus petit) passe sous le montant */}
           <div className="mx-auto flex max-w-xl flex-wrap items-center gap-x-3 gap-y-2">
-            <div className="min-w-[7.5rem] flex-1">
-              <p className="break-words text-sm text-muted-foreground">
-                {barKind === 'buy' ? cartSummary : barKind === 'pending' ? 'Paiement en attente' : 'Billetterie'}
-              </p>
-              <p className="break-words text-base font-bold tabular-nums text-foreground-strong" aria-live="polite">
+            {/* 30/12/2026 : le montant tient toujours sur une ligne (il passait sur trois) ; sans place à côté du bouton, le bouton
+                passe dessous. « frais en plus » a sa propre ligne, sous le prix. */}
+            <div className="min-w-min flex-[1_1_7.5rem]">
+              {!barFeesNote && (
+                <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                  {barKind === 'buy' ? cartSummary : barKind === 'pending' ? 'Paiement en attente' : 'Billetterie'}
+                </p>
+              )}
+              <p
+                className={`text-base font-bold tabular-nums text-foreground-strong ${barKind === 'buy' || (barKind === 'choose' && fromPrice) ? 'whitespace-nowrap' : 'break-words'}`}
+                aria-live="polite"
+              >
                 {barKind === 'buy'
                   ? barAmount
                   : barKind === 'pending'
                     ? 'Suivez-le ou annulez-le'
                     : barKind === 'counter'
                       ? 'Billets au guichet sur place'
-                      : fromPrice
-                        ? categories.some((c) => (c.price || 0) > 0)
-                          ? `${fromPrice} · frais en plus`
-                          : fromPrice
-                        : 'Billets en vente'}
+                      : fromPrice ?? 'Billets en vente'}
               </p>
+              {barFeesNote && <p className="whitespace-nowrap text-sm text-muted-foreground">frais en plus</p>}
             </div>
             {barKind === 'choose' && (
-              <Button variant="primary" size="lg" className="ev-press flex-auto px-5" onClick={goToCategories}>
+              <Button variant="primary" size="lg" className="ev-press flex-auto px-4" onClick={goToCategories}>
                 Choisir mes billets
               </Button>
             )}

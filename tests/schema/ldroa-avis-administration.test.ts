@@ -20,7 +20,7 @@ type Template = {
     email?: (d: Data, c: unknown) => { subject: string; html: string; text: string }; sms?: (d: Data, c: unknown) => string;
 };
 const CATALOG = NOTIFICATION_CATALOG as unknown as Record<string, Template>;
-const CTX = { appUrl: 'https://app.eventvillage.sn', baseUrl: 'https://app.eventvillage.sn' };
+const CTX = { appUrl: 'https://ev.eventvillage.net', baseUrl: 'https://ev.eventvillage.net' };
 const SMS_PREFIX = 'Event Village : ';
 const NAMED = /administrat|Event Village/;
 const LONG = 'Grande soirée « Ndëkk » – l’été à Saly : édition spéciale où ça va être très, très grand… vraiment très long';

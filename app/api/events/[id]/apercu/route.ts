@@ -36,7 +36,7 @@ const cachedPreview = unstable_cache(
         if (read.kind !== 'public') throw new Error(`fiche de ${id} indisponible (${read.kind})`);
         return (await renderSharePreview(sharePreviewData(read.event))).toString('base64');
     },
-    ['apercu-partage', 'v3'],
+    ['apercu-partage', 'v4'],
     { revalidate: PREVIEW_CACHE_SECONDS, tags: ['apercu-partage'] },
 );
 

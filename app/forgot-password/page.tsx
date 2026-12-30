@@ -597,7 +597,7 @@ export default function ForgotPasswordPage() {
                             <div className="space-y-2 rounded-2xl border border-info-border bg-info-soft p-4 text-info-text">
                                 <h2 className="text-sm font-semibold">Que faire ensuite ?</h2>
                                 <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed">
-                                    <li>Ouvrez l&apos;email reçu de <strong>no-reply@eventvillage.sn</strong>.</li>
+                                    <li>Ouvrez l&apos;email reçu de <strong>no-reply@eventvillage.net</strong>.</li>
                                     <li>Choisissez <strong>« Réinitialiser mon mot de passe »</strong>.</li>
                                     <li>Le lien expire dans <strong>60 minutes</strong>. Pensez à vérifier le dossier des courriers indésirables.</li>
                                 </ol>

@@ -180,21 +180,21 @@ describe('l12d — contrôles sans base', () => {
             const tpl = (NOTIFICATION_CATALOG as Record<string, { sample: object }>)[type];
             for (const refund of [0, 1, big]) {
                 for (const mode of ['LIVRAISON', 'RETRAIT', 'SUR_PLACE']) {
-                    const r = renderNotification(type as never, 'SMS' as never, { ...tpl.sample, ...worst, refund_amount: refund, mode } as never, { appUrl: 'https://eventvillage.sn' });
+                    const r = renderNotification(type as never, 'SMS' as never, { ...tpl.sample, ...worst, refund_amount: refund, mode } as never, { appUrl: 'https://eventvillage.net' });
                     if (r.channel !== 'SMS' || r.measure.encoding !== 'GSM7' || r.measure.segments !== 1) bad.push(`${type}/${refund}/${mode} : ${JSON.stringify(r)}`);
                 }
             }
         }
         assert.deepEqual(bad, []);
         const answered = renderNotification('ORDER_COURIER_ANSWERED' as never, 'IN_APP' as never,
-            { invitation_id: '00000000-0000-4000-8000-000000000001', accepted: true, courier_name: 'Moussa D.' } as never, { appUrl: 'https://eventvillage.sn' });
+            { invitation_id: '00000000-0000-4000-8000-000000000001', accepted: true, courier_name: 'Moussa D.' } as never, { appUrl: 'https://eventvillage.net' });
         assert.match(JSON.stringify(answered), /Moussa D\./);
         // Le nom court vient de la base (private.order_person_short) : jamais le nom entier
         assert.match(lotText(), /upper\(left\(btrim\(p_last\), 1\)\) \|\| '\.'/);
         for (const type of Object.keys(NOTIFICATION_CATALOG).filter((t) => /^(ORDER_(COURIER_(ANSWERED|REMOVED|RETURN|AT_DOOR)|CLIENT_ABSENT|ABSENCE|ISSUE|CLOSURE|PAUSE)|ADMIN_ORDER_(ABSENT|ISSUE))/.test(t))) {
             const tpl = (NOTIFICATION_CATALOG as Record<string, { sample: object; channels: readonly string[] }>)[type];
             for (const ch of tpl.channels.filter((c) => c !== 'EMAIL')) {
-                const text = JSON.stringify(renderNotification(type as never, ch as never, { ...tpl.sample, code: '7351', handover_code: '7351' } as never, { appUrl: 'https://eventvillage.sn' }));
+                const text = JSON.stringify(renderNotification(type as never, ch as never, { ...tpl.sample, code: '7351', handover_code: '7351' } as never, { appUrl: 'https://eventvillage.net' }));
                 assert.doesNotMatch(text, /7351/, `${type}/${ch} : code de remise`);
             }
         }
@@ -236,7 +236,7 @@ describe('l12d — contrôles sans base', () => {
         assert.doesNotMatch(route, /from\('orders'\)\s*\.select/, 'route /api/admin/services : aucune lecture des commandes');
         assert.ok(existsSync(join(ROOT, 'app/courier/invitations/page.tsx')), 'page /courier/invitations');
         const atDoor = renderNotification('ORDER_COURIER_AT_DOOR' as never, 'IN_APP' as never,
-            (NOTIFICATION_CATALOG as Record<string, { sample: object }>).ORDER_COURIER_AT_DOOR.sample as never, { appUrl: 'https://eventvillage.sn' });
+            (NOTIFICATION_CATALOG as Record<string, { sample: object }>).ORDER_COURIER_AT_DOOR.sample as never, { appUrl: 'https://eventvillage.net' });
         assert.match(JSON.stringify(atDoor), /\/orders\//, 'avis « devant chez vous » : lien vers le suivi de la commande');
     });
 });

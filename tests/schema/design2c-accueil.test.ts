@@ -616,8 +616,8 @@ describe('aperçus de partage WhatsApp (idée A)', () => {
         const og = code('lib/og/event-preview.server.tsx');
         assert.match(og, /const VEIL = 'linear-gradient\(90deg, rgba\(59,26,12,0\.55\) 0%, rgba\(59,26,12,0\.88\) 44%, rgba\(59,26,12,0\.95\) 100%\)';/);
         assert.match(og, /poster \? h\('img', \{ src: poster\.backdrop,/);
-        assert.match(code('lib/events/share-preview.server.ts'), /sharePreviewVersion\(\['v3', /, 'version renouvelée pour le JPEG');
-        assert.match(code('app/api/events/[id]/apercu/route.ts'), /\['apercu-partage', 'v3'\]/);
+        assert.match(code('lib/events/share-preview.server.ts'), /sharePreviewVersion\(\['v4', /, 'version renouvelée pour le logo B (30/12/2026)');
+        assert.match(code('app/api/events/[id]/apercu/route.ts'), /\['apercu-partage', 'v4'\]/);
         assert.match(og, /\.jpeg\(\{ quality: 82 \}\)/, 'conversion JPEG après le rendu PNG de satori');
         assert.match(og, /300 \* 1024/, 'qualités dégressives jusqu’au seuil WhatsApp de 300 Ko');
         assert.match(code('app/api/events/[id]/apercu/route.ts'), /'Content-Type': 'image\/jpeg'/);

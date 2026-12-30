@@ -16,7 +16,7 @@ import { service } from './paiement-helpers';
 import { dispatchAt, newAdmin, nowOutsideNight, outboxRows } from './notif-helpers';
 import { NOTIFICATION_CATALOG, renderNotification } from '../../lib/notifications/catalog';
 
-const CTX = { appUrl: 'https://app.eventvillage.sn' };
+const CTX = { appUrl: 'https://ev.eventvillage.net' };
 
 after(async () => {
     await assertNotificationInvariants('avis2-admins');
@@ -43,7 +43,7 @@ describe('B9 — SMS regroupé « argent à vérifier »', () => {
         assert.deepEqual([d.resume_count, d.uncertain_count, d.duplicate_count, d.debt_count], [1, 1, 1, 1], JSON.stringify(d));
         const sms = renderNotification('ADMIN_MONEY_SMS', 'SMS', d, CTX);
         assert.equal(sms.channel === 'SMS' && sms.text,
-            'Event Village : argent à vérifier : 1 versement à reprendre, 1 incertain, 1 double paiement, 1 créance. https://app.eventvillage.sn/admin/finance');
+            'Event Village : argent à vérifier : 1 versement à reprendre, 1 incertain, 1 double paiement, 1 créance. https://ev.eventvillage.net/admin/finance');
 
         const at = new Date(Math.max(Date.parse(rows[0].due_at), (await nowOutsideNight()).getTime()) + 1_000);
         await dispatchAt(at, { ids: [rows[0].id] });
@@ -66,7 +66,7 @@ describe('B8 — produits dans le SMS regroupé des validations', () => {
         assert.equal(rows.length, 1, JSON.stringify(rows.map((r) => r.template_data)));
         assert.equal(rows[0].template_data.product_count, 3);
         const sms = renderNotification('ADMIN_REVIEW_SMS', 'SMS', rows[0].template_data, CTX);
-        assert.equal(sms.channel === 'SMS' && sms.text, 'Event Village : 3 produit(s) attendent votre validation : https://app.eventvillage.sn/admin/dashboard');
+        assert.equal(sms.channel === 'SMS' && sms.text, 'Event Village : 3 produit(s) attendent votre validation : https://ev.eventvillage.net/admin/dashboard');
         // Un produit de plus : même SMS, 4 produits
         const { error: e2 } = await service.rpc('notif_admin_review_sms', { p: { kind: 'PRODUCT_REVIEW', ref: `PRODUCT:${randomUUID()}`, only_admin_ids: [admin.userId] } });
         assert.equal(e2, null, e2?.message);

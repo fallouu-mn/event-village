@@ -164,7 +164,7 @@ describe('A4 — sessions de l\'administration', () => {
         const mod = (await import('../../lib/supabase/cookie-options')) as { secureCookies(): boolean };
         const previous = process.env.NEXT_PUBLIC_APP_URL;
         try {
-            process.env.NEXT_PUBLIC_APP_URL = 'https://app.eventvillage.sn';
+            process.env.NEXT_PUBLIC_APP_URL = 'https://ev.eventvillage.net';
             assert.equal(mod.secureCookies(), true);
             process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000';
             assert.equal(mod.secureCookies(), false);

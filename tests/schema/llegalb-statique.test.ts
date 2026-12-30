@@ -20,7 +20,7 @@ import { NOTIFICATION_CATALOG } from '../../lib/notifications/catalog';
 
 const ROOT = process.cwd();
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n');
-const CTX = { appUrl: 'https://app.eventvillage.sn' };
+const CTX = { appUrl: 'https://ev.eventvillage.net' };
 const BASIC = '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà';
 const EXT = '^{}\\[~]|€';
 const LONG = 'Grande soirée " Ndekk " - la nuit des étoiles du Sénégal et de la Teranga, avec Wally Seck et ses amis de Dakar et';
@@ -54,7 +54,7 @@ describe('B1 — moyen d’arrêt des SMS facultatifs', () => {
     test('liste exacte des types facultatifs qui ont un SMS', () => {
         const found = Object.entries(CATALOG).filter(([, t]) => t.family === 'OPTIONAL' && t.sms).map(([k]) => k).sort();
         assert.deepEqual(found, [...OPTIONAL_SMS, ...CAMPAIGN_SMS].sort());
-        for (const type of CAMPAIGN_SMS) assert.match(CATALOG[type].sms!(CATALOG[type].sample, CTX), / STOP https:\/\/app\.eventvillage\.sn\/d\/[A-Za-z0-9]{10}$/, type);
+        for (const type of CAMPAIGN_SMS) assert.match(CATALOG[type].sms!(CATALOG[type].sample, CTX), / STOP https:\/\/ev\.eventvillage\.net\/d\/[A-Za-z0-9]{10}$/, type);
     });
     for (const type of OPTIONAL_SMS) {
         test(`${type} : « STOP ${CTX.appUrl}/s » en fin, un SMS GSM-7 au pire cas`, () => {

@@ -45,7 +45,7 @@
   l'application (variable `NEXT_PUBLIC_APP_URL`, `lib/notifications/catalog.ts:172` ; `lib/notifications/dispatcher.ts:178-180`).
   `{n} billets` devient « 1 billet » au singulier (`lib/notifications/catalog.ts:144`). Les exemples utilisent des données
   fictives : « Concert Test » au « Grand Théâtre », Dakar, samedi 14 novembre 2026 à 20:00, « Fatou Diop », « Fatou Diop
-  Events », et l'adresse d'application fictive `https://app.eventvillage.sn` (27 caractères, la longueur retenue par le
+  Events », et l'adresse d'application fictive `https://ev.eventvillage.net` (27 caractères, la longueur retenue par le
   catalogue pour garantir un SMS d'un seul segment, `lib/notifications/catalog.ts:16-19`).
 - **Dates et montants.** Heure de Dakar. Cloche, push, email : « sam. 14 nov. 2026 à 20:00 », « 10 100 F CFA » avec espace
   insécable. SMS : « sam. 14 nov. à 20:00 », « 10 100 F CFA » avec espace simple (`lib/notifications/sms-format.ts:10-13, 53-64`).
@@ -63,7 +63,7 @@
   Village » vers le lien du type, pied « Message automatique d'Event Village, merci de ne pas y répondre. Support :
   {adresse du support} » ; pour un type optionnel seulement, pied « Ne plus recevoir ces emails : {URL}/profile/
   notifications?topic={SUJET} » et en-tête de désabonnement (`lib/notifications/catalog.ts:322-338` ;
-  `lib/notifications/email-layout.ts:132-202`). Adresse du support : `support@eventvillage.sn` par défaut, remplaçable par
+  `lib/notifications/email-layout.ts:132-202`). Adresse du support : `support@eventvillage.net` par défaut, remplaçable par
   la variable `SUPPORT_EMAIL` (`lib/support.ts:8-13`). Trois types ont un email propre, recopié en entier dans leur fiche :
   `PURCHASE_CONFIRMED`, `FREE_TICKETS_CONFIRMED`, `TRANSFER_RECEIVED`.
 
@@ -155,7 +155,7 @@ heure, 30 par jour (`lib/sms/sms-guard.ts:86-98` ; `lib/env.ts:57-62`). Détail 
    |---|---|---|---|---|
    | Numéro invité | SMS | indispensable (hors préférences) | immédiat, à toute heure | Modèle : `Event Village : Bonjour {prénom}, code d'activation {code} (24 h) pour scanner les billets : {URL}/controller/setup?phone={numéro}` ; sans prénom : `Event Village : code d'activation {code} (24 h) pour scanner les billets : {URL}/controller/setup?phone={numéro}` (`lib/notifications/catalog.ts:1809-1815`) |
 
-   Exemple : `Event Village : Bonjour Fatou, code d'activation 123456 (24 h) pour scanner les billets : https://app.eventvillage.sn/controller/setup?phone=%2B221770000000`
+   Exemple : `Event Village : Bonjour Fatou, code d'activation 123456 (24 h) pour scanner les billets : https://ev.eventvillage.net/controller/setup?phone=%2B221770000000`
    — **156 caractères, GSM-7, 1 segment**. Sans prénom : 141 caractères. Le prénom est translittéré et coupé à 9 caractères
    (« Marie-Christine » → « Marie-... ») : au pire 160 caractères, 1 segment. Le numéro du lien est encodé (`%2B221` +
    9 chiffres, 15 caractères). Formule : caractères = 114 + longueur de `{URL}` sans prénom, 124 + longueur du prénom (9 au
@@ -190,7 +190,7 @@ confirme l'envoi, puis `CONTROLLER_INVITATION` est **mis en file** (il part au p
 minute) (`app/api/partner/team/invite/route.ts:276-314` ; `M/20261109000008_lot9bis_cycle.sql:2058-2061`). Son SMS **nomme
 l'organisateur** (nom commercial, sinon raison sociale, `M/20261109000008_lot9bis_cycle.sql:2014-2015`) :
 `Event Village : {organisateur} vous invite à scanner les billets de {titre}. Répondez sur {URL}/invitations` — exemple
-`Event Village : Fatou Diop Events vous invite à scanner les billets de Concert Test. Répondez sur https://app.eventvillage.sn/invitations`
+`Event Village : Fatou Diop Events vous invite à scanner les billets de Concert Test. Répondez sur https://ev.eventvillage.net/invitations`
 (137 caractères, 1 segment ; texte de plusieurs événements et mesures dans la fiche `CONTROLLER_INVITATION`, 10.12).
 
 ### 10.2.3 Le lien de vérification d'une adresse email (`EMAIL_VERIFICATION`)
@@ -557,7 +557,7 @@ chaque fiche dit jusqu'à quelle longueur d'adresse le SMS reste sur un segment.
 - Cloche — titre : `Achat confirmé` ; texte : `{n} billets pour « {titre} » le {date}. Total payé : {total}. Vos billets sont dans Mes billets.` ; lien : `/tickets`
   - Exemple : `Achat confirmé` — `2 billets pour « Concert Test » le sam. 14 nov. 2026 à 20:00. Total payé : 10 100 F CFA. Vos billets sont dans Mes billets.`
 - SMS — modèle : `Event Village : achat confirmé, {n} billets {titre}. Frais de service {frais de service}, total payé {total}. {URL}/tickets`
-  - Exemple : `Event Village : achat confirmé, 2 billets Concert Test. Frais de service 100 F CFA, total payé 10 100 F CFA. https://app.eventvillage.sn/tickets`
+  - Exemple : `Event Village : achat confirmé, 2 billets Concert Test. Frais de service 100 F CFA, total payé 10 100 F CFA. https://ev.eventvillage.net/tickets`
   - Mesure de l’exemple : 144 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 159 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 28 caractères ; valeurs saisies coupées à : titre ≤ 19 (avec « ... »).
 - Email — sujet : `Achat confirmé — Event Village` ; exemple : `Achat confirmé — Event Village` ; bouton vers `{URL}/tickets`
   - Version texte complète de l’exemple (email propre au type) :
@@ -586,7 +586,7 @@ Voir mes billets : {URL}/tickets
 En cas de problème à l'entrée, présentez le numéro de votre billet et une pièce d'identité : le contrôleur peut l'enregistrer à la main.
 
 —
-Message automatique d'Event Village, merci de ne pas y répondre. Support : support@eventvillage.sn
+Message automatique d'Event Village, merci de ne pas y répondre. Support : support@eventvillage.net
 ```
 
 
@@ -608,7 +608,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Billets confirmés` ; texte : `{n} billets gratuits pour « {titre} » le {date}. Vos billets sont dans Mes billets.` ; lien : `/tickets`
   - Exemple : `Billets confirmés` — `2 billets gratuits pour « Concert Test » le sam. 14 nov. 2026 à 20:00. Vos billets sont dans Mes billets.`
 - SMS — modèle : `Event Village : {n} billets gratuits pour {titre} le {date}. Vos billets : {URL}/tickets`
-  - Exemple : `Event Village : 2 billets gratuits pour Concert Test le sam. 14 nov. à 20:00. Vos billets : https://app.eventvillage.sn/tickets`
+  - Exemple : `Event Village : 2 billets gratuits pour Concert Test le sam. 14 nov. à 20:00. Vos billets : https://ev.eventvillage.net/tickets`
   - Mesure de l’exemple : 127 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 148 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 39 caractères ; valeurs saisies coupées à : titre ≤ 30 (avec « ... »).
 - Email — sujet : `Billets confirmés — Event Village` ; exemple : `Billets confirmés — Event Village` ; bouton vers `{URL}/tickets`
   - Version texte complète de l’exemple (email propre au type) :
@@ -636,7 +636,7 @@ Voir mes billets : {URL}/tickets
 En cas de problème à l'entrée, présentez le numéro de votre billet et une pièce d'identité : le contrôleur peut l'enregistrer à la main.
 
 —
-Message automatique d'Event Village, merci de ne pas y répondre. Support : support@eventvillage.sn
+Message automatique d'Event Village, merci de ne pas y répondre. Support : support@eventvillage.net
 ```
 
 
@@ -675,7 +675,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 | Scénario détaillé | 07-billets.md |
 
 - SMS — modèle : `Event Village : {n} invitations pour {titre} le {date}. Connectez-vous avec ce numéro : {URL}/tickets`
-  - Exemple : `Event Village : 2 invitations pour Concert Test le sam. 14 nov. à 20:00. Connectez-vous avec ce numéro : https://app.eventvillage.sn/tickets`
+  - Exemple : `Event Village : 2 invitations pour Concert Test le sam. 14 nov. à 20:00. Connectez-vous avec ce numéro : https://ev.eventvillage.net/tickets`
   - Mesure de l’exemple : 140 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 159 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 28 caractères ; valeurs saisies coupées à : titre ≤ 28 (avec « ... »).
 - Cloche — titre : `Invitation reçue` ; texte : `{n} invitations pour « {titre} » le {date} : vos billets sont dans Mes billets.` ; lien : `/tickets?tab=recus`
   - Exemple : `Invitation reçue` — `2 invitations pour « Concert Test » le sam. 14 nov. 2026 à 20:00 : vos billets sont dans Mes billets.`
@@ -698,7 +698,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 | Scénario détaillé | 07-billets.md |
 
 - SMS — modèle : `Event Village : un billet {titre} vous est transféré. Connectez-vous avec ce numéro avant le {échéance courte} : {URL}/tickets`
-  - Exemple : `Event Village : un billet Concert Test vous est transféré. Connectez-vous avec ce numéro avant le 12 nov. à 18:30 : https://app.eventvillage.sn/tickets`
+  - Exemple : `Event Village : un billet Concert Test vous est transféré. Connectez-vous avec ce numéro avant le 12 nov. à 18:30 : https://ev.eventvillage.net/tickets`
   - Mesure de l’exemple : 151 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 160 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 27 caractères ; valeurs saisies coupées à : titre ≤ 20 (avec « ... »).
 - Cloche — titre : `Un billet vous est transféré` ; texte : `Un billet pour « {titre} » vous attend. Acceptez-le avant le {échéance}.` ; lien : `/tickets?tab=recus`
   - Exemple : `Un billet vous est transféré` — `Un billet pour « Concert Test » vous attend. Acceptez-le avant le jeu. 12 nov. 2026 à 18:30.`
@@ -811,7 +811,7 @@ Voir mes billets : {URL}/tickets
 En cas de problème à l'entrée, présentez le numéro de votre billet et une pièce d'identité : le contrôleur peut l'enregistrer à la main.
 
 —
-Message automatique d'Event Village, merci de ne pas y répondre. Support : support@eventvillage.sn
+Message automatique d'Event Village, merci de ne pas y répondre. Support : support@eventvillage.net
 ```
 
 
@@ -841,7 +841,7 @@ Voir mes billets : {URL}/tickets
 En cas de problème à l'entrée, présentez le numéro de votre billet et une pièce d'identité : le contrôleur peut l'enregistrer à la main.
 
 —
-Message automatique d'Event Village, merci de ne pas y répondre. Support : support@eventvillage.sn
+Message automatique d'Event Village, merci de ne pas y répondre. Support : support@eventvillage.net
 ```
 
 
@@ -893,7 +893,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Événement annulé` ; texte : `« {titre} » du {date} est annulé. {avis public}. Votre remboursement est en cours.` ; lien : `/tickets`
   - Exemple : `Événement annulé` — `« Concert Test » du sam. 14 nov. 2026 à 20:00 est annulé. Intempéries annoncées sur Dakar. Votre remboursement est en cours.`
 - SMS — modèle : `Event Village : {titre} du {date} est annulé. Remboursement automatique en cours. {URL}/tickets`
-  - Exemple : `Event Village : Concert Test du sam. 14 nov. à 20:00 est annulé. Remboursement automatique en cours. https://app.eventvillage.sn/tickets`
+  - Exemple : `Event Village : Concert Test du sam. 14 nov. à 20:00 est annulé. Remboursement automatique en cours. https://ev.eventvillage.net/tickets`
   - Mesure de l’exemple : 136 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 155 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 32 caractères ; valeurs saisies coupées à : titre ≤ 30 (avec « ... »).
 - Email — sujet : `Événement annulé — Event Village` ; exemple : `Événement annulé — Event Village` ; bouton vers `{URL}/tickets`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
@@ -903,7 +903,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Événement annulé` ; texte : `« {titre} » du {date} est annulé. {avis public}. Le remboursement va à l'acheteur d'origine du billet.` ; lien : `/tickets`
   - Exemple : `Événement annulé` — `« Concert Test » du sam. 14 nov. 2026 à 20:00 est annulé. Intempéries annoncées sur Dakar. Le remboursement va à l'acheteur d'origine du billet.`
 - SMS — modèle : `Event Village : {titre} du {date} est annulé. Remboursement à l'acheteur d'origine. {URL}/tickets`
-  - Exemple : `Event Village : Concert Test du sam. 14 nov. à 20:00 est annulé. Remboursement à l'acheteur d'origine. https://app.eventvillage.sn/tickets`
+  - Exemple : `Event Village : Concert Test du sam. 14 nov. à 20:00 est annulé. Remboursement à l'acheteur d'origine. https://ev.eventvillage.net/tickets`
   - Mesure de l’exemple : 138 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 157 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 30 caractères ; valeurs saisies coupées à : titre ≤ 30 (avec « ... »).
 - Email — sujet : `Événement annulé — Event Village` ; exemple : `Événement annulé — Event Village` ; bouton vers `{URL}/tickets`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
@@ -913,7 +913,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Événement annulé` ; texte : `« {titre} » du {date} est annulé. {avis public}. Le remboursement se fait auprès de l'organisateur.` ; lien : `/tickets`
   - Exemple : `Événement annulé` — `« Concert Test » du sam. 14 nov. 2026 à 20:00 est annulé. Intempéries annoncées sur Dakar. Le remboursement se fait auprès de l'organisateur.`
 - SMS — modèle : `Event Village : {titre} du {date} est annulé. Remboursement par l'organisateur. {URL}/tickets`
-  - Exemple : `Event Village : Concert Test du sam. 14 nov. à 20:00 est annulé. Remboursement par l'organisateur. https://app.eventvillage.sn/tickets`
+  - Exemple : `Event Village : Concert Test du sam. 14 nov. à 20:00 est annulé. Remboursement par l'organisateur. https://ev.eventvillage.net/tickets`
   - Mesure de l’exemple : 134 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 153 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 34 caractères ; valeurs saisies coupées à : titre ≤ 30 (avec « ... »).
 - Email — sujet : `Événement annulé — Event Village` ; exemple : `Événement annulé — Event Village` ; bouton vers `{URL}/tickets`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
@@ -923,7 +923,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Événement annulé` ; texte : `« {titre} » du {date} est annulé.` ; lien : `/tickets`
   - Exemple : `Événement annulé` — `« Concert Test » du sam. 14 nov. 2026 à 20:00 est annulé.`
 - SMS — modèle : `Event Village : {titre} du {date} est annulé. Détails : {URL}/tickets`
-  - Exemple : `Event Village : Concert Test du sam. 14 nov. à 20:00 est annulé. Détails : https://app.eventvillage.sn/tickets`
+  - Exemple : `Event Village : Concert Test du sam. 14 nov. à 20:00 est annulé. Détails : https://ev.eventvillage.net/tickets`
   - Mesure de l’exemple : 110 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 129 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 58 caractères ; valeurs saisies coupées à : titre ≤ 30 (avec « ... »).
 - Email — sujet : `Événement annulé — Event Village` ; exemple : `Événement annulé — Event Village` ; bouton vers `{URL}/tickets`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
@@ -1001,7 +1001,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
   - Exemple : `Événement modifié` — `« Concert Test » : nouvelle date : sam. 21 nov. 2026 à 21:00. Vos billets restent valables.`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - SMS — modèle : `Event Village : {titre} change de date : {nouvelle date}. Vos billets restent valables. {URL}/tickets`
-  - Exemple : `Event Village : Concert Test change de date : sam. 21 nov. à 21:00. Vos billets restent valables. https://app.eventvillage.sn/tickets`
+  - Exemple : `Event Village : Concert Test change de date : sam. 21 nov. à 21:00. Vos billets restent valables. https://ev.eventvillage.net/tickets`
   - Mesure de l’exemple : 133 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 152 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 35 caractères.
 - Email — sujet : `Événement modifié — Event Village` ; exemple : `Événement modifié — Event Village` ; bouton vers `{URL}/events/{id}`
 
@@ -1011,7 +1011,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
   - Exemple : `Événement modifié` — `« Concert Test » : nouveau lieu : Place de l’Obélisque. Vos billets restent valables.`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - SMS — modèle : `Event Village : {titre} change de lieu : {nouveau lieu}. Vos billets restent valables. {URL}/tickets`
-  - Exemple : `Event Village : Concert Test change de lieu : Place de l'Obélisque. Vos billets restent valables. https://app.eventvillage.sn/tickets`
+  - Exemple : `Event Village : Concert Test change de lieu : Place de l'Obélisque. Vos billets restent valables. https://ev.eventvillage.net/tickets`
   - Mesure de l’exemple : 133 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 155 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 32 caractères.
 - Email — sujet : `Événement modifié — Event Village` ; exemple : `Événement modifié — Event Village` ; bouton vers `{URL}/events/{id}`
 
@@ -1021,7 +1021,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
   - Exemple : `Événement modifié` — `« Concert Test » : nouvelle date : sam. 21 nov. 2026 à 21:00, nouveau lieu : Place de l’Obélisque. Vos billets restent valables.`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - SMS — modèle : `Event Village : {titre} change : {nouvelle date}, {nouveau lieu}. Billets toujours valables. {URL}/tickets`
-  - Exemple : `Event Village : Concert Test change : sam. 21 nov. à 21:00, Place de l'Obélisque. Billets toujours valables. https://app.eventvillage.sn/tickets`
+  - Exemple : `Event Village : Concert Test change : sam. 21 nov. à 21:00, Place de l'Obélisque. Billets toujours valables. https://ev.eventvillage.net/tickets`
   - Mesure de l’exemple : 144 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 157 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 30 caractères.
 - Email — sujet : `Événement modifié — Event Village` ; exemple : `Événement modifié — Event Village` ; bouton vers `{URL}/events/{id}`
 
@@ -1031,7 +1031,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
   - Exemple : `Événement modifié` — `« Concert Test » : nouvelle ville : Thiès. Vos billets restent valables.`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - SMS — modèle : `Event Village : {titre} change de lieu : {lieu}, {ville}. Vos billets restent valables. {URL}/tickets`
-  - Exemple : `Event Village : Concert Test change de lieu : Grand Théatre, Thiès. Vos billets restent valables. https://app.eventvillage.sn/tickets`
+  - Exemple : `Event Village : Concert Test change de lieu : Grand Théatre, Thiès. Vos billets restent valables. https://ev.eventvillage.net/tickets`
   - Mesure de l’exemple : 133 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 155 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 32 caractères.
 - Email — sujet : `Événement modifié — Event Village` ; exemple : `Événement modifié — Event Village` ; bouton vers `{URL}/events/{id}`
 
@@ -1041,7 +1041,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
   - Exemple : `Événement modifié` — `« Concert Test » : nouvelle fin : dim. 15 nov. 2026 à 02:00. Vos billets restent valables.`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - SMS — modèle : `Event Village : {titre} : nouvelle fin le {nouvelle fin}. Vos billets restent valables. {URL}/tickets`
-  - Exemple : `Event Village : Concert Test : nouvelle fin le dim. 15 nov. à 02:00. Vos billets restent valables. https://app.eventvillage.sn/tickets`
+  - Exemple : `Event Village : Concert Test : nouvelle fin le dim. 15 nov. à 02:00. Vos billets restent valables. https://ev.eventvillage.net/tickets`
   - Mesure de l’exemple : 134 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 153 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 34 caractères.
 - Email — sujet : `Événement modifié — Event Village` ; exemple : `Événement modifié — Event Village` ; bouton vers `{URL}/events/{id}`
 
@@ -1051,7 +1051,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
   - Exemple : `Événement modifié` — `« Concert Test » est reporté au sam. 21 nov. 2026 à 21:00. Vos billets restent valables ; vous pouvez aussi demander leur remboursement total, frais compris, dans Mes billets jusqu'au début de l'événement.`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - SMS — modèle : `Event Village : {titre} reporté au {nouvelle date}. Remboursement total possible avant cette date : {URL}/tickets`
-  - Exemple : `Event Village : Concert Test reporté au sam. 21 nov. à 21:00. Remboursement total possible avant cette date : https://app.eventvillage.sn/tickets`
+  - Exemple : `Event Village : Concert Test reporté au sam. 21 nov. à 21:00. Remboursement total possible avant cette date : https://ev.eventvillage.net/tickets`
   - Mesure de l’exemple : 145 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 154 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 33 caractères.
 - Email — sujet : `Événement modifié — Event Village` ; exemple : `Événement modifié — Event Village` ; bouton vers `{URL}/events/{id}`
 
@@ -1061,7 +1061,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
   - Exemple : `Événement modifié` — `« Concert Test » est reporté au sam. 21 nov. 2026 à 21:00, nouveau lieu : Place de l’Obélisque. Vos billets restent valables ; vous pouvez aussi demander leur remboursement total, frais compris, dans Mes billets jusqu'au début de l'événement.`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - SMS — modèle : `Event Village : {titre} reporté au {nouvelle date}, nouveau lieu. Remboursement total avant cette date : {URL}/tickets`
-  - Exemple : `Event Village : Concert Test reporté au sam. 21 nov. à 21:00, nouveau lieu. Remboursement total avant cette date : https://app.eventvillage.sn/tickets`
+  - Exemple : `Event Village : Concert Test reporté au sam. 21 nov. à 21:00, nouveau lieu. Remboursement total avant cette date : https://ev.eventvillage.net/tickets`
   - Mesure de l’exemple : 150 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 159 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 28 caractères.
 - Email — sujet : `Événement modifié — Event Village` ; exemple : `Événement modifié — Event Village` ; bouton vers `{URL}/events/{id}`
 
@@ -1071,7 +1071,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
   - Exemple : `Événement modifié` — `« Concert Test » : adresse retirée. Vos billets restent valables.`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - SMS — modèle : `Event Village : {titre} : adresse retirée, lieu {lieu}. Billets toujours valables. {URL}/tickets`
-  - Exemple : `Event Village : Concert Test : adresse retirée, lieu Grand Théatre. Billets toujours valables. https://app.eventvillage.sn/tickets`
+  - Exemple : `Event Village : Concert Test : adresse retirée, lieu Grand Théatre. Billets toujours valables. https://ev.eventvillage.net/tickets`
   - Mesure de l’exemple : 130 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 154 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 33 caractères.
 - Email — sujet : `Événement modifié — Event Village` ; exemple : `Événement modifié — Event Village` ; bouton vers `{URL}/events/{id}`
 
@@ -1102,7 +1102,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
   - Exemple : `Rappel : c'est demain` — `« Concert Test » demain à 20:00, Grand Théâtre, Dakar. Vos billets sont dans Mes billets.`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - SMS — modèle : `Event Village : rappel, {titre} demain à {heure}, {lieu}. Vos billets : {URL}/tickets`
-  - Exemple : `Event Village : rappel, Concert Test demain à 20:00, Grand Théatre. Vos billets : https://app.eventvillage.sn/tickets`
+  - Exemple : `Event Village : rappel, Concert Test demain à 20:00, Grand Théatre. Vos billets : https://ev.eventvillage.net/tickets`
   - Mesure de l’exemple : 117 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 151 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 36 caractères ; valeurs saisies coupées à : titre ≤ 30, lieu ≤ 30 (avec « ... »).
 - Email — sujet : `Rappel : c'est demain — Event Village` ; exemple : `Rappel : c'est demain — Event Village` ; bouton vers `{URL}/tickets` ; pied « Ne plus recevoir ces emails : {URL}/profile/notifications?topic=REMINDERS »
 
@@ -1125,7 +1125,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
   - Exemple : `C'est bientôt` — `« Concert Test » commence à 20:00 (Grand Théâtre). Ouvrez votre billet dans l'application avant d'arriver : il restera disponible sans réseau.`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - SMS — modèle : `Event Village : {titre} à {heure}. Ouvrez votre billet avant d'arriver : QR renouvelé toutes les 20 s. {URL}/tickets`
-  - Exemple : `Event Village : Concert Test à 20:00. Ouvrez votre billet avant d'arriver : QR renouvelé toutes les 20 s. https://app.eventvillage.sn/tickets`
+  - Exemple : `Event Village : Concert Test à 20:00. Ouvrez votre billet avant d'arriver : QR renouvelé toutes les 20 s. https://ev.eventvillage.net/tickets`
   - Mesure de l’exemple : 141 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 154 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 33 caractères ; valeurs saisies coupées à : titre ≤ 25 (avec « ... »).
 - Email — sujet : `C'est bientôt — Event Village` ; exemple : `C'est bientôt — Event Village` ; bouton vers `{URL}/tickets` ; pied « Ne plus recevoir ces emails : {URL}/profile/notifications?topic=REMINDERS »
 
@@ -1259,7 +1259,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Événement validé` ; texte : `« {titre} » est validé. Vous pouvez le publier depuis votre espace.` ; lien : `/partner/events/{id}`
   - Exemple : `Événement validé` — `« Concert Test » est validé. Vous pouvez le publier depuis votre espace.`
 - SMS — modèle : `Event Village : votre événement {titre} est validé. Publiez-le depuis votre espace : {URL}/partner/events`
-  - Exemple : `Event Village : votre événement Concert Test est validé. Publiez-le depuis votre espace : https://app.eventvillage.sn/partner/events`
+  - Exemple : `Event Village : votre événement Concert Test est validé. Publiez-le depuis votre espace : https://ev.eventvillage.net/partner/events`
   - Mesure de l’exemple : 132 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 150 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 37 caractères ; valeurs saisies coupées à : titre ≤ 30 (avec « ... »).
 - Email — sujet : `Événement validé — Event Village` ; exemple : `Événement validé — Event Village` ; bouton vers `{URL}/partner/events/{id}`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
@@ -1282,7 +1282,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Événement non validé` ; texte : `« {titre} » n'est pas validé. Motif : {motif}.` ; lien : `/partner/events/{id}`
   - Exemple : `Événement non validé` — `« Concert Test » n'est pas validé. Motif : Affiche illisible, merci d’en déposer une nouvelle.`
 - SMS — modèle : `Event Village : événement {titre} non validé. Motif : {motif}. {URL}/partner/events`
-  - Exemple : `Event Village : événement Concert Test non validé. Motif : Affiche illisible, merci d'en déposer... https://app.eventvillage.sn/partner/events`
+  - Exemple : `Event Village : événement Concert Test non validé. Motif : Affiche illisible, merci d'en déposer... https://ev.eventvillage.net/partner/events`
   - Mesure de l’exemple : 142 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 155 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 32 caractères ; valeurs saisies coupées à : titre ≤ 25, motif ≤ 40 (avec « ... »).
 - Email — sujet : `Événement non validé — Event Village` ; exemple : `Événement non validé — Event Village` ; bouton vers `{URL}/partner/events/{id}`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
@@ -1305,7 +1305,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Événement suspendu` ; texte : `« {titre} » est suspendu par l'administration. Motif : {motif}.` ; lien : `/partner/events/{id}`
   - Exemple : `Événement suspendu` — `« Concert Test » est suspendu par l'administration. Motif : Signalement en cours d’examen.`
 - SMS — modèle : `Event Village : événement {titre} suspendu. Motif : {motif}. {URL}/partner/events`
-  - Exemple : `Event Village : événement Concert Test suspendu. Motif : Signalement en cours d'examen. https://app.eventvillage.sn/partner/events`
+  - Exemple : `Event Village : événement Concert Test suspendu. Motif : Signalement en cours d'examen. https://ev.eventvillage.net/partner/events`
   - Mesure de l’exemple : 130 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 153 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 34 caractères ; valeurs saisies coupées à : titre ≤ 25, motif ≤ 40 (avec « ... »).
 - Email — sujet : `Événement suspendu — Event Village` ; exemple : `Événement suspendu — Event Village` ; bouton vers `{URL}/partner/events/{id}`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
@@ -1328,7 +1328,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Événement réactivé` ; texte : `« {titre} » est de nouveau en ligne.` ; lien : `/partner/events/{id}`
   - Exemple : `Événement réactivé` — `« Concert Test » est de nouveau en ligne.`
 - SMS — modèle : `Event Village : votre événement {titre} est de nouveau en ligne. {URL}/partner/events`
-  - Exemple : `Event Village : votre événement Concert Test est de nouveau en ligne. https://app.eventvillage.sn/partner/events`
+  - Exemple : `Event Village : votre événement Concert Test est de nouveau en ligne. https://ev.eventvillage.net/partner/events`
   - Mesure de l’exemple : 112 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 130 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 57 caractères ; valeurs saisies coupées à : titre ≤ 30 (avec « ... »).
 - Email — sujet : `Événement réactivé — Event Village` ; exemple : `Événement réactivé — Event Village` ; bouton vers `{URL}/partner/events/{id}`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
@@ -1371,7 +1371,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
   - Exemple : `Premier billet vendu` — `Le premier billet de « Concert Test » est vendu.`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - SMS — modèle : `Event Village : premier billet vendu pour {titre}. Suivez vos ventes : {URL}/partner/events`
-  - Exemple : `Event Village : premier billet vendu pour Concert Test. Suivez vos ventes : https://app.eventvillage.sn/partner/events`
+  - Exemple : `Event Village : premier billet vendu pour Concert Test. Suivez vos ventes : https://ev.eventvillage.net/partner/events`
   - Mesure de l’exemple : 118 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 135 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 52 caractères ; valeurs saisies coupées à : titre ≤ 30 (avec « ... »).
 - Email — sujet : `Premier billet vendu — Event Village` ; exemple : `Premier billet vendu — Event Village` ; bouton vers `{URL}/partner/events/{id}?tab=ventes` ; pied « Ne plus recevoir ces emails : {URL}/profile/notifications?topic=PRO_ACTIVITY »
 
@@ -1410,7 +1410,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
   - Exemple : `Catégorie complète` — `La catégorie « Carré VIP » de « Concert Test » est complète.`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - SMS — modèle : `Event Village : la catégorie {catégorie} de {titre} est complète. {URL}/partner/events`
-  - Exemple : `Event Village : la catégorie Carré VIP de Concert Test est complète. https://app.eventvillage.sn/partner/events`
+  - Exemple : `Event Village : la catégorie Carré VIP de Concert Test est complète. https://ev.eventvillage.net/partner/events`
   - Mesure de l’exemple : 111 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 145 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 42 caractères ; valeurs saisies coupées à : catégorie ≤ 25, titre ≤ 30 (avec « ... »).
 - Email — sujet : `Catégorie complète — Event Village` ; exemple : `Catégorie complète — Event Village` ; bouton vers `{URL}/partner/events/{id}?tab=ventes` ; pied « Ne plus recevoir ces emails : {URL}/profile/notifications?topic=PRO_ACTIVITY »
 
@@ -1432,7 +1432,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
   - Exemple : `Événement complet` — `Toutes les catégories de « Concert Test » sont vendues.`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - SMS — modèle : `Event Village : {titre} est complet, toutes les catégories sont vendues. {URL}/partner/events`
-  - Exemple : `Event Village : Concert Test est complet, toutes les catégories sont vendues. https://app.eventvillage.sn/partner/events`
+  - Exemple : `Event Village : Concert Test est complet, toutes les catégories sont vendues. https://ev.eventvillage.net/partner/events`
   - Mesure de l’exemple : 120 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 138 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 49 caractères ; valeurs saisies coupées à : titre ≤ 30 (avec « ... »).
 - Email — sujet : `Événement complet — Event Village` ; exemple : `Événement complet — Event Village` ; bouton vers `{URL}/partner/events/{id}?tab=ventes` ; pied « Ne plus recevoir ces emails : {URL}/profile/notifications?topic=PRO_ACTIVITY »
 
@@ -1456,7 +1456,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Écart de caisse` ; texte : `La caisse de {nom} pour « {titre} » est fermée avec un écart de {écart signé}. Justification : {justification}.` ; lien : `/partner/events/{id}?tab=caisse`
   - Exemple : `Écart de caisse` — `La caisse de Fatou Diop pour « Concert Test » est fermée avec un écart de -2 500 F CFA. Justification : Erreur de monnaie rendue.`
 - SMS — modèle : `Event Village : caisse de {nom} fermée ({titre}) avec un écart de {écart signé}. {URL}/partner/events`
-  - Exemple : `Event Village : caisse de Fatou Diop fermée (Concert Test) avec un écart de -2 500 F CFA. https://app.eventvillage.sn/partner/events`
+  - Exemple : `Event Village : caisse de Fatou Diop fermée (Concert Test) avec un écart de -2 500 F CFA. https://ev.eventvillage.net/partner/events`
   - Mesure de l’exemple : 132 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 159 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 28 caractères ; valeurs saisies coupées à : nom ≤ 20, titre ≤ 25 (avec « ... »).
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - Email — sujet : `Écart de caisse — Event Village` ; exemple : `Écart de caisse — Event Village` ; bouton vers `{URL}/partner/events/{id}?tab=caisse`
@@ -1466,7 +1466,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Écart de caisse` ; texte : `La caisse de {nom} pour « {titre} » est fermée avec un écart de {écart signé}.` ; lien : `/partner/events/{id}?tab=caisse`
   - Exemple : `Écart de caisse` — `La caisse de Fatou Diop pour « Concert Test » est fermée avec un écart de -2 500 F CFA.`
 - SMS — modèle : `Event Village : caisse de {nom} fermée ({titre}) avec un écart de {écart signé}. {URL}/partner/events`
-  - Exemple : `Event Village : caisse de Fatou Diop fermée (Concert Test) avec un écart de -2 500 F CFA. https://app.eventvillage.sn/partner/events`
+  - Exemple : `Event Village : caisse de Fatou Diop fermée (Concert Test) avec un écart de -2 500 F CFA. https://ev.eventvillage.net/partner/events`
   - Mesure de l’exemple : 132 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 159 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 28 caractères ; valeurs saisies coupées à : nom ≤ 20, titre ≤ 25 (avec « ... »).
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - Email — sujet : `Écart de caisse — Event Village` ; exemple : `Écart de caisse — Event Village` ; bouton vers `{URL}/partner/events/{id}?tab=caisse`
@@ -1617,7 +1617,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Compte partenaire validé` ; texte : `Votre compte partenaire « {organisateur} » est validé. Vous pouvez créer et publier vos événements.` ; lien : `/partner/dashboard`
   - Exemple : `Compte partenaire validé` — `Votre compte partenaire « Fatou Diop Events » est validé. Vous pouvez créer et publier vos événements.`
 - SMS — modèle : `Event Village : votre compte partenaire {organisateur} est validé. Connectez-vous : {URL}/login`
-  - Exemple : `Event Village : votre compte partenaire Fatou Diop Events est validé. Connectez-vous : https://app.eventvillage.sn/login`
+  - Exemple : `Event Village : votre compte partenaire Fatou Diop Events est validé. Connectez-vous : https://ev.eventvillage.net/login`
   - Mesure de l’exemple : 120 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 133 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 54 caractères ; valeurs saisies coupées à : organisateur ≤ 30 (avec « ... »).
 - Email — sujet : `Compte partenaire validé — Event Village` ; exemple : `Compte partenaire validé — Event Village` ; bouton vers `{URL}/partner/dashboard`
 
@@ -1683,7 +1683,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Compte réactivé` ; texte : `Votre compte partenaire est réactivé. Vous pouvez de nouveau publier vos événements.` ; lien : `/partner/dashboard`
   - Exemple : `Compte réactivé` — `Votre compte partenaire est réactivé. Vous pouvez de nouveau publier vos événements.`
 - SMS — modèle : `Event Village : votre compte partenaire est réactivé. Connectez-vous : {URL}/login`
-  - Exemple : `Event Village : votre compte partenaire est réactivé. Connectez-vous : https://app.eventvillage.sn/login`
+  - Exemple : `Event Village : votre compte partenaire est réactivé. Connectez-vous : https://ev.eventvillage.net/login`
   - Mesure de l’exemple : 104 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 104 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 83 caractères.
 - Email — sujet : `Compte réactivé — Event Village` ; exemple : `Compte réactivé — Event Village` ; bouton vers `{URL}/partner/dashboard`
 
@@ -1857,7 +1857,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
   - Exemple : `Nouvelle affectation` — `Vous contrôlez l'entrée de « Concert Test » le sam. 14 nov. 2026 à 20:00, point d'entrée Porte Nord. Encaissement des espèces autorisé.`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - SMS — modèle : `Event Village : affectation à l'entrée de {titre}, {date}, point {point}. {URL}/login`
-  - Exemple : `Event Village : affectation à l'entrée de Concert Test, sam. 14 nov. à 20:00, point Porte Nord. https://app.eventvillage.sn/login`
+  - Exemple : `Event Village : affectation à l'entrée de Concert Test, sam. 14 nov. à 20:00, point Porte Nord. https://ev.eventvillage.net/login`
   - Mesure de l’exemple : 129 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 144 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 43 caractères ; valeurs saisies coupées à : titre ≤ 25, point ≤ 12 (avec « ... »).
 - Email — sujet : `Nouvelle affectation — Event Village` ; exemple : `Nouvelle affectation — Event Village` ; bouton vers `{URL}/controller/scanner`
 
@@ -1867,7 +1867,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
   - Exemple : `Nouvelle affectation` — `Vous contrôlez l'entrée de « Concert Test » le sam. 14 nov. 2026 à 20:00, point d'entrée Porte Nord. Encaissement des espèces autorisé.`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - SMS — modèle : `Event Village : affectation à l'entrée de {titre}, {date}, point {point}, et 1 autre. {URL}/login`
-  - Exemple : `Event Village : affectation à l'entrée de Concert Test, sam. 14 nov. à 20:00, point Porte Nord, et 1 autre. https://app.eventvillage.sn/login`
+  - Exemple : `Event Village : affectation à l'entrée de Concert Test, sam. 14 nov. à 20:00, point Porte Nord, et 1 autre. https://ev.eventvillage.net/login`
   - Mesure de l’exemple : 141 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 159 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 28 caractères ; valeurs saisies coupées à : titre ≤ 25, point ≤ 12 (avec « ... »).
 - Email — sujet : `Nouvelle affectation — Event Village` ; exemple : `Nouvelle affectation — Event Village` ; bouton vers `{URL}/controller/scanner`
 
@@ -1877,7 +1877,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
   - Exemple : `Nouvelle affectation` — `Vous contrôlez l'entrée de « Concert Test » le sam. 14 nov. 2026 à 20:00.`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - SMS — modèle : `Event Village : affectation à l'entrée de {titre}, {date}. {URL}/login`
-  - Exemple : `Event Village : affectation à l'entrée de Concert Test, sam. 14 nov. à 20:00. https://app.eventvillage.sn/login`
+  - Exemple : `Event Village : affectation à l'entrée de Concert Test, sam. 14 nov. à 20:00. https://ev.eventvillage.net/login`
   - Mesure de l’exemple : 111 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 125 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 62 caractères ; valeurs saisies coupées à : titre ≤ 25, point ≤ 12 (avec « ... »).
 - Email — sujet : `Nouvelle affectation — Event Village` ; exemple : `Nouvelle affectation — Event Village` ; bouton vers `{URL}/controller/scanner`
 
@@ -1937,7 +1937,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
   - Exemple : `Contrôle demain` — `Demain « Concert Test » à 20:00, point d'entrée Porte Nord, espèces autorisées.`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - SMS — modèle : `Event Village : demain {titre} à {heure}, point {point}, espèces autorisées. Connexion : {URL}/login`
-  - Exemple : `Event Village : demain Concert Test à 20:00, point Porte Nord, espèces autorisées. Connexion : https://app.eventvillage.sn/login`
+  - Exemple : `Event Village : demain Concert Test à 20:00, point Porte Nord, espèces autorisées. Connexion : https://ev.eventvillage.net/login`
   - Mesure de l’exemple : 128 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 156 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 31 caractères ; valeurs saisies coupées à : titre ≤ 30, point ≤ 20 (avec « ... »).
 - Email — sujet : `Contrôle demain — Event Village` ; exemple : `Contrôle demain — Event Village` ; bouton vers `{URL}/controller/scanner` ; pied « Ne plus recevoir ces emails : {URL}/profile/notifications?topic=REMINDERS »
 
@@ -1947,7 +1947,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
   - Exemple : `Contrôle demain` — `Demain « Concert Test » à 20:00, point d'entrée à préciser, espèces non autorisées.`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - SMS — modèle : `Event Village : demain {titre} à {heure}, point à préciser, espèces non autorisées. Connexion : {URL}/login`
-  - Exemple : `Event Village : demain Concert Test à 20:00, point à préciser, espèces non autorisées. Connexion : https://app.eventvillage.sn/login`
+  - Exemple : `Event Village : demain Concert Test à 20:00, point à préciser, espèces non autorisées. Connexion : https://ev.eventvillage.net/login`
   - Mesure de l’exemple : 132 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 150 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 37 caractères ; valeurs saisies coupées à : titre ≤ 30, point ≤ 20 (avec « ... »).
 - Email — sujet : `Contrôle demain — Event Village` ; exemple : `Contrôle demain — Event Village` ; bouton vers `{URL}/controller/scanner` ; pied « Ne plus recevoir ces emails : {URL}/profile/notifications?topic=REMINDERS »
 
@@ -2456,7 +2456,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Événement clos` ; texte : `« {titre} » est clos par l'équipe Event Village après sa suspension. Il n'est pas annulé : aucun remboursement automatique.` ; lien : `/tickets`
   - Exemple : `Événement clos` — `« Concert Test » est clos par l'équipe Event Village après sa suspension. Il n'est pas annulé : aucun remboursement automatique.`
 - SMS — modèle : `Event Village : {titre} est clos après sa suspension, sans annulation ni remboursement automatique. {URL}/tickets`
-  - Exemple : `Event Village : Concert Test est clos après sa suspension, sans annulation ni remboursement automatique. https://app.eventvillage.sn/tickets`
+  - Exemple : `Event Village : Concert Test est clos après sa suspension, sans annulation ni remboursement automatique. https://ev.eventvillage.net/tickets`
   - Mesure de l’exemple : 140 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 158 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 29 caractères ; valeurs saisies coupées à : titre ≤ 30 (avec « ... »).
 - Email — sujet : `Événement clos — Event Village` ; exemple : `Événement clos — Event Village` ; bouton vers `{URL}/tickets`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
@@ -2505,7 +2505,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
   - Exemple : `Caisse encore ouverte` — `« Concert Test » est terminé et 1 caisse reste ouverte. Fermez-la dans l'onglet Caisse du pilotage.`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - SMS — modèle : `Event Village : {titre} est terminé et 1 caisse reste ouverte. Fermez-la dans le pilotage : {URL}/partner/events`
-  - Exemple : `Event Village : Concert Test est terminé et 1 caisse reste ouverte. Fermez-la dans le pilotage : https://app.eventvillage.sn/partner/events`
+  - Exemple : `Event Village : Concert Test est terminé et 1 caisse reste ouverte. Fermez-la dans le pilotage : https://ev.eventvillage.net/partner/events`
   - Mesure de l’exemple : 139 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 152 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 35 caractères ; valeurs saisies coupées à : titre ≤ 25 (avec « ... »).
 - Email — sujet : `Caisse encore ouverte — Event Village` ; exemple : `Caisse encore ouverte — Event Village` ; bouton vers `{URL}/partner/events/{id}?tab=caisse`
 
@@ -2515,7 +2515,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
   - Exemple : `Caisse encore ouverte` — `« Concert Test » est terminé et 2 caisses restent ouvertes. Fermez-les dans l'onglet Caisse du pilotage.`
 - Push : même titre et même texte que la cloche, texte coupé à 160 caractères avec « … » (lib/notifications/catalog.ts:282-286 ; lib/notifications/dispatcher.ts:401).
 - SMS — modèle : `Event Village : {titre} est terminé et {n} caisses restent ouvertes. Fermez-les dans le pilotage : {URL}/partner/events`
-  - Exemple : `Event Village : Concert Test est terminé et 2 caisses restent ouvertes. Fermez-les dans le pilotage : https://app.eventvillage.sn/partner/events`
+  - Exemple : `Event Village : Concert Test est terminé et 2 caisses restent ouvertes. Fermez-les dans le pilotage : https://ev.eventvillage.net/partner/events`
   - Mesure de l’exemple : 144 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 158 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 29 caractères ; valeurs saisies coupées à : titre ≤ 25 (avec « ... »).
 - Email — sujet : `Caisse encore ouverte — Event Village` ; exemple : `Caisse encore ouverte — Event Village` ; bouton vers `{URL}/partner/events/{id}?tab=caisse`
 
@@ -2600,7 +2600,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 **Variante : un événement**
 
 - SMS — modèle : `Event Village : {organisateur} vous invite à scanner les billets de {titre}. Répondez sur {URL}/invitations`
-  - Exemple : `Event Village : Fatou Diop Events vous invite à scanner les billets de Concert Test. Répondez sur https://app.eventvillage.sn/invitations`
+  - Exemple : `Event Village : Fatou Diop Events vous invite à scanner les billets de Concert Test. Répondez sur https://ev.eventvillage.net/invitations`
   - Mesure de l’exemple : 137 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 143 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 44 caractères ; valeurs saisies coupées à : organisateur ≤ 18, titre ≤ 18 (avec « ... »).
 - Cloche — titre : `Invitation de {organisateur}` ; texte : `{organisateur} vous invite à contrôler l'entrée de « {titre} ». Répondez avant le {échéance}.` ; lien : `/invitations`
   - Exemple : `Invitation de Fatou Diop Events` — `Fatou Diop Events vous invite à contrôler l'entrée de « Concert Test ». Répondez avant le jeu. 12 nov. 2026 à 18:30.`
@@ -2610,7 +2610,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 **Variante : deux événements**
 
 - SMS — modèle : `Event Village : {organisateur} vous invite à scanner les billets de {titre}, et 1 autre. Répondez sur {URL}/invitations`
-  - Exemple : `Event Village : Fatou Diop Events vous invite à scanner les billets de Concert Test, et 1 autre. Répondez sur https://app.eventvillage.sn/invitations`
+  - Exemple : `Event Village : Fatou Diop Events vous invite à scanner les billets de Concert Test, et 1 autre. Répondez sur https://ev.eventvillage.net/invitations`
   - Mesure de l’exemple : 149 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 158 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 29 caractères ; valeurs saisies coupées à : organisateur ≤ 18, titre ≤ 18 (avec « ... »).
 - Cloche — titre : `Invitation de {organisateur}` ; texte : `{organisateur} vous invite à contrôler l'entrée de « {titre} » et 1 autre événement. Répondez avant le {échéance}.` ; lien : `/invitations`
   - Exemple : `Invitation de Fatou Diop Events` — `Fatou Diop Events vous invite à contrôler l'entrée de « Concert Test » et 1 autre événement. Répondez avant le jeu. 12 nov. 2026 à 18:30.`
@@ -2637,7 +2637,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Événement annulé par l'administration` ; texte : `« {titre} » du {date} est annulé par l'administration. Motif : {avis public}. Les remboursements en ligne sont lancés : suivez-les dans l'onglet Clôture.` ; lien : `/partner/events/{id}?tab=cloture`
   - Exemple : `Événement annulé par l'administration` — `« Concert Test » du sam. 14 nov. 2026 à 20:00 est annulé par l'administration. Motif : Intempéries annoncées sur Dakar. Les remboursements en ligne sont lancés : suivez-les dans l'onglet Clôture.`
 - SMS — modèle : `Event Village : {titre} annulé par l'administration. Motif : {avis public}. {URL}/partner/events`
-  - Exemple : `Event Village : Concert Test annulé par l'administration. Motif : Intempéries annoncées sur Dakar. https://app.eventvillage.sn/partner/events`
+  - Exemple : `Event Village : Concert Test annulé par l'administration. Motif : Intempéries annoncées sur Dakar. https://ev.eventvillage.net/partner/events`
   - Mesure de l’exemple : 141 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 157 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 30 caractères ; valeurs saisies coupées à : titre ≤ 25, avis public ≤ 35 (avec « ... »).
 - Email — sujet : `Événement annulé par l'administration — Event Village` ; exemple : `Événement annulé par l'administration — Event Village` ; bouton vers `{URL}/partner/events/{id}?tab=cloture`
 
@@ -2646,7 +2646,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Événement annulé par l'administration` ; texte : `« {titre} » du {date} est annulé par l'administration. Les remboursements en ligne sont lancés : suivez-les dans l'onglet Clôture.` ; lien : `/partner/events/{id}?tab=cloture`
   - Exemple : `Événement annulé par l'administration` — `« Concert Test » du sam. 14 nov. 2026 à 20:00 est annulé par l'administration. Les remboursements en ligne sont lancés : suivez-les dans l'onglet Clôture.`
 - SMS — modèle : `Event Village : {titre} annulé par l'administration. {URL}/partner/events`
-  - Exemple : `Event Village : Concert Test annulé par l'administration. https://app.eventvillage.sn/partner/events`
+  - Exemple : `Event Village : Concert Test annulé par l'administration. https://ev.eventvillage.net/partner/events`
   - Mesure de l’exemple : 100 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 113 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 74 caractères ; valeurs saisies coupées à : titre ≤ 25, avis public ≤ 35 (avec « ... »).
 - Email — sujet : `Événement annulé par l'administration — Event Village` ; exemple : `Événement annulé par l'administration — Event Village` ; bouton vers `{URL}/partner/events/{id}?tab=cloture`
 
@@ -2712,7 +2712,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Contrôle modifié` ; texte : `« {titre} » : nouvelle date : {nouvelle date}. Votre affectation est maintenue.` ; lien : `/controller/scanner`
   - Exemple : `Contrôle modifié` — `« Concert Test » : nouvelle date : sam. 21 nov. 2026 à 21:00. Votre affectation est maintenue.`
 - SMS — modèle : `Event Village : affectation à l'entrée de {titre} : nouvelle date {nouvelle date}. {URL}/login`
-  - Exemple : `Event Village : affectation à l'entrée de Concert Test : nouvelle date sam. 21 nov. à 21:00. https://app.eventvillage.sn/login`
+  - Exemple : `Event Village : affectation à l'entrée de Concert Test : nouvelle date sam. 21 nov. à 21:00. https://ev.eventvillage.net/login`
   - Mesure de l’exemple : 126 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 140 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 47 caractères.
 - Email — sujet : `Contrôle modifié — Event Village` ; exemple : `Contrôle modifié — Event Village` ; bouton vers `{URL}/controller/scanner`
 
@@ -2721,7 +2721,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Contrôle modifié` ; texte : `« {titre} » : nouveau lieu : {nouveau lieu}. Votre affectation est maintenue.` ; lien : `/controller/scanner`
   - Exemple : `Contrôle modifié` — `« Concert Test » : nouveau lieu : Place de l’Obélisque. Votre affectation est maintenue.`
 - SMS — modèle : `Event Village : affectation à l'entrée de {titre} : nouveau lieu {nouveau lieu}. {URL}/login`
-  - Exemple : `Event Village : affectation à l'entrée de Concert Test : nouveau lieu Place de l'Obélisque. https://app.eventvillage.sn/login`
+  - Exemple : `Event Village : affectation à l'entrée de Concert Test : nouveau lieu Place de l'Obélisque. https://ev.eventvillage.net/login`
   - Mesure de l’exemple : 125 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 142 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 45 caractères.
 - Email — sujet : `Contrôle modifié — Event Village` ; exemple : `Contrôle modifié — Event Village` ; bouton vers `{URL}/controller/scanner`
 
@@ -2730,7 +2730,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Contrôle modifié` ; texte : `« {titre} » : nouvelle date : {nouvelle date}, nouveau lieu : {nouveau lieu}. Votre affectation est maintenue.` ; lien : `/controller/scanner`
   - Exemple : `Contrôle modifié` — `« Concert Test » : nouvelle date : sam. 21 nov. 2026 à 21:00, nouveau lieu : Place de l’Obélisque. Votre affectation est maintenue.`
 - SMS — modèle : `Event Village : affectation à l'entrée de {titre} : {nouvelle date}, {nouveau lieu}. {URL}/login`
-  - Exemple : `Event Village : affectation à l'entrée de Concert Test : sam. 21 nov. à 21:00, Place de l'Obélisque. https://app.eventvillage.sn/login`
+  - Exemple : `Event Village : affectation à l'entrée de Concert Test : sam. 21 nov. à 21:00, Place de l'Obélisque. https://ev.eventvillage.net/login`
   - Mesure de l’exemple : 134 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 147 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 40 caractères.
 - Email — sujet : `Contrôle modifié — Event Village` ; exemple : `Contrôle modifié — Event Village` ; bouton vers `{URL}/controller/scanner`
 
@@ -2739,7 +2739,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Contrôle modifié` ; texte : `« {titre} » : nouvelle fin : {nouvelle fin}. Votre affectation est maintenue.` ; lien : `/controller/scanner`
   - Exemple : `Contrôle modifié` — `« Concert Test » : nouvelle fin : dim. 15 nov. 2026 à 02:00. Votre affectation est maintenue.`
 - SMS — modèle : `Event Village : affectation à l'entrée de {titre} : nouvelle fin le {nouvelle fin}. {URL}/login`
-  - Exemple : `Event Village : affectation à l'entrée de Concert Test : nouvelle fin le dim. 15 nov. à 02:00. https://app.eventvillage.sn/login`
+  - Exemple : `Event Village : affectation à l'entrée de Concert Test : nouvelle fin le dim. 15 nov. à 02:00. https://ev.eventvillage.net/login`
   - Mesure de l’exemple : 128 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 142 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 45 caractères.
 - Email — sujet : `Contrôle modifié — Event Village` ; exemple : `Contrôle modifié — Event Village` ; bouton vers `{URL}/controller/scanner`
 
@@ -2852,7 +2852,7 @@ Message automatique d'Event Village, merci de ne pas y répondre. Support : supp
 - Cloche — titre : `Compte réactivé` ; texte : `Votre compte est réactivé : vous pouvez de nouveau vous connecter.` ; lien : `/login`
   - Exemple : `Compte réactivé` — `Votre compte est réactivé : vous pouvez de nouveau vous connecter.`
 - SMS — modèle : `Event Village : votre compte est réactivé. Vous pouvez de nouveau vous connecter : {URL}/login`
-  - Exemple : `Event Village : votre compte est réactivé. Vous pouvez de nouveau vous connecter : https://app.eventvillage.sn/login`
+  - Exemple : `Event Village : votre compte est réactivé. Vous pouvez de nouveau vous connecter : https://ev.eventvillage.net/login`
   - Mesure de l’exemple : 116 caractères, GSM-7, 1 segment ; pire cas (textes saisis très longs, montants à 7 chiffres) : 116 caractères, GSM-7, 1 segment ; reste sur 1 segment tant que l’adresse de l’application fait au plus 71 caractères.
 - Email — sujet : `Compte réactivé — Event Village` ; exemple : `Compte réactivé — Event Village` ; bouton vers `{URL}/login`
 

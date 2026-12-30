@@ -37,7 +37,7 @@ describe('SMS des tables : 5 caractères de marge au pire cas', () => {
                             short_code: 'k7m2p9x', held_until: '00:15', origin, decision,
                             reason: `Fermeture exceptionnelle : ${'travaux importants dans la cuisine '.repeat(6)}`.slice(0, 227),
                         };
-                        const sms = catalog[type].sms!(d, { appUrl: 'https://app.eventvillage.sn' });
+                        const sms = catalog[type].sms!(d, { appUrl: 'https://ev.eventvillage.net' });
                         const m = smsSegments(sms);
                         const key = type === 'TABLE_RESERVATION_CANCELLED' ? `${type}/${origin}` : type;
                         worst[key] = Math.max(worst[key] ?? 0, m.length);

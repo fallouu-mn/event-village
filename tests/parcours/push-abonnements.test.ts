@@ -131,7 +131,7 @@ describe('6.2 GET /api/push/config (contrat F4)', () => {
                 assert.deepEqual(r.body, { enabled: false, publicKey: null }, `configuration ${JSON.stringify({ ...env, VAPID_PRIVATE_KEY: env.VAPID_PRIVATE_KEY ? '…' : undefined })}`);
             });
         }
-        await withEnv({ VAPID_PUBLIC_KEY: keys.publicKey, VAPID_PRIVATE_KEY: keys.privateKey, VAPID_SUBJECT: 'https://eventvillage.sn/contact' }, async () => {
+        await withEnv({ VAPID_PUBLIC_KEY: keys.publicKey, VAPID_PRIVATE_KEY: keys.privateKey, VAPID_SUBJECT: 'https://eventvillage.net/contact' }, async () => {
             const r = await getConfig(buyer.accessToken);
             assert.deepEqual(r.body, { enabled: true, publicKey: keys.publicKey }, 'sujet https: admis');
         });

@@ -18,6 +18,11 @@ import { DishFacts } from './DishFacts';
 import { reportHref } from '@/lib/legal/reports';
 import { IconSwap } from '@/components/ui/IconSwap';
 
+/** Texte du bouton : « Ajouter · 3 500 F CFA », une espace insécable de chaque côté du point. */
+export function addLabel(price: number): string {
+    return `Ajouter\u00a0·\u00a0${formatFcfa(price)}`;
+}
+
 /**
  * Lot 12b — fiche d'un plat (feuille du bas sur téléphone, fenêtre sur ordinateur) : photo, description, suppléments
  * (cases, prix ajouté tel que servi), quantité de 1 à 99, note pour la cuisine, bouton « Ajouter · <prix de la carte> ».
@@ -55,7 +60,7 @@ export function ProductSheet({ product, facts, onClose, onAdd }: {
             footer={blocked ? (
                 <Button variant="secondary" fullWidth onClick={onClose}>Fermer</Button>
             ) : (
-                <div className="flex w-full items-center gap-3">
+                <div className="flex w-full flex-wrap items-center gap-3">
                     <div className="flex items-center rounded-full border border-border bg-card" role="group" aria-label="Quantité">
                         <IconButton aria-label="Une portion de moins" variant="secondary" className="h-12 w-12" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={quantity <= 1}>
                             <Minus size={18} />
@@ -67,13 +72,11 @@ export function ProductSheet({ product, facts, onClose, onAdd }: {
                     </div>
                     <Button
                         variant="primary"
-                        className="flex-1"
+                        className="flex-auto"
                         onClick={() => onAdd(product, quantity, options, notes)}
                         aria-label={`Ajouter ${quantity} ${product.name} au panier`}
                     >
-                        <span>Ajouter</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="tabular-nums">{formatFcfa(product.price)}</span>
+                        <span className="whitespace-nowrap tabular-nums">{addLabel(product.price)}</span>
                     </Button>
                 </div>
             )}

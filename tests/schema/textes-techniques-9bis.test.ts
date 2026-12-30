@@ -10,7 +10,7 @@
  *    billet dans l’application » ; R107 : refus 403 du scan « Vous ne contrôlez plus cet événement », traité par le scanner ;
  *  - R21 : /admin/pricing sans `handleSaveSection(`, sans Wave, sans « (§11 » ;
  *  - R67 : /admin/referral sans « 24 Mois » ni « N1 7% » codés en dur ;
- *  - R70 : aucune adresse `@event-village.sn` ni `support@eventvillage.sn` écrite hors lib/support.ts (et .env.example,
+ *  - R70 : aucune adresse `@event-village.sn` ni `support@eventvillage.net` écrite hors lib/support.ts (et .env.example,
  *    hors du champ) ; lib/support.ts lit SUPPORT_EMAIL ;
  *  - R88 : le résultat de verifyOtp est lu, et son échec mène à setErrorMessage sans navigation (connexion et récupération) ;
  *  - R92 : « Supprimer le brouillon » dépend de `can_delete`, plus de `status === 'BROUILLON'` ;
@@ -258,14 +258,14 @@ describe('R21 et R67 — pages admin sans effet ni valeur codée en dur', () => 
 // ── R70 : adresse de support ───────────────────────────────────────────────
 
 describe('R70 — une seule adresse de support, lue depuis SUPPORT_EMAIL', () => {
-    test('aucune adresse @event-village.sn ni support@eventvillage.sn écrite hors lib/support.ts', () => {
-        const found = hits(/@event-village\.sn|support@eventvillage\.sn/, ['lib/support.ts']);
+    test('aucune adresse @event-village.sn ni support@eventvillage.net écrite hors lib/support.ts', () => {
+        const found = hits(/@event-village\.sn|support@eventvillage\.(?:sn|net)/, ['lib/support.ts']);
         assert.deepEqual(found, [], `adresses écrites en dur (6 aujourd’hui) :\n${found.join('\n')}`);
     });
 
-    test('lib/support.ts : adresse par défaut support@eventvillage.sn, surchargée par SUPPORT_EMAIL', () => {
+    test('lib/support.ts : adresse par défaut support@eventvillage.net, surchargée par SUPPORT_EMAIL', () => {
         const src = read('lib/support.ts');
-        assert.match(src, /support@eventvillage\.sn/, 'adresse par défaut');
+        assert.match(src, /support@eventvillage\.net/, 'adresse par défaut');
         assert.match(src, /SUPPORT_EMAIL/, 'variable SUPPORT_EMAIL lue (lib/env.ts:114, déclarée et lue nulle part aujourd’hui)');
         assert.doesNotMatch(src, /NEXT_PUBLIC_SUPPORT/, 'jamais NEXT_PUBLIC_ (figée au build, L26)');
     });

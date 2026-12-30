@@ -7,9 +7,9 @@
  * seul avertissement est émis pour tout le processus. Le push web est facultatif de la même façon
  * (lib/push/config.ts, pushChannelAvailable : SKIPPED PUSH_NOT_CONFIGURED).
  *
- * Une adresse factice (« <chiffres>@eventvillage.sn », créée pour un compte inscrit par téléphone) n'est
- * jamais destinataire (SKIPPED NO_REAL_EMAIL). Lot 9 bis (B100) : la règle couvre tout le domaine eventvillage.sn et
- * ses sous-domaines (dont « <uuid>@deleted.eventvillage.sn » d'un compte anonymisé) ; la base décide, ce contrôle
+ * Une adresse factice (« <chiffres>@<ancien domaine technique> », créée pour un compte inscrit par téléphone) n'est
+ * jamais destinataire (SKIPPED NO_REAL_EMAIL). Lot 9 bis (B100) : la règle couvre tout l'ancien domaine technique et
+ * ses sous-domaines (dont l’adresse « deleted. » d'un compte anonymisé) ; la base décide, ce contrôle
  * est une défense en profondeur.
  */
 
@@ -33,7 +33,7 @@ export function emailChannelAvailable(): boolean {
 }
 
 /**
- * Lot 9 bis (B100) : adresse technique, jamais destinataire ni saisissable (domaine eventvillage.sn et sous-domaines).
+ * Lot 9 bis (B100) : adresse technique, jamais destinataire ni saisissable (LEGACY_TECHNICAL_DOMAIN, lib/auth/technical-email.ts, et sous-domaines).
  * Lot 9 quater (A4 : AUD-19) : aussi tout domaine réservé `.invalid` (adresse technique des comptes à numéro,
  * « u…@comptes.eventvillage.invalid », et comptes de démonstration) ; même règle que is_technical_email en base.
  */

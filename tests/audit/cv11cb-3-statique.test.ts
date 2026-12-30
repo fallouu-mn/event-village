@@ -72,7 +72,7 @@ describe('T4 — SMS des avis des tables', () => {
     const cat = NOTIFICATION_CATALOG as unknown as Record<string, { sample: Record<string, unknown>; sms: (d: unknown, c: unknown) => string }>;
     const worst = (type: string) => cat[type].sms({
         ...cat[type].sample, title: 'Nuit blanche « Prestige » à la Corniche des Almadies 2026 édition spéciale', table_number: 999, seats: 99, seats_left: 98,
-    }, { appUrl: 'https://app.eventvillage.sn' });
+    }, { appUrl: 'https://ev.eventvillage.net' });
 
     test('EVENT_TABLE_SEATS_REMINDER : le SMS ouvre l’onglet « Tables » quand le lien tient dans 155 caractères au pire cas', () => {
         const sms = worst('EVENT_TABLE_SEATS_REMINDER');

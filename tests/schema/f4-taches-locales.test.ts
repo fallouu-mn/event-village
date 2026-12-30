@@ -66,7 +66,7 @@ describe('assertLocalTarget : localhost seulement', () => {
     }
     for (const bad of [
         'https://localhost:3000', 'http://localhost.evil.com', 'http://localhost@evil.com', 'http://user:pw@localhost:3000',
-        'http://exemple.trycloudflare.com', 'https://app.eventvillage.sn', 'http://10.0.0.5:3000', 'pas une adresse',
+        'http://exemple.trycloudflare.com', 'https://ev.eventvillage.net', 'http://10.0.0.5:3000', 'pas une adresse',
     ]) {
         test(`refusé : ${bad}`, async () => {
             const c = await core();

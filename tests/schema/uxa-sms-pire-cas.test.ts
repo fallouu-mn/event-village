@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { NOTIFICATION_CATALOG, renderSyncSms } from '../../lib/notifications/catalog';
 import { smsSegments } from '../../lib/notifications/sms-format';
 
-const CTX = { appUrl: 'https://app.eventvillage.sn' }; // 27 caractères (contrat G3)
+const CTX = { appUrl: 'https://ev.eventvillage.net' }; // 27 caractères (contrat G3)
 const LONG = 'Grande soirée « Ndëkk » – l’été à Saly : édition spéciale où ça va être très, très grand… vraiment très long';
 const LONGEST = '2026-09-30T20:00:00.000Z'; // « mer. 30 sept. à 20:00 », la plus longue forme SMS
 const MAX_AMOUNT = 9_999_999;

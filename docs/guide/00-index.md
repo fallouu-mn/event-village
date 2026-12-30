@@ -64,7 +64,7 @@ de 1 à 15 et les trois scénarios 13.1 à 13.3.
   distante n'a été lue : les valeurs actuelles des réglages sur event-village-dev, la configuration du projet
   d'authentification hébergé et l'adresse réelle de l'application en production sont NON VÉRIFIÉES partout.
 - **Adresse de l'application dans les exemples de SMS.** `10-notifications.md`, qui fait référence pour les textes et
-  les longueurs, utilise l'adresse fictive `https://app.eventvillage.sn` (27 caractères, celle que le catalogue retient
+  les longueurs, utilise l'adresse fictive `https://ev.eventvillage.net` (27 caractères, celle que le catalogue retient
   pour garantir un SMS d'un segment) et donne pour chaque SMS l'exemple **et le pire cas**. Les exemples de 02, 03,
   04, 06, 07 et 09 utilisent `https://app.exemple.sn` (22 caractères) : leurs longueurs sont donc de 5 caractères plus
   courtes que celles de 10 pour le même texte. En cas de doute, la longueur de 10 fait foi.
@@ -132,7 +132,7 @@ puis « Enregistrer la catégorie ».
 - **Texte** : « Event Village : Bonjour {prénom}, code d'activation {code} (24 h) pour scanner les billets : {URL}/controller/setup?phone={numéro} »,
   sans prénom « Event Village : code d'activation {code} (24 h) pour scanner les billets : {URL}/controller/setup?phone={numéro} »
   (`lib/notifications/catalog.ts:1796-1816`).
-- **Longueur** (GSM-7, mesurée avec `smsSegments` et l'adresse `https://app.eventvillage.sn` de 27 caractères) :
+- **Longueur** (GSM-7, mesurée avec `smsSegments` et l'adresse `https://ev.eventvillage.net` de 27 caractères) :
   **141 caractères sans prénom, 156 avec « Fatou », 160 au plus** (prénom coupé à 9 signes, « Mouham... ») : **1 segment**.
   Une adresse de production plus longue fait passer le cas le plus long à 2 segments (adresse de production NON
   VÉRIFIÉE, constat G-70).
@@ -152,7 +152,7 @@ puis « Enregistrer la catégorie ».
   « Event Village : {organisateur} vous invite à scanner les billets de {titre}. Répondez sur {URL}/invitations » ;
   avec plusieurs événements « …de {titre}, et 1 autre. Répondez… » ou « …, et {n} autres. Répondez… »
   (`lib/notifications/catalog.ts:571-574`, `:1465-1489`).
-  Exemple : « Event Village : Fatou Diop Events vous invite à scanner les billets de Concert Test. Répondez sur https://app.eventvillage.sn/invitations »
+  Exemple : « Event Village : Fatou Diop Events vous invite à scanner les billets de Concert Test. Répondez sur https://ev.eventvillage.net/invitations »
   (137 caractères, GSM-7, 1 segment).
 - **Oui, il nomme l'organisateur** : le nom commercial de la partenaire, sinon sa raison sociale, coupé à 18 signes ;
   {titre} = premier événement, coupé à 18 signes (`M/20261109000008_lot9bis_cycle.sql:2014-2015`, `:2047-2061`).

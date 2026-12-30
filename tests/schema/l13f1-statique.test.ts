@@ -27,11 +27,11 @@ import { smsSegments } from '../../lib/notifications/sms-format';
 
 const ROOT = process.cwd();
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n');
-const APP = 'https://app.eventvillage.sn';
+const APP = 'https://ev.eventvillage.net';
 const LONG_APP = 'https://evenements.eventvillage-senegal.com';
 const RULES: ModerationRules = {
     bannedWords: ['arnaque', 'escroc', 'connard', 'merde'],
-    allowedDomains: ['eventvillage.sn'],
+    allowedDomains: ['eventvillage.net'],
     appUrl: APP,
 };
 const PARTNER_RULES: ModerationRules = { ...RULES, partner: { phones: ['+221771234567'], emails: ['contact@chez-awa.sn'] } };
@@ -62,10 +62,10 @@ describe('S1 — modération des campagnes', () => {
     });
 
     test('liens : domaine autorisé et application seulement (adresse, www., domaine nu)', () => {
-        for (const text of ['Billets sur https://eventvillage.sn/e/123', 'Voir www.eventvillage.sn', `Lien ${APP}/events/1`, 'Rendez-vous sur app.eventvillage.sn']) {
+        for (const text of ['Billets sur https://eventvillage.net/e/123', 'Voir www.eventvillage.net', `Lien ${APP}/events/1`, 'Rendez-vous sur ev.eventvillage.net']) {
             assert.deepEqual(moderate(text, RULES), { ok: true }, text);
         }
-        for (const text of ['Gagnez sur https://bit.ly/x', 'Voir www.autre-site.com', 'promo sur gagner.click', 'http://eventvillage.sn.pirate.io/x', 'https://evil.com/?u=eventvillage.sn']) {
+        for (const text of ['Gagnez sur https://bit.ly/x', 'Voir www.autre-site.com', 'promo sur gagner.click', 'http://eventvillage.net.pirate.io/x', 'https://evil.com/?u=eventvillage.net']) {
             const r = moderate(text, RULES);
             assert.equal(r.ok, false, `« ${text} » accepté`);
             if (!r.ok) assert.equal(r.code, 'FORBIDDEN_LINK', text);
@@ -78,7 +78,7 @@ describe('S1 — modération des campagnes', () => {
         // Run 1060 : les chiffres d'une adresse e-mail ou d'un lien admis ne sont pas lus comme un numéro
         const digitRules: ModerationRules = { ...RULES, partner: { phones: ['+221771234567'], emails: ['awa-20261208-12345678@chez-awa.sn'] } };
         assert.deepEqual(moderate('Écrivez à awa-20261208-12345678@chez-awa.sn ou au +221 77 123 45 67', digitRules), { ok: true });
-        assert.deepEqual(moderate('Billets sur https://eventvillage.sn/e/2026120812345678', PARTNER_RULES), { ok: true });
+        assert.deepEqual(moderate('Billets sur https://eventvillage.net/e/2026120812345678', PARTNER_RULES), { ok: true });
         assert.equal(moderate('Écrivez à awa-20261208-12345678@chez-awa.sn ou au 78 000 11 22', digitRules).ok, false, 'un autre numéro reste refusé');
         for (const text of ['Appelez Awa au 78 000 11 22', 'Écrivez à moussa.diop@gmail.com', 'moussa (at) gmail.com', '+221 76 555 44 33']) {
             const r = moderate(text, PARTNER_RULES);
