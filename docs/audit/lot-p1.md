@@ -122,5 +122,8 @@ Runs en cours.
 4. **45 s** : la limite suppose que la base répond. Une requête qui reste bloquée n'est pas interrompue par la tâche ; l'hébergeur coupe
    à 60 s (`maxDuration`).
 5. **Conflit d'issue** (§ 1, point 4) : au journal seulement, sans avis.
-6. **Un achat valide dont la confirmation plante à chaque fois** relève de D1, pas de D3 : l'avis part après 3 échecs, et l'écran du
+6. **Test intermittent d'un autre lot**, laissé tel quel : `e2e/lot12b.responsive.spec.ts:367` vérifie que le code à 4 chiffres n'est
+   pas dans l'adresse, qui contient aussi l'identifiant de la commande. Il échoue quand le hasard y met les mêmes chiffres (run 1290 :
+   code 4650, commande `c974650e-…`).
+7. **Un achat valide dont la confirmation plante à chaque fois** relève de D1, pas de D3 : l'avis part après 3 échecs, et l'écran du
    client reste « en attente ».
