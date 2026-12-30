@@ -21,7 +21,7 @@ import { fakePay, service, setFakeMode } from './paiement-helpers';
 import { newAdminWith } from './terrain-helpers';
 import { ageCashout, auditsOf, cronOk, rowOf, sendsTo, ticketRefund, withdrawal, withRpcFailure, type Refund, type Row } from './lp1-aides';
 import {
-    alertsOf, aroundGateway, clearAlert, listedFor, markPaid, newReference, noticesTo, post, resend, secondTransaction, sendPending, THREE_CHANNELS, uncertainWithId, withMode, withPassword,
+    alertsOf, aroundGateway, clearAlert, listedFor, markPaid, newReference, noticesTo, paidElsewhere, post, resend, secondTransaction, sendPending, THREE_CHANNELS, uncertainWithId, withMode, withPassword,
 } from './lp1bis-aides';
 
 const FULL_BALANCE = 10_000_000;
@@ -88,7 +88,7 @@ describe('1. R-4 — seconde transaction sur un versement pas encore parti', () 
         assert.equal(notice.template_data.blocked, true, 'l’avis dit que le versement est bloqué');
 
         const line = await listedFor(admin, r.cashoutId);
-        assert.deepEqual([line?.state, line?.can_resend, line?.can_mark_paid, line?.can_mark_not_sent], ['BLOQUE', 'NOW', true, false], JSON.stringify(line));
+        assert.deepEqual([line?.state, line?.can_resend, line?.can_mark_paid, line?.can_mark_not_sent], ['BLOQUE', 'AFTER_CHECK', true, false], JSON.stringify(line));
         assert.match(String(line?.block_label), /seconde transaction/);
         assert.match(String(line?.resend_warning), /peut-être déjà parti/);
         const refused = await clearAlert(admin, r.cashoutId);
@@ -179,7 +179,14 @@ describe('2. M-4 et R-3 — issue contraire, ou aucune réponse', () => {
         assert.equal((await listedFor(admin, r.cashoutId))?.state_label, 'Envoi resté sans réponse');
         await cronOk();
         assert.deepEqual(await noticesTo(admin, CONFLICT, r.cashoutId), THREE_CHANNELS);
-        assert.equal((await clearAlert(admin, r.cashoutId)).status, 200);
+        // I-1 : marqué versé sans preuve : la ligne reste tant que SamirPay ne dit pas « réussi » pour une transaction de ce versement
+        assert.equal((await listedFor(admin, r.cashoutId))?.transaction_field, 'REQUIRED');
+        const blind = await clearAlert(admin, r.cashoutId);
+        assert.deepEqual([blind.status, blind.body.code], [400, 'TRANSACTION_REQUIRED']);
+        assert.ok(await listedFor(admin, r.cashoutId), 'la ligne reste');
+        const t = await paidElsewhere(r.buyer.phone9, r.amount);
+        assert.deepEqual((await clearAlert(admin, r.cashoutId, undefined, t)).body, { ok: true });
+        assert.equal(await listedFor(admin, r.cashoutId), undefined);
     });
 
     test('alerte d’un retrait : super-administrateur seul, mot de passe récent', async () => {
@@ -281,13 +288,22 @@ describe('4. M-3 — INCERTAIN avec identifiant, relu par la tâche', () => {
         assert.equal(sendsTo(r.buyer.phone9), 1);
     });
 
-    test('échoué : retrait refusé, montant rendu une fois', async () => {
+    test('échoué : rien n’est rendu ni refusé, la ligne dit « SamirPay dit échoué » et attend une décision', async () => {
         const w = await withdrawal('bis-incertain');
         fakePay().setTransactionStatus(await uncertainWithId(w.cashoutId), 'FAILED');
+        const since = (await rowOf('cashouts', w.cashoutId)).updated_at;
         await cronOk();
         await cronOk();
-        assert.deepEqual([(await rowOf('cashouts', w.cashoutId)).status, (await rowOf('withdrawals', w.withdrawalId)).status], ['ECHOUE', 'REJECTED']);
-        assert.deepEqual((await ledgerOf(w.partner.userId, 'ORGANISATEUR')).filter((l) => l.source_key === `RETRAIT-ANN-${w.withdrawalId}`).map((l) => Number(l.amount)), [w.gross]);
+        const row = await rowOf('cashouts', w.cashoutId);
+        assert.deepEqual([row.status, row.provider_status, row.updated_at], ['INCERTAIN', 'FAILED', since]);
+        assert.equal((await rowOf('withdrawals', w.withdrawalId)).status, 'PROCESSING');
+        assert.deepEqual((await ledgerOf(w.partner.userId, 'ORGANISATEUR')).filter((l) => l.source_key === `RETRAIT-ANN-${w.withdrawalId}`), []);
+        assert.equal((await auditsOf('CASHOUT_TO_DECIDE', w.cashoutId)).length, 1, 'journalisé une fois');
+        const line = await listedFor(superAdmin, w.cashoutId);
+        assert.deepEqual([line?.state, line?.block_label, line?.can_resend], ['INCERTAIN', 'SamirPay dit « échoué »', 'AFTER_CHECK'], JSON.stringify(line));
+        fakePay().setTransactionStatus(String(row.samirpay_transaction_id), 'SUCCESS');
+        await cronOk();
+        assert.equal((await rowOf('withdrawals', w.withdrawalId)).status, 'PAID');
     });
 
     test('sans identifiant : jamais relu, toujours INCERTAIN', async () => {

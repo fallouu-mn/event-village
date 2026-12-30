@@ -107,6 +107,7 @@ export const ECRITURES_PERMISES: readonly EcriturePermise[] = [
     { route: 'admin/users/[id]/phone/start POST', permis: 'SUPERADMIN', raison: 'comptes : numéro d’un administrateur, identité revérifiée, journalisé' },
     { route: 'admin/users/[id]/role POST', permis: 'SUPERADMIN', raison: 'comptes : rôles d’administration, identité revérifiée et motif' },
     { route: 'admin/cashouts/[id]/not-sent POST', permis: 'SUPERADMIN', raison: 'versement constaté non parti, mot de passe et motif ; un partenaire en est prévenu (Q2, C3)' },
+    { route: 'admin/cashouts/[id]/repay POST', permis: 'SUPERADMIN', raison: 'remettre à payer un versement marqué versé à tort, mot de passe et référence du support (lot P1-bis, I-1)' },
     { route: 'admin/payments/[id]/review POST', permis: 'SUPERADMIN', raison: 'paiement reçu à vérifier : livrer l’achat ou rembourser, mot de passe et note (lot P1-bis, point 10)' },
     // ── PROPRE_COMPTE ──
     { route: 'account/activite POST', permis: 'PROPRE_COMPTE', raison: 'compte propre de l’appelant : profil, numéro, préférences et appareils' },

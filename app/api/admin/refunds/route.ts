@@ -52,6 +52,7 @@ interface CashoutLine {
     phone_number: string | null;
     first_name: string | null;
     last_name: string | null;
+    provider_status: string | null;
     not_sent_at: string | null;
     not_sent_reference: string | null;
 }
@@ -75,14 +76,32 @@ const NOT_SENT_STATE_LABEL = 'Non versé (constaté avec le support SamirPay)';
 /** Lot « Droits admin — A » (Q2) : un administrateur voit le retrait bloqué, il n'en décide pas. */
 const WITHDRAWAL_ADVICE = 'Retrait d’un partenaire : seul un super-administrateur peut en décider.';
 const UNKNOWN_BLOCK_LABEL = 'blocage à vérifier';
+/** Lot P1-bis (I-1) : versement marqué versé, contredit ou jamais prouvé : le bénéficiaire n'a peut-être rien reçu. */
+const PAID_ADVICE = '« Marquer vérifié » relit SamirPay et n’accepte que « réussi ». Sinon, un super-administrateur le remet à payer.';
+
 /** Lot P1-bis (M-2) : ce que l'avis demande de vérifier. `clearable` : une personne le dit vérifié ; sinon la tâche s'en charge. */
-function checkOf(check: CheckLine, blocked: boolean): { label: string; advice: string; clearable: boolean } {
+function checkOf(check: CheckLine, row: CashoutLine): { label: string; advice: string; clearable: boolean } {
+    const blocked = row.blocked_reason === SECOND_TRANSACTION_BLOCK;
     switch (check.reason) {
         case 'SECOND_TRANSACTION':
+            // I-2 : tant que l'envoi suivant n'a pas son issue, l'alerte retient l'argent : elle ne se ferme pas à la main
+            if (!blocked && (check.status === 'ENVOYE' || check.status === 'INCERTAIN' || (check.status === 'A_ENVOYER' && row.send_started_at !== null))) {
+                return { label: 'Seconde transaction reçue', clearable: false, advice: 'SamirPay a annoncé une seconde transaction pendant qu’un autre envoi est en cours : l’argent est peut-être parti deux fois. Attendez l’issue de cet envoi : rien ne sera rendu ni renvoyé sans votre décision.' };
+            }
             return blocked
-                ? { label: 'Seconde transaction reçue', clearable: false, advice: 'SamirPay a annoncé une seconde transaction pour ce versement : il ne partira pas tout seul. Comparez l’identifiant et la référence de cette transaction avec ceux du versement. Si l’argent est déjà arrivé, marquez-le versé ; sinon, renvoyez-le.' }
+                ? { label: 'Seconde transaction reçue', clearable: false, advice: 'SamirPay a annoncé une seconde transaction pour ce versement : il ne partira pas tout seul. Comparez l’identifiant et la référence de cette transaction avec ceux du versement. « Renvoyer » relit SamirPay d’abord : si l’argent est arrivé, le versement est confirmé sans repartir.' }
                 : { label: 'Seconde transaction reçue', clearable: true, advice: 'SamirPay a annoncé une seconde transaction : l’argent est peut-être parti deux fois. Comparez l’identifiant et la référence de cette transaction (journal d’audit) avec ceux du versement, puis marquez la ligne vérifiée.' };
         case 'OUTCOME_CONFLICT':
+            if (check.status === 'CONFIRME') {
+                return check.cause === 'NO_ANSWER'
+                    ? { label: 'Envoi resté sans réponse', clearable: true, advice: `Ce versement a été marqué versé pendant un envoi auquel SamirPay n’a pas répondu. Cherchez-le dans le tableau de bord SamirPay. ${PAID_ADVICE}` }
+                    : { label: 'Issue contraire chez SamirPay', clearable: true, advice: `Ce versement est marqué versé, mais SamirPay dit qu’il a échoué : le bénéficiaire n’a peut-être rien reçu. ${PAID_ADVICE}` };
+            }
+            if (check.cause === 'CONTRARY' && check.status === 'ECHOUE') {
+                return check.kind === 'WITHDRAWAL'
+                    ? { label: 'Issue contraire chez SamirPay', clearable: true, advice: 'SamirPay dit que ce retrait a été versé, alors que son montant a déjà été rendu au solde : le partenaire l’a peut-être deux fois. Régularisez avec lui, puis marquez la ligne vérifiée.' }
+                    : { label: 'Issue contraire chez SamirPay', clearable: true, advice: 'SamirPay dit maintenant que ce versement a réussi. « Renvoyer » relit SamirPay d’abord : s’il est bien réussi, il est confirmé sans repartir.' };
+            }
             return check.cause === 'NO_ANSWER'
                 ? { label: 'Envoi resté sans réponse', clearable: true, advice: 'Ce versement a été décidé à la main pendant qu’un envoi était en cours, et SamirPay n’a pas répondu à cet envoi : l’argent est peut-être parti. Cherchez-le dans le tableau de bord SamirPay, puis marquez la ligne vérifiée.' }
                 : { label: 'Issue contraire chez SamirPay', clearable: true, advice: 'SamirPay dit le contraire de ce qui est écrit ici. Rien n’a été changé : vérifiez le versement dans le tableau de bord SamirPay, puis marquez la ligne vérifiée.' };
@@ -95,6 +114,14 @@ function checkOf(check: CheckLine, blocked: boolean): { label: string; advice: s
 
 /** Alerte ouverte sur un versement qu'on peut encore renvoyer : dite dans la boîte de « Renvoyer ». */
 const RESEND_WARNING = 'Attention : l’argent de ce versement est peut-être déjà parti une fois. Ne le renvoyez qu’après l’avoir vérifié dans le tableau de bord SamirPay.';
+
+/** Lot P1-bis (B-1) : versement incertain pour lequel SamirPay a répondu « échoué », « annulé » ou un refus : une personne décide. */
+const FAILED_AT_PROVIDER = new Set(['FAILED', 'CANCELLED', 'REJECTED', 'UNAUTHORIZED']);
+const UNCERTAIN_FAILED_LABEL = 'SamirPay dit « échoué »';
+
+function uncertainButFailed(line: ResumeLine, row: CashoutLine): boolean {
+    return line.state === 'INCERTAIN' && row.provider_status !== null && FAILED_AT_PROVIDER.has(row.provider_status);
+}
 
 /** Motifs sans destination : rien ne peut repartir, seul « Marquer versé » reste (B3). */
 const NO_DESTINATION = new Set(['OPERATOR_UNKNOWN', 'PHONE_UNKNOWN']);
@@ -185,16 +212,18 @@ function constatedNotSent(line: ResumeLine, row: CashoutLine): boolean {
 /**
  * B3 : « Renvoyer » seulement si rien n'est parti. NOW : remboursement refusé (400, aucun débit conservé), blocage
  * levable (solde, limites du compte, nom complété), à envoyer jamais réservé ; AFTER_CHECK : incertain ou envoyé avec
- * identifiant SamirPay, renvoyé seulement si le statut SamirPay dit FAILED ou CANCELLED ; false sinon (B2).
+ * identifiant SamirPay, renvoyé seulement si le statut SamirPay dit FAILED ou CANCELLED ; false sinon (B2). Lot P1-bis (B-1) :
+ * AFTER_CHECK aussi pour les autres dès qu'une transaction est connue (`known`) : elle est relue avant tout renvoi.
  */
-function canResend(line: ResumeLine, row: CashoutLine): 'NOW' | 'AFTER_CHECK' | false {
+function canResend(line: ResumeLine, row: CashoutLine, known: boolean): 'NOW' | 'AFTER_CHECK' | false {
+    const free = known ? 'AFTER_CHECK' : 'NOW';
     switch (line.state) {
         case 'ECHOUE':
-            return 'NOW';
+            return free;
         case 'BLOQUE':
-            return row.blocked_reason && !NO_DESTINATION.has(row.blocked_reason) && cashoutBlockLabel(row.blocked_reason) !== null && row.blocked_reason !== 'SIMULATED' ? 'NOW' : false;
+            return row.blocked_reason && !NO_DESTINATION.has(row.blocked_reason) && cashoutBlockLabel(row.blocked_reason) !== null && row.blocked_reason !== 'SIMULATED' ? free : false;
         case 'EN_ATTENTE':
-            return row.send_started_at ? false : 'NOW';
+            return row.send_started_at ? false : free;
         case 'INCERTAIN':
         case 'ENVOYE_NON_CONFIRME':
             return line.has_provider_id ? 'AFTER_CHECK' : false;
@@ -216,6 +245,11 @@ function advice(line: ResumeLine, row: CashoutLine): string {
             return 'Rien n’est parti : il repart seul dès que le solde SamirPay est lisible, ou renvoyez-le.';
         case 'INCERTAIN':
         case 'ENVOYE_NON_CONFIRME':
+            if (uncertainButFailed(line, row)) {
+                return line.has_provider_id
+                    ? 'SamirPay dit que ce versement a échoué, mais cette réponse peut encore changer : rien n’a été rendu ni renvoyé. « Renvoyer » relit SamirPay juste avant et ne paie qu’une fois.'
+                    : 'SamirPay a refusé cet envoi après l’avoir laissé sans réponse : rien n’a été rendu ni renvoyé. Un super-administrateur peut le constater non versé avec le support SamirPay.';
+            }
             return line.has_provider_id
                 ? 'Le statut SamirPay est relu avant tout renvoi : renvoyé seulement s’il a échoué.'
                 : 'Vérifiez auprès du support SamirPay. Si le versement est parti, marquez-le versé avec sa référence.';
@@ -272,7 +306,9 @@ async function paymentsToCheck(superadmin: boolean) {
  * Lot P1-bis (M-2) : chaque avis mène à une ligne. S'y ajoutent les versements de public.cashouts_to_check() (seconde
  * transaction, issue contraire, refus ou effets à enregistrer), une seule ligne par versement. Champs présents seulement quand
  * ils servent : `can_clear_alert` (« Marquer vérifié », POST …/clear-alert), `resend_warning` (« Renvoyer » un versement
- * peut-être déjà parti), `can_close_review` (paiement à vérifier, SUPERADMIN).
+ * peut-être déjà parti), `can_close_review` (paiement à vérifier, SUPERADMIN), `can_repay` (« Remettre à payer » un versement marqué
+ * versé à tort, POST …/repay, SUPERADMIN), `transaction_field` (« Marquer vérifié » accepte l'identifiant de la transaction qui a
+ * payé : OPTIONAL, ou REQUIRED si la base n'en connaît aucune).
  */
 export async function GET(request: NextRequest) {
     const auth = await verifyAdminAuth(request, { requiredPermission: 'refunds.manage' });
@@ -303,7 +339,7 @@ export async function GET(request: NextRequest) {
 
         const ids = [...lines, ...checkOnly].map((l) => l.id);
         const rows = ids.length === 0 ? [] : rowsOf<CashoutLine>('cashouts', await supabase.from('cashouts')
-            .select('id, kind, amount, blocked_reason, send_started_at, ticket_id, payment_id, phone_number, first_name, last_name, not_sent_at, not_sent_reference')
+            .select('id, kind, amount, blocked_reason, send_started_at, ticket_id, payment_id, phone_number, first_name, last_name, provider_status, not_sent_at, not_sent_reference')
             .in('id', ids));
         const byId = new Map(rows.map((r) => [r.id, r]));
         const titles = await eventTitles(rows);
@@ -312,6 +348,9 @@ export async function GET(request: NextRequest) {
         // Lot P1-bis (R-1) : une transaction gardée dans les alertes du versement vaut identifiant connu
         const knownTransaction = new Set(ids.length === 0 ? [] : rowsOf<{ cashout_id: string }>('transactions des alertes',
             await supabase.from('cashout_alerts').select('cashout_id').in('cashout_id', ids).not('transaction_id', 'is', null)).map((a) => a.cashout_id));
+        // Lot P1-bis (B-1) : versements dont une transaction, même d'un envoi remplacé, sera relue avant toute décision
+        const readable = new Set(ids.length === 0 ? [] : rowsOf<{ cashout_id: string }>('transactions connues',
+            await supabase.rpc('cashouts_known_transactions', { p_ids: ids }).select('cashout_id').limit(1000)).map((t) => t.cashout_id));
 
         const items = lines.flatMap((line) => {
             const row = byId.get(line.id);
@@ -321,8 +360,8 @@ export async function GET(request: NextRequest) {
             }
             const decidable = line.kind !== 'WITHDRAWAL' || superadmin;
             const check = checkById.get(line.id);
-            const alert = check ? checkOf(check, row.blocked_reason === SECOND_TRANSACTION_BLOCK) : null;
-            const resend = decidable ? canResend(line, row) : false;
+            const alert = check ? checkOf(check, row) : null;
+            const resend = decidable ? canResend(line, row, readable.has(line.id)) : false;
             return [{
                 id: line.id,
                 kind: line.kind,
@@ -333,7 +372,7 @@ export async function GET(request: NextRequest) {
                 amount: Number(row.amount),
                 beneficiary: beneficiary(row),
                 event_title: titles.get(row.id) ?? null,
-                block_label: blockLabel(line, row) ?? alert?.label ?? null,
+                block_label: blockLabel(line, row) ?? alert?.label ?? (uncertainButFailed(line, row) ? UNCERTAIN_FAILED_LABEL : null),
                 can_resend: resend,
                 can_mark_paid: decidable,
                 can_mark_not_sent: line.state === 'INCERTAIN' && !line.has_provider_id && !knownTransaction.has(line.id) && superadmin,
@@ -349,7 +388,8 @@ export async function GET(request: NextRequest) {
                 return [];
             }
             const decidable = check.kind !== 'WITHDRAWAL' || superadmin;
-            const alert = checkOf(check, false);
+            const alert = checkOf(check, row);
+            const markedPaid = check.status === 'CONFIRME' && alert.clearable;
             return [{
                 id: check.id,
                 kind: check.kind,
@@ -365,6 +405,8 @@ export async function GET(request: NextRequest) {
                 can_mark_paid: false,
                 can_mark_not_sent: false,
                 ...(alert.clearable && decidable ? { can_clear_alert: true } : {}),
+                ...(markedPaid && decidable ? { transaction_field: readable.has(check.id) ? 'OPTIONAL' : 'REQUIRED' } : {}),
+                ...(markedPaid && superadmin ? { can_repay: true } : {}),
                 advice: decidable ? alert.advice : WITHDRAWAL_ADVICE,
             }];
         });

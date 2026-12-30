@@ -245,7 +245,7 @@ export const REDEFINITIONS_ARGENT: readonly RedefinitionArgent[] = [
     {
         fichier: LP1BIS_VERSEMENTS,
         fonction: 'public.cashout_settle',
-        raison: 'ajout seul : une issue contraire à celle déjà écrite prévient les administrateurs, une fois par versement (M-4) ; rien d’autre ne change',
+        raison: 'ajouts seuls : une issue contraire à celle déjà écrite prévient les administrateurs, une fois par transaction (M-4, M-1) ; « échoué » ne solde plus un versement incertain (B-1) ni un envoi dont une autre transaction est dite réussie (I-2) : rien n’est rendu, un administrateur décide',
         rapport: R_LP1BIS,
     },
     {
@@ -257,7 +257,7 @@ export const REDEFINITIONS_ARGENT: readonly RedefinitionArgent[] = [
     {
         fichier: LP1BIS_VERSEMENTS,
         fonction: 'public.cashout_admin_decide',
-        raison: 'ajouts seuls : refus si la ligne n’est plus sur l’envoi relu (double « Renvoyer »), déblocage d’une seconde transaction annoncé au déclencheur, alertes closes (R-4)',
+        raison: 'ajouts seuls : refus si la ligne n’est plus sur l’envoi relu (double « Renvoyer »), déblocage d’une seconde transaction annoncé au déclencheur, alertes closes (R-4) ; « Renvoyer » confirme sans renvoi si une transaction connue est réussie, refuse si l’une est en cours ou n’a pas été relue, et refuse un retrait déjà rendu (B-1)',
         rapport: R_LP1BIS,
     },
     {

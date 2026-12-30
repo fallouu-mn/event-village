@@ -5,11 +5,15 @@
 --     prévenir une seule fois, à garder la ligne dans « Versements à reprendre » et à savoir qu'une transaction est connue.
 --  2. R-4 : seconde transaction sur un versement pas encore parti : ligne bloquée (SECONDE_TRANSACTION). Un déclencheur garantit
 --     que seule une décision d'administrateur lève ce blocage, quel que soit le code qui écrit.
---  3. M-4, R-3 : issue contraire, ou aucune réponse pour un versement déjà clos : un avis, une fois par versement.
+--  3. M-4, R-3 : issue contraire, ou aucune réponse pour un versement déjà clos : un avis par cause et par transaction.
+--     Versement incertain dit « échoué » : rien n'est rendu, un administrateur décide. Seconde transaction signalée et nouvel
+--     envoi en échec : rien n'est rendu non plus, la ligne reste bloquée sur la première transaction.
 --  4. M-2 : avis propre à une reprise en échec ; jamais « retardé » à une personne payée ou peut-être payée ;
 --     cashouts_to_check() rend les versements visés par un avis ; cashout_alert_clear() les sort de la liste.
 --  5. Double « Renvoyer » : cashout_admin_decide compare l'envoi relu par le serveur à celui de la ligne, sous verrou.
+--     « Renvoyer » : une transaction connue que SamirPay dit réussie confirme le versement au lieu d'en envoyer un autre.
 --  6. R-1 : « Constater non versé » refusé si une transaction est connue pour ce versement.
+--  7. Versement marqué versé à tort : « Marquer vérifié » refusé si SamirPay ne dit pas « réussi » ; cashout_admin_repay le remet à payer.
 -- Recopies : tests/helpers/recopies-declarees.ts et REDEFINITIONS_ARGENT. Droits inchangés pour les fonctions recopiées.
 -- Sans BEGIN ni COMMIT, rejouable. À appliquer AVANT le déploiement du code du lot.
 -- ============================================================================
@@ -24,7 +28,9 @@ ON CONFLICT (type) DO UPDATE SET
 -- ----------------------------------------------------------------------------
 -- 1. Alertes ouvertes d'un versement
 -- ----------------------------------------------------------------------------
--- ref : la transaction (en minuscules) pour SECOND_TRANSACTION ; vide pour OUTCOME_CONFLICT (une seule par versement).
+-- ref : la transaction (en minuscules) pour SECOND_TRANSACTION ; cause, statut du versement et transaction (ou numéro d'envoi) pour
+-- OUTCOME_CONFLICT : une cause ou une transaction nouvelle rouvre donc une alerte, la même ne se répète jamais.
+-- transaction_id : seulement une transaction que SamirPay a dite réussie (R-1).
 CREATE TABLE IF NOT EXISTS public.cashout_alerts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     cashout_id UUID NOT NULL REFERENCES public.cashouts(id) ON DELETE CASCADE,
@@ -46,7 +52,8 @@ GRANT SELECT ON TABLE public.cashout_alerts TO service_role;
 COMMENT ON TABLE public.cashout_alerts IS
     'Lot P1-bis : alertes d''un versement (seconde transaction, issue contraire), ouvertes tant que personne ne les a vérifiées. Aucun montant. Écrite par les fonctions de la base seules.';
 
-CREATE OR REPLACE FUNCTION private.cashout_alerts_close(p_cashout_id uuid, p_actor uuid, p_note text)
+-- p_transaction_id : ferme les seules alertes de cette transaction ; sans lui, toutes celles du versement.
+CREATE OR REPLACE FUNCTION private.cashout_alerts_close(p_cashout_id uuid, p_actor uuid, p_note text, p_transaction_id text DEFAULT NULL)
 RETURNS integer
 LANGUAGE plpgsql
 VOLATILE
@@ -57,12 +64,47 @@ DECLARE
     v_closed integer;
 BEGIN
     UPDATE public.cashout_alerts SET cleared_at = now(), cleared_by = p_actor, cleared_note = left(p_note, 500)
-     WHERE cashout_id = p_cashout_id AND cleared_at IS NULL;
+     WHERE cashout_id = p_cashout_id AND cleared_at IS NULL
+       AND (p_transaction_id IS NULL OR lower(transaction_id) = lower(p_transaction_id));
     GET DIAGNOSTICS v_closed = ROW_COUNT;
     RETURN v_closed;
 END;
 $$;
-REVOKE ALL ON FUNCTION private.cashout_alerts_close(uuid, uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.cashout_alerts_close(uuid, uuid, text, text) FROM PUBLIC, anon, authenticated;
+
+-- Toutes les transactions que la base connaît pour ces versements : celle de la ligne, la référence si c'est un identifiant, les
+-- alertes, et celles qu'un renvoi, une remise à payer ou un blocage a retirées de la ligne (gardées au journal). « Renvoyer »,
+-- « Marquer vérifié » et « Remettre à payer » les relisent toutes chez SamirPay avant d'agir.
+CREATE OR REPLACE FUNCTION public.cashouts_known_transactions(p_ids uuid[])
+RETURNS TABLE (cashout_id uuid, transaction_id text)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT DISTINCT ON (t.cashout_id, lower(t.transaction_id)) t.cashout_id, t.transaction_id
+      FROM (
+        SELECT c.id, NULLIF(btrim(k.value), '')
+          FROM public.cashouts c
+         CROSS JOIN LATERAL (VALUES (c.samirpay_transaction_id), (public.try_uuid(c.samirpay_reference)::text)) k(value)
+         WHERE c.id = ANY (p_ids)
+        UNION ALL
+        SELECT a.cashout_id, NULLIF(btrim(a.transaction_id), '') FROM public.cashout_alerts a WHERE a.cashout_id = ANY (p_ids)
+        UNION ALL
+        SELECT l.object_id, NULLIF(btrim(k.value), '')
+          FROM public.audit_logs l
+         CROSS JOIN LATERAL (VALUES (l.metadata->>'samirpay_transaction_id'), (public.try_uuid(l.metadata->>'samirpay_reference')::text),
+                                    (l.metadata->>'transaction_id'), (l.metadata->'provider'->>'transaction_id')) k(value)
+         WHERE l.object_type = 'cashouts' AND l.object_id = ANY (p_ids)
+           AND l.action IN ('CASHOUT_RESENT', 'CASHOUT_REPAID', 'CASHOUT_HELD', 'CASHOUT_OUTCOME_CONFLICT')
+      ) t(cashout_id, transaction_id)
+     WHERE t.transaction_id IS NOT NULL
+     ORDER BY t.cashout_id, lower(t.transaction_id)
+$$;
+COMMENT ON FUNCTION public.cashouts_known_transactions(uuid[]) IS
+    'Lot P1-bis (B-1, I-1) : toutes les transactions du prestataire connues pour ces versements, envois remplacés compris. Lecture seule. Service_role seul.';
+REVOKE ALL ON FUNCTION public.cashouts_known_transactions(uuid[]) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cashouts_known_transactions(uuid[]) TO service_role;
 
 -- ----------------------------------------------------------------------------
 -- 2. Seconde transaction : blocage qu'aucun envoi automatique ne lève (R-4)
@@ -144,8 +186,9 @@ GRANT EXECUTE ON FUNCTION public.cashout_second_transaction(uuid, jsonb) TO serv
 -- 3. Issue contraire, ou aucune réponse pour un versement déjà clos (M-4, R-3)
 -- ----------------------------------------------------------------------------
 -- p_cause : CONTRARY (SamirPay dit l'inverse de ce qui est écrit) ou NO_ANSWER (clos pendant un envoi resté sans réponse).
--- Le versement est déjà verrouillé par l'appelant. Rend vrai si l'alerte est nouvelle : un seul avis par versement.
-CREATE OR REPLACE FUNCTION private.cashout_outcome_conflict(p_cashout_id uuid, p_cause text, p_transaction_id text)
+-- Le versement est déjà verrouillé par l'appelant. p_paid : SamirPay dit cette transaction réussie (elle est alors gardée, R-1).
+-- Rend vrai si l'alerte est nouvelle : un avis par cause, par statut du versement et par transaction (ou par envoi, sans transaction).
+CREATE OR REPLACE FUNCTION private.cashout_outcome_conflict(p_cashout_id uuid, p_cause text, p_transaction_id text, p_paid boolean)
 RETURNS boolean
 LANGUAGE plpgsql
 VOLATILE
@@ -154,21 +197,23 @@ SET search_path = public
 AS $$
 DECLARE
     v_row record;
+    v_ref text;
 BEGIN
-    INSERT INTO public.cashout_alerts (cashout_id, kind, transaction_id, cause)
-    VALUES (p_cashout_id, 'OUTCOME_CONFLICT', p_transaction_id, p_cause)
+    SELECT id, status, kind, amount, attempt_count INTO v_row FROM public.cashouts WHERE id = p_cashout_id;
+    v_ref := p_cause || ':' || v_row.status || ':' || COALESCE(lower(p_transaction_id), 'envoi-' || v_row.attempt_count::text);
+    INSERT INTO public.cashout_alerts (cashout_id, kind, ref, transaction_id, cause)
+    VALUES (p_cashout_id, 'OUTCOME_CONFLICT', v_ref, CASE WHEN p_paid THEN p_transaction_id END, p_cause)
     ON CONFLICT (cashout_id, kind, ref) DO NOTHING;
     IF NOT FOUND THEN
         RETURN false;
     END IF;
-    SELECT id, status, kind, amount INTO v_row FROM public.cashouts WHERE id = p_cashout_id;
     PERFORM public.notif_enqueue_admins(jsonb_build_object(
-        'type', 'ADMIN_CASHOUT_OUTCOME_CONFLICT', 'ref', v_row.id::text,
+        'type', 'ADMIN_CASHOUT_OUTCOME_CONFLICT', 'ref', v_row.id::text || ':' || v_ref,
         'data', jsonb_build_object('cashout_id', v_row.id, 'amount', v_row.amount, 'kind', v_row.kind, 'cause', p_cause, 'cashout_status', v_row.status)));
     RETURN true;
 END;
 $$;
-REVOKE ALL ON FUNCTION private.cashout_outcome_conflict(uuid, text, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.cashout_outcome_conflict(uuid, text, text, boolean) FROM PUBLIC, anon, authenticated;
 
 -- Envoi resté sans réponse alors que la ligne n'est plus dessus (marquée versée, constatée non versée ou renvoyée entre-temps) :
 -- l'argent de cet envoi est peut-être parti. Une ligne INCERTAIN a déjà son avis. Aucun versement n'est modifié.
@@ -189,11 +234,11 @@ BEGIN
     IF v_status = 'INCERTAIN' THEN
         RETURN jsonb_build_object('alerted', false, 'status', v_status);
     END IF;
-    RETURN jsonb_build_object('alerted', private.cashout_outcome_conflict(p_cashout_id, 'NO_ANSWER', NULL), 'status', v_status);
+    RETURN jsonb_build_object('alerted', private.cashout_outcome_conflict(p_cashout_id, 'NO_ANSWER', NULL, false), 'status', v_status);
 END;
 $$;
 COMMENT ON FUNCTION public.cashout_unanswered(uuid) IS
-    'Lot P1-bis (R-3) : envoi sans réponse d''un versement clos entre-temps : alerte et avis aux administrateurs, une fois par versement. Ne modifie aucun versement. Service_role seul.';
+    'Lot P1-bis (R-3) : envoi sans réponse d''un versement clos entre-temps : alerte et avis aux administrateurs, une fois par envoi. Ne modifie aucun versement. Service_role seul.';
 REVOKE ALL ON FUNCTION public.cashout_unanswered(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.cashout_unanswered(uuid) TO service_role;
 
@@ -211,6 +256,7 @@ DECLARE
     v_in      jsonb := COALESCE(p_provider, '{}'::jsonb);
     v_effects jsonb;
     v_same    boolean;
+    v_paid    text;
 BEGIN
     IF p_outcome IS NULL OR p_outcome NOT IN ('CONFIRME', 'ECHOUE') THEN
         RAISE EXCEPTION 'Issue de versement inconnue : %', COALESCE(p_outcome, '(vide)');
@@ -230,13 +276,48 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'STALE_ATTEMPT', 'status', v_row.status);
     END IF;
     IF v_row.status IN ('CONFIRME', 'ECHOUE') AND v_row.status <> p_outcome THEN
-        -- Lot P1-bis (M-4) : issue contraire à celle déjà écrite : avis aux administrateurs, une fois par versement
+        -- Lot P1-bis (M-4) : issue contraire à celle déjà écrite : avis aux administrateurs, une fois par transaction
         PERFORM private.cashout_outcome_conflict(v_row.id, 'CONTRARY',
-            CASE WHEN p_outcome = 'CONFIRME' THEN COALESCE(NULLIF(v_in->>'transaction_id', ''), p_attempt->>'transaction_id', v_row.samirpay_transaction_id) END);
+            COALESCE(NULLIF(v_in->>'transaction_id', ''), p_attempt->>'transaction_id', v_row.samirpay_transaction_id), p_outcome = 'CONFIRME');
         RETURN jsonb_build_object('ok', false, 'code', 'ALREADY_FINAL', 'status', v_row.status);
     END IF;
     IF v_row.status = 'A_ENVOYER' AND v_row.send_started_at IS NULL THEN
         RETURN jsonb_build_object('ok', false, 'code', 'NOT_SENT', 'status', v_row.status);
+    END IF;
+    -- Lot P1-bis (B-1, décision de Fallou) : versement incertain dit « échoué » : un « échoué » peut redevenir « réussi ». Rien n'est
+    -- rendu : la réponse est gardée sur la ligne, qui reste à reprendre, et un administrateur décide
+    IF v_row.status = 'INCERTAIN' AND p_outcome = 'ECHOUE' THEN
+        UPDATE public.cashouts
+           SET provider_status = COALESCE(NULLIF(v_in->>'provider_status', ''), provider_status),
+               last_error = COALESCE(NULLIF(v_in->>'last_error', ''), last_error)
+         WHERE id = v_row.id AND provider_status IS DISTINCT FROM NULLIF(v_in->>'provider_status', '');
+        IF FOUND THEN
+            INSERT INTO public.audit_logs (user_role, action, object_type, object_id, metadata)
+            VALUES ('SYSTEM', 'CASHOUT_TO_DECIDE', 'cashouts', v_row.id, jsonb_strip_nulls(jsonb_build_object(
+                'status', v_row.status, 'samirpay_transaction_id', v_row.samirpay_transaction_id, 'provider_status', v_in->>'provider_status')));
+        END IF;
+        RETURN jsonb_build_object('ok', false, 'code', 'DECISION_REQUIRED', 'status', v_row.status);
+    END IF;
+    -- Lot P1-bis (I-2) : une seconde transaction, dite réussie, attend une décision : l'échec de cet envoi-ci ne rend rien.
+    -- La ligne reste bloquée, sur l'identifiant de cette transaction ; celui de l'envoi en échec est gardé au journal
+    IF v_row.status <> p_outcome AND p_outcome = 'ECHOUE' THEN
+        SELECT ca.transaction_id INTO v_paid FROM public.cashout_alerts ca
+         WHERE ca.cashout_id = v_row.id AND ca.kind = 'SECOND_TRANSACTION' AND ca.cleared_at IS NULL
+         ORDER BY ca.created_at, ca.id LIMIT 1;
+        IF v_paid IS NOT NULL THEN
+            UPDATE public.cashouts
+               SET status = 'A_ENVOYER', blocked_reason = 'SECONDE_TRANSACTION', send_started_at = NULL, sent_at = NULL,
+                   samirpay_transaction_id = v_paid, samirpay_reference = NULL,
+                   provider_status = COALESCE(NULLIF(v_in->>'provider_status', ''), provider_status),
+                   last_error = COALESCE(NULLIF(v_in->>'last_error', ''), last_error),
+                   updated_at = now()
+             WHERE id = v_row.id;
+            INSERT INTO public.audit_logs (user_role, action, object_type, object_id, metadata)
+            VALUES ('SYSTEM', 'CASHOUT_HELD', 'cashouts', v_row.id, jsonb_strip_nulls(jsonb_build_object(
+                'previous_status', v_row.status, 'samirpay_transaction_id', v_row.samirpay_transaction_id,
+                'provider_status', v_in->>'provider_status', 'kept_transaction_id', v_paid)));
+            RETURN jsonb_build_object('ok', true, 'status', 'A_ENVOYER', 'held', true, 'already', false);
+        END IF;
     END IF;
     IF v_row.status <> p_outcome THEN
         UPDATE public.cashouts
@@ -708,7 +789,7 @@ END;
 $$;
 
 -- Versements où mènent les avis, en plus de cashouts_to_resume (qui sert aussi au suivi du partenaire et ne change pas).
--- reason, du plus grave au moins grave : SECOND_TRANSACTION, OUTCOME_CONFLICT (alertes ouvertes), REFUSAL_TO_APPLY (refus connu,
+-- reason, du plus grave au moins grave : SECOND_TRANSACTION, OUTCOME_CONFLICT (alertes ouvertes, CONTRARY avant NO_ANSWER), REFUSAL_TO_APPLY (refus connu,
 -- pas encore écrit), EFFECTS_MISSING (issue écrite, effets absents). Mêmes conditions que cashouts_effects_resume.
 CREATE OR REPLACE FUNCTION public.cashouts_to_check()
 RETURNS TABLE (id uuid, kind text, status text, reason text, cause text, since timestamptz, simulated boolean)
@@ -720,12 +801,12 @@ AS $$
     SELECT DISTINCT ON (x.id) x.id, x.kind, x.status, x.reason, x.cause, x.since, x.simulated
       FROM (
         SELECT c.id, c.kind, c.status, a.kind AS reason, a.cause, a.created_at AS since, c.simulated,
-               CASE a.kind WHEN 'SECOND_TRANSACTION' THEN 1 ELSE 2 END AS rank
+               CASE WHEN a.kind = 'SECOND_TRANSACTION' THEN 1 WHEN a.cause = 'CONTRARY' THEN 2 ELSE 3 END AS rank
           FROM public.cashout_alerts a JOIN public.cashouts c ON c.id = a.cashout_id
          WHERE a.cleared_at IS NULL
         UNION ALL
         SELECT ca.id, ca.kind, ca.status, CASE WHEN ca.status = 'A_ENVOYER' THEN 'REFUSAL_TO_APPLY' ELSE 'EFFECTS_MISSING' END, NULL,
-               COALESCE(ca.send_started_at, ca.created_at), ca.simulated, 3
+               COALESCE(ca.send_started_at, ca.created_at), ca.simulated, 4
           FROM public.cashouts ca
           LEFT JOIN public.refunds rf ON rf.id = ca.refund_id
           LEFT JOIN public.withdrawals wd ON wd.id = ca.withdrawal_id
@@ -742,7 +823,9 @@ REVOKE ALL ON FUNCTION public.cashouts_to_check() FROM PUBLIC, anon, authenticat
 GRANT EXECUTE ON FUNCTION public.cashouts_to_check() TO service_role;
 
 -- « Marquer vérifié » : une personne a regardé l'alerte chez SamirPay ; la ligne sort de la liste. Aucun argent ne bouge.
--- p = { cashout_id, actor_id, session_id, note }. Retrait : super-administrateur et mot de passe récent, comme les autres décisions.
+-- Versement marqué versé (I-1) : seulement si SamirPay dit « réussi », à l'instant, pour une transaction de ce versement ; sinon la
+-- ligne reste, et cashout_admin_repay le remet à payer. p = { cashout_id, actor_id, session_id, note, seen_attempt, transaction_id,
+-- provider_status } : transaction et statut relus par le serveur. Retrait : super-administrateur et mot de passe récent, comme les autres décisions.
 -- Un versement bloqué par une seconde transaction se décide d'abord (« Renvoyer » ou « Marquer versé »).
 CREATE OR REPLACE FUNCTION public.cashout_alert_clear(p jsonb)
 RETURNS jsonb
@@ -757,6 +840,8 @@ DECLARE
     v_note    text := btrim(COALESCE(p->>'note', ''));
     v_super   boolean;
     v_alerts  jsonb;
+    v_trans   text := NULLIF(btrim(COALESCE(p->>'transaction_id', '')), '');
+    v_state   text := upper(NULLIF(btrim(COALESCE(p->>'provider_status', '')), ''));
     c         record;
 BEGIN
     IF char_length(v_note) < 10 OR char_length(v_note) > 500 THEN
@@ -767,7 +852,7 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'FORBIDDEN', 'message', 'Action non autorisée.');
     END IF;
     v_super := EXISTS (SELECT 1 FROM public.user_roles r WHERE r.user_id = v_actor AND r.role::text = 'SUPERADMIN');
-    SELECT id, kind, status, blocked_reason, amount INTO c FROM public.cashouts WHERE cashouts.id = v_id FOR UPDATE;
+    SELECT id, kind, status, blocked_reason, amount, attempt_count, send_started_at INTO c FROM public.cashouts WHERE cashouts.id = v_id FOR UPDATE;
     IF NOT FOUND THEN
         RETURN jsonb_build_object('ok', false, 'code', 'CASHOUT_NOT_FOUND', 'message', 'Versement introuvable.');
     END IF;
@@ -786,15 +871,51 @@ BEGIN
     IF v_alerts IS NULL THEN
         RETURN jsonb_build_object('ok', false, 'code', 'NOTHING_TO_CLEAR', 'message', 'Ce versement n’a plus rien à vérifier : relisez la liste.');
     END IF;
+    -- I-2 : alerte fermée pendant l'envoi suivant, et l'échec de celui-ci rendrait l'argent d'une transaction peut-être payée
+    IF (c.status IN ('ENVOYE', 'INCERTAIN') OR (c.status = 'A_ENVOYER' AND c.send_started_at IS NOT NULL))
+       AND v_alerts @> '[{"kind": "SECOND_TRANSACTION"}]'::jsonb THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'SEND_NOT_SETTLED',
+            'message', 'Un autre envoi de ce versement n’a pas encore son issue : attendez-la, ou décidez de cet envoi, avant de marquer vérifié.');
+    END IF;
+    IF c.status = 'CONFIRME' THEN
+        IF (p->>'seen_attempt') IS DISTINCT FROM c.attempt_count::text THEN
+            RETURN jsonb_build_object('ok', false, 'code', 'STALE_ATTEMPT',
+                'message', 'Ce versement vient de changer : relisez la liste avant de recommencer.');
+        END IF;
+        IF v_trans IS NULL THEN
+            RETURN jsonb_build_object('ok', false, 'code', 'TRANSACTION_REQUIRED',
+                'message', 'Aucune transaction SamirPay n’est connue pour ce versement : indiquez l’identifiant de celle qui l’a payé.');
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM public.cashouts_known_transactions(ARRAY[c.id]) k WHERE lower(k.transaction_id) = lower(v_trans)) THEN
+            IF public.try_uuid(v_trans) IS NULL THEN
+                RETURN jsonb_build_object('ok', false, 'code', 'TRANSACTION_REQUIRED', 'message', 'Indiquez l’identifiant complet de la transaction SamirPay.');
+            END IF;
+            IF EXISTS (SELECT 1 FROM public.cashouts x WHERE x.id <> c.id AND lower(v_trans) IN (lower(x.samirpay_transaction_id), lower(x.samirpay_reference)))
+               OR EXISTS (SELECT 1 FROM public.cashout_alerts x WHERE x.cashout_id <> c.id AND lower(x.transaction_id) = lower(v_trans))
+               OR EXISTS (SELECT 1 FROM public.payments x WHERE lower(x.external_transaction_id) = lower(v_trans)) THEN
+                RETURN jsonb_build_object('ok', false, 'code', 'TRANSACTION_TAKEN',
+                    'message', 'Cette transaction est celle d’un autre versement ou d’un paiement : elle ne prouve rien pour celui-ci.');
+            END IF;
+        END IF;
+        IF v_state = 'PENDING' THEN
+            RETURN jsonb_build_object('ok', false, 'code', 'PROVIDER_PENDING',
+                'message', 'SamirPay indique que ce versement est encore en cours : attendez son issue.');
+        END IF;
+        IF v_state IS DISTINCT FROM 'SUCCESS' THEN
+            RETURN jsonb_build_object('ok', false, 'code', 'NOT_PAID',
+                'message', 'SamirPay ne dit pas que ce versement a réussi : la ligne reste à traiter. Un super-administrateur peut le remettre à payer.');
+        END IF;
+    END IF;
     PERFORM private.cashout_alerts_close(c.id, v_actor, v_note);
     INSERT INTO public.audit_logs (user_id, user_role, action, object_type, object_id, metadata)
     VALUES (v_actor, CASE WHEN v_super THEN 'SUPERADMIN' ELSE 'ADMIN' END, 'CASHOUT_ALERT_CLEARED', 'cashouts', c.id,
-            jsonb_build_object('reason', v_note, 'status', c.status, 'kind', c.kind, 'amount', c.amount, 'alerts', v_alerts));
+            jsonb_strip_nulls(jsonb_build_object('reason', v_note, 'status', c.status, 'kind', c.kind, 'amount', c.amount, 'alerts', v_alerts,
+                'transaction_id', v_trans, 'provider_status', v_state)));
     RETURN jsonb_build_object('ok', true, 'status', c.status);
 END;
 $$;
 COMMENT ON FUNCTION public.cashout_alert_clear(jsonb) IS
-    'Lot P1-bis (M-2) : un administrateur dit avoir vérifié l''alerte d''un versement ; note et journal d''audit. Aucun argent ne bouge. Service_role seul.';
+    'Lot P1-bis (M-2, I-1) : un administrateur dit avoir vérifié l''alerte d''un versement ; refusé pour un versement marqué versé que SamirPay ne dit pas réussi. Note et journal d''audit. Aucun argent ne bouge. Service_role seul.';
 REVOKE ALL ON FUNCTION public.cashout_alert_clear(jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.cashout_alert_clear(jsonb) TO service_role;
 
@@ -802,7 +923,8 @@ GRANT EXECUTE ON FUNCTION public.cashout_alert_clear(jsonb) TO service_role;
 -- 5. Décisions d'administrateur (double « Renvoyer », R-4, R-1)
 -- ----------------------------------------------------------------------------
 -- Recopie de la dernière définition (20270310000003_ldroa_argent.sql), ajouts seuls. p reçoit seen_transaction_id et seen_attempt : l'envoi que le
--- serveur vient de relire. Sans eux, la décision est refusée.
+-- serveur vient de relire. Sans eux, la décision est refusée. « Renvoyer » : seen_transactions (toutes les transactions relues) et
+-- paid_transaction_id (une autre transaction de ce versement que SamirPay dit réussie) ; provider_status vaut PENDING si l'une est en cours.
 CREATE OR REPLACE FUNCTION public.cashout_admin_decide(p jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -827,6 +949,7 @@ DECLARE
     v_last      text;
     v_name_fix  boolean := false;
     v_session   uuid := public.try_uuid(p->>'session_id');
+    v_paid      text := NULLIF(btrim(COALESCE(p->>'paid_transaction_id', '')), '');   -- Lot P1-bis (B-1)
 BEGIN
     BEGIN
         v_id := NULLIF(p->>'cashout_id', '')::uuid;
@@ -881,6 +1004,13 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'PASSWORD_CONFIRMATION_REQUIRED',
             'message', 'Par sécurité, saisissez votre mot de passe pour continuer.');
     END IF;
+    -- Lot P1-bis (B-1) : retrait refusé, montant déjà rendu au solde, et SamirPay dit maintenant qu'il a été payé : rien ne part, avis
+    IF v_action = 'RESEND' AND c.kind = 'WITHDRAWAL' AND c.status = 'ECHOUE'
+       AND COALESCE(v_paid, CASE WHEN v_provider = 'SUCCESS' THEN c.samirpay_transaction_id END) IS NOT NULL THEN
+        PERFORM private.cashout_outcome_conflict(c.id, 'CONTRARY', COALESCE(v_paid, c.samirpay_transaction_id), true);
+        RETURN jsonb_build_object('ok', false, 'code', 'ALREADY_PAID_BACK',
+            'message', 'SamirPay indique maintenant que ce retrait a été versé, alors que son montant a déjà été rendu au solde. Rien n’est renvoyé : régularisez avec le partenaire.');
+    END IF;
     IF c.status = 'CONFIRME' OR (c.kind = 'WITHDRAWAL' AND c.status = 'ECHOUE') THEN
         RETURN jsonb_build_object('ok', false, 'code', 'ALREADY_FINAL',
             'message', 'Ce versement est déjà clos : aucune décision n’est possible.');
@@ -895,6 +1025,50 @@ BEGIN
     PERFORM set_config('event_village.cashout_decision', c.id::text, true);
 
     IF v_action = 'RESEND' THEN
+        -- Lot P1-bis (B-1) : une transaction de ce versement que le serveur n'a pas relue (reçue pendant la décision) : tout est à relire
+        IF EXISTS (SELECT 1 FROM public.cashouts_known_transactions(ARRAY[c.id]) k
+                    WHERE lower(k.transaction_id) IS DISTINCT FROM lower(c.samirpay_transaction_id)
+                      AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(p->'seen_transactions', '[]'::jsonb)) s(value)
+                                       WHERE lower(s.value) = lower(k.transaction_id))) THEN
+            RETURN jsonb_build_object('ok', false, 'code', 'STALE_ATTEMPT',
+                'message', 'Une autre transaction est connue pour ce versement : relisez la liste avant de recommencer.');
+        END IF;
+        -- Lot P1-bis (B-1, I-2) : versement échoué ou bloqué dont une transaction est connue, ou autre transaction dite réussie : même
+        -- règle que pour un incertain. Réussie : confirmé sans renvoi ; en cours : attendre ; un envoi en vol se décide plus bas
+        IF (v_paid IS NOT NULL OR v_provider = 'PENDING' OR (c.samirpay_transaction_id IS NOT NULL AND c.status NOT IN ('INCERTAIN', 'ENVOYE')))
+           AND NOT (c.status = 'A_ENVOYER' AND c.send_started_at IS NOT NULL) THEN
+            IF v_provider = 'PENDING' THEN
+                RETURN jsonb_build_object('ok', false, 'code', 'PROVIDER_PENDING',
+                    'message', 'SamirPay indique que ce versement est encore en cours : attendez son issue.');
+            END IF;
+            IF v_paid IS NULL AND v_provider = 'SUCCESS' THEN
+                v_paid := c.samirpay_transaction_id;
+            END IF;
+            IF v_paid IS NOT NULL THEN
+                IF NOT EXISTS (SELECT 1 FROM public.cashouts_known_transactions(ARRAY[c.id]) k WHERE lower(k.transaction_id) = lower(v_paid)) THEN
+                    RAISE EXCEPTION 'Transaction % inconnue du versement %', v_paid, c.id;
+                END IF;
+                UPDATE public.cashouts
+                   SET status = 'CONFIRME', confirmed_at = now(), sent_at = COALESCE(sent_at, now()), provider_status = 'SUCCESS', last_error = NULL,
+                       blocked_reason = NULL, samirpay_transaction_id = v_paid,
+                       samirpay_reference = CASE WHEN lower(v_paid) = lower(c.samirpay_transaction_id) THEN samirpay_reference END, updated_at = now()
+                 WHERE cashouts.id = c.id;
+                PERFORM public.cashout_finalize(c.id, 'CONFIRME', v_paid);
+                INSERT INTO public.audit_logs (user_id, user_role, action, object_type, object_id, metadata)
+                VALUES (v_actor, v_role, 'CASHOUT_RESENT', 'cashouts', c.id, jsonb_strip_nulls(jsonb_build_object(
+                    'reason', v_reason, 'previous_status', c.status, 'blocked_reason', c.blocked_reason,
+                    'samirpay_transaction_id', c.samirpay_transaction_id, 'paid_transaction_id', v_paid,
+                    'provider_status', 'SUCCESS', 'outcome', 'CONFIRME_PAR_SAMIRPAY', 'kind', c.kind, 'amount', c.amount)));
+                -- Les seules alertes de cette transaction : une autre encore ouverte reste à vérifier
+                PERFORM private.cashout_alerts_close(c.id, v_actor, v_reason, v_paid);
+                PERFORM private.withdrawal_decision_notice(c.id, 'CONFIRME_PAR_SAMIRPAY', v_reason, v_actor);
+                RETURN jsonb_build_object('ok', true, 'status', 'CONFIRME', 'confirmed_by_provider', true);
+            END IF;
+            IF v_provider IS NULL OR v_provider NOT IN ('FAILED', 'CANCELLED', 'NOT_FOUND') THEN
+                RETURN jsonb_build_object('ok', false, 'code', 'NOT_RESENDABLE',
+                    'message', 'Ce versement ne peut pas être renvoyé : rien ne prouve qu’il n’est pas parti. Vérifiez auprès du support SamirPay, puis marquez-le versé s’il l’est.');
+            END IF;
+        END IF;
         -- B3 : renvoi seulement si rien n'est parti
         IF c.status IN ('INCERTAIN', 'ENVOYE') THEN
             IF c.samirpay_transaction_id IS NULL THEN
@@ -970,6 +1144,11 @@ BEGIN
 
     -- MARK_PAID : versé hors de l'envoi automatique, sur la foi de la référence SamirPay
     IF c.status IN ('INCERTAIN', 'ENVOYE') AND v_provider IN ('FAILED', 'CANCELLED') THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'PROVIDER_SAYS_FAILED',
+            'message', 'SamirPay indique que ce versement a échoué : renvoyez-le plutôt.');
+    END IF;
+    -- Lot P1-bis (I-2) : même refus pour une ligne bloquée sur une transaction connue
+    IF c.status = 'A_ENVOYER' AND c.samirpay_transaction_id IS NOT NULL AND v_provider IN ('FAILED', 'CANCELLED') THEN
         RETURN jsonb_build_object('ok', false, 'code', 'PROVIDER_SAYS_FAILED',
             'message', 'SamirPay indique que ce versement a échoué : renvoyez-le plutôt.');
     END IF;
@@ -1074,3 +1253,131 @@ BEGIN
     RETURN jsonb_build_object('ok', true, 'status', 'ECHOUE', 'kind', c.kind);
 END;
 $$;
+
+-- ----------------------------------------------------------------------------
+-- 7. « Remettre à payer » : versement marqué versé à tort (I-1)
+-- ----------------------------------------------------------------------------
+-- SamirPay ne dit réussie aucune transaction de ce versement, et le support le confirme : le versement redevient à envoyer. Exact
+-- inverse de cashout_finalize('CONFIRME') : remboursement de nouveau en attente, montant remboursé du paiement diminué, billets de
+-- nouveau « remboursement en cours », retrait de nouveau en cours. Le grand livre ne bouge pas : la vente a été reprise (ou le retrait
+-- débité) à la demande, pas au versement. Des frais SamirPay déjà imputés restent : cashout_fee_apply ne les impute qu'une fois.
+-- p = { cashout_id, actor_id, session_id, reason, reference (échange avec le support), seen_attempt, seen_transaction_id,
+-- seen_transactions, provider_status } : statut relu par le serveur, le plus favorable de toutes les transactions connues.
+CREATE OR REPLACE FUNCTION public.cashout_admin_repay(p jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_id       uuid := public.try_uuid(p->>'cashout_id');
+    v_actor    uuid := public.try_uuid(p->>'actor_id');
+    v_reason   text := btrim(COALESCE(p->>'reason', ''));
+    v_ref      text := btrim(COALESCE(p->>'reference', ''));
+    v_state    text := upper(NULLIF(btrim(COALESCE(p->>'provider_status', '')), ''));
+    v_known    text[];
+    v_alerts   jsonb;
+    v_fees     boolean;
+    v_done     boolean;
+    v_payment  uuid;
+    c          record;
+    r          record;
+BEGIN
+    IF char_length(v_reason) < 10 OR char_length(v_reason) > 500 THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'REASON_REQUIRED', 'message', 'Indiquez la raison (de 10 à 500 caractères).');
+    END IF;
+    IF char_length(v_ref) NOT BETWEEN 1 AND 100 OR v_ref ~ '[[:cntrl:]]' THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'SUPPORT_REFERENCE_REQUIRED',
+            'message', 'Indiquez la référence du support SamirPay (100 caractères au plus).');
+    END IF;
+    IF v_actor IS NULL
+       OR NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = v_actor AND u.status::text = 'ACTIF')
+       OR NOT EXISTS (SELECT 1 FROM public.user_roles x WHERE x.user_id = v_actor AND x.role::text = 'SUPERADMIN') THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'SUPERADMIN_ONLY', 'message', 'Seul un super-administrateur remet un versement à payer.');
+    END IF;
+    IF NOT private.admin_password_fresh(v_actor, public.try_uuid(p->>'session_id')) THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'PASSWORD_CONFIRMATION_REQUIRED', 'message', 'Par sécurité, saisissez votre mot de passe pour continuer.');
+    END IF;
+
+    SELECT * INTO c FROM public.cashouts WHERE cashouts.id = v_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'CASHOUT_NOT_FOUND', 'message', 'Versement introuvable.');
+    END IF;
+    SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object('kind', a.kind, 'cause', a.cause, 'transaction_id', a.transaction_id)) ORDER BY a.created_at) INTO v_alerts
+      FROM public.cashout_alerts a WHERE a.cashout_id = c.id AND a.cleared_at IS NULL;
+    IF c.status <> 'CONFIRME' OR v_alerts IS NULL THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'NOTHING_TO_REPAY',
+            'message', 'Ce versement n’est plus à remettre à payer : relisez la liste.');
+    END IF;
+    SELECT array_agg(lower(k.transaction_id)) INTO v_known FROM public.cashouts_known_transactions(ARRAY[c.id]) k;
+    IF (p->>'seen_attempt') IS DISTINCT FROM c.attempt_count::text
+       OR NULLIF(p->>'seen_transaction_id', '') IS DISTINCT FROM c.samirpay_transaction_id
+       OR NOT COALESCE(v_known, ARRAY[]::text[]) <@ ARRAY(SELECT lower(s.value) FROM jsonb_array_elements_text(COALESCE(p->'seen_transactions', '[]'::jsonb)) s(value)) THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'STALE_ATTEMPT',
+            'message', 'Ce versement vient de changer : relisez la liste avant de recommencer.');
+    END IF;
+    IF v_state = 'SUCCESS' THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'ALREADY_PAID',
+            'message', 'SamirPay indique que ce versement a réussi : il n’y a rien à payer de nouveau. Marquez-le vérifié.');
+    END IF;
+    IF v_state = 'PENDING' THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'PROVIDER_PENDING',
+            'message', 'SamirPay indique que ce versement est encore en cours : attendez son issue.');
+    END IF;
+    IF v_known IS NOT NULL AND (v_state IS NULL OR v_state NOT IN ('FAILED', 'CANCELLED', 'NOT_FOUND')) THEN
+        RAISE EXCEPTION 'Statut % inattendu pour le versement %', COALESCE(v_state, '(vide)'), c.id;
+    END IF;
+
+    v_fees := EXISTS (SELECT 1 FROM public.finance_ledger l WHERE l.source_key = 'CASHOUT_FEE-' || c.id::text)
+           OR EXISTS (SELECT 1 FROM public.finance_debts d WHERE d.source_key = 'CASHOUT_FEE-' || c.id::text || '-CREANCE');
+    IF c.kind = 'WITHDRAWAL' THEN
+        UPDATE public.withdrawals SET status = 'PROCESSING', external_reference = NULL, processed_at = NULL, updated_at = now()
+         WHERE id = c.withdrawal_id AND status = 'PAID';
+        v_done := FOUND;
+    ELSE
+        SELECT id, payment_id, ticket_id, amount, status::text AS status INTO r FROM public.refunds WHERE id = c.refund_id FOR UPDATE;
+        v_done := COALESCE(r.status = 'PROCESSED', false);
+        IF v_done THEN
+            UPDATE public.refunds SET status = 'PENDING', external_refund_id = NULL, updated_at = now() WHERE id = r.id;
+            -- Billet seul : le paiement redevient ce qu'il était, ses autres billets valent toujours. Panier entier : remboursement en cours
+            UPDATE public.payments
+               SET refunded_amount = refunded_amount - r.amount,
+                   status = CASE WHEN refunded_amount - r.amount > 0 THEN 'PARTIAL'::payment_status_enum
+                                 WHEN c.kind = 'TICKET_REFUND' THEN 'SUCCESS'::payment_status_enum
+                                 ELSE 'REFUND_PENDING'::payment_status_enum END,
+                   updated_at = now()
+             WHERE id = r.payment_id
+            RETURNING id INTO v_payment;
+            UPDATE public.tickets t SET status = 'REMBOURSEMENT_EN_COURS'
+             WHERE t.status = 'REMBOURSE'
+               AND CASE WHEN c.kind = 'TICKET_REFUND' THEN t.id = r.ticket_id
+                        ELSE t.payment_id = r.payment_id
+                             AND NOT EXISTS (SELECT 1 FROM public.refunds x WHERE x.ticket_id = t.id AND x.id <> r.id AND x.status::text = 'PROCESSED') END;
+        END IF;
+    END IF;
+    IF NOT v_done THEN
+        RETURN jsonb_build_object('ok', false, 'code', 'EFFECTS_MISSING',
+            'message', 'Les effets de ce versement ne sont pas encore tous écrits : ils le seront dans quelques minutes. Réessayez ensuite.');
+    END IF;
+
+    UPDATE public.cashouts
+       SET status = 'A_ENVOYER', blocked_reason = NULL, send_started_at = NULL, sent_at = NULL, confirmed_at = NULL, last_error = NULL,
+           samirpay_transaction_id = NULL, samirpay_reference = NULL, samirpay_ref_operator = NULL, samirpay_net_amount = NULL,
+           samirpay_fees = CASE WHEN v_fees THEN samirpay_fees END,
+           provider_status = NULL, delay_flagged_at = NULL, alerted_at = NULL, updated_at = now()
+     WHERE cashouts.id = c.id;
+    PERFORM private.cashout_alerts_close(c.id, v_actor, v_reason);
+    INSERT INTO public.audit_logs (user_id, user_role, action, object_type, object_id, metadata)
+    VALUES (v_actor, 'SUPERADMIN', 'CASHOUT_REPAID', 'cashouts', c.id, jsonb_strip_nulls(jsonb_build_object(
+        'reason', v_reason, 'reference', v_ref, 'previous_status', c.status, 'provider_status', v_state,
+        'samirpay_transaction_id', c.samirpay_transaction_id, 'samirpay_reference', c.samirpay_reference, 'attempt_count', c.attempt_count,
+        'kind', c.kind, 'amount', c.amount, 'payment_id', v_payment, 'alerts', v_alerts, 'fees_kept', CASE WHEN v_fees THEN true END)));
+    PERFORM private.withdrawal_decision_notice(c.id, 'REMIS_A_PAYER', v_reason, v_actor);
+    RETURN jsonb_build_object('ok', true, 'status', 'A_ENVOYER');
+END;
+$$;
+COMMENT ON FUNCTION public.cashout_admin_repay(jsonb) IS
+    'Lot P1-bis (I-1) : versement marqué versé que SamirPay ne dit pas réussi : un super-administrateur (mot de passe récent) le remet à envoyer. Inverse de cashout_finalize(CONFIRME), journal d''audit, grand livre inchangé. Service_role seul.';
+REVOKE ALL ON FUNCTION public.cashout_admin_repay(jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cashout_admin_repay(jsonb) TO service_role;

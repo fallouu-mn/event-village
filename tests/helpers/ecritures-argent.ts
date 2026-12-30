@@ -332,7 +332,7 @@ export const ECRITURES_ARGENT: readonly EcritureArgent[] = [
         fichier: '20270317000001_lp1bis_versements.sql',
         fonction: 'public.cashout_settle',
         table: 'cashouts',
-        raison: 'recopie : issue d’un versement et champs du prestataire, écriture existante inchangée',
+        raison: 'recopie : issue d’un versement et champs du prestataire, écriture existante inchangée ; deux ajouts qui ne soldent rien : réponse « échoué » gardée sur un incertain (B-1), et ligne bloquée sur la transaction déjà réussie quand le nouvel envoi échoue (I-2)',
         rapport: 'docs/audit/lot-p1bis.md',
     },
     {
@@ -346,7 +346,7 @@ export const ECRITURES_ARGENT: readonly EcritureArgent[] = [
         fichier: '20270317000001_lp1bis_versements.sql',
         fonction: 'public.cashout_admin_decide',
         table: 'cashouts',
-        raison: 'recopie : décision d’un administrateur sur un versement, écritures existantes inchangées, avec un refus de plus avant elles',
+        raison: 'recopie : décision d’un administrateur sur un versement, écritures existantes inchangées, avec des refus de plus avant elles ; un ajout : versement confirmé sans renvoi quand une de ses transactions connues est réussie (B-1)',
         rapport: 'docs/audit/lot-p1bis.md',
     },
     {
@@ -361,6 +361,34 @@ export const ECRITURES_ARGENT: readonly EcritureArgent[] = [
         fonction: 'public.cashout_admin_not_sent',
         table: 'cashouts',
         raison: 'recopie : versement constaté non versé, écriture existante inchangée, avec un refus de plus avant elle',
+        rapport: 'docs/audit/lot-p1bis.md',
+    },
+    {
+        fichier: '20270317000001_lp1bis_versements.sql',
+        fonction: 'public.cashout_admin_repay',
+        table: 'cashouts',
+        raison: '« Remettre à payer » (I-1) : versement marqué versé à tort remis à envoyer, identifiants de l’ancien envoi effacés (gardés au journal), montant inchangé',
+        rapport: 'docs/audit/lot-p1bis.md',
+    },
+    {
+        fichier: '20270317000001_lp1bis_versements.sql',
+        fonction: 'public.cashout_admin_repay',
+        table: 'refunds',
+        raison: '« Remettre à payer » (I-1) : remboursement versé à tort remis en attente, montant inchangé',
+        rapport: 'docs/audit/lot-p1bis.md',
+    },
+    {
+        fichier: '20270317000001_lp1bis_versements.sql',
+        fonction: 'public.cashout_admin_repay',
+        table: 'payments',
+        raison: '« Remettre à payer » (I-1) : montant remboursé diminué de ce seul remboursement, exact inverse de cashout_finalize',
+        rapport: 'docs/audit/lot-p1bis.md',
+    },
+    {
+        fichier: '20270317000001_lp1bis_versements.sql',
+        fonction: 'public.cashout_admin_repay',
+        table: 'withdrawals',
+        raison: '« Remettre à payer » (I-1) : retrait marqué versé à tort remis en cours ; ni montant ni grand livre touchés',
         rapport: 'docs/audit/lot-p1bis.md',
     },
     {

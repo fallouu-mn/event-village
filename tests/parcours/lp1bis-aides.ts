@@ -94,7 +94,12 @@ export async function post(route: string, url: string, user: Buyer, id: string, 
     return { status: res.status, body: (await res.json()) as Row };
 }
 
-export const clearAlert = (user: Buyer, id: string, note = NOTE) => post('../../app/api/admin/cashouts/[id]/clear-alert/route', `/api/admin/cashouts/${id}/clear-alert`, user, id, { note });
+/** « Marquer vérifié » ; `transactionId` : identifiant saisi à l'écran pour un versement marqué versé (I-1). */
+export const clearAlert = (user: Buyer, id: string, note = NOTE, transactionId?: string) =>
+    post('../../app/api/admin/cashouts/[id]/clear-alert/route', `/api/admin/cashouts/${id}/clear-alert`, user, id, { note, transaction_id: transactionId });
+/** « Remettre à payer » (I-1). */
+export const repay = (user: Buyer, id: string, body: Row = { reason: 'Le support SamirPay confirme : rien reçu (test)', reference: 'SUP-LP1BIS' }) =>
+    post('../../app/api/admin/cashouts/[id]/repay/route', `/api/admin/cashouts/${id}/repay`, user, id, body);
 export const closeReview = (user: Buyer, id: string, decision: string, note = NOTE) => post('../../app/api/admin/payments/[id]/review/route', `/api/admin/payments/${id}/review`, user, id, { decision, note });
 
 /** Session du super-administrateur dont le mot de passe vient d'être saisi. */
@@ -130,11 +135,18 @@ export async function loseReservations(payment: PaymentRow): Promise<void> {
     });
 }
 
+/** Transaction réussie chez le faux SamirPay, que la base ne connaît pas (versée depuis le tableau de bord). */
+export async function paidElsewhere(phoneNumber: string, amount: number): Promise<string> {
+    const fake = fakePay();
+    const { transactionId } = await fake.sendCashout({ phoneNumber, operatorName: 'WAVE', firstName: 'Essai', lastName: 'Hors base', amount });
+    return String(transactionId);
+}
+
 export const newReference = (): string => `TX${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`;
 
-export const resend = (admin: TestAdmin, cashoutId: string) => CashoutService.adminDecide({ cashoutId, actorId: admin.userId, action: 'RESEND', reason: 'Renvoi demandé (test du lot P1-bis)' });
+export const resend = (admin: TestAdmin, cashoutId: string) => CashoutService.adminDecide({ cashoutId, actorId: admin.userId, sessionId: sessionIdOf(admin), action: 'RESEND', reason: 'Renvoi demandé (test du lot P1-bis)' });
 export const markPaid = (admin: TestAdmin, cashoutId: string, reference: string) =>
-    CashoutService.adminDecide({ cashoutId, actorId: admin.userId, action: 'MARK_PAID', reason: 'Versé constaté (test du lot P1-bis)', reference });
+    CashoutService.adminDecide({ cashoutId, actorId: admin.userId, sessionId: sessionIdOf(admin), action: 'MARK_PAID', reason: 'Versé constaté (test du lot P1-bis)', reference });
 
 /** Seconde transaction annoncée pour ce versement, comme le service la signale. */
 export async function secondTransaction(cashoutId: string, transactionId: string, extra: Row = {}): Promise<Row> {

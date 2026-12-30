@@ -2945,7 +2945,7 @@ const CATALOG = {
             : `Un versement de ${money(d, 'amount')} était déjà réglé ou renvoyé quand SamirPay a annoncé une seconde transaction : l'argent est peut-être parti deux fois. Comparez l'identifiant et la référence de cette transaction avec ceux du versement. Un super-administrateur les trouve dans le journal d'audit.` }),
         sample: { cashout_id: SAMPLE_ID.cashout, amount: 25_000, blocked: false },
     }),
-    // Lot P1-bis (M-4, R-3) : une seule fois par versement
+    // Lot P1-bis (M-4, R-3) : une fois par cause et par transaction
     ADMIN_CASHOUT_OUTCOME_CONFLICT: define('ADMIN_CASHOUT_OUTCOME_CONFLICT', {
         label: 'Versement à l’issue contraire', channels: ['IN_APP', 'PUSH', 'EMAIL'], audience: 'ADMIN', suspendedPolicy: 'BLOCK', adminPermission: 'refunds.manage', inAppType: 'CASHOUT_ALERT', night: 'DEFER',
         link: () => '/admin/finance#versements-a-reprendre',
@@ -3958,6 +3958,7 @@ const CATALOG = {
                 CONFIRME_PAR_SAMIRPAY: `L'administration a vérifié votre retrait de ${amount} : l'opérateur confirme le versement.`,
                 MARQUE_VERSE: `L'administration a marqué votre retrait de ${amount} comme versé.`,
                 NON_VERSE: `L'administration a constaté que votre retrait de ${amount} n'a pas été versé : le montant est revenu sur votre solde.`,
+                REMIS_A_PAYER: `L'administration a constaté que votre retrait de ${amount}, annoncé comme versé, ne l'était pas : il repart vers votre compte.`,
             };
             return {
                 title: 'Décision de l’administration sur votre retrait',

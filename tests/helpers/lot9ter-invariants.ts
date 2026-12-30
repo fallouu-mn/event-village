@@ -81,16 +81,12 @@ x2 AS (
      WHERE p.schemaname = 'public' AND p.cmd IN ('INSERT', 'UPDATE', 'DELETE', 'ALL')
 ),
 -- (x3) 0.3 : tout passage INCERTAIN → ECHOUE d'un versement a, dans la même transaction, un audit CASHOUT_NOT_SENT
---      d'un SUPERADMIN avec une référence de 1 à 100 caractères et un motif d'au moins 10 (E4). Lot P1-bis (M-3, décision de
---      Fallou) : ou SamirPay lui-même a dit « échoué » ou « annulé » pour la transaction que la base connaissait déjà
+--      d'un SUPERADMIN avec une référence de 1 à 100 caractères et un motif d'au moins 10 (E4)
 x3 AS (
     SELECT 'x3'::text AS regle, a.object_id::text AS objet,
            'versement incertain passé à ECHOUE sans constat « non versé » d''un superadmin dans la même transaction' AS detail
       FROM public.audit_logs a
      WHERE a.object_type = 'cashouts' AND a.old_value->>'status' = 'INCERTAIN' AND a.new_value->>'status' = 'ECHOUE'
-       AND NOT (a.old_value->>'samirpay_transaction_id' IS NOT NULL
-                AND a.new_value->>'samirpay_transaction_id' = a.old_value->>'samirpay_transaction_id'
-                AND COALESCE(a.new_value->>'provider_status', '') IN ('FAILED', 'CANCELLED'))
        AND NOT EXISTS (SELECT 1 FROM public.audit_logs d
                         WHERE d.object_type = 'cashouts' AND d.object_id = a.object_id AND d.action = 'CASHOUT_NOT_SENT'
                           AND d.user_id IS NOT NULL AND d.user_role = 'SUPERADMIN' AND d.created_at = a.created_at
