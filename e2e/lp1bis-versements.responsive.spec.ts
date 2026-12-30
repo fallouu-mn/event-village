@@ -63,13 +63,17 @@ for (const v of [{ width: 320, height: 640, theme: 'clair' as const }, { width: 
 
             await page.goto('/admin/finance');
             await expect(page.getByRole('heading', { name: 'Versements à reprendre' })).toBeVisible({ timeout: 30_000 });
+            await page.waitForLoadState('networkidle');
             await visible(page, /^Livrer l’achat payé/).scrollIntoViewIfNeeded();
+            await page.waitForTimeout(800); // défilement terminé avant la capture
             await check('liste');
 
             // « Constater non versé » : avertissement, et rien ne s'active sans le texte retapé
             await visible(page, /^Constater non versé/).click();
             const dialog = page.getByRole('alertdialog');
-            await expect(dialog.getByText('Un envoi a peut-être eu lieu')).toBeVisible();
+            await expect(dialog.getByText('Un envoi a peut-être eu lieu'), 'avertissement à l’écran dès l’ouverture, sans défiler').toBeInViewport({ ratio: 1 });
+            await expect(dialog.getByText(/faites chercher ce versement dans le journal du serveur/)).toBeInViewport({ ratio: 0.8 });
+            await check('non-verse-avertissement');
             await dialog.getByLabel(/^Référence du support SamirPay/).fill('SUP-1');
             await dialog.getByLabel(/^Motif/).fill(NOTE);
             const confirm = dialog.getByRole('button', { name: 'Constater non versé' });

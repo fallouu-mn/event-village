@@ -72,7 +72,7 @@ describe('Avis et écran de l’administration', () => {
         const screen = read('components/admin/RefundsToRetry.tsx');
         assert.match(screen, /const NOT_SENT_TYPED = 'NON PARTI';/);
         assert.match(screen, /requireText=\{isNotSent \? NOT_SENT_TYPED : undefined\}/);
-        assert.match(screen, /\{isNotSent && \(\n\s+<StatusBanner tone="danger" title="Un envoi a peut-être eu lieu">\n[^<]*dans le journal du serveur[^<]*ferait payer deux fois/);
+        assert.match(screen, /\{isNotSent && \(\n\s+\/\/ [^\n]+\n\s+<div tabIndex=\{-1\} data-autofocus="true" className="focus:outline-none">\n\s+<StatusBanner tone="danger" title="Un envoi a peut-être eu lieu">\n[^<]*dans le journal du serveur[^<]*ferait payer deux fois/);
     });
 
     test('double « Renvoyer » : le service envoie à la base l’envoi qu’il vient de relire', () => {

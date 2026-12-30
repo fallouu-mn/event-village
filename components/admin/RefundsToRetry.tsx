@@ -570,9 +570,12 @@ export function RefundsToRetry({ refreshToken = 0 }: RefundsToRetryProps) {
               <dd className="min-w-0 break-words text-foreground-strong">{target.block_label ? `${target.state_label} : ${target.block_label}` : target.state_label}</dd>
             </dl>
             {isNotSent && (
-              <StatusBanner tone="danger" title="Un envoi a peut-être eu lieu">
-                L’application a demandé ce versement à SamirPay et n’a pas reçu de réponse claire. Avant de continuer, faites chercher ce versement dans le journal du serveur : si un identifiant de transaction y figure, l’argent est parti. Le constater « non versé » ferait payer deux fois.
-              </StatusBanner>
+              // Lecture commencée ici, pas dans le champ « Motif » : sur un petit téléphone, il ferait défiler l'avertissement hors de vue
+              <div tabIndex={-1} data-autofocus="true" className="focus:outline-none">
+                <StatusBanner tone="danger" title="Un envoi a peut-être eu lieu">
+                  L’application a demandé ce versement à SamirPay et n’a pas reçu de réponse claire. Avant de continuer, faites chercher ce versement dans le journal du serveur : si un identifiant de transaction y figure, l’argent est parti. Le constater « non versé » ferait payer deux fois.
+                </StatusBanner>
+              </div>
             )}
             {decision?.action === 'resend' && target.resend_warning && (
               <StatusBanner tone="danger" title="Risque de payer deux fois">{target.resend_warning}</StatusBanner>

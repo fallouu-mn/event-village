@@ -143,11 +143,12 @@ Aucun `EXECUTE`, aucun `ALTER FUNCTION`, aucune règle RLS changée. Écritures 
 
 ## 6. Exécutions
 
-**Runs complets : 0/4.** Un run rapide.
+**Runs complets : 2/4.** Un run rapide.
 
 | Run | Type | Commit | Résultat |
 |---|---|---|---|
-| 1296 | rapide, 202 suites | `665bc8e570` | rouge : 12 suites. Les suites du lot sont vertes du premier coup. 4 rouges : la règle x3 ne connaissait pas M-3, corrigée. 8 rouges : `notification_outbox_claim` a dépassé 8 s pendant deux minutes, sur la base unique du run rapide où la file des avis était devenue énorme |
+| 1296 | rapide, 202 suites | `665bc8e570` | rouge : 12 suites. Les suites du lot sont vertes du premier coup. 4 rouges : la règle x3 ne connaissait pas M-3, corrigée. 8 rouges : `notification_outbox_claim` a dépassé 8 s pendant deux minutes, sur la base unique du run rapide où la file des avis était devenue énorme ; pas revenu au run suivant |
+| 1297 | **complet** | `ea83c62243` | 774 suites sur 774, construction, budgets, e2e et mesure mobile verts. Rouge : un essai responsive sur 399, `lot12d` ligne 413 (`/admin/services`), test intermittent déjà inscrit à `docs/audit-final-intermittents.md`, écran non touché par ce lot |
 
 Rien n'a été lancé en local contre une base : Docker n'y tourne pas. Aucun appel au vrai SamirPay.
 
