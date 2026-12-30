@@ -142,14 +142,16 @@ Suites existantes complétées, aucun contrôle retiré : `notif-modeles`, `noti
 
 ## 6. Exécutions
 
-**Runs complets : 2/4.** Deux runs rapides en plus.
+**Runs complets : 3/4.** Quatre runs rapides en plus.
 
 | Run | Type | Commit | Résultat |
 |---|---|---|---|
 | 1289 | rapide, 174 suites | `a6a73c1a16` | rouge : 2 suites (droit d'écriture oublié sur `payment_watch`, titres d'avis mal recopiés dans un test), corrigées |
 | 1290 | complet | `ee1a0278d1` | rouge : 3 suites statiques (messages SQL avec un nom de fonction, filtre interpolé, ligne citée par la recette), corrigées ; et le test intermittent du § 7, point 5 |
 | 1291 | rapide, 13 suites | `50dba741b9` | vert |
-| 1292 | **complet** | `fbc880c761` | **vert** |
+| 1292 | **complet** | `fbc880c761` | **vert**, avant la contre-vérification |
+| 1293 | rapide, 180 suites | `b5c792740d` | rouge : 2 suites (identifiant technique dans un avis, interdit ; liste attendue du script de vérification à compléter), corrigées |
+| 1294 | rapide, 17 suites | `032fb80a83` | vert |
 
 Sortie du run 1292 :
 
