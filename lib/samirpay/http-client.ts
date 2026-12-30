@@ -15,7 +15,7 @@
  * Une réponse hors format est journalisée et levée (INVALID_RESPONSE, ou UNCERTAIN pour un transfert) : jamais un
  * succès supposé. Aucun numéro dans les journaux.
  */
-import type { PaymentGateway } from '@/lib/integrations/types';
+import type { GatewayReadOptions, PaymentGateway } from '@/lib/integrations/types';
 import { getServerEnv } from '@/lib/env';
 import {
     SAMIRPAY_STATUSES,
@@ -159,9 +159,10 @@ export class SamirPayHttpClient implements PaymentGateway {
      * Appel HTTP brut. Délai dépassé ou coupure → UNCERTAIN (le corps est lu en texte puis
      * analysé : un 502 HTML n'est plus une SyntaxError non typée).
      */
-    private async call(method: 'GET' | 'POST', path: string, body?: Json): Promise<RawResponse> {
+    private async call(method: 'GET' | 'POST', path: string, body?: Json, maxMs?: number): Promise<RawResponse> {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), this.env.SAMIRPAY_TIMEOUT_MS);
+        const timeoutMs = Math.min(this.env.SAMIRPAY_TIMEOUT_MS, maxMs ?? Number.POSITIVE_INFINITY);
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
         try {
             const res = await fetch(this.url(path), {
                 method,
@@ -185,7 +186,7 @@ export class SamirPayHttpClient implements PaymentGateway {
             return { status: res.status, body: parsed };
         } catch (err) {
             const aborted = err instanceof Error && err.name === 'AbortError';
-            throw new SamirPayError('UNCERTAIN', aborted ? `SamirPay : délai de ${this.env.SAMIRPAY_TIMEOUT_MS} ms dépassé (${method} ${path.split('/').slice(0, 4).join('/')}).` : `SamirPay injoignable : ${err instanceof Error ? err.message : String(err)}`);
+            throw new SamirPayError('UNCERTAIN', aborted ? `SamirPay : délai de ${timeoutMs} ms dépassé (${method} ${path.split('/').slice(0, 4).join('/')}).` : `SamirPay injoignable : ${err instanceof Error ? err.message : String(err)}`);
         } finally {
             clearTimeout(timer);
         }
@@ -261,9 +262,9 @@ export class SamirPayHttpClient implements PaymentGateway {
         };
     }
 
-    async checkTransactionStatus(transactionId: string): Promise<SamirPayStatusResult> {
+    async checkTransactionStatus(transactionId: string, options?: GatewayReadOptions): Promise<SamirPayStatusResult> {
         const context = `Statut ${transactionId}`;
-        const res = await this.call('GET', `/api/tiers/payments/${encodeURIComponent(transactionId)}/status`);
+        const res = await this.call('GET', `/api/tiers/payments/${encodeURIComponent(transactionId)}/status`, undefined, options?.timeoutMs);
         const c = readC(res.body);
         if (res.status === 200) {
             const status = (c?.status ?? '').toUpperCase() as SamirPayTransactionStatus;
@@ -287,8 +288,8 @@ export class SamirPayHttpClient implements PaymentGateway {
         throw err;
     }
 
-    async getSolde(): Promise<SamirPaySoldeResult> {
-        const res = await this.call('GET', '/api/tiers/payments/solde');
+    async getSolde(options?: GatewayReadOptions): Promise<SamirPaySoldeResult> {
+        const res = await this.call('GET', '/api/tiers/payments/solde', undefined, options?.timeoutMs);
         if (res.status !== 200) throw this.failure(res, 'Solde', { conflict: 'INVALID_RESPONSE', unexpected: 'INVALID_RESPONSE' });
         const a = readA(res.body);
         const solde = decimal(a?.body?.solde);

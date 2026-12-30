@@ -71,7 +71,7 @@ import {
   toSafeExternalUrl,
   type PaymentHandoff,
 } from '@/lib/payments/payment-client';
-import { REFUND_DELAYED_LABEL } from '@/lib/payments/payment-labels';
+import { PAYMENT_REVIEW_LABEL, REFUND_DELAYED_LABEL } from '@/lib/payments/payment-labels';
 import { OPERATOR_LABELS } from '@/lib/samirpay/types';
 import { TICKETS_AFTER_PURCHASE } from '@/components/event-page/signals';
 import { joyKindOf, joyMessage, joySeen, markJoySeen, shouldCelebrate, withoutCelebrationParam } from '@/lib/ui/joie';
@@ -116,6 +116,8 @@ interface PaymentStatusView {
   paymentDeadline: number | null;
   /** Lot 9 bis (B9) : un remboursement de ce paiement est retardé (refundDelayed). */
   refundDelayed: boolean;
+  /** Lot P1 (D3) : argent reçu, achat à vérifier par l'équipe (under_review) : ni annulation, ni nouvel essai. */
+  underReview: boolean;
   ticketIds: string[];
   /** Cible du paiement (target_type) : TICKET, SUBSCRIPTION, ORDER… */
   targetType: string | null;
@@ -226,6 +228,7 @@ function parseStatusBody(body: unknown): PaymentStatusView | null {
     holdMinutes: holdMinutes !== null && holdMinutes > 0 ? holdMinutes : null,
     paymentDeadline,
     refundDelayed: b.refundDelayed === true,
+    underReview: b.under_review === true,
     ticketIds: b.ticket_ids as string[],
     targetType,
     event,
@@ -243,6 +246,16 @@ function parseStatusBody(body: unknown): PaymentStatusView | null {
 function describeStatus(p: PaymentStatusView, ctx: { expired: boolean; stale: boolean }): StatusMeta {
   const label = p.operator ? operatorLabel(p.operator) : null;
   const amount = formatFcfa(p.amount);
+  if (p.underReview) {
+    return {
+      badge: 'En attente',
+      chip: null,
+      tone: 'pending',
+      title: 'Vérification en cours',
+      description: PAYMENT_REVIEW_LABEL,
+      icon: Hourglass,
+    };
+  }
   switch (p.status) {
     case 'PENDING':
       if (ctx.stale) {
@@ -439,7 +452,7 @@ function usePaymentStatusPolling(id: string | null) {
         setConnectionIssue(false);
         setPayment(view);
         setLoad({ kind: 'ready' });
-        if (view.status !== 'PENDING') {
+        if (view.status !== 'PENDING' || view.underReview) {
           active = false;
           return;
         }
@@ -627,7 +640,7 @@ export default function PaymentStatusPage(props: { params: Promise<{ id: string 
   const startedHereRef = useRef(false);
   const [joy, setJoy] = useState<string | null>(null);
 
-  const isPending = payment?.status === 'PENDING';
+  const isPending = payment?.status === 'PENDING' && !payment.underReview;
   const expiresAt = payment?.expiresAt ?? null;
   const now = useNow(isPending && expiresAt !== null);
   const remainingMs = expiresAt !== null ? expiresAt - now : null;
@@ -821,7 +834,7 @@ export default function PaymentStatusPage(props: { params: Promise<{ id: string 
     const linkIsWeb = link !== null && (link.protocol === 'https:' || link.protocol === 'http:');
     const qrCode = handoff && !isMobile ? handoff.qrCode : null;
     const progress = remainingMs !== null && windowMs ? Math.min(1, Math.max(0, remainingMs / windowMs)) : 0;
-    const showSteps = payment.status === 'PENDING' || payment.status === 'SUCCESS';
+    const showSteps = isPending || payment.status === 'SUCCESS';
     const canRetry = meta.tone === 'failed' && payment.retryUrl !== null;
 
     content = (
@@ -841,7 +854,7 @@ export default function PaymentStatusPage(props: { params: Promise<{ id: string 
           {/* État */}
           <header className="space-y-4 text-center">
             <div className="relative mx-auto h-20 w-20">
-              {meta.tone === 'pending' && !stale && (
+              {isPending && !stale && (
                 <span className="absolute inset-0 rounded-full bg-warning/25 motion-safe:animate-ping" aria-hidden="true" />
               )}
               <div className={cn('relative flex h-20 w-20 items-center justify-center rounded-full border', styles.circle)}>
@@ -1115,6 +1128,12 @@ export default function PaymentStatusPage(props: { params: Promise<{ id: string 
                 )}
               </>
             ) : null}
+
+            {payment.underReview && (
+              <LinkButton href="/aide" variant="secondary" size="lg" fullWidth leftIcon={<LifeBuoy size={16} aria-hidden="true" />}>
+                Contacter le support
+              </LinkButton>
+            )}
 
             {meta.tone === 'unknown' && (
               <>

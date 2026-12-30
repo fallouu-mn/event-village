@@ -56,6 +56,10 @@ const SANS_OBJET: Record<string, string> = {
     ADMIN_CASHOUT_UNCERTAIN: 'file « Versements à reprendre » (aucune fiche par versement ; après-lancement)',
     // Lot « Légal A » (ajouts signalés au rapport) : alerte à 10 jours, signalement d'un contenu, accusé de réception
     ADMIN_REFUND_OVERDUE: 'file « Remboursements à verser » (aucune fiche par remboursement ; après-lancement)',
+    // Lot P1 (ajouts signalés au rapport)
+    ADMIN_PAYMENT_TO_REVIEW: 'file « Versements à reprendre » (aucune fiche par paiement ; après-lancement)',
+    ADMIN_CASHOUT_SECOND_TRANSACTION: 'file « Versements à reprendre » (aucune fiche par versement ; la transaction est au journal d’audit)',
+    ADMIN_PAYMENTS_STUCK: 'file « Versements à reprendre » (aucune fiche par paiement ; après-lancement)',
     ADMIN_CONTENT_REPORTED: 'file « Signalements » de l’administration (aucune fiche par signalement)',
     CONTENT_REPORT_RECEIVED: 'accusé de réception : la réponse « Signaler un contenu » de la page d’aide',
     // Contre-vérification du lot 12c (point 7, modification signalée au rapport) : SMS du remboursement d'une commande

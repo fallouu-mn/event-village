@@ -111,6 +111,9 @@ export interface PushSendResult {
 }
 export interface PushAdapter { send(target: PushTarget, message: PushMessage, options: PushSendOptions): Promise<PushSendResult> }
 
+/** Lot P1 : délai d'une lecture (statut, solde), au plus celui de la configuration. Jamais pour un envoi d'argent. */
+export interface GatewayReadOptions { timeoutMs?: number }
+
 /**
  * Passerelle de paiement, alignée sur le contrat SamirPay (lot 2). Les échecs sont levés en
  * SamirPayError (nature REJECTED, DUPLICATE, NOT_FOUND, UNAUTHORIZED, INVALID_RESPONSE ou UNCERTAIN).
@@ -119,9 +122,9 @@ export interface PaymentGateway {
     /** Cashin direct (POST /api/tiers/direct/initPayment). */
     initDirectPayment(payload: SamirPayDirectInitRequest): Promise<SamirPayDirectInitResult>;
     /** Statut d'une transaction par son identifiant SamirPay (GET /api/tiers/payments/{id}/status). */
-    checkTransactionStatus(transactionId: string): Promise<SamirPayStatusResult>;
+    checkTransactionStatus(transactionId: string, options?: GatewayReadOptions): Promise<SamirPayStatusResult>;
     /** Solde du compte partenaire (GET /api/tiers/payments/solde). */
-    getSolde(): Promise<SamirPaySoldeResult>;
+    getSolde(options?: GatewayReadOptions): Promise<SamirPaySoldeResult>;
     /** Cashout (POST /api/tiers/payments/send) — aucune clé d'idempotence côté SamirPay. */
     sendCashout(payload: SamirPayCashoutRequest): Promise<SamirPayCashoutResult>;
 }

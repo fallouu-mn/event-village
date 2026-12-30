@@ -305,4 +305,19 @@ export const ECRITURES_ARGENT: readonly EcritureArgent[] = [
         raison: 'nettoyage unique : payeur reporté du motif vers refund_payer s’il y manque et qu’un remboursement a eu lieu, suffixe du motif retiré, entier ou coupé à 300 caractères ; aucun montant touché ; fonction retirée aussitôt',
         rapport: 'docs/lot-b3-fuites-rapport.md',
     },
+    // ── Lot P1 (défaut D2 : versement à moitié fait) ──
+    {
+        fichier: '20270316000001_lp1_versements.sql',
+        fonction: 'public.cashout_settle',
+        table: 'cashouts',
+        raison: 'issue d’un versement et champs du prestataire, écrits par le serveur jusqu’ici, maintenant dans la même transaction que leurs effets',
+        rapport: 'docs/audit/lot-p1.md',
+    },
+    {
+        fichier: '20270316000001_lp1_versements.sql',
+        fonction: 'public.cashouts_effects_resume',
+        table: 'cashouts',
+        raison: 'reprise en échec : motif, signalement unique aux administrateurs et rang dans la file ; ni statut, ni montant changés',
+        rapport: 'docs/audit/lot-p1.md',
+    },
 ];

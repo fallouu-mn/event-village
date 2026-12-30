@@ -374,4 +374,7 @@ export const MANIFESTE_MIGRATIONS: Readonly<Record<string, string>> = {
     '20270314000001_lb3_payeur.sql': 'c3592cd246ef463d26b259c82887f9a934ebfcc3c41622015de5e80df923ddd8',
     '20270314000002_lb3_colonnes.sql': '08c353b40ba47be96377ad433a1056ad1a26c3b9e3627edde21ce2b06e9ae63b',
     '20270314000003_lb3_journal.sql': '850e39b6e5be0ad4dcd8fe630154439cc4bee5bdb35a3dd13ab08e370497c44b',
+    // Lot P1 (paiements : D1, D2, D3 ; fusion du 30/12/2026)
+    '20270316000001_lp1_versements.sql': '0b8ed70d027a761703368f169e7808c742b351ae94f12c8051e2fe2ebcc54d0f',
+    '20270316000002_lp1_suivi_paiements.sql': '0e251880c28c1af6e5d32f7269170962c8b7b43520f901fad5f0db76d4c1c3a3',
 };

@@ -288,6 +288,9 @@ export const OUTBOX_TYPE_LABELS: Readonly<Record<string, string>> = {
     REFERRAL_PROVIDER_VALIDATED: 'Prestataire invité validé',
     // Lot « Légal A » : remboursement en retard, contenu signalé, accusé de réception
     ADMIN_REFUND_OVERDUE: 'Remboursement non versé depuis 10 jours',
+    ADMIN_PAYMENT_TO_REVIEW: 'Paiement reçu, achat à vérifier',
+    ADMIN_PAYMENTS_STUCK: 'Paiements non vérifiés après 3 essais',
+    ADMIN_CASHOUT_SECOND_TRANSACTION: 'Versement peut-être payé deux fois',
     ADMIN_CONTENT_REPORTED: 'Contenu signalé',
     CONTENT_REPORT_RECEIVED: 'Signalement reçu',
     REFERRAL_EARNED: 'Commissions de parrainage de la veille',

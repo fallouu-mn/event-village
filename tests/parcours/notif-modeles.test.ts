@@ -397,6 +397,10 @@ const EXPECTED: ExpectedType[] = [...lot9bisExpected(), ...lot9terExpected(), ..
     // Lot « Légal A » (ajouts signalés au rapport) : remboursement non versé à 10 jours (Q9), signalement d'un contenu et
     // accusé de réception (G28)
     ess('ADMIN_REFUND_OVERDUE', [I, P, M], 'ADMIN', 'B', 'CASHOUT_ALERT', ['/admin/finance#remboursements-a-verser'], 'Remboursement en retard', 'refunds.manage'),
+    // Lot P1 (migration 20270316000002, ajouts signalés au rapport) : paiement à vérifier, paiements non vérifiés
+    ess('ADMIN_PAYMENT_TO_REVIEW', [I, P, M], 'ADMIN', 'B', 'CASHOUT_ALERT', ['/admin/finance#versements-a-reprendre'], 'Paiement à vérifier', 'refunds.manage'),
+    ess('ADMIN_PAYMENTS_STUCK', [I, P, M], 'ADMIN', 'B', 'CASHOUT_ALERT', ['/admin/finance#versements-a-reprendre'], 'Paiements non vérifiés', 'refunds.manage'),
+    ess('ADMIN_CASHOUT_SECOND_TRANSACTION', [I, P, M], 'ADMIN', 'B', 'CASHOUT_ALERT', ['/admin/finance#versements-a-reprendre'], 'Versement peut-être payé deux fois', 'refunds.manage'),
     ess('ADMIN_CONTENT_REPORTED', [I, P, M], 'ADMIN', 'B', 'ADMIN_REVIEW', ['/admin/signalements'], 'Contenu signalé', 'events.write'),
     ess('CONTENT_REPORT_RECEIVED', [I, M], 'CLIENT', 'A', 'ALERT', ['/aide#signaler'], 'Signalement reçu'),
     sync('OTP_AUTH_HOOK'),
@@ -563,6 +567,8 @@ function variants(type: string, base: Data): Data[] {
         dataFrom(base, { resume_count: 999, uncertain_count: 999, duplicate_count: 999, debt_count: 999 }), dataFrom(base, { resume_count: 99, uncertain_count: 0, duplicate_count: 0, debt_count: 0 })];
     // Lot 13g-1 (ajout signalé) : SMS groupé des signalements, compteur seul puis au pire cas
     if (type === 'ADMIN_CONTENT_REPORTED_SMS') return [dataFrom(base, { report_count: 1 }), dataFrom(base, { report_count: 99 }), dataFrom(base, { report_count: 999 })];
+    // Lot P1 (ajout signalé) : un paiement, puis un avis groupé
+    if (type === 'ADMIN_PAYMENTS_STUCK') return [dataFrom(base, { count: 1 }), dataFrom(base, { count: 500 })];
     return type === 'ADMIN_EVENT_CHANGED' ? adminChangeVariants(base) : [base]; // lot 9 ter (B.7 T-B3) : parties PRICE et CHANNELS
 }
 

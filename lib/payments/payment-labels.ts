@@ -25,6 +25,9 @@ const TARGET_LABELS: Readonly<Record<string, string>> = {
 /** Lot 9 bis (B9, contrat 5.1) : état honnête d'un remboursement présent dans « Versements à reprendre ». */
 export const REFUND_DELAYED_LABEL = 'Remboursement retardé, l’équipe Event Village s’en occupe.';
 
+/** Lot P1 (D3) : argent encaissé, achat que la base refuse de confirmer. Texte décidé par Fallou (30/12/2026). */
+export const PAYMENT_REVIEW_LABEL = 'Paiement reçu, en cours de vérification. Nous vous contactons rapidement.';
+
 /**
  * Libellé du statut d'un paiement. Lot 9 bis (B9) : `refundDelayed` (versement du remboursement dans
  * cashouts_to_resume) remplace « Remboursement en cours » par REFUND_DELAYED_LABEL.

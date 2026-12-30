@@ -524,6 +524,8 @@ remboursement de ce billet est en cours : vous serez prévenu dès le versement.
    | Nom toujours manquant | « Le prénom ou le nom du bénéficiaire manque encore : complétez son profil, puis renvoyez le versement. » |
    | Statut SamirPay illisible | « Statut SamirPay momentanément illisible : réessayez dans un instant. » |
    | Remis à envoyer mais envoi en échec | « Versement remis à envoyer, mais l’envoi n’a pas abouti : il repartira automatiquement. » |
+   | Envoi parti mais non enregistré | « L’argent est parti chez SamirPay (transaction {identifiant}), mais l’envoi n’a pas pu être enregistré. Notez cet identifiant et ne renvoyez pas ce versement : vérifiez-le auprès de SamirPay, puis marquez-le versé. » |
+   | Envoi commencé, issue inconnue | « L’envoi a commencé, mais son issue n’est pas connue. Ne renvoyez pas ce versement : vérifiez-le d’abord auprès de SamirPay. » |
    | Droit absent en base | « Action non autorisée. » |
    | Panne | « Renvoi du versement momentanément impossible. » |
    | Réponse perdue | « Résultat inconnu » / « La réponse du serveur n’est pas arrivée : la décision a pu être prise. Relisez la liste avant de recommencer. » |
