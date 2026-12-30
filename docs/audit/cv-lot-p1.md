@@ -189,3 +189,79 @@ ligne n'en a pas : journal `CASHOUT_OUTCOME_CONFLICT` et avis aux administrateur
 - **Peuvent attendre P2, avec l'accord de Fallou** : M-2, M-3, M-4, M-5, M-6, M-8.
 - **Ensuite** : nouvelles empreintes au rapport du lot, relecture de `cashout_settle` et de `payments_reconcile_alert`, puis un run
   complet (2 sur 4 déjà utilisés par P1).
+
+---
+
+## Relecture des corrections
+
+30/12/2026. Corrections relues de `a950daaa53` à `c6c1411dac` ; run 1295 relu sur GitHub. Lecture seule : aucun code modifié, rien de
+commité, aucun run lancé, aucune base réelle interrogée.
+
+### Verdict : **fusionnable**
+
+- **B-1, I-1, I-2, I-3, M-1 et M-7 sont corrigés.** Aucun nouveau bloquant, aucun nouvel important. Quatre mineurs, tous possibles en P2.
+- **Ordre obligatoire** : les deux migrations, le script `03-verification.sql`, puis le code. Les deux lignes du manifeste entrent dans le
+  commit de fusion.
+- **Une consigne avant de « Constater non versé »** un versement incertain : chercher d'abord sa clé dans le journal du serveur (R-1).
+
+**Méthode.** Le vrai `CashoutService` et les vraies fonctions SQL, sur un Postgres en mémoire hors du dépôt, avec les mêmes scénarios sur
+l'ancien code puis sur le nouveau. Tables réduites ; frais, avis, mot de passe et droits d'administrateur simplifiés ; réponses de
+SamirPay simulées. Les tests du lot, eux, n'ont pas été relancés ici : ils demandent un Supabase local. Leur résultat vient du run 1295.
+
+### 1. Les corrections ferment-elles les scénarios ?
+
+| Constat | Ancien code | Nouveau code | Le test échouerait-il sans la correction ? |
+|---|---|---|---|
+| **B-1** T1 échoue, T2 en attente | retrait `REJECTED`, 10 000 F rendus alors que T2 est en route | ligne inchangée sur T2, aucun crédit | Oui : il exige `ENVOYE`, aucun crédit et `STALE_ATTEMPT` |
+| **B-1** T1 échoue, T2 encore en vol | recrédité ; le succès de T2 est refusé ensuite | rien d'écrit, puis T2 se solde : `PAID`, aucun crédit | Oui, même test |
+| **B-1** remboursement | `FAILED`, renvoyable sans relire SamirPay | reste `PENDING` sur T2 | Oui, avec le vrai « Renvoyer » |
+| **I-3** marqué versé, puis autre transaction réussie ou en attente | aucune trace | `CONFIRME` gardé, identifiant au journal, un avis | Oui, dans les deux cas |
+| **I-3** marqué versé, puis aucune réponse | `CONFIRME` redevient `INCERTAIN` | `CONFIRME` gardé | Oui |
+| **I-2** une ou deux écritures en panne | identifiant perdu | identifiant enregistré | Oui |
+| **I-2** les trois en panne | identifiant perdu, « il repartira automatiquement » | identifiant au journal du serveur et dans le message | Oui |
+| **I-2** frais négatifs | identifiant perdu | identifiant enregistré, sans les frais | Oui |
+| **I-1** panne de 2 h, 1 vente par minute, erreur immédiate | 21 avis | **2 avis**, à une heure d'écart | Oui : il attend 0 avis au passage suivant |
+| **M-1** ligne malade dont l'avis échoue aussi | toute la reprise s'annule | 1 en échec, 1 reprise | Oui (4 c) |
+| **M-7** | effets cassés pour toutes les lignes | une seule ligne cassée, l'autre vérifiée | Oui (4 b) |
+
+La colonne « test » vient de la lecture de chaque assertion, comparée à ce que l'ancien code a donné dans l'essai.
+
+### 2. Les ajouts
+
+- **`cashout_settle`, `p_attempt`** ✔. Comparé sous verrou (`versements.sql:95-108`), avant tout autre contrôle ; absent, la fonction lève
+  une erreur. L'heure de réservation est relue de la base, donc comparée à l'identique. La reprise passe celle de la ligne qu'elle a
+  verrouillée. `STALE_ATTEMPT` n'est compté ni comme échec, ni comme alerte.
+- **`payments_reconcile_alert`** ✔. Verrou, puis une heure depuis le dernier avis (`suivi.sql:137-140`). La guérison d'un paiement
+  n'efface pas cette heure. Ceux qui attendent partent groupés : 60 dans le second avis de l'essai. Les avis « paiement à vérifier » ne
+  sont pas freinés.
+- **`cashout_second_transaction`** ✔, sauf R-2. Ne modifie aucun versement. Résultats de l'essai :
+
+| Versement « marqué versé » | Signalé ? |
+|---|---|
+| même transaction, référence `TX…` rendue par SamirPay (réussie ou en attente) | non ✔ |
+| même transaction, identifiant saisi en majuscules | non ✔ |
+| marqué versé pendant la relecture de la tâche, puis réussi | non ✔ |
+| écriture faite mais réponse de la base perdue, puis nouvel essai | non ✔ |
+| autre transaction | oui, une fois ✔ |
+| même transaction, référence `TX…` saisie, mais **non rendue** par SamirPay | **oui, à tort** : R-2 |
+
+### 3. Nouvelles failles, registres, empreintes
+
+- **Droits** ✔ : les fonctions du lot restent `SECURITY DEFINER`, `search_path` fixé, `service_role` seul.
+- **Registres** ✔ : entrées exactes et citées au rapport. `cashout_second_transaction` n'écrit aucune table d'argent et n'appelle aucun
+  écrivain : rien à inscrire. Aucun `EXECUTE`, aucun déclencheur, inventaire TypeScript inchangé.
+- **Gardes relancées hors du dépôt** : recopies, argent, manifeste, registres, règles RLS et `lp1-statique`, 128 tests, tous verts.
+- **Empreintes** ✔ recalculées sur le contenu commité : `0b8ed70d…` et `0e251880…`, égales à celles du rapport. Manifeste pas encore
+  complété, comme le veut la règle.
+- **Run 1295** ✔ : complet, tous ses jobs verts, commit `654b3cdc58`. Seul le rapport du lot a changé depuis.
+
+### Mineurs restants (P2)
+
+| N° | Constat et preuve | Proposition |
+|---|---|---|
+| R-1 | **Identifiant au journal du serveur seulement** quand les trois écritures échouent hors d'un « Renvoyer » (tâche, annulation, remboursement direct). L'administrateur ne voit qu'un versement `INCERTAIN`, et « Constater non versé » reste permis : sans lire ce journal, il pourrait recréditer un partenaire déjà payé. C'est la limite connue d'I-2, écrite au rapport du lot. | Consigne ci-dessus ; en P2, la rappeler sur l'écran |
+| R-2 | **Faux avis possible** : si l'administrateur saisit la référence `TX…` et que SamirPay ne la rend pas, la même transaction passe pour une seconde. Le client la traite comme facultative (`http-client.ts:323`). L'avis dit « peut-être », aucun argent ne bouge. Le cas où la référence est rendue n'a pas de test : `cv-meme` ne couvre que l'identifiant. | Un test avec référence ; dire dans l'avis de comparer aussi la référence |
+| R-3 | **Marqué versé, puis aucune réponse de SamirPay** : l'argent est peut-être parti deux fois, mais seul le journal le dit, sans avis (`service:498-499`). Même famille que M-4. | Le traiter avec M-4 |
+| R-4 | **T1 réussit après un « Renvoyer » alors que T2 n'est pas encore partie** (solde illisible ou insuffisant) : l'avis part, mais rien ne retient T2, envoyée à un passage suivant. Par lecture. Il faut que SamirPay ait d'abord dit T1 échouée. | Bloquer la ligne quand une seconde transaction arrive sur un versement encore à envoyer |
+
+M-2, M-3, M-4, M-5, M-6, M-8 et le double « Renvoyer » restent ouverts, comme convenu ; ils sont bien repris au § 8 du rapport du lot.
