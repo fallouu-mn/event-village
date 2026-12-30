@@ -1,0 +1,220 @@
+# Vidéo de présentation : filme la vraie application en local (données inventées, faux services, base jetable), puis monte le film.
+# Se lance seulement à la main (Actions > « Vidéo de présentation » > Run workflow) et lit sa consigne dans video/execution.json.
+# Les quatre exécutions prévues sont faites (docs/video/rapport.md) : une nouvelle demande l'accord de Fallou.
+name: Vidéo de présentation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: video
+  cancel-in-progress: false
+
+jobs:
+  consigne:
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.c.outputs.mode }}
+      tournage: ${{ steps.c.outputs.tournage }}
+      sequences: ${{ steps.c.outputs.sequences }}
+      reprise: ${{ steps.c.outputs.reprise }}
+      voix: ${{ steps.c.outputs.voix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: c
+        run: |
+          node -e "
+          const c=JSON.parse(require('fs').readFileSync('video/execution.json','utf8'));
+          if(!['repetition','film'].includes(c.mode)||!(c.numero>=1&&c.numero<=4)) throw new Error('consigne invalide');
+          const s=(c.sequences??[]).join('|'); if(!/^[a-z|-]*$/.test(s)) throw new Error('séquences invalides');
+          console.log('mode='+c.mode); console.log('tournage='+(c.tournage?'oui':'non')); console.log('sequences='+s);
+          console.log('reprise='+(Number(c.reprise)||'')); console.log('voix='+(Number(c.voix)||''));
+          " >> "$GITHUB_OUTPUT"
+          cat video/execution.json
+
+  # ── Le tournage : l'application construite et servie comme en production, ses paiements et ses SMS sur les faux services locaux ──
+  tournage:
+    needs: consigne
+    if: ${{ needs.consigne.outputs.tournage == 'oui' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with: { version: 3.4.0 }
+      - name: Jetons d'accès à 3 600 s (états de connexion rejoués, ce job seulement)
+        run: |
+          sed -i -E 's/^jwt_expiry = 600$/jwt_expiry = 3600/' supabase/config.toml
+          grep -qx 'jwt_expiry = 3600' supabase/config.toml
+      - name: Supabase local, en arrière-plan
+        run: nohup bash scripts/ci-supabase-start.sh /tmp/supabase-start.log > /dev/null 2>&1 &
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/cache@v4
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-1.64.1
+      - run: |
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then npx playwright install-deps chromium; else npx playwright install --with-deps chromium; fi
+      - name: Attendre Supabase, réglages locaux, base neuve
+        run: |
+          for i in $(seq 1 300); do [ -f /tmp/supabase-start.log.code ] && break; sleep 2; done
+          tail -n 25 /tmp/supabase-start.log
+          [ "$(cat /tmp/supabase-start.log.code)" = "0" ]
+          bash video/ci/environnement.sh
+          nohup bash -c 'supabase db reset > /tmp/db-reset.log 2>&1; echo $? > /tmp/db-reset.code' > /dev/null 2>&1 &
+      - name: Construire l'application (ne lit pas la base)
+        run: |
+          set -o pipefail
+          node scripts/verify.mjs --etapes build 2>&1 | tail -n 60
+      - name: Démarrer l'application et les faux services
+        run: |
+          for i in $(seq 1 300); do [ -f /tmp/db-reset.code ] && break; sleep 2; done
+          tail -n 15 /tmp/db-reset.log; [ "$(cat /tmp/db-reset.code)" = "0" ]
+          nohup node scripts/e2e/fake-services.mjs > /tmp/fake-services.log 2>&1 &
+          nohup node scripts/e2e/start-app.mjs > /tmp/next-start.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://127.0.0.1:4010/__test/health && curl -fsS -o /dev/null http://127.0.0.1:3000/login; then exit 0; fi
+            sleep 2
+          done
+          tail -n 60 /tmp/fake-services.log /tmp/next-start.log; exit 1
+      - name: Images des séquences gardées d'une exécution précédente
+        if: ${{ needs.consigne.outputs.reprise != '' }}
+        uses: actions/download-artifact@v4
+        with: { name: tournage, path: .video, run-id: "${{ needs.consigne.outputs.reprise }}", github-token: "${{ github.token }}" }
+      - name: Données et connexions
+        run: |
+          set -o pipefail
+          rm -rf .video/echecs .video/donnees.json .video/connexions
+          npx playwright test -c video/tournage/playwright.config.ts -g 'données du film' 2>&1 | tee /tmp/preparer.log
+          npx tsx --env-file=.env.e2e scripts/poster-styles.ts --appliquer 2>&1 | tee -a /tmp/preparer.log || echo 'couleur des affiches non calculée'
+          npx playwright test -c video/tournage/playwright.config.ts --project=preparer -g 'connexion|accueil' 2>&1 | tee -a /tmp/preparer.log
+      - name: Tournage
+        id: film
+        run: |
+          set -o pipefail
+          G='${{ needs.consigne.outputs.sequences }}'
+          npx playwright test -c video/tournage/playwright.config.ts --project=film ${G:+-g " ($G)\$"} 2>&1 | tee /tmp/film.log
+      - name: Aperçus
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p resultats/tournage
+          node video/ci/apercus.mjs resultats/tournage | tee /tmp/apercus.log || true
+          for f in preparer film apercus next-start db-reset; do [ -f /tmp/$f.log ] && tail -c 60000 /tmp/$f.log | sed -E 's/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/<jeton>/g; s/(sb_secret_|sb_publishable_)[A-Za-z0-9_-]+/<cle>/g; s/\x1b\[[0-9;]*m//g' > resultats/tournage/$f.log; done
+          rm -rf .video/connexions .video/essais
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: tournage, path: .video, include-hidden-files: true, compression-level: 0, retention-days: 30 }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: resultats-tournage, path: resultats, retention-days: 7 }
+
+  # ── La voix de synthèse : modèle libre, licence notée au rapport ──
+  voix:
+    needs: consigne
+    if: ${{ needs.consigne.outputs.voix == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/cache@v4
+        with: { path: ~/kokoro, key: kokoro-v1.0-v1.1 }
+      - run: |
+          set -e
+          pip install -q kokoro-onnx==0.7.0 soundfile faster-whisper
+          mkdir -p ~/kokoro && cd ~/kokoro
+          B=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1
+          for f in kokoro-v1.0.onnx voices-v1.0.bin; do [ -s $f ] || curl -fsSL --retry 3 -o $f $B/$f; done
+          sha256sum *
+      - run: |
+          mkdir -p resultats/voix
+          node video/voix/phrases.mjs > phrases.json
+          set -o pipefail
+          python video/voix/synthese.py phrases.json ~/kokoro/kokoro-v1.0.onnx ~/kokoro/voices-v1.0.bin voix 2>&1 | tee resultats/voix/voix.log
+          pip freeze | grep -i -E "kokoro|onnx|phonemizer|espeak|whisper" > resultats/voix/versions.txt
+          cp voix/voix.json resultats/voix/
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: voix, path: voix, retention-days: 30 }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: resultats-voix, path: resultats, retention-days: 7 }
+
+  # ── Les images du film, en huit parts : répétition (planches et une seconde et demie par part) ou film entier ──
+  images:
+    needs: [consigne, tournage]
+    if: ${{ !cancelled() && needs.consigne.result == 'success' && (needs.tournage.result != 'skipped' || needs.consigne.outputs.reprise != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3, 4, 5, 6, 7, 8] }
+    env: { EV_NODE_MODULES: /tmp/outils }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          mkdir -p /tmp/outils && cd /tmp/outils && npm init -y > /dev/null && npm i --no-audit --no-fund playwright-core@1.64.1 sharp@0.35.5
+          google-chrome --version
+      - uses: actions/download-artifact@v4
+        with: { name: tournage, path: .video, run-id: "${{ needs.consigne.outputs.tournage == 'oui' && github.run_id || needs.consigne.outputs.reprise }}", github-token: "${{ github.token }}" }
+      - name: Images fixes de chaque plan
+        run: |
+          mkdir -p resultats/images
+          node video/montage/rendre.mjs --planches --partie ${{ matrix.part }}/8 --sortie resultats/images ${{ needs.consigne.outputs.mode == 'repetition' && '--provisoire' || '--strict' }} | tee resultats/images/alertes-${{ matrix.part }}.log
+      - name: Film
+        run: node video/montage/rendre.mjs --bout ${{ matrix.part }}/8 --sortie bouts ${{ needs.consigne.outputs.mode == 'repetition' && '--provisoire --secondes 1.5' || '--strict' }} | tee resultats/images/bout-${{ matrix.part }}.log
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: "bout-${{ matrix.part }}", path: bouts, compression-level: 0, retention-days: 7 }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: "resultats-images-${{ matrix.part }}", path: resultats, retention-days: 7 }
+
+  # ── Le son, puis les deux versions du film ──
+  assemblage:
+    needs: [consigne, voix, images]
+    if: ${{ !cancelled() && needs.images.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { EV_NODE_MODULES: /tmp/outils }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          mkdir -p /tmp/outils && cd /tmp/outils && npm init -y > /dev/null && npm i --no-audit --no-fund playwright-core@1.64.1
+      - uses: actions/download-artifact@v4
+        continue-on-error: true # en répétition, le son s'essaie même si la voix a échoué ; le contrôle final exige les deux versions
+        with: { name: voix, path: voix, run-id: "${{ needs.consigne.outputs.voix || github.run_id }}", github-token: "${{ github.token }}" }
+      - run: ls voix/35.wav || { [ "${{ needs.consigne.outputs.mode }}" = repetition ] && rm -rf voix; }
+      - name: Musique et bruitages, à leur adresse officielle (jamais dans le dépôt)
+        run: |
+          mkdir -p sons resultats/son && cd sons
+          curl -fsSL --retry 3 -O https://assets.mixkit.co/music/1084/1084.mp3
+          for f in 1461/1461.wav 600/600.wav 518/518.wav 2354/2354.mp3; do curl -fsSL --retry 3 -O https://assets.mixkit.co/active_storage/sfx/$f; done
+          sha256sum * | tee ../resultats/son/sons.txt
+      - run: |
+          set -o pipefail
+          node video/son/melanger.mjs --matiere sons $([ -d voix ] && echo --voix voix) --sortie melange | tee resultats/son/son.log
+          cp melange/son.json resultats/son/
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'bout-*', path: bouts, merge-multiple: true }
+      - name: Assembler et contrôler
+        run: |
+          set -o pipefail
+          mkdir -p resultats/film
+          node video/ci/assembler.mjs --bouts bouts --son melange --sortie film ${{ needs.consigne.outputs.mode == 'repetition' && '--essai' || '' }} 2>&1 | tee resultats/film/assembler.log
+      - if: ${{ !cancelled() }}
+        run: cp -r film/controle.json film/*.srt film/fixes resultats/film/ || true
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: "${{ needs.consigne.outputs.mode == 'repetition' && 'essai' || 'event-village-video' }}", path: "film/*.*", compression-level: 0, retention-days: 90 }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: resultats-film, path: resultats, retention-days: 7 }
