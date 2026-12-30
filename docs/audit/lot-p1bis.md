@@ -149,6 +149,20 @@ Aucun `EXECUTE`, aucun `ALTER FUNCTION`, aucune règle RLS changée. Écritures 
 |---|---|---|---|
 | 1296 | rapide, 202 suites | `665bc8e570` | rouge : 12 suites. Les suites du lot sont vertes du premier coup. 4 rouges : la règle x3 ne connaissait pas M-3, corrigée. 8 rouges : `notification_outbox_claim` a dépassé 8 s pendant deux minutes, sur la base unique du run rapide où la file des avis était devenue énorme ; pas revenu au run suivant |
 | 1297 | **complet** | `ea83c62243` | 774 suites sur 774, construction, budgets, e2e et mesure mobile verts. Rouge : un essai responsive sur 399, `lot12d` ligne 413 (`/admin/services`), test intermittent déjà inscrit à `docs/audit-final-intermittents.md`, écran non touché par ce lot |
+| 1298 | **complet** | `b1d55b26e9` | **vert** |
+
+Sortie du run 1298 :
+
+```
+job_status=success   build=success   js_budget=success   e2e=success
+responsive=success   perf_mobile=success   controle_lots=ok
+TOTAL : 774 suite(s) — 774 réussie(s), 0 en échec, 0 expirée(s)
+[JS-BUDGET] toutes les routes budgétées sont dans leur budget.
+VERDICT : OK — tous les seuils sont tenus
+```
+
+`main` était à `f2507ab25d` (vidéo comprise, fusionnée dans la branche). Seul ce rapport a changé après le run 1298. Les captures du run
+1297 ont montré qu'à 320 px l'avertissement de « Constater non versé » pouvait défiler hors de vue à l'ouverture : corrigé, et vérifié par l'e2e.
 
 Rien n'a été lancé en local contre une base : Docker n'y tourne pas. Aucun appel au vrai SamirPay.
 
