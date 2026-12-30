@@ -2,7 +2,7 @@
 
 Branche `fix/paiement-p1`, 30/12/2026. Lot d'argent. Source : [paiement-preparation.md](paiement-preparation.md), sections 4.1, 6.2
 et 7.1. Contre-vérifié ([cv-lot-p1.md](cv-lot-p1.md), « fusionnable après corrections ») ; B-1, I-1, I-2, I-3, M-1 et M-7 sont corrigés
-dans les mêmes fichiers (§ 2 bis). **Non fusionné, aucune migration appliquée.**
+dans les mêmes fichiers (§ 2 bis). **État : fusionné, migrations appliquées sur dev le 30/12/2026** (main `51662b547f`). Suite : [lot-p1bis.md](lot-p1bis.md).
 
 ## 1. À regarder en premier (contre-vérification)
 

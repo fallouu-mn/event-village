@@ -74,6 +74,7 @@ Un versement « à envoyer » peut porter un **motif de blocage** ; libellés de
 | `NAME_UNKNOWN` | « prénom ou nom du bénéficiaire manquant » | non : compléter le profil, puis « Renvoyer » |
 | `SOLDE_INSUFFISANT` | « solde du compte partenaire SamirPay insuffisant » | **oui**, dès que le solde SamirPay le couvre (tâche des 5 min) |
 | `LIMITE_COMPTE` | « montant hors des limites du compte SamirPay » | non : « Renvoyer » |
+| `SECONDE_TRANSACTION` | « une seconde transaction a été reçue : une décision est attendue » | non, jamais : « Renvoyer » ou « Marquer versé » (lot P1-bis) |
 | `SIMULATED` | « opération créée en mode simulé : aucun versement » | jamais (hors liste) |
 | `ACCOUNT_SUSPENDED` | « compte du bénéficiaire suspendu » | à la réactivation (retrait seulement ; le versement n'est pas marqué bloqué, il est seulement sauté) |
 
@@ -483,6 +484,20 @@ remboursement de ce billet est en cours : vous serez prévenu dès le versement.
      | « Issue incertaine » ou « Envoyé, non confirmé », avec identifiant SamirPay | « Le statut SamirPay est relu avant tout renvoi : renvoyé seulement s’il a échoué. » | « Renvoyer » (après relecture), « Marquer versé » |
      | Mêmes, sans identifiant SamirPay | « Vérifiez auprès du support SamirPay. Si le versement est parti, marquez-le versé avec sa référence. » | « Marquer versé » ; « Constater non versé » pour le SUPERADMIN sur « Issue incertaine » |
 
+   - **Lignes ajoutées par le lot P1-bis** (`public.cashouts_to_check`, `app/api/admin/refunds/route.ts`, `checkOf`) : chaque
+     versement visé par un avis aux administrateurs a sa ligne, jusqu'à ce qu'il soit vérifié ou soldé.
+
+     | Ligne | Ce qui s'est passé | Boutons en plus |
+     |---|---|---|
+     | « Seconde transaction reçue », versement bloqué | SamirPay a annoncé une transaction de plus avant que le versement parte : il ne part plus tout seul | « Renvoyer » (avec un avertissement) ou « Marquer versé » |
+     | « Seconde transaction reçue », versement déjà réglé ou renvoyé | l'argent est peut-être parti deux fois | « Marquer vérifié » |
+     | « Issue contraire chez SamirPay » | SamirPay dit l'inverse de ce qui est écrit | « Marquer vérifié » |
+     | « Envoi resté sans réponse » | versement décidé à la main pendant un envoi qui n'a pas eu de réponse | « Marquer vérifié » |
+     | « Refus à enregistrer », « Issue à enregistrer » | l'issue est connue, la base n'a pas pu l'écrire ; nouvel essai toutes les 5 minutes | aucun |
+     | Paiement « À vérifier » | argent reçu, achat que la base a refusé de confirmer | « Livrer l’achat », « Rembourser » (08.14 bis) |
+
+   - **« Marquer vérifié »** : une note de 10 à 500 caractères. Aucun argent ne bouge ; la ligne quitte la liste et la note est
+     gardée au journal (`CASHOUT_ALERT_CLEARED`). Pour un retrait : super-administrateur et mot de passe récent.
    - Vide : « Aucun versement à reprendre. » ; erreur : « Liste indisponible » (`RefundsToRetry.tsx:431-439`).
 4. **Messages envoyés.** Aucun depuis la liste (les avis qui y mènent : 08.10).
 5. **Ce que voient les autres rôles.** Rien.
@@ -519,6 +534,7 @@ remboursement de ce billet est en cours : vous serez prévenu dès le versement.
    | Versement déjà confirmé, ou retrait déjà échoué | « Ce versement est déjà clos : aucune décision n’est possible. » |
    | Rien ne prouve qu'il n'est pas parti | « Ce versement ne peut pas être renvoyé : rien ne prouve qu’il n’est pas parti. Vérifiez auprès du support SamirPay, puis marquez-le versé s’il l’est. » |
    | SamirPay dit « en cours » | « SamirPay indique que ce versement est encore en cours : attendez son issue. » |
+   | Un autre administrateur (ou la tâche) vient d'agir sur ce versement (lot P1-bis) | « Ce versement vient de changer : quelqu’un l’a renvoyé ou traité pendant votre décision. Relisez la liste avant de recommencer. » |
    | Versement simulé | « Ce versement a été créé en mode simulé : il ne part jamais en réel. » |
    | Opérateur ou numéro inconnu | « Ce versement ne peut pas être renvoyé : l’opérateur ou le numéro du bénéficiaire est inconnu. Marquez-le versé s’il a été réglé autrement. » |
    | Nom toujours manquant | « Le prénom ou le nom du bénéficiaire manque encore : complétez son profil, puis renvoyez le versement. » |
@@ -561,6 +577,9 @@ remboursement de ce billet est en cours : vous serez prévenu dès le versement.
 
 1. **Qui, où.** SUPERADMIN actif (avec « Gérer les remboursements »), sur une ligne « Issue incertaine » **sans
    identifiant SamirPay** ; bouton « Constater non versé » (`app/api/admin/refunds/route.ts:217-239`).
+   **Depuis le lot P1-bis**, la fenêtre avertit d'abord (« Un envoi a peut-être eu lieu ») : faire chercher le versement dans le
+   journal du serveur ; si un identifiant de transaction y figure, l'argent est parti. Il faut ensuite retaper « NON PARTI ». Le
+   bouton reste interdit si la base connaît un identifiant pour ce versement, y compris celui d'une seconde transaction.
 2. **Ce qu'il saisit.** Fenêtre « Constater que ce versement n’est pas parti ? » : « À faire seulement si le support
    SamirPay confirme que ce versement n’est jamais parti. Il passera « Non versé » : un remboursement pourra ensuite être
    renvoyé, par un nouvel envoi ; un retrait sera annulé et son montant rendu au bénéficiaire. Rien ne repart
@@ -590,6 +609,27 @@ remboursement de ce billet est en cours : vous serez prévenu dès le versement.
    versé. » ; panne : « Constat momentanément impossible. » (`M/20261110000005_lot9ter_argent.sql:72-111`,
    `app/api/admin/cashouts/[id]/not-sent/route.ts:33-50`).
 7. **Preuves et essai.** Recette : essai 84 (`docs/recette-billetterie.md:1805-1829`).
+
+## 08.14 bis Clore un paiement « à vérifier » (super-administrateur, lot P1-bis)
+
+1. **Qui, où.** Super-administrateur actif, sur une ligne « À vérifier » de « Versements à reprendre ». Un administrateur voit la
+   ligne, sans les boutons.
+2. **Ce qu'il saisit.** « Livrer l’achat » ou « Rembourser », une note obligatoire (10 à 500 caractères), et son mot de passe
+   s'il ne l'a pas saisi depuis 10 minutes.
+3. **Ce que fait le système** (`lib/payments/payment-review.service.ts`, `public.payment_review_close`) : SamirPay est relu ; s'il ne
+   dit pas que le paiement est reçu, rien n'est fait. Puis :
+   - **livrer** : la même confirmation que pour un achat ordinaire (billet, réservation, commande…). Impossible (événement
+     annulé, plus de place) : rien n'est écrit et l'écran dit pourquoi ;
+   - **rembourser** : ce qui a été reçu et n'est pas déjà remboursé part vers le compte Mobile Money du paiement, une seule fois.
+
+   La ligne quitte la liste. Journal : `PAYMENT_REVIEW_DELIVERED` ou `PAYMENT_REVIEW_REFUNDED`, avec la note.
+4. **Messages envoyés.** Ceux de l'achat confirmé, ou du remboursement versé.
+5. **Ce que voient les autres rôles.** Client, dans « Mes paiements », tant que rien n'est décidé : « Paiement reçu, en cours de
+   vérification ».
+6. **Refus.** « Seul un super-administrateur décide d’un paiement à vérifier. » ; « SamirPay ne dit pas que ce paiement est reçu :
+   rien n’est livré ni remboursé. » ; « Cet achat ne peut pas être livré : {raison}. Remboursez plutôt le paiement. » ; « Ce
+   paiement n’est plus à vérifier : relisez la liste. »
+7. **Preuves et essai.** `tests/parcours/lp1bis-paiements.test.ts`.
 
 ## 08.15 Frais de versement : qui les paie
 
@@ -835,6 +875,7 @@ remboursement de ce billet est en cours : vous serez prévenu dès le versement.
 | `WITHDRAWAL_PAID`, `_REJECTED`, `_UNCERTAIN`, `_DELAYED` | partenaire ou parrain | SMS, cloche, email, push | issue d'un retrait | 03.21, 08.16 |
 | `FUNDS_AVAILABLE` | partenaire | cloche, email | recettes d'un événement terminé disponibles | 03.22 |
 | `ADMIN_REFUND_TO_RETRY`, `ADMIN_CASHOUT_TO_RESUME`, `ADMIN_CASHOUT_UNCERTAIN`, `ADMIN_DUPLICATE_PAYMENT` | admins « Gérer les remboursements », SUPERADMIN | cloche, push, email | 08.10, 06.17 | 08.10 |
+| `ADMIN_CASHOUT_SECOND_TRANSACTION`, `ADMIN_CASHOUT_OUTCOME_CONFLICT`, `ADMIN_PAYMENT_TO_REVIEW`, `ADMIN_PAYMENT_TASK_LATE` | mêmes | cloche, push, email | seconde transaction ; issue contraire ou envoi sans réponse (une fois par versement) ; paiement à vérifier ; tâche des paiements en retard 3 passages de suite | 08.11, 12.3 |
 | `ADMIN_WITHDRAWAL_REJECTED` | mêmes | cloche, email | retrait échoué | 08.10 |
 | `ADMIN_FINANCE_DEBT` | admins « Consulter les paiements », SUPERADMIN | cloche, email | créance créée | 08.9 |
 

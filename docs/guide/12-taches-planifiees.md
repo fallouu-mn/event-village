@@ -140,6 +140,9 @@ ensemble (`supabase/ops/schedule-crons.sql:87`).
    4. fait expirer les paiements restés sans identifiant SamirPay (initialisation interrompue) au-delà de 60 minutes ;
    5. confirme les versements envoyés, marque « incertain » un envoi réservé depuis plus de 5 minutes sans réponse,
       reprend les versements restés à envoyer, puis signale une fois les versements en retard de plus de 30 minutes.
+   6. note les étapes remises faute de temps (un passage s'arrête avant 45 secondes) ; au 3e passage de suite, un avis aux
+      administrateurs (`ADMIN_PAYMENT_TASK_LATE`, lot P1-bis).
+   Un versement « incertain » dont l'identifiant SamirPay est connu est relu comme un versement envoyé (lot P1-bis).
    Lots de 50 (`PAYMENT_RECONCILE_BATCH`). Valeurs par défaut : `lib/env.ts:76-79` (modifiables par variables
    d'environnement, `lib/env.ts:25`).
 4. **Messages envoyés.** Ceux de l'achat confirmé ou échoué (06), et des versements : alerte admin d'un versement

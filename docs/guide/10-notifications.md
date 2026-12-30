@@ -376,6 +376,8 @@ l'email que si son adresse est vérifiée et la clé présente (10.5).
 | `ADMIN_CASHOUT_TO_RESUME` | versement en attente depuis plus de 30 min, retrait bloqué | refunds.manage | cloche, push, email |
 | `ADMIN_CASHOUT_UNCERTAIN` | versement à l'issue incertaine | refunds.manage | cloche, push, email |
 | `ADMIN_DUPLICATE_PAYMENT` | paiement en double remboursé | refunds.manage | cloche, push, email |
+| `ADMIN_CASHOUT_OUTCOME_CONFLICT` | SamirPay dit l'inverse de ce qui est écrit, ou n'a pas répondu pour un versement déjà clos (une fois par versement) | refunds.manage | cloche, push, email |
+| `ADMIN_PAYMENT_TASK_LATE` | la tâche des paiements a remis des étapes 3 passages de suite (au plus un avis par heure) | refunds.manage | cloche, push, email |
 | `ADMIN_WITHDRAWAL_REJECTED` | retrait refusé par l'opérateur | refunds.manage | cloche, email |
 | `ADMIN_FINANCE_DEBT` | créance sur un compte | payments.read | cloche, email |
 | `ADMIN_NOTIFICATION_FAILED` | une notification passe « En échec » | notifications.read | cloche, email |
