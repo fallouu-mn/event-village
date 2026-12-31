@@ -503,7 +503,8 @@ remboursement de ce billet est en cours : vous serez prévenu dès le versement.
    - **« Marquer vérifié »** : une note de 10 à 500 caractères. Aucun argent ne bouge ; la ligne quitte la liste et la note est
      gardée au journal (`CASHOUT_ALERT_CLEARED`). Pour un retrait : super-administrateur et mot de passe récent. Pour un versement
      **marqué versé**, SamirPay est relu : la ligne reste tant qu'il ne dit pas « réussi » pour une transaction de ce versement. Si
-     une autre transaction l'a payé, son identifiant complet se saisit dans la fenêtre.
+     une autre transaction l'a payé, son identifiant complet se saisit dans la fenêtre. L'identifiant d'un autre versement ou d'un
+     achat est refusé : « Cette transaction est celle d’un autre versement ou d’un paiement : elle ne prouve rien pour celui-ci. »
    - Vide : « Aucun versement à reprendre. » ; erreur : « Liste indisponible » (`RefundsToRetry.tsx:431-439`).
 4. **Messages envoyés.** Aucun depuis la liste (les avis qui y mènent : 08.10).
 5. **Ce que voient les autres rôles.** Rien.
@@ -575,7 +576,9 @@ remboursement de ce billet est en cours : vous serez prévenu dès le versement.
 5. **Ce que voient les autres rôles.** Comme une confirmation normale.
 6. **Refus.** « Indiquez la référence SamirPay du versement. » ; « Frais invalides : indiquez un montant positif ou
    nul. » ; SamirPay dit échoué : « SamirPay indique que ce versement a échoué : renvoyez-le plutôt. » ; versement clos :
-   « Ce versement est déjà clos : aucune décision n’est possible. » ; panne : « Marquage du versement momentanément
+   « Ce versement est déjà clos : aucune décision n’est possible. » ; identifiant d'un autre versement ou d'un achat (lot P1-bis) : « Cet
+   identifiant est celui d’un autre versement ou d’un paiement. Rien n’est changé : recopiez celui de ce versement dans le tableau de
+   bord SamirPay. » ; panne : « Marquage du versement momentanément
    impossible. » (`lib/payments/cashout.service.ts:485-494`, `M/20261109000007_lot9bis_versements.sql:299-302`,
    `app/api/admin/cashouts/[id]/mark-paid/route.ts:33`).
 7. **Preuves et essai.** Recette : essai 75 (dernière phrase).
