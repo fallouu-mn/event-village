@@ -310,12 +310,42 @@ jobs:
           set -o pipefail
           npm run seed:test 2>&1 | tee /tmp/seed.log
 
+      # DIAGNOSTIC TEMPORAIRE (retiré avant la fin du lot) : plans Postgres de plus de 1 s et état de la file des avis
+      - name: "Diagnostic temporaire : plans lents et file des avis"
+        run: |
+          mkdir -p /tmp/sortie
+          DB=$(docker ps --format '{{.Names}}' | grep supabase_db_)
+          q() { docker exec -e PGPASSWORD=postgres "$DB" psql -U supabase_admin -h 127.0.0.1 -d postgres -At -F' ' -c "$1"; }
+          q "show shared_preload_libraries" ; q "show jit"; q "show autovacuum_naptime"; q "show work_mem"
+          q "alter system set session_preload_libraries='auto_explain'" || true
+          for g in "log_min_duration='1s'" "log_analyze=on" "log_buffers=on" "log_timing=off" "log_nested_statements=on"; do q "alter system set auto_explain.$g" || true; done
+          q "select pg_reload_conf()"
+          nohup bash -c '
+            DB=$(docker ps --format "{{.Names}}" | grep supabase_db_)
+            while true; do
+              docker exec -e PGPASSWORD=postgres "$DB" psql -U supabase_admin -h 127.0.0.1 -d postgres -At -F" " -c "
+                select to_char(now(),\$\$HH24:MI:SS\$\$), \$\$due\$\$, count(*) filter (where o.status=\$\$PENDING\$\$ and o.next_attempt_at<=now()), \$\$pending\$\$, count(*) filter (where o.status=\$\$PENDING\$\$), \$\$total\$\$, count(*),
+                  (select concat_ws(\$\$ \$\$,\$\$live\$\$,n_live_tup,\$\$dead\$\$,n_dead_tup,\$\$mod\$\$,n_mod_since_analyze,\$\$aa\$\$,to_char(last_autoanalyze,\$\$HH24:MI:SS\$\$),\$\$av\$\$,to_char(last_autovacuum,\$\$HH24:MI:SS\$\$)) from pg_stat_user_tables where relname=\$\$notification_outbox\$\$),
+                  \$\$xmin\$\$, (select max(age(backend_xmin)) from pg_stat_activity), \$\$mb\$\$, pg_total_relation_size(\$\$public.notification_outbox\$\$)/1048576
+                from public.notification_outbox o" >> /tmp/sortie/outbox.log 2>&1
+              sleep 10
+            done' > /dev/null 2>&1 &
+
       - name: Vérification rapide (typecheck, lint, suites citées par le commit)
         run: |
           . /tmp/etape.sh verify-rapide
           set -o pipefail
           # shellcheck disable=SC2086
           node scripts/ci-rapide.mjs $EV_RAPIDE_SUITES 2>&1 | tee /tmp/verify.log
+
+      - name: "Diagnostic temporaire : recueil"
+        if: always()
+        run: |
+          DB=$(docker ps --format '{{.Names}}' | grep supabase_db_)
+          docker logs "$DB" > /tmp/pg-all.log 2>&1 || true
+          grep -A 45 "duration:.*plan:" /tmp/pg-all.log | cut -c1-260 | head -c 6000000 > /tmp/sortie/plans.log || true
+          docker exec -e PGPASSWORD=postgres "$DB" psql -U supabase_admin -h 127.0.0.1 -d postgres -c "select type, channel, status, count(*), min(next_attempt_at), max(next_attempt_at) from public.notification_outbox group by 1,2,3 order by 4 desc limit 60" >> /tmp/sortie/outbox.log 2>&1 || true
+          wc -c /tmp/sortie/plans.log /tmp/sortie/outbox.log
 
       - &diagnostic
         name: Journal des conteneurs Supabase (diagnostic en cas d'échec)
