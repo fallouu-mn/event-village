@@ -215,6 +215,7 @@ Aucun `EXECUTE`, aucun `ALTER FUNCTION`, aucune règle RLS changée. Écritures 
 | 1299 | rapide, 74 suites, après les corrections | `412ffd71a1` | rouge, deux causes. Un vrai défaut : à 320 px, « Issue contraire chez SamirPay » sortait de l'écran ; corrigé, la rangée passe à la ligne. Et `admin-remboursements` (3 tests) : je l'avais placée après les suites `lp1*`, qui laissent des alertes ouvertes sur la base unique du run rapide ; verte sur une base fraîche |
 | 1300 | rapide, 9 suites et tous les écrans | `4f20eeb90c` | vert : 399 essais d'écran, les deux causes du run 1299 levées |
 | 1301 | **complet**, version corrigée | `3eed7da4c7` | **vert** |
+| 1302 | rapide, 74 suites, après R-1, m-2 et m-3 | `8046d62e04` | vert, 74 sur 74 |
 
 Sortie du run 1301 :
 
