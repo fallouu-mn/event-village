@@ -134,7 +134,9 @@ fs.writeFileSync(path.join(runDir, 'verify.log'), sections.join('\n'));
 const avecResponsive = !rapide || needs.mode?.outputs?.responsive === '1';
 // Design 1e (vitesse) : le job « perf » n'existe qu'en mode rapide, requis quand le commit le demande (ligne ci-perf)
 const avecPerf = rapide && needs.mode?.outputs?.perf === '1';
-const requis = [...(rapide ? ['mode', 'rapide'] : ['mode', 'qualite', 'tests', 'e2e']), ...(avecResponsive ? ['responsive'] : []), ...(avecPerf ? ['perf'] : [])];
+// Lot « tests intermittents » : répétitions, en mode rapide seulement, requises quand le commit les demande (ligne ci-repetitions)
+const avecRepetitions = rapide && Boolean(needs.mode?.outputs?.repetitions);
+const requis = [...(rapide ? ['mode', 'rapide'] : ['mode', 'qualite', 'tests', 'e2e']), ...(avecResponsive ? ['responsive'] : []), ...(avecPerf ? ['perf'] : []), ...(avecRepetitions ? ['repetitions'] : [])];
 const resultats = requis.map((n) => [n, needs[n]?.result ?? 'absent']);
 let verdict = 'success';
 if (resultats.some(([, r]) => r === 'failure') || (!rapide && controle !== 'ok')) verdict = 'failure';
@@ -185,7 +187,7 @@ if (t0) lignes.push(`job_elapsed_s=${maintenant - t0}`);
 const npm = jobs.map((j) => kv(lire(path.join(j.dir, 'job.txt'))).npm_version).find(Boolean);
 lignes.push(`npm_version=${npm || 'inconnue'}`);
 for (const [n, r] of Object.entries(needs)) {
-    const infos = n === 'tests' ? lots : [job(n)].filter(Boolean);
+    const infos = n === 'tests' ? lots : n === 'repetitions' ? jobs.filter((j) => j.nom.startsWith('repetitions-')) : [job(n)].filter(Boolean);
     if (infos.length === 0) lignes.push(`job_${n}=resultat:${r.result}`);
     for (const j of infos) {
         const m = kv(lire(path.join(j.dir, 'job.txt')));

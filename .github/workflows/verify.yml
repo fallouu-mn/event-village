@@ -122,6 +122,8 @@ jobs:
       captures: ${{ steps.mode.outputs.captures }}
       hydratation: ${{ steps.mode.outputs.hydratation }}
       parcours: ${{ steps.mode.outputs.parcours }}
+      repetitions: ${{ steps.mode.outputs.repetitions }}
+      repetitions_nombre: ${{ steps.mode.outputs.repetitions_nombre }}
     steps:
       - name: Horodatage du début du run
         id: t0
@@ -195,6 +197,17 @@ jobs:
             if ! printf '%s' "$parcours" | grep -qE '^[a-z0-9,-]+$'; then echo "ci-parcours : phases séparées par des virgules attendues (reçu : $parcours)"; exit 1; fi
             echo "parcours=$parcours" >> "$GITHUB_OUTPUT"
             echo "Parcours demandés après la mesure : $parcours"
+          fi
+          # Lot « tests intermittents » : « ci-repetitions: 20 lot12b.responsive captures:pilotage-apercu » (avec « ci-rapide: … »)
+          # lance chaque test cité autant de fois de suite, un job par cible (job « repetitions », scripts/e2e/repeter.mjs).
+          # Aucune relance : un seul passage rouge rend le run rouge.
+          repetitions="$(printf '%s\n' "$message" | grep -m1 -E '^ci-repetitions:' | sed -E 's/^ci-repetitions:[[:space:]]*//' | xargs || true)"
+          if [ -n "$repetitions" ]; then
+            if ! printf '%s' "$repetitions" | grep -qE '^[0-9]+( [a-z0-9.:-]+)+$'; then echo "ci-repetitions : « <nombre> <cible> … » attendu (reçu : $repetitions)"; exit 1; fi
+            cibles="$(printf '%s\n' "${repetitions#* }" | tr ' ' '\n' | jq -R . | jq -sc 'to_entries | map({lot: (.key + 1), cible: .value})')"
+            echo "repetitions=$cibles" >> "$GITHUB_OUTPUT"
+            echo "repetitions_nombre=${repetitions%% *}" >> "$GITHUB_OUTPUT"
+            echo "Répétitions demandées : $repetitions"
           fi
 
   # ── Mode rapide : inchangé (typecheck, lint, suites citées), sur une base locale ──────────────────────────────────
@@ -996,10 +1009,60 @@ jobs:
       - *rassembler
       - *deposer
 
+  # ── Lot « tests intermittents » : répétitions (ligne « ci-repetitions: <nombre> <cible>… »), en mode rapide seulement ──────
+  # Preuve qu'un test réparé ne casse plus au hasard : N lancements neufs de suite, un job par cible, mêmes étapes que le
+  # job responsive (ancres YAML). Un seul passage rouge rend le job, donc le run, rouge ; le bilan compte les verts.
+  repetitions:
+    name: répétitions ${{ matrix.cible }}
+    needs: mode
+    if: ${{ needs.mode.outputs.rapide == '1' && needs.mode.outputs.repetitions != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.mode.outputs.repetitions || '[{"lot":0,"cible":"aucune"}]') }}
+    steps:
+      - *horodatage
+      - *checkout
+      - *supabase-cli
+      - *e2e-jwt
+      - *supabase-start-lance
+      - *node
+      - *npm-ci
+      - *supabase-start-attente
+      - *env-test
+      - *e2e-env
+      - *e2e-pw
+      - *e2e-pw-cache
+      - *e2e-chromium
+      - *e2e-seed-lance
+      - *build
+      - *e2e-seed
+      - *e2e-start
+
+      - name: "Répétitions : connexion des rôles, puis passages de suite (scripts/e2e/repeter.mjs)"
+        id: repetitions
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.e2e-start.outcome == 'success' }}
+        timeout-minutes: 65
+        env:
+          EV_CIBLE: ${{ matrix.cible }}
+          EV_NOMBRE: ${{ needs.mode.outputs.repetitions_nombre }}
+        run: |
+          . /tmp/etape.sh repetitions
+          set -o pipefail
+          EV_E2E_PHASES=connexion npm run e2e 2>&1 | tee /tmp/e2e.log
+          node scripts/e2e/repeter.mjs "$EV_NOMBRE" "$EV_CIBLE" 2>&1 | tee -a /tmp/e2e.log
+
+      - *diagnostic
+      - *annotations
+      - *rassembler
+      - *deposer
+
   # ── Verdict : vert seulement si tout est vert ; seul job qui publie sur ci-results ───────────────────────────────
   verdict:
     name: verdict (tous les jobs verts) · journaux sur ci-results
-    needs: [mode, rapide, qualite, tests, e2e, responsive, perf]
+    needs: [mode, rapide, qualite, tests, e2e, responsive, perf, repetitions]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -1080,5 +1143,5 @@ jobs:
 
       - name: Verdict
         run: |
-          echo "verdict : ${{ steps.verdict.outputs.verdict }} (mode ${{ needs.mode.outputs.rapide == '1' && 'rapide' || 'complet' }}) ; jobs : mode ${{ needs.mode.result }}, rapide ${{ needs.rapide.result }}, qualite ${{ needs.qualite.result }}, tests ${{ needs.tests.result }}, e2e ${{ needs.e2e.result }}, responsive ${{ needs.responsive.result }}, perf ${{ needs.perf.result }}"
+          echo "verdict : ${{ steps.verdict.outputs.verdict }} (mode ${{ needs.mode.outputs.rapide == '1' && 'rapide' || 'complet' }}) ; jobs : mode ${{ needs.mode.result }}, rapide ${{ needs.rapide.result }}, qualite ${{ needs.qualite.result }}, tests ${{ needs.tests.result }}, e2e ${{ needs.e2e.result }}, responsive ${{ needs.responsive.result }}, perf ${{ needs.perf.result }}, repetitions ${{ needs.repetitions.result }}"
           [ "${{ steps.verdict.outputs.verdict }}" = "success" ]

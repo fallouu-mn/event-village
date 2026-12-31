@@ -56,7 +56,7 @@ describe('design 1e — mesure mobile en mode rapide (ci-perf)', () => {
     });
 
     test('requis par le verdict quand il est demandé ; mesures publiées aux mêmes noms', () => {
-        assert.match(yml, /needs: \[mode, rapide, qualite, tests, e2e, responsive, perf\]/);
+        assert.match(yml, /needs: \[mode, rapide, qualite, tests, e2e, responsive, perf, repetitions\]/); // lot « tests intermittents » : job repetitions ajouté
         const verdict = read('scripts/ci-verdict.mjs');
         assert.match(verdict, /const avecPerf = rapide && needs\.mode\?\.outputs\?\.perf === '1';/);
         assert.match(verdict, /\.\.\.\(avecPerf \? \['perf'\] : \[\]\)/);

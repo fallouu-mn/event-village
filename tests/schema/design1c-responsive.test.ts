@@ -147,7 +147,7 @@ describe('design 1c — contrôle responsive en CI', () => {
 
     test('requis par le verdict', () => {
         // Design 1e : job « perf » ajouté à la liste (mesure mobile en mode rapide, ligne « ci-perf: oui »)
-        assert.match(yml, /needs: \[mode, rapide, qualite, tests, e2e, responsive, perf\]/);
+        assert.match(yml, /needs: \[mode, rapide, qualite, tests, e2e, responsive, perf, repetitions\]/); // lot « tests intermittents » : job repetitions ajouté
         const verdict = read('scripts/ci-verdict.mjs');
         assert.match(verdict, /const avecResponsive = !rapide \|\| needs\.mode\?\.outputs\?\.responsive === '1';/);
         assert.match(verdict, /\.\.\.\(avecResponsive \? \['responsive'\] : \[\]\)/);
