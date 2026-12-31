@@ -4,7 +4,8 @@
  *        qu'une fois (le retrait incertain dit échoué puis réussi est dans lp1bis-versements, point 4) ;
  *  I-1 : « Marquer vérifié » n'efface pas un versement que SamirPay ne dit pas réussi ; « Remettre à payer » ;
  *  I-2 : seconde transaction signalée, puis nouvel envoi en échec : rien n'est rendu ;
- *  M-1 : une cause ou une transaction nouvelle rouvre une alerte.
+ *  M-1 : une cause ou une transaction nouvelle rouvre une alerte ;
+ *  R-1 et m-2 (relecture des corrections) : la transaction d'un autre versement ne prouve rien ; envoi en cours illisible.
  */
 import '../helpers/env';
 import { after, before, describe, test } from 'node:test';
@@ -13,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { PublicError } from '../../lib/api/public-error';
 import { SamirPayError } from '../../lib/samirpay/types';
 import { CashoutService } from '../../lib/payments/cashout.service';
+import { openConcurrentClient, waitForLockWaiters, writeLocal } from '../helpers/db';
 import { assertPaymentInvariants } from '../helpers/payment-invariants';
 import { ledgerOf } from './finance-helpers';
 import type { TestAdmin } from './notif-helpers';
@@ -20,7 +22,7 @@ import { createSaleEvent, fakePay, newBuyer, service, setFakeMode, type SaleEven
 import { newAdminWith } from './terrain-helpers';
 import { ageCashout, auditsOf, cronOk, rowOf, sendsTo, ticketRefund, withdrawal, type Refund, type Row, type Withdrawal } from './lp1-aides';
 import {
-    alertsOf, aroundGateway, clearAlert, closeReview, listedFor, markPaid, newReference, noticesTo, paidElsewhere, repay, resend, secondTransaction, sendPending, THREE_CHANNELS, uncertainWithId,
+    alertsOf, aroundGateway, clearAlert, closeReview, listedFor, markPaid, newReference, noticesTo, paidElsewhere, repay, resend, secondTransaction, sendPending, sessionIdOf, THREE_CHANNELS, uncertainWithId,
     underReview, withMode, withPassword,
 } from './lp1bis-aides';
 
@@ -147,6 +149,23 @@ describe('B-1 — « échoué » peut redevenir « réussi »', () => {
         says(t1, 'SUCCESS');
         await resend(admin, r.cashoutId);
         await assertPaidOnce(r, 1);
+    });
+
+    test('m-2 : l’envoi en cours est illisible alors que le précédent a réussi : refusé, rien n’est confirmé', async () => {
+        const r = await ticketRefund('cv-m2-illisible');
+        const t1 = await sendPending(r.cashoutId);
+        says(t1, 'FAILED');
+        await withMode('pending', () => resend(admin, r.cashoutId));
+        const t2 = String((await rowOf('cashouts', r.cashoutId)).samirpay_transaction_id);
+        says(t2, 'FAILED');
+        await cronOk();
+        says(t1, 'SUCCESS');
+        const before = await rowOf('cashouts', r.cashoutId);
+        assert.equal(await codeOf(unreadable(t2, () => resend(admin, r.cashoutId))), 'PROVIDER_STATUS_UNAVAILABLE');
+        assert.deepEqual(await rowOf('cashouts', r.cashoutId), before);
+        assert.ok(await listedFor(admin, r.cashoutId), 'la ligne reste');
+        assert.deepEqual(await resend(admin, r.cashoutId), { ok: true, status: 'CONFIRME' });
+        await assertPaidOnce(r, 2);
     });
 
     test('retrait échoué, montant déjà rendu, puis dit réussi : renvoi refusé, administrateurs prévenus', async () => {
@@ -325,6 +344,120 @@ describe('I-1 — versement marqué versé que SamirPay ne dit pas réussi', () 
         await cronOk();
         assert.deepEqual([(await rowOf('withdrawals', w.withdrawalId)).status, sendsTo(w.partner.phone9)], ['PAID', 2]);
         assert.deepEqual(await ledgerOf(w.partner.userId, 'ORGANISATEUR'), ledger, 'ni rendu, ni repris une seconde fois');
+    });
+});
+
+describe('R-1 — la transaction d’un autre versement ne prouve rien pour celui-ci', () => {
+    /** Versement d'un autre client, réussi ; rend son identifiant SamirPay. */
+    async function paidToAnother(label: string): Promise<string> {
+        const other = await ticketRefund(label);
+        assert.equal((await CashoutService.send(other.cashoutId)).status, 'CONFIRME');
+        return String((await rowOf('cashouts', other.cashoutId)).samirpay_transaction_id);
+    }
+    /** Référence saisie avant ce lot, quand « Marquer versé » ne vérifiait pas à qui elle est : la ligne et le journal la gardent. */
+    async function typedBefore(cashoutId: string, reference: string): Promise<void> {
+        await writeLocal(async (c) => {
+            assert.equal((await c.query('UPDATE public.cashouts SET samirpay_reference = $2 WHERE id = $1', [cashoutId, reference])).rowCount, 1);
+            assert.equal((await c.query(`UPDATE public.audit_logs SET metadata = metadata || jsonb_build_object('reference', $2::text) WHERE object_id = $1 AND action = 'CASHOUT_MARKED_PAID'`, [cashoutId, reference])).rowCount, 1);
+        });
+    }
+    const knownOf = async (cashoutId: string) => ((await service.rpc('cashouts_known_transactions', { p_ids: [cashoutId] })).data as Row[]).map((k) => k.transaction_id);
+
+    async function fourSteps(cashoutId: string, who: TestAdmin, theirs: string): Promise<void> {
+        // 1. L'identifiant d'un autre client collé dans « Marquer versé » : refusé, rien n'est écrit
+        const t1 = await sendPending(cashoutId);
+        const before = await rowOf('cashouts', cashoutId);
+        assert.equal(await codeOf(markPaid(who, cashoutId, theirs.toUpperCase())), 'TRANSACTION_TAKEN');
+        assert.deepEqual(await rowOf('cashouts', cashoutId), before);
+        // 2. La même saisie faite avant ce lot, et l'envoi échoue : la ligne apparaît
+        assert.equal(await wronglyPaid(cashoutId, who), t1);
+        await typedBefore(cashoutId, theirs);
+        assert.ok(await listedFor(who, cashoutId));
+        // 3. « Marquer vérifié » : refusé sans saisie, et avec cet identifiant ; la ligne reste
+        const refused = async (expected: [number, string], transactionId?: string) => {
+            const out = await clearAlert(who, cashoutId, undefined, transactionId);
+            assert.deepEqual([out.status, out.body.code], expected, JSON.stringify(out.body));
+            assert.ok(await listedFor(who, cashoutId), 'la ligne reste');
+        };
+        await refused([409, 'NOT_PAID']);
+        await refused([400, 'TRANSACTION_TAKEN'], theirs);
+        // La base refuse aussi, quand on lui présente cette transaction comme preuve
+        const { data } = await service.rpc('cashout_alert_clear', { p: {
+            cashout_id: cashoutId, actor_id: who.userId, session_id: sessionIdOf(who), note: 'Appel direct avec la preuve d’un autre', seen_attempt: before.attempt_count, transaction_id: theirs, provider_status: 'SUCCESS',
+        } });
+        assert.equal((data as Row).code, 'TRANSACTION_TAKEN');
+        // 4. « Remettre à payer » : accepté, le bénéficiaire est payé
+        assert.deepEqual((await repay(superAdmin, cashoutId)).body, { ok: true, status: 'CONFIRME' });
+        assert.equal(await listedFor(who, cashoutId), undefined);
+    }
+
+    test('les quatre étapes, remboursement : refusé dès « Marquer versé » ; sinon la ligne reste et le client finit payé', async () => {
+        const r = await ticketRefund('cv-r1-billet');
+        await fourSteps(r.cashoutId, admin, await paidToAnother('cv-r1-autre-a'));
+        await assertPaidOnce(r, 2);
+    });
+
+    test('les quatre étapes, retrait : même règle, solde inchangé', async () => {
+        const w = await withdrawal('cv-r1-retrait');
+        await fourSteps(w.cashoutId, superAdmin, await paidToAnother('cv-r1-autre-b'));
+        assert.deepEqual([(await rowOf('withdrawals', w.withdrawalId)).status, sendsTo(w.partner.phone9), await givenBack(w)], ['PAID', 2, 0]);
+    });
+
+    test('une transaction que la base ne connaît pas ne sert qu’une fois : acceptée pour le premier, refusée ensuite partout', async () => {
+        const [a, b, c] = [await ticketRefund('cv-r1-un'), await ticketRefund('cv-r1-deux'), await ticketRefund('cv-r1-trois')];
+        const proof = await paidElsewhere(a.buyer.phone9, a.amount);
+        for (const r of [a, b]) await wronglyPaid(r.cashoutId, admin);
+        assert.deepEqual((await clearAlert(admin, a.cashoutId, undefined, proof)).body, { ok: true });
+        const second = await clearAlert(admin, b.cashoutId, undefined, proof);
+        assert.deepEqual([second.status, second.body.code], [400, 'TRANSACTION_TAKEN']);
+        assert.ok(await listedFor(admin, b.cashoutId));
+        assert.equal(await codeOf(markPaid(admin, c.cashoutId, proof)), 'TRANSACTION_TAKEN');
+        // Saisie pour deux versements avant ce lot : elle reste la preuve du premier
+        for (const r of [a, b]) await typedBefore(r.cashoutId, proof);
+        assert.deepEqual([(await knownOf(a.cashoutId)).includes(proof), (await knownOf(b.cashoutId)).includes(proof)], [true, false]);
+        assert.equal((await repay(superAdmin, b.cashoutId)).body.status, 'CONFIRME');
+    });
+
+    test('envoi remplacé d’un autre versement, connu du journal seul, et transaction d’un achat : refusés aussi', async () => {
+        const other = await ticketRefund('cv-r1-journal');
+        const replaced = await sendPending(other.cashoutId);
+        says(replaced, 'FAILED');
+        assert.equal((await resend(admin, other.cashoutId)).status, 'CONFIRME');
+        const r = await ticketRefund('cv-r1-achat');
+        await wronglyPaid(r.cashoutId, admin);
+        says(replaced, 'SUCCESS');
+        const purchase = String((await rowOf('payments', other.paymentId)).external_transaction_id);
+        for (const proof of [replaced, purchase]) {
+            const { data } = await service.rpc('cashout_alert_clear', { p: {
+                cashout_id: r.cashoutId, actor_id: admin.userId, note: 'Preuve qui n’est pas à lui', seen_attempt: (await rowOf('cashouts', r.cashoutId)).attempt_count, transaction_id: proof, provider_status: 'SUCCESS',
+            } });
+            assert.equal((data as Row).code, 'TRANSACTION_TAKEN', proof);
+        }
+        assert.equal((await clearAlert(admin, r.cashoutId, undefined, replaced)).body.code, 'TRANSACTION_TAKEN');
+        says(replaced, 'FAILED');
+        assert.equal((await repay(superAdmin, r.cashoutId)).body.status, 'CONFIRME');
+    });
+
+    test('le même identifiant saisi pour deux versements au même instant : le second attend, puis est refusé', async () => {
+        const [a, b] = [await ticketRefund('cv-r1-croise-a'), await ticketRefund('cv-r1-croise-b')];
+        const proof = await paidElsewhere(a.buyer.phone9, a.amount);
+        const sql = 'SELECT public.cashout_admin_decide($1::jsonb) AS r';
+        const params = (r: Refund) => [JSON.stringify({ cashout_id: r.cashoutId, actor_id: admin.userId, action: 'MARK_PAID', reason: 'Versé depuis le tableau de bord', reference: proof, seen_attempt: 0, seen_transaction_id: null })];
+        const first = await openConcurrentClient({ applicationName: 'ev-test-lp1bis-preuve-a' });
+        const second = await openConcurrentClient({ applicationName: 'ev-test-lp1bis-preuve-b' });
+        try {
+            assert.equal((await first.query<{ r: Row }>(sql, params(a))).rows[0].r.ok, true);
+            const pending = second.query<{ r: Row }>(sql, params(b));
+            await waitForLockWaiters([second.pid]);
+            await first.commit();
+            assert.equal((await pending).rows[0].r.code, 'TRANSACTION_TAKEN');
+            await second.commit();
+        } finally {
+            await first.close();
+            await second.close();
+        }
+        assert.deepEqual([(await rowOf('cashouts', a.cashoutId)).status, (await rowOf('cashouts', b.cashoutId)).status], ['CONFIRME', 'A_ENVOYER']);
+        assert.equal((await CashoutService.send(b.cashoutId)).status, 'CONFIRME');
     });
 });
 

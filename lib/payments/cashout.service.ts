@@ -144,6 +144,7 @@ const DECISION_REFUSALS: Readonly<Record<string, number>> = {
     NAME_STILL_UNKNOWN: 409,
     STALE_ATTEMPT: 409,
     ALREADY_PAID_BACK: 409,
+    TRANSACTION_TAKEN: 400,
 };
 
 /** Lot P1-bis (M-2) : refus de cashout_alert_clear → statut HTTP ; tout autre code est une panne. */
@@ -800,6 +801,8 @@ export class CashoutService {
             const known = await readKnown(String(row.id));
             seen = known.seen;
             providerStatus = current ? known.statuses.get(current.toLowerCase()) ?? null : null;
+            // L'envoi de la ligne est illisible : une autre transaction réussie ne dit pas s'il a payé aussi (m-2)
+            if (current && !providerStatus) throw statusUnavailable();
             const others = known.paid.filter((t) => !sameTransaction(t, current));
             // L'envoi de la ligne n'est ni réussi ni en cours : une autre transaction réussie a déjà payé, elle confirme le versement
             if (providerStatus !== 'SUCCESS' && providerStatus !== 'PENDING') {

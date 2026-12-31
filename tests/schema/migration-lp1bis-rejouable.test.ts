@@ -15,7 +15,7 @@ const SQL = FILES.map((f) => fs.readFileSync(`supabase/migrations/${f}`, 'utf8')
 const SCRIPT = fs.readFileSync('supabase/hotfix/2026-12-30-paiement-p1bis/03-verification.sql', 'utf8');
 const NEW = ['cashout_admin_repay', 'cashout_alert_clear', 'cashout_unanswered', 'cashouts_known_transactions', 'cashouts_to_check', 'payment_review_close', 'task_deferred_record'];
 const COPIED = ['cashout_admin_decide', 'cashout_admin_not_sent', 'cashout_second_transaction', 'cashout_settle', 'cashouts_effects_resume', 'finance_admin_waiting', 'payment_release'];
-const PRIVATE = ['cashout_alerts_close', 'cashout_outcome_conflict', 'cashout_second_transaction_guard', 'payment_review_restore_items'];
+const PRIVATE = ['cashout_alerts_close', 'cashout_outcome_conflict', 'cashout_second_transaction_guard', 'cashout_transaction_taken', 'payment_review_restore_items'];
 const TABLES = ['cashout_alerts', 'payment_watch', 'task_watch'];
 
 const failures = async (c: Client): Promise<string[]> =>
@@ -88,6 +88,8 @@ describe('Lot P1-bis — migrations', () => {
         ['avis d’une issue contraire retiré', 'public.cashout_settle', "PERFORM private.cashout_outcome_conflict(v_row.id, 'CONTRARY',", "PERFORM jsonb_build_array(v_row.id, 'CONTRARY',"],
         ['incertain dit échoué soldé tout seul', 'public.cashout_settle', "IF v_row.status = 'INCERTAIN' AND p_outcome = 'ECHOUE' THEN", 'IF false THEN'],
         ['« Marquer vérifié » sans preuve', 'public.cashout_alert_clear', "IF v_state IS DISTINCT FROM 'SUCCESS' THEN", 'IF false THEN'],
+        ['« Marquer versé » avec l’identifiant d’un autre versement', 'public.cashout_admin_decide', 'IF private.cashout_transaction_taken(c.id, v_ref) THEN', 'IF false THEN'],
+        ['« Marquer vérifié » avec la preuve d’un autre versement', 'public.cashout_alert_clear', 'IF private.cashout_transaction_taken(c.id, v_trans) THEN', 'IF false THEN'],
     ];
     test('script de vérification : ÉCHEC pour chaque contrôle retiré d’une fonction, et pour une aide interne ouverte aux sessions', async () => {
         const blocks = SQL.flatMap((sql) => Array.from(sql.replaceAll('\r', '').matchAll(/^CREATE OR REPLACE FUNCTION (\S+?)\([\s\S]*?\$\$;$/gm), (m) => [m[1], m[0]] as const));

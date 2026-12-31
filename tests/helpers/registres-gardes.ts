@@ -257,7 +257,7 @@ export const REDEFINITIONS_ARGENT: readonly RedefinitionArgent[] = [
     {
         fichier: LP1BIS_VERSEMENTS,
         fonction: 'public.cashout_admin_decide',
-        raison: 'ajouts seuls : refus si la ligne n’est plus sur l’envoi relu (double « Renvoyer »), déblocage d’une seconde transaction annoncé au déclencheur, alertes closes (R-4) ; « Renvoyer » confirme sans renvoi si une transaction connue est réussie, refuse si l’une est en cours ou n’a pas été relue, et refuse un retrait déjà rendu (B-1)',
+        raison: 'ajouts seuls : refus si la ligne n’est plus sur l’envoi relu (double « Renvoyer »), déblocage d’une seconde transaction annoncé au déclencheur, alertes closes (R-4) ; « Renvoyer » confirme sans renvoi si une transaction connue est réussie, refuse si l’une est en cours ou n’a pas été relue, et refuse un retrait déjà rendu (B-1) ; « Marquer versé » refuse l’identifiant d’un autre versement ou d’un paiement (relecture, R-1)',
         rapport: R_LP1BIS,
     },
     {

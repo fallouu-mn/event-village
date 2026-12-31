@@ -72,9 +72,43 @@ END;
 $$;
 REVOKE ALL ON FUNCTION private.cashout_alerts_close(uuid, uuid, text, text) FROM PUBLIC, anon, authenticated;
 
+-- Cette transaction appartient-elle à un autre versement, ou à un paiement ? Elle ne prouve alors rien pour celui-ci (R-1).
+-- « Donnée » : par SamirPay (ligne, alertes, envois remplacés gardés au journal). « Saisie » : par une personne (« Marquer versé »,
+-- « Marquer vérifié »). Donnée pour ce versement : à lui. Sinon, à celui pour qui SamirPay l'a donnée ; à défaut, au premier pour
+-- qui on l'a saisie. Lecture seule.
+CREATE OR REPLACE FUNCTION private.cashout_transaction_taken(p_cashout_id uuid, p_transaction_id text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    WITH uses AS (
+        SELECT c.id AS cashout_id, true AS given, c.created_at AS at FROM public.cashouts c WHERE lower(c.samirpay_transaction_id) = lower(p_transaction_id)
+        UNION ALL
+        SELECT a.cashout_id, true, a.created_at FROM public.cashout_alerts a WHERE lower(a.transaction_id) = lower(p_transaction_id)
+        UNION ALL
+        SELECT c.id, false, COALESCE(c.confirmed_at, c.created_at) FROM public.cashouts c WHERE lower(c.samirpay_reference) = lower(p_transaction_id)
+        UNION ALL
+        SELECT l.object_id, k.given, l.created_at
+          FROM public.audit_logs l
+         CROSS JOIN LATERAL (VALUES (l.metadata->>'samirpay_transaction_id', true), (l.metadata->'provider'->>'transaction_id', true),
+                                    (l.metadata->>'transaction_id', l.action <> 'CASHOUT_ALERT_CLEARED'), (l.metadata->>'samirpay_reference', false),
+                                    (CASE WHEN l.action = 'CASHOUT_MARKED_PAID' THEN l.metadata->>'reference' END, false)) k(value, given)
+         WHERE l.object_type = 'cashouts' AND lower(k.value) = lower(p_transaction_id)
+           AND l.action IN ('CASHOUT_RESENT', 'CASHOUT_REPAID', 'CASHOUT_HELD', 'CASHOUT_OUTCOME_CONFLICT', 'CASHOUT_MARKED_PAID', 'CASHOUT_ALERT_CLEARED')
+    )
+    SELECT NOT EXISTS (SELECT 1 FROM uses m WHERE m.cashout_id = p_cashout_id AND m.given)
+       AND (EXISTS (SELECT 1 FROM public.payments x WHERE lower(x.external_transaction_id) = lower(p_transaction_id))
+            OR EXISTS (SELECT 1 FROM uses o WHERE o.cashout_id <> p_cashout_id
+                          AND (o.given OR NOT EXISTS (SELECT 1 FROM uses m WHERE m.cashout_id = p_cashout_id AND m.at <= o.at))))
+$$;
+REVOKE ALL ON FUNCTION private.cashout_transaction_taken(uuid, text) FROM PUBLIC, anon, authenticated;
+
 -- Toutes les transactions que la base connaît pour ces versements : celle de la ligne, la référence si c'est un identifiant, les
 -- alertes, et celles qu'un renvoi, une remise à payer ou un blocage a retirées de la ligne (gardées au journal). « Renvoyer »,
--- « Marquer vérifié » et « Remettre à payer » les relisent toutes chez SamirPay avant d'agir.
+-- « Marquer vérifié » et « Remettre à payer » les relisent toutes chez SamirPay avant d'agir. Une référence saisie par une personne n'y
+-- est pas si elle appartient à un autre versement ou à un paiement (R-1).
 CREATE OR REPLACE FUNCTION public.cashouts_known_transactions(p_ids uuid[])
 RETURNS TABLE (cashout_id uuid, transaction_id text)
 LANGUAGE sql
@@ -84,21 +118,22 @@ SET search_path = public
 AS $$
     SELECT DISTINCT ON (t.cashout_id, lower(t.transaction_id)) t.cashout_id, t.transaction_id
       FROM (
-        SELECT c.id, NULLIF(btrim(k.value), '')
+        SELECT c.id, NULLIF(btrim(k.value), ''), k.typed
           FROM public.cashouts c
-         CROSS JOIN LATERAL (VALUES (c.samirpay_transaction_id), (public.try_uuid(c.samirpay_reference)::text)) k(value)
+         CROSS JOIN LATERAL (VALUES (c.samirpay_transaction_id, false), (public.try_uuid(c.samirpay_reference)::text, true)) k(value, typed)
          WHERE c.id = ANY (p_ids)
         UNION ALL
-        SELECT a.cashout_id, NULLIF(btrim(a.transaction_id), '') FROM public.cashout_alerts a WHERE a.cashout_id = ANY (p_ids)
+        SELECT a.cashout_id, NULLIF(btrim(a.transaction_id), ''), false FROM public.cashout_alerts a WHERE a.cashout_id = ANY (p_ids)
         UNION ALL
-        SELECT l.object_id, NULLIF(btrim(k.value), '')
+        SELECT l.object_id, NULLIF(btrim(k.value), ''), k.typed
           FROM public.audit_logs l
-         CROSS JOIN LATERAL (VALUES (l.metadata->>'samirpay_transaction_id'), (public.try_uuid(l.metadata->>'samirpay_reference')::text),
-                                    (l.metadata->>'transaction_id'), (l.metadata->'provider'->>'transaction_id')) k(value)
+         CROSS JOIN LATERAL (VALUES (l.metadata->>'samirpay_transaction_id', false), (public.try_uuid(l.metadata->>'samirpay_reference')::text, true),
+                                    (l.metadata->>'transaction_id', false), (l.metadata->'provider'->>'transaction_id', false)) k(value, typed)
          WHERE l.object_type = 'cashouts' AND l.object_id = ANY (p_ids)
            AND l.action IN ('CASHOUT_RESENT', 'CASHOUT_REPAID', 'CASHOUT_HELD', 'CASHOUT_OUTCOME_CONFLICT')
-      ) t(cashout_id, transaction_id)
+      ) t(cashout_id, transaction_id, typed)
      WHERE t.transaction_id IS NOT NULL
+       AND NOT (t.typed AND private.cashout_transaction_taken(t.cashout_id, t.transaction_id))
      ORDER BY t.cashout_id, lower(t.transaction_id)
 $$;
 COMMENT ON FUNCTION public.cashouts_known_transactions(uuid[]) IS
@@ -890,12 +925,12 @@ BEGIN
             IF public.try_uuid(v_trans) IS NULL THEN
                 RETURN jsonb_build_object('ok', false, 'code', 'TRANSACTION_REQUIRED', 'message', 'Indiquez l’identifiant complet de la transaction SamirPay.');
             END IF;
-            IF EXISTS (SELECT 1 FROM public.cashouts x WHERE x.id <> c.id AND lower(v_trans) IN (lower(x.samirpay_transaction_id), lower(x.samirpay_reference)))
-               OR EXISTS (SELECT 1 FROM public.cashout_alerts x WHERE x.cashout_id <> c.id AND lower(x.transaction_id) = lower(v_trans))
-               OR EXISTS (SELECT 1 FROM public.payments x WHERE lower(x.external_transaction_id) = lower(v_trans)) THEN
-                RETURN jsonb_build_object('ok', false, 'code', 'TRANSACTION_TAKEN',
-                    'message', 'Cette transaction est celle d’un autre versement ou d’un paiement : elle ne prouve rien pour celui-ci.');
-            END IF;
+        END IF;
+        -- R-1 : toute transaction qui sert de preuve, connue ou non ; une seule décision à la fois pour la même transaction
+        PERFORM pg_advisory_xact_lock(hashtextextended('cashout_transaction:' || lower(v_trans), 0));
+        IF private.cashout_transaction_taken(c.id, v_trans) THEN
+            RETURN jsonb_build_object('ok', false, 'code', 'TRANSACTION_TAKEN',
+                'message', 'Cette transaction est celle d’un autre versement ou d’un paiement : elle ne prouve rien pour celui-ci.');
         END IF;
         IF v_state = 'PENDING' THEN
             RETURN jsonb_build_object('ok', false, 'code', 'PROVIDER_PENDING',
@@ -1142,6 +1177,15 @@ BEGIN
         RETURN jsonb_build_object('ok', true, 'status', 'A_ENVOYER');
     END IF;
 
+    -- Lot P1-bis (R-1) : l'identifiant d'un autre versement ou d'un paiement ne prouve pas celui-ci ; deux décisions en même temps
+    -- avec le même identifiant : la seconde attend, puis est refusée
+    IF public.try_uuid(v_ref) IS NOT NULL THEN
+        PERFORM pg_advisory_xact_lock(hashtextextended('cashout_transaction:' || lower(v_ref), 0));
+        IF private.cashout_transaction_taken(c.id, v_ref) THEN
+            RETURN jsonb_build_object('ok', false, 'code', 'TRANSACTION_TAKEN',
+                'message', 'Cet identifiant est celui d’un autre versement ou d’un paiement. Rien n’est changé : recopiez celui de ce versement dans le tableau de bord SamirPay.');
+        END IF;
+    END IF;
     -- MARK_PAID : versé hors de l'envoi automatique, sur la foi de la référence SamirPay
     IF c.status IN ('INCERTAIN', 'ENVOYE') AND v_provider IN ('FAILED', 'CANCELLED') THEN
         RETURN jsonb_build_object('ok', false, 'code', 'PROVIDER_SAYS_FAILED',
@@ -1257,8 +1301,8 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 7. « Remettre à payer » : versement marqué versé à tort (I-1)
 -- ----------------------------------------------------------------------------
--- SamirPay ne dit réussie aucune transaction de ce versement, et le support le confirme : le versement redevient à envoyer. Exact
--- inverse de cashout_finalize('CONFIRME') : remboursement de nouveau en attente, montant remboursé du paiement diminué, billets de
+-- SamirPay ne dit réussie aucune transaction de ce versement, et le support le confirme : le versement redevient à envoyer. Inverse
+-- de cashout_finalize('CONFIRME') : remboursement de nouveau en attente, montant remboursé du paiement diminué, billets de
 -- nouveau « remboursement en cours », retrait de nouveau en cours. Le grand livre ne bouge pas : la vente a été reprise (ou le retrait
 -- débité) à la demande, pas au versement. Des frais SamirPay déjà imputés restent : cashout_fee_apply ne les impute qu'une fois.
 -- p = { cashout_id, actor_id, session_id, reason, reference (échange avec le support), seen_attempt, seen_transaction_id,

@@ -12,7 +12,8 @@
 WITH
 attendues(schema, nom, empreinte) AS (
     VALUES ('private', 'cashout_alerts_close', '106b52775e382c6dfe402e5cf55f878e'),
-           ('public', 'cashouts_known_transactions', '86f541473c4c3825311ff1e90f50ea7d'),
+           ('private', 'cashout_transaction_taken', '4d7e797d917b088acdd985aeba2add30'),
+           ('public', 'cashouts_known_transactions', 'c4e056f31a8b81a75e1659b553b22c08'),
            ('private', 'cashout_second_transaction_guard', 'bedb91bd136be6034a44368dbf50095e'),
            ('public', 'cashout_second_transaction', 'df9ea95012848e7b87dd929b4ddb8781'),
            ('private', 'cashout_outcome_conflict', '6692e6f10148d4d16d4c47bb42dc4297'),
@@ -21,12 +22,12 @@ attendues(schema, nom, empreinte) AS (
            ('public', 'cashouts_effects_resume', '249e9dc2d3c2eeab863f1d9b2f7eda26'),
            ('public', 'notif_cashouts_notify', '1e8b1841cb0a4a59f74b2e702520d8cb'),
            ('public', 'cashouts_to_check', 'db77f7ffd4f1cffe4f13d035f6714117'),
-           ('public', 'cashout_alert_clear', 'e28b134234871c22ece2fec9c7f6606e'),
-           ('public', 'cashout_admin_decide', 'ceeaf2876b343eff5be8d7e833897177'),
+           ('public', 'cashout_alert_clear', 'f7eeb37e84e3e3c7ad3f6a9c7fc4e2fd'),
+           ('public', 'cashout_admin_decide', '93b5ad31772c5ea33f5d06866bcc69a7'),
            ('public', 'cashout_admin_not_sent', 'e567a54e37a0cd6fd63b204ac72c56e3'),
            ('public', 'cashout_admin_repay', '3203cc478126b569225735632d3e1776'),
            ('public', 'payment_release', '8b64a53f9b608d9884d1d1fb3a70bf19'),
-           ('private', 'payment_review_restore_items', 'e86e38e7806cb8ecdb3830676ad438c8'),
+           ('private', 'payment_review_restore_items', 'b42ec4f85a0ee24a81e039e114c5f48d'),
            ('public', 'payment_review_close', 'b745a0eb5f92cd245d01c0ed7f28e621'),
            ('public', 'finance_admin_waiting', '481811b5d5d6f9db6de814921f0ec107'),
            ('public', 'task_deferred_record', '5e85e12264292d139c45219840822229')
