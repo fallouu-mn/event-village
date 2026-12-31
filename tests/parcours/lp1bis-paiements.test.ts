@@ -238,6 +238,33 @@ describe('2. Clore un paiement « à vérifier »', () => {
         assert.deepEqual(data, []);
     });
 
+    test('m-3 : deux « Livrer » en même temps, réservations à refaire : le second attend, puis trouve le dossier clos', async () => {
+        const { payment } = await underReview(ev, 'bis-deux-livrer');
+        await withPassword(superAdmin);
+        await withPassword(superOther);
+        const params = (who: TestAdmin) => [JSON.stringify({
+            payment_id: payment.id, actor_id: who.userId, session_id: sessionIdOf(who), decision: 'DELIVER', note: NOTE, provider_status: 'SUCCESS', seen_transaction_id: payment.external_transaction_id,
+        })];
+        const sql = 'SELECT public.payment_review_close($1::jsonb) AS r';
+        const a = await openConcurrentClient({ applicationName: 'ev-test-lp1bis-livrer-a' });
+        const b = await openConcurrentClient({ applicationName: 'ev-test-lp1bis-livrer-b' });
+        try {
+            assert.equal((await a.query<{ r: Row }>(sql, params(superAdmin))).rows[0].r.ok, true);
+            const pending = b.query<{ r: Row }>(sql, params(superOther));
+            await waitForLockWaiters([b.pid]);
+            await a.commit();
+            const out = (await pending).rows[0].r;
+            assert.deepEqual([out.ok, out.code], [false, 'NOT_UNDER_REVIEW'], JSON.stringify(out));
+            await b.commit();
+        } finally {
+            await a.close();
+            await b.close();
+        }
+        assert.equal((await ticketsOf(payment)).length, 1, 'livré une seule fois');
+        const { data } = await service.from('stock_reservations').select('id').eq('payment_id', payment.id);
+        assert.equal(data?.length, 1, 'réservations refaites une seule fois');
+    });
+
     test('M-3 et M-7 : « Livrer » croisé avec un remboursement : il attend le paiement sans tenir le suivi, puis dit « déjà remboursé »', async () => {
         const { payment } = await underReview(ev, 'bis-croise');
         await withPassword(superAdmin);

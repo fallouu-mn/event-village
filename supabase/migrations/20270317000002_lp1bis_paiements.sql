@@ -89,18 +89,22 @@ SET search_path = public
 AS $$
 DECLARE
     v_pay   record;
+    v_event uuid;
     v_items jsonb;
     v_ok    boolean;
 BEGIN
+    -- Événement, puis paiement : même ordre des verrous que payment_confirm. Les réservations se lisent après : une autre décision
+    -- vient peut-être de les refaire
+    SELECT COALESCE(p.event_id, (SELECT c.event_id FROM public.stock_reservations r JOIN public.ticket_categories c ON c.id = r.category_id
+                                  WHERE r.payment_id = p.id LIMIT 1)) INTO v_event FROM public.payments p WHERE p.id = p_payment_id;
+    PERFORM 1 FROM public.events WHERE id = v_event FOR NO KEY UPDATE;
+    SELECT id, event_id, amount, facial_amount, service_fee, service_fee_rate, metadata INTO v_pay FROM public.payments WHERE id = p_payment_id FOR UPDATE;
     IF EXISTS (SELECT 1 FROM public.stock_reservations r WHERE r.payment_id = p_payment_id) THEN
         RETURN true;
     END IF;
-    SELECT id, event_id, amount, facial_amount, service_fee, service_fee_rate, metadata INTO v_pay FROM public.payments WHERE id = p_payment_id;
     IF jsonb_typeof(v_pay.metadata->'checkout_items') IS DISTINCT FROM 'array' THEN
         RETURN false;
     END IF;
-    -- Événement d'abord, comme payment_confirm : même ordre des verrous
-    PERFORM 1 FROM public.events WHERE id = v_pay.event_id FOR NO KEY UPDATE;
     SELECT jsonb_agg(jsonb_build_object('category_id', c.id, 'quantity', (e.i->>'quantity')::int, 'unit_price', (e.i->>'unit_price')::numeric,
                                         'unit_fee', public.fin_round_up((e.i->>'unit_price')::numeric * COALESCE(v_pay.service_fee_rate, 0) / 100)))
       INTO v_items
